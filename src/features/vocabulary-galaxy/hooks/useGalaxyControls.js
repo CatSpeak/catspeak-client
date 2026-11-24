@@ -7,9 +7,9 @@ import { useEffect } from "react"
  *
  * @param {React.RefObject<HTMLCanvasElement>} canvasRef
  * @param {React.RefObject<import("../core/GalaxyCamera").GalaxyCamera>} cameraRef
- * @param {{ onHover: (x:number,y:number)=>void, onLeave: ()=>void, draggingRef: React.RefObject<boolean>, onInteract?: ()=>void }} handlers
+ * @param {{ onHover: (x:number,y:number)=>void, onLeave: ()=>void, draggingRef: React.RefObject<boolean>, didDragRecentlyRef?: React.RefObject<boolean>, onInteract?: ()=>void }} handlers
  */
-export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, draggingRef, onInteract }) {
+export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, draggingRef, didDragRecentlyRef, onInteract }) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return undefined
@@ -18,6 +18,7 @@ export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, drag
     let mode = null // "orbit" | "pan" | "pinch"
     let lastMove = 0
     let pinchDist = 0
+    let hasMoved = false
 
     const local = (e) => {
       const r = canvas.getBoundingClientRect()
@@ -32,21 +33,24 @@ export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, drag
       return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
     }
 
+    let downPos = null
     const onDown = (e) => {
+      downPos = local(e)
+      hasMoved = false
       canvas.setPointerCapture?.(e.pointerId)
-      pointers.set(e.pointerId, local(e))
+      pointers.set(e.pointerId, downPos)
       const cam = cameraRef.current
       cam.stopInertia()
-      cam.goal = null
-      draggingRef.current = true
       onInteract?.()
       if (pointers.size === 2) {
         mode = "pinch"
         pinchDist = spread()
+        draggingRef.current = true
+        cam.unlock()
       } else {
         mode = e.button === 2 || e.shiftKey ? "pan" : "orbit"
+        if (mode === "pan") cam.unlock()
       }
-      onLeave()
     }
 
     const onMove = (e) => {
@@ -58,6 +62,14 @@ export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, drag
       const prev = pointers.get(e.pointerId)
       const cam = cameraRef.current
       lastMove = performance.now()
+
+      // Phát hiện kéo thật sự (> 5px từ vị trí bấm ban đầu)
+      if (downPos && Math.hypot(p.x - downPos.x, p.y - downPos.y) > 5) {
+        hasMoved = true
+        draggingRef.current = true
+        cam.goal = null
+      }
+
       if (mode === "pinch" && pointers.size === 2) {
         const before = centroid()
         pointers.set(e.pointerId, p)
@@ -79,6 +91,15 @@ export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, drag
       if (!pointers.delete(e.pointerId)) return
       canvas.releasePointerCapture?.(e.pointerId)
       const cam = cameraRef.current
+
+      // Chống click nhầm khi nhả chuột sau thao tác kéo (drag)
+      if (hasMoved && didDragRecentlyRef) {
+        didDragRecentlyRef.current = true
+        setTimeout(() => {
+          if (didDragRecentlyRef) didDragRecentlyRef.current = false
+        }, 120)
+      }
+
       if (pointers.size === 1) {
         mode = "orbit" // còn 1 ngón sau pinch
         return
@@ -95,7 +116,20 @@ export function useGalaxyControls(canvasRef, cameraRef, { onHover, onLeave, drag
 
     const onWheel = (e) => {
       e.preventDefault()
-      cameraRef.current.zoom(Math.exp(e.deltaY * 0.0012))
+      const r = canvas.getBoundingClientRect()
+      const normX = ((e.clientX - r.left) / r.width) * 2 - 1
+      const normY = -(((e.clientY - r.top) / r.height) * 2 - 1)
+
+      // Chuẩn hóa delta qua các trình duyệt, HĐH và chuột/trackpad
+      let delta = e.deltaY
+      if (e.deltaMode === 1) delta *= 32 // DOM_DELTA_LINE
+      else if (e.deltaMode === 2) delta *= 300 // DOM_DELTA_PAGE
+
+      // Giới hạn xung đột biến từ con lăn chuột có gia tốc cực đại
+      const clampedDelta = Math.max(-120, Math.min(120, delta))
+      const factor = Math.exp(clampedDelta * 0.0011)
+
+      cameraRef.current.zoom(factor, normX, normY)
       onInteract?.()
     }
 

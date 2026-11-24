@@ -284,4 +284,4 @@ export function generateMockGalaxyWords(total = 2000) {
   return words
 }
 
-export const MOCK_GALAXY_WORDS = generateMockGalaxyWords(10000)
+export const MOCK_GALAXY_WORDS = generateMockGalaxyWords(7000)

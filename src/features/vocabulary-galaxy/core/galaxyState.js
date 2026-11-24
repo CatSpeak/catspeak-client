@@ -16,10 +16,10 @@ export const GALAXY_STATE_LABELS = {
   3: "Nhớ lâu dài",
 }
 
-/** Màu đại diện từng mức (dùng cho legend, khớp màu trong shader). */
+/** Màu đại diện từng mức theo phân loại quang phổ Harvard (dùng cho legend, khớp màu trong shader). */
 export const GALAXY_STATE_COLORS = {
-  0: "#8fa3c8",
-  1: "#ffd98a",
-  2: "#f7f2e6",
-  3: "#ffbd57",
+  0: "#FF9B75", // Class M Red Dwarf (3,100 K)
+  1: "#FFF0B0", // Class G Solar-type (5,778 K)
+  2: "#BFD0FF", // Class B Blue-White (18,000 K)
+  3: "#9BB0FF", // Class O Supergiant (40,000 K)
 }

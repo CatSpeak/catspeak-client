@@ -1,6 +1,52 @@
-// Vẽ galaxy: nebula nền -> đường nối chòm sao (gl.LINES) -> sao (gl.POINTS).
-// WebGL2; nếu không có thì fallback Canvas 2D (cùng layout/màu, glow đơn giản).
-import { LINE_FS, LINE_VS, NEBULA_FS, NEBULA_VS, STAR_FS, STAR_VS } from "./shaders"
+// Vẽ galaxy:
+// 1. Nebula nền (fullscreen quad)
+// 2. Đường nối chòm sao 12 cung Hoàng đạo (gl.LINES)
+// 3. Sao từ vựng tương tác 100% có thể click được (gl.POINTS với glow tròn liên tục êm dịu)
+// WebGL2; nếu không có thì fallback Canvas 2D.
+// NOTE: Design guidelines & baseline: docs/GALAXY_DESIGN_GUIDELINES.md
+// NOTE: Design guidelines & baseline: docs/GALAXY_DESIGN_GUIDELINES.md
+
+import {
+  LINE_FS,
+  LINE_VS,
+  NEBULA_FS,
+  NEBULA_VS,
+  STAR_FS,
+  STAR_VS,
+} from "./shaders"
+import { M3_MOTION } from "@/shared/constants/motion"
+
+function solveCubicBezier(x1, y1, x2, y2) {
+  return function (t) {
+    if (t <= 0) return 0
+    if (t >= 1) return 1
+    let s = t
+    for (let i = 0; i < 6; i++) {
+      const currentX =
+        3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s
+      const dx =
+        3 * (1 - s) * (1 - s) * x1 +
+        6 * (1 - s) * s * (x2 - x1) +
+        3 * s * s * (1 - x2)
+      if (Math.abs(currentX - t) < 1e-4 || Math.abs(dx) < 1e-6) break
+      s -= (currentX - t) / dx
+    }
+    s = Math.max(0, Math.min(1, s))
+    return 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s
+  }
+}
+
+const FAST_EFFECTS = M3_MOTION?.standard?.effects?.fast || {
+  duration: 0.15,
+  ease: [0.31, 0.94, 0.34, 1.0],
+}
+const HOVER_DURATION = FAST_EFFECTS.duration || 0.15
+const easeM3Fast = solveCubicBezier(
+  FAST_EFFECTS.ease[0],
+  FAST_EFFECTS.ease[1],
+  FAST_EFFECTS.ease[2],
+  FAST_EFFECTS.ease[3],
+)
 
 function compile(gl, type, src) {
   const s = gl.createShader(type)
@@ -42,6 +88,15 @@ export class GalaxyRenderer {
     this.layout = layout
     this.opts = opts
     this.hover = -1
+    this.selected = -1
+    this.currentHover = -1
+    this.hoverT = 0
+    this.prevHover = -1
+    this.prevHoverT = 0
+    this.currentSelected = -1
+    this.selectedT = 0
+    this.prevSelected = -1
+    this.prevSelectedT = 0
     this.dpr = 1
     this.width = 1
     this.height = 1
@@ -51,7 +106,7 @@ export class GalaxyRenderer {
     this.res = { programs: [], buffers: [], vaos: [] }
 
     const gl = canvas.getContext("webgl2", {
-      antialias: false,
+      antialias: true,
       alpha: false,
       powerPreference: "high-performance",
     })
@@ -60,7 +115,10 @@ export class GalaxyRenderer {
         this.initGL(gl)
         this.gl = gl
       } catch (err) {
-        console.warn("[Galaxy] WebGL2 init failed, using Canvas 2D fallback", err)
+        console.warn(
+          "[Galaxy] WebGL2 init failed, using Canvas 2D fallback",
+          err,
+        )
         this.freeGL(gl)
       }
     }
@@ -81,6 +139,7 @@ export class GalaxyRenderer {
 
   bindAttr(gl, program, name, buf, size) {
     const loc = gl.getAttribLocation(program, name)
+    if (loc < 0) return
     gl.bindBuffer(gl.ARRAY_BUFFER, buf)
     gl.enableVertexAttribArray(loc)
     gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0)
@@ -93,10 +152,14 @@ export class GalaxyRenderer {
     this.nebProg = createProgram(gl, NEBULA_VS, NEBULA_FS)
     this.res.programs.push(this.starProg, this.lineProg, this.nebProg)
 
+    // 1. Buffer cho các ngôi sao từ vựng tương tác (100% clickable)
     const posBuf = this.buffer(gl, L.positions)
     const colBuf = this.buffer(gl, L.colors)
     const seedBuf = this.buffer(gl, L.seeds)
     const stateBuf = this.buffer(gl, L.states)
+    this.posBuf = posBuf
+    this.colBuf = colBuf
+    this.seedBuf = seedBuf
     this.stateBuf = stateBuf
 
     this.starVao = gl.createVertexArray()
@@ -107,7 +170,7 @@ export class GalaxyRenderer {
     this.bindAttr(gl, this.starProg, "aSeed", seedBuf, 1)
     this.bindAttr(gl, this.starProg, "aState", stateBuf, 1)
 
-    // Đường nối dùng lại VBO vị trí/màu của sao + index buffer (không nhân đôi dữ liệu đỉnh).
+    // 2. Đường nối chòm sao 12 cung Hoàng đạo
     this.lineVao = gl.createVertexArray()
     this.res.vaos.push(this.lineVao)
     gl.bindVertexArray(this.lineVao)
@@ -127,7 +190,16 @@ export class GalaxyRenderer {
       sIntro: u(this.starProg, "uIntro"),
       sScale: u(this.starProg, "uScale"),
       sHover: u(this.starProg, "uHover"),
+      sHoverT: u(this.starProg, "uHoverT"),
+      sPrevHover: u(this.starProg, "uPrevHover"),
+      sPrevHoverT: u(this.starProg, "uPrevHoverT"),
+      sSelected: u(this.starProg, "uSelected"),
+      sSelectedT: u(this.starProg, "uSelectedT"),
+      sPrevSelected: u(this.starProg, "uPrevSelected"),
+      sPrevSelectedT: u(this.starProg, "uPrevSelectedT"),
       sMotion: u(this.starProg, "uMotion"),
+      sExposure: u(this.starProg, "uExposure"),
+      sDpr: u(this.starProg, "uDpr"),
       lVP: u(this.lineProg, "uVP"),
       lIntro: u(this.lineProg, "uIntro"),
       lAlpha: u(this.lineProg, "uAlpha"),
@@ -162,14 +234,97 @@ export class GalaxyRenderer {
     if (!this.opts.reducedMotion) this.introStart = performance.now()
   }
 
+  update(dt = 0.016) {
+    if (this.opts.reducedMotion) {
+      this.currentHover = this.hover
+      this.hoverT = this.hover >= 0 ? 1 : 0
+      this.prevHover = -1
+      this.prevHoverT = 0
+      this.currentSelected = this.selected
+      this.selectedT = this.selected >= 0 ? 1 : 0
+      this.prevSelected = -1
+      this.prevSelectedT = 0
+      return
+    }
+
+    const step = dt / HOVER_DURATION
+
+    // Hover state transition
+    if (this.hover !== this.currentHover) {
+      if (this.currentHover >= 0) {
+        this.prevHover = this.currentHover
+        this.prevHoverT = this.hoverT
+      }
+      this.currentHover = this.hover
+      this.hoverT = 0
+    }
+
+    if (this.currentHover >= 0) {
+      this.hoverT = Math.min(1, this.hoverT + step)
+    } else {
+      this.hoverT = Math.max(0, this.hoverT - step)
+    }
+
+    if (this.prevHover >= 0) {
+      this.prevHoverT = Math.max(0, this.prevHoverT - step)
+      if (this.prevHoverT <= 0) {
+        this.prevHover = -1
+      }
+    }
+
+    // Selected state transition
+    if (this.selected !== this.currentSelected) {
+      if (this.currentSelected >= 0) {
+        this.prevSelected = this.currentSelected
+        this.prevSelectedT = this.selectedT
+      }
+      this.currentSelected = this.selected
+      this.selectedT = 0
+    }
+
+    if (this.currentSelected >= 0) {
+      this.selectedT = Math.min(1, this.selectedT + step)
+    } else {
+      this.selectedT = Math.max(0, this.selectedT - step)
+    }
+
+    if (this.prevSelected >= 0) {
+      this.prevSelectedT = Math.max(0, this.prevSelectedT - step)
+      if (this.prevSelectedT <= 0) {
+        this.prevSelected = -1
+      }
+    }
+  }
+
+  /**
+   * Cập nhật layout sao từ vựng khi danh sách từ thay đổi.
+   */
+  updateLayout(layout) {
+    this.layout = layout
+    if (this.gl && this.posBuf) {
+      const gl = this.gl
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf)
+      gl.bufferData(gl.ARRAY_BUFFER, layout.positions, gl.STATIC_DRAW)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.colBuf)
+      gl.bufferData(gl.ARRAY_BUFFER, layout.colors, gl.STATIC_DRAW)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.seedBuf)
+      gl.bufferData(gl.ARRAY_BUFFER, layout.seeds, gl.STATIC_DRAW)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBuf)
+      gl.bufferData(gl.ARRAY_BUFFER, layout.states, gl.STATIC_DRAW)
+    }
+  }
+
   /**
    * Cập nhật trạng thái học của các sao (0..3) mà không cần dựng lại layout.
-   * Dùng khi người dùng học xong 1 từ → sao tương ứng sáng lên ngay.
-   *
-   * @param {Float32Array} states mảng trạng thái mới, cùng độ dài với layout.states
    */
   setStates(states) {
-    if (!this.gl || !this.stateBuf || !states || states.length !== this.layout.n) return
+    if (
+      !this.gl ||
+      !this.stateBuf ||
+      !states ||
+      states.length !== this.layout.n
+    )
+      return
     const gl = this.gl
     gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBuf)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, states)
@@ -192,6 +347,7 @@ export class GalaxyRenderer {
     const motion = this.opts.reducedMotion ? 0 : 1
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
 
+    // 1. Tinh vân nền không gian sâu
     gl.disable(gl.BLEND)
     gl.useProgram(this.nebProg)
     gl.uniform1f(u.nTime, motion ? t : 0)
@@ -202,23 +358,41 @@ export class GalaxyRenderer {
     gl.bindVertexArray(this.emptyVao)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
+    // Blend cộng sáng
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE) // additive: sao chồng nhau sáng lên
+    gl.blendFunc(gl.ONE, gl.ONE)
 
+    const scale = Math.min(this.width, this.height) / 520
+
+    // 2. Pass đường nối chòm sao 12 cung Hoàng đạo (dịu nhẹ để không lấn át cấu trúc xoắn)
     gl.useProgram(this.lineProg)
     gl.uniformMatrix4fv(u.lVP, false, camera.vp)
     gl.uniform1f(u.lIntro, intro)
-    gl.uniform1f(u.lAlpha, 0.16)
+    gl.uniform1f(u.lAlpha, 0.10)
     gl.bindVertexArray(this.lineVao)
     gl.drawElements(gl.LINES, this.lineCount, gl.UNSIGNED_INT, 0)
 
+    // 3. Pass sao từ vựng tương tác (100% clickable)
     gl.useProgram(this.starProg)
     gl.uniformMatrix4fv(u.sVP, false, camera.vp)
     gl.uniform1f(u.sTime, t)
     gl.uniform1f(u.sIntro, intro)
-    gl.uniform1f(u.sScale, (this.dpr * Math.min(this.width, this.height)) / 520)
-    gl.uniform1f(u.sHover, this.hover)
+    gl.uniform1f(u.sScale, scale)
+    gl.uniform1f(u.sDpr, this.dpr)
+    gl.uniform1f(u.sHover, this.currentHover)
+    gl.uniform1f(u.sHoverT, easeM3Fast(this.hoverT))
+    gl.uniform1f(u.sPrevHover, this.prevHover)
+    gl.uniform1f(u.sPrevHoverT, easeM3Fast(this.prevHoverT))
+    gl.uniform1f(u.sSelected, this.currentSelected)
+    gl.uniform1f(u.sSelectedT, easeM3Fast(this.selectedT))
+    gl.uniform1f(u.sPrevSelected, this.prevSelected)
+    gl.uniform1f(u.sPrevSelectedT, easeM3Fast(this.prevSelectedT))
     gl.uniform1f(u.sMotion, motion)
+    const exposure = Math.max(
+      1.15,
+      Math.min(1.85, Math.sqrt(7000 / Math.max(1, this.layout.n))),
+    )
+    gl.uniform1f(u.sExposure, exposure)
     gl.bindVertexArray(this.starVao)
     gl.drawArrays(gl.POINTS, 0, this.layout.n)
     gl.bindVertexArray(null)
@@ -229,29 +403,76 @@ export class GalaxyRenderer {
     const g = this.ctx2d
     if (!g) return
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
-    const bg = g.createRadialGradient(this.width / 2, this.height / 2, 0, this.width / 2, this.height / 2, Math.max(this.width, this.height) * 0.7)
+    const bg = g.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      0,
+      this.width / 2,
+      this.height / 2,
+      Math.max(this.width, this.height) * 0.7,
+    )
     bg.addColorStop(0, "#1b1d38")
     bg.addColorStop(1, "#090c18")
     g.fillStyle = bg
     g.fillRect(0, 0, this.width, this.height)
     g.globalCompositeOperation = "lighter"
     const { positions, colors, states, n } = this.layout
+    const exposure = Math.max(
+      0.55,
+      Math.min(1.35, Math.sqrt(2500 / Math.max(1, n))),
+    )
+    const hovT = easeM3Fast(this.hoverT)
+    const prevHovT = easeM3Fast(this.prevHoverT)
+    const selT = easeM3Fast(this.selectedT)
+    const prevSelT = easeM3Fast(this.prevSelectedT)
+
     for (let i = 0; i < n; i++) {
-      const s = camera.worldToScreen(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
+      const s = camera.worldToScreen(
+        positions[i * 3],
+        positions[i * 3 + 1],
+        positions[i * 3 + 2],
+      )
       if (!s) continue
-      const hot = i === this.hover
+      const isSel =
+        i === this.currentSelected
+          ? selT
+          : i === this.prevSelected
+            ? prevSelT
+            : 0
+      const isHov =
+        i === this.currentHover ? hovT : i === this.prevHover ? prevHovT : 0
       const st = states[i] ?? 0
-      // Cùng quy tắc kích thước với shader: chưa học nhỏ, đã thuộc to.
-      const baseSize = st > 2.5 ? 13 : st > 1.5 ? 10 : st > 0.5 ? 7.5 : 3.4 + (i % 10) * 0.16
-      const size = Math.max(1.5, ((hot ? 14 : baseSize) * Math.min(this.width, this.height)) / 520 / s.depth)
-      const a = (hot ? 1 : (st > 0.5 ? 1 : 0.55 * (0.7 + 0.3 * Math.sin(t + i)))) * intro
+      const sd = this.layout.seeds ? this.layout.seeds[i] : 0.5
+      const tierScale = sd >= 0.95 ? 1.65 : sd >= 0.75 ? 1.25 : 1.0
+      const stateScale =
+        st > 2.5 ? 1.65 : st > 1.5 ? 1.35 : st > 0.5 ? 1.1 : 0.85
+      const aSize = 3.2 * tierScale * stateScale
+      const targetHoverPx = Math.max(aSize * 1.45, 14.0)
+      const targetSelectPx = Math.max(aSize * 1.8, 18.0)
+      let targetSize = aSize
+      targetSize += (targetHoverPx - aSize) * isHov
+      targetSize += (targetSelectPx - targetSize) * isSel
+      const size = Math.max(
+        1.5,
+        (targetSize * Math.min(this.width, this.height)) / 520 / s.depth,
+      )
+      const alphaMult =
+        st > 2.5 ? 1.15 : st > 1.5 ? 1.0 : st > 0.5 ? 0.88 : 0.72
+      const a =
+        (0.65 + 0.35 * Math.max(isHov, isSel)) * intro * exposure * alphaMult
       let r = colors[i * 3] * 255
       let gg = colors[i * 3 + 1] * 255
       let b = colors[i * 3 + 2] * 255
-      if (st > 2.5) { r = 255; gg = 189; b = 87 }
-      else if (st > 1.5) { r = r * 0.4 + 255 * 0.6; gg = gg * 0.4 + 247 * 0.6; b = b * 0.4 + 230 * 0.6 }
-      else if (st > 0.5) { r = r * 0.65 + 255 * 0.35; gg = gg * 0.65 + 217 * 0.35; b = b * 0.65 + 128 * 0.35 }
-      g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},${a})`
+      if (isSel > 0) {
+        r = Math.min(255, r * (1 + 0.25 * isSel))
+        gg = Math.min(255, gg * (1 + 0.25 * isSel))
+        b = Math.min(255, b * (1 + 0.25 * isSel))
+      } else if (isHov > 0) {
+        r = Math.min(255, r * (1 + 0.15 * isHov))
+        gg = Math.min(255, gg * (1 + 0.15 * isHov))
+        b = Math.min(255, b * (1 + 0.15 * isHov))
+      }
+      g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},${Math.min(1, a)})`
       g.fillRect(s.x - size / 2, s.y - size / 2, size, size)
     }
     g.globalCompositeOperation = "source-over"
@@ -261,7 +482,6 @@ export class GalaxyRenderer {
   dispose() {
     const gl = this.gl
     if (gl) {
-      // Không loseContext(): React StrictMode mount lại cùng canvas sẽ nhận context đã mất.
       this.freeGL(gl)
       this.gl = null
     }
@@ -271,6 +491,11 @@ export class GalaxyRenderer {
 /** Chọn mức chất lượng trước khung hình đầu tiên. */
 export function detectQuality() {
   const small = Math.min(window.screen.width, window.screen.height) < 600
-  if ((navigator.hardwareConcurrency ?? 8) <= 4 || (navigator.deviceMemory ?? 8) <= 4 || small) return "low"
+  if (
+    (navigator.hardwareConcurrency ?? 8) <= 4 ||
+    (navigator.deviceMemory ?? 8) <= 4 ||
+    small
+  )
+    return "low"
   return "high"
 }

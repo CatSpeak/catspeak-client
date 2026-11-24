@@ -1,6 +1,14 @@
-import React, { useMemo, useRef } from "react"
-import { Maximize2, ZoomIn, ZoomOut } from "lucide-react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { useGalaxyEngine } from "../hooks/useGalaxyEngine"
 import { useGalaxyControls } from "../hooks/useGalaxyControls"
 import { GALAXY_STATE_COLORS, GALAXY_STATE_LABELS } from "../core/galaxyState"
@@ -10,7 +18,8 @@ const SHOW_STATS = import.meta.env.DEV
 
 /**
  * Ngân hà từ vựng (FE-01). Dữ liệu vào qua props -> S4 chỉ cần thay `words`/`clusters` bằng API thật.
- * Canvas chiếm toàn bộ khung; nhãn cụm và Quick Flashcard là React overlay (pointer-events-none).
+ * Bố cục Grand Design xoắn ốc 4 nhánh tự nhiên, không bị vón cục theo chủ đề,
+ * không có đường tròn giới hạn cứng ở rìa ngoài.
  */
 const GalaxyView = ({
   words = MOCK_GALAXY_WORDS,
@@ -23,11 +32,50 @@ const GalaxyView = ({
   const g = t?.vocabularyGalaxy || {}
 
   const canvasRef = useRef(null)
+  const containerRef = useRef(null)
   const tooltipRef = useRef(null)
   const statsRef = useRef(null)
   const labelRefs = useRef([])
+  const [isFullscreen, setIsFullscreen] = useState(false)
 
-  const { layout, cameraRef, hoverIndex, isWebGL, resetView, controls } = useGalaxyEngine({
+  const toggleFullscreen = useCallback(async () => {
+    const el = containerRef.current
+    if (!el) return
+    try {
+      if (!document.fullscreenElement) {
+        await el.requestFullscreen?.()
+      } else {
+        await document.exitFullscreen?.()
+      }
+    } catch (err) {
+      console.warn("Fullscreen toggle failed:", err)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+    document.addEventListener("fullscreenchange", onFsChange)
+    return () => document.removeEventListener("fullscreenchange", onFsChange)
+  }, [])
+
+  const {
+    layout,
+    cameraRef,
+    hoverIndex,
+    selectedStarIndex,
+    selectStar,
+    isWebGL,
+    resetView,
+    setFaceOnView,
+    setEdgeOnView,
+    zoomIn,
+    zoomOut,
+    controls,
+    pickAt,
+    focusStar,
+  } = useGalaxyEngine({
     words,
     clusters,
     canvasRef,
@@ -37,13 +85,20 @@ const GalaxyView = ({
   })
   useGalaxyControls(canvasRef, cameraRef, controls)
 
-  const hovered = hoverIndex >= 0 ? words[hoverIndex] : null
-  const hoveredCluster = useMemo(
-    () => (hovered ? clusters.find((c) => c.id === hovered.clusterId) : null),
-    [hovered, clusters],
+  // Ngôi sao đang kích hoạt: ưu tiên sao được ghim/chọn, nếu không thì sao hover
+  const activeIndex = selectedStarIndex >= 0 ? selectedStarIndex : hoverIndex
+  const activeWord = activeIndex >= 0 ? words[activeIndex] : null
+  const isPinned = selectedStarIndex >= 0
+
+  const activeCluster = useMemo(
+    () =>
+      activeWord?.clusterId
+        ? clusters.find((c) => c.id === activeWord.clusterId)
+        : null,
+    [activeWord, clusters],
   )
 
-  // Đếm số sao theo mức để dựng legend.
+  // Đếm số sao theo mức để dựng legend
   const counts = useMemo(() => {
     const c = { 0: 0, 1: 0, 2: 0, 3: 0 }
     words.forEach((w) => {
@@ -53,26 +108,107 @@ const GalaxyView = ({
   }, [words])
 
   const handleClick = (e) => {
-    if (!onWordClick || hoverIndex < 0) return
-    const word = words[hoverIndex]
-    if (!word) return
-    onWordClick(word)
+    // Nếu vừa mới kéo chuột (drag) để xoay hoặc pan thì tuyệt đối không bắt click nhầm sao
+    if (controls.didDragRecentlyRef?.current) return
+
+    controls.onInteract?.()
+
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+
+    // Ưu tiên cao nhất: nếu con trỏ chuột đang hover trúng một sao, lấy chính xác sao đó!
+    let clickedIdx = hoverIndex >= 0 ? hoverIndex : -1
+    if (clickedIdx < 0) {
+      // Nếu click trực tiếp không qua hover (hoặc touch click), pick với bán kính 14px khớp với hover
+      clickedIdx = pickAt(x, y, 14)
+    }
+    if (clickedIdx < 0) {
+      // Fallback dung sai nhẹ cho thao tác chạm trên màn hình cảm ứng
+      clickedIdx = pickAt(x, y, 18)
+    }
+
+    if (clickedIdx >= 0) {
+      const word = words[clickedIdx]
+      focusStar(clickedIdx)
+      selectStar(clickedIdx)
+      if (onWordClick && word) onWordClick(word)
+    } else {
+      selectStar(-1)
+      cameraRef.current?.unlock()
+    }
     e.currentTarget.blur?.()
+  }
+
+  const handleDoubleClick = () => {
+    if (hoverIndex < 0 && selectedStarIndex < 0) {
+      resetView()
+    }
+  }
+
+  const handleCloseCard = (e) => {
+    e.stopPropagation()
+    selectStar(-1)
+    cameraRef.current?.unlock()
   }
 
   return (
     <div
+      ref={containerRef}
       className={`relative isolate overflow-hidden border-t border-border dark:border-darkBorder bg-[#090c18] ${className}`}
     >
+      {/* Top-Left: Stats & Controls Hint */}
+      <div className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col gap-1 rounded border border-white/15 bg-black/50 px-2 py-1 text-white/70 backdrop-blur-md">
+        <div className="flex items-center gap-2">
+          {SHOW_STATS && (
+            <span ref={statsRef} className="text-xs text-emerald-300" />
+          )}
+          {!isWebGL && (
+            <span className="text-xs text-amber-300">
+              {g.fallback || "(Canvas 2D mode)"}
+            </span>
+          )}
+        </div>
+
+        {/* Mobile / Tablet: Chạm cảm ứng (Touch Controls) */}
+        <div className="flex flex-col gap-1 text-xs text-white/60 md:hidden">
+          {(
+            g.hintTouch || [
+              "- 1 ngón kéo để xoay",
+              "- Chụm 2 ngón để thu phóng",
+              "- 2 ngón kéo để di chuyển",
+            ]
+          ).map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+        </div>
+
+        {/* Laptop / Desktop: Chuột (Mouse Controls) */}
+        <div className="hidden flex-col gap-1 text-xs text-white/60 md:flex">
+          {(
+            g.hintMouse || [
+              "- Kéo chuột để xoay",
+              "- Cuộn chuột để thu phóng",
+              "- Chuột phải để di chuyển",
+            ]
+          ).map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+        </div>
+      </div>
+
       <canvas
         ref={canvasRef}
         onClick={handleClick}
-        className={`absolute inset-0 h-full w-full touch-none select-none ${hovered ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
+        onDoubleClick={handleDoubleClick}
+        className={`absolute inset-0 h-full w-full touch-none select-none ${activeWord ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
         aria-label={g.canvasLabel || "Vocabulary galaxy"}
         role="img"
       />
 
-      {/* Nhãn cụm chủ đề, vị trí được hook cập nhật mỗi frame */}
+      {/* Nhãn cụm chủ đề: tạm ẩn theo yêu cầu người dùng, giữ các chòm sao làm nhóm trực quan không nhãn */}
+      {/*
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {clusters.map((c, k) => (
           <span
@@ -81,44 +217,80 @@ const GalaxyView = ({
               labelRefs.current[k] = el
             }}
             className="absolute left-0 top-0 whitespace-nowrap text-xs font-semibold tracking-wide opacity-0 will-change-transform"
-            style={{ color: c.color, textShadow: "0 0 10px rgba(0,0,0,.9)" }}
+            style={{ color: c.color, textShadow: "0 0 10px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)" }}
           >
             {c.label}
           </span>
         ))}
       </div>
+      */}
 
-      {/* Quick Flashcard */}
+      {/* Quick Flashcard (Tự động ghim khi bấm, kèm nút đóng X) */}
       <div
         ref={tooltipRef}
         data-side="right"
         data-vert="above"
-        className="group pointer-events-none absolute left-0 top-0 z-10 will-change-transform"
-        style={{ visibility: hovered ? "visible" : "hidden" }}
+        className="group absolute left-0 top-0 z-20 will-change-transform"
+        style={{
+          visibility: activeWord ? "visible" : "hidden",
+          pointerEvents: isPinned ? "auto" : "none",
+        }}
       >
-        {hovered && (
+        {activeWord && (
           <div
-            className="absolute w-52 rounded-xl border border-white/15 bg-[#0d1226]/90 px-4 py-3 text-white shadow-xl backdrop-blur-md
-              group-data-[side=right]:left-4 group-data-[side=left]:right-4
-              group-data-[vert=above]:bottom-3 group-data-[vert=below]:top-3"
+            className="absolute w-60 rounded-xl border border-white/20 bg-[#0d1226]/95 p-4 text-white shadow-2xl backdrop-blur-md transition-all
+              group-data-[side=right]:left-4 group-data-[side=right]:right-auto
+              group-data-[side=left]:right-4 group-data-[side=left]:left-auto
+              group-data-[vert=above]:bottom-4 group-data-[vert=above]:top-auto
+              group-data-[vert=below]:top-4 group-data-[vert=below]:bottom-auto"
           >
-            <div className="text-4xl font-bold leading-tight">{hovered.word}</div>
-            <div className="mt-1 text-sm text-white/70">{hovered.pinyin}</div>
-            <div className="mt-2 border-t border-white/15 pt-2 text-sm font-medium">{hovered.meaning}</div>
-            {hoveredCluster && (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-white/60">
-                <span className="h-2 w-2 rounded-full" style={{ background: hoveredCluster.color }} />
-                {hoveredCluster.label}
+            {/* Nút đóng card khi đang ghim */}
+            {isPinned && (
+              <IconButton
+                onClick={handleCloseCard}
+                variant="iconOnly"
+                title="Close card"
+                aria-label="Close card"
+                className="absolute right-2 top-2"
+              >
+                <X />
+              </IconButton>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pr-4">
+              <div className="text-2xl sm:text-3xl md:text-4xl font-bold">
+                {activeWord.word}
+              </div>
+              <span className="text-xs text-white/40">#{activeWord.id}</span>
+            </div>
+            <div className="mt-1 text-sm text-cyan-200/80">
+              {activeWord.pinyin}
+            </div>
+            <div className="mt-2 border-t border-white/15 pt-2 text-sm">
+              {activeWord.meaning}
+            </div>
+            {activeCluster && (
+              <div className="mt-2 flex items-center gap-1 text-xs text-white/60">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: activeCluster.color }}
+                />
+                {activeCluster.label}
               </div>
             )}
-            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-white/80">
+            <div className="mt-2 flex items-center gap-1 text-xs text-white/80">
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ background: GALAXY_STATE_COLORS[hovered.aState ?? 0] }}
+                style={{
+                  background: GALAXY_STATE_COLORS[activeWord.aState ?? 0],
+                }}
               />
-              {GALAXY_STATE_LABELS[hovered.aState ?? 0]}
+              {GALAXY_STATE_LABELS[activeWord.aState ?? 0]}
+
               {onWordClick && (
-                <span className="ml-auto text-[10px] text-white/50">{g.clickToLearn || "(bấm để học)"}</span>
+                <span className="ml-auto text-xs text-white/50">
+                  {g.clickToLearn || "(bấm để học)"}
+                </span>
               )}
             </div>
           </div>
@@ -127,61 +299,94 @@ const GalaxyView = ({
 
       {/* Legend 4 mức trạng thái */}
       {showLegend && (
-        <div className="pointer-events-none absolute right-3 top-3 rounded-xl border border-white/10 bg-[#0d1226]/70 px-3 py-2 backdrop-blur-md">
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
-            {g.legend || "Trạng thái"}
-          </div>
-          <div className="flex flex-col gap-1">
-            {[0, 1, 2, 3].map((s) => (
-              <div key={s} className="flex items-center gap-1.5 text-[11px] text-white/75">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: GALAXY_STATE_COLORS[s] }}
-                />
-                <span>{GALAXY_STATE_LABELS[s]}</span>
-                <span className="ml-auto font-mono text-[10px] text-white/40">{counts[s] ?? 0}</span>
-              </div>
-            ))}
-          </div>
+        <div className="pointer-events-none absolute right-4 top-4 flex flex-col gap-1 rounded border border-white/15 bg-black/50 px-2 py-1 backdrop-blur-md">
+          {[0, 1, 2, 3].map((s) => (
+            <div
+              key={s}
+              className="flex items-center gap-2 text-xs text-white/75"
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: GALAXY_STATE_COLORS[s] }}
+              />
+              <span>{GALAXY_STATE_LABELS[s]}</span>
+              <span className="ml-auto text-xs text-white/40">
+                {counts[s] ?? 0}
+              </span>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Chú thích + điều khiển */}
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
-        <div className="max-w-[60%] text-[11px] leading-relaxed text-white/60 sm:text-xs">
-          <div>{g.hint || "Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan"}</div>
-          <div className="mt-0.5">
-            {layout.n} {g.words || "words"} · {clusters.length} {g.topics || "topics"}
-            {!isWebGL && <span className="ml-2 text-amber-300">{g.fallback || "(Canvas 2D mode)"}</span>}
-          </div>
-          {SHOW_STATS && <div ref={statsRef} className="mt-0.5 font-mono text-emerald-300" />}
-        </div>
-        <div className="pointer-events-auto flex gap-1.5">
-          <GalaxyButton label={g.zoomIn || "Zoom in"} onClick={() => cameraRef.current.zoom(0.75)}>
-            <ZoomIn size={16} />
-          </GalaxyButton>
-          <GalaxyButton label={g.zoomOut || "Zoom out"} onClick={() => cameraRef.current.zoom(1.33)}>
-            <ZoomOut size={16} />
-          </GalaxyButton>
-          <GalaxyButton label={g.resetView || "Reset view"} onClick={resetView}>
-            <Maximize2 size={16} />
-          </GalaxyButton>
+      {/* Điều khiển góc dưới bên phải */}
+      <div className="pointer-events-none absolute bottom-4 right-4 flex items-center justify-end">
+        <div className="pointer-events-auto flex items-center gap-2">
+          <IconButton
+            title={g.faceOn || "Face-on view (top-down)"}
+            aria-label={g.faceOn || "Face-on view (top-down)"}
+            onClick={setFaceOnView}
+            variant="overlay"
+            innerClassName="border border-white/15 backdrop-blur-md"
+          >
+            <span className="text-xs font-bold tracking-tight">FACE</span>
+          </IconButton>
+          <IconButton
+            title={g.edgeOn || "Edge-on view (profile)"}
+            aria-label={g.edgeOn || "Edge-on view (profile)"}
+            onClick={setEdgeOnView}
+            variant="overlay"
+            innerClassName="border border-white/15 backdrop-blur-md"
+          >
+            <span className="text-xs font-bold tracking-tight">EDGE</span>
+          </IconButton>
+          <IconButton
+            title={g.zoomIn || "Zoom in"}
+            aria-label={g.zoomIn || "Zoom in"}
+            onClick={() => zoomIn(5)}
+            variant="overlay"
+            innerClassName="border border-white/15 backdrop-blur-md"
+          >
+            <ZoomIn />
+          </IconButton>
+          <IconButton
+            title={g.zoomOut || "Zoom out"}
+            aria-label={g.zoomOut || "Zoom out"}
+            onClick={() => zoomOut(5)}
+            variant="overlay"
+            innerClassName="border border-white/15 backdrop-blur-md"
+          >
+            <ZoomOut />
+          </IconButton>
+          <IconButton
+            title={g.resetView || "Reset view"}
+            aria-label={g.resetView || "Reset view"}
+            onClick={resetView}
+            variant="overlay"
+            innerClassName="border border-white/15 backdrop-blur-md"
+          >
+            <RotateCcw />
+          </IconButton>
+          <IconButton
+            title={
+              isFullscreen
+                ? g.exitFullscreen || "Exit fullscreen"
+                : g.fullscreen || "Fullscreen"
+            }
+            aria-label={
+              isFullscreen
+                ? g.exitFullscreen || "Exit fullscreen"
+                : g.fullscreen || "Fullscreen"
+            }
+            onClick={toggleFullscreen}
+            variant="overlay"
+            innerClassName="border border-white/15 backdrop-blur-md"
+          >
+            {isFullscreen ? <Minimize2 /> : <Maximize2 />}
+          </IconButton>
         </div>
       </div>
     </div>
   )
 }
-
-const GalaxyButton = ({ label, onClick, children }) => (
-  <button
-    type="button"
-    title={label}
-    aria-label={label}
-    onClick={onClick}
-    className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
-  >
-    {children}
-  </button>
-)
 
 export default GalaxyView

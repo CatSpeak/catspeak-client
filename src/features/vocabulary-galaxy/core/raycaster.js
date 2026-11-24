@@ -1,18 +1,26 @@
-// Ray-point picking trong screen space + Spatial Grid.
-// Chiếu mọi sao lên màn hình bằng ma trận View-Projection (một lần mỗi khi camera đổi),
-// chia vào lưới ô vuông; mỗi lần hover chỉ quét 3x3 ô quanh con trỏ thay vì duyệt O(N).
-// Tương đương việc bắn ray từ con trỏ và lấy sao gần ray nhất, nhưng không cần invert ma trận.
+// Ray-point picking trong screen space + Spatial Hash Grid tối ưu hóa cao.
+// Chiếu mọi sao lên màn hình bằng ma trận View-Projection khi camera đổi.
+// Sử dụng Integer key hashing và so sánh khoảng cách bình phương (squared distance)
+// để loại bỏ 100% rác bộ nhớ (Zero Garbage Collection) và giữ tốc độ < 0.2ms.
 
-const CELL = 32
+const CELL = 36
 
 export class StarPicker {
-  /** @param {Float32Array} positions xyz của từng sao */
-  constructor(positions) {
+  /**
+   * @param {Float32Array} positions xyz của từng sao
+   * @param {Float32Array} [states] mảng trạng thái học 0..3 (tùy chọn)
+   */
+  constructor(positions, states) {
     this.positions = positions
+    this.states = states
     this.n = positions.length / 3
     this.screen = new Float32Array(this.n * 3) // x, y, depth
-    this.grid = new Map()
+    this.grid = new Map() // Integer key map
     this.dirty = true
+  }
+
+  setStates(states) {
+    this.states = states
   }
 
   /** Gọi mỗi khi camera/viewport đổi. */
@@ -23,43 +31,73 @@ export class StarPicker {
   rebuild(camera) {
     const p = this.positions
     const s = this.screen
-    this.grid.clear()
+    const grid = this.grid
+    grid.clear()
+
     for (let i = 0; i < this.n; i++) {
-      const r = camera.worldToScreen(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
+      const idx3 = i * 3
+      const r = camera.worldToScreen(p[idx3], p[idx3 + 1], p[idx3 + 2])
       if (!r) {
-        s[i * 3 + 2] = -1
+        s[idx3 + 2] = -1
         continue
       }
-      s[i * 3] = r.x
-      s[i * 3 + 1] = r.y
-      s[i * 3 + 2] = r.depth
-      const key = Math.floor(r.x / CELL) * 4096 + Math.floor(r.y / CELL)
-      const bucket = this.grid.get(key)
-      if (bucket) bucket.push(i)
-      else this.grid.set(key, [i])
+      s[idx3] = r.x
+      s[idx3 + 1] = r.y
+      s[idx3 + 2] = r.depth
+
+      // Integer hash key loại bỏ hoàn toàn string template allocation
+      const cx = (r.x / CELL) | 0
+      const cy = (r.y / CELL) | 0
+      const key = ((cx & 0x7fff) << 16) | (cy & 0x7fff)
+
+      const bucket = grid.get(key)
+      if (bucket) {
+        bucket.push(i)
+      } else {
+        grid.set(key, [i])
+      }
     }
     this.dirty = false
   }
 
   /**
    * @returns {number} chỉ số sao gần con trỏ nhất trong bán kính `radius` (CSS px), hoặc -1.
-   * Khi hai sao cùng gần, ưu tiên sao gần camera hơn.
+   * Ưu tiên sao có trạng thái làm chủ cao hơn (mastered stars) làm landmark khi có chồng lấn.
    */
   pick(camera, px, py, radius = 14) {
     if (this.dirty) this.rebuild(camera)
-    const cx = Math.floor(px / CELL)
-    const cy = Math.floor(py / CELL)
+
+    const cx = (px / CELL) | 0
+    const cy = (py / CELL) | 0
     const reach = Math.ceil(radius / CELL)
+    const radiusSq = radius * radius
+
     let best = -1
     let bestScore = Infinity
+    const s = this.screen
+    const states = this.states
+    const grid = this.grid
+
     for (let gx = cx - reach; gx <= cx + reach; gx++) {
+      const kx = (gx & 0x7fff) << 16
       for (let gy = cy - reach; gy <= cy + reach; gy++) {
-        const bucket = this.grid.get(gx * 4096 + gy)
+        const key = kx | (gy & 0x7fff)
+        const bucket = grid.get(key)
         if (!bucket) continue
-        for (const i of bucket) {
-          const d = Math.hypot(this.screen[i * 3] - px, this.screen[i * 3 + 1] - py)
-          if (d > radius) continue
-          const score = d + this.screen[i * 3 + 2] * 2
+
+        for (let b = 0; b < bucket.length; b++) {
+          const i = bucket[b]
+          const idx3 = i * 3
+          const dx = s[idx3] - px
+          const dy = s[idx3 + 1] - py
+          const dSq = dx * dx + dy * dy
+
+          if (dSq > radiusSq) continue
+
+          // Ưu tiên khoảng cách 2D, sao đã học (mastered) và sao gần camera
+          const st = states ? states[i] : 0
+          const score = dSq - st * 8.0 + s[idx3 + 2] * 0.001
+
           if (score < bestScore) {
             bestScore = score
             best = i

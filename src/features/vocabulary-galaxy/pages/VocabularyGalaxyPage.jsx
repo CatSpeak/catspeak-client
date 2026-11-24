@@ -50,7 +50,9 @@ const VocabularyGalaxyPage = () => {
         {data.status === "error" && (
           <div className={PANEL}>
             <ErrorState
-              title={g.error ? g.error.replace(/\.$/, "") : "Không tải được từ vựng"}
+              title={
+                g.error ? g.error.replace(/\.$/, "") : "Không tải được từ vựng"
+              }
               description={
                 import.meta.env.DEV && real.error
                   ? [real.error.status, real.error.code, real.error.message]
@@ -60,11 +62,8 @@ const VocabularyGalaxyPage = () => {
                   : null
               }
               action={
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <PillButton
-                    variant="primary"
-                    onClick={real.retry}
-                  >
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <PillButton variant="primary" onClick={real.retry}>
                     {g.retry || "Thử lại"}
                   </PillButton>
                   <PillButton
@@ -88,7 +87,10 @@ const VocabularyGalaxyPage = () => {
             <EmptyState
               icon={Sparkles}
               title={g.empty || "Sổ từ vựng của bạn còn trống."}
-              description={g.emptyHint || "Thêm từ vào sổ để thấy chúng thành những vì sao."}
+              description={
+                g.emptyHint ||
+                "Thêm từ vào sổ để thấy chúng thành những vì sao."
+              }
               action={
                 <PillButton
                   variant="primary"

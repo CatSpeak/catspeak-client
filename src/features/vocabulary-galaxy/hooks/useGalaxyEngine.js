@@ -4,8 +4,9 @@ import { detectQuality, GalaxyRenderer } from "../core/GalaxyRenderer"
 import { generateGalaxyLayout } from "../core/layoutGenerator"
 import { StarPicker } from "../core/raycaster"
 
-const AUTO_ROTATE = 0.035
+const AUTO_ROTATE = 0.035 // Quay thuận chiều kim đồng hồ (Clockwise)
 const PICK_RADIUS_MOUSE = 14
+const IDLE_RESUME_MS = 2500 // Tự động quay lại sau 2.5 giây không tương tác
 
 /**
  * Quản lý vòng đời Canvas + requestAnimationFrame.
@@ -21,9 +22,7 @@ const PICK_RADIUS_MOUSE = 14
  * @param {React.RefObject<HTMLElement>} [p.statsRef]  hiển thị FPS (tùy chọn)
  */
 export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelRefs, statsRef }) {
-  // Layout chỉ phụ thuộc vị trí (theo id) — không phụ thuộc trạng thái học.
-  // Nhờ vậy học xong 1 từ chỉ đổi buffer `states`, không dựng lại renderer,
-  // nên camera giữ nguyên và vị trí sao không nhảy.
+  // Layout phụ thuộc id từ vựng.
   const idKey = useMemo(() => words.map((w) => w.id).join("|"), [words])
   const layout = useMemo(
     () => generateGalaxyLayout(words, clusters),
@@ -32,10 +31,14 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
   )
   const cameraRef = useRef(null)
   const draggingRef = useRef(false)
+  const didDragRecentlyRef = useRef(false)
   const pointerRef = useRef(null) // {x, y} hoặc null
-  const interactedRef = useRef(false)
+  const lastInteractRef = useRef(0)
   const rendererRef = useRef(null)
+  const pickerRef = useRef(null)
+  const selectedIndexRef = useRef(-1)
   const [hoverIndex, setHoverIndex] = useState(-1)
+  const [selectedStarIndex, setSelectedStarIndex] = useState(-1)
   const [isWebGL, setIsWebGL] = useState(true)
 
   if (!cameraRef.current) cameraRef.current = new GalaxyCamera()
@@ -47,11 +50,41 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
     pointerRef.current = null
   }, [])
   const onInteract = useCallback(() => {
-    interactedRef.current = true
+    lastInteractRef.current = performance.now()
   }, [])
 
   const resetView = useCallback(() => {
+    selectedIndexRef.current = -1
+    setSelectedStarIndex(-1)
     cameraRef.current?.reset()
+  }, [])
+
+  const setFaceOnView = useCallback(() => {
+    selectedIndexRef.current = -1
+    setSelectedStarIndex(-1)
+    cameraRef.current?.setFaceOn()
+  }, [])
+
+  const setEdgeOnView = useCallback(() => {
+    selectedIndexRef.current = -1
+    setSelectedStarIndex(-1)
+    cameraRef.current?.setEdgeOn()
+  }, [])
+
+  const zoomIn = useCallback((step = 5) => {
+    lastInteractRef.current = performance.now()
+    cameraRef.current?.zoomInStep(step)
+  }, [])
+
+  const zoomOut = useCallback((step = 5) => {
+    lastInteractRef.current = performance.now()
+    cameraRef.current?.zoomOutStep(step)
+  }, [])
+
+  const selectStar = useCallback((index) => {
+    selectedIndexRef.current = index
+    setSelectedStarIndex(index)
+    if (rendererRef.current) rendererRef.current.selected = index
   }, [])
 
   useEffect(() => {
@@ -60,8 +93,9 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
     const camera = cameraRef.current
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
     const renderer = new GalaxyRenderer(canvas, layout, { quality: detectQuality(), reducedMotion })
-    const picker = new StarPicker(layout.positions)
+    const picker = new StarPicker(layout.positions, layout.states)
     rendererRef.current = renderer
+    pickerRef.current = picker
     setIsWebGL(renderer.isWebGL)
 
     let firstSize = true
@@ -70,6 +104,7 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
       camera.setViewport(renderer.width, renderer.height)
       if (firstSize) {
         camera.dist = camera.baseDist()
+        camera.targetDist = camera.dist
         firstSize = false
       }
       picker.invalidate()
@@ -87,7 +122,11 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
     const frame = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      const idleRotate = reducedMotion || interactedRef.current ? 0 : AUTO_ROTATE
+
+      // Tạm dừng quay khi đang kéo, hover trúng sao để đọc card, hoặc vừa mới cuộn/click (< 2.5s)
+      const isHovering = hovered >= 0
+      const isInteracting = draggingRef.current || isHovering || now - lastInteractRef.current < IDLE_RESUME_MS
+      const idleRotate = reducedMotion || isInteracting ? 0 : AUTO_ROTATE
       camera.update(dt, draggingRef.current, idleRotate)
       picker.invalidate()
 
@@ -97,23 +136,32 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
       if (ptr && !draggingRef.current) next = picker.pick(camera, ptr.x, ptr.y, PICK_RADIUS_MOUSE)
       if (next !== hovered) {
         hovered = next
-        renderer.hover = next
         setHoverIndex(next)
       }
 
+      renderer.hover = hovered
+      renderer.selected = selectedIndexRef.current
+      renderer.update(dt)
+
       renderer.render(camera, now)
 
-      // Tooltip bám theo sao.
+      // Tooltip bám theo sao (ưu tiên sao đang được chọn/ghim, nếu không thì sao hover)
+      const activeIdx = selectedIndexRef.current >= 0 ? selectedIndexRef.current : hovered
       const tip = tooltipRef.current
       if (tip) {
         const s =
-          hovered >= 0
-            ? camera.worldToScreen(layout.positions[hovered * 3], layout.positions[hovered * 3 + 1], layout.positions[hovered * 3 + 2])
+          activeIdx >= 0
+            ? camera.worldToScreen(layout.positions[activeIdx * 3], layout.positions[activeIdx * 3 + 1], layout.positions[activeIdx * 3 + 2])
             : null
         if (s) {
           tip.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
-          tip.dataset.side = s.x > renderer.width - 220 ? "left" : "right"
-          tip.dataset.vert = s.y < 140 ? "below" : "above"
+          tip.dataset.side = s.x > renderer.width - 264 ? "left" : "right"
+          tip.dataset.vert = s.y < 220 ? "below" : "above"
+          tip.style.opacity = "1"
+          tip.style.pointerEvents = selectedIndexRef.current >= 0 ? "auto" : "none"
+        } else {
+          tip.style.opacity = "0"
+          tip.style.pointerEvents = "none"
         }
       }
 
@@ -128,11 +176,16 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
           return
         }
         el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) translate(-50%, -50%)`
-        // Mờ dần khi zoom sát vào cụm, rõ khi nhìn tổng thể.
-        el.style.opacity = String(Math.max(0, Math.min(0.9, (camera.dist - 0.45) * 1.6)) * renderer.intro(now))
+        // Rõ khi nhìn tổng thể face-on, mờ dần khi zoom cận cảnh hoặc nhìn nghiêng edge-on.
+        const pitchFade = Math.sin(Math.max(0.15, camera.pitch))
+        const distFade = Math.max(0, Math.min(0.88, (camera.dist - 0.6) * 0.35))
+        el.style.opacity = String(distFade * pitchFade * renderer.intro(now))
       })
 
       // FPS
+      if (statsRef?.current && !statsRef.current.textContent) {
+        statsRef.current.textContent = `-- FPS · ${layout.n} stars`
+      }
       frames++
       if (now - fpsStart >= 500) {
         const fps = Math.round((frames * 1000) / (now - fpsStart))
@@ -149,12 +202,17 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
       ro.disconnect()
       renderer.dispose()
       rendererRef.current = null
+      pickerRef.current = null
     }
   }, [layout, canvasRef, tooltipRef, labelRefs, statsRef])
 
   // Đồng bộ trạng thái học vào buffer GPU mỗi khi `words` đổi.
   // Chỉ ghi buffer `states` — không dựng lại renderer, nên camera giữ nguyên.
-  const stateKey = useMemo(() => words.map((w) => w.aState ?? 0).join(","), [words])
+  const stateKey = useMemo(() => {
+    let sum = 0
+    for (let i = 0; i < words.length; i++) sum = (sum * 5 + (words[i].aState ?? 0)) | 0
+    return `${words.length}_${sum}`
+  }, [words])
   useEffect(() => {
     const renderer = rendererRef.current
     if (!renderer) return
@@ -163,15 +221,52 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
       states[i] = w.aState ?? 0
     })
     renderer.setStates(states)
+    pickerRef.current?.setStates(states)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stateKey đại diện cho words
   }, [stateKey, layout])
+
+  const pickAt = useCallback((screenX, screenY, radius = 24) => {
+    if (!pickerRef.current || !cameraRef.current) return -1
+    return pickerRef.current.pick(cameraRef.current, screenX, screenY, radius)
+  }, [])
+
+  const focusStar = useCallback(
+    (index, dist) => {
+      if (index < 0 || index >= layout.n || !cameraRef.current) return
+      const px = layout.positions[index * 3]
+      const py = layout.positions[index * 3 + 1]
+      const pz = layout.positions[index * 3 + 2]
+      cameraRef.current.focusOn([px, py, pz], dist)
+      selectedIndexRef.current = index
+      setSelectedStarIndex(index)
+      if (rendererRef.current) rendererRef.current.selected = index
+      lastInteractRef.current = performance.now()
+    },
+    [layout],
+  )
+
+  // Khi layout đổi:
+  useEffect(() => {
+    if (rendererRef.current) {
+      rendererRef.current.updateLayout(layout)
+      pickerRef.current = new StarPicker(layout.positions, layout.states)
+    }
+  }, [layout])
 
   return {
     layout,
     cameraRef,
     hoverIndex,
+    selectedStarIndex,
+    selectStar,
     isWebGL,
     resetView,
-    controls: { onHover, onLeave, onInteract, draggingRef },
+    setFaceOnView,
+    setEdgeOnView,
+    zoomIn,
+    zoomOut,
+    controls: { onHover, onLeave, onInteract, draggingRef, didDragRecentlyRef },
+    pickAt,
+    focusStar,
   }
 }

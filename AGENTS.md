@@ -8,3 +8,6 @@
 ## 2. Feature-Based Architecture
 - **Features (`src/features/<feature-name>/`):** Colocate all feature-specific components, hooks, state, and API calls within their feature folder.
 - **Shared (`src/shared/`):** Place reusable UI primitives, generic hooks, utilities, and layout wrappers used across multiple features here.
+
+## 3. Architecture & Design Guidelines
+- Consult `docs/` for domain-specific architectural baselines and UX conventions before modifying feature logic (e.g., `docs/GALAXY_DESIGN_GUIDELINES.md`, `docs/LOADING_GUIDELINES.md`, `docs/TOAST_GUIDELINES.md`).
