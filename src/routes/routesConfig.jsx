@@ -135,6 +135,7 @@ const MyCalendarPage = lazy(
 )
 
 import ProfilePageSkeleton from "@/features/profile/components/ProfilePageSkeleton"
+import LegacyProfileRedirect from "./LegacyProfileRedirect"
 const PlacementSessionPage = lazy(
   () => import("@/features/placement-test/pages/PlacementSessionPage"),
 )
@@ -1725,6 +1726,10 @@ const routesConfig = [
             ),
           },
         ],
+      },
+      {
+        path: "/profile/:accountId",
+        element: <LegacyProfileRedirect />,
       },
       {
         path: "/invite/:code",

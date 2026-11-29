@@ -94,7 +94,7 @@ describe("ISS-03 / ISS-46: CSP and resource icon consistency", () => {
 
   it("self-hosts every card image and never stores SVG or remote URLs", () => {
     const data = fs.readFileSync(
-      path.join(ROOT, "src/features/websites/config/websitesData.js"),
+      path.join(ROOT, "src/features/websites/config/websitesCatalog.js"),
       "utf8",
     )
     const imgs = [...data.matchAll(/img:\s*"([^"]*)"/g)].map((m) => m[1])
@@ -110,7 +110,7 @@ describe("ISS-03 / ISS-46: CSP and resource icon consistency", () => {
   it("stores only raster icons within the size budget with valid magic bytes", () => {
     const iconDir = path.join(ROOT, "public/website-icons")
     const data = fs.readFileSync(
-      path.join(ROOT, "src/features/websites/config/websitesData.js"),
+      path.join(ROOT, "src/features/websites/config/websitesCatalog.js"),
       "utf8",
     )
     const files = [...data.matchAll(/img:\s*"\/website-icons\/([^"]+)"/g)].map(

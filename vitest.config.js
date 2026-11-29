@@ -28,6 +28,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      "og/**/*.test.js",
       "src/shared/**/*.test.{js,jsx}",
       "src/store/**/*.test.{js,jsx}",
       "src/layouts/**/*.test.{js,jsx}",
