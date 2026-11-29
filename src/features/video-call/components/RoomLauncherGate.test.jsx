@@ -13,6 +13,7 @@ const mockState = {
 
 const harness = vi.hoisted(() => ({
   roomAccess: { data: null, isLoading: false, isError: false },
+  roomAccessCalls: [],
   release: {
     data: null,
     isLoading: false,
@@ -26,7 +27,16 @@ vi.mock("react-redux", () => ({
 }))
 
 vi.mock("@/store/api/authApi", () => ({
-  useGetDesktopRoomAccessQuery: () => harness.roomAccess,
+  useGetDesktopRoomAccessQuery: (roomId, options) => {
+    harness.roomAccessCalls.push({ roomId, skip: options?.skip })
+    const state = harness.roomAccess
+    return {
+      ...state,
+      currentData:
+        "currentData" in state ? state.currentData : state.data,
+      isFetching: state.isFetching ?? false,
+    }
+  },
   useGetDesktopLatestReleaseQuery: () => harness.release,
   useCreateDesktopLaunchCodeMutation: () => [harness.createLaunchCode],
 }))
@@ -99,6 +109,7 @@ let mounted = null
 beforeEach(() => {
   localStorage.clear()
   harness.createLaunchCode.mockReset()
+  harness.roomAccessCalls.length = 0
   harness.release = { data: null, isLoading: false, isError: false }
   harness.roomAccess = { data: null, isLoading: false, isError: false }
 })
@@ -141,6 +152,40 @@ describe("RoomLauncherGate desktop allowlist", () => {
 
     mounted = await renderGate()
 
+    expect(mounted.container.textContent).toContain("Room blocked")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+  })
+
+  it("keeps the spinner while switching rooms instead of trusting stale data", async () => {
+    window.catspeakDesktop = { openWebRoom: vi.fn() }
+    harness.roomAccess = {
+      data: { enabled: true },
+      currentData: undefined,
+      isLoading: false,
+      isFetching: true,
+      isError: false,
+    }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("Checking access")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+    expect(harness.createLaunchCode).not.toHaveBeenCalled()
+  })
+
+  it("checks AI room ids on Desktop even though web skips them", async () => {
+    window.catspeakDesktop = { openWebRoom: vi.fn() }
+    harness.roomAccess = {
+      data: { enabled: false },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate("/vi/meet/ai_room_1?ai=1")
+
+    expect(
+      harness.roomAccessCalls[harness.roomAccessCalls.length - 1],
+    ).toEqual({ roomId: "ai_room_1", skip: false })
     expect(mounted.container.textContent).toContain("Room blocked")
     expect(mounted.container.textContent).not.toContain("VideoCallRoom")
   })

@@ -378,7 +378,7 @@ export const applyAnnotationPacketToState = (
         lasers: {
           ...pruneAnnotationLasers(state.lasers, now),
           [key]: {
-            authorName: packet.authorName,
+            authorName: forcedAuthorName || packet.authorName,
             color: packet.color,
             trail,
           },

@@ -122,6 +122,24 @@ const DesktopAuthHandoffPage = () => {
   const showWebRoom = hasValidRoom && errorKind === HANDOFF_ERROR_KINDS.notAllowed
   const webRoomHref = `/${parsed.lang}/meet/${parsed.roomId}?web=1`
 
+  const openWebRoom = useCallback(() => {
+    const bridge =
+      typeof window !== "undefined" ? window.catspeakDesktop : undefined
+    if (bridge && typeof bridge.openWebRoom === "function") {
+      try {
+        Promise.resolve(
+          bridge.openWebRoom({ roomId: parsed.roomId, lang: parsed.lang }),
+        ).catch(() => {})
+        return
+      } catch {
+        // Fall through to the plain web URL below.
+      }
+    }
+    if (typeof window !== "undefined") {
+      window.location.href = webRoomHref
+    }
+  }, [parsed.lang, parsed.roomId, webRoomHref])
+
   return (
     <div className="flex min-h-[100dvh] w-full items-center justify-center bg-primaryBg px-4 py-8 text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
       <div className="w-full max-w-[480px] rounded-3xl border border-border bg-white p-6 shadow-xl dark:border-darkBorder dark:bg-[#1A1A1A] sm:p-8">
@@ -182,12 +200,13 @@ const DesktopAuthHandoffPage = () => {
             )}
 
             {showWebRoom && (
-              <a
-                href={webRoomHref}
+              <button
+                type="button"
+                onClick={openWebRoom}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-cath-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-cath-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-500"
               >
                 {copy.openWebRoom}
-              </a>
+              </button>
             )}
 
             <Link

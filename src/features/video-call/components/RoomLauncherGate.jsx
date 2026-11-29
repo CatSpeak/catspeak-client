@@ -99,17 +99,23 @@ const RoomLauncherGate = ({ children }) => {
       roomId &&
       !isReturningToCall &&
       !callEnded &&
-      !isAiRoom &&
-      (isDesktop || (!isMobileDevice() && !webFlagged && preference !== "web")),
+      (isDesktop ||
+        (!isAiRoom && !isMobileDevice() && !webFlagged && preference !== "web")),
   )
 
   const {
-    data: roomAccess,
+    currentData: roomAccess,
     isLoading: isRoomAccessLoading,
+    isFetching: isRoomAccessFetching,
     isError: isRoomAccessError,
   } = useGetDesktopRoomAccessQuery(roomId, {
     skip: !shouldCheckRoomAccess,
   })
+
+  // `data` can still hold the previous room's result while the new request is
+  // in flight; `currentData` is scoped to the active roomId.
+  const isCheckingRoomAccess =
+    isRoomAccessLoading || (isRoomAccessFetching && roomAccess === undefined)
 
   const roomDesktopEnabled = roomAccess?.enabled === true
 
@@ -232,7 +238,7 @@ const RoomLauncherGate = ({ children }) => {
   // Catspeak Desktop is allowlist-only: never render the meeting before the
   // room owner check succeeds.
   if (isDesktop && shouldCheckRoomAccess) {
-    if (isRoomAccessLoading) {
+    if (isCheckingRoomAccess) {
       return <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
     }
     if (isRoomAccessError || !roomDesktopEnabled) {
@@ -270,7 +276,7 @@ const RoomLauncherGate = ({ children }) => {
 
   // Web: wait for the access decision before showing anything so the desktop
   // launcher never flashes for a room that is about to fall back to web.
-  if (!isDesktop && shouldCheckRoomAccess && isRoomAccessLoading) {
+  if (!isDesktop && shouldCheckRoomAccess && isCheckingRoomAccess) {
     return <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
   }
 

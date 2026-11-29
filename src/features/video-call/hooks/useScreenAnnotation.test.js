@@ -800,11 +800,12 @@ describe("ticket 03 reducer", () => {
         y: 0.3,
         ts: 1000,
       }),
-      { now: 1000, senderAuthorId: "42" },
+      { now: 1000, senderAuthorId: "42", senderAuthorName: "Real Sender" },
     )
 
     expect(state.items).toEqual([])
     expect(state.lasers["42"].trail).toEqual([{ x: 0.2, y: 0.3, ts: 1000 }])
+    expect(state.lasers["42"].authorName).toBe("Real Sender")
 
     const next = applyAnnotationPacketToState(
       state,

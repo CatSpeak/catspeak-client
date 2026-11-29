@@ -104,6 +104,7 @@ afterEach(async () => {
     mounted.container.remove()
   }
   mounted = null
+  delete window.catspeakDesktop
 })
 
 describe("DesktopAuthHandoffPage", () => {
@@ -115,6 +116,8 @@ describe("DesktopAuthHandoffPage", () => {
           data: { errorCode: "AUTH_DESKTOP_ROOM_NOT_ALLOWED" },
         }),
     })
+    const openWebRoom = vi.fn().mockResolvedValue({ ok: true })
+    window.catspeakDesktop = { openWebRoom }
     const replaceState = vi
       .spyOn(window.history, "replaceState")
       .mockImplementation(() => {})
@@ -126,11 +129,12 @@ describe("DesktopAuthHandoffPage", () => {
     expect(mounted.container.textContent).toContain("Room blocked")
     expect(mounted.container.textContent).not.toContain("Retry")
 
-    const webLink = [...mounted.container.querySelectorAll("a")].find(
+    const webButton = [...mounted.container.querySelectorAll("button")].find(
       (node) => node.textContent.includes("Open on web"),
     )
-    expect(webLink).toBeTruthy()
-    expect(webLink.getAttribute("href")).toBe("/vi/meet/room_1?web=1")
+    expect(webButton).toBeTruthy()
+    await act(async () => webButton.click())
+    expect(openWebRoom).toHaveBeenCalledWith({ roomId: "room_1", lang: "vi" })
 
     replaceState.mockRestore()
   })
