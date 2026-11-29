@@ -463,11 +463,22 @@ export default {
     serverMessage: "服务器出现临时问题，请稍后重试。",
     unknownTitle: "无法登录",
     unknownMessage: "启动码兑换失败。请重试，或在网页中参加房间。",
+    notAllowedTitle: "此房间无法使用 Catspeak Desktop",
+    notAllowedMessage:
+      "房主尚未开通 Catspeak Desktop。你仍可以在网页浏览器中加入房间。",
+    openWebRoom: "在网页浏览器中打开房间",
     retry: "重试",
     backToRoom: "返回网页房间",
     backToHome: "返回社区",
     newCodeHint:
       "如果启动码已过期或已被使用，请返回房间并点击“打开 Catspeak Desktop”获取新的启动码。",
+  },
+  desktopRoomGate: {
+    checkingAccess: "正在检查房间访问权限...",
+    title: "此房间尚未启用 Catspeak Desktop",
+    message:
+      "Catspeak Desktop 目前仅对选定账号拥有的房间开放。你仍可以在网页浏览器中加入此房间。",
+    openWeb: "在网页浏览器中打开",
   },
   waitingScreen: {
     backToCommunity: "返回",
@@ -612,6 +623,7 @@ export default {
       overlayMouseMode: "鼠标模式",
       overlayDrawMode: "绘制模式",
       overlayUnavailable: "无法打开全屏叠加层。",
+      reopenOverlay: "重新打开全屏批注层",
     },
     moreOptions: "更多选项",
     watchTogether: {

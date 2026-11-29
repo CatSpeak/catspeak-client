@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Loader2, X, Youtube } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
@@ -13,6 +13,18 @@ import YouTubeSearchResultItem from "./YouTubeSearchResultItem"
 
 const MIN_QUERY_LENGTH = 2
 const MAX_QUERY_LENGTH = 100
+
+const mergeUniqueByVideoId = (existing, incoming) => {
+  const seen = new Set()
+  const merged = []
+  for (const item of [...(existing ?? []), ...(incoming ?? [])]) {
+    const id = item?.videoId
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    merged.push(item)
+  }
+  return merged
+}
 
 /**
  * WatchTogetherPanel — host drawer for the shared YouTube video.
@@ -47,6 +59,8 @@ const WatchTogetherPanel = ({
   const [startingVideoId, setStartingVideoId] = useState(null)
 
   const [triggerSearch] = useLazySearchMediaQuery()
+  const lastSearchedQueryRef = useRef("")
+  const searchSeqRef = useRef(0)
 
   const { data: status } = useGetMediaStatusQuery(
     sessionId,
@@ -54,6 +68,17 @@ const WatchTogetherPanel = ({
   )
 
   const isPlaying = status?.status === "active"
+
+  useEffect(() => {
+    if (!open) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      onClose?.()
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [onClose, open])
 
   const resolveSearchError = (error) => {
     const code = error?.data?.errorCode || error?.data?.code
@@ -106,7 +131,12 @@ const WatchTogetherPanel = ({
   }
 
   const runSearch = async (append = false) => {
-    const query = normalizeSearchQuery(input)
+    const typedQuery = normalizeSearchQuery(input)
+    const query =
+      append && lastSearchedQueryRef.current
+        ? lastSearchedQueryRef.current
+        : typedQuery
+
     if (query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH) {
       setInputError(
         watchTogether?.searchQueryLength ||
@@ -114,6 +144,10 @@ const WatchTogetherPanel = ({
       )
       return
     }
+
+    if (!append) lastSearchedQueryRef.current = query
+    const sequence = searchSeqRef.current + 1
+    searchSeqRef.current = sequence
 
     setInputError("")
     setSearchError("")
@@ -131,19 +165,28 @@ const WatchTogetherPanel = ({
         pageToken: append ? nextPageToken : undefined,
       }).unwrap()
 
+      // A slower response from an older query must never overwrite the
+      // results of the latest search.
+      if (sequence !== searchSeqRef.current) return
+
       setResults((previous) =>
-        append ? [...previous, ...response.items] : response.items,
+        append
+          ? mergeUniqueByVideoId(previous, response.items)
+          : response.items,
       )
       setNextPageToken(response.nextPageToken || null)
     } catch (error) {
+      if (sequence !== searchSeqRef.current) return
       setSearchError(resolveSearchError(error))
       if (!append) {
         setResults([])
         setNextPageToken(null)
       }
     } finally {
-      setIsSearching(false)
-      setIsLoadingMore(false)
+      if (sequence === searchSeqRef.current) {
+        setIsSearching(false)
+        setIsLoadingMore(false)
+      }
     }
   }
 
@@ -201,7 +244,12 @@ const WatchTogetherPanel = ({
       )}
       {/* Drawer */}
       {open && (
-        <div className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[420px] bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white shadow-2xl flex flex-col border-l border-border dark:border-[#3F3F3F] overflow-hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={watchTogether?.title || "Xem video chung"}
+          className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[420px] bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white shadow-2xl flex flex-col border-l border-border dark:border-[#3F3F3F] overflow-hidden"
+        >
           <div className="flex items-center justify-between px-4 py-3 border-b border-border dark:border-[#3F3F3F] shrink-0">
             <div className="flex items-center gap-2">
               <Youtube size={20} className="text-red-600" />

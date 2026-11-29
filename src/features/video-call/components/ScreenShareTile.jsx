@@ -97,7 +97,6 @@ const ScreenShareTile = ({
       user?.fullName ||
       user?.username ||
       user?.nickname ||
-      user?.email ||
       "Guest",
     allowAnnotation,
     moderatorAccountIds,
@@ -152,8 +151,10 @@ const ScreenShareTile = ({
         }
       }
     })
-    setVolume(initialVolume)
-    if (initialVolume > 0) setPrevVolume(initialVolume)
+    Promise.resolve().then(() => {
+      setVolume(initialVolume)
+      if (initialVolume > 0) setPrevVolume(initialVolume)
+    })
   }, [participant])
 
   const applyVolume = (val) => {
@@ -363,6 +364,30 @@ const ScreenShareTile = ({
             "Could not open the full-screen overlay."}
         </div>
       )}
+
+      {desktopOverlay.suppressed &&
+        isPresenter &&
+        screenShareSelection?.isFullDisplay === true &&
+        !trackRef?.isMockScreen && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              desktopOverlay.reopen()
+            }}
+            title={
+              annotationCopy.reopenOverlay ||
+              "Reopen full-screen annotation"
+            }
+            className="pointer-events-auto absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+          >
+            <MonitorUp size={13} />
+            <span>
+              {annotationCopy.reopenOverlay ||
+                "Reopen full-screen annotation"}
+            </span>
+          </button>
+        )}
 
       {/* Control Overlay */}
       <div

@@ -39,6 +39,7 @@ export const useDesktopOverlay = ({
   const bridge = useMemo(() => createDesktopOverlayBridge(scope), [scope])
   const [active, setActive] = useState(false)
   const [error, setError] = useState(null)
+  const [suppressed, setSuppressed] = useState(false)
 
   const activeRef = useRef(false)
   const activeTrackRef = useRef(null)
@@ -52,6 +53,10 @@ export const useDesktopOverlay = ({
   const canAnnotate = annotation?.canAnnotate === true
   const presenterLocked = annotation?.presenterLocked === true
   const applyLocalPacket = annotation?.applyLocalPacket
+  const undo = annotation?.undo
+  const redo = annotation?.redo
+  const clearScope = annotation?.clearScope
+  const setPresenterLock = annotation?.setPresenterLock
   const authorId = annotation?.authorId
   const authorName = annotation?.authorName
   const lasersKey = JSON.stringify(lasers ?? [])
@@ -70,6 +75,10 @@ export const useDesktopOverlay = ({
       authorId,
       authorName,
       applyLocalPacket,
+      undo,
+      redo,
+      clearScope,
+      setPresenterLock,
       onToolChange,
       onColorChange,
       onWidthChange,
@@ -165,8 +174,25 @@ export const useDesktopOverlay = ({
         current.onWidthChange?.(control.width)
         return
       }
+      if (control.type === "undo") {
+        current.undo?.()
+        return
+      }
+      if (control.type === "redo") {
+        current.redo?.()
+        return
+      }
+      if (control.type === "clear") {
+        current.clearScope?.(control.scope)
+        return
+      }
+      if (control.type === "presenter-lock") {
+        current.setPresenterLock?.(control.locked)
+        return
+      }
       if (control.type === "exit") {
         suppressedTrackRef.current = current.trackSid
+        setSuppressed(true)
         setError(null)
         stopOverlay()
       }
@@ -183,6 +209,7 @@ export const useDesktopOverlay = ({
       suppressedTrackRef.current !== trackSid
     ) {
       suppressedTrackRef.current = null
+      Promise.resolve().then(() => setSuppressed(false))
     }
 
     const displayId = selection?.displayId ?? null
@@ -194,7 +221,7 @@ export const useDesktopOverlay = ({
       trackSid,
       displayId,
       overlayTrackSid: activeTrackRef.current,
-      suppressedTrackSid: suppressedTrackRef.current,
+      suppressedTrackSid: suppressed ? suppressedTrackRef.current : null,
     })
 
     if (decision === "idle" || decision === "keep") return
@@ -232,6 +259,8 @@ export const useDesktopOverlay = ({
 
       activeRef.current = true
       setActive(true)
+      suppressedTrackRef.current = null
+      setSuppressed(false)
       bridgeRef.current.setMode(
         latestRef.current.canAnnotate
           ? overlayModeForTool(latestRef.current.tool)
@@ -256,6 +285,7 @@ export const useDesktopOverlay = ({
     selection?.displayId,
     selection?.isFullDisplay,
     stopOverlay,
+    suppressed,
     trackSid,
   ])
 
@@ -315,10 +345,18 @@ export const useDesktopOverlay = ({
     [],
   )
 
+  const reopen = useCallback(() => {
+    suppressedTrackRef.current = null
+    setSuppressed(false)
+    setError(null)
+  }, [])
+
   return {
     active,
     error,
     available: bridge.available,
+    suppressed,
+    reopen,
     mode: canAnnotate ? overlayModeForTool(tool) : "mouse",
   }
 }

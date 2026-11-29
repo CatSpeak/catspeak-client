@@ -9,6 +9,7 @@ import {
   isAiOrLearningPathRoom,
   isCatspeakDesktop,
   isMobileDevice,
+  isSafeHttpsUrl,
   setJoinPreference,
   shouldShowDesktopLauncher,
 } from "./desktopBridge.js"
@@ -89,7 +90,15 @@ describe("isAiOrLearningPathRoom", () => {
   it("honours AI flags in the query string", () => {
     expect(isAiOrLearningPathRoom("room_1", "?ai=1")).toBe(true)
     expect(isAiOrLearningPathRoom("room_1", "learningPath=true")).toBe(true)
+    expect(isAiOrLearningPathRoom("room_1", "?isLearningPath=true")).toBe(true)
     expect(isAiOrLearningPathRoom("room_1", "?web=1")).toBe(false)
+  })
+
+  it("honours router-state AI flags", () => {
+    expect(isAiOrLearningPathRoom("room_1", "", { isLearningPath: true })).toBe(true)
+    expect(isAiOrLearningPathRoom("room_1", "", { isAISession: true })).toBe(true)
+    expect(isAiOrLearningPathRoom("room_1", "", { fromQueue: true })).toBe(true)
+    expect(isAiOrLearningPathRoom("room_1", "", { fromQueue: false })).toBe(false)
   })
 })
 
@@ -101,6 +110,7 @@ describe("shouldShowDesktopLauncher", () => {
     isMobile: false,
     preference: "ask",
     isSignedIn: true,
+    roomDesktopEnabled: true,
   }
 
   it("shows the launcher for a signed-in human room on desktop web", () => {
@@ -123,6 +133,22 @@ describe("shouldShowDesktopLauncher", () => {
     expect(
       shouldShowDesktopLauncher({ ...base, search: "?ai=1" }),
     ).toBe(false)
+  })
+
+  it("fails closed until the API confirms the room allows Desktop", () => {
+    expect(
+      shouldShowDesktopLauncher({ ...base, roomDesktopEnabled: null }),
+    ).toBe(false)
+    expect(
+      shouldShowDesktopLauncher({ ...base, roomDesktopEnabled: false }),
+    ).toBe(false)
+  })
+
+  it("never shows the launcher when returning to a live call or after it ended", () => {
+    expect(
+      shouldShowDesktopLauncher({ ...base, isReturningToCall: true }),
+    ).toBe(false)
+    expect(shouldShowDesktopLauncher({ ...base, callEnded: true })).toBe(false)
   })
 
   it("bypasses when the URL forces the web or the user remembered web", () => {
@@ -231,6 +257,26 @@ describe("buildDesktopDeepLink", () => {
         code: "c",
       }),
     ).toBe("catspeak-staging://join?roomId=r1&lang=ja&code=c")
+  })
+
+  it("falls back to catspeak for any scheme outside the allowlist", () => {
+    expect(
+      buildDesktopDeepLink({
+        scheme: "evil-scheme",
+        roomId: "r1",
+        lang: "vi",
+      }),
+    ).toBe("catspeak://join?roomId=r1&lang=vi")
+  })
+})
+
+describe("isSafeHttpsUrl", () => {
+  it("accepts only absolute https URLs", () => {
+    expect(isSafeHttpsUrl("https://github.com/a.exe")).toBe(true)
+    expect(isSafeHttpsUrl("http://github.com/a.exe")).toBe(false)
+    expect(isSafeHttpsUrl("javascript:alert(1)")).toBe(false)
+    expect(isSafeHttpsUrl("not a url")).toBe(false)
+    expect(isSafeHttpsUrl(null)).toBe(false)
   })
 })
 

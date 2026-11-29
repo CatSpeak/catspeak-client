@@ -428,9 +428,30 @@ describe("translateOverlayEvent", () => {
     expect(
       translateOverlayEvent({ type: "width-change", width: 8 }, context),
     ).toEqual({ control: { type: "width-change", width: 8 } })
+    expect(translateOverlayEvent({ type: "undo" }, context)).toEqual({
+      control: { type: "undo" },
+    })
+    expect(translateOverlayEvent({ type: "redo" }, context)).toEqual({
+      control: { type: "redo" },
+    })
+    expect(
+      translateOverlayEvent({ type: "clear", scope: "all" }, context),
+    ).toEqual({ control: { type: "clear", scope: "all" } })
+    expect(
+      translateOverlayEvent({ type: "presenter-lock", locked: true }, context),
+    ).toEqual({ control: { type: "presenter-lock", locked: true } })
     expect(translateOverlayEvent({ type: "exit" }, context)).toEqual({
       control: { type: "exit" },
     })
+  })
+
+  it("rejects malformed control events", () => {
+    expect(
+      translateOverlayEvent({ type: "clear", scope: "others" }, context),
+    ).toBeNull()
+    expect(
+      translateOverlayEvent({ type: "presenter-lock", locked: "yes" }, context),
+    ).toBeNull()
   })
 
   it("rejects malformed events and events without a track", () => {

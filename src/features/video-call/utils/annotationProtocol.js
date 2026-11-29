@@ -27,6 +27,10 @@ export const MAX_SYNC_CHUNKS = 128
 export const MAX_STROKE_POINTS = 600
 export const MAX_POINT_BATCH = 2000
 export const MAX_ERASE_IDS = 500
+export const MAX_LIVE_STROKES = 64
+export const MAX_ITEM_ID_LENGTH = 128
+export const MAX_AUTHOR_ID_LENGTH = 64
+export const MAX_AUTHOR_NAME_LENGTH = 120
 
 /** Host fallback delay when the presenter did not answer a `sync-req`. */
 export const SYNC_REQUEST_FALLBACK_MS = 400
@@ -74,6 +78,18 @@ const isFiniteNumber = (value) =>
 const isNonEmptyString = (value) =>
   typeof value === "string" && value.length > 0
 
+const isBoundedString = (value, maxLength) =>
+  isNonEmptyString(value) && value.length <= maxLength
+
+const ANNOTATION_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
+
+const isAnnotationColor = (value) =>
+  typeof value === "string" && ANNOTATION_COLOR_PATTERN.test(value)
+
+const isItemId = (value) => isBoundedString(value, MAX_ITEM_ID_LENGTH)
+const isAuthorId = (value) => isBoundedString(value, MAX_AUTHOR_ID_LENGTH)
+const isAuthorName = (value) => isBoundedString(value, MAX_AUTHOR_NAME_LENGTH)
+
 const isNormalizedCoordinate = (value) =>
   isFiniteNumber(value) && value >= 0 && value <= 1
 
@@ -96,13 +112,13 @@ const isValidIdList = (ids) =>
   Array.isArray(ids) &&
   ids.length > 0 &&
   ids.length <= MAX_ERASE_IDS &&
-  ids.every(isNonEmptyString)
+  ids.every(isItemId)
 
 const hasItemIdentity = (item) =>
-  isNonEmptyString(item.id) &&
-  isNonEmptyString(item.color) &&
-  isNonEmptyString(item.authorId) &&
-  isNonEmptyString(item.authorName)
+  isItemId(item.id) &&
+  isAnnotationColor(item.color) &&
+  isAuthorId(item.authorId) &&
+  isAuthorName(item.authorName)
 
 const validateStrokeItem = (item) => {
   if (!item || typeof item !== "object") return null
@@ -220,11 +236,11 @@ export const validateAnnotationPacket = (raw) => {
 
   switch (raw.t) {
     case "stroke-start": {
-      if (!isNonEmptyString(raw.id)) return null
+      if (!isItemId(raw.id)) return null
       if (!ANNOTATION_TOOLS.has(raw.tool)) return null
-      if (!isNonEmptyString(raw.color)) return null
+      if (!isAnnotationColor(raw.color)) return null
       if (!isWidth(raw.width)) return null
-      if (!isNonEmptyString(raw.authorName)) return null
+      if (!isAuthorName(raw.authorName)) return null
       if (!isNormalizedPoint(raw.pt)) return null
       const packet = {
         ...base,
@@ -235,11 +251,11 @@ export const validateAnnotationPacket = (raw) => {
         authorName: raw.authorName,
         pt: roundPoint(raw.pt),
       }
-      if (isNonEmptyString(raw.authorId)) packet.authorId = raw.authorId
+      if (isAuthorId(raw.authorId)) packet.authorId = raw.authorId
       return packet
     }
     case "stroke-point": {
-      if (!isNonEmptyString(raw.id)) return null
+      if (!isItemId(raw.id)) return null
       if (
         !Array.isArray(raw.pts) ||
         raw.pts.length === 0 ||
@@ -263,9 +279,7 @@ export const validateAnnotationPacket = (raw) => {
       return item ? { ...base, item } : null
     }
     case "undo":
-      return isNonEmptyString(raw.id) && raw.id.length <= 256
-        ? { ...base, id: raw.id }
-        : null
+      return isItemId(raw.id) ? { ...base, id: raw.id } : null
     case "redo": {
       const item = validateAnnotationItem(raw.item)
       return item ? { ...base, item } : null
@@ -275,7 +289,7 @@ export const validateAnnotationPacket = (raw) => {
     case "clear": {
       if (!CLEAR_SCOPES.has(raw.scope)) return null
       const packet = { ...base, scope: raw.scope }
-      if (isNonEmptyString(raw.authorId)) packet.authorId = raw.authorId
+      if (isAuthorId(raw.authorId)) packet.authorId = raw.authorId
       return packet
     }
     case "presenter-lock":
@@ -283,8 +297,8 @@ export const validateAnnotationPacket = (raw) => {
         ? { ...base, locked: raw.locked }
         : null
     case "laser-move":
-      if (!isNonEmptyString(raw.authorName)) return null
-      if (!isNonEmptyString(raw.color)) return null
+      if (!isAuthorName(raw.authorName)) return null
+      if (!isAnnotationColor(raw.color)) return null
       if (!isNormalizedCoordinate(raw.x) || !isNormalizedCoordinate(raw.y)) {
         return null
       }
@@ -298,7 +312,7 @@ export const validateAnnotationPacket = (raw) => {
         ts: raw.ts,
       }
     case "sync-req":
-      return isNonEmptyString(raw.requesterId)
+      return isAuthorId(raw.requesterId)
         ? { ...base, requesterId: raw.requesterId }
         : null
     case "sync-snap": {

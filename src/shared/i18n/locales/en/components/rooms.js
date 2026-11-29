@@ -500,11 +500,22 @@ export default {
     unknownTitle: "Couldn't sign you in",
     unknownMessage:
       "The launch code couldn't be exchanged. Try again or join the room on the web.",
+    notAllowedTitle: "Catspeak Desktop isn't available for this room",
+    notAllowedMessage:
+      "The room owner hasn't been enabled for Catspeak Desktop yet. You can still join the room in your web browser.",
+    openWebRoom: "Open the room in a web browser",
     retry: "Try again",
     backToRoom: "Back to the room on web",
     backToHome: "Back to the community",
     newCodeHint:
       "If the code expired or was already used, go back to the room and choose “Open Catspeak Desktop” for a fresh one.",
+  },
+  desktopRoomGate: {
+    checkingAccess: "Checking room access...",
+    title: "This room hasn't enabled Catspeak Desktop",
+    message:
+      "Catspeak Desktop is currently available only for rooms owned by selected accounts. You can join this room in your web browser.",
+    openWeb: "Open in web browser",
   },
   waitingScreen: {
     backToCommunity: "Back",
@@ -658,6 +669,7 @@ export default {
       overlayMouseMode: "Mouse mode",
       overlayDrawMode: "Draw mode",
       overlayUnavailable: "Could not open the full-screen overlay.",
+      reopenOverlay: "Reopen full-screen annotation",
     },
     moreOptions: "More options",
     watchTogether: {

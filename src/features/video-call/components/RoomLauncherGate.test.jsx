@@ -1,0 +1,242 @@
+// @vitest-environment happy-dom
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const mockState = {
+  auth: { token: "jwt", isAuthenticated: true },
+  videoCall: { isInCall: false, callInfo: { roomId: null } },
+}
+
+const harness = vi.hoisted(() => ({
+  roomAccess: { data: null, isLoading: false, isError: false },
+  release: {
+    data: null,
+    isLoading: false,
+    isError: false,
+  },
+  createLaunchCode: vi.fn(),
+}))
+
+vi.mock("react-redux", () => ({
+  useSelector: (selector) => selector(mockState),
+}))
+
+vi.mock("@/store/api/authApi", () => ({
+  useGetDesktopRoomAccessQuery: () => harness.roomAccess,
+  useGetDesktopLatestReleaseQuery: () => harness.release,
+  useCreateDesktopLaunchCodeMutation: () => [harness.createLaunchCode],
+}))
+
+const copy = {
+  rooms: {
+    desktopLauncher: {
+      betaBadge: "BETA",
+      title: "Desktop launcher",
+      subtitle: "Install the desktop app",
+      version: "Version {{version}}",
+      downloadWindows: "Windows",
+      downloadMacArm: "macOS ARM",
+      downloadMacIntel: "macOS Intel",
+      downloadGeneric: "Download",
+      betaTitle: "Beta",
+      betaNote: "Unsigned",
+      betaWindows: "Windows note",
+      betaMac: "Mac note",
+      joinInBrowser: "Join in browser",
+      rememberChoice: "Remember",
+      loadingRelease: "Loading",
+      releaseUnavailable: "Unavailable",
+      openDesktop: "Open Desktop",
+      openingDesktop: "Opening",
+      openDesktopFailed: "Failed",
+      openDesktopRateLimited: "Slow down",
+    },
+    desktopRoomGate: {
+      checkingAccess: "Checking access",
+      title: "Room blocked",
+      message: "Open the room in your browser",
+      openWeb: "Open on web",
+    },
+    videoCall: { annotation: {} },
+  },
+}
+
+vi.mock("@/shared/context/LanguageContext", () => ({
+  useLanguage: () => ({ t: copy, language: "vi" }),
+}))
+
+import RoomLauncherGate from "./RoomLauncherGate"
+
+const renderGate = async (path = "/vi/meet/room_1") => {
+  const container = document.createElement("div")
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route
+            path="/:lang/meet/:id"
+            element={
+              <RoomLauncherGate>
+                <div data-testid="video-room">VideoCallRoom</div>
+              </RoomLauncherGate>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+  })
+  return { container, root }
+}
+
+let mounted = null
+
+beforeEach(() => {
+  localStorage.clear()
+  harness.createLaunchCode.mockReset()
+  harness.release = { data: null, isLoading: false, isError: false }
+  harness.roomAccess = { data: null, isLoading: false, isError: false }
+})
+
+afterEach(async () => {
+  if (mounted?.root) {
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+  }
+  mounted = null
+  delete window.catspeakDesktop
+})
+
+describe("RoomLauncherGate desktop allowlist", () => {
+  it("blocks a disallowed room in Catspeak Desktop and opens it on web", async () => {
+    const openWebRoom = vi.fn().mockResolvedValue({ ok: true })
+    window.catspeakDesktop = { openWebRoom }
+    harness.roomAccess = {
+      data: { enabled: false, rolloutMode: "allowlist", reason: "not_in_allowlist" },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("Room blocked")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+
+    const button = [...mounted.container.querySelectorAll("button")].find(
+      (node) => node.textContent.includes("Open on web"),
+    )
+    await act(async () => button.click())
+
+    expect(openWebRoom).toHaveBeenCalledWith({ roomId: "room_1", lang: "vi" })
+  })
+
+  it("fails closed when the room-access API errors", async () => {
+    window.catspeakDesktop = { openWebRoom: vi.fn() }
+    harness.roomAccess = { data: undefined, isLoading: false, isError: true }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("Room blocked")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+  })
+
+  it("renders the meeting in Catspeak Desktop only when allowed", async () => {
+    window.catspeakDesktop = { openWebRoom: vi.fn() }
+    harness.roomAccess = {
+      data: { enabled: true, rolloutMode: "allowlist", reason: "allowed" },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+    expect(mounted.container.textContent).not.toContain("Room blocked")
+  })
+})
+
+describe("RoomLauncherGate web fallback", () => {
+  it("shows the waiting state while room access is loading", async () => {
+    harness.roomAccess = { data: undefined, isLoading: true, isError: false }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("Checking access")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+    expect(mounted.container.textContent).not.toContain("Desktop launcher")
+  })
+
+  it("renders the web room directly when the room is not allowed", async () => {
+    harness.roomAccess = {
+      data: { enabled: false },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+    expect(mounted.container.textContent).not.toContain("Desktop launcher")
+  })
+
+  it("shows the launcher for an allowed room and never auto-burns a code for ask", async () => {
+    harness.roomAccess = {
+      data: { enabled: true },
+      isLoading: false,
+      isError: false,
+    }
+    harness.release = {
+      data: {
+        version: "1.0.0",
+        protocolScheme: "catspeak",
+        downloads: {
+          "win-x64": { url: "https://github.com/a.exe", sizeBytes: 1024 },
+        },
+      },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate()
+    await act(async () => {})
+
+    expect(mounted.container.textContent).toContain("Desktop launcher")
+    expect(harness.createLaunchCode).not.toHaveBeenCalled()
+  })
+
+  it("auto-attempts only when the remembered preference is desktop", async () => {
+    localStorage.setItem("catspeak:desktop:joinPreference", "desktop")
+    harness.roomAccess = {
+      data: { enabled: true },
+      isLoading: false,
+      isError: false,
+    }
+    harness.release = {
+      data: {
+        version: "1.0.0",
+        protocolScheme: "catspeak",
+        downloads: {
+          "win-x64": { url: "https://github.com/a.exe", sizeBytes: 1024 },
+        },
+      },
+      isLoading: false,
+      isError: false,
+    }
+    harness.createLaunchCode.mockReturnValue({
+      unwrap: () => Promise.resolve({}),
+    })
+
+    mounted = await renderGate()
+    await act(async () => {})
+
+    expect(harness.createLaunchCode).toHaveBeenCalledWith({
+      roomId: "room_1",
+      lang: "vi",
+    })
+  })
+})

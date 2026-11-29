@@ -8,6 +8,7 @@ export const HANDOFF_ERROR_KINDS = {
   invalid: "invalid",
   expired: "expired",
   used: "used",
+  notAllowed: "notAllowed",
   rateLimited: "rateLimited",
   network: "network",
   server: "server",
@@ -26,6 +27,10 @@ const ERROR_META = {
   [HANDOFF_ERROR_KINDS.used]: {
     titleKey: "usedTitle",
     messageKey: "usedMessage",
+  },
+  [HANDOFF_ERROR_KINDS.notAllowed]: {
+    titleKey: "notAllowedTitle",
+    messageKey: "notAllowedMessage",
   },
   [HANDOFF_ERROR_KINDS.rateLimited]: {
     titleKey: "rateLimitedTitle",
@@ -57,6 +62,7 @@ const SERVER_ERROR_CODES = {
   AUTH_DESKTOP_LAUNCH_CODE_EXPIRED: HANDOFF_ERROR_KINDS.expired,
   AUTH_DESKTOP_LAUNCH_CODE_ALREADY_USED: HANDOFF_ERROR_KINDS.used,
   AUTH_DESKTOP_LAUNCH_CODE_RATE_LIMITED: HANDOFF_ERROR_KINDS.rateLimited,
+  AUTH_DESKTOP_ROOM_NOT_ALLOWED: HANDOFF_ERROR_KINDS.notAllowed,
 }
 
 /**
@@ -103,6 +109,7 @@ export function classifyHandoffError(error) {
 
   if (status === 429) return HANDOFF_ERROR_KINDS.rateLimited
   if (status === 409) return HANDOFF_ERROR_KINDS.used
+  if (status === 403) return HANDOFF_ERROR_KINDS.notAllowed
   if (typeof status === "number" && status >= 500)
     return HANDOFF_ERROR_KINDS.server
 

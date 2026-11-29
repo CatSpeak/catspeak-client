@@ -216,7 +216,7 @@ describe("encode / decode", () => {
       trackSid: TRACK,
       t: "laser-move",
       authorName: "An",
-      color: "#fff",
+      color: "#ffffff",
       x: 0.5,
       y: 0.4,
       ts: 123,
@@ -406,7 +406,7 @@ describe("ticket 03 packets", () => {
     const laser = buildLaserMovePacket({
       trackSid: TRACK,
       authorName: "An",
-      color: "#fff",
+      color: "#ffffff",
       x: 0.2,
       y: 0.3,
       ts: 1234,

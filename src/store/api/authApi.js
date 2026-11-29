@@ -210,6 +210,15 @@ export const authApi = baseApi.injectEndpoints({
       }),
     }),
 
+    // Authenticated: whether Catspeak Desktop is enabled for this room. The
+    // API resolves the room owner against a user-scoped allowlist.
+    getDesktopRoomAccess: builder.query({
+      query: (roomId) => ({
+        url: `/desktop/room-access?roomId=${encodeURIComponent(roomId)}`,
+        method: "GET",
+      }),
+    }),
+
     // Authenticated: one-time launch code that hands this browser session to
     // Catspeak Desktop. The API stores only its SHA-256 hash (120s TTL).
     createDesktopLaunchCode: builder.mutation({
@@ -289,6 +298,7 @@ export const {
   useLogoutMutation,
   useGetProfileQuery,
   useGetDesktopLatestReleaseQuery,
+  useGetDesktopRoomAccessQuery,
   useCreateDesktopLaunchCodeMutation,
   useExchangeDesktopLaunchCodeMutation,
 

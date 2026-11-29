@@ -1,4 +1,4 @@
-import { useCallback, useState, useMemo, useRef } from "react"
+import { useCallback, useState, useMemo, useRef, useEffect } from "react"
 import {
   useRoomContext,
   useLocalParticipant,
@@ -116,6 +116,17 @@ export const useScreenShare = ({
   const clearScreenShareSelection = useCallback(() => {
     setScreenShareSelection(null)
   }, [])
+
+  // A remote stop, a track loss or the user stopping the share elsewhere must
+  // drop the stale full-display selection so the OS overlay cannot reopen for
+  // a track that is no longer being shared.
+  useEffect(() => {
+    if (isScreenShareEnabled) return
+    clearScreenShareSelection()
+    if (desktopBridge && typeof desktopBridge.clearScreenSource === "function") {
+      Promise.resolve(desktopBridge.clearScreenSource()).catch(() => {})
+    }
+  }, [clearScreenShareSelection, desktopBridge, isScreenShareEnabled])
 
   const loadScreenSources = useCallback(async () => {
     setIsLoadingScreenSources(true)

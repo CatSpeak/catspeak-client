@@ -477,11 +477,22 @@ export default {
     unknownTitle: "Chưa thể đăng nhập",
     unknownMessage:
       "Không thể đổi mã bàn giao. Hãy thử lại hoặc tham gia phòng trên web.",
+    notAllowedTitle: "Phòng này chưa mở Catspeak Desktop",
+    notAllowedMessage:
+      "Chủ phòng chưa được mở tính năng Catspeak Desktop. Bạn vẫn có thể tham gia phòng bằng trình duyệt web.",
+    openWebRoom: "Mở phòng trên trình duyệt web",
     retry: "Thử lại",
     backToRoom: "Quay về phòng trên web",
     backToHome: "Về trang cộng đồng",
     newCodeHint:
       "Nếu mã đã hết hạn hoặc đã dùng, hãy quay lại phòng và bấm “Mở Catspeak Desktop” để nhận mã mới.",
+  },
+  desktopRoomGate: {
+    checkingAccess: "Đang kiểm tra quyền vào phòng...",
+    title: "Phòng này chưa mở tính năng Catspeak Desktop",
+    message:
+      "Catspeak Desktop hiện chỉ mở cho phòng của một số tài khoản được chọn. Bạn vẫn có thể tham gia phòng bằng trình duyệt web.",
+    openWeb: "Mở trên trình duyệt web",
   },
   waitingScreen: {
     backToCommunity: "Quay lại",
@@ -637,6 +648,7 @@ export default {
       overlayMouseMode: "Chế độ chuột",
       overlayDrawMode: "Chế độ vẽ",
       overlayUnavailable: "Không thể mở overlay toàn màn hình.",
+      reopenOverlay: "Mở lại lớp vẽ toàn màn hình",
     },
     moreOptions: "Tùy chọn khác",
     watchTogether: {

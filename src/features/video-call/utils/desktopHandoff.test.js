@@ -136,6 +136,12 @@ describe("classifyHandoffError", () => {
     expect(
       classifyHandoffError(apiError("AUTH_DESKTOP_LAUNCH_CODE_RATE_LIMITED")),
     ).toBe(HANDOFF_ERROR_KINDS.rateLimited)
+    expect(
+      classifyHandoffError(apiError("AUTH_DESKTOP_ROOM_NOT_ALLOWED")),
+    ).toBe(HANDOFF_ERROR_KINDS.notAllowed)
+    expect(classifyHandoffError({ status: 403, data: {} })).toBe(
+      HANDOFF_ERROR_KINDS.notAllowed,
+    )
   })
 
   it("maps HTTP status fallbacks and transport failures", () => {
@@ -175,6 +181,7 @@ describe("handoff error copy and retry state", () => {
     expect(isRetryableHandoffError(HANDOFF_ERROR_KINDS.invalid)).toBe(false)
     expect(isRetryableHandoffError(HANDOFF_ERROR_KINDS.expired)).toBe(false)
     expect(isRetryableHandoffError(HANDOFF_ERROR_KINDS.used)).toBe(false)
+    expect(isRetryableHandoffError(HANDOFF_ERROR_KINDS.notAllowed)).toBe(false)
   })
 })
 

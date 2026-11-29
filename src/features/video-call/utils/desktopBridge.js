@@ -43,8 +43,15 @@ export function isCatspeakDesktop({ bridge, userAgent } = {}) {
   return Boolean(desktopBridge) || /CatspeakDesktop/i.test(ua || "")
 }
 
-export function isAiOrLearningPathRoom(roomId, search = "") {
+export function isAiOrLearningPathRoom(roomId, search = "", state = null) {
   if (/^lp[_-]/i.test(String(roomId || ""))) return true
+  if (
+    state?.isLearningPath === true ||
+    state?.isAISession === true ||
+    state?.fromQueue === true
+  ) {
+    return true
+  }
 
   try {
     const params = new URLSearchParams(
@@ -52,7 +59,11 @@ export function isAiOrLearningPathRoom(roomId, search = "") {
         ? String(search).slice(1)
         : String(search || ""),
     )
-    const flag = params.get("ai") ?? params.get("learningPath") ?? params.get("lp")
+    const flag =
+      params.get("ai") ??
+      params.get("learningPath") ??
+      params.get("isLearningPath") ??
+      params.get("lp")
     return flag === "1" || flag === "true"
   } catch {
     return false
@@ -66,10 +77,16 @@ export function shouldShowDesktopLauncher({
   isMobile = isMobileDevice(),
   preference = getJoinPreference(),
   isSignedIn = true,
+  isReturningToCall = false,
+  callEnded = false,
+  roomDesktopEnabled = null,
 } = {}) {
   if (!isSignedIn) return false
   if (isDesktop) return false
   if (isMobile) return false
+  if (isReturningToCall === true) return false
+  if (callEnded === true) return false
+  if (roomDesktopEnabled !== true) return false
   if (isAiOrLearningPathRoom(roomId, search)) return false
 
   try {
@@ -164,10 +181,14 @@ export function getDesktopReleaseState({
 }
 
 export function buildDesktopDeepLink({ scheme, roomId, lang, code } = {}) {
-  const resolvedScheme =
+  const allowedSchemes = ["catspeak", "catspeak-staging"]
+  const requestedScheme =
     typeof scheme === "string" && scheme.trim()
       ? scheme.trim()
       : getProtocolScheme()
+  const resolvedScheme = allowedSchemes.includes(requestedScheme)
+    ? requestedScheme
+    : "catspeak"
 
   const params = new URLSearchParams()
   if (roomId != null && roomId !== "") params.set("roomId", String(roomId))
@@ -176,4 +197,14 @@ export function buildDesktopDeepLink({ scheme, roomId, lang, code } = {}) {
 
   const query = params.toString()
   return `${resolvedScheme}://join${query ? `?${query}` : ""}`
+}
+
+/** Only a real https URL may become a download href in the launcher. */
+export function isSafeHttpsUrl(url) {
+  try {
+    const parsed = new URL(String(url || ""))
+    return parsed.protocol === "https:"
+  } catch {
+    return false
+  }
 }

@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowLeft, Loader2, RefreshCw } from "lucide-react"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useExchangeDesktopLaunchCodeMutation } from "@/store/api/authApi"
+import { baseApi } from "@/store/api/baseApi"
+import { socialApi } from "@/store/api/social/socialApi"
 import { setCredentials } from "@/store/slices/authSlice"
 import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
 import {
@@ -71,6 +73,10 @@ const DesktopAuthHandoffPage = () => {
         }).unwrap(),
       )
       dispatch(setCredentials(auth))
+      // Drop every cached response from the previous identity as well as the
+      // handoff query itself, which never needs to be refetched.
+      dispatch(baseApi.util.resetApiState())
+      dispatch(socialApi.util.resetApiState())
       if (mountedRef.current) {
         setStatus("success")
         navigate(`/${parsed.lang}/meet/${parsed.roomId}`, { replace: true })
@@ -91,6 +97,17 @@ const DesktopAuthHandoffPage = () => {
     void Promise.resolve().then(retry)
   }, [parsed.code, parsed.valid, retry])
 
+  // The one-time code must not survive in the URL bar or browser history.
+  useEffect(() => {
+    if (!parsed.valid || typeof window === "undefined") return
+    try {
+      window.history.replaceState(null, "", "/desktop/handoff")
+    } catch {
+      // History may be unavailable in a sandboxed webview; the code is
+      // still single-use and short-lived.
+    }
+  }, [parsed.valid])
+
   const hasValidRoom =
     parsed.roomId && HANDOFF_ROOM_ID_PATTERN.test(parsed.roomId)
   const roomHref = hasValidRoom
@@ -99,8 +116,11 @@ const DesktopAuthHandoffPage = () => {
 
   const meta = getHandoffErrorMeta(errorKind)
   const isBusy = status === "exchanging"
-  const showRetry = parsed.valid && status === "error"
+  const showRetry =
+    parsed.valid && status === "error" && isRetryableHandoffError(errorKind)
   const showBackToRoom = hasValidRoom
+  const showWebRoom = hasValidRoom && errorKind === HANDOFF_ERROR_KINDS.notAllowed
+  const webRoomHref = `/${parsed.lang}/meet/${parsed.roomId}?web=1`
 
   return (
     <div className="flex min-h-[100dvh] w-full items-center justify-center bg-primaryBg px-4 py-8 text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
@@ -159,6 +179,15 @@ const DesktopAuthHandoffPage = () => {
               >
                 {copy.retry}
               </PillButton>
+            )}
+
+            {showWebRoom && (
+              <a
+                href={webRoomHref}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-cath-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-cath-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-500"
+              >
+                {copy.openWebRoom}
+              </a>
             )}
 
             <Link

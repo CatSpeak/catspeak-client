@@ -9,6 +9,10 @@ import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
 import {
   ANNOTATION_TOPIC,
   MAX_ANNOTATION_ITEMS,
+  MAX_AUTHOR_NAME_LENGTH,
+  MAX_AUTHOR_ID_LENGTH,
+  MAX_LIVE_STROKES,
+  MAX_STROKE_POINTS,
   SHAPE_TOOLS,
   SYNC_REQUEST_FALLBACK_MS,
   appendAnnotationItem,
@@ -236,13 +240,13 @@ const clearLiveStrokes = (liveStrokes, { scope, authorId, canModerate }) => {
 
 const canEraseItem = (item, senderAuthorId, canModerate) => {
   if (canModerate) return true
-  if (senderAuthorId == null || item?.authorId == null) return true
+  if (senderAuthorId == null || item?.authorId == null) return false
   return String(item.authorId) === String(senderAuthorId)
 }
 
 const canUndoItem = (item, senderAuthorId) => {
   if (!item) return false
-  if (senderAuthorId == null || item.authorId == null) return true
+  if (senderAuthorId == null || item.authorId == null) return false
   return String(item.authorId) === String(senderAuthorId)
 }
 
@@ -257,6 +261,7 @@ const MEMBER_DRAW_PACKET_TYPES = new Set([
   "stroke-end",
   "shape-commit",
   "text-commit",
+  "redo",
   "laser-move",
 ])
 
@@ -270,6 +275,7 @@ export const applyAnnotationPacketToState = (
   {
     now = Date.now(),
     senderAuthorId = null,
+    senderAuthorName = null,
     canModerate = false,
     senderCanModerate = null,
     memberDrawAllowed = true,
@@ -281,6 +287,20 @@ export const applyAnnotationPacketToState = (
   // Receiver-side check: the sender must be allowed to moderate. When the
   // caller cannot resolve the sender's role, keep the ticket-02 fallback.
   const senderModerates = senderCanModerate ?? canModerate
+  const forcedAuthorId =
+    senderAuthorId != null ? String(senderAuthorId) : null
+  const forcedAuthorName =
+    typeof senderAuthorName === "string" && senderAuthorName.trim()
+      ? senderAuthorName.trim().slice(0, MAX_AUTHOR_NAME_LENGTH)
+      : null
+  const stampAuthor = (item) => {
+    if (!item || forcedAuthorId == null) return item
+    return {
+      ...item,
+      authorId: forcedAuthorId,
+      authorName: forcedAuthorName || item.authorName,
+    }
+  }
 
   if (
     memberDrawAllowed === false &&
@@ -292,14 +312,21 @@ export const applyAnnotationPacketToState = (
 
   switch (packet.t) {
     case "stroke-start": {
+      const exists = Object.prototype.hasOwnProperty.call(
+        state.liveStrokes,
+        packet.id,
+      )
+      if (!exists && Object.keys(state.liveStrokes).length >= MAX_LIVE_STROKES) {
+        return state
+      }
       const live = {
         id: packet.id,
         kind: "stroke",
         tool: packet.tool,
         color: packet.color,
         width: packet.width,
-        authorId: packet.authorId ?? senderAuthorId ?? null,
-        authorName: packet.authorName,
+        authorId: forcedAuthorId || packet.authorId || null,
+        authorName: forcedAuthorName || packet.authorName,
         pts: [packet.pt],
         createdAt: now,
       }
@@ -315,12 +342,15 @@ export const applyAnnotationPacketToState = (
         ...state,
         liveStrokes: {
           ...state.liveStrokes,
-          [packet.id]: { ...live, pts: [...live.pts, ...packet.pts] },
+          [packet.id]: {
+            ...live,
+            pts: [...live.pts, ...packet.pts].slice(-MAX_STROKE_POINTS),
+          },
         },
       }
     }
     case "stroke-end": {
-      const item = { ...packet.item, createdAt: now }
+      const item = stampAuthor({ ...packet.item, createdAt: now })
       return {
         ...state,
         liveStrokes: omitKey(state.liveStrokes, packet.id ?? item.id),
@@ -329,7 +359,7 @@ export const applyAnnotationPacketToState = (
     }
     case "shape-commit":
     case "text-commit": {
-      const item = { ...packet.item, createdAt: now }
+      const item = stampAuthor({ ...packet.item, createdAt: now })
       return {
         ...state,
         items: appendAnnotationItem(state.items, item),
@@ -383,14 +413,14 @@ export const applyAnnotationPacketToState = (
       }
     }
     case "redo": {
+      if (!canUndoItem(packet.item, senderAuthorId)) return state
       if (state.items.some((candidate) => candidate?.id === packet.item.id)) {
         return state
       }
-      if (!canUndoItem(packet.item, senderAuthorId)) return state
       return {
         ...state,
         items: appendAnnotationItem(state.items, {
-          ...packet.item,
+          ...stampAuthor(packet.item),
           createdAt: now,
         }),
       }
@@ -442,8 +472,22 @@ export const applyAnnotationPacketToState = (
 const participantAuthorId = (participant) => {
   if (!participant) return null
   const meta = parseMetadata(participant.metadata)
-  if (meta?.accountId != null) return String(meta.accountId)
-  return participant.identity ?? null
+  if (meta?.accountId != null) {
+    return String(meta.accountId).slice(0, MAX_AUTHOR_ID_LENGTH)
+  }
+  const identity = participant.identity
+  return typeof identity === "string" && identity
+    ? identity.slice(0, MAX_AUTHOR_ID_LENGTH)
+    : null
+}
+
+const participantAuthorName = (participant) => {
+  if (!participant) return null
+  const meta = parseMetadata(participant.metadata)
+  const name = meta?.fullName || participant.name
+  if (typeof name !== "string") return null
+  const trimmed = name.trim()
+  return trimmed ? trimmed.slice(0, MAX_AUTHOR_NAME_LENGTH) : null
 }
 
 /**
@@ -562,6 +606,7 @@ export const useScreenAnnotation = ({
   const syncBuffersRef = useRef(createAnnotationSyncBuffers())
   const lastSyncSnapAtRef = useRef(0)
   const fallbackTimerRef = useRef(null)
+  const snapshotTimerRef = useRef(null)
   const strokeRef = useRef(null)
   const shapeRef = useRef(null)
   const historyRef = useRef(createAnnotationHistory())
@@ -608,6 +653,10 @@ export const useScreenAnnotation = ({
     if (fallbackTimerRef.current) {
       clearTimeout(fallbackTimerRef.current)
       fallbackTimerRef.current = null
+    }
+    if (snapshotTimerRef.current) {
+      clearTimeout(snapshotTimerRef.current)
+      snapshotTimerRef.current = null
     }
     if (strokeRef.current?.timer) clearTimeout(strokeRef.current.timer)
     strokeRef.current = null
@@ -670,15 +719,21 @@ export const useScreenAnnotation = ({
   )
 
   const sendSnapshot = useCallback(() => {
-    const current = latestRef.current
-    if (!current.trackSid) return
-    const chunks = buildSyncSnapshotChunks({
-      trackSid: current.trackSid,
-      items: stateRef.current.items,
-      snapId: createSnapshotId(),
-      presenterLocked: stateRef.current.presenterLocked,
-    })
-    chunks.forEach((chunk) => publishPacket(chunk, true))
+    // Multiple viewer tiles may mount and ask at the same instant; coalesce
+    // them into one snapshot per 300 ms window for this track.
+    if (snapshotTimerRef.current) return
+    snapshotTimerRef.current = setTimeout(() => {
+      snapshotTimerRef.current = null
+      const current = latestRef.current
+      if (!current.trackSid) return
+      const chunks = buildSyncSnapshotChunks({
+        trackSid: current.trackSid,
+        items: stateRef.current.items,
+        snapId: createSnapshotId(),
+        presenterLocked: stateRef.current.presenterLocked,
+      })
+      chunks.forEach((chunk) => publishPacket(chunk, true))
+    }, 300)
   }, [publishPacket])
 
   useEffect(() => {
@@ -700,6 +755,11 @@ export const useScreenAnnotation = ({
           participant,
           latestRef.current.moderatorAccountIds,
         )
+
+      // Fail closed: no resolvable participant identity means no remote
+      // packet may mutate the shared annotation store.
+      if (senderAuthorId == null) return
+      const senderAuthorName = participantAuthorName(participant)
 
       if (packet.t === "sync-req") {
         const requestedAt = Date.now()
@@ -742,6 +802,7 @@ export const useScreenAnnotation = ({
         applyAnnotationPacketToState(prev, packet, {
           now: Date.now(),
           senderAuthorId,
+          senderAuthorName,
           senderCanModerate,
           memberDrawAllowed: latestRef.current.memberDrawAllowed,
         }),
@@ -762,7 +823,7 @@ export const useScreenAnnotation = ({
   // existing store). The presenter answers first; the host falls back after
   // 400 ms when no snapshot arrives.
   useEffect(() => {
-    if (!enabled || !room || !trackSid || isPresenter) return
+    if (!enabled || !room || !trackSid || isPresenter || !isPrimary) return
     publishPacket(
       buildSyncRequestPacket({
         trackSid,
@@ -776,6 +837,7 @@ export const useScreenAnnotation = ({
     enabled,
     trackSid,
     isPresenter,
+    isPrimary,
     accountId,
     publishPacket,
   ])

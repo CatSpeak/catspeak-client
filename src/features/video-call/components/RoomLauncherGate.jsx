@@ -7,6 +7,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   useCreateDesktopLaunchCodeMutation,
   useGetDesktopLatestReleaseQuery,
+  useGetDesktopRoomAccessQuery,
 } from "@/store/api/authApi"
 import { selectIsAuthenticated } from "@/store/slices/authSlice"
 import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
@@ -15,8 +16,10 @@ import {
   detectDesktopPlatform,
   getDesktopReleaseState,
   getJoinPreference,
+  isAiOrLearningPathRoom,
   isCatspeakDesktop,
   isMobileDevice,
+  isSafeHttpsUrl,
   setJoinPreference,
   shouldShowDesktopLauncher,
 } from "../utils/desktopBridge"
@@ -35,24 +38,32 @@ const formatSize = (bytes) => {
   return `${mb >= 100 ? Math.round(mb) : mb.toFixed(1)} MB`
 }
 
+const Spinner = ({ label }) => (
+  <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-primaryBg px-4 text-center text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
+    <Loader2 size={30} className="animate-spin text-cath-red-700 dark:text-red-400" />
+    <p className="text-sm text-secondary dark:text-[#AAAAAA]">{label}</p>
+  </div>
+)
+
 /**
- * Web launcher shown on `/:lang/meet/:id`.
+ * Web launcher and desktop room-access gate for `/:lang/meet/:id`.
  *
- * Renders the room directly for the Electron app, mobile browsers, AI /
- * learning-path rooms, `?web=1` links and users who remembered the web.
- * Otherwise it offers the environment-correct desktop installer, macOS Intel
- * as a secondary link, Beta install guidance and "Join in browser".
+ * Web: renders the room directly for mobile browsers, AI / learning-path
+ * rooms, `?web=1` links, returning callers and users who remembered the web.
+ * Otherwise it offers the environment-correct desktop installer once the API
+ * confirms the room owner is on the Desktop allowlist.
  *
- * Ticket 06 owns the launch-code handoff: the primary action requests a fresh
- * one-time code and opens `${scheme}://join?roomId=...&lang=...&code=...`.
- * The first launcher session also auto-attempts that deep link once, after the
- * release payload (and therefore the environment scheme) is available.
+ * Catspeak Desktop: every room is rechecked against the API. A room outside
+ * the allowlist never reaches <VideoCallRoom />; the user gets a compact
+ * multilingual notice with an "open on web" escape hatch.
  */
 const RoomLauncherGate = ({ children }) => {
   const { lang, id: roomId } = useParams()
   const location = useLocation()
   const { t } = useLanguage()
   const isSignedIn = useSelector(selectIsAuthenticated)
+  const { isInCall, callInfo } = useSelector((state) => state.videoCall)
+  const isDesktop = isCatspeakDesktop()
 
   const [preference] = useState(() => getJoinPreference())
   const [rememberChoice, setRememberChoice] = useState(false)
@@ -63,27 +74,90 @@ const RoomLauncherGate = ({ children }) => {
   const openingRef = useRef(false)
   const [createLaunchCode] = useCreateDesktopLaunchCodeMutation()
 
+  const isReturningToCall = Boolean(
+    isInCall &&
+      callInfo?.roomId &&
+      String(callInfo.roomId) === String(roomId),
+  )
+  const callEnded = Boolean(location.state?.callEnded)
+  const isAiRoom = isAiOrLearningPathRoom(
+    roomId,
+    location.search,
+    location.state,
+  )
+
+  const searchParams = new URLSearchParams(
+    String(location.search || "").startsWith("?")
+      ? String(location.search).slice(1)
+      : String(location.search || ""),
+  )
+  const webFlag = searchParams.get("web")
+  const webFlagged = webFlag === "1" || webFlag === "true"
+
+  const shouldCheckRoomAccess = Boolean(
+    isSignedIn &&
+      roomId &&
+      !isReturningToCall &&
+      !callEnded &&
+      !isAiRoom &&
+      (isDesktop || (!isMobileDevice() && !webFlagged && preference !== "web")),
+  )
+
+  const {
+    data: roomAccess,
+    isLoading: isRoomAccessLoading,
+    isError: isRoomAccessError,
+  } = useGetDesktopRoomAccessQuery(roomId, {
+    skip: !shouldCheckRoomAccess,
+  })
+
+  const roomDesktopEnabled = roomAccess?.enabled === true
+
   const showLauncher = useMemo(
     () =>
       shouldShowDesktopLauncher({
         roomId,
         search: location.search,
-        isDesktop: isCatspeakDesktop(),
+        isDesktop,
         isMobile: isMobileDevice(),
         preference,
         isSignedIn,
+        isReturningToCall,
+        callEnded,
+        roomDesktopEnabled,
       }),
-    [roomId, location.search, preference, isSignedIn],
+    [
+      roomId,
+      location.search,
+      isDesktop,
+      preference,
+      isSignedIn,
+      isReturningToCall,
+      callEnded,
+      roomDesktopEnabled,
+    ],
   )
 
-  const { data: release, isLoading, isError } =
-    useGetDesktopLatestReleaseQuery(undefined, { skip: !showLauncher })
+  const {
+    data: release,
+    isLoading,
+    isError,
+  } = useGetDesktopLatestReleaseQuery(undefined, { skip: !showLauncher })
 
   const platform = useMemo(() => detectDesktopPlatform(), [])
   const downloads = release?.downloads || {}
   const { ready: canOpenDesktop, unavailable: isReleaseUnavailable } =
     getDesktopReleaseState({ release, isLoading, isError })
   const copy = t.rooms?.desktopLauncher || {}
+  const gateCopy = t.rooms?.desktopRoomGate || {}
+
+  // A new room starts a fresh launcher decision; never reuse the previous
+  // room's browser escape hatch or one-shot auto-attempt flag.
+  useEffect(() => {
+    setForceBrowser(false)
+    setOpenError(null)
+    autoAttemptedRef.current = false
+  }, [roomId])
 
   const requestLaunchCode = useCallback(
     async ({ silent }) => {
@@ -107,8 +181,11 @@ const RoomLauncherGate = ({ children }) => {
           window.location.href = url
         }
       } catch (error) {
-        // The automatic attempt stays quiet unless the account is throttled.
-        if (!silent || error?.status === 429) {
+        // Room not allowed (or any 403) fails closed to the web room; the
+        // backend has already rejected the handoff.
+        if (error?.status === 403) {
+          setForceBrowser(true)
+        } else if (!silent || error?.status === 429) {
           setOpenError(error?.status === 429 ? "rateLimited" : "failed")
         }
       } finally {
@@ -121,18 +198,98 @@ const RoomLauncherGate = ({ children }) => {
 
   useEffect(() => {
     if (!showLauncher || forceBrowser || !canOpenDesktop) return
+    // Only an explicit "desktop" preference may burn a launch code silently.
+    if (preference !== "desktop") return
     if (autoAttemptedRef.current) return
     autoAttemptedRef.current = true
     requestLaunchCode({ silent: true })
-  }, [canOpenDesktop, forceBrowser, requestLaunchCode, showLauncher])
+  }, [
+    canOpenDesktop,
+    forceBrowser,
+    preference,
+    requestLaunchCode,
+    showLauncher,
+  ])
+
+  const openWebRoom = useCallback(() => {
+    const bridge =
+      typeof window !== "undefined" ? window.catspeakDesktop : undefined
+    if (bridge && typeof bridge.openWebRoom === "function") {
+      try {
+        Promise.resolve(
+          bridge.openWebRoom({ roomId, lang }),
+        ).catch(() => {})
+        return
+      } catch {
+        // Fall through to the plain web URL below.
+      }
+    }
+    if (typeof window !== "undefined") {
+      window.location.href = `/${lang}/meet/${roomId}?web=1`
+    }
+  }, [lang, roomId])
+
+  // Catspeak Desktop is allowlist-only: never render the meeting before the
+  // room owner check succeeds.
+  if (isDesktop && shouldCheckRoomAccess) {
+    if (isRoomAccessLoading) {
+      return <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+    }
+    if (isRoomAccessError || !roomDesktopEnabled) {
+      return (
+        <div className="flex min-h-[100dvh] w-full items-center justify-center bg-primaryBg px-4 py-8 text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
+          <div className="w-full max-w-[460px] rounded-3xl border border-border bg-white p-6 text-center shadow-xl dark:border-darkBorder dark:bg-[#1A1A1A]">
+            <div className="mb-4 flex items-center justify-center gap-3">
+              <img src={MainLogo} alt="Catspeak" className="h-8 w-auto dark:hidden" />
+              <img
+                src={MainLogoDark}
+                alt="Catspeak"
+                className="hidden h-8 w-auto dark:block"
+              />
+            </div>
+            <h1 className="text-lg font-bold leading-tight">
+              {gateCopy.title || "This room hasn't enabled Catspeak Desktop"}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-secondary dark:text-[#AAAAAA]">
+              {gateCopy.message ||
+                "Catspeak Desktop is only available for selected rooms. You can join this room in your web browser."}
+            </p>
+            <PillButton
+              variant="primary"
+              className="mt-5 w-full"
+              startIcon={<Monitor size={18} />}
+              onClick={openWebRoom}
+            >
+              {gateCopy.openWeb || "Open in web browser"}
+            </PillButton>
+          </div>
+        </div>
+      )
+    }
+  }
+
+  // Web: wait for the access decision before showing anything so the desktop
+  // launcher never flashes for a room that is about to fall back to web.
+  if (!isDesktop && shouldCheckRoomAccess && isRoomAccessLoading) {
+    return <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+  }
 
   if (!showLauncher || forceBrowser) return children
 
   const isMac = platform === "mac-arm64" || platform === "mac-x64"
   const primaryKey =
-    platform === "win-x64" ? "win-x64" : isMac ? "mac-arm64" : null
+    platform === "win-x64"
+      ? "win-x64"
+      : platform === "mac-x64"
+        ? downloads["mac-x64"]?.url
+          ? "mac-x64"
+          : "mac-arm64"
+        : platform === "mac-arm64"
+          ? "mac-arm64"
+          : null
   const primaryDownload = primaryKey ? downloads[primaryKey] : null
-  const intelDownload = isMac ? downloads["mac-x64"] : null
+  const intelDownload =
+    platform === "mac-arm64" ? downloads["mac-x64"] : null
   const shownKeys = [
     primaryDownload ? primaryKey : null,
     intelDownload ? "mac-x64" : null,
@@ -158,7 +315,7 @@ const RoomLauncherGate = ({ children }) => {
 
   const renderDownloadLink = (key, isPrimary) => {
     const download = downloads[key]
-    if (!download?.url) return null
+    if (!download?.url || !isSafeHttpsUrl(download.url)) return null
 
     const label = copy[LABEL_BY_PLATFORM[key]] || copy.downloadGeneric
     const size = formatSize(download.sizeBytes)

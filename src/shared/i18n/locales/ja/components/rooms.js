@@ -476,11 +476,22 @@ export default {
     unknownTitle: "サインインできませんでした",
     unknownMessage:
       "起動コードを交換できませんでした。再試行するか、Web でルームに参加してください。",
+    notAllowedTitle: "このルームでは Catspeak Desktop を利用できません",
+    notAllowedMessage:
+      "ルームの所有者はまだ Catspeak Desktop の対象になっていません。Web ブラウザからルームに参加できます。",
+    openWebRoom: "Web ブラウザでルームを開く",
     retry: "再試行",
     backToRoom: "Web でルームに戻る",
     backToHome: "コミュニティに戻る",
     newCodeHint:
       "コードの有効期限が切れた、または使用済みの場合は、ルームに戻って「Catspeak Desktop を開く」から新しいコードを発行してください。",
+  },
+  desktopRoomGate: {
+    checkingAccess: "ルームへのアクセスを確認しています...",
+    title: "このルームでは Catspeak Desktop が有効になっていません",
+    message:
+      "Catspeak Desktop は現在、選択されたアカウントが所有するルームでのみ利用できます。Web ブラウザからこのルームに参加できます。",
+    openWeb: "Web ブラウザで開く",
   },
   waitingScreen: {
     backToCommunity: "戻る",
@@ -636,6 +647,7 @@ export default {
       overlayMouseMode: "マウスモード",
       overlayDrawMode: "描画モード",
       overlayUnavailable: "全画面オーバーレイを開けませんでした。",
+      reopenOverlay: "全画面描画レイヤーを再度開く",
     },
     moreOptions: "その他のオプション",
     watchTogether: {

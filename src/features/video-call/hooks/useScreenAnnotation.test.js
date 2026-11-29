@@ -21,6 +21,8 @@ import {
 } from "./useScreenAnnotation.js"
 import {
   MAX_ANNOTATION_ITEMS,
+  MAX_LIVE_STROKES,
+  MAX_STROKE_POINTS,
   buildClearPacket,
   buildErasePacket,
   buildLaserMovePacket,
@@ -186,7 +188,7 @@ describe("applyAnnotationPacketToState", () => {
       trackSid: "TR_other",
       id: "s1",
       tool: "pen",
-      color: "#fff",
+      color: "#ffffff",
       width: 2,
       authorId: "42",
       authorName: "An",
@@ -287,6 +289,7 @@ describe("applyAnnotationPacketToState", () => {
     let state = createAnnotationState(TRACK)
     state = applyAnnotationPacketToState(state, startPacket("live"), {
       now: 1,
+      senderAuthorId: "42",
     })
     state = applyAnnotationPacketToState(
       state,
@@ -294,13 +297,13 @@ describe("applyAnnotationPacketToState", () => {
         trackSid: TRACK,
         item: makeItem("done"),
       }),
-      { now: 2 },
+      { now: 2, senderAuthorId: "42" },
     )
 
     state = applyAnnotationPacketToState(
       state,
       buildErasePacket({ trackSid: TRACK, ids: ["live", "done"] }),
-      { now: 3 },
+      { now: 3, senderAuthorId: "42" },
     )
 
     expect(state.liveStrokes.live).toBeUndefined()
@@ -654,6 +657,121 @@ describe("ticket 03 reducer", () => {
         senderAuthorId: "42",
       }),
     ).toBe(next)
+  })
+
+  test("forces sender identity on remote commits and redo", () => {
+    let state = createAnnotationState(TRACK)
+    state = applyAnnotationPacketToState(
+      state,
+      buildStrokeEndPacket({ trackSid: TRACK, item: makeItem("s1", "99") }),
+      { now: 1, senderAuthorId: "42", senderAuthorName: "Real Sender" },
+    )
+    state = applyAnnotationPacketToState(
+      state,
+      buildShapeCommitPacket({
+        trackSid: TRACK,
+        item: makeShape("sh1", "99"),
+      }),
+      { now: 2, senderAuthorId: "42", senderAuthorName: "Real Sender" },
+    )
+    state = applyAnnotationPacketToState(
+      state,
+      buildTextCommitPacket({ trackSid: TRACK, item: makeText("t1", "99") }),
+      { now: 3, senderAuthorId: "42", senderAuthorName: "Real Sender" },
+    )
+    state = applyAnnotationPacketToState(
+      state,
+      buildRedoPacket({ trackSid: TRACK, item: makeText("t2", "42") }),
+      { now: 4, senderAuthorId: "42", senderAuthorName: "Real Sender" },
+    )
+
+    expect(state.items).toHaveLength(4)
+    for (const item of state.items) {
+      expect(item.authorId).toBe("42")
+      expect(item.authorName).toBe("Real Sender")
+    }
+  })
+
+  test("fail-closed erase and undo when the sender identity is unknown", () => {
+    let state = createAnnotationState(TRACK)
+    state = applyAnnotationPacketToState(
+      state,
+      buildStrokeEndPacket({ trackSid: TRACK, item: makeItem("s1", "42") }),
+      { now: 1, senderAuthorId: "42" },
+    )
+
+    expect(
+      applyAnnotationPacketToState(
+        state,
+        buildErasePacket({ trackSid: TRACK, ids: ["s1"] }),
+        { now: 2, senderAuthorId: null, canModerate: false },
+      ),
+    ).toBe(state)
+    expect(
+      applyAnnotationPacketToState(
+        state,
+        buildUndoPacket({ trackSid: TRACK, id: "s1" }),
+        { now: 2, senderAuthorId: null },
+      ),
+    ).toBe(state)
+  })
+
+  test("caps simultaneous live strokes and stroke points", () => {
+    let state = createAnnotationState(TRACK)
+    for (let i = 0; i < MAX_LIVE_STROKES; i += 1) {
+      state = applyAnnotationPacketToState(
+        state,
+        startPacket(`live-${i}`, "42"),
+        { now: i, senderAuthorId: "42" },
+      )
+    }
+    expect(Object.keys(state.liveStrokes)).toHaveLength(MAX_LIVE_STROKES)
+
+    const overflow = applyAnnotationPacketToState(
+      state,
+      startPacket("live-overflow", "42"),
+      { now: 100, senderAuthorId: "42" },
+    )
+    expect(overflow).toBe(state)
+
+    const manyPoints = Array.from({ length: MAX_STROKE_POINTS + 50 }, () => [
+      0.5, 0.5,
+    ])
+    const extended = applyAnnotationPacketToState(
+      state,
+      buildStrokePointPacket({
+        trackSid: TRACK,
+        id: "live-0",
+        pts: manyPoints,
+      }),
+      { now: 101, senderAuthorId: "42" },
+    )
+
+    expect(extended.liveStrokes["live-0"].pts).toHaveLength(MAX_STROKE_POINTS)
+  })
+
+  test("redo is treated as member drawing and blocked while locked", () => {
+    const state = createAnnotationState(TRACK)
+    const packet = buildRedoPacket({
+      trackSid: TRACK,
+      item: makeText("text-1", "42"),
+    })
+
+    expect(
+      applyAnnotationPacketToState(state, packet, {
+        now: 1,
+        senderAuthorId: "42",
+        memberDrawAllowed: false,
+      }),
+    ).toBe(state)
+
+    const moderated = applyAnnotationPacketToState(state, packet, {
+      now: 1,
+      senderAuthorId: "42",
+      senderCanModerate: true,
+      memberDrawAllowed: false,
+    })
+    expect(moderated.items).toHaveLength(1)
   })
 
   test("redo refuses to restore another author's item", () => {

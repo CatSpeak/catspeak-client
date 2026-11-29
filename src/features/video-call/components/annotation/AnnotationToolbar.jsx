@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   ArrowUpRight,
   Circle,
@@ -82,6 +82,21 @@ const AnnotationToolbar = ({
   const { t } = useLanguage()
   const copy = t.rooms?.videoCall?.annotation ?? {}
   const [clearMenuOpen, setClearMenuOpen] = useState(false)
+  const clearMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (!clearMenuOpen) return undefined
+    const handlePointerDown = (event) => {
+      if (
+        clearMenuRef.current &&
+        !clearMenuRef.current.contains(event.target)
+      ) {
+        setClearMenuOpen(false)
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [clearMenuOpen])
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -312,6 +327,7 @@ const AnnotationToolbar = ({
       )}
 
       <div
+        ref={clearMenuRef}
         className={`relative flex shrink-0 items-center gap-1 ${
           disabled ? "pointer-events-none opacity-50" : ""
         }`}

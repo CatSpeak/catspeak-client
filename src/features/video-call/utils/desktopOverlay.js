@@ -543,6 +543,18 @@ export const translateOverlayEvent = (
       if (!ANNOTATION_WIDTHS.includes(event.width)) return null
       return { control: { type: "width-change", width: event.width } }
     }
+    case "undo":
+      return { control: { type: "undo" } }
+    case "redo":
+      return { control: { type: "redo" } }
+    case "clear": {
+      if (event.scope !== "mine" && event.scope !== "all") return null
+      return { control: { type: "clear", scope: event.scope } }
+    }
+    case "presenter-lock": {
+      if (typeof event.locked !== "boolean") return null
+      return { control: { type: "presenter-lock", locked: event.locked } }
+    }
     case "exit":
       return { control: { type: "exit" } }
     default:
