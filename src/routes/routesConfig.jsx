@@ -15,6 +15,12 @@ const UnsubscribePage = lazy(
 const VideoCallRoom = lazy(
   () => import("@/features/video-call/pages/VideoCallRoom"),
 )
+const DesktopAuthHandoffPage = lazy(
+  () => import("@/features/video-call/pages/DesktopAuthHandoffPage"),
+)
+const RoomLauncherGate = lazy(
+  () => import("@/features/video-call/components/RoomLauncherGate"),
+)
 const QueuePage = lazy(() => import("@/features/queue/pages/QueuePage"))
 const RoomsPage = lazy(() => import("@/features/rooms/pages/RoomsPage"))
 const ContactPage = lazy(() => import("@/features/landing/pages/ContactPage"))
@@ -324,6 +330,17 @@ const routesConfig = [
     element: <RootLayout />,
     errorElement: <RouteErrorBoundary />,
     children: [
+      // Public desktop auth handoff. Kept outside the language-prefixed
+      // routes so `/:lang/*` can never swallow it and no AuthGuard runs
+      // before the one-time code is exchanged.
+      {
+        path: "/desktop/handoff",
+        element: (
+          <LazyRoute>
+            <DesktopAuthHandoffPage />
+          </LazyRoute>
+        ),
+      },
       // Main layout routes (no language prefix)
       {
         path: "/",
@@ -883,7 +900,9 @@ const routesConfig = [
                 element: (
                   <AuthGuard>
                     <LazyRoute>
-                      <VideoCallRoom />
+                      <RoomLauncherGate>
+                        <VideoCallRoom />
+                      </RoomLauncherGate>
                     </LazyRoute>
                   </AuthGuard>
                 ),

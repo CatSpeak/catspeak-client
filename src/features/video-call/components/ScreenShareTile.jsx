@@ -1,33 +1,141 @@
 import { useState, useEffect, useRef } from "react"
-import { MonitorUp, Maximize, Minimize, Volume2, VolumeX } from "lucide-react"
+import { MonitorUp, Maximize, Minimize, Volume2, VolumeX, Pencil } from "lucide-react"
 import Slider from "@/shared/components/ui/Slider"
 
 import { Track } from "livekit-client"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import { useGetRoomCoHostQuery, useGetRoomStateQuery } from "@/store/api/roomsApi"
+import {
+  CO_HOST_PERMISSIONS,
+  normalizeCoHost,
+} from "@/features/co-host/constants"
+import { useScreenAnnotation } from "@/features/video-call/hooks/useScreenAnnotation"
+import { useDesktopOverlay } from "@/features/video-call/hooks/useDesktopOverlay"
+import { shouldHideInAppCanvas } from "@/features/video-call/utils/desktopOverlay"
+import { resolveAllowAnnotation } from "@/features/video-call/utils/annotationPolicy"
+import {
+  ANNOTATION_COLORS,
+  ANNOTATION_WIDTHS,
+} from "@/features/video-call/utils/annotationProtocol"
+import AnnotationCanvas from "./annotation/AnnotationCanvas"
+import AnnotationToolbar from "./annotation/AnnotationToolbar"
 
 /**
  * Renders a shared screen using LiveKit track.attach().
  * Uses object-contain to preserve the screen's native aspect ratio.
  *
- * @param {{ trackRef: import('@livekit/components-react').TrackReferenceOrPlaceholder, presenterDisplayName: string, isLocal: boolean }} props
+ * `readOnly` is the default so grid/sidebar/PiP copies can show annotations
+ * but never take pointer input; the spotlight pass sets it to false.
+ *
+ * @param {{ trackRef: import('@livekit/components-react').TrackReferenceOrPlaceholder, presenterDisplayName: string, isLocal: boolean, readOnly?: boolean }} props
  */
 const ScreenShareTile = ({
   trackRef,
   presenterDisplayName,
   isLocal,
   onClick,
+  readOnly = true,
 }) => {
   const containerRef = useRef(null)
   const videoRef = useRef(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
+  const [isAnnotating, setIsAnnotating] = useState(false)
+  const [annotationTool, setAnnotationTool] = useState("mouse")
+  const [annotationColor, setAnnotationColor] = useState(ANNOTATION_COLORS[0])
+  const [annotationWidth, setAnnotationWidth] = useState(ANNOTATION_WIDTHS[1])
   const idleTimerRef = useRef(null)
 
   const participant = trackRef?.participant
-  const { room, user, isHost: isHostFromContext, isPiP } = useGlobalVideoCall()
+  const {
+    room,
+    lkRoom,
+    user,
+    isHost: isHostFromContext,
+    isPiP,
+    id: roomId,
+    screenShareSelection,
+  } = useGlobalVideoCall()
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+
+  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
+    skip: !roomId,
+  })
+  const coHost = normalizeCoHost(coHostData)
+  // Ticket 04: the annotation policy arrives with the join snapshot and is
+  // patched in place by the SignalR RoomSettingsChanged handler.
+  const { data: roomStateData } = useGetRoomStateQuery(roomId, {
+    skip: !roomId,
+  })
+  const screenTrackSid = trackRef?.publication?.trackSid ?? null
+  const isPresenter = Boolean(participant?.isLocal)
+  const allowAnnotation = resolveAllowAnnotation(roomStateData)
+  const presenterAccountId = participant
+    ? (parseMetadata(participant.metadata)?.accountId ?? participant.identity)
+    : null
+  const coHostCanManageShare = (coHost?.permissions ?? []).includes(
+    CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE,
+  )
+  const moderatorAccountIds = [
+    room?.creatorId,
+    presenterAccountId,
+    coHostCanManageShare ? coHost?.coHostAccountId : null,
+  ].filter((id) => id != null)
+  const annotation = useScreenAnnotation({
+    room: lkRoom,
+    screenTrackSid,
+    enabled: !trackRef?.isMockScreen,
+    isPrimary: !readOnly,
+    isHost,
+    isPresenter,
+    coHost,
+    accountId: user?.accountId,
+    authorName:
+      user?.fullName ||
+      user?.username ||
+      user?.nickname ||
+      user?.email ||
+      "Guest",
+    allowAnnotation,
+    moderatorAccountIds,
+  })
+
+  /*
+   * Ticket 09: only the interactive (non-readOnly) local presenter tile owns
+   * the OS overlay, so a second read-only copy can never start it twice.
+   */
+  const desktopOverlay = useDesktopOverlay({
+    annotation,
+    trackSid: screenTrackSid,
+    isPresenter: isPresenter && !readOnly,
+    isShareActive:
+      isPresenter && !readOnly && Boolean(screenTrackSid) && !trackRef?.isMockScreen,
+    selection: screenShareSelection,
+    tool: annotationTool,
+    color: annotationColor,
+    width: annotationWidth,
+    onToolChange: setAnnotationTool,
+    onColorChange: setAnnotationColor,
+    onWidthChange: setAnnotationWidth,
+  })
+
+  /*
+   * Double-stroke prevention belongs to every copy of the local presenter's
+   * tile, not just the interactive spotlight one: a read-only sidebar/thumbnail
+   * copy would otherwise bake the DataChannel strokes into the captured screen.
+   * Hide the in-app canvas for the whole full-display share on the local
+   * machine; viewers keep rendering the same vector items normally.
+   */
+  const hideLocalFullDisplayCanvas = shouldHideInAppCanvas({
+    overlayActive: desktopOverlay.active,
+    isLocalPresenter: isPresenter,
+    isFullDisplay: screenShareSelection?.isFullDisplay === true,
+    trackSid: screenTrackSid,
+    isMock: trackRef?.isMockScreen === true,
+  })
 
   // Volume state (0 to 1)
   const [volume, setVolume] = useState(1)
@@ -140,8 +248,27 @@ const ScreenShareTile = ({
   const labelText = isLocal
     ? t.rooms.videoCall.screenShareLabelYou?.replace("{{name}}", presenterDisplayName) || `${presenterDisplayName}'s screen (You)`
     : t.rooms.videoCall.screenShareLabel?.replace("{{name}}", presenterDisplayName) || `${presenterDisplayName}'s screen`
+  const annotationCopy = t.rooms?.videoCall?.annotation ?? {}
 
   const isMuted = volume <= 0.001
+
+  const toggleAnnotation = (event) => {
+    event.stopPropagation()
+    const next = !isAnnotating
+    setIsAnnotating(next)
+    setAnnotationTool(next ? "pen" : "mouse")
+  }
+
+  const exitAnnotation = () => {
+    setIsAnnotating(false)
+    setAnnotationTool("mouse")
+  }
+
+  const canShowAnnotationButton =
+    !readOnly &&
+    !isPiP &&
+    !trackRef?.isMockScreen &&
+    annotation.canAnnotate
 
   return (
     <div
@@ -177,9 +304,69 @@ const ScreenShareTile = ({
         />
       )}
 
+      {/*
+       * Double-stroke prevention: while this machine presents a full display,
+       * every local copy hides the in-app canvas. The overlay windows are
+       * content-protected, so the captured screen contains neither the native
+       * strokes nor a second baked-in copy of the DataChannel vector layer.
+       */}
+      {!trackRef?.isMockScreen && !hideLocalFullDisplayCanvas && (
+        <AnnotationCanvas
+          containerRef={containerRef}
+          videoRef={videoRef}
+          items={annotation.items}
+          liveStrokes={annotation.liveStrokes}
+          draftShape={annotation.draftShape}
+          lasers={annotation.lasers}
+          readOnly={readOnly}
+          canAnnotate={annotation.canAnnotate}
+          tool={annotationTool}
+          color={annotationColor}
+          width={annotationWidth}
+          onStrokeStart={annotation.beginStroke}
+          onStrokePoint={annotation.extendStroke}
+          onStrokeEnd={annotation.endStroke}
+          onShapeStart={annotation.beginShape}
+          onShapePoint={annotation.extendShape}
+          onShapeEnd={annotation.endShape}
+          onTextCommit={annotation.commitText}
+          onLaserMove={annotation.sendLaserMove}
+          onErase={annotation.eraseAt}
+          onToolChange={setAnnotationTool}
+        />
+      )}
+
+      {desktopOverlay.active && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition-opacity duration-300 ${
+            isHovered ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <MonitorUp size={13} />
+          <span>
+            {annotationCopy.overlayActive || "Full-screen overlay"} ·{" "}
+            {desktopOverlay.mode === "draw"
+              ? annotationCopy.overlayDrawMode || "Draw mode"
+              : annotationCopy.overlayMouseMode || "Mouse mode"}
+          </span>
+        </div>
+      )}
+
+      {desktopOverlay.error && (
+        <div
+          role="alert"
+          className="pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-full bg-amber-500/90 px-2.5 py-1 text-[11px] font-semibold text-neutral-900"
+        >
+          {annotationCopy.overlayUnavailable ||
+            "Could not open the full-screen overlay."}
+        </div>
+      )}
+
       {/* Control Overlay */}
       <div
-        className={`absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 transition-opacity duration-300 pointer-events-none ${
+        className={`absolute bottom-2 left-2 right-2 z-20 flex items-center justify-between gap-1 transition-opacity duration-300 pointer-events-none ${
           isHovered ? "opacity-100" : "opacity-0"
         }`}
       >
@@ -216,16 +403,59 @@ const ScreenShareTile = ({
           )}
         </div>
 
-        {!isPiP && (
-          <button
-            onClick={toggleFullscreen}
-            className="shrink-0 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 backdrop-blur-sm transition-colors pointer-events-auto"
-            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-          >
-            {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {canShowAnnotationButton && (
+            <button
+              type="button"
+              onClick={toggleAnnotation}
+              aria-pressed={isAnnotating}
+              title={annotationCopy.button || "Chú thích"}
+              className={`pointer-events-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors sm:px-3 ${
+                isAnnotating
+                  ? "bg-cath-red-700 hover:bg-cath-red-800"
+                  : "bg-black/40 hover:bg-black/60"
+              }`}
+            >
+              <Pencil size={16} />
+              <span className="hidden sm:inline">
+                {annotationCopy.button || "Chú thích"}
+              </span>
+            </button>
+          )}
+
+          {!isPiP && (
+            <button
+              onClick={toggleFullscreen}
+              className="shrink-0 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 backdrop-blur-sm transition-colors pointer-events-auto"
+              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            >
+              {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+            </button>
+          )}
+        </div>
       </div>
+
+      {isAnnotating && !readOnly && !hideLocalFullDisplayCanvas && (
+        <AnnotationToolbar
+          tool={annotationTool}
+          color={annotationColor}
+          width={annotationWidth}
+          canModerate={annotation.canModerateAnnotation}
+          presenterLocked={annotation.presenterLocked}
+          canToggleLock={annotation.canTogglePresenterLock}
+          disabled={!annotation.canAnnotate}
+          onTogglePresenterLock={() =>
+            annotation.setPresenterLock(!annotation.presenterLocked)
+          }
+          onToolChange={setAnnotationTool}
+          onColorChange={setAnnotationColor}
+          onWidthChange={setAnnotationWidth}
+          onUndo={annotation.undo}
+          onRedo={annotation.redo}
+          onClear={annotation.clearScope}
+          onExit={exitAnnotation}
+        />
+      )}
     </div>
   )
 }
