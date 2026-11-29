@@ -66,6 +66,17 @@ describe("renderOgHtml", () => {
     expect(html).not.toContain("logo.svg")
   })
 
+  it("falls back to the route card for relative image paths", () => {
+    const html = renderOgHtml({
+      meta: { title: "T", imageUrl: "og/news.jpg", fallbackKey: "news" },
+      canonicalUrl: `${ORIGIN}/zh/cat-speak/news/abc`,
+      origin: ORIGIN,
+    })
+
+    expect(html).toContain('content="https://catspeak.com.vn/og/news.jpg"')
+    expect(html).not.toContain("og/og/news.jpg")
+  })
+
   it("rejects data URIs and falls back", () => {
     const html = renderOgHtml({
       meta: { title: "T", imageUrl: "data:image/png;base64,AAAA" },

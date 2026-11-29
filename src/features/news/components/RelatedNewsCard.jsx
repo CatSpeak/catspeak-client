@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom"
 import { Eye, ImageIcon, MessageSquare } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getCommunityLang } from "@/shared/utils/navigation"
 import { getTranslatedTimeAgo } from "../utils/newsUtils"
 
 const RelatedNewsCard = ({ news }) => {
@@ -29,7 +30,7 @@ const RelatedNewsCard = ({ news }) => {
 
   return (
     <Link
-      to={`/${lang || language || "vi"}/cat-speak/news/${news.slug || news.postId || news.id}`}
+      to={`/${lang || getCommunityLang(language)}/cat-speak/news/${news.slug || news.postId || news.id}`}
       className="group flex w-full h-[120px] items-start gap-4 p-4 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] select-none cursor-pointer outline-offset-4 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700"
     >
       {/* ── Left: Thumbnail (locked at h-16 / 64px, aspect-video = ~114px) ── */}

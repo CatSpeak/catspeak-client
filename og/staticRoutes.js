@@ -357,6 +357,10 @@ const STATIC_RULES = [
     resolve: () => ({ ...OG_DEFAULTS.workspace, noIndex: true }),
   },
   {
+    pattern: /^\/(?:login|register|unsubscribe)$/i,
+    resolve: () => ({ ...OG_DEFAULTS.home, noIndex: true }),
+  },
+  {
     pattern: /^\/(?:workspace(?:\/.*)?|app|queue|reset-password|verify-email|403)$/i,
     resolve: () => ({ ...OG_DEFAULTS.workspace, noIndex: true }),
   },

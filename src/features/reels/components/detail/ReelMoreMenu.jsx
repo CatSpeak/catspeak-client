@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, createElement, memo } 
 import { useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useBookmarkReelMutation, useNotInterestedReelMutation } from "@/store/api/reelsApi"
+import { useNotInterestedReelMutation } from "@/store/api/reelsApi"
 import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
 import { getCommunityLang } from "@/shared/utils/navigation"
 import { communityCodeFromValue } from "@/features/calendar/utils/community"
@@ -37,7 +37,6 @@ const ReelMoreMenu = memo(function ReelMoreMenu({ isMobile, showMenu, onClose, r
   const menuRef = useRef(null)
   const navigate = useNavigate()
 
-  const [bookmarkReel] = useBookmarkReelMutation()
   const [notInterestedReel] = useNotInterestedReelMutation()
 
   const [showReport, setShowReport] = useState(false)
@@ -119,10 +118,10 @@ const ReelMoreMenu = memo(function ReelMoreMenu({ isMobile, showMenu, onClose, r
       } else {
         toast(t?.catSpeak?.reels?.detail?.moreMenu?.featureNotAvailable || "This feature is not available yet.", { icon: "🚧" })
       }
-    } catch (err) {
+    } catch {
       toast.error(t?.catSpeak?.reels?.detail?.moreMenu?.actionFailed || "Failed to perform action.")
     }
-  }, [showMenu, onClose, reel, bookmarkReel, notInterestedReel, language])
+  }, [showMenu, onClose, reel, notInterestedReel, language, navigate, t])
 
   /* Close on outside click or Escape */
   useEffect(() => {

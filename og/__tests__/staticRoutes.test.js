@@ -51,6 +51,9 @@ describe("static routes", () => {
     expect(resolveStaticRoute("/setting/account").noIndex).toBe(true)
     expect(resolveStaticRoute("/checkout").noIndex).toBe(true)
     expect(resolveStaticRoute("/reset-password").noIndex).toBe(true)
+    expect(resolveStaticRoute("/login").noIndex).toBe(true)
+    expect(resolveStaticRoute("/register").noIndex).toBe(true)
+    expect(resolveStaticRoute("/unsubscribe").noIndex).toBe(true)
   })
 
   it("keeps public pages indexable", () => {

@@ -74,8 +74,14 @@ function resolveImage(meta, origin) {
   }
 
   if (!/^https?:\/\//i.test(imageUrl)) {
+    const fallbackImageUrl = fallbackMeta.imageUrl || OG_DEFAULTS.home.imageUrl
     return resolveImage(
-      { ...meta, imageUrl: OG_DEFAULTS.home.imageUrl, imageWidth: null, imageHeight: null },
+      {
+        ...meta,
+        imageUrl: fallbackImageUrl === imageUrl ? OG_DEFAULTS.home.imageUrl : fallbackImageUrl,
+        imageWidth: null,
+        imageHeight: null,
+      },
       origin,
     )
   }

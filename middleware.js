@@ -21,12 +21,19 @@ export const config = {
 
 export default async function middleware(req) {
   const userAgent = req.headers.get("user-agent") || ""
-  if (!isSocialPreviewBot(userAgent)) {
-    return
-  }
+  const isBot = isSocialPreviewBot(userAgent)
 
   const url = new URL(req.url)
   const normalizedPath = normalizePath(url.pathname)
+
+  if (/zalo/i.test(userAgent)) {
+    console.info("[og-zalo]", { isBot, path: normalizedPath, ua: userAgent.slice(0, 180) })
+  }
+
+  if (!isBot) {
+    return
+  }
+
   const origin = `${url.protocol}//${url.host}`
   const lang = extractCommunityLang(normalizedPath)
 
@@ -61,6 +68,9 @@ function htmlResponse({ meta, canonicalUrl, origin }) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       Vary: "User-Agent",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
     },
   })
 }
@@ -76,8 +86,13 @@ async function fetchDynamicMetadata(normalizedPath, allowedQuery) {
       endpoint.searchParams.set(key, value)
     }
 
+    const headers = { Accept: "application/json" }
+    if (process.env.OG_EDGE_SECRET) {
+      headers["X-OG-Edge-Key"] = process.env.OG_EDGE_SECRET
+    }
+
     const res = await fetch(endpoint.toString(), {
-      headers: { Accept: "application/json" },
+      headers,
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     })
 

@@ -45,6 +45,9 @@ describe("middleware", () => {
     expect(response.headers.get("content-type")).toContain("text/html")
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect(response.headers.get("vary")).toBe("User-Agent")
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(response.headers.get("x-frame-options")).toBe("DENY")
+    expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin")
     expect(fetchMock).not.toHaveBeenCalled()
     expect(html).toContain("<title>EF SET - Kho tài nguyên Cat Speak</title>")
     expect(html).toContain("https://catspeak.com.vn/og/thumbnail-en.jpg")
@@ -86,6 +89,39 @@ describe("middleware", () => {
     expect(html).toContain('content="https://catspeak.com.vn/zh/cat-speak/news/abc12345"')
     expect(html).not.toContain("173000")
     expect(html).not.toContain("MySecret123")
+    expect(fetchMock.mock.calls[0][1].headers["X-OG-Edge-Key"]).toBeUndefined()
+  })
+
+  it("sends the edge key only when OG_EDGE_SECRET is configured", async () => {
+    process.env.OG_EDGE_SECRET = "edge-secret-123"
+    try {
+      fetchMock.mockResolvedValue(jsonResponse({ found: true, title: "Edge", fallbackKey: "news" }))
+
+      await middleware(makeRequest("/zh/cat-speak/news/abc12345", "facebookexternalhit/1.1"))
+
+      expect(fetchMock.mock.calls[0][1].headers["X-OG-Edge-Key"]).toBe("edge-secret-123")
+    } finally {
+      delete process.env.OG_EDGE_SECRET
+    }
+  })
+
+  it("logs Zalo user agents without query strings or tokens", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {})
+    try {
+      await middleware(
+        makeRequest("/zh/cat-speak/news/abc12345?token=tok_1&pwd=secret", "Zalo/1.0"),
+      )
+
+      expect(infoSpy).toHaveBeenCalledWith("[og-zalo]", {
+        isBot: true,
+        path: "/zh/cat-speak/news/abc12345",
+        ua: "Zalo/1.0",
+      })
+      expect(JSON.stringify(infoSpy.mock.calls)).not.toContain("tok_1")
+      expect(JSON.stringify(infoSpy.mock.calls)).not.toContain("secret")
+    } finally {
+      infoSpy.mockRestore()
+    }
   })
 
   it("forwards only allowlisted query params for events", async () => {
