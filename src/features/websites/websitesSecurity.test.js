@@ -58,12 +58,13 @@ describe("ISS-03 / ISS-46: CSP and resource icon consistency", () => {
     expect(defaultRegex.test("/resources/ef-set")).toBe(false)
   })
 
-  it("keeps script-src strict (no unsafe-inline / unsafe-eval) and allows Cloudflare Insights", () => {
+  it("keeps script-src strict (no unsafe-inline / unsafe-eval) and allows Cloudflare Insights and YouTube IFrame API", () => {
     for (const { value } of rules) {
       const scriptSrc = directive(value, "script-src")
       expect(scriptSrc).not.toContain("'unsafe-inline'")
       expect(scriptSrc).not.toContain("'unsafe-eval'")
       expect(scriptSrc).toContain("https://static.cloudflareinsights.com")
+      expect(scriptSrc).toContain("https://www.youtube.com")
       expect(directive(value, "connect-src")).toContain(
         "https://cloudflareinsights.com",
       )
