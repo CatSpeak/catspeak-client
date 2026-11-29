@@ -21,9 +21,7 @@ import {
   useRevokeRoomCoHostMutation,
 } from "@/store/api/roomsApi"
 import { getTopicIcon, getTopicMeta } from "../utils/getTopicIcon"
-import ENThumbnail from "@/shared/assets/images/rooms/THUMBNAIL-ANH.png"
-import ZHThumbnail from "@/shared/assets/images/rooms/THUMBNAIL-TQ.png"
-import JPThumbnail from "@/shared/assets/images/rooms/THUMBNAIL-NHAT.jpg"
+import { getRoomFallbackThumbnail } from "@/features/rooms/utils/roomFallbackThumbnail"
 import { filterHumanParticipants } from "@/features/video-call/utils/participantIdentity"
 
 const CustomRoomCard = ({
@@ -91,12 +89,7 @@ const CustomRoomCard = ({
   )
 
   // Thumbnail fallback handling
-  const fallbackThumbnail =
-    room.languageType === "Japanese"
-      ? JPThumbnail
-      : "Chinese" == room.languageType
-        ? ZHThumbnail
-        : ENThumbnail
+  const fallbackThumbnail = getRoomFallbackThumbnail(room.languageType)
   const displayThumbnail =
     imageError || !room.thumbnailUrl ? fallbackThumbnail : room.thumbnailUrl
 

@@ -73,6 +73,7 @@ export default {
     chinese: "Tiếng Trung",
     english: "Tiếng Anh",
     japanese: "Tiếng Nhật",
+    vietnamese: "Tiếng Việt",
   },
   countryPlaceholder: "Chọn quốc gia bạn đang sinh sống",
   searchCountryPlaceholder: "Tìm kiếm quốc gia...",

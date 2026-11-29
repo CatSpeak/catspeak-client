@@ -9,9 +9,7 @@ import VideoPreview from "./VideoPreview"
 import RoomInformation from "./RoomInformation"
 import EditNickname from "./EditNickName"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import meetingFallbackImageZH from "@/shared/assets/images/rooms/THUMBNAIL-TQ.png"
-import meetingFallbackImageEN from "@/shared/assets/images/rooms/THUMBNAIL-ANH.png"
-import meetingFallbackImageJP from "@/shared/assets/images/rooms/THUMBNAIL-NHAT.jpg"
+import { getRoomFallbackThumbnail } from "@/features/rooms/utils/roomFallbackThumbnail"
 import FullscreenOverlayShell from "@/layouts/VideoCallLayout/FullscreenOverlayShell"
 import VirtualBackgroundModal from "@/features/video-call/components/VirtualBackgroundModal"
 import EditNicknameModal from "./EditNicknameModal"
@@ -44,12 +42,7 @@ const WaitingScreen = ({
   const participants = filterHumanParticipants(
     room?.currentParticipants || session?.participants || [],
   )
-  const meetingFallbackImage =
-    room?.languageType === "Japanese"
-      ? meetingFallbackImageJP
-      : "Chinese" === room?.languageType
-        ? meetingFallbackImageZH
-        : meetingFallbackImageEN
+  const meetingFallbackImage = getRoomFallbackThumbnail(room?.languageType)
   const { t } = useLanguage()
   const effectiveParticipantCount = participantCount ?? participants.length
   const roomFullText = (

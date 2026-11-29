@@ -10,7 +10,7 @@ export default {
   sendContact: "連絡先情報を送信",
   logoAriaLabel: "CAT SPEAK - ホーム",
   description:
-    "英語・中国語・日本語を24時間、実際の人とAIで練習できるコミュニティ。ニーズに合わせて柔軟に学べます。知識を実際の会話に変えましょう。",
+    "英語・中国語・日本語・ベトナム語を24時間、実際の人とAIで練習できるコミュニティ。ニーズに合わせて柔軟に学べます。知識を実際の会話に変えましょう。",
   statusOnline: "ステータス：プラットフォームは24時間365日稼働中",
   quickNavigationTitle: "クイックナビ",
   quickLinks: {

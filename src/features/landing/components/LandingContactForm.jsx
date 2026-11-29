@@ -5,10 +5,11 @@ import { useSubmitContactMutation } from "@/store/api/contactApi"
 import Modal from "@/shared/components/ui/Modal"
 
 const FALLBACK_LANGUAGE_OPTIONS = [
-  "Cả 3 ngôn ngữ (Anh - Trung - Nhật)",
+  "Cả 4 ngôn ngữ (Anh - Trung - Nhật - Việt)",
   "Tiếng Anh",
   "Tiếng Trung",
   "Tiếng Nhật",
+  "Tiếng Việt",
 ]
 
 const FALLBACK_NEED_OPTIONS = [

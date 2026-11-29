@@ -15,15 +15,15 @@ const features = [
     title: "Room 1-1 Giao tiếp",
     description:
       "Trò chuyện 1 kèm 1 với bạn học cùng trình độ. Hệ thống có sẵn câu hỏi mở đầu (Icebreaker) và đồng hồ chia lượt nói công bằng.",
-    support: "Anh · Trung · Nhật",
+    support: "Anh · Trung · Nhật · Việt",
   },
   {
     icon: UsersRound,
     badge: "Cộng đồng",
     title: "Room Nhóm Chủ Đề",
     description:
-      "Thực hành thảo luận từ 3–5 người theo chủ đề cụ thể: phỏng vấn việc làm, du học, đàm phán công sở tiếng Anh, Trung, Nhật.",
-    support: "Anh · Trung · Nhật",
+      "Thực hành thảo luận từ 3–5 người theo chủ đề cụ thể: phỏng vấn việc làm, du học, đàm phán công sở tiếng Anh, Trung, Nhật, Việt.",
+    support: "Anh · Trung · Nhật · Việt",
   },
   {
     icon: Bot,
@@ -31,16 +31,16 @@ const features = [
     title: "AI Hội Thoại 24/7",
     description:
       "Luyện phản xạ kiên nhẫn bất cứ lúc nào. AI lắng nghe, phản hồi tự nhiên và gợi ý nâng cấp từ vựng ngay khi được yêu cầu.",
-    support: "Anh · Trung · Nhật",
+    support: "Anh · Trung · Nhật · Việt",
     accent: "amber",
   },
   {
     icon: SlidersHorizontal,
-    badge: "Anh · Trung · Nhật",
+    badge: "Anh · Trung · Nhật · Việt",
     title: "Cá Nhân Hóa Lộ Trình",
     description:
       "Tùy chọn mục tiêu (công việc, thi cử JLPT/HSK/IELTS) và theo dõi số phút đàm thoại thực tế được tích lũy theo tuần.",
-    support: "Anh · Trung · Nhật",
+    support: "Anh · Trung · Nhật · Việt",
   },
   {
     icon: Building,
@@ -48,7 +48,7 @@ const features = [
     title: "Dashboard B2B / Tổ Chức",
     description:
       "Giải pháp quản trị phòng riêng và theo dõi mức độ chuyên cần dành cho các trung tâm ngoại ngữ, câu lạc bộ và doanh nghiệp.",
-    support: "Anh · Trung · Nhật",
+    support: "Anh · Trung · Nhật · Việt",
     upcoming: true,
   },
 ]
@@ -129,7 +129,7 @@ const CoreFeaturesSection = () => {
             <div className="mt-auto border-t border-[#ececec] pt-3 dark:border-[#3b3b3b]">
               <span className="text-xs text-[#595959] dark:text-gray-400">
                 {coreText.supportLabel || "Hỗ trợ:"}{" "}
-                {coreText.support || "Anh · Trung · Nhật"}
+                {coreText.support || "Anh · Trung · Nhật · Việt"}
               </span>
             </div>
           </article>

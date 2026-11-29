@@ -636,4 +636,60 @@ const resources = [
   },
 
   // 10. Dành cho trẻ em / Nhập môn
+
+  // ── Vietnamese resources ────────────────────────────────────────────────
+  {
+    id: "vietnamese-pod101",
+    lang: "vi",
+    url: "https://www.vietnamesepod101.com/",
+    embeddable: false,
+  },
+  {
+    id: "tieng-viet-123",
+    lang: "vi",
+    url: "https://tiengviet123.com/",
+    embeddable: false,
+  },
+  {
+    id: "forvo-vi",
+    lang: "vi",
+    url: "https://forvo.com/languages/vi/",
+    embeddable: false,
+  },
+  {
+    id: "vdict",
+    lang: "vi",
+    url: "https://vdict.com/",
+    embeddable: false,
+  },
+  {
+    id: "vtudien",
+    lang: "vi",
+    url: "https://vtudien.com/",
+    embeddable: false,
+  },
+  {
+    id: "seahorse-viet",
+    lang: "vi",
+    url: "https://seahorseviet.wordpress.com/",
+    embeddable: false,
+  },
+  {
+    id: "vov5",
+    lang: "vi",
+    url: "https://vovworld.vn/vi-VN.html",
+    embeddable: false,
+  },
+  {
+    id: "vnexpress",
+    lang: "vi",
+    url: "https://vnexpress.net/",
+    embeddable: false,
+  },
+  {
+    id: "tuoi-tre",
+    lang: "vi",
+    url: "https://tuoitre.vn/",
+    embeddable: false,
+  },
 ]

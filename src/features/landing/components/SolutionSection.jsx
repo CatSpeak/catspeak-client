@@ -34,7 +34,7 @@ const solutions = [
       "Bạn không phải theo đuổi thời khóa biểu cố định của các trung tâm. Bật CAT SPEAK lên bất cứ lúc nào, có 15–30 phút rảnh để luyện phản xạ nói.",
     benefits: [
       "Phòng nói nhanh 15 phút hằng ngày",
-      "Tùy chọn luyện Tiếng Anh, Trung hoặc Nhật",
+      "Tùy chọn luyện Tiếng Anh, Trung, Nhật hoặc Việt",
       "Theo dõi số giờ nói thực tế tích lũy",
     ],
   },
@@ -66,7 +66,7 @@ const SolutionSection = () => {
         </h2>
         <p className="mx-auto mt-2 max-w-[760px] text-sm leading-6 text-[#666] dark:text-gray-300">
           {solutionText.description ||
-            "CAT SPEAK kết hợp sức mạnh kết nối cộng đồng người học thực tế với trợ lý AI đàm thoại, mang lại môi trường thực hành đa dạng, an toàn và dễ tiếp cận nhất cho cả 3 ngôn ngữ Anh - Trung - Nhật."}
+            "CAT SPEAK kết hợp sức mạnh kết nối cộng đồng người học thực tế với trợ lý AI đàm thoại, mang lại môi trường thực hành đa dạng, an toàn và dễ tiếp cận nhất cho cả 4 ngôn ngữ Anh - Trung - Nhật - Việt."}
         </p>
       </header>
 

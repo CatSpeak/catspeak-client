@@ -6,10 +6,15 @@ import {
   getFallbackMeta,
   resolveStaticRoute,
 } from "../staticRoutes.js"
+import { WEBSITE_GROUPS } from "../../src/features/websites/config/websitesCatalog.js"
 
 describe("static routes", () => {
-  it("covers all 82 resources", () => {
-    expect(RESOURCES_BY_ID.size).toBe(82)
+  it("covers every catalog resource", () => {
+    const expected = WEBSITE_GROUPS.reduce(
+      (count, group) => count + (group.subItems?.length || 0),
+      0,
+    )
+    expect(RESOURCES_BY_ID.size).toBe(expected)
 
     for (const [id, meta] of RESOURCES_BY_ID) {
       const resolved = resolveStaticRoute(`/resources/${id}`)
@@ -21,6 +26,14 @@ describe("static routes", () => {
   it("resolves the resource hub and a known resource", () => {
     expect(resolveStaticRoute("/resources").title).toBe(OG_DEFAULTS.resources.title)
     expect(resolveStaticRoute("/resources/ef-set").title).toContain("EF SET")
+
+    const expected = WEBSITE_GROUPS.reduce(
+      (count, group) => count + (group.subItems?.length || 0),
+      0,
+    )
+    expect(OG_DEFAULTS.resources.description).toContain(
+      `Tổng hợp ${expected} website`,
+    )
   })
 
   it("uses community thumbnails for language-prefixed pages", () => {
@@ -36,10 +49,17 @@ describe("static routes", () => {
       imageUrl: "/og/thumbnail-ja.jpg",
       locale: "ja_JP",
     })
+    expect(resolveStaticRoute("/vi/cat-speak/reels")).toMatchObject({
+      imageUrl: "/og/thumbnail-vi.jpg",
+      locale: "vi_VN",
+    })
   })
 
-  it("maps legacy Vietnamese prefixes to zh", () => {
-    expect(resolveStaticRoute("/vn/cat-speak/news").imageUrl).toBe("/og/thumbnail-zh.jpg")
+  it("maps the legacy /vn prefix to the Vietnamese community", () => {
+    expect(resolveStaticRoute("/vn/cat-speak/news")).toMatchObject({
+      imageUrl: "/og/thumbnail-vi.jpg",
+      locale: "vi_VN",
+    })
   })
 
   it("marks workspace and auth pages noindex", () => {

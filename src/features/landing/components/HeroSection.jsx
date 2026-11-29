@@ -22,7 +22,7 @@ const HeroSection = ({ openAuthModal }) => {
     }
 
     const savedLanguage = localStorage.getItem("communityLanguage")
-    const community = savedLanguage && savedLanguage !== "vi" ? savedLanguage : "zh"
+    const community = savedLanguage || "zh"
     navigate(`/${community}/community`)
   }
 
@@ -43,7 +43,7 @@ const HeroSection = ({ openAuthModal }) => {
             <span>
               {heroT.subtitle ||
                 homeT.subtitle ||
-                "Cộng đồng luyện nói 3 ngôn ngữ Anh · Trung · Nhật · hoạt động 24/7"}
+                "Cộng đồng luyện nói 4 ngôn ngữ Anh · Trung · Nhật · Việt · hoạt động 24/7"}
             </span>
           </Motion.div>
 
@@ -103,8 +103,8 @@ const HeroSection = ({ openAuthModal }) => {
                 value: summaryT.roomValue || "Room 1–1 & Nhóm",
               },
               {
-                label: summaryT.languagesLabel || "3 Ngôn ngữ trọng tâm",
-                value: summaryT.languagesValue || "Anh · Trung · Nhật",
+                label: summaryT.languagesLabel || "4 Ngôn ngữ trọng tâm",
+                value: summaryT.languagesValue || "Anh · Trung · Nhật · Việt",
               },
               {
                 label: summaryT.aiLabel || "Trợ lý đồng hành",

@@ -73,6 +73,7 @@ export default {
     chinese: "中国語",
     english: "英語",
     japanese: "日本語",
+    vietnamese: "ベトナム語",
   },
   countryPlaceholder: "住んでいる国を選択",
   searchCountryPlaceholder: "国を検索...",

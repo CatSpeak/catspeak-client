@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { China, UK, Japan } from "@/shared/assets/icons/flags"
+import { China, UK, Japan, VietNam } from "@/shared/assets/icons/flags"
 import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
 import { useLanguage } from "@/shared/context/LanguageContext.jsx"
 import { useTheme } from "@/shared/context/ThemeContext"
@@ -11,21 +11,28 @@ const languages = [
     name: "China",
     labelKey: "china",
     flag: China,
-    className: "left-[10%] top-[44%]",
+    className: "left-[10%] top-[38%]",
   },
   {
     code: "en",
     name: "English",
     labelKey: "english",
     flag: UK,
-    className: "left-[53%] top-[44%]",
+    className: "left-[53%] top-[38%]",
   },
   {
     code: "ja",
     name: "Japan",
     labelKey: "japan",
     flag: Japan,
-    className: "left-[31.5%] top-[70%]",
+    className: "left-[10%] top-[66%]",
+  },
+  {
+    code: "vi",
+    name: "Việt Nam",
+    labelKey: "vietnam",
+    flag: VietNam,
+    className: "left-[53%] top-[66%]",
   },
 ]
 
@@ -36,18 +43,13 @@ export default function LanguageCard({ onCommunityChange }) {
 
   const [activeCommunity, setActiveCommunity] = useState(() => {
     if (typeof window === "undefined") return "zh"
+    const supported = ["zh", "en", "ja", "vi"]
     const saved = localStorage.getItem("communityLanguage")
-    if (saved && saved !== "vi") {
-      return saved
-    }
-    if (saved === "vi") {
-      localStorage.setItem("communityLanguage", "zh")
-    }
-    return "zh"
+    return supported.includes(saved) ? saved : "zh"
   })
 
   const handleSelect = (code) => {
-    const target = code === "en" || code === "zh" || code === "ja" ? code : "zh"
+    const target = ["zh", "en", "ja", "vi"].includes(code) ? code : "zh"
     setActiveCommunity(target)
     localStorage.setItem("communityLanguage", target)
     if (onCommunityChange) onCommunityChange(target)

@@ -11,7 +11,7 @@ export default {
     },
     hero: {
       subtitle:
-        "Cộng đồng luyện nói 3 ngôn ngữ Anh · Trung · Nhật · hoạt động 24/7",
+        "Cộng đồng luyện nói 4 ngôn ngữ Anh · Trung · Nhật · Việt, hoạt động 24/7",
       titlePrefix: "Tự tin luyện nói ngoại ngữ cùng",
       titleHighlight: "cộng đồng",
       titleSuffix: "và AI",
@@ -21,8 +21,8 @@ export default {
       summary: {
         roomLabel: "Hình thức phòng",
         roomValue: "Room 1–1 & Nhóm",
-        languagesLabel: "3 Ngôn ngữ trọng tâm",
-        languagesValue: "Anh · Trung · Nhật",
+        languagesLabel: "4 Ngôn ngữ trọng tâm",
+        languagesValue: "Anh · Trung · Nhật · Việt",
         aiLabel: "Trợ lý đồng hành",
         aiValue: "AI phản xạ 24/7",
       },
@@ -124,7 +124,7 @@ export default {
           title: "Sáng kiến Giáo dục Vị Nhân Sinh",
           organization: "Diễn đàn Công nghệ & Thanh niên ASEAN",
           description:
-            "Vinh danh cam kết tạo dựng không gian luyện nói 3 ngôn ngữ (Anh – Trung – Nhật) an toàn, tôn trọng người mới bắt đầu.",
+            "Vinh danh cam kết tạo dựng không gian luyện nói 4 ngôn ngữ (Anh – Trung – Nhật – Việt) an toàn, tôn trọng người mới bắt đầu.",
           metric: "Quy chuẩn an toàn cộng đồng",
         },
         {
@@ -174,7 +174,7 @@ export default {
       title: "Biến việc học thành những",
       titleLine2: "cuộc trò chuyện thực tế",
       description:
-        "CAT SPEAK kết hợp sức mạnh kết nối cộng đồng người học thực tế với trợ lý AI đàm thoại, mang lại môi trường thực hành đa dạng, an toàn và dễ tiếp cận nhất cho cả 3 ngôn ngữ Anh - Trung - Nhật.",
+        "CAT SPEAK kết hợp sức mạnh kết nối cộng đồng người học thực tế với trợ lý AI đàm thoại, mang lại môi trường thực hành đa dạng, an toàn và dễ tiếp cận nhất cho cả 4 ngôn ngữ Anh - Trung - Nhật - Việt.",
       items: [
         {
           badge: "Cộng đồng tương tác",
@@ -205,7 +205,7 @@ export default {
             "Bạn không phải theo đuổi thời khóa biểu cố định của các trung tâm. Bật CAT SPEAK lên bất cứ lúc nào, có 15–30 phút rảnh để luyện phản xạ nói.",
           benefits: [
             "Phòng nói nhanh 15 phút hằng ngày",
-            "Tùy chọn luyện Tiếng Anh, Trung hoặc Nhật",
+            "Tùy chọn luyện Tiếng Anh, Trung, Nhật hoặc Việt",
             "Theo dõi số giờ nói thực tế tích lũy",
           ],
         },
@@ -217,7 +217,7 @@ export default {
       description:
         "Mọi tính năng đều tập trung vào mục tiêu duy nhất: giúp bạn mở lời tự nhiên, giảm áp lực và hình thành phản xạ đàm thoại bền vững.",
       supportLabel: "Hỗ trợ:",
-      support: "Anh · Trung · Nhật",
+      support: "Anh · Trung · Nhật · Việt",
       items: [
         {
           badge: "Cốt lõi",
@@ -229,7 +229,7 @@ export default {
           badge: "Cộng đồng",
           title: "Room Nhóm Chủ Đề",
           description:
-            "Thực hành thảo luận từ 3–5 người theo chủ đề cụ thể: phỏng vấn việc làm, du học, đàm phán công sở tiếng Anh, Trung, Nhật.",
+            "Thực hành thảo luận từ 3–5 người theo chủ đề cụ thể: phỏng vấn việc làm, du học, đàm phán công sở tiếng Anh, Trung, Nhật, Việt.",
         },
         {
           badge: "Công nghệ AI",
@@ -238,7 +238,7 @@ export default {
             "Luyện phản xạ kiên nhẫn bất cứ lúc nào. AI lắng nghe, phản hồi tự nhiên và gợi ý nâng cấp từ vựng ngay khi được yêu cầu.",
         },
         {
-          badge: "Anh · Trung · Nhật",
+          badge: "Anh · Trung · Nhật · Việt",
           title: "Cá Nhân Hóa Lộ Trình",
           description:
             "Tùy chọn mục tiêu (công việc, thi cử JLPT/HSK/IELTS) và theo dõi số phút đàm thoại thực tế được tích lũy theo tuần.",
@@ -260,13 +260,13 @@ export default {
         {
           title: "Đăng ký tài khoản miễn phí",
           description:
-            "Điền thông tin cơ bản để tạo tài khoản và nhận ngay tài liệu hướng dẫn luyện phản xạ 3 ngôn ngữ.",
+            "Điền thông tin cơ bản để tạo tài khoản và nhận ngay tài liệu hướng dẫn luyện phản xạ 4 ngôn ngữ.",
           note: "Chỉ mất 30 giây · Hoàn toàn miễn phí",
         },
         {
           title: "Chọn ngôn ngữ và mục tiêu luyện nói",
           description:
-            "Lựa chọn Tiếng Anh, Tiếng Trung hoặc Tiếng Nhật cùng chủ đề bạn muốn rèn luyện: giao tiếp công sở, du học hay đàm thoại thường ngày.",
+            "Lựa chọn Tiếng Anh, Tiếng Trung, Tiếng Nhật hoặc Tiếng Việt cùng chủ đề bạn muốn rèn luyện: giao tiếp công sở, du học hay đàm thoại thường ngày.",
           note: "Tự do đổi mục tiêu bất kỳ lúc nào",
         },
         {
@@ -317,7 +317,7 @@ export default {
           heading:
             "Họp trực tuyến, trao đổi qua email và gặp gỡ đối tác quốc tế",
           challenge:
-            "Muốn thăng tiến hoặc ứng tuyển vào tập đoàn đa quốc gia nhưng trở ngại lớn nhất là khả năng phản xạ tiếng Anh, Trung hoặc Nhật.",
+            "Muốn thăng tiến hoặc ứng tuyển vào tập đoàn đa quốc gia nhưng trở ngại lớn nhất là khả năng phản xạ tiếng Anh, Trung, Nhật hoặc Việt.",
           solution:
             "Các chủ đề phòng nói sát với công sở: đàm phán tiến độ, thuyết trình dự án, small-talk trước giờ họp.",
           benefits: [
@@ -385,13 +385,13 @@ export default {
           catspeak: "100% thời gian dành cho nói và phản hồi",
         },
         {
-          criterion: "Hỗ trợ 3 ngôn ngữ (Anh - Trung - Nhật)",
+          criterion: "Hỗ trợ 4 ngôn ngữ (Anh - Trung - Nhật - Việt)",
           options: [
             "Thường tách biệt từng app riêng lẻ",
             "Khó tiếp cận nguồn luyện đa ngữ",
             "Chỉ đào tạo đơn ngôn ngữ một khóa",
           ],
-          catspeak: "Tích hợp cả 3 ngôn ngữ trên 1 nền tảng",
+          catspeak: "Tích hợp cả 4 ngôn ngữ trên 1 nền tảng",
         },
         {
           criterion: "Tìm bạn cùng luyện phù hợp",
@@ -434,10 +434,10 @@ export default {
         "* Đánh giá dựa trên tiêu chí tạo phản xạ nói trực tiếp hai chiều. Mỗi phương pháp đều có giá trị bổ trợ lẫn nhau trong hành trình tiếp thu ngôn ngữ.",
     },
     contactSection: {
-      badge: "Cộng đồng luyện nói 3 ngôn ngữ · Đang hoạt động trực tuyến",
+      badge: "Cộng đồng luyện nói 4 ngôn ngữ · Đang hoạt động trực tuyến",
       title: "Bắt đầu biến kiến thức thành giao tiếp thực tế",
       description:
-        "Đăng ký tài khoản tham gia CAT SPEAK để bắt đầu luyện nói ngay hôm nay. Hệ thống sẽ kích hoạt tài khoản và gửi tài liệu luyện phản xạ 3 ngôn ngữ đến bạn ngay lập tức.",
+        "Đăng ký tài khoản tham gia CAT SPEAK để bắt đầu luyện nói ngay hôm nay. Hệ thống sẽ kích hoạt tài khoản và gửi tài liệu luyện phản xạ 4 ngôn ngữ đến bạn ngay lập tức.",
     },
     contactForm: {
       title: "Gửi biểu mẫu liên hệ & Hợp tác",
@@ -451,10 +451,11 @@ export default {
       phonePlaceholder: "VD: 0868192604",
       languageLabel: "Ngôn ngữ quan tâm",
       languageOptions: [
-        "Cả 3 ngôn ngữ (Anh - Trung - Nhật)",
+        "Cả 4 ngôn ngữ (Anh - Trung - Nhật - Việt)",
         "Tiếng Anh",
         "Tiếng Trung",
         "Tiếng Nhật",
+        "Tiếng Việt",
       ],
       needLabel: "Nhu cầu liên hệ",
       needOptions: [

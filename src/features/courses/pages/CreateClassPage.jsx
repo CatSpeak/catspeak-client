@@ -163,9 +163,18 @@ const CreateClassPage = () => {
   const baseTuitionFee = tuitionConfigRaw?.baseFee ?? tuitionConfigRaw?.data?.baseFee ?? 100000
   const perSessionTuitionFee = tuitionConfigRaw?.perSessionFee ?? tuitionConfigRaw?.data?.perSessionFee ?? 50000
 
+  const editingClassLevels = useMemo(() => {
+    if (!isEditMode) return []
+    const data = classDetailResponse?.data || classDetailResponse
+    return Array.isArray(data?.levels) ? data.levels : []
+  }, [isEditMode, classDetailResponse])
+
   const languagesList = useMemo(
-    () => getInstructorFormLanguages(instructorProfile),
-    [instructorProfile]
+    () =>
+      getInstructorFormLanguages(instructorProfile, {
+        selectedLevels: editingClassLevels,
+      }),
+    [instructorProfile, editingClassLevels]
   )
   const coursesList = useMemo(
     () => (Array.isArray(coursesData?.data) ? coursesData.data : []),

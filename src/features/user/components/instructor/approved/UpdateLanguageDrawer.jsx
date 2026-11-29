@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react"
 import { isAllowedInstructorLevel } from "../../../utils/instructorLevels"
+import { getInstructorLevelLabel } from "../../../utils/instructorLevelLabels"
 import { Info } from "lucide-react"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
@@ -74,8 +75,11 @@ const UpdateLanguageDrawer = ({
             String(name).toLowerCase() !==
               String(currentLevel || "").toLowerCase(),
         )
-        .map((name) => ({ value: name, label: name })),
-    [levelsData, currentLevel],
+        .map((name) => ({
+          value: name,
+          label: getInstructorLevelLabel(name, ins),
+        })),
+    [levelsData, currentLevel, ins],
   )
 
   const [submitLanguageRequest, { isLoading }] =

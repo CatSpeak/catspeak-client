@@ -21,13 +21,13 @@ const comparisonRows = [
     catspeak: "100% thời gian dành cho nói và phản hồi",
   },
   {
-    criterion: "Hỗ trợ 3 ngôn ngữ (Anh - Trung - Nhật)",
+    criterion: "Hỗ trợ 4 ngôn ngữ (Anh - Trung - Nhật - Việt)",
     options: [
       "Thường tách biệt từng app riêng lẻ",
       "Khó tiếp cận nguồn luyện đa ngữ",
       "Chỉ đào tạo đơn ngôn ngữ một khóa",
     ],
-    catspeak: "Tích hợp cả 3 ngôn ngữ trên 1 nền tảng",
+    catspeak: "Tích hợp cả 4 ngôn ngữ trên 1 nền tảng",
   },
   {
     criterion: "Tìm bạn cùng luyện phù hợp",

@@ -30,7 +30,7 @@ export const useSubtitleControls = ({
   }
   const roomLangCode = LANG_MAP[room?.languageType] ?? "en"
   const subtitleSupportedLangs =
-    roomLangCode === "vi" ? ["vi"] : [roomLangCode, "vi"]
+    roomLangCode === "vi" ? ["vi", "en"] : [roomLangCode, "vi"]
 
   // Extract community language from URL (e.g., /zh/meet/216 -> "zh")
   const pathParts = window.location.pathname.split("/")

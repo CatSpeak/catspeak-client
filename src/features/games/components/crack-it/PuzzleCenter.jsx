@@ -100,6 +100,12 @@ const PuzzleCenter = () => {
   }
 
   const hintContent = (() => {
+    if (gameLanguage === "vi") {
+      return puzzle.hint_vi ? (
+        <div className="text-2xl font-medium text-slate-800 dark:text-white">{puzzle.hint_vi}</div>
+      ) : puzzle.hint_en
+    }
+
     if (gameLanguage === "ja") {
       return puzzle.hint_ja ? (
         <div className="text-2xl font-medium text-slate-800 dark:text-white">{puzzle.hint_ja}</div>

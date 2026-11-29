@@ -50,6 +50,7 @@ const ExploreCoursesPage = () => {
     if (code === "zh" || code === "chinese") return "chinese"
     if (code === "en" || code === "english") return "english"
     if (code === "ja" || code === "japanese") return "japanese"
+    if (code === "vi" || code === "vn" || code === "vietnamese") return "vietnamese"
     return "chinese"
   }, [communityLanguage])
 

@@ -73,6 +73,7 @@ export default {
     chinese: "Chinese",
     english: "English",
     japanese: "Japanese",
+    vietnamese: "Vietnamese",
   },
   countryPlaceholder: "Select country you live in",
   searchCountryPlaceholder: "Search country...",

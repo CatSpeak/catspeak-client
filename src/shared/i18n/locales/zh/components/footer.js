@@ -10,7 +10,7 @@ export default {
   sendContact: "发送联系信息",
   logoAriaLabel: "CAT SPEAK - 首页",
   description:
-    "24/7 英语、中文、日语口语社区，与真人和 AI 一起练习，灵活满足你的需求。把知识变成真实对话。",
+    "24/7 英语、中文、日语、越南语口语社区，与真人和 AI 一起练习，灵活满足你的需求。把知识变成真实对话。",
   statusOnline: "状态：平台全天候在线运行",
   quickNavigationTitle: "快速导航",
   quickLinks: {

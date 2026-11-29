@@ -13,14 +13,14 @@ const steps = [
     icon: UserRoundPlus,
     title: "Đăng ký tài khoản miễn phí",
     description:
-      "Điền thông tin cơ bản để tạo tài khoản và nhận ngay tài liệu hướng dẫn luyện phản xạ 3 ngôn ngữ.",
+      "Điền thông tin cơ bản để tạo tài khoản và nhận ngay tài liệu hướng dẫn luyện phản xạ 4 ngôn ngữ.",
     note: "Chỉ mất 30 giây · Hoàn toàn miễn phí",
   },
   {
     icon: Target,
     title: "Chọn ngôn ngữ và mục tiêu luyện nói",
     description:
-      "Lựa chọn Tiếng Anh, Tiếng Trung hoặc Tiếng Nhật cùng chủ đề bạn muốn rèn luyện: giao tiếp công sở, du học hay đàm thoại thường ngày.",
+      "Lựa chọn Tiếng Anh, Tiếng Trung, Tiếng Nhật hoặc Tiếng Việt cùng chủ đề bạn muốn rèn luyện: giao tiếp công sở, du học hay đàm thoại thường ngày.",
     note: "Tự do đổi mục tiêu bất kỳ lúc nào",
   },
   {

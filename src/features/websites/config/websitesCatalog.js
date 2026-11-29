@@ -971,4 +971,121 @@ export const WEBSITE_GROUPS = [
 
   //   ],
   // },
+  {
+    key: "vi-platform",
+    category: "platform",
+    iconKey: "LibraryBig",
+    lang: "vi",
+    subItems: [
+      {
+        key: "vietnamese-pod101",
+        label: "VietnamesePod101",
+        path: "/resources/vietnamese-pod101",
+        description:
+          "Bài học tiếng Việt theo cấp độ từ mới bắt đầu tới nâng cao, kèm audio và bảng chữ cái.",
+        color: "#0ea5e9",
+      },
+      {
+        key: "tieng-viet-123",
+        label: "Tiếng Việt 123",
+        path: "/resources/tieng-viet-123",
+        description:
+          "Giáo trình tiếng Việt cho người nước ngoài, bám sát khung năng lực VNS 1–6.",
+        color: "#22c55e",
+      },
+    ],
+  },
+  {
+    key: "vi-pronunciation",
+    category: "pronunciation",
+    iconKey: "MicVocal",
+    lang: "vi",
+    subItems: [
+      {
+        key: "forvo-vi",
+        label: "Forvo Tiếng Việt",
+        path: "/resources/forvo-vi",
+        description:
+          "Nghe người bản xứ phát âm từ vựng tiếng Việt theo từng vùng miền, luyện thanh điệu chuẩn.",
+        color: "#f59e0b",
+      },
+    ],
+  },
+  {
+    key: "vi-dictionary",
+    category: "dictionary",
+    iconKey: "LibraryBig",
+    lang: "vi",
+    subItems: [
+      {
+        key: "vdict",
+        label: "Vdict",
+        path: "/resources/vdict",
+        description: "Từ điển Việt – Anh – Trung – Nhật, tra cứu nhanh có phát âm.",
+        color: "#2563eb",
+      },
+      {
+        key: "vtudien",
+        label: "Từ điển Tiếng Việt",
+        path: "/resources/vtudien",
+        description: "Từ điển giải thích tiếng Việt chuẩn, phù hợp người học nâng cao vốn từ.",
+        color: "#145efc",
+      },
+    ],
+  },
+  {
+    key: "vi-grammar",
+    category: "grammar",
+    iconKey: "Puzzle",
+    lang: "vi",
+    subItems: [
+      {
+        key: "seahorse-viet",
+        label: "Seahorse Viet",
+        path: "/resources/seahorse-viet",
+        description:
+          "Giải thích ngữ pháp tiếng Việt bằng tiếng Anh, có ví dụ và bài tập cho người mới học.",
+        color: "#c7819a",
+      },
+    ],
+  },
+  {
+    key: "vi-listening",
+    category: "listening",
+    iconKey: "Headphones",
+    lang: "vi",
+    subItems: [
+      {
+        key: "vov5",
+        label: "VOV5 - Đài Tiếng nói Việt Nam",
+        path: "/resources/vov5",
+        description:
+          "Tin tức và phóng sự tiếng Việt có audio từ VOV5, luyện nghe với tốc độ tự nhiên theo chủ đề.",
+        color: "#0f766e",
+      },
+    ],
+  },
+  {
+    key: "vi-news",
+    category: "news",
+    iconKey: "Newspaper",
+    lang: "vi",
+    subItems: [
+      {
+        key: "vnexpress",
+        label: "VnExpress",
+        path: "/resources/vnexpress",
+        description:
+          "Báo điện tử tiếng Việt nhiều chuyên mục, phù hợp luyện đọc hiểu và mở rộng từ vựng.",
+        color: "#ef4444",
+      },
+      {
+        key: "tuoi-tre",
+        label: "Tuổi Trẻ",
+        path: "/resources/tuoi-tre",
+        description: "Tin tức, đời sống và văn hóa Việt Nam cho người học đọc hiểu hằng ngày.",
+        color: "#dc2626",
+      },
+    ],
+  },
 ]

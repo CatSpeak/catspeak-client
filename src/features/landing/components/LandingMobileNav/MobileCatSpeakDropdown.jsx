@@ -20,10 +20,8 @@ const MobileCatSpeakDropdown = ({ navKey, onClose }) => {
 
   const currentLang =
     lang ||
-    (localStorage.getItem("communityLanguage") &&
-    localStorage.getItem("communityLanguage") !== "vi"
-      ? localStorage.getItem("communityLanguage")
-      : "zh");
+    localStorage.getItem("communityLanguage") ||
+    "zh";
 
   const isOnCatSpeak = location.pathname.includes("/cat-speak");
   const [open, setOpen] = useState(isOnCatSpeak);

@@ -10,7 +10,7 @@ export default {
       joinNow: "立即加入",
     },
     hero: {
-      subtitle: "英语、中文和日语口语社区，全天候开放",
+      subtitle: "英语、中文、日语和越南语口语社区，全天候开放",
       titlePrefix: "自信练外语，携手",
       titleHighlight: "社区伙伴",
       titleSuffix: "与 AI",
@@ -21,7 +21,7 @@ export default {
         roomLabel: "练习房间",
         roomValue: "一对一和小组",
         languagesLabel: "重点语言",
-        languagesValue: "英语 · 中文 · 日语",
+        languagesValue: "英语 · 中文 · 日语 · 越南语",
         aiLabel: "口语练习伙伴",
         aiValue: "AI 全天候练习",
       },
@@ -121,7 +121,7 @@ export default {
           title: "以人为本教育倡议",
           organization: "东盟科技与青年论坛",
           description:
-            "表彰其打造安全、尊重新手的三语（英—中—日）口语练习空间的承诺。",
+            "表彰其打造安全、尊重新手的四语（英—中—日—越）口语练习空间的承诺。",
           metric: "社区安全规范",
         },
         {
@@ -168,7 +168,7 @@ export default {
       title: "把学习变成",
       titleLine2: "真实对话",
       description:
-        "CAT SPEAK 将真实学习者社区的连接力与 AI 对话助手结合，为英语、中文、日语提供最多元、安全、易用的练习环境。",
+        "CAT SPEAK 将真实学习者社区的连接力与 AI 对话助手结合，为英语、中文、日语、越南语提供最多元、安全、易用的练习环境。",
       items: [
         {
           badge: "互动社区",
@@ -199,7 +199,7 @@ export default {
             "无需跟随培训机构的固定课表。只要有 15–30 分钟空闲，随时打开 CAT SPEAK 练习口语反射。",
           benefits: [
             "每天 15 分钟快速口语房",
-            "可选英语、中文或日语",
+            "可选英语、中文、日语或越南语",
             "跟踪累计真实说话时长",
           ],
         },
@@ -211,7 +211,7 @@ export default {
       description:
         "所有功能都聚焦同一个目标：帮助你自然开口、减轻压力，并形成持久的对话反射。",
       supportLabel: "支持：",
-      support: "英语 · 中文 · 日语",
+      support: "英语 · 中文 · 日语 · 越南语",
       items: [
         {
           badge: "核心",
@@ -223,7 +223,7 @@ export default {
           badge: "社区",
           title: "主题小组房",
           description:
-            "与 3–5 人围绕具体主题讨论：求职面试、留学、英语/中文/日语职场谈判。",
+            "与 3–5 人围绕具体主题讨论：求职面试、留学、英语/中文/日语/越南语职场谈判。",
         },
         {
           badge: "AI 技术",
@@ -232,7 +232,7 @@ export default {
             "随时耐心练习反应。AI 倾听、自然回应，并可按要求提供词汇升级建议。",
         },
         {
-          badge: "英语 · 中文 · 日语",
+          badge: "英语 · 中文 · 日语 · 越南语",
           title: "个性化学习路线",
           description:
             "选择目标（工作、JLPT/HSK/IELTS 考试）并按周跟踪累计真实对话分钟数。",
@@ -254,13 +254,13 @@ export default {
         {
           title: "免费注册账号",
           description:
-            "填写基本信息创建账号，立即获得三语口语反射练习指南。",
+            "填写基本信息创建账号，立即获得四语口语反射练习指南。",
           note: "只需 30 秒 · 完全免费",
         },
         {
           title: "选择语言与口语目标",
           description:
-            "选择英语、中文或日语，以及你想训练的主题：职场交流、留学或日常对话。",
+            "选择英语、中文、日语或越南语，以及你想训练的主题：职场交流、留学或日常对话。",
           note: "随时自由更换目标",
         },
         {
@@ -309,7 +309,7 @@ export default {
           label: "办公室上班族",
           heading: "线上会议、邮件沟通与会见国际合作伙伴",
           challenge:
-            "想晋升或应聘跨国公司，但英语、中文或日语的反应能力是最大障碍。",
+            "想晋升或应聘跨国公司，但英语、中文、日语或越南语的反应能力是最大障碍。",
           solution:
             "贴近职场的房间主题：进度谈判、项目汇报、会前寒暄。",
           benefits: [
@@ -373,13 +373,13 @@ export default {
           catspeak: "100% 时间用于说话与回应",
         },
         {
-          criterion: "三语支持（英 - 中 - 日）",
+          criterion: "四语支持（英 - 中 - 日 - 越）",
           options: [
             "通常分散在不同 App",
             "难以获得多语练习资源",
             "每门课只训练单一语言",
           ],
-          catspeak: "三种语言集成在同一平台",
+          catspeak: "四种语言集成在同一平台",
         },
         {
           criterion: "找到合适的练习伙伴",
@@ -414,10 +414,10 @@ export default {
         "* 基于建立直接双向口语反应的标准评估。每种方法在语言习得过程中都互为补充。",
     },
     contactSection: {
-      badge: "三语口语社区 · 正在在线运行",
+      badge: "四语口语社区 · 正在在线运行",
       title: "开始把知识变成真实交流",
       description:
-        "注册 CAT SPEAK 账号，今天就开始练习口语。系统将激活账号并立即发送三语口语反射练习资料。",
+        "注册 CAT SPEAK 账号，今天就开始练习口语。系统将激活账号并立即发送四语口语反射练习资料。",
     },
     contactForm: {
       title: "联系与合作表单",
@@ -429,7 +429,7 @@ export default {
       phoneLabel: "电话 / Zalo",
       phonePlaceholder: "例如：0868192604",
       languageLabel: "感兴趣的语言",
-      languageOptions: ["三种语言（英 - 中 - 日）", "英语", "中文", "日语"],
+      languageOptions: ["四种语言（英 - 中 - 日 - 越）", "英语", "中文", "日语", "越南语"],
       needLabel: "联系需求",
       needOptions: [
         "企业伙伴 / 语言中心合作",

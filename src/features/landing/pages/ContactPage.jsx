@@ -53,7 +53,7 @@ const ContactPage = () => (
           Liên hệ với đội ngũ CAT SPEAK
         </h1>
         <p className="mt-2 max-w-[650px] text-sm leading-6 text-gray-600 dark:text-gray-400">
-          Bạn có câu hỏi về phòng luyện 3 ngôn ngữ Anh - Trung - Nhật, cần hỗ trợ
+          Bạn có câu hỏi về phòng luyện 4 ngôn ngữ Anh - Trung - Nhật - Việt, cần hỗ trợ
           tài khoản và tham gia phòng luyện, hoặc muốn tìm hiểu cơ hội hợp tác đào
           tạo cùng trung tâm/doanh nghiệp? Đội ngũ CAT SPEAK luôn sẵn sàng lắng
           nghe.
@@ -128,12 +128,13 @@ const ContactPage = () => (
             <div className="rounded-xl border border-[#e8e8e8] bg-white p-3 dark:border-[#383838] dark:bg-[#242424]">
               <p className="flex items-center gap-1.5 text-[10px] font-bold text-[#A90016] dark:text-[#ff9aa8]">
                 <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                3 NGÔN NGỮ LUYỆN NÓI TRỌNG TÂM
+                4 NGÔN NGỮ LUYỆN NÓI TRỌNG TÂM
               </p>
               <p className="mt-1.5 text-[10px] leading-4 text-gray-600 dark:text-gray-400">
                 CAT SPEAK hiện hỗ trợ chuyên sâu các chương trình luyện nói:
                 Tiếng Anh (IELTS / Giao tiếp công sở), Tiếng Trung (HSK / Khẩu
-                ngữ thương mại), và Tiếng Nhật (JLPT / Giao tiếp Kaiwa).
+                ngữ thương mại), Tiếng Nhật (JLPT / Giao tiếp Kaiwa) và Tiếng
+                Việt (VNS / Giao tiếp hằng ngày).
               </p>
             </div>
           </div>

@@ -11,7 +11,7 @@ export default {
     },
     hero: {
       subtitle:
-        "A 24/7 speaking community in English, Chinese, and Japanese",
+        "A 24/7 speaking community in English, Chinese, Japanese, and Vietnamese",
       titlePrefix: "Speak foreign languages with confidence alongside the",
       titleHighlight: "community",
       titleSuffix: "and AI",
@@ -21,8 +21,8 @@ export default {
       summary: {
         roomLabel: "Room formats",
         roomValue: "1-on-1 & Group",
-        languagesLabel: "3 Focus Languages",
-        languagesValue: "English · Chinese · Japanese",
+        languagesLabel: "4 Focus Languages",
+        languagesValue: "English · Chinese · Japanese · Vietnamese",
         aiLabel: "Your speaking partner",
         aiValue: "24/7 AI practice",
       },
@@ -123,7 +123,7 @@ export default {
           title: "Human-Centred Education Initiative",
           organization: "ASEAN Technology & Youth Forum",
           description:
-            "Honoured for the commitment to a safe, beginner-friendly space for practising three languages (English – Chinese – Japanese).",
+            "Honoured for the commitment to a safe, beginner-friendly space for practising four languages (English – Chinese – Japanese – Vietnamese).",
           metric: "Community safety standard",
         },
         {
@@ -173,7 +173,7 @@ export default {
       title: "Turn learning into",
       titleLine2: "real conversations",
       description:
-        "CAT SPEAK combines the power of a real learner community with an AI conversation assistant, creating the most diverse, safe and accessible practice environment for English, Chinese and Japanese.",
+        "CAT SPEAK combines the power of a real learner community with an AI conversation assistant, creating the most diverse, safe and accessible practice environment for English, Chinese, Japanese and Vietnamese.",
       items: [
         {
           badge: "Interactive community",
@@ -204,7 +204,7 @@ export default {
             "You do not have to follow a fixed centre timetable. Turn CAT SPEAK on whenever you have 15–30 spare minutes to practise speaking reflexes.",
           benefits: [
             "Quick 15-minute speaking rooms daily",
-            "Practise English, Chinese or Japanese",
+            "Practise English, Chinese, Japanese or Vietnamese",
             "Track accumulated real speaking hours",
           ],
         },
@@ -216,7 +216,7 @@ export default {
       description:
         "Every feature focuses on one goal: helping you speak naturally, reduce pressure and build lasting conversation reflexes.",
       supportLabel: "Supports:",
-      support: "English · Chinese · Japanese",
+      support: "English · Chinese · Japanese · Vietnamese",
       items: [
         {
           badge: "Core",
@@ -228,7 +228,7 @@ export default {
           badge: "Community",
           title: "Topic Group Room",
           description:
-            "Practise discussion with 3–5 people on specific topics: job interviews, studying abroad, workplace negotiation in English, Chinese or Japanese.",
+            "Practise discussion with 3–5 people on specific topics: job interviews, studying abroad, workplace negotiation in English, Chinese, Japanese or Vietnamese.",
         },
         {
           badge: "AI technology",
@@ -237,7 +237,7 @@ export default {
             "Practise patience and reflexes anytime. AI listens, responds naturally and suggests vocabulary upgrades on request.",
         },
         {
-          badge: "English · Chinese · Japanese",
+          badge: "English · Chinese · Japanese · Vietnamese",
           title: "Personalised Learning Path",
           description:
             "Choose goals (work, JLPT/HSK/IELTS exams) and track real conversation minutes accumulated weekly.",
@@ -259,13 +259,13 @@ export default {
         {
           title: "Create a free account",
           description:
-            "Fill in basic information to create an account and instantly receive a three-language reflex practice guide.",
+            "Fill in basic information to create an account and instantly receive a four-language reflex practice guide.",
           note: "Only 30 seconds · Completely free",
         },
         {
           title: "Choose your language and goal",
           description:
-            "Pick English, Chinese or Japanese and the topic you want to train: workplace communication, studying abroad or everyday conversation.",
+            "Pick English, Chinese, Japanese or Vietnamese and the topic you want to train: workplace communication, studying abroad or everyday conversation.",
           note: "Change your goal anytime",
         },
         {
@@ -316,7 +316,7 @@ export default {
           heading:
             "Online meetings, email exchanges and meeting international partners",
           challenge:
-            "You want a promotion or to join a multinational, but English, Chinese or Japanese reflexes are the biggest obstacle.",
+            "You want a promotion or to join a multinational, but English, Chinese, Japanese or Vietnamese reflexes are the biggest obstacle.",
           solution:
             "Room topics close to the workplace: deadline negotiation, project presentations, small talk before meetings.",
           benefits: [
@@ -384,13 +384,13 @@ export default {
           catspeak: "100% of time spent speaking and responding",
         },
         {
-          criterion: "Support for 3 languages (English - Chinese - Japanese)",
+          criterion: "Support for 4 languages (English - Chinese - Japanese - Vietnamese)",
           options: [
             "Usually split across separate apps",
             "Hard to access multilingual practice",
             "Single-language training per course",
           ],
-          catspeak: "All 3 languages integrated in one platform",
+          catspeak: "All 4 languages integrated in one platform",
         },
         {
           criterion: "Finding a suitable practice partner",
@@ -433,10 +433,10 @@ export default {
         "* Assessed on the criteria for building direct two-way speaking reflexes. Each method complements the others in the language acquisition journey.",
     },
     contactSection: {
-      badge: "3-language speaking community · Online now",
+      badge: "4-language speaking community · Online now",
       title: "Start turning knowledge into real communication",
       description:
-        "Register a CAT SPEAK account to start practising today. The system will activate your account and send the three-language reflex practice guide immediately.",
+        "Register a CAT SPEAK account to start practising today. The system will activate your account and send the four-language reflex practice guide immediately.",
     },
     contactForm: {
       title: "Contact & partnership form",
@@ -450,10 +450,11 @@ export default {
       phonePlaceholder: "e.g. 0868192604",
       languageLabel: "Language of interest",
       languageOptions: [
-        "All 3 languages (English - Chinese - Japanese)",
+        "All 4 languages (English - Chinese - Japanese - Vietnamese)",
         "English",
         "Chinese",
         "Japanese",
+        "Vietnamese",
       ],
       needLabel: "Contact need",
       needOptions: [

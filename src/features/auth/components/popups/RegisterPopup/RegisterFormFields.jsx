@@ -52,6 +52,7 @@ const RegisterFormFields = ({
       { value: "chinese", label: authText?.languages?.chinese || "Chinese" },
       { value: "english", label: authText?.languages?.english || "English" },
       { value: "japanese", label: authText?.languages?.japanese || "Japanese" },
+      { value: "vietnamese", label: authText?.languages?.vietnamese || "Vietnamese" },
     ],
     [authText],
   )

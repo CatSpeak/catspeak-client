@@ -15,7 +15,7 @@ const LandingContactSection = () => {
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-black/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-200 sm:text-xs">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             {contactText.badge ||
-              "Cộng đồng luyện nói 3 ngôn ngữ · Đang hoạt động trực tuyến"}
+              "Cộng đồng luyện nói 4 ngôn ngữ · Đang hoạt động trực tuyến"}
           </p>
           <h2 className="mt-4 text-[clamp(1.7rem,4vw,2.4rem)] font-black leading-tight tracking-[-0.03em]">
             {contactText.title ||
@@ -23,7 +23,7 @@ const LandingContactSection = () => {
           </h2>
           <p className="mx-auto mt-2 max-w-[620px] text-xs leading-5 text-white/85 sm:text-sm">
             {contactText.description ||
-              "Đăng ký tài khoản tham gia CAT SPEAK để bắt đầu luyện nói ngay hôm nay. Hệ thống sẽ kích hoạt tài khoản và gửi tài liệu luyện phản xạ 3 ngôn ngữ đến bạn ngay lập tức."}
+              "Đăng ký tài khoản tham gia CAT SPEAK để bắt đầu luyện nói ngay hôm nay. Hệ thống sẽ kích hoạt tài khoản và gửi tài liệu luyện phản xạ 4 ngôn ngữ đến bạn ngay lập tức."}
           </p>
         </header>
 

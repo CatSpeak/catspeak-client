@@ -2,7 +2,9 @@ import { useReducer, useMemo, useEffect, useCallback, useRef } from "react"
 import {
   COURSE_FORM_LANGUAGES,
   DEFAULT_CLASS_FEE_TIERS,
+  filterCourseLevelsByTeacher,
   getLevelsForLanguage,
+  withStoredClassLevels,
 } from "../data/courseFormOptions"
 import {
   calculateFees,
@@ -369,19 +371,50 @@ export function useClassFormReducer({
     [coursesList, state.courseId]
   )
 
+  const editingClassData = useMemo(() => {
+    if (!isEditMode) return null
+    const responseData = classDetailResponse?.data || classDetailResponse
+    if (
+      !responseData ||
+      typeof responseData !== "object" ||
+      Array.isArray(responseData)
+    )
+      return null
+    return responseData
+  }, [isEditMode, classDetailResponse])
+
   const levelsList = useMemo(() => {
+    // Keep the class's stored level visible in edit mode even when it is no
+    // longer inside the teacher's allowed range.
+    const preserveEditingLevels = (levels) => {
+      if (!isEditMode) return levels
+      return withStoredClassLevels(levels, editingClassData?.levels)
+    }
+
     // 1. If selected course has levels defined
     if (
       selectedCourse &&
       Array.isArray(selectedCourse.levels) &&
       selectedCourse.levels.length > 0
     ) {
-      return selectedCourse.levels.map((lvl, index) => {
+      const courseLevels = selectedCourse.levels.map((lvl, index) => {
         if (typeof lvl === "object" && lvl !== null) {
           return { id: lvl.id || index + 1, name: lvl.name || String(lvl) }
         }
         return { id: index + 1, name: String(lvl) }
       })
+
+      // Only offer levels the teacher may open for this course's language.
+      // Even when the filter removes every course level, keep the filtered
+      // (possibly empty) list: falling back to `courseLevels` would show levels
+      // the backend rejects. Edit mode re-adds the class's stored level below.
+      const allowedCourseLevels = filterCourseLevelsByTeacher(
+        courseLevels,
+        selectedCourse.language,
+        languagesList,
+      )
+
+      return preserveEditingLevels(allowedCourseLevels)
     }
 
     // 2. Look up language in languagesList or COURSE_FORM_LANGUAGES
@@ -400,25 +433,19 @@ export function useClassFormReducer({
         Array.isArray(matched.levels) &&
         matched.levels.length > 0
       ) {
-        return matched.levels
+        return preserveEditingLevels(matched.levels)
       }
     }
 
     // 3. Fallback using centralized helper
-    return getLevelsForLanguage(state.selectedLanguage)
-  }, [selectedCourse, state.selectedLanguage, languagesList])
-
-  const editingClassData = useMemo(() => {
-    if (!isEditMode) return null
-    const responseData = classDetailResponse?.data || classDetailResponse
-    if (
-      !responseData ||
-      typeof responseData !== "object" ||
-      Array.isArray(responseData)
-    )
-      return null
-    return responseData
-  }, [isEditMode, classDetailResponse])
+    return preserveEditingLevels(getLevelsForLanguage(state.selectedLanguage))
+  }, [
+    selectedCourse,
+    state.selectedLanguage,
+    languagesList,
+    isEditMode,
+    editingClassData,
+  ])
 
   const feeNum = parseFloat(state.fee.replace(/[^0-9]/g, "")) || 0
 

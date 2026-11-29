@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react"
 import { isAllowedInstructorLevel } from "../../../utils/instructorLevels"
+import { getInstructorLevelLabel } from "../../../utils/instructorLevelLabels"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
   useGetInstructorLanguagesQuery,
@@ -71,9 +72,9 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
     () =>
       toList(levelsData).map((item) => {
         const name = pick(item, "name", "Name")
-        return { value: name, label: name }
+        return { value: name, label: getInstructorLevelLabel(name, ins) }
       }).filter((option) => isAllowedInstructorLevel(option.value)),
-    [levelsData],
+    [levelsData, ins],
   )
 
   const [submitLanguageRequest, { isLoading }] =

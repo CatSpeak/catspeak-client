@@ -12,18 +12,17 @@ export const getCommunityPath = (language) => {
 }
 
 /**
- * Returns a language code valid for community routes (zh/en) — never vi,
- * since the community ecosystem has no Vietnamese community.
+ * Returns a language code valid for community routes (zh/en/ja/vi).
  *
  * @param {string} [language] - Optional fallback language code (e.g. "vi", "en")
  * @returns {string} e.g. "en" or "zh"
  */
 export const getCommunityLang = (language) => {
+  const supported = new Set(["zh", "en", "ja", "vi"])
   const saved = localStorage.getItem("communityLanguage")
-  const lang =
-    saved && saved !== "vi"
-      ? saved
-      : language && language !== "vi"
+  const lang = supported.has(saved)
+    ? saved
+    : supported.has(language)
       ? language
       : DEFAULT_COMMUNITY_LANG
   return lang || DEFAULT_COMMUNITY_LANG
@@ -36,17 +35,18 @@ const CLASS_LANGUAGE_CODE_MAP = {
   chinese: "zh",
   ja: "ja",
   japanese: "ja",
+  vi: "vi",
+  vietnamese: "vi",
 }
 
 /**
- * Maps a class language name/code (e.g. "English", "Chinese", "Japanese", "en")
- * to the language code used in the /:lang/meet room URL. The system does not
- * support Vietnamese classes or communities, so Vietnamese is intentionally never
- * returned. Returns undefined when the language cannot be resolved so callers
- * can fall back to their own default.
+ * Maps a class language name/code (e.g. "English", "Chinese", "Japanese",
+ * "Vietnamese", "en") to the language code used in the /:lang/meet room URL.
+ * Returns undefined when the language cannot be resolved so callers can fall
+ * back to their own default.
  *
  * @param {string} [classLanguage]
- * @returns {string|undefined} e.g. "en", "zh", "ja"
+ * @returns {string|undefined} e.g. "en", "zh", "ja", "vi"
  */
 export const getClassLanguageCode = (classLanguage) => {
   if (!classLanguage) return undefined

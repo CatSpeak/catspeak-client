@@ -71,6 +71,7 @@ export default {
     chinese: "中文",
     english: "英语",
     japanese: "日语",
+    vietnamese: "越南语",
   },
   countryPlaceholder: "选择您所在的国家",
   searchCountryPlaceholder: "搜索国家...",

@@ -11,9 +11,7 @@ import { calculateEndDate, isRoomExpired } from "@/shared/utils/dateUtils";
 import toast from "react-hot-toast";
 import { useToggleBookmarkRoomMutation } from "@/store/api/roomsApi";
 import RoomFullModal from "./RoomFullModal";
-import ENThumbnail from "@/shared/assets/images/rooms/THUMBNAIL-ANH.png";
-import ZHThumbnail from "@/shared/assets/images/rooms/THUMBNAIL-TQ.png";
-import JPThumbnail from "@/shared/assets/images/rooms/THUMBNAIL-NHAT.jpg";
+import { getRoomFallbackThumbnail } from "@/features/rooms/utils/roomFallbackThumbnail";
 import { getTopicIcon, getTopicMeta } from "../utils/getTopicIcon";
 
 const RoomCard = ({ room }) => {
@@ -43,12 +41,9 @@ const RoomCard = ({ room }) => {
       ? localStorage.getItem("communityLanguage")
       : null) ||
     "en"
-  const fallbackThumbnail =
-    currentLang === "ja"
-      ? JPThumbnail
-      : "zh" === currentLang
-        ? ZHThumbnail
-        : ENThumbnail
+  const fallbackThumbnail = getRoomFallbackThumbnail(
+    room.languageType || currentLang,
+  )
   const [imageError, setImageError] = useState(false)
   const displayThumbnail =
     imageError || !room.thumbnailUrl ? fallbackThumbnail : room.thumbnailUrl

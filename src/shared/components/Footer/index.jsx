@@ -46,7 +46,7 @@ const Footer = () => {
             </a>
             <p className="mt-5 max-w-[390px] text-sm leading-[1.7] text-gray-300">
               {footerText.description ||
-                "Nền tảng cộng đồng luyện nói 3 ngôn ngữ Anh - Trung - Nhật cùng người thật và AI linh hoạt theo nhu cầu. Biến kiến thức thành những cuộc trò chuyện thực tế."}
+                "Nền tảng cộng đồng luyện nói 4 ngôn ngữ Anh - Trung - Nhật - Việt cùng người thật và AI linh hoạt theo nhu cầu. Biến kiến thức thành những cuộc trò chuyện thực tế."}
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-gray-400">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />

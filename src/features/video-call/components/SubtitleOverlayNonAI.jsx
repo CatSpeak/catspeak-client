@@ -99,7 +99,7 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
   if (!showRoomSubtitles) return null
 
   const roomLangCode = LANG_MAP[room?.languageType] ?? "en"
-  const supportedLangs = roomLangCode === "vi" ? ["vi"] : [roomLangCode, "vi"]
+  const supportedLangs = roomLangCode === "vi" ? ["vi", "en"] : [roomLangCode, "vi"]
   const currentFontClass =
     FONT_SIZES.find((s) => s.id === fontSize)?.className || "text-sm"
 

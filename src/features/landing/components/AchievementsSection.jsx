@@ -31,7 +31,7 @@ const achievements = [
     title: "Sáng kiến Giáo dục Vị Nhân Sinh",
     organization: "Diễn đàn Công nghệ & Thanh niên ASEAN",
     description:
-      "Vinh danh cam kết tạo dựng không gian luyện nói 3 ngôn ngữ (Anh – Trung – Nhật) an toàn, tôn trọng người mới bắt đầu.",
+      "Vinh danh cam kết tạo dựng không gian luyện nói 4 ngôn ngữ (Anh – Trung – Nhật – Việt) an toàn, tôn trọng người mới bắt đầu.",
     metric: "Quy chuẩn an toàn cộng đồng",
   },
   {

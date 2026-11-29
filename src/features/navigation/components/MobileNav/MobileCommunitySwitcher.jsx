@@ -51,7 +51,7 @@ export const useCommunitySwitcher = () => {
 
   const options = useMemo(
     () =>
-      LANGUAGE_CONFIG.filter((config) => config.code !== "vi").map(
+      LANGUAGE_CONFIG.map(
         (config) => ({
           ...config,
           value: config.code,

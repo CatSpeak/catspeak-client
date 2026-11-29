@@ -4,12 +4,14 @@ const COMMUNITY_THUMBNAILS = {
   zh: "/og/thumbnail-zh.jpg",
   en: "/og/thumbnail-en.jpg",
   ja: "/og/thumbnail-ja.jpg",
+  vi: "/og/thumbnail-vi.jpg",
 }
 
 const COMMUNITY_LOCALES = {
   zh: "zh_CN",
   en: "en_US",
   ja: "ja_JP",
+  vi: "vi_VN",
 }
 
 /** Real dimensions of every bundled OG image (public/og). */
@@ -23,6 +25,7 @@ export const OG_IMAGE_META = {
   "/og/thumbnail-en.jpg": { width: 1050, height: 600, type: "image/jpeg" },
   "/og/thumbnail-zh.jpg": { width: 1050, height: 600, type: "image/jpeg" },
   "/og/thumbnail-ja.jpg": { width: 900, height: 600, type: "image/jpeg" },
+  "/og/thumbnail-vi.jpg": { width: 1050, height: 600, type: "image/jpeg" },
 }
 
 export const OG_DEFAULTS = {
@@ -114,7 +117,7 @@ export const OG_DEFAULTS = {
   resources: {
     title: "Kho tài nguyên học ngoại ngữ - Cat Speak",
     description:
-      "Tổng hợp 82 website, công cụ và tài nguyên miễn phí để học tiếng Anh, tiếng Trung và tiếng Nhật.",
+      "Tổng hợp 91 website, công cụ và tài nguyên miễn phí để học tiếng Anh, tiếng Trung, tiếng Nhật và tiếng Việt.",
     imageUrl: "/og/landing.jpg",
     ogType: "website",
     locale: "vi_VN",
@@ -139,8 +142,8 @@ export const OG_DEFAULTS = {
 export function normalizeCommunity(lang) {
   if (!lang) return null
   const code = String(lang).toLowerCase()
-  if (code === "zh" || code === "en" || code === "ja") return code
-  if (code === "vi" || code === "vn") return "zh"
+  if (code === "zh" || code === "en" || code === "ja" || code === "vi") return code
+  if (code === "vn") return "vi"
   return null
 }
 
@@ -164,7 +167,7 @@ function withLang(base, lang) {
   return { ...base, locale: localeFor(lang) }
 }
 
-/** O(1) lookup for the 82 /resources/:id pages. */
+/** O(1) lookup for the 91 /resources/:id pages. */
 export const RESOURCES_BY_ID = new Map()
 for (const group of WEBSITE_GROUPS) {
   for (const item of group.subItems || []) {

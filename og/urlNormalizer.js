@@ -6,8 +6,8 @@ export function normalizePath(pathname) {
 
 export function extractCommunityLang(pathname) {
   const first = normalizePath(pathname).split("/")[1]?.toLowerCase()
-  if (first === "zh" || first === "en" || first === "ja") return first
-  if (first === "vi" || first === "vn") return "zh"
+  if (first === "zh" || first === "en" || first === "ja" || first === "vi") return first
+  if (first === "vn") return "vi"
   return null
 }
 

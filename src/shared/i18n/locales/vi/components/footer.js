@@ -10,7 +10,7 @@ export default {
   sendContact: "Gửi thông tin liên hệ",
   logoAriaLabel: "CAT SPEAK - Trang chủ",
   description:
-    "Nền tảng cộng đồng luyện nói 3 ngôn ngữ Anh - Trung - Nhật cùng người thật và AI linh hoạt theo nhu cầu. Biến kiến thức thành những cuộc trò chuyện thực tế.",
+    "Nền tảng cộng đồng luyện nói 4 ngôn ngữ Anh - Trung - Nhật - Việt cùng người thật và AI linh hoạt theo nhu cầu. Biến kiến thức thành những cuộc trò chuyện thực tế.",
   statusOnline: "Trạng thái: Nền tảng đang hoạt động trực tuyến 24/7",
   quickNavigationTitle: "Điều hướng nhanh",
   quickLinks: {

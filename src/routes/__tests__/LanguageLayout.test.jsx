@@ -33,16 +33,16 @@ function renderFor(lang, pathname, search = "") {
 }
 
 describe("LanguageLayout legacy language aliases", () => {
-  it("redirects /vn/cat-speak/news/:token to the zh community and keeps the query", () => {
+  it("redirects /vn/cat-speak/news/:token to the Vietnamese community and keeps the query", () => {
     const html = renderFor("vn", "/vn/cat-speak/news/abc12345", "?x=1")
 
-    expect(html).toContain('data-to="/zh/cat-speak/news/abc12345?x=1"')
+    expect(html).toContain('data-to="/vi/cat-speak/news/abc12345?x=1"')
   })
 
-  it("redirects /vi/cat-speak/reels/:id to the zh community", () => {
+  it("renders the outlet for /vi routes now that Vietnamese is a real community", () => {
     const html = renderFor("vi", "/vi/cat-speak/reels/42")
 
-    expect(html).toContain('data-to="/zh/cat-speak/reels/42"')
+    expect(html).toContain('data-testid="outlet"')
   })
 
   it("still sends totally invalid prefixes to the community root", () => {

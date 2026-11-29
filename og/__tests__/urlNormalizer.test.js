@@ -23,11 +23,11 @@ describe("extractCommunityLang", () => {
     expect(extractCommunityLang("/zh/cat-speak/news")).toBe("zh")
     expect(extractCommunityLang("/en/cat-speak/news")).toBe("en")
     expect(extractCommunityLang("/ja/cat-speak/news")).toBe("ja")
+    expect(extractCommunityLang("/vi/cat-speak/news")).toBe("vi")
   })
 
-  it("maps legacy Vietnamese prefixes to zh", () => {
-    expect(extractCommunityLang("/vi/cat-speak/reels/1")).toBe("zh")
-    expect(extractCommunityLang("/vn/cat-speak/news/abc")).toBe("zh")
+  it("maps the legacy /vn prefix to vi", () => {
+    expect(extractCommunityLang("/vn/cat-speak/news/abc")).toBe("vi")
   })
 
   it("returns null outside community routes", () => {

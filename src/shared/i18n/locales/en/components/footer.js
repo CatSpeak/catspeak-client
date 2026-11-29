@@ -10,7 +10,7 @@ export default {
   sendContact: "Send contact information",
   logoAriaLabel: "CAT SPEAK - Home",
   description:
-    "A 24/7 community for practicing English, Chinese and Japanese with real people and AI, flexible to your needs. Turn knowledge into real conversations.",
+    "A 24/7 community for practicing English, Chinese, Japanese and Vietnamese with real people and AI, flexible to your needs. Turn knowledge into real conversations.",
   statusOnline: "Status: Platform is online 24/7",
   quickNavigationTitle: "Quick navigation",
   quickLinks: {

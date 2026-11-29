@@ -15,7 +15,7 @@ const NewsSection = () => {
 
   const savedLang = localStorage.getItem("communityLanguage")
   const navLang =
-    lang || (savedLang && savedLang !== "vi" ? savedLang : language) || "zh"
+    lang || savedLang || language || "zh"
 
   const { data, isLoading } = useGetLandingPostsQuery(12)
 

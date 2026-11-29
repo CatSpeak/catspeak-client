@@ -28,7 +28,7 @@ const audiences = [
     label: "Người đi làm văn phòng",
     heading: "Họp trực tuyến, trao đổi qua email và gặp gỡ đối tác quốc tế",
     challenge:
-      "Muốn thăng tiến hoặc ứng tuyển vào tập đoàn đa quốc gia nhưng trở ngại lớn nhất là khả năng phản xạ tiếng Anh, Trung hoặc Nhật.",
+      "Muốn thăng tiến hoặc ứng tuyển vào tập đoàn đa quốc gia nhưng trở ngại lớn nhất là khả năng phản xạ tiếng Anh, Trung, Nhật hoặc Việt.",
     solution:
       "Các chủ đề phòng nói sát với công sở: đàm phán tiến độ, thuyết trình dự án, small-talk trước giờ họp.",
     benefits: [
