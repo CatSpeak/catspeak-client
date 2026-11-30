@@ -30,7 +30,7 @@ const DockButton = ({ to, onClick, icon: Icon, label, isActive }) => (
     <Link
       to={to}
       onClick={onClick}
-      className={`w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer outline-none transition-colors duration-150 relative ${
+      className={`w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer outline-none relative ${
         isActive
           ? "text-cath-red-700 dark:text-white"
           : "text-white/80 hover:text-white hover:bg-white/15 active:bg-white/25 dark:text-[#AAAAAA] dark:hover:text-white dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D]"
@@ -228,12 +228,12 @@ const DesktopSidebar = () => {
       data-tour="main-sidebar"
     >
       {/* 1. PRIMARY SLIM DOCK (ALWAYS DOCKED - 72px) */}
-      <div className="h-full w-[72px] bg-cath-red-700 dark:bg-[#0F0F0F] text-white flex flex-col items-center shrink-0 shadow-lg relative z-20 transition-colors duration-200 border-r border-border dark:border-darkBorder">
+      <div className="h-full w-[72px] bg-cath-red-700 dark:bg-[#0F0F0F] text-white flex flex-col items-center shrink-0 shadow-lg relative z-20 border-r border-border dark:border-darkBorder">
         {/* Brand Icon */}
         <div className="py-4 flex items-center justify-center relative z-10">
           <Link
             to="/"
-            className="w-12 h-12 rounded-2xl flex items-center justify-center outline-none select-none cursor-pointer transition-colors duration-150 hover:bg-white/15 active:bg-white/25 dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D]"
+            className="w-12 h-12 rounded-2xl flex items-center justify-center outline-none select-none cursor-pointer hover:bg-white/15 active:bg-white/25 dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D]"
             title="CatSpeak Home"
           >
             <img

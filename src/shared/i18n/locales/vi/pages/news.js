@@ -5,6 +5,7 @@ export default {
   error: {
     notFound: "Không tìm thấy bài viết",
     backToNews: "Quay lại tin tức",
+    loadGlobalFailed: "Không thể tải tin tức thế giới",
   },
   viewMode: {
     post: "Dạng bài đăng",
@@ -21,6 +22,7 @@ export default {
   newsDetail: {
     back: "Quay lại",
     views: "lượt xem",
+    view: "lượt xem",
     reactions: "lượt tương tác",
     like: "Thích",
     love: "Yêu",
@@ -49,6 +51,10 @@ export default {
   newsCard: {
     reaction: "lượt tương tác",
     reactions: "lượt tương tác",
+    view: "lượt xem",
+    views: "lượt xem",
+    share: "Chia sẻ",
+    comments: "Bình luận",
     timeAgo: {
       justNow: "vừa xong",
       minuteAgo: "{{count}} phút trước",

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/features/auth"
 import { toast } from "@/shared/utils/toastBridge"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 import {
   SpeakingRoomHeader,
   SpeakingRoomQuotaBanner,
@@ -298,6 +299,25 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
     }
   }
 
+  const countBadgeFor = (count) => {
+    const plural = sectionText.countBadge || "{{count}} chủ đề"
+    const singular = sectionText.countBadgeSingular || plural
+    return fillTemplate(formatCountUnit(count, singular, plural, language), {
+      count,
+    })
+  }
+
+  const recommendedBadgeFor = (count) => {
+    const plural =
+      sectionText.recommendedBadge ||
+      "{{count}} chủ đề đề xuất (HSK {{level}})"
+    const singular = sectionText.recommendedBadgeSingular || plural
+    return fillTemplate(formatCountUnit(count, singular, plural, language), {
+      count,
+      level: currentHskNumber,
+    })
+  }
+
   // Filter topics and group into structured sections
   const filteredSections = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -350,20 +370,14 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
       if (rec.length > 0) {
         result.push({
           typeTitle: sectionText.recommended || "⭐ AI GỢI Ý RIÊNG CHO BẠN",
-          badge: fillTemplate(
-            sectionText.recommendedBadge ||
-              "{{count}} chủ đề đề xuất (HSK {{level}})",
-            { count: rec.length, level: currentHskNumber },
-          ),
+          badge: recommendedBadgeFor(rec.length),
           topics: rec,
         })
       }
       if (standard.length > 0) {
         result.push({
           typeTitle: sectionText.standard || "📌 CHỦ ĐỀ GIAO TIẾP HSK 1-3",
-          badge: fillTemplate(sectionText.countBadge || "{{count}} chủ đề", {
-            count: standard.length,
-          }),
+          badge: countBadgeFor(standard.length),
           topics: standard,
         })
       }
@@ -372,9 +386,7 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
           typeTitle:
             sectionText.advanced ||
             "🔒 CHỦ ĐỀ CÔNG SỞ & THỬ THÁCH NÂNG CAO (HSK 4+)",
-          badge: fillTemplate(sectionText.countBadge || "{{count}} chủ đề", {
-            count: advanced.length,
-          }),
+          badge: countBadgeFor(advanced.length),
           topics: advanced,
         })
       }
@@ -392,18 +404,14 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
           sectionText.tabRecommended || "⭐ ĐỀ XUẤT HSK {{level}}",
           { level: currentHskNumber },
         ),
-        badge: fillTemplate(sectionText.countBadge || "{{count}} chủ đề", {
-          count: recInTab.length,
-        }),
+        badge: countBadgeFor(recInTab.length),
         topics: recInTab,
       })
     }
     if (otherInTab.length > 0) {
       result.push({
         typeTitle: sectionText.others || "📌 CHỦ ĐỀ KHÁC",
-        badge: fillTemplate(sectionText.countBadge || "{{count}} chủ đề", {
-          count: otherInTab.length,
-        }),
+        badge: countBadgeFor(otherInTab.length),
         topics: otherInTab,
       })
     }
@@ -420,16 +428,19 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
     searchQuery,
     selectedFilter,
     currentHskNumber,
+    language,
     sectionText.searchResults,
     sectionText.searchBadge,
     sectionText.recommended,
     sectionText.recommendedBadge,
+    sectionText.recommendedBadgeSingular,
     sectionText.standard,
     sectionText.advanced,
     sectionText.tabRecommended,
     sectionText.others,
     sectionText.fallback,
     sectionText.countBadge,
+    sectionText.countBadgeSingular,
   ])
 
   return (

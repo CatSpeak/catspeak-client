@@ -52,7 +52,9 @@ const GlobalNewsPage = () => {
         isLoading={isLoading && page === 1}
         isFetching={isFetching && page > 1}
         error={error && page === 1}
-        errorMessage="Không thể tải tin tức thế giới"
+        errorMessage={
+          t.news?.error?.loadGlobalFailed || "Không thể tải tin tức thế giới"
+        }
         emptyMessage={t.news?.empty?.title || "Chưa có bài đăng nào"}
         emptyIcon={Globe}
         emptyDescription={

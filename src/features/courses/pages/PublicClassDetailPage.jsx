@@ -181,7 +181,7 @@ const PublicClassDetailPage = () => {
         ) : null}
 
         {/* Main Content Layout */}
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Primary Column (About & Instructor) */}
             <div className="lg:col-span-8 flex flex-col gap-6">
@@ -220,7 +220,7 @@ const PublicClassDetailPage = () => {
               <PublicClassScheduleCard classData={classData} />
             </div>
           </div>
-        </main>
+        </div>
       </div>
     </>
   )

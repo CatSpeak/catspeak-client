@@ -44,7 +44,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
   return (
     <header
-      className={`sticky top-0 z-40 h-14 transition-all duration-300 border-b border-border dark:border-darkBorder ${
+      className={`sticky top-0 z-40 h-14 transition-shadow duration-200 border-b border-border dark:border-darkBorder ${
         scrolled
           ? "bg-white/90 dark:bg-[#0F0F0F]/90 backdrop-blur-md shadow-sm"
           : "bg-white dark:bg-[#0F0F0F]"
@@ -108,7 +108,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
         {/* Right Section: Search + Filter + Lang + User */}
         {/* min-w-0 + flex-1: ô tìm kiếm co lại thay vì đẩy chuông/chat/avatar ra ngoài mép (BUG-PT-17) */}
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
           {/* Search */}
           <div data-tour="header-search-filter">
             <HeaderSearchBar />
@@ -117,12 +117,12 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           {isLoggedIn ? (
             <>
               {/* Language flag */}
-              <div className="hidden lg:block" data-tour="language-switcher">
+              <div className="hidden md:block" data-tour="language-switcher">
                 <LanguageSwitcher />
               </div>
 
-              {/* Theme Toggle - Visible on lg screens, centralized inside profile on smaller screens */}
-              <div className="hidden lg:block">
+              {/* Theme Toggle - Visible on md screens, centralized inside profile on smaller screens */}
+              <div className="hidden md:block">
                 <ThemeToggle />
               </div>
 

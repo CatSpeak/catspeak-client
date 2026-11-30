@@ -23,6 +23,8 @@ export const LanguageProvider = ({ children }) => {
 
   useEffect(() => {
     document.documentElement.lang = language
+    const appTitle = translations[language]?.meta?.appTitle
+    if (appTitle) document.title = appTitle
     try {
       localStorage.setItem("interfaceLanguage", language)
     } catch {

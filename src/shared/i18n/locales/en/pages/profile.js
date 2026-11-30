@@ -67,6 +67,9 @@ export default {
     editCover: "Edit cover photo",
     invalidImageFormat: "Please select a valid image file",
     coverSizeLimit: "Cover image size must not exceed 5MB",
+    emailReadOnly: "Email (read-only)",
+    manageEmail: "Change email",
+    manageEmailHint: "Email is changed via OTP verification.",
   },
   instructor: {
     title: "Instructor",
@@ -419,6 +422,12 @@ export default {
       noSearchResults: "No results found for \"{query}\".",
       noTeachers: "No teachers yet.",
       noMembers: "No members yet.",
+    },
+  },
+  post: {
+    header: {
+      view: "view",
+      views: "views",
     },
   },
   notifications: {

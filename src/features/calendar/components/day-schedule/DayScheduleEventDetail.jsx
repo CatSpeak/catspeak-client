@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Clock, MapPin, Globe, ChevronLeft, Tag, ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useTimezone } from "@/shared/hooks/useTimezone";
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal";
 import { formatLocation } from "../../utils/eventFormatters";
+import { formatEventDateTimeLocalized } from "../../utils/calendarLocaleFormat";
+import { useLanguage } from "@/shared/context/LanguageContext";
+import { useTimezone } from "@/shared/hooks/useTimezone";
 import LocationLink from "../LocationLink";
 import EventDetailFooter from "../EventDetailModal/EventDetailFooter";
 import SharePopover from "../EventDetailModal/SharePopover";
@@ -23,7 +25,8 @@ const DayScheduleEventDetail = ({
   cal = {},
 }) => {
   const navigate = useNavigate();
-  const { formatDateTime } = useTimezone();
+  const { language } = useLanguage();
+  const { userTimeZone } = useTimezone();
   const { user } = useAuth();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   useScrollLock(!isDesktop);
@@ -38,10 +41,10 @@ const DayScheduleEventDetail = ({
   }, [eventKey]);
 
   const startTime = ev.startTime
-    ? formatDateTime(ev.startTime)
+    ? formatEventDateTimeLocalized(ev.startTime, userTimeZone, language)
     : "";
   const endTime = ev.endTime
-    ? formatDateTime(ev.endTime)
+    ? formatEventDateTimeLocalized(ev.endTime, userTimeZone, language)
     : "";
   const timeStr =
     startTime && endTime ? `${startTime} - ${endTime}` : startTime;
@@ -75,7 +78,7 @@ const DayScheduleEventDetail = ({
         onClick={onClose}
       />
 
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[92vw] max-w-[420px] max-h-[85vh] lg:static lg:transform-none lg:w-full lg:max-w-none lg:max-h-none flex flex-col bg-white dark:bg-[#1A1A1A] border border-transparent dark:border-[#3F3F3F] rounded-[32px] lg:rounded-2xl lg:shadow-sm overflow-hidden shadow-2xl lg:h-max">
+      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 lg:z-auto w-[92vw] max-w-[420px] max-h-[85vh] lg:static lg:transform-none lg:w-full lg:max-w-none lg:max-h-none flex flex-col bg-white dark:bg-[#1A1A1A] border border-transparent dark:border-[#3F3F3F] rounded-[32px] lg:rounded-2xl lg:shadow-sm overflow-hidden shadow-2xl lg:h-max">
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 md:p-8 lg:p-6 [&::-webkit-scrollbar]:hidden flex flex-col">
           {/* Header row 1: back + badges/actions */}
           <div className="flex items-center justify-between gap-2 mb-3 shrink-0">
@@ -170,7 +173,7 @@ const DayScheduleEventDetail = ({
                 </LocationLink>
               ) : (
                 <span className="flex-1 min-w-0 break-words">
-                  {ev.isOnline ? "Online" : ""}
+                  {ev.isOnline ? cal.online || "Online" : ""}
                   {ev.isOnline && location ? ` - ${location}` : location || ""}
                 </span>
               )}

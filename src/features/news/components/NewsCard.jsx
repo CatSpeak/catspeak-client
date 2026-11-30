@@ -19,6 +19,7 @@ import {
   getTotalReactionsCount,
 } from "../utils/reactionUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 
 /**
  * NewsCard — Figma "Card_Bản tin Catspeak" layout.
@@ -33,7 +34,7 @@ const NewsCard = ({ news }) => {
   const navigate = useNavigate()
   const { lang } = useParams()
   const currentLang = lang || "en"
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const newsCard = t.news?.newsCard
   const { formatTimeAgo } = useTimezone()
 
@@ -188,10 +189,39 @@ const NewsCard = ({ news }) => {
       } ${showReactions ? "z-40" : ""}`}
     >
       {/* ── Image area ───────────────────────────────────────────── */}
-      <div className="relative w-full rounded-t-xl overflow-hidden">
+      <div className="relative w-full aspect-video rounded-t-xl overflow-hidden bg-neutral-100 dark:bg-[#242424]">
+        {hasMedia ? (
+          <div className="w-full h-full rounded-t-xl rounded-b-none overflow-hidden">
+            <div className="w-full h-full transition-[filter] duration-150 ease-out group-hover:brightness-[0.96] dark:group-hover:brightness-[1.08]">
+              <Carousel
+                images={carouselImages}
+                autoPlay
+                interval={5000}
+                className="w-full rounded-t-xl rounded-b-none aspect-video"
+                objectFit="contain"
+                showIndicators={false}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="w-full h-full rounded-t-xl overflow-hidden">
+            <div
+              className="w-full h-full flex items-center justify-center p-6 min-h-0 transition-[filter] duration-150 ease-out group-hover:brightness-[0.96] dark:group-hover:brightness-[1.08]"
+              style={{ backgroundColor: fallbackColor }}
+            >
+              <span className="text-white/30 font-bold text-3xl select-none text-center">
+                {news.title?.substring(0, 20)}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Content ──────────────────────────────────────────────── */}
+      <div className="flex flex-col p-4 flex-1">
         {news.topics && news.topics.length > 0 && (
           <div
-            className="absolute top-2 left-2 z-20 pointer-events-auto max-w-[calc(100%-20px)] flex flex-wrap items-center gap-2"
+            className="flex flex-wrap items-center gap-1.5 mb-2"
             onClick={(e) => e.stopPropagation()}
           >
             {news.topics.slice(0, 2).map((topic, index) => {
@@ -202,7 +232,6 @@ const NewsCard = ({ news }) => {
               return (
                 <Badge
                   key={id}
-                  variant="overlay"
                   role="button"
                   tabIndex={0}
                   onClick={(e) => handleTopicClick(e, topic)}
@@ -220,36 +249,6 @@ const NewsCard = ({ news }) => {
             })}
           </div>
         )}
-        {hasMedia ? (
-          <div className="w-full h-full rounded-t-xl rounded-b-none overflow-hidden">
-            <div className="w-full h-full transition-[filter] duration-150 ease-out group-hover:brightness-[0.96] dark:group-hover:brightness-[1.08]">
-              <Carousel
-                images={carouselImages}
-                autoPlay
-                interval={5000}
-                className="w-full rounded-t-xl rounded-b-none aspect-video"
-                objectFit="contain"
-                showIndicators={false}
-                lockToFirstImage={true}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="w-full h-full rounded-t-xl overflow-hidden">
-            <div
-              className="w-full h-full flex items-center justify-center p-6 min-h-[160px] transition-[filter] duration-150 ease-out group-hover:brightness-[0.96] dark:group-hover:brightness-[1.08]"
-              style={{ backgroundColor: fallbackColor }}
-            >
-              <span className="text-white/30 font-bold text-3xl select-none text-center">
-                {news.title?.substring(0, 20)}
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Content ──────────────────────────────────────────────── */}
-      <div className="flex flex-col p-4 flex-1">
         <h3 className="font-bold text-base text-foreground dark:text-white break-words">
           <Link
             to={articlePath}
@@ -273,7 +272,13 @@ const NewsCard = ({ news }) => {
             <span className="w-1 h-1 rounded-full bg-secondary dark:bg-[#AAAAAA] shrink-0" />
           )}
           <span className="whitespace-nowrap">
-            {news.viewCount || 0} {newsCard?.views || "views"}
+            {news.viewCount || 0}{" "}
+            {formatCountUnit(
+              news.viewCount || 0,
+              newsCard?.view || "view",
+              newsCard?.views || "views",
+              language,
+            )}
           </span>
         </div>
       </div>
@@ -345,7 +350,7 @@ const NewsCard = ({ news }) => {
         <button
           onClick={handleShare}
           className="w-full h-12 flex items-center justify-center gap-2 transition-colors hover:bg-neutral-100 dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] rounded-br-xl cursor-pointer"
-          aria-label="Share"
+          aria-label={newsCard?.share || "Share"}
         >
           <Share size={20} className="text-secondary dark:text-[#AAAAAA]" />
           <span className="text-sm text-secondary dark:text-[#AAAAAA]">

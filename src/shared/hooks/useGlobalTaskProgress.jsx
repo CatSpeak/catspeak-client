@@ -5,10 +5,11 @@ import { HubConnectionBuilder, LogLevel, HttpTransportType } from "@microsoft/si
 import { updateTask, addTask } from "@/store/slices/globalTaskSlice";
 import { useGetActiveUserTasksQuery } from "@/store/api/taskProgressApi";
 import { store } from "@/store";
+import { isTokenUsable } from "@/shared/utils/jwt";
 
 export const useGlobalTaskProgress = () => {
   const token = useSelector(selectCurrentToken);
-  const hasToken = Boolean(token);
+  const hasToken = isTokenUsable(token);
   const tasks = useSelector((state) => state.globalTask.tasks);
   const dispatch = useDispatch();
   const connectionRef = useRef(null);

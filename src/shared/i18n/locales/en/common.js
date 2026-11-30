@@ -1,4 +1,7 @@
 export default {
+  meta: {
+    appTitle: "Cat Speak - Multilingual Community Speaking Platform",
+  },
   languageLabel: "English",
   you: "You",
   switchTo: "Tiếng Việt",
@@ -91,6 +94,11 @@ export default {
     themeLight: "Light",
     themeDark: "Dark",
     themeSystem: "System",
+    themeDesc:
+      "Customize the interface with Light, Dark, or follow your device's system settings.",
+    tabAnimationTitle: "Tab switch animation",
+    tabAnimationDesc:
+      "Turn the slide animation on or off when switching between tabs.",
     languageDesc: "Choose the display language for the CatSpeak interface.",
     otherSettings: "Others",
     emailNotifyTitle: "Receive email notifications & news from CatSpeak",
@@ -209,6 +217,8 @@ export default {
     emailRequired: "Please enter email",
     errorOccurred: "An error occurred",
     sending: "Sending...",
+    closeDialog: "Close dialog",
+    imageLoadError: "Unable to load image",
   },
   notifications: {
     new_post: {

@@ -9,6 +9,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTheme } from "@/shared/context/ThemeContext"
 import { VietNam, China, UK, Japan } from "@/shared/assets/icons/flags"
 import { useAuth } from "@/features/auth"
+import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import PageTitle from "@/shared/components/ui/PageTitle"
@@ -95,6 +96,7 @@ const SystemSettingsPage = () => {
     useTabAnimation()
   const [searchParams] = useSearchParams()
   const { isAuthenticated } = useAuth()
+  const { isTeacher } = useRoleOverride()
   const user = useSelector((state) => state.auth?.user)
   const token = useSelector((state) => state.auth?.token)
   const dispatch = useDispatch()
@@ -253,6 +255,7 @@ const SystemSettingsPage = () => {
             onChange={handleChange}
             errors={errors}
             t={t}
+            isTeacher={isTeacher}
           />
 
           <ChangePasswordSection t={t} />

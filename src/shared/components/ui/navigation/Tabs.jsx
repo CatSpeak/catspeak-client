@@ -195,7 +195,7 @@ const Tabs = memo(
                 ref={isActive ? activeTabRef : null}
                 type="button"
                 onClick={() => handleTabClick(tabKey)}
-                className={`${containerHeight} ${widthClass} -mb-px min-w-fit shrink-0 group relative flex items-center justify-center px-4 select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/50 dark:focus-visible:ring-cath-red-1000/50 transition-colors duration-100 ease-out hover:bg-neutral-500/10 dark:hover:bg-white/5 active:bg-neutral-500/20 dark:active:bg-white/10 ${
+                className={`${containerHeight} ${widthClass} -mb-px min-w-fit shrink-0 group relative flex items-center justify-center px-2.5 sm:px-4 select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/50 dark:focus-visible:ring-cath-red-1000/50 transition-colors duration-100 ease-out hover:bg-neutral-500/10 dark:hover:bg-white/5 active:bg-neutral-500/20 dark:active:bg-white/10 ${
                   isActive ? "z-10" : "z-0"
                 }`}
               >
@@ -203,7 +203,7 @@ const Tabs = memo(
                   className={`relative z-10 h-full flex ${
                     isTabStacked
                       ? "flex-col justify-center items-center gap-1 py-1"
-                      : "flex-row items-center gap-2"
+                      : "flex-row items-center gap-1.5 sm:gap-2"
                   } text-sm transition-colors whitespace-nowrap min-w-[24px] ${
                     isActive ? activeClassName : inactiveClassName
                   }`}

@@ -5,6 +5,7 @@ export default {
   error: {
     notFound: "Post not found",
     backToNews: "Back to News",
+    loadGlobalFailed: "Couldn't load world news",
   },
   viewMode: {
     post: "Post View",
@@ -21,6 +22,7 @@ export default {
   newsDetail: {
     back: "Back",
     views: "views",
+    view: "view",
     reactions: "reactions",
     like: "Like",
     love: "Love",
@@ -49,6 +51,10 @@ export default {
   newsCard: {
     reaction: "reaction",
     reactions: "reactions",
+    view: "view",
+    views: "views",
+    share: "Share",
+    comments: "Comments",
     timeAgo: {
       justNow: "just now",
       minuteAgo: "{{count}} minute ago",

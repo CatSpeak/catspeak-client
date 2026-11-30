@@ -1,4 +1,7 @@
 export default {
+  meta: {
+    appTitle: "Cat Speak - Nền tảng giao tiếp cộng đồng đa ngôn ngữ",
+  },
   languageLabel: "Tiếng Việt",
   you: "Bạn",
   switchTo: "English",
@@ -91,6 +94,11 @@ export default {
     themeLight: "Sáng",
     themeDark: "Tối",
     themeSystem: "Hệ thống",
+    themeDesc:
+      "Tùy chỉnh giao diện Sáng, Tối hoặc tự động theo cài đặt Hệ thống của thiết bị.",
+    tabAnimationTitle: "Hiệu ứng chuyển tab",
+    tabAnimationDesc:
+      "Bật hoặc tắt hiệu ứng trượt chuyển động khi chuyển đổi qua lại giữa các tab.",
     languageDesc: "Chọn ngôn ngữ hiển thị giao diện cho CatSpeak.",
     otherSettings: "Khác",
     emailNotifyTitle: "Nhận email thông báo & tin tức từ CatSpeak",
@@ -209,6 +217,8 @@ export default {
     emailRequired: "Vui lòng nhập email",
     errorOccurred: "Đã có lỗi xảy ra",
     sending: "Đang gửi...",
+    closeDialog: "Đóng hộp thoại",
+    imageLoadError: "Không thể tải hình ảnh",
   },
   notifications: {
     new_post: {

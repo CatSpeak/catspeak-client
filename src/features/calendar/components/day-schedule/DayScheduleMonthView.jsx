@@ -4,6 +4,11 @@ import Tabs, { TabContent } from "@/shared/components/ui/navigation/Tabs"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
 import EmptyState from "@/shared/components/ui/indicators/EmptyState"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
+import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  formatMonthDayRowLabel,
+  formatMonthScheduleHeading,
+} from "../../utils/calendarLocaleFormat"
 
 /**
  * View tổng quan tháng: hiển thị danh sách ngày có sự kiện và ngày có đăng ký.
@@ -35,6 +40,7 @@ const DayScheduleMonthView = ({
   onRetry,
   cal = {},
 }) => {
+  const { language } = useLanguage()
   const eventCounts = eventCountsByDay || {}
   const daysWithEvents = Object.keys(eventCounts)
     .map(Number)
@@ -61,7 +67,7 @@ const DayScheduleMonthView = ({
       },
       {
         id: "registered",
-        label: cal.registered || "Đã đăng kí",
+        label: cal.registered || "Đã đăng ký",
         badge:
           daysWithRegistered?.length > 0 ? (
             <span className="w-[22px] h-[22px] rounded-full text-[11px] font-bold flex items-center justify-center bg-[#F4AB1B] text-gray-950">
@@ -84,8 +90,11 @@ const DayScheduleMonthView = ({
       {/* Title */}
       <div className="h-[56px] px-4 flex items-center">
         <h3 className="text-xl font-bold text-black dark:text-white">
-          {cal.monthSchedule || "Lịch trình sự kiện tháng"}{" "}
-          {currentDate.format("M")}
+          {formatMonthScheduleHeading(
+            currentDate.format("M"),
+            language,
+            cal,
+          )}
         </h3>
       </div>
 
@@ -142,7 +151,7 @@ const DayScheduleMonthView = ({
                     >
                       <div className="flex items-center gap-3">
                         <span className="text-[15px] font-medium text-black dark:text-white">
-                          {cal.day || "Ngày"} {day < 10 ? `0${day}` : day}
+                          {formatMonthDayRowLabel(day, language, cal)}
                         </span>
                         <span className="w-[22px] h-[22px] rounded-full text-[11px] font-bold flex items-center justify-center bg-[#F4AB1B] text-gray-950">
                           {eventCounts[day] < 10
@@ -162,7 +171,7 @@ const DayScheduleMonthView = ({
                   title={
                     cal.noRegisteredEventsMonth ||
                     cal.noRegisteredEvents ||
-                    "Bạn chưa đăng kí sự kiện nào trong tháng này"
+                    "Bạn chưa đăng ký sự kiện nào trong tháng này"
                   }
                   className="flex-1 my-auto"
                 />
@@ -175,7 +184,7 @@ const DayScheduleMonthView = ({
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-[15px] font-medium text-black dark:text-white">
-                        {cal.day || "Ngày"} {day < 10 ? `0${day}` : day}
+                        {formatMonthDayRowLabel(day, language, cal)}
                       </span>
                       <span className="w-[22px] h-[22px] rounded-full text-[11px] font-bold flex items-center justify-center bg-[#990011] text-white">
                         {registeredByDay[day] < 10

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from "react"
-import { X } from "lucide-react"
+import { ImageOff, X } from "lucide-react"
 import { motion as Motion, AnimatePresence, LayoutGroup } from "framer-motion"
 import { M3_MOTION } from "@/shared/constants/motion"
 import useScrollLock from "@/shared/hooks/useScrollLock"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 /**
  * A custom-built carousel component with smooth transitions and premium feel.
@@ -42,6 +43,7 @@ const Carousel = ({
   rounded = renderItem ? "" : "rounded-3xl",
   autoHeight = false,
 }) => {
+  const { t } = useLanguage()
   const slides = items && items.length > 0 ? items : images
   const totalSlides = slides?.length || 0
 
@@ -50,8 +52,13 @@ const Carousel = ({
   const [isHovered, setIsHovered] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [firstAspectRatio, setFirstAspectRatio] = useState(null)
+  const [failedIndices, setFailedIndices] = useState(() => new Set())
 
   useScrollLock(isFullscreen)
+
+  useEffect(() => {
+    setFailedIndices(new Set())
+  }, [slides])
 
   useEffect(() => {
     if (!lockToFirstImage || !slides[0]?.url) return
@@ -201,7 +208,8 @@ const Carousel = ({
               <>
                 {/* Only contained images expose space that needs a background. */}
                 {(isFullscreen || objectFit === "contain") &&
-                  slides[currentIndex]?.url && (
+                  slides[currentIndex]?.url &&
+                  !failedIndices.has(currentIndex) && (
                     <div
                       className="absolute inset-0 z-0 bg-cover bg-center blur-2xl scale-110 opacity-60"
                       style={{
@@ -210,26 +218,39 @@ const Carousel = ({
                     />
                   )}
                 {/* Main Image */}
-                {slides[currentIndex]?.url && (
-                  <img
-                    src={slides[currentIndex].url}
-                    alt={slides[currentIndex].alt || `Slide ${currentIndex}`}
-                    onClick={() =>
-                      allowFullscreen && !isFullscreen && setIsFullscreen(true)
-                    }
-                    className={`relative z-10 w-full h-full transition-all duration-300 ${
-                      isFullscreen
-                        ? "object-contain cursor-default"
-                        : `${allowFullscreen ? "cursor-pointer" : "cursor-default"} ${
-                            objectFit === "contain"
-                              ? "object-contain"
-                              : "object-cover"
-                          }`
-                    }`}
-                  />
-                )}
-                {/* Subtle overlay */}
-                <div className="absolute inset-0 z-20 bg-black/5 pointer-events-none" />
+                {slides[currentIndex]?.url &&
+                  (failedIndices.has(currentIndex) ? (
+                    <div className="relative z-10 w-full h-full flex flex-col items-center justify-center gap-2 bg-neutral-100 dark:bg-[#242424] text-gray-400 dark:text-neutral-500">
+                      <ImageOff size={28} aria-hidden="true" />
+                      <span className="px-3 text-center text-sm">
+                        {t.common?.imageLoadError || "Không thể tải hình ảnh"}
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      src={slides[currentIndex].url}
+                      alt={slides[currentIndex].alt || `Slide ${currentIndex}`}
+                      onError={() =>
+                        setFailedIndices((prev) => {
+                          const next = new Set(prev)
+                          next.add(currentIndex)
+                          return next
+                        })
+                      }
+                      onClick={() =>
+                        allowFullscreen && !isFullscreen && setIsFullscreen(true)
+                      }
+                      className={`relative z-10 w-full h-full transition-all duration-300 ${
+                        isFullscreen
+                          ? "object-contain cursor-default"
+                          : `${allowFullscreen ? "cursor-pointer" : "cursor-default"} ${
+                              objectFit === "contain"
+                                ? "object-contain"
+                                : "object-cover"
+                            }`
+                      }`}
+                    />
+                  ))}
               </>
             )}
           </Motion.div>

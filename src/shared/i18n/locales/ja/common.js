@@ -1,4 +1,7 @@
 export default {
+  meta: {
+    appTitle: "Cat Speak - 多言語コミュニティ交流プラットフォーム",
+  },
   languageLabel: "日本語",
   you: "あなた",
   switchTo: "英語",
@@ -91,6 +94,11 @@ export default {
     themeLight: "ライト",
     themeDark: "ダーク",
     themeSystem: "システム設定に従う",
+    themeDesc:
+      "ライト・ダーク、またはデバイスのシステム設定に合わせてインターフェースをカスタマイズします。",
+    tabAnimationTitle: "タブ切り替えアニメーション",
+    tabAnimationDesc:
+      "タブを切り替える際のスライドアニメーションをオンまたはオフにします。",
     languageDesc: "CatSpeakインターフェースの表示言語を選択します。",
     otherSettings: "その他",
     emailNotifyTitle: "CatSpeakからのメール通知・ニュースを受け取る",
@@ -210,6 +218,8 @@ export default {
     emailRequired: "メールアドレスを入力してください",
     errorOccurred: "エラーが発生しました",
     sending: "送信中...",
+    closeDialog: "ダイアログを閉じる",
+    imageLoadError: "画像を読み込めません",
   },
   notifications: {
     new_post: {

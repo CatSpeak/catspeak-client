@@ -1,4 +1,7 @@
 export default {
+  prevWorkshop: "上一个工作坊",
+  nextWorkshop: "下一个工作坊",
+  goToSlide: "前往工作坊 {{index}}",
   communityMeeting: {
     title: "LANGUAGE COMMUNITIES MEETING",
     subtitle: "AI 时代下的语言、文化与社区",

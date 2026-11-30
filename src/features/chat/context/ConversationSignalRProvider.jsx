@@ -9,6 +9,7 @@ import * as signalR from "@microsoft/signalr"
 import { useAuth } from "@/features/auth"
 import { store } from "@store"
 import { getRefreshPromise } from "@store/api/baseApi"
+import { isTokenUsable } from "@/shared/utils/jwt"
 import { ConversationSignalRContext } from "./ConversationSignalRContext.js"
 
 const MAX_START_RETRIES = 3
@@ -107,7 +108,7 @@ export const ConversationSignalRProvider = ({ children }) => {
   // This prevents the effect from re-running when the token is silently
   // refreshed — the accessTokenFactory already reads the latest token
   // from the Redux store at negotiate-time, so a reconnect isn't needed.
-  const hasToken = !!token
+  const hasToken = isTokenUsable(token)
 
   useEffect(() => {
     if (!hasToken) return
@@ -201,12 +202,17 @@ export const ConversationSignalRProvider = ({ children }) => {
           return start(attempt + 1)
         }
 
-        console.warn(
-          "[ConversationSignalR] Failed to connect after",
-          MAX_START_RETRIES,
-          "attempts:",
-          err.message || err,
-        )
+        const isAuthError =
+          err?.statusCode === 401 || /401|unauthorized/i.test(err?.message || "")
+
+        if (!isAuthError) {
+          console.warn(
+            "[ConversationSignalR] Failed to connect after",
+            MAX_START_RETRIES,
+            "attempts:",
+            err.message || err,
+          )
+        }
       }
     }
 

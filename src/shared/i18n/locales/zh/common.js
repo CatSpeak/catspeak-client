@@ -1,4 +1,7 @@
 export default {
+  meta: {
+    appTitle: "Cat Speak - 多语言社区交流平台",
+  },
   languageLabel: "中文",
   you: "你",
   switchTo: "Switch to English",
@@ -91,6 +94,9 @@ export default {
     themeLight: "浅色",
     themeDark: "深色",
     themeSystem: "跟随系统",
+    themeDesc: "自定义界面为浅色、深色，或跟随设备系统设置。",
+    tabAnimationTitle: "标签切换动画",
+    tabAnimationDesc: "开启或关闭在标签之间切换时的滑动动画。",
     languageDesc: "选择 CatSpeak 界面的显示语言。",
     otherSettings: "其他",
     emailNotifyTitle: "接收来自 CatSpeak 的电子邮件通知和最新消息",
@@ -207,6 +213,8 @@ export default {
     emailRequired: "请输入电子邮件",
     errorOccurred: "发生错误",
     sending: "发送中...",
+    closeDialog: "关闭对话框",
+    imageLoadError: "无法加载图片",
   },
   notifications: {
     new_post: {

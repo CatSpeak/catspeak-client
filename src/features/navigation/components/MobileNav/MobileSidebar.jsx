@@ -6,6 +6,7 @@ import { X } from "lucide-react"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import MobileNavItems from "./MobileNavItems"
 
 // Literal class maps so Tailwind can detect every variant at build time.
@@ -20,6 +21,7 @@ const DESKTOP_QUERY_BY_BREAKPOINT = {
 }
 
 const MobileSidebar = ({ isMobileOpen, setIsMobileOpen, hideBreakpoint = "lg" }) => {
+  const { t } = useLanguage()
   const hideClass = HIDE_CLASS_BY_BREAKPOINT[hideBreakpoint] || "lg:hidden"
   const isDesktop = useMediaQuery(
     DESKTOP_QUERY_BY_BREAKPOINT[hideBreakpoint] || "(min-width: 1024px)",
@@ -35,6 +37,18 @@ const MobileSidebar = ({ isMobileOpen, setIsMobileOpen, hideBreakpoint = "lg" })
   // Lock background body scroll only while the drawer is actually visible.
   useScrollLock(isMobileOpen && !isDesktop)
 
+  // Close the drawer with Escape on mobile/tablet.
+  useEffect(() => {
+    if (!isMobileOpen || isDesktop) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsMobileOpen?.(false)
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [isMobileOpen, isDesktop, setIsMobileOpen])
+
   const content = (
     <>
       {/* Mobile overlay - z-[1300] to cover sticky header and all page sections */}
@@ -47,6 +61,8 @@ const MobileSidebar = ({ isMobileOpen, setIsMobileOpen, hideBreakpoint = "lg" })
 
       {/* Sidebar Container */}
       <aside
+        role={isMobileOpen ? "dialog" : undefined}
+        aria-modal={isMobileOpen ? "true" : undefined}
         className={`fixed top-0 left-0 bottom-0 h-full h-[100dvh] max-h-[100dvh] w-[320px] bg-white dark:bg-[#0F0F0F] border-r border-border dark:border-darkBorder shadow-[4px_0_24px_rgba(0,0,0,0.08)] flex flex-col transition-transform duration-300 z-[1300] ${hideClass} overflow-hidden ${
           isMobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -83,7 +99,8 @@ const MobileSidebar = ({ isMobileOpen, setIsMobileOpen, hideBreakpoint = "lg" })
               size="sm"
               variant="ghost"
               onClick={() => setIsMobileOpen(false)}
-              title="Close menu"
+              title={t.common?.close || "Close"}
+              aria-label={t.common?.close || "Close"}
             >
               <X />
             </IconButton>

@@ -127,23 +127,29 @@ const WorkshopJugglingCarousel = ({ slides: propSlides = [] }) => {
             )
           })}
 
-          <IconButton
-            onClick={goPrev}
-            title="Previous workshop"
-            variant="secondary"
-            className="absolute left-4 top-1/2 -translate-y-1/2 z-40"
-          >
-            <ChevronLeft />
-          </IconButton>
+          {total > 1 && (
+            <>
+              <IconButton
+                onClick={goPrev}
+                title={t.workshops?.prevWorkshop || "Previous workshop"}
+                aria-label={t.workshops?.prevWorkshop || "Previous workshop"}
+                variant="secondary"
+                className="absolute left-4 top-1/2 -translate-y-1/2 z-40"
+              >
+                <ChevronLeft />
+              </IconButton>
 
-          <IconButton
-            onClick={goNext}
-            title="Next workshop"
-            variant="secondary"
-            className="absolute right-4 top-1/2 -translate-y-1/2 z-40"
-          >
-            <ChevronRight />
-          </IconButton>
+              <IconButton
+                onClick={goNext}
+                title={t.workshops?.nextWorkshop || "Next workshop"}
+                aria-label={t.workshops?.nextWorkshop || "Next workshop"}
+                variant="secondary"
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-40"
+              >
+                <ChevronRight />
+              </IconButton>
+            </>
+          )}
         </div>
       </div>
 

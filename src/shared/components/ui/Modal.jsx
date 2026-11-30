@@ -6,6 +6,7 @@ import { M3_MOTION } from "@/shared/constants/motion"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import { CAPTURE_IGNORE_ATTR } from "@/shared/utils/screenshotUtils"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 const ModalContent = ({
   onClose,
@@ -16,7 +17,7 @@ const ModalContent = ({
   description,
   ariaLabel = "Dialog",
   showCloseButton = true,
-  closeLabel = "Close dialog",
+  closeLabel,
   subHeader,
   subHeaderClassName = "px-4 pb-4 shrink-0",
   footer,
@@ -25,6 +26,7 @@ const ModalContent = ({
   fullScreenOnMobile = true,
 }) => {
   useScrollLock(true)
+  const { t } = useLanguage()
   const dialogRef = useRef(null)
   const previousFocusRef = useRef(null)
   const onCloseRef = useRef(onClose)
@@ -168,7 +170,7 @@ const ModalContent = ({
             {showCloseButton && (
               <IconButton
                 type="button"
-                aria-label={closeLabel}
+                aria-label={closeLabel || t.common?.closeDialog || "Close dialog"}
                 onClick={onClose}
                 variant="ghost"
                 className="shrink-0"

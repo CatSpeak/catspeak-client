@@ -5,6 +5,7 @@ export default {
   error: {
     notFound: "找不到帖子",
     backToNews: "返回新闻",
+    loadGlobalFailed: "无法加载世界新闻",
   },
   viewMode: {
     post: "帖子视图",
@@ -21,6 +22,7 @@ export default {
   newsDetail: {
     back: "返回",
     views: "次观看",
+    view: "次观看",
     reactions: "互动",
     like: "赞",
     love: "爱",
@@ -48,6 +50,10 @@ export default {
   newsCard: {
     reaction: "个互动",
     reactions: "个互动",
+    view: "次观看",
+    views: "次观看",
+    share: "分享",
+    comments: "评论",
     timeAgo: {
       justNow: "刚刚",
       minuteAgo: "{{count}}分钟前",

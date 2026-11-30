@@ -218,7 +218,8 @@ const WorkshopCoverflowCarousel = ({ slides: propSlides = [] }) => {
                     e.stopPropagation()
                     goPrev()
                   }}
-                  title="Previous workshop"
+                  title={t.workshops?.prevWorkshop || "Previous workshop"}
+                  aria-label={t.workshops?.prevWorkshop || "Previous workshop"}
                   variant="secondary"
                   className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-30 shadow-md backdrop-blur-md hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity duration-200"
                 >
@@ -230,7 +231,8 @@ const WorkshopCoverflowCarousel = ({ slides: propSlides = [] }) => {
                     e.stopPropagation()
                     goNext()
                   }}
-                  title="Next workshop"
+                  title={t.workshops?.nextWorkshop || "Next workshop"}
+                  aria-label={t.workshops?.nextWorkshop || "Next workshop"}
                   variant="secondary"
                   className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-30 shadow-md backdrop-blur-md hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity duration-200"
                 >
@@ -255,7 +257,10 @@ const WorkshopCoverflowCarousel = ({ slides: propSlides = [] }) => {
                       ? "w-8 h-2 bg-cath-red-700 dark:bg-red-400"
                       : "w-2 h-2 bg-gray-300 dark:bg-neutral-600 hover:bg-gray-400 dark:hover:bg-neutral-500"
                   }`}
-                  aria-label={`Go to workshop slide ${index + 1}`}
+                  aria-label={(t.workshops?.goToSlide || "Go to workshop {{index}}").replace(
+                    "{{index}}",
+                    index + 1,
+                  )}
                 />
               ))}
             </div>

@@ -1,6 +1,7 @@
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
 import { formatLocation } from "../utils/eventFormatters";
+import { formatEventDateTimeLocalized } from "../utils/calendarLocaleFormat";
 import {
   Clock,
   Globe,
@@ -22,11 +23,15 @@ import EventCreatorRow from "./EventCreatorRow";
 const DEFAULT_COLOR = "#990011";
 
 const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
-  const { t } = useLanguage();
-  const { formatDateTime } = useTimezone();
+  const { t, language } = useLanguage();
+  const { userTimeZone } = useTimezone();
 
-  const startTime = event.startTime ? formatDateTime(event.startTime) : "";
-  const endTime = event.endTime ? formatDateTime(event.endTime) : "";
+  const startTime = event.startTime
+    ? formatEventDateTimeLocalized(event.startTime, userTimeZone, language)
+    : "";
+  const endTime = event.endTime
+    ? formatEventDateTimeLocalized(event.endTime, userTimeZone, language)
+    : "";
   const timeStr =
     startTime && endTime ? `${startTime} - ${endTime}` : startTime;
 
@@ -102,7 +107,7 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
               )}
               {event.isOnline ? (
                 <span className="truncate leading-none flex-1">
-                  Online
+                  {t.calendar?.online || "Online"}
                   {location ? ` - ${location}` : ""}
                 </span>
               ) : normalizedLocationUrl ? (

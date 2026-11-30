@@ -148,7 +148,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
         </div>
       }
     >
-      <form id="login-form" onSubmit={handleSubmit}>
+      <form id="login-form" noValidate onSubmit={handleSubmit}>
         {/* Title */}
         <h2 className="text-center text-3xl font-bold text-primary dark:text-red-400 mb-6">
           {authText.loginTitle}

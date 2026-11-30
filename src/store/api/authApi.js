@@ -109,17 +109,18 @@ export const authApi = baseApi.injectEndpoints({
       }),
 
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
-        // Clear local auth state immediately so localStorage is always cleaned up,
-        // even if the API call fails. This ensures other tabs see the logout on refresh.
-        dispatch(logout())
-        clearRegistrationCorrectionToken()
         try {
           await queryFulfilled
         } catch (err) {
+          // The request is sent before the token is cleared; a failed logout
+          // must not block clearing the local session below.
           console.error("Logout API call failed:", err)
+        } finally {
+          dispatch(logout())
+          clearRegistrationCorrectionToken()
+          dispatch(baseApi.util.resetApiState())
+          dispatch(socialApi.util.resetApiState())
         }
-        dispatch(baseApi.util.resetApiState())
-        dispatch(socialApi.util.resetApiState())
       },
     }),
     getProfile: builder.query({

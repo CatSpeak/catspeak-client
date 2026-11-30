@@ -72,6 +72,7 @@ export default defineConfig({
       "src/features/workshops/**/*.test.{js,jsx}",
       "src/features/calendar/components/**/*.test.{js,jsx}",
       "src/features/calendar/pages/**/*.test.{js,jsx}",
+      "src/features/cat-speak/**/*.test.{js,jsx}",
       "src/features/discover/**/*.test.{js,jsx}",
       "src/features/refunds/**/*.test.{js,jsx}",
       "src/features/queue/**/*.test.{js,jsx}",

@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { getImageUrl } from "@/shared/utils/imageUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import { getTranslatedTimeAgo } from "../utils/newsUtils"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const NewsArticleHeader = ({ newsItem }) => {
   const navigate = useNavigate()
@@ -43,15 +44,21 @@ const NewsArticleHeader = ({ newsItem }) => {
         )}
         {newsItem.viewCount != null && (
           <span className="whitespace-nowrap">
-            {newsItem.viewCount} {t.news?.newsDetail?.views || "views"}
+            {newsItem.viewCount}{" "}
+            {formatCountUnit(
+              newsItem.viewCount,
+              t.news?.newsDetail?.view || "view",
+              t.news?.newsDetail?.views || "views",
+              language,
+            )}
           </span>
         )}
       </div>
       {images.length > 0 && (
         <Carousel
           images={images}
-          className="mt-4 aspect-video rounded-2xl bg-black/5"
-          objectFit="cover"
+          className="mt-4 aspect-video rounded-2xl bg-neutral-100 dark:bg-[#1A1A1A]"
+          objectFit="contain"
           autoPlay={false}
         />
       )}

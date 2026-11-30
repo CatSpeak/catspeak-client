@@ -12,6 +12,7 @@ import Modal from "@/shared/components/ui/Modal"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { TIMEZONE_IDS, getTimezoneOffset } from "@/shared/constants/timezones"
 import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink"
+import { formatEventDateTimeLocalized } from "../../utils/calendarLocaleFormat"
 import LocationLink from "../LocationLink"
 import CommunityBadge from "../CommunityBadge"
 import EventCreatorRow from "../EventCreatorRow"
@@ -24,7 +25,7 @@ const EventDetailBody = ({
   onSelectOccurrence,
 }) => {
   const { t, language } = useLanguage()
-  const { formatDate, formatDateTime } = useTimezone()
+  const { formatDate, userTimeZone } = useTimezone()
   const { user, isAdmin } = useAuth()
   const localeStr = language === "vi" ? "vi-VN" : "en-US"
   const [cancelOccurrence, { isLoading: isCancelling }] =
@@ -53,9 +54,9 @@ const EventDetailBody = ({
     }
   }
 
-  const eventTzId = ev.timezone || "Asia/Ho_Chi_Minh"
-  const isKnownTz = TIMEZONE_IDS.includes(eventTzId)
-  const tzOffsetLabel = isKnownTz ? `(${getTimezoneOffset(eventTzId)})` : `(${eventTzId})`
+  const displayTz = userTimeZone || ev.timezone || "Asia/Ho_Chi_Minh"
+  const isKnownTz = TIMEZONE_IDS.includes(displayTz)
+  const tzOffsetLabel = isKnownTz ? `(${getTimezoneOffset(displayTz)})` : `(${displayTz})`
 
   return (
     <div className="relative bg-white dark:bg-[#1A1A1A] text-gray-900 dark:text-white text-base  [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#990011] [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb:hover]:border-0 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar]:h-[6px]">
@@ -118,8 +119,18 @@ const EventDetailBody = ({
               {t.calendar?.timeLabel || "Time"}:
             </span>
             <span className="text-[#606060] dark:text-[#AAAAAA]">
-              {formatDateTime(ev.startTime)} –{" "}
-              {formatDateTime(ev.endTime)} {tzOffsetLabel}
+              {formatEventDateTimeLocalized(
+                ev.startTime,
+                displayTz,
+                language,
+              )}{" "}
+              –{" "}
+              {formatEventDateTimeLocalized(
+                ev.endTime,
+                displayTz,
+                language,
+              )}{" "}
+              {tzOffsetLabel}
             </span>
           </div>
         )}
@@ -293,8 +304,17 @@ const EventDetailBody = ({
                         {sub.title || ev.title}
                       </span>
                       <span className="text-[#606060] dark:text-[#AAAAAA]">
-                        {formatDateTime(sub.startTime)} –{" "}
-                        {formatDateTime(sub.endTime)}{" "}
+                        {formatEventDateTimeLocalized(
+                          sub.startTime,
+                          displayTz,
+                          language,
+                        )}{" "}
+                        –{" "}
+                        {formatEventDateTimeLocalized(
+                          sub.endTime,
+                          displayTz,
+                          language,
+                        )}{" "}
                         ({formatDate(sub.startTime)})
                       </span>
                     </div>

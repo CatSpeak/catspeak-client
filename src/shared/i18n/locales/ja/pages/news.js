@@ -5,6 +5,7 @@ export default {
   error: {
     notFound: "投稿が見つかりません",
     backToNews: "ニュースに戻る",
+    loadGlobalFailed: "世界のニュースを読み込めません",
   },
   viewMode: {
     post: "投稿表示",
@@ -21,6 +22,7 @@ export default {
   newsDetail: {
     back: "戻る",
     views: "閲覧",
+    view: "閲覧",
     reactions: "リアクション",
     like: "いいね",
     love: "好き",
@@ -49,6 +51,10 @@ export default {
   newsCard: {
     reaction: "リアクション",
     reactions: "リアクション",
+    view: "閲覧",
+    views: "閲覧",
+    share: "共有",
+    comments: "コメント",
     timeAgo: {
       justNow: "たった今",
       minuteAgo: "{{count}}分前",

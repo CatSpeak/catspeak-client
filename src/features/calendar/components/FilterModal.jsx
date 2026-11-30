@@ -1,10 +1,11 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import Modal from "@/shared/components/ui/Modal"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import Label from "@/shared/components/ui/Label"
 import Radio from "@/shared/components/ui/inputs/Radio"
 import TimeDropdown from "./ui/TimeDropdown"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatFilterPrice } from "../utils/calendarLocaleFormat"
 
 const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
   const { t, language } = useLanguage()
@@ -21,12 +22,16 @@ const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
   const [priceMax, setPriceMax] = useState(initialFilters.priceMax ?? PRICE_MAX)
   const [activeThumb, setActiveThumb] = useState(null)
 
-  const formatPrice = (val) => {
-    if (val >= PRICE_MAX) return "1.000k"
-    if (val === 0) return "0"
-    if (val >= 1000) return `${(val / 1000).toFixed(0)}k`
-    return String(val)
-  }
+  useEffect(() => {
+    if (!open) return
+    setEventType(initialFilters.eventType || null)
+    setStartTime(initialFilters.startTime || "")
+    setEndTime(initialFilters.endTime || "")
+    setPriceMin(initialFilters.priceMin ?? 0)
+    setPriceMax(initialFilters.priceMax ?? PRICE_MAX)
+    setTimeError("")
+    setActiveThumb(null)
+  }, [open, initialFilters])
 
   const handleMinChange = (e) => {
     const val = Math.min(Number(e.target.value), priceMax)
@@ -71,9 +76,18 @@ const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
       priceMax: priceMax < PRICE_MAX ? priceMax : null,
     })
 
+    onClose()
+  }
+
+  const handleReset = () => {
+    setEventType(null)
     setStartTime("")
     setEndTime("")
-
+    setPriceMin(0)
+    setPriceMax(PRICE_MAX)
+    setTimeError("")
+    setActiveThumb(null)
+    onApply({})
     onClose()
   }
 
@@ -87,13 +101,22 @@ const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
       className="flex flex-col p-0 w-[92vw] max-w-[560px] max-h-[85vh] bg-white dark:bg-[#1A1A1A] overflow-hidden mx-auto my-auto"
       bodyClassName="flex-1 flex flex-col overflow-y-auto [&::-webkit-scrollbar]:hidden"
       footer={
-        <PillButton
-          onClick={handleApply}
-          disabled={!!timeError}
-          className="w-full"
-        >
-          {cal.filterApply || "Áp dụng"}
-        </PillButton>
+        <div className="flex items-center gap-2">
+          <PillButton
+            onClick={handleReset}
+            variant="secondary"
+            className="flex-1"
+          >
+            {cal.filterReset || "Đặt lại"}
+          </PillButton>
+          <PillButton
+            onClick={handleApply}
+            disabled={!!timeError}
+            className="flex-1"
+          >
+            {cal.filterApply || "Áp dụng"}
+          </PillButton>
+        </div>
       }
     >
       <div className="flex flex-col gap-4 shrink-0">
@@ -158,7 +181,8 @@ const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
           <div className="flex items-center justify-between">
             <Label>{cal.filterPrice || "Giá cả"}</Label>
             <span className="text-xs text-secondary dark:text-[#AAAAAA]">
-              {formatPrice(priceMin)} – {formatPrice(priceMax)}
+              {formatFilterPrice(priceMin, language)} –{" "}
+              {formatFilterPrice(priceMax, language)}
             </span>
           </div>
 
@@ -219,6 +243,8 @@ const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
                   if (endTime && endTime < val) setEndTime("")
                 }}
                 color="#990011"
+                preferDirection="up"
+                placeholder={cal.selectTime || "Chọn giờ"}
                 className="w-full [&>button]:w-full [&>button]:rounded"
               />
             </div>
@@ -240,6 +266,8 @@ const FilterModal = ({ open, onClose, onApply, initialFilters = {} }) => {
                   setEndTime(val)
                 }}
                 color="#990011"
+                preferDirection="up"
+                placeholder={cal.selectTime || "Chọn giờ"}
                 className="w-full [&>button]:w-full [&>button]:rounded"
               />
             </div>

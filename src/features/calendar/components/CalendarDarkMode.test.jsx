@@ -26,7 +26,7 @@ describe("CalendarMonthPanel dark mode", () => {
       />,
     )
 
-    expect(html).toContain("text-base text-gray-500 dark:text-neutral-400")
+    expect(html).toContain("text-base text-gray-400 dark:text-neutral-500")
     expect(html).not.toContain("dark:text-neutral-600")
   })
 })

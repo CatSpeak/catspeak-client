@@ -1,4 +1,7 @@
 export default {
+  prevWorkshop: "Previous workshop",
+  nextWorkshop: "Next workshop",
+  goToSlide: "Go to workshop {{index}}",
   communityMeeting: {
     title: "LANGUAGE COMMUNITIES MEETING",
     subtitle: "Language, culture and community in the age of AI",

@@ -69,6 +69,9 @@ export default {
     editCover: "Sửa ảnh bìa",
     invalidImageFormat: "Vui lòng chọn tệp hình ảnh hợp lệ",
     coverSizeLimit: "Kích thước ảnh bìa không được vượt quá 5MB",
+    emailReadOnly: "Email (chỉ đọc)",
+    manageEmail: "Thay đổi email",
+    manageEmailHint: "Email được thay đổi qua xác minh OTP.",
   },
   instructor: {
     title: "Giảng viên",
@@ -424,6 +427,12 @@ export default {
       noSearchResults: "Không tìm thấy kết quả phù hợp cho \"{query}\".",
       noTeachers: "Chưa có giáo viên nào.",
       noMembers: "Chưa có thành viên nào.",
+    },
+  },
+  post: {
+    header: {
+      view: "lượt xem",
+      views: "lượt xem",
     },
   },
   notifications: {

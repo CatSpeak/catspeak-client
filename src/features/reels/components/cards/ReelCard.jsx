@@ -24,8 +24,13 @@ const ReelCardV2 = React.memo(function ReelCardV2({ reel, onSelect }) {
   const [showVideo, setShowVideo] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(true)
+  const [thumbError, setThumbError] = useState(false)
 
   const hasVideo = Boolean(reel.videoUrl)
+
+  useEffect(() => {
+    setThumbError(false)
+  }, [reel.thumbnailUrl])
 
   const handleCardClick = useCallback(() => {
     onSelect(reel)
@@ -95,19 +100,35 @@ const ReelCardV2 = React.memo(function ReelCardV2({ reel, onSelect }) {
       {/* Media Container */}
       <div className="relative w-full rounded-xl overflow-hidden bg-gray-100 dark:bg-[#1A1A1A] shadow-sm transition-transform duration-300 isolate">
         {/* Thumbnail */}
-        {reel.thumbnailUrl ? (
+        {reel.thumbnailUrl && !thumbError ? (
           <img
             src={reel.thumbnailUrl}
             alt={reel.title}
             className="w-full h-auto block object-cover rounded-xl transition-transform duration-500"
             loading="lazy"
+            onError={() => setThumbError(true)}
           />
+        ) : hasVideo ? (
+          <div
+            className="w-full aspect-[3/4] flex items-center justify-center overflow-hidden"
+            style={{
+              background: `linear-gradient(135deg, ${colors.primaryRed}, #1A1A1A)`,
+            }}
+          >
+            <video
+              src={`${reel.videoUrl}#t=0.1`}
+              muted
+              playsInline
+              preload="metadata"
+              className="w-full aspect-[3/4] object-cover rounded-xl"
+            />
+          </div>
         ) : (
           <div
             className="w-full aspect-[3/4] flex items-center justify-center text-white text-3xl font-bold"
             style={{ background: colors.primaryRed }}
           >
-            {reel.title.charAt(0)}
+            {(reel.title || "R").charAt(0)}
           </div>
         )}
 

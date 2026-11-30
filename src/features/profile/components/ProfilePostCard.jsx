@@ -17,6 +17,7 @@ import PostHeader from "./PostHeader"
 import PostActionBar from "./PostActionBar"
 import ReactionStackedBadges from "@/features/news/components/ReactionStackedBadges"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const ProfilePostCard = ({ post, isOwnProfile }) => {
   const { lang: paramLang } = useParams()
@@ -152,7 +153,12 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
               {typeof post?.viewCount === "number"
                 ? post.viewCount.toLocaleString()
                 : post?.viewCount || 0}{" "}
-              {t.profile?.post?.header?.views || "lượt xem"}
+              {formatCountUnit(
+                post?.viewCount || 0,
+                t.profile?.post?.header?.view || "view",
+                t.profile?.post?.header?.views || "views",
+                language,
+              )}
             </span>
 
             <ReactionStackedBadges

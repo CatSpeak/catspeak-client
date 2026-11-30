@@ -17,6 +17,7 @@ import {
 import DayScheduleMonthView from "./day-schedule/DayScheduleMonthView";
 import DayScheduleDayView from "./day-schedule/DayScheduleDayView";
 import DayScheduleEventDetail from "./day-schedule/DayScheduleEventDetail";
+import { formatDayHeaderLabel } from "../utils/calendarLocaleFormat";
 
 const getTimeOfDay = (timeStr) => {
   if (!timeStr) return "morning";
@@ -299,20 +300,8 @@ const DaySchedule = ({
     evening: cal.evening || "Tối",
   };
 
-  const weekdayStr = displayDate.isValid()
-    ? displayDate
-        .toDate()
-        .toLocaleDateString(language || "vi", { weekday: "long" })
-    : "";
-  const formattedWeekday = weekdayStr
-    ? weekdayStr
-        .split(" ")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" ")
-    : "";
-
   const dateLabel = selectedDate
-    ? `${formattedWeekday}, ${displayDate.format("DD/MM")}`
+    ? formatDayHeaderLabel(displayDate, language)
     : cal.selectDayToView || "Chọn ngày để xem";
 
   const displayEventIds = displayEvents.map((e) => e.id).join(",");

@@ -10,7 +10,12 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ t: { profile: { post: {} } } }),
+  useLanguage: () => ({
+    t: {
+      profile: { post: {} },
+      common: { imageLoadError: "Không thể tải hình ảnh" },
+    },
+  }),
 }))
 
 vi.mock("@/shared/utils/authenticatedMedia", async (importOriginal) => {

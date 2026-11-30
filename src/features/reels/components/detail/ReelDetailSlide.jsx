@@ -156,6 +156,17 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
         <div className="relative shrink-0 h-[45vh] md:h-auto md:flex-1 lg:flex-[1.5] bg-[#111] flex flex-col justify-center min-w-0 group">
           {hasVideo ? (
             <>
+              {reel.thumbnailUrl && (
+                <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                  <img
+                    src={reel.thumbnailUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover blur-2xl scale-110 opacity-50"
+                  />
+                </div>
+              )}
+
               {/* Top bar: Volume (left) inside video container */}
               <div className="absolute top-4 left-4 z-20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                 <VolumeSlider
@@ -180,7 +191,7 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onTimeUpdate={handleTimeUpdate}
-                className="block w-full h-full object-contain bg-[#111] cursor-pointer"
+                className="relative z-10 block w-full h-full object-contain bg-transparent cursor-pointer"
               />
 
               {/* Play overlay — shown when paused */}

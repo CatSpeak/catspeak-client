@@ -1,4 +1,5 @@
 import React from "react"
+import { Link } from "react-router-dom"
 import { Pencil } from "lucide-react"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -15,6 +16,7 @@ const AccountCredentialsForm = ({
   onChange,
   errors,
   t,
+  isTeacher = false,
 }) => {
   const isEditing = editingField === "personalInfo"
 
@@ -59,6 +61,33 @@ const AccountCredentialsForm = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1 sm:col-span-2">
+              <Label>
+                {t.profile?.personalInfo?.emailReadOnly || "Email (read-only)"}
+              </Label>
+              <TextInput
+                name="email"
+                type="email"
+                value={formData.email || ""}
+                disabled
+                readOnly
+                className="!rounded bg-gray-100/70 dark:bg-[#1F1F1F] border px-3 border-border dark:border-[#3F3F3F] text-gray-600 dark:text-neutral-300"
+                containerClassName="!gap-0"
+              />
+              <div className="flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-neutral-400">
+                <Link
+                  to={isTeacher ? "/setting/instructor" : "/setting/account"}
+                  className="font-semibold text-cath-red-700 dark:text-red-400 hover:underline"
+                >
+                  {t.profile?.personalInfo?.manageEmail || "Change email"}
+                </Link>
+                <span>
+                  {t.profile?.personalInfo?.manageEmailHint ||
+                    "Email is changed via OTP verification."}
+                </span>
+              </div>
+            </div>
+
             <div className="flex flex-col gap-1">
               <Label>
                 {t.profile?.personalInfo?.username || "Tên đăng nhập"}

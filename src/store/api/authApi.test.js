@@ -288,4 +288,22 @@ describe("ISS-78: getProfile hydrates state.auth.user", () => {
     })
     expect(store.getState().auth.user).toMatchObject({ accountId: 446 })
   })
+
+  it("sends the logout request before clearing the local token", async () => {
+    const store = buildStore()
+    let tokenAtRequest = null
+    globalThis.fetch = vi.fn(async () => {
+      tokenAtRequest = store.getState().auth.token
+      return new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    })
+
+    await store.dispatch(authApi.endpoints.logout.initiate()).unwrap()
+
+    expect(tokenAtRequest).toBe(TOKEN_1)
+    expect(store.getState().auth.token).toBeNull()
+    expect(localStorage.getItem("token")).toBeNull()
+  })
 })

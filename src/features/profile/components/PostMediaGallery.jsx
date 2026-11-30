@@ -25,6 +25,7 @@ const VisualMediaItem = ({
   isPublicPost = false,
 }) => {
   const [hasError, setHasError] = useState(false)
+  const { t } = useLanguage()
   const isVideo = media.mediaType === "Video"
   // ISS-68 / CS-07: Public posts load directly through <img>/<video>; every
   // other privacy value keeps the authenticated gateway fetch.
@@ -33,6 +34,10 @@ const VisualMediaItem = ({
     needsAuth ? media.mediaUrl : null,
   )
   const resolvedUrl = needsAuth ? authenticatedUrl : getImageUrl(media.mediaUrl)
+
+  useEffect(() => {
+    setHasError(false)
+  }, [resolvedUrl])
 
   // Single video player with inline controls
   if (isVideo && isSingle) {
@@ -81,7 +86,7 @@ const VisualMediaItem = ({
         <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 dark:bg-[#242424] text-gray-600 dark:text-neutral-300 border border-border dark:border-[#3F3F3F] p-2">
           <ImageIcon className="w-8 h-8 opacity-75 mb-1 text-gray-500 dark:text-neutral-400" />
           <span className="text-[11px] font-medium text-gray-600 dark:text-neutral-300 text-center truncate w-full px-1">
-            Không thể tải hình ảnh
+            {t.common?.imageLoadError || "Unable to load image"}
           </span>
         </div>
       ) : (
@@ -119,6 +124,7 @@ const SingleVisualMediaItem = ({
 }) => {
   const [dimensions, setDimensions] = useState(null)
   const [hasError, setHasError] = useState(false)
+  const { t } = useLanguage()
   const isVideo = media.mediaType === "Video"
 
   const rawUrl = media?.mediaUrl || media?.url
@@ -131,6 +137,7 @@ const SingleVisualMediaItem = ({
   const resolvedUrl = needsAuth ? authenticatedUrl : getImageUrl(rawUrl)
 
   useEffect(() => {
+    setHasError(false)
     if (!resolvedUrl || isVideo) return
     let active = true
     const img = new Image()
@@ -187,7 +194,7 @@ const SingleVisualMediaItem = ({
       <div className="w-full aspect-video max-h-[500px] flex flex-col items-center justify-center bg-gray-100 dark:bg-[#242424] text-gray-600 dark:text-neutral-300 p-2 rounded-xl border border-border dark:border-[#3F3F3F]">
         <ImageIcon className="w-8 h-8 opacity-75 mb-1 text-gray-500 dark:text-neutral-400" />
         <span className="text-[11px] font-medium text-gray-600 dark:text-neutral-300 text-center truncate w-full px-1">
-          Không thể tải hình ảnh
+          {t.common?.imageLoadError || "Unable to load image"}
         </span>
       </div>
     )

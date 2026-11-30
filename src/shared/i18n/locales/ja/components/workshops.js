@@ -1,4 +1,7 @@
 export default {
+  prevWorkshop: "前のワークショップ",
+  nextWorkshop: "次のワークショップ",
+  goToSlide: "ワークショップ {{index}} へ",
   communityMeeting: {
     title: "LANGUAGE COMMUNITIES MEETING",
     subtitle: "AI時代の言語・文化・コミュニティ",

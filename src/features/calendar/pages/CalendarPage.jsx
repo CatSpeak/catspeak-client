@@ -33,6 +33,10 @@ import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import SwitchCallModal from "@/features/video-call/components/SwitchCallModal"
 import {
+  formatCalendarMonthTitle,
+  formatFilterPrice,
+} from "../utils/calendarLocaleFormat"
+import {
   pingActiveCall,
   requestLeaveActiveCall,
 } from "@/features/video-call/services/callBroadcastChannel"
@@ -148,10 +152,23 @@ const CalendarPage = () => {
 
   const handleNextMonth = () => {
     setCurrentDate((d) => d.add(1, "month"))
+    setSelectedDate(null)
+    setMapFocusLocation(null)
+    closeDetail()
   }
 
   const handlePrevMonth = () => {
     setCurrentDate((d) => d.subtract(1, "month"))
+    setSelectedDate(null)
+    setMapFocusLocation(null)
+    closeDetail()
+  }
+
+  const handleGoToday = () => {
+    setCurrentDate(dayjs())
+    setSelectedDate(dayjs().date())
+    setMapFocusLocation(null)
+    closeDetail()
   }
 
   const {
@@ -162,6 +179,17 @@ const CalendarPage = () => {
     startDate: currentDate.startOf("month").toISOString(),
     endDate: currentDate.endOf("month").toISOString(),
     community: lang,
+    ...(activeFilters.eventType
+      ? { isOnline: activeFilters.eventType === "online" }
+      : {}),
+    ...(activeFilters.priceMin != null
+      ? { minPrice: activeFilters.priceMin / 1000 }
+      : {}),
+    ...(activeFilters.priceMax != null
+      ? { maxPrice: activeFilters.priceMax / 1000 }
+      : {}),
+    ...(activeFilters.startTime ? { startTime: activeFilters.startTime } : {}),
+    ...(activeFilters.endTime ? { endTime: activeFilters.endTime } : {}),
   })
 
   const eventCountsByDay = useMemo(() => {
@@ -186,7 +214,10 @@ const CalendarPage = () => {
   if (activeFilters.eventType) {
     filterChips.push({
       key: "eventType",
-      label: activeFilters.eventType === "online" ? "Online" : "Offline",
+      label:
+        activeFilters.eventType === "online"
+          ? cal.online || "Online"
+          : cal.offlineDesc || cal.offline || "Offline",
     })
   }
 
@@ -210,10 +241,9 @@ const CalendarPage = () => {
   if (activeFilters.priceMin != null || activeFilters.priceMax != null) {
     const min = activeFilters.priceMin ?? 0
     const max = activeFilters.priceMax ?? 1000000
-    const fmt = (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))
     filterChips.push({
       key: "priceRange",
-      label: `${cal.filterPrice || "Giá"}: ${fmt(min)} - ${fmt(max)}`,
+      label: `${cal.filterPrice || "Giá"}: ${formatFilterPrice(min, language)} - ${formatFilterPrice(max, language)}`,
     })
   }
 
@@ -235,15 +265,7 @@ const CalendarPage = () => {
     })
   }
 
-  const monthNum = currentDate.format("M")
-  const yearNum = currentDate.format("YYYY")
-
-  let localizedMonth = `${cal.month || "THÁNG"} ${monthNum} ${yearNum}`
-  if (language === "en") {
-    localizedMonth = `${currentDate.locale("en").format("MMMM")} ${yearNum}`
-  } else if (language === "zh") {
-    localizedMonth = `${yearNum}年 ${monthNum}月`
-  }
+  const localizedMonth = formatCalendarMonthTitle(currentDate, language, cal)
 
   const checkAndIntercept = async (action) => {
     const remoteActive = await pingActiveCall()
@@ -354,6 +376,7 @@ const CalendarPage = () => {
                 selectedDayLegend={cal.selectedDayLegend || "Ngày được chọn"}
                 onPrevMonth={handlePrevMonth}
                 onNextMonth={handleNextMonth}
+                onGoToday={handleGoToday}
                 onSelectDate={(d) => {
                   setSelectedDate(d)
                   setSelectedEvent(null)

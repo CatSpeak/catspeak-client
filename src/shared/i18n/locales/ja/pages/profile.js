@@ -69,6 +69,9 @@ export default {
     editCover: "カバー写真を編集",
     invalidImageFormat: "有効な画像ファイルを選択してください",
     coverSizeLimit: "カバー画像サイズは5MBを超えないようにしてください",
+    emailReadOnly: "メールアドレス（読み取り専用）",
+    manageEmail: "メールアドレスを変更",
+    manageEmailHint: "メールアドレスはOTP認証で変更します。",
   },
   instructor: {
     title: "講師",
@@ -357,6 +360,12 @@ export default {
     empty: {
       noTeachers: "まだ先生はいません。",
       noMembers: "まだメンバーはいません。",
+    },
+  },
+  post: {
+    header: {
+      view: "閲覧",
+      views: "閲覧",
     },
   },
   notifications: {

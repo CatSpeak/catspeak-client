@@ -31,7 +31,7 @@ const Radio = ({
       : "border-white/60 group-hover:border-white"
     : checked
       ? "border-[#990011] dark:border-cath-red-1000"
-      : "border-black/50 group-hover:border-black dark:border-neutral-400 dark:group-hover:border-white"
+      : "border-gray-500 group-hover:border-gray-900 dark:border-neutral-400 dark:group-hover:border-white"
 
   const innerDotClass = isWhite
     ? "bg-white"
@@ -39,7 +39,7 @@ const Radio = ({
 
   const radioIndicator = (
     <div
-      className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition-all duration-200 ${outerBorderClass}`}
+      className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${outerBorderClass}`}
     >
       {checked && (
         <div

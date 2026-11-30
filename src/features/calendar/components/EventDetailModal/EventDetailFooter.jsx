@@ -149,8 +149,8 @@ const EventDetailFooter = ({
             >
               {isPast
                 ? isRegistered
-                  ? "Đã tham gia"
-                  : "Đã kết thúc"
+                  ? cal.attended || "Đã tham gia"
+                  : cal.ended || "Đã kết thúc"
                 : isWaitlisted
                   ? (cal.waitlisted || "Danh sách chờ (#{position})").replace(
                       "{position}",
@@ -158,7 +158,7 @@ const EventDetailFooter = ({
                     )
                   : isRegistered
                     ? cal.registered || "Đã đăng ký"
-                    : cal.register || "Đăng kí"}
+                    : cal.register || "Đăng ký"}
             </PillButton>
           ))}
 

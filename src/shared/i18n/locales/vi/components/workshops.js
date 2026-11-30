@@ -1,4 +1,7 @@
 export default {
+  prevWorkshop: "Workshop trước",
+  nextWorkshop: "Workshop tiếp theo",
+  goToSlide: "Đi đến workshop {{index}}",
   communityMeeting: {
     title: "LANGUAGE COMMUNITIES MEETING",
     subtitle: "Ngôn ngữ, văn hóa và cộng đồng trong bức tranh thế giới AI",

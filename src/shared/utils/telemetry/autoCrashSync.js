@@ -1,6 +1,16 @@
 import { getSmartErrorReportPayload } from "./logFilter"
 
 const PENDING_CRASH_KEY = "pending_auto_bug_report"
+const MAX_RETRY_COUNT = 3
+
+const retainForRetry = (pending, payload) => {
+  const retryCount = Number(payload?._retryCount) || 0
+  if (retryCount >= MAX_RETRY_COUNT) return
+  localStorage.setItem(
+    PENDING_CRASH_KEY,
+    JSON.stringify({ ...payload, _retryCount: retryCount + 1 }),
+  )
+}
 
 /**
  * 1. Save auto-detected crash to localStorage with atomic pending lock
@@ -48,19 +58,42 @@ export async function flushPendingAutoCrashReport() {
     localStorage.removeItem(PENDING_CRASH_KEY)
 
     const payload = JSON.parse(pending)
-    const res = await fetch("/api/bug-reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    })
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
+      /\/+$/,
+      "",
+    )
+    const token = localStorage.getItem("token")
+    const headers = {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    }
+
+    let res
+    try {
+      res = await fetch(`${apiBase}/bug-reports`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+      })
+    } catch {
+      // Network failure during submission, retain for a limited retry.
+      retainForRetry(pending, payload)
+      return
+    }
 
     if (res.ok) {
-      console.info("[AutoCrashSync] Đã tự động gửi báo cáo sự cố hệ thống lên Backend thành công.")
-    } else {
-      // If still failing, restore to localStorage for next recovery trigger
-      localStorage.setItem(PENDING_CRASH_KEY, pending)
+      console.info(
+        "[AutoCrashSync] Đã tự động gửi báo cáo sự cố hệ thống lên Backend thành công.",
+      )
+      return
     }
+
+    // 4xx (including 404) is permanent: drop the report so it never loops.
+    if (res.status >= 400 && res.status < 500) return
+
+    // 5xx is transient: retry a bounded number of times.
+    retainForRetry(pending, payload)
   } catch {
-    // Network failure during submission, retain for next attempt
+    // Malformed pending data: drop it rather than blocking future flushes.
   }
 }

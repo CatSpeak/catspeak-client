@@ -234,6 +234,16 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
     <div className="w-full h-full relative bg-black flex flex-col justify-center overflow-hidden select-none">
       {hasVideo ? (
         <>
+          {reel.thumbnailUrl && (
+            <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+              <img
+                src={reel.thumbnailUrl}
+                alt=""
+                aria-hidden="true"
+                className="w-full h-full object-cover blur-2xl scale-110 opacity-50"
+              />
+            </div>
+          )}
           <video
             ref={videoRef}
             src={reel.videoUrl}
@@ -251,7 +261,7 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             onTimeUpdate={handleTimeUpdate}
-            className="w-full h-full object-contain"
+            className="relative z-10 w-full h-full object-contain"
           />
 
           {/* Top Header: Back Button & Volume Control */}

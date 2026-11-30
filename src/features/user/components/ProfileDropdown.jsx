@@ -102,11 +102,14 @@ const ProfileDropdown = () => {
     }
   }
 
-  const executeLogout = () => {
+  const executeLogout = async () => {
     setShowLogoutWarning(false)
-    logoutApi()
     handleCloseMenu()
-    navigate("/")
+    try {
+      await logoutApi()
+    } finally {
+      navigate("/")
+    }
   }
 
   const handleProfileClick = () => {

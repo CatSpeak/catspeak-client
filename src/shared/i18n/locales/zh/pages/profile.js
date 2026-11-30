@@ -67,6 +67,9 @@ export default {
     editCover: "修改封面",
     invalidImageFormat: "请选择有效的图片文件",
     coverSizeLimit: "封面图片大小不能超过 5MB",
+    emailReadOnly: "电子邮件（只读）",
+    manageEmail: "更改电子邮件",
+    manageEmailHint: "通过 OTP 验证更改电子邮件。",
   },
   instructor: {
     title: "讲师",
@@ -355,6 +358,12 @@ export default {
       noSearchResults: "未找到与 \"{query}\" 相关的结果。",
       noTeachers: "暂无教师。",
       noMembers: "暂无成员。",
+    },
+  },
+  post: {
+    header: {
+      view: "次观看",
+      views: "次观看",
     },
   },
   notifications: {
