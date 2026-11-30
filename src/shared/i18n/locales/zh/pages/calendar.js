@@ -237,6 +237,13 @@ export default {
   deleteDraftTitle: "删除草稿？",
   deleteDraftMsg: "此草稿将被永久删除。",
   // Event detail
+  postedBy: "发布者",
+  createEventRestrictedTitle: "讲师专属活动创建",
+  createEventRestrictedDesc:
+    "活动创建功能仅面向讲师或已验证的合作伙伴开放。请先完善讲师资料后再继续。",
+  becomeInstructorCta: "成为讲师",
+  loadEventsError: "无法加载活动，请重试。",
+  retry: "重试",
   noDescription: "此活动没有描述。",
   noRegisteredEvents: "您本月尚未报名任何活动。",
   noRegisteredEventsMonth: "您本月尚未报名任何活动",

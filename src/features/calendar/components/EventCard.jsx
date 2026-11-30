@@ -10,8 +10,14 @@ import {
   Tag,
 } from "lucide-react";
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation";
+import {
+  isGoogleMapsUrl,
+  isUrl,
+  normalizeUrl,
+} from "@/shared/utils/locationLink";
 import EventCardDetails from "./EventCardDetails";
 import CommunityBadge from "./CommunityBadge";
+import EventCreatorRow from "./EventCreatorRow";
 
 const DEFAULT_COLOR = "#990011";
 
@@ -27,7 +33,16 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
   const location =
     formatLocation(event.location, event.cityName, event.countryName) ||
     event.address ||
-    "";
+    ""
+  const locationIsUrl = isUrl(event.location)
+  const normalizedLocationUrl = locationIsUrl
+    ? normalizeUrl(event.location)
+    : ""
+  const locationLabel = locationIsUrl
+    ? isGoogleMapsUrl(event.location)
+      ? t.calendar?.openMaps || "Mở Google Maps"
+      : t.calendar?.openThisLink || "Mở liên kết này"
+    : location;
 
   return (
     <div
@@ -66,6 +81,12 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
             {event.title || t.calendar?.event || "Sự kiện"}
           </span>
           <CommunityBadge languageCommunity={event.languageCommunity} />
+          <EventCreatorRow
+            creatorId={event.creatorId}
+            creatorName={event.creatorName}
+            creatorAvatarUrl={event.creatorAvatarUrl}
+            size={18}
+          />
           {timeStr && (
             <div className="flex items-center gap-2 text-sm text-black/75 dark:text-neutral-300">
               <Clock size={14} className="shrink-0 text-black/75 dark:text-neutral-300" />
@@ -79,10 +100,26 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
               ) : (
                 <MapPin size={14} className="shrink-0 text-black/75 dark:text-neutral-300" />
               )}
-              <span className="truncate leading-none flex-1">
-                {event.isOnline ? "Online" : ""}
-                {event.isOnline && location ? ` - ${location}` : location || ""}
-              </span>
+              {event.isOnline ? (
+                <span className="truncate leading-none flex-1">
+                  Online
+                  {location ? ` - ${location}` : ""}
+                </span>
+              ) : normalizedLocationUrl ? (
+                <a
+                  href={normalizedLocationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="truncate leading-none flex-1 text-[#990011] dark:text-red-400 hover:underline"
+                >
+                  {locationLabel}
+                </a>
+              ) : (
+                <span className="truncate leading-none flex-1">
+                  {locationLabel}
+                </span>
+              )}
             </div>
           )}
         </div>

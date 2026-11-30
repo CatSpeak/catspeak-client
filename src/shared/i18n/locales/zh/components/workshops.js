@@ -1,4 +1,18 @@
 export default {
+  communityMeeting: {
+    title: "LANGUAGE COMMUNITIES MEETING",
+    subtitle: "AI 时代下的语言、文化与社区",
+    organizerLabel: "主办方",
+    organizer: "Cat Speak | Thông Ngôn Hội Quán",
+    timeLabel: "时间",
+    time: "星期六，09:00 - 12:00，2026/12/12",
+    locationLabel: "地点",
+    location: "报名后将通过邮件发送地点（胡志明市）",
+    registerCta: "立即报名",
+    reportCta: "语言、文化与旅游市场报告",
+    sourceLink: "原始帖子",
+    closeButton: "关闭",
+  },
   heroCarousel: {
     comingSoonTitle: "即将推出",
   },

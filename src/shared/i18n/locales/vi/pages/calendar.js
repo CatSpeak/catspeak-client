@@ -244,6 +244,13 @@ export default {
   deleteDraftTitle: "Xóa bản nháp?",
   deleteDraftMsg: "Bản nháp này sẽ bị xóa vĩnh viễn.",
   // Event detail
+  postedBy: "Được tạo bởi",
+  createEventRestrictedTitle: "Tạo sự kiện dành cho Giảng viên",
+  createEventRestrictedDesc:
+    "Tính năng tạo sự kiện chỉ dành cho Giảng viên hoặc Đối tác đã xác minh. Vui lòng hoàn tất hồ sơ giảng viên để tiếp tục.",
+  becomeInstructorCta: "Trở thành giảng viên",
+  loadEventsError: "Không thể tải sự kiện. Vui lòng thử lại.",
+  retry: "Thử lại",
   noDescription: "Sự kiện này không có mô tả.",
   noRegisteredEvents: "Bạn chưa đăng kí sự kiện nào trong tháng này.",
   noRegisteredEventsMonth: "Bạn chưa đăng kí sự kiện nào trong tháng này",

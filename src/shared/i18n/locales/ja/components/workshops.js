@@ -1,4 +1,18 @@
 export default {
+  communityMeeting: {
+    title: "LANGUAGE COMMUNITIES MEETING",
+    subtitle: "AI時代の言語・文化・コミュニティ",
+    organizerLabel: "主催",
+    organizer: "Cat Speak | Thông Ngôn Hội Quán",
+    timeLabel: "日時",
+    time: "土曜日、09:00 - 12:00、2026年12月12日",
+    locationLabel: "会場",
+    location: "お申し込み後、メールで会場をご案内します（ホーチミン市）",
+    registerCta: "参加登録",
+    reportCta: "言語・文化・観光市場レポート",
+    sourceLink: "元の投稿",
+    closeButton: "閉じる",
+  },
   heroCarousel: {
     comingSoonTitle: "近日公開",
   },

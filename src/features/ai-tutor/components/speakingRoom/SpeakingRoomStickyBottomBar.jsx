@@ -1,6 +1,7 @@
-import React from "react"
+import React, { useRef } from "react"
 import { useSidebar } from "@/shared/context/SidebarContext"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset"
 
 const fillTemplate = (template, values) =>
   Object.entries(values).reduce(
@@ -15,7 +16,11 @@ const SpeakingRoomStickyBottomBar = ({
 }) => {
   const { isDesktopExpanded } = useSidebar()
   const { t } = useLanguage()
+  const barRef = useRef(null)
   const stickyText = t?.aiTutor?.speakingRoom?.sticky || {}
+
+  useStickyFabOffset(barRef, Boolean(selectedTopic))
+
   if (!selectedTopic) return null
 
   // Extract Chinese title
@@ -32,7 +37,7 @@ const SpeakingRoomStickyBottomBar = ({
   )
 
   return (
-    <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6 sm:pt-4 lg:transition-[left] lg:duration-200 ${isDesktopExpanded ? "lg:left-[352px]" : "lg:left-[72px]"}`}>
+    <div ref={barRef} className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6 sm:pt-4 lg:transition-[left] lg:duration-200 ${isDesktopExpanded ? "lg:left-[352px]" : "lg:left-[72px]"}`}>
       <div className="pointer-events-auto mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-[#3F3F3F] bg-white/95 dark:bg-[#1A1A1A]/95 p-3 shadow-xl sm:flex-row sm:gap-4 sm:p-4">
         {/* Left summary */}
         <div className="flex flex-col items-center sm:items-start text-center sm:text-left space-y-0.5">

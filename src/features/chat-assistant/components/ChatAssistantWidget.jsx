@@ -297,7 +297,7 @@ export default function ChatAssistantWidget() {
   if (!open) return null
 
   return (
-    <div className="fixed bottom-[88px] right-6 z-[60] flex h-[560px] max-h-[calc(100vh-10.5rem)] w-[385px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-700 dark:bg-neutral-900">
+    <div className="fixed bottom-[calc(var(--catspeak-fab-bottom,0.75rem)+3rem)] md:bottom-[calc(var(--catspeak-fab-bottom,1.25rem)+3.75rem)] right-3 md:right-6 z-[60] flex h-[560px] max-h-[calc(100vh-var(--catspeak-fab-bottom,0.75rem)-5rem)] md:max-h-[calc(100vh-var(--catspeak-fab-bottom,1.25rem)-6rem)] w-[385px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-700 dark:bg-neutral-900">
           <header className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
             <div>
               <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">

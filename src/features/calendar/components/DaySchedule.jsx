@@ -56,6 +56,8 @@ const DaySchedule = ({
   eventCountsByDay,
   totalUniqueEvents,
   onSelectDate,
+  isCountsError = false,
+  onRetryCounts,
 }) => {
   const { t, language } = useLanguage();
   const { lang } = useParams();
@@ -105,15 +107,21 @@ const DaySchedule = ({
   // Registered events for the month (month view only)
   // Pull the full registered list and filter locally so month view stays
   // consistent with the day/week registered state.
-  const { data: registeredMonthData, isLoading: isLoadingRegisteredMonth } =
-    useGetRegisteredEventsQuery(undefined, {
-      skip: !isMonthView || !isAuthenticated || !isTeacher,
-    });
+  const {
+    data: registeredMonthData,
+    isLoading: isLoadingRegisteredMonth,
+    isError: isRegisteredError,
+    refetch: refetchRegistered,
+  } = useGetRegisteredEventsQuery(undefined, {
+    skip: !isAuthenticated || !isTeacher,
+  });
   const {
     data: studentRegisteredMonthData,
     isLoading: isLoadingStudentMonth,
+    isError: isStudentError,
+    refetch: refetchStudent,
   } = useGetStudentRegisteredEventsQuery(undefined, {
-    skip: !isMonthView || !isAuthenticated,
+    skip: !isAuthenticated,
   });
   const mergedRegisteredMonthData = (() => {
     const teacherOccs =
@@ -168,23 +176,7 @@ const DaySchedule = ({
     .sort((a, b) => a - b);
 
   // Registered events for selected day (day view tab)
-  const { data: registeredDayData } = useGetRegisteredEventsQuery(
-    { startDate: localStart.toISOString(), endDate: localEnd.toISOString() },
-    { skip: selectedDate == null || !isAuthenticated || !isTeacher },
-  );
-  const { data: studentRegisteredDayData } = useGetStudentRegisteredEventsQuery(
-    { startDate: localStart.toISOString(), endDate: localEnd.toISOString() },
-    { skip: selectedDate == null || !isAuthenticated },
-  );
-  const allRegisteredDayOccurrences = (() => {
-    const teacherOccs =
-      registeredDayData?.occurrences ??
-      (Array.isArray(registeredDayData) ? registeredDayData : []);
-    const studentOccs =
-      studentRegisteredDayData?.occurrences ??
-      (Array.isArray(studentRegisteredDayData) ? studentRegisteredDayData : []);
-    return [...teacherOccs, ...studentOccs];
-  })();
+  const allRegisteredDayOccurrences = mergedRegisteredMonthData;
   // Build a Set of occurrence IDs that the user registered for
   const registeredOccurrenceIds = new Set(
     allRegisteredDayOccurrences.map((ev) => ev.occurrenceId ?? ev.id),
@@ -324,6 +316,18 @@ const DaySchedule = ({
     : cal.selectDayToView || "Chọn ngày để xem";
 
   const displayEventIds = displayEvents.map((e) => e.id).join(",");
+  const isError =
+    monthTab === "upcoming"
+      ? Boolean(isCountsError)
+      : Boolean(isRegisteredError || isStudentError);
+  const handleRetry = () => {
+    if (monthTab === "upcoming") {
+      onRetryCounts?.();
+      return;
+    }
+    if (isAuthenticated && isTeacher) refetchRegistered?.();
+    if (isAuthenticated) refetchStudent?.();
+  };
   useEffect(() => {
     if (onEventsUpdate) {
       onEventsUpdate(displayEvents);
@@ -370,6 +374,8 @@ const DaySchedule = ({
               monthTab === "registered" &&
               (isLoadingRegisteredMonth || isLoadingStudentMonth)
             }
+            isError={isError}
+            onRetry={handleRetry}
             cal={cal}
           />
         ) : (

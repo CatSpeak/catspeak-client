@@ -30,6 +30,14 @@ import viRooms from "@/shared/i18n/locales/vi/components/rooms"
 import enRooms from "@/shared/i18n/locales/en/components/rooms"
 import zhRooms from "@/shared/i18n/locales/zh/components/rooms"
 import jaRooms from "@/shared/i18n/locales/ja/components/rooms"
+import viWorkshops from "@/shared/i18n/locales/vi/components/workshops"
+import enWorkshops from "@/shared/i18n/locales/en/components/workshops"
+import zhWorkshops from "@/shared/i18n/locales/zh/components/workshops"
+import jaWorkshops from "@/shared/i18n/locales/ja/components/workshops"
+import viCalendar from "@/shared/i18n/locales/vi/pages/calendar"
+import enCalendar from "@/shared/i18n/locales/en/pages/calendar"
+import zhCalendar from "@/shared/i18n/locales/zh/pages/calendar"
+import jaCalendar from "@/shared/i18n/locales/ja/pages/calendar"
 import viRecordings from "@/shared/i18n/locales/vi/recordings"
 import enRecordings from "@/shared/i18n/locales/en/recordings"
 import zhRecordings from "@/shared/i18n/locales/zh/recordings"
@@ -61,6 +69,18 @@ const dicts = {
     ja: jaCatSpeak,
   },
   materials: materialsTranslations,
+  workshops: {
+    vi: viWorkshops,
+    en: enWorkshops,
+    zh: zhWorkshops,
+    ja: jaWorkshops,
+  },
+  calendar: {
+    vi: viCalendar,
+    en: enCalendar,
+    zh: zhCalendar,
+    ja: jaCalendar,
+  },
   landing: {
     vi: landingTranslations.vi.landing,
     en: landingTranslations.en.landing,
@@ -231,6 +251,24 @@ describe("ISS-11/35/48/69/75: i18n keys exist in vi, en, zh and ja", () => {
         dicts.materials[lang].materials.publicShareOnUpload,
         `${lang}.materials.publicShareOnUpload`,
       ).toBeTruthy()
+    }
+  })
+
+  it("workshops.communityMeeting is complete in every language", () => {
+    assertParity("workshops", "communityMeeting")
+  })
+
+  it.each([
+    "postedBy",
+    "createEventRestrictedTitle",
+    "createEventRestrictedDesc",
+    "becomeInstructorCta",
+    "close",
+    "loadEventsError",
+    "retry",
+  ])("calendar.%s is translated", (key) => {
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      expect(dicts.calendar[lang][key], `${lang}.calendar.${key}`).toBeTruthy()
     }
   })
 })

@@ -241,6 +241,13 @@ export default {
   deleteDraftTitle: "Delete draft?",
   deleteDraftMsg: "This draft will be permanently deleted.",
   // Event detail
+  postedBy: "Posted by",
+  createEventRestrictedTitle: "Event creation for instructors",
+  createEventRestrictedDesc:
+    "Creating events is available to instructors or verified partners. Please complete your instructor profile to continue.",
+  becomeInstructorCta: "Become an instructor",
+  loadEventsError: "Couldn't load events. Please try again.",
+  retry: "Retry",
   noDescription: "This event has no description.",
   noRegisteredEvents: "You have not registered for any events this month.",
   noRegisteredEventsMonth: "You have not registered for any events this month",

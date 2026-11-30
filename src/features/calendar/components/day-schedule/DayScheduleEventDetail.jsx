@@ -1,7 +1,6 @@
-import React, { useState } from "react";
-import { Clock, MapPin, Globe, ChevronLeft, Tag } from "lucide-react";
-import dayjs from "dayjs";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Clock, MapPin, Globe, ChevronLeft, Tag, ExternalLink } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useTimezone } from "@/shared/hooks/useTimezone";
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal";
 import { formatLocation } from "../../utils/eventFormatters";
@@ -9,10 +8,12 @@ import LocationLink from "../LocationLink";
 import EventDetailFooter from "../EventDetailModal/EventDetailFooter";
 import SharePopover from "../EventDetailModal/SharePopover";
 import CommunityBadge from "../CommunityBadge";
+import EventCreatorRow from "../EventCreatorRow";
 import useScrollLock from "@/shared/hooks/useScrollLock";
 import useMediaQuery from "@/shared/hooks/useMediaQuery";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getIsCreator, getEventId } from "../../utils/eventPermissions";
+import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink";
 
 const DayScheduleEventDetail = ({
   selectedEvent,
@@ -22,13 +23,19 @@ const DayScheduleEventDetail = ({
   cal = {},
 }) => {
   const navigate = useNavigate();
-  const { lang } = useParams();
   const { formatDateTime } = useTimezone();
   const { user } = useAuth();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   useScrollLock(!isDesktop);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
-  const ev = fullEvent || selectedEvent;
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const ev = fullEvent || selectedEvent || {};
+
+  const eventKey = ev.occurrenceId ?? ev.eventId ?? ev.id;
+
+  useEffect(() => {
+    setIsDescExpanded(false);
+  }, [eventKey]);
 
   const startTime = ev.startTime
     ? formatDateTime(ev.startTime)
@@ -43,6 +50,17 @@ const DayScheduleEventDetail = ({
     formatLocation(ev.location, ev.cityName, ev.countryName) ||
     ev.address ||
     "";
+
+  const locationIsUrl = isUrl(ev.location);
+  const locationLabel = locationIsUrl
+    ? isGoogleMapsUrl(ev.location)
+      ? cal.openMaps || "Mở Google Maps"
+      : cal.openThisLink || "Mở liên kết này"
+    : location;
+
+  const description = ev.description || "";
+  const isDescriptionLong =
+    description.length > 360 || description.split("\n").length > 6;
 
   const handleEdit = () => {
     navigate(`/workspace/events/create`, { state: { editEvent: ev } });
@@ -59,40 +77,71 @@ const DayScheduleEventDetail = ({
 
       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[92vw] max-w-[420px] max-h-[85vh] lg:static lg:transform-none lg:w-full lg:max-w-none lg:max-h-none flex flex-col bg-white dark:bg-[#1A1A1A] border border-transparent dark:border-[#3F3F3F] rounded-[32px] lg:rounded-2xl lg:shadow-sm overflow-hidden shadow-2xl lg:h-max">
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 md:p-8 lg:p-6 [&::-webkit-scrollbar]:hidden flex flex-col">
-          {/* Header */}
-          <div className="flex items-start gap-4 mb-6 shrink-0">
+          {/* Header row 1: back + badges/actions */}
+          <div className="flex items-center justify-between gap-2 mb-3 shrink-0">
             <button
+              type="button"
               onClick={onClose}
-              className="mt-0.5 shrink-0 text-[#990011] dark:text-red-400 hover:bg-gray-100 dark:hover:bg-[#272727] rounded-full p-1.5 transition-colors"
+              className="shrink-0 text-[#990011] dark:text-red-400 hover:bg-gray-100 dark:hover:bg-[#272727] rounded-full p-1.5 transition-colors"
             >
               <ChevronLeft size={24} />
             </button>
-            <h2 className="text-2xl font-bold text-black dark:text-white leading-snug pr-4 flex-1 min-w-0">
-              {ev.title || cal.event || "Tên event ngẫu nhiên"}
-            </h2>
-            <CommunityBadge languageCommunity={ev.languageCommunity} className="mt-1.5" />
-            <SharePopover
-              eventId={getEventId(ev)}
-              occurrenceId={ev.occurrenceId}
-              visibilityScope={ev.visibilityScope}
-              isCreator={getIsCreator(user, ev, ev.isOwner ?? false)}
-              languageCommunity={ev.languageCommunity}
-              variant="ghost"
-              size="sm"
-              placement="bottom"
-            />
+            <div className="flex min-w-0 items-center gap-2">
+              <CommunityBadge languageCommunity={ev.languageCommunity} />
+              <SharePopover
+                eventId={getEventId(ev)}
+                occurrenceId={ev.occurrenceId}
+                visibilityScope={ev.visibilityScope}
+                isCreator={getIsCreator(user, ev, ev.isOwner ?? false)}
+                languageCommunity={ev.languageCommunity}
+                variant="ghost"
+                size="sm"
+                placement="bottom"
+              />
+            </div>
           </div>
 
+          {/* Header row 2: full-width title */}
+          <h2 className="text-xl sm:text-2xl font-bold text-black dark:text-white leading-snug break-words mb-3">
+            {ev.title || cal.event || "Sự kiện"}
+          </h2>
+
+          <EventCreatorRow
+            creatorId={ev.creatorId}
+            creatorName={ev.creatorName}
+            creatorAvatarUrl={ev.creatorAvatarUrl}
+            label={cal.postedBy}
+            size={28}
+            onNavigate={!isDesktop ? onClose : undefined}
+            className="mb-6 shrink-0"
+          />
+
           {/* Description */}
-          <p className="text-[15px] text-gray-800 dark:text-neutral-200 mb-8 leading-relaxed">
-            {ev.description ? (
-              ev.description
+          <p
+            className={`text-[15px] text-gray-800 dark:text-neutral-200 mb-2 leading-relaxed whitespace-pre-wrap break-words ${
+              isDescriptionLong && !isDescExpanded ? "line-clamp-6" : ""
+            }`}
+          >
+            {description ? (
+              description
             ) : (
               <span className="italic text-gray-400 dark:text-neutral-500">
                 {cal.noDescription || "Sự kiện này không có mô tả."}
               </span>
             )}
           </p>
+          {isDescriptionLong && (
+            <button
+              type="button"
+              onClick={() => setIsDescExpanded((prev) => !prev)}
+              className="self-start mb-8 text-sm font-semibold text-[#990011] dark:text-red-400 hover:underline"
+            >
+              {isDescExpanded
+                ? cal.collapse || "Thu gọn"
+                : cal.seeMore || "Xem thêm"}
+            </button>
+          )}
+          {!isDescriptionLong && <div className="mb-6" />}
 
           {/* Meta info */}
           <div className="flex flex-col gap-5 text-[15px] text-black dark:text-neutral-200 mb-8 px-1">
@@ -103,25 +152,26 @@ const DayScheduleEventDetail = ({
             </div>
 
             {/* Location */}
-            <div className="flex items-center gap-3">
-              {selectedEvent.isOnline ? (
-                <Globe size={18} className="text-gray-800 dark:text-neutral-400 shrink-0" />
+            <div className="flex items-start gap-3 min-w-0">
+              {ev.isOnline ? (
+                <Globe size={18} className="text-gray-800 dark:text-neutral-400 shrink-0 mt-0.5" />
               ) : (
-                <MapPin size={18} className="text-gray-800 dark:text-neutral-400 shrink-0" />
+                <MapPin size={18} className="text-gray-800 dark:text-neutral-400 shrink-0 mt-0.5" />
               )}
-              {!selectedEvent.isOnline && location ? (
+              {!ev.isOnline && location ? (
                 <LocationLink
                   ev={ev}
-                  className="flex-1 text-left hover:opacity-80 transition-opacity text-[#990011] dark:text-red-400"
+                  className="flex-1 min-w-0 text-left break-words hover:opacity-80 transition-opacity text-[#990011] dark:text-red-400"
                 >
-                  {location}
+                  <span className="inline-flex items-center gap-1.5 break-words">
+                    {locationLabel}
+                    {locationIsUrl && <ExternalLink size={14} className="shrink-0" />}
+                  </span>
                 </LocationLink>
               ) : (
-                <span className="flex-1">
-                  {selectedEvent.isOnline ? "Online" : ""}
-                  {selectedEvent.isOnline && location
-                    ? ` - ${location}`
-                    : location || ""}
+                <span className="flex-1 min-w-0 break-words">
+                  {ev.isOnline ? "Online" : ""}
+                  {ev.isOnline && location ? ` - ${location}` : location || ""}
                 </span>
               )}
             </div>
@@ -132,12 +182,11 @@ const DayScheduleEventDetail = ({
                 <Tag size={18} className="text-gray-800 dark:text-neutral-400 shrink-0" />
                 <span>{cal.ticketPrice || "Giá cả"}</span>
               </div>
-              {selectedEvent.ticketPrice != null &&
-              selectedEvent.ticketPrice > 0 ? (
+              {ev.ticketPrice != null && ev.ticketPrice > 0 ? (
                 <span className="text-[17px] font-bold text-[#990011] dark:text-red-400">
                   {new Intl.NumberFormat("vi-VN", {
                     maximumFractionDigits: 0,
-                  }).format(selectedEvent.ticketPrice)}
+                  }).format(ev.ticketPrice)}
                   k
                 </span>
               ) : (
@@ -150,15 +199,15 @@ const DayScheduleEventDetail = ({
 
           {/* Thumbnail */}
           <div className="mt-auto w-full rounded-[24px] overflow-hidden bg-neutral-100 dark:bg-[#272727] flex-shrink-0">
-            {selectedEvent.thumbnailUrl ? (
+            {ev.thumbnailUrl ? (
               <button
                 type="button"
                 onClick={() => setIsViewerOpen(true)}
                 className="w-full cursor-zoom-in"
               >
                 <img
-                  src={selectedEvent.thumbnailUrl}
-                  alt={selectedEvent.title}
+                  src={ev.thumbnailUrl}
+                  alt={ev.title}
                   className="w-full h-auto max-h-[300px] object-contain"
                 />
               </button>
@@ -185,9 +234,9 @@ const DayScheduleEventDetail = ({
         </div>
       </div>
 
-      {isViewerOpen && selectedEvent.thumbnailUrl && (
+      {isViewerOpen && ev.thumbnailUrl && (
         <MediaViewerModal
-          media={selectedEvent.thumbnailUrl}
+          media={ev.thumbnailUrl}
           onClose={() => setIsViewerOpen(false)}
         />
       )}

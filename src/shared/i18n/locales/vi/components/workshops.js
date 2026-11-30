@@ -1,4 +1,18 @@
 export default {
+  communityMeeting: {
+    title: "LANGUAGE COMMUNITIES MEETING",
+    subtitle: "Ngôn ngữ, văn hóa và cộng đồng trong bức tranh thế giới AI",
+    organizerLabel: "Đơn vị tổ chức",
+    organizer: "Cat Speak | Thông Ngôn Hội Quán",
+    timeLabel: "Thời gian",
+    time: "Thứ 7, 09:00 - 12:00, 12/12/2026",
+    locationLabel: "Địa điểm",
+    location: "Địa điểm sẽ được gửi mail sau khi đăng ký (tại TP.HCM)",
+    registerCta: "Đăng ký tham gia",
+    reportCta: "Báo cáo thị trường ngôn ngữ – văn hóa – du lịch",
+    sourceLink: "Link bài gốc",
+    closeButton: "Đóng",
+  },
   heroCarousel: {
     comingSoonTitle: "Sắp ra mắt",
   },

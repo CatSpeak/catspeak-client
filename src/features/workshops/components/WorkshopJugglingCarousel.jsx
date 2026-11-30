@@ -9,6 +9,7 @@ import { useParams } from "react-router-dom"
 import InDevelopmentModal from "@/shared/components/ui/InDevelopmentModal"
 import { getWorkshopSlides } from "../data/workshopSlides"
 import ChinaWorkshopModal from "./modals/ChinaWorkshopModal"
+import CommunityMeetingModal from "./modals/CommunityMeetingModal"
 import EnglishWorkshopModal from "./modals/EnglishWorkshopModal"
 import HskWorkshopModal from "./modals/HskWorkshopModal"
 import ScholarshipWorkshopModal from "./modals/ScholarshipWorkshopModal"
@@ -166,6 +167,12 @@ const WorkshopJugglingCarousel = ({ slides: propSlides = [] }) => {
 
       <ScholarshipWorkshopModal
         open={modalType === "scholarship"}
+        onClose={() => setModalType(null)}
+        t={t}
+      />
+
+      <CommunityMeetingModal
+        open={modalType === "communityMeeting"}
         onClose={() => setModalType(null)}
         t={t}
       />

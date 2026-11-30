@@ -3,6 +3,7 @@ import { ChevronDown, CalendarX } from "lucide-react"
 import Tabs, { TabContent } from "@/shared/components/ui/navigation/Tabs"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
 import EmptyState from "@/shared/components/ui/indicators/EmptyState"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
 
 /**
  * View tổng quan tháng: hiển thị danh sách ngày có sự kiện và ngày có đăng ký.
@@ -30,6 +31,8 @@ const DayScheduleMonthView = ({
   setMonthTab,
   onSelectDate,
   isLoading = false,
+  isError = false,
+  onRetry,
   cal = {},
 }) => {
   const eventCounts = eventCountsByDay || {}
@@ -97,7 +100,16 @@ const DayScheduleMonthView = ({
 
       {/* Content */}
       <div className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-3 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#990011] dark:[&::-webkit-scrollbar-thumb]:bg-red-400 [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-[6px] pr-1">
-        {isLoading ? (
+        {isError && !isLoading ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
+            <p className="text-sm text-secondary dark:text-neutral-400">
+              {cal.loadEventsError || "Không thể tải sự kiện. Vui lòng thử lại."}
+            </p>
+            <PillButton onClick={onRetry}>
+              {cal.retry || "Thử lại"}
+            </PillButton>
+          </div>
+        ) : isLoading ? (
           <LoadingSpinner
             className="flex-1 flex flex-col items-center justify-center py-8"
             text={cal.loadingEvents || "Đang tải sự kiện..."}

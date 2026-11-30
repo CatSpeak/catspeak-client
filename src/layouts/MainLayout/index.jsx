@@ -201,7 +201,11 @@ const MainLayout = ({
               />
             ))}
 
-          <main className="flex-1 flex flex-col min-w-0 overflow-x-clip">
+          <main
+            className={`flex-1 flex flex-col min-w-0 overflow-x-clip ${
+              isLandingExperience ? "" : "pb-24 md:pb-20"
+            }`}
+          >
             <Outlet />
           </main>
 

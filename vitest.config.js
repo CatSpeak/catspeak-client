@@ -69,6 +69,7 @@ export default defineConfig({
       "src/features/user/components/**/*.test.{js,jsx}",
       "src/features/vouchers/**/*.test.{js,jsx}",
       "src/features/stories/hooks/**/*.test.{js,jsx}",
+      "src/features/workshops/**/*.test.{js,jsx}",
       "src/features/calendar/components/**/*.test.{js,jsx}",
       "src/features/calendar/pages/**/*.test.{js,jsx}",
       "src/features/discover/**/*.test.{js,jsx}",

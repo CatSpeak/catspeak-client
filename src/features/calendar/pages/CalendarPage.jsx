@@ -21,10 +21,6 @@ import {
   openInNewTab,
 } from "@/shared/utils/locationLink"
 import {
-  WorkshopCarousel,
-  WorkshopJugglingCarousel,
-} from "@/features/workshops"
-import {
   CreateRoomModal,
   JoinRoomModal,
   AISessionSettingsModal,
@@ -42,6 +38,7 @@ import {
 } from "@/features/video-call/services/callBroadcastChannel"
 import { HeaderImage } from "../assets"
 import WorkshopCoverflowCarousel from "@/features/workshops/components/WorkshopCoverflowCarousel"
+import CreateEventPermissionModal from "../components/CreateEventPermissionModal"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import { PillButton } from "@/shared/components/ui/buttons"
 import { Plus, SlidersHorizontal } from "lucide-react"
@@ -69,6 +66,7 @@ const CalendarPage = () => {
   const [currentDate, setCurrentDate] = useState(dayjs())
   const [selectedDate, setSelectedDate] = useState(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [isPermissionOpen, setIsPermissionOpen] = useState(false)
   const [activeFilters, setActiveFilters] = useState({})
 
   const [dayEvents, setDayEvents] = useState([])
@@ -124,7 +122,7 @@ const CalendarPage = () => {
       // Close the detail popup, then pin + flyTo on the map.
       closeDetail()
       setMapFocusLocation({
-        id: event.id ?? event.eventId ?? event.occurrenceId,
+        id: event.occurrenceId ?? event.eventId ?? event.id,
         lat: coords.lat,
         lng: coords.lng,
         title: event.title,
@@ -156,7 +154,11 @@ const CalendarPage = () => {
     setCurrentDate((d) => d.subtract(1, "month"))
   }
 
-  const { data: eventCountsData } = useGetEventCountsQuery({
+  const {
+    data: eventCountsData,
+    isError: isCountsError,
+    refetch: refetchCounts,
+  } = useGetEventCountsQuery({
     startDate: currentDate.startOf("month").toISOString(),
     endDate: currentDate.endOf("month").toISOString(),
     community: lang,
@@ -276,6 +278,10 @@ const CalendarPage = () => {
       openAuthModal("login")
       return
     }
+    if (!isTeacher) {
+      setIsPermissionOpen(true)
+      return
+    }
     navigate(`${basePath}/create`, {
       state: { from: basePath, fromCommunityCalendar: true },
     })
@@ -304,6 +310,9 @@ const CalendarPage = () => {
     [focusEventOnMap],
   )
 
+  const hasOfflineEvent =
+    dayEvents.some((ev) => !ev.isOnline) || Boolean(mapFocusLocation)
+
   return (
     <MapFocusContext.Provider value={mapFocusValue}>
       <div className="w-full flex flex-col gap-4 overflow-hidden bg-primaryBg dark:bg-[#0F0F0F] min-h-screen">
@@ -312,10 +321,10 @@ const CalendarPage = () => {
           <PageTitle>{cal.schedule || "Sự kiện"}</PageTitle>
         </div>
 
-        <WorkshopJugglingCarousel />
+        <WorkshopCoverflowCarousel />
 
-        <div className="px-4 mb-16">
-          <div className="flex items-center gap-2 mb-4 justify-end">
+        <div className="px-4 mb-4">
+          <div className="flex items-center gap-2 mb-4 justify-end flex-wrap pr-10 sm:pr-0">
             <PillButton
               onClick={() => setIsFilterOpen(true)}
               variant="secondary"
@@ -324,11 +333,9 @@ const CalendarPage = () => {
               {cal.filterTitle || "Bộ lọc"}
             </PillButton>
 
-            {isAuthenticated && isTeacher && (
-              <PillButton onClick={handleCreateEvent} startIcon={<Plus />}>
-                {cal.createEvent || "Tạo sự kiện"}
-              </PillButton>
-            )}
+            <PillButton onClick={handleCreateEvent} startIcon={<Plus />}>
+              {cal.createEvent || "Tạo sự kiện"}
+            </PillButton>
           </div>
 
           {/* Active filter chips */}
@@ -370,6 +377,8 @@ const CalendarPage = () => {
                   totalUniqueRegisteredEvents={
                     eventCountsData?.totalUniqueRegisteredEvents || 0
                   }
+                  isCountsError={isCountsError}
+                  onRetryCounts={refetchCounts}
                   onSelectDate={(d) => {
                     setSelectedDate(d)
                     setSelectedEvent(null)
@@ -381,16 +390,18 @@ const CalendarPage = () => {
           </div>
 
           {/* FULL WIDTH MAP */}
-          <div
-            ref={mapSectionRef}
-            className="relative z-0 rounded-xl overflow-hidden w-full mt-4"
-          >
-            <MapView
-              dayEvents={dayEvents}
-              selectedEvent={selectedEvent}
-              focusLocation={mapFocusLocation}
-            />
-          </div>
+          {hasOfflineEvent && (
+            <div
+              ref={mapSectionRef}
+              className="relative z-0 rounded-xl overflow-hidden w-full mt-4"
+            >
+              <MapView
+                dayEvents={dayEvents}
+                selectedEvent={selectedEvent}
+                focusLocation={mapFocusLocation}
+              />
+            </div>
+          )}
         </div>
 
         {/* Filter Modal */}
@@ -399,6 +410,11 @@ const CalendarPage = () => {
           onClose={() => setIsFilterOpen(false)}
           onApply={(filters) => setActiveFilters(filters)}
           initialFilters={activeFilters}
+        />
+
+        <CreateEventPermissionModal
+          open={isPermissionOpen}
+          onClose={() => setIsPermissionOpen(false)}
         />
 
         <SwitchCallModal

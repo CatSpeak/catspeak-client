@@ -97,6 +97,28 @@ describe("ISS-37/ISS-44/ISS-45: MainLayout auth modal routing", () => {
     expect(authState(container)).toEqual({ open: "false", mode: "login" })
   })
 
+  it("adds FAB bottom clearance on app pages but not on the landing page", () => {
+    routerState.location = {
+      pathname: "/en/cat-speak/calendar",
+      search: "",
+      hash: "",
+      state: null,
+    }
+
+    const appMain = render().querySelector("main")
+    expect(appMain.className).toContain("pb-24")
+
+    routerState.location = {
+      pathname: "/",
+      search: "",
+      hash: "",
+      state: null,
+    }
+
+    const landingMain = render().querySelector("main")
+    expect(landingMain.className).not.toContain("pb-24")
+  })
+
   it("still opens reset-password from the ?mode=resetPassword email link", () => {
     routerState.searchParams = new URLSearchParams("mode=resetPassword")
 

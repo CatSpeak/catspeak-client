@@ -1,4 +1,18 @@
 export default {
+  communityMeeting: {
+    title: "LANGUAGE COMMUNITIES MEETING",
+    subtitle: "Language, culture and community in the age of AI",
+    organizerLabel: "Organizer",
+    organizer: "Cat Speak | Thông Ngôn Hội Quán",
+    timeLabel: "Time",
+    time: "Saturday, 09:00 - 12:00, 12/12/2026",
+    locationLabel: "Location",
+    location: "The venue will be sent by email after registration (in Ho Chi Minh City)",
+    registerCta: "Register now",
+    reportCta: "Language, Culture & Tourism Market Report",
+    sourceLink: "Original post",
+    closeButton: "Close",
+  },
   heroCarousel: {
     comingSoonTitle: "Coming Soon",
   },

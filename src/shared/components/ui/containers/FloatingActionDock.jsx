@@ -1,5 +1,6 @@
-import React from "react"
+import React, { useRef } from "react"
 import { useSidebar } from "@/shared/context/SidebarContext"
+import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset"
 
 /**
  * Shared reusable FloatingActionDock component.
@@ -20,10 +21,14 @@ const FloatingActionDock = ({
   ...props
 }) => {
   const { isDesktopExpanded } = useSidebar()
+  const dockRef = useRef(null)
   const sidebarOffset = isDesktopExpanded ? "lg:left-[352px]" : "lg:left-[72px]"
+
+  useStickyFabOffset(dockRef, true)
 
   return (
     <div
+      ref={dockRef}
       className={`fixed bottom-6 right-0 z-40 px-4 sm:px-6 pointer-events-none transition-all duration-200 left-0 ${sidebarOffset} ${className}`}
       {...props}
     >

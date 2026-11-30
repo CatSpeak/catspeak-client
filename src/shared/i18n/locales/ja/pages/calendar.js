@@ -245,6 +245,13 @@ export default {
   deleteDraftTitle: "下書きを削除しますか？",
   deleteDraftMsg: "この下書きは完全に削除されます。",
   // Event detail
+  postedBy: "投稿者",
+  createEventRestrictedTitle: "講師限定のイベント作成",
+  createEventRestrictedDesc:
+    "イベント作成は講師または認証済みパートナー専用です。続行するには講師プロフィールを完了してください。",
+  becomeInstructorCta: "講師になる",
+  loadEventsError: "イベントを読み込めませんでした。もう一度お試しください。",
+  retry: "再試行",
   noDescription: "このイベントには説明がありません。",
   noRegisteredEvents: "今月登録したイベントはありません。",
   noRegisteredEventsMonth: "今月登録したイベントはありません",

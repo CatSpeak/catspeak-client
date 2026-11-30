@@ -6,13 +6,15 @@ import {
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useCancelEventOccurrenceMutation } from "@/store/api/eventsApi"
-import { Trash2, ChevronRight } from "lucide-react"
+import { Trash2, ChevronRight, ExternalLink } from "lucide-react"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import Modal from "@/shared/components/ui/Modal"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { TIMEZONE_IDS, getTimezoneOffset } from "@/shared/constants/timezones"
+import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink"
 import LocationLink from "../LocationLink"
 import CommunityBadge from "../CommunityBadge"
+import EventCreatorRow from "../EventCreatorRow"
 
 const EventDetailBody = ({
   ev,
@@ -100,6 +102,15 @@ const EventDetailBody = ({
           <CommunityBadge languageCommunity={ev.languageCommunity} />
         </div>
 
+        {/* Creator */}
+        <EventCreatorRow
+          creatorId={ev.creatorId}
+          creatorName={ev.creatorName}
+          creatorAvatarUrl={ev.creatorAvatarUrl}
+          label={t.calendar?.postedBy}
+          size={26}
+        />
+
         {/* Time */}
         {!ev.isRecurringGroup && (
           <div className="flex items-baseline gap-2">
@@ -120,6 +131,10 @@ const EventDetailBody = ({
               const locationStr = ev.location?.trim() || "";
               const cityStr = ev.cityName?.trim() || "";
               const countryStr = ev.countryName?.trim() || "";
+              const locationIsUrl = isUrl(locationStr);
+              const friendlyLocation = isGoogleMapsUrl(locationStr)
+                ? t.calendar?.openMaps || "Mở Google Maps"
+                : t.calendar?.openThisLink || "Mở liên kết này";
 
               if (!locationStr && !cityStr && !countryStr) {
                 return (
@@ -136,12 +151,19 @@ const EventDetailBody = ({
 
               const label = (
                 <>
-                  {locationStr && (
-                    <span className="font-medium">{locationStr}</span>
+                  {locationIsUrl ? (
+                    <span className="inline-flex items-center gap-1.5 break-words">
+                      {friendlyLocation}
+                      <ExternalLink size={14} className="shrink-0" />
+                    </span>
+                  ) : (
+                    locationStr && (
+                      <span className="font-medium break-words">{locationStr}</span>
+                    )
                   )}
                   {(cityStr || countryStr) && (
                     <span
-                      className={`text-sm opacity-80 ${locationStr ? "mt-0.5" : ""}`}
+                      className={`text-sm opacity-80 break-words ${locationStr ? "mt-0.5" : ""}`}
                     >
                       {[cityStr, countryStr].filter(Boolean).join(", ")}
                     </span>
@@ -150,10 +172,10 @@ const EventDetailBody = ({
               );
 
               const linkClass =
-                "flex flex-col hover:opacity-80 transition-opacity text-[#990011] dark:text-red-400 text-left";
+                "flex flex-col min-w-0 break-words hover:opacity-80 transition-opacity text-[#990011] dark:text-red-400 text-left";
 
               return (
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2 min-w-0">
                   <span className="font-bold min-w-max">
                     {t.calendar?.location || "Location"}:
                   </span>
@@ -172,7 +194,7 @@ const EventDetailBody = ({
             <span className="font-bold">
               {t.calendar?.description || "Description"}:
             </span>
-            <p className="text-[#606060] dark:text-[#AAAAAA] whitespace-pre-wrap leading-relaxed">
+            <p className="text-[#606060] dark:text-[#AAAAAA] whitespace-pre-wrap break-words leading-relaxed">
               {ev.description}
             </p>
           </div>

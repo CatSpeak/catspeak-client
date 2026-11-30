@@ -2,6 +2,7 @@ const API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY;
 
 export async function geocodeAddress(address) {
   if (!address?.trim()) return null;
+  if (!API_KEY?.trim()) return null;
 
   const url =
     `https://api.geoapify.com/v1/geocode/search` +
@@ -18,8 +19,6 @@ export async function geocodeAddress(address) {
 
   const data = await response.json();
 
-  console.log("Geoapify response:", data);
-
   if (!data.features?.length) {
     return null;
   }
@@ -31,5 +30,3 @@ export async function geocodeAddress(address) {
     lng: feature.properties.lon,
   };
 }
-
-
