@@ -231,13 +231,18 @@ const Popover = ({
     }
 
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") setIsOpen(false)
+      if (e.key === "Escape") {
+        // Consume Escape in capture phase so outer overlays (e.g. Modal) stay open.
+        e.preventDefault()
+        e.stopPropagation()
+        setIsOpen(false)
+      }
     }
 
     let scrollTimeout
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside)
-      document.addEventListener("keydown", handleKeyDown)
+      window.addEventListener("keydown", handleKeyDown, true)
       window.addEventListener("resize", handleScrollOrResize)
       // Delay attaching scroll to avoid immediate closing from layout shifts
       scrollTimeout = setTimeout(() => {
@@ -248,7 +253,7 @@ const Popover = ({
     return () => {
       clearTimeout(scrollTimeout)
       document.removeEventListener("mousedown", handleClickOutside)
-      document.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("keydown", handleKeyDown, true)
       window.removeEventListener("resize", handleScrollOrResize)
       window.removeEventListener("scroll", handleScrollOrResize, true)
     }

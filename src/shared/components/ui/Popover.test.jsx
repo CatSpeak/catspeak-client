@@ -62,19 +62,36 @@ describe("Popover", () => {
     expect(document.body.textContent).toContain("Popover body")
   })
 
-  it("closes on Escape", () => {
-    const { trigger } = renderPopover()
-
-    act(() => trigger.click())
-    expect(document.body.textContent).toContain("Popover body")
-
-    act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      )
+  it("closes on Escape without triggering an outer document Escape listener", () => {
+    const outerEscapeListener = vi.fn((e) => {
+      if (e.key === "Escape") outerEscapeListener.closed = true
     })
+    document.addEventListener("keydown", outerEscapeListener)
 
-    expect(document.body.textContent).not.toContain("Popover body")
+    try {
+      const { trigger } = renderPopover()
+
+      act(() => trigger.click())
+      expect(document.body.textContent).toContain("Popover body")
+
+      act(() => {
+        trigger.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        )
+      })
+
+      expect(document.body.textContent).not.toContain("Popover body")
+      expect(outerEscapeListener).not.toHaveBeenCalled()
+
+      act(() => {
+        trigger.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        )
+      })
+      expect(outerEscapeListener).toHaveBeenCalledTimes(1)
+    } finally {
+      document.removeEventListener("keydown", outerEscapeListener)
+    }
   })
 
   it("opens on hover when openOnHover is enabled", () => {

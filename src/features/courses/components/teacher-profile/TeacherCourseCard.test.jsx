@@ -16,7 +16,9 @@ const t = {
     },
   },
   courses: {
-    languages: { Chinese: "Tiếng Trung", English: "Tiếng Anh" },
+    student: {
+      languages: { Chinese: "Tiếng Trung", English: "Tiếng Anh" },
+    },
   },
 }
 

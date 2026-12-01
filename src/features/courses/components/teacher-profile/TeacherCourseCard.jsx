@@ -155,7 +155,10 @@ const TeacherCourseCard = ({
             total={course?.totalUniqueStudents || 0}
           />
           <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500">
-            {formatCourseLanguage(course?.language, t?.courses?.languages)}
+            {formatCourseLanguage(
+              course?.language,
+              t?.courses?.student?.languages || t?.courses?.languages,
+            )}
           </span>
         </div>
 
