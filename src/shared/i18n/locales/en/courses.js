@@ -2536,6 +2536,10 @@ export default {
       },
     },
     notifications: {
+      teacher_review_received: {
+        title: "New teacher review",
+        body: '{reviewerName} rated you {rating} stars for "{className}".',
+      },
       class_update: {
         title: "Class update",
         body: 'Class "{className}" has been updated',
@@ -2586,6 +2590,14 @@ export default {
       },
     },
   },
+  teacherReviewTags: {
+    easyToUnderstand: "Clear explanations",
+    enthusiastic: "Enthusiastic",
+    patient: "Patient",
+    greatMaterials: "Great materials",
+    goodInteraction: "Great interaction",
+  },
+  anonymousBadge: "Anonymous",
   publicClass: {
     loading: "Loading class details...",
     notFoundTitle: "Class details not found",

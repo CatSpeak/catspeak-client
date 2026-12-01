@@ -11,6 +11,7 @@ import {
   Zap,
   UserPlus,
   UserCheck,
+  Star,
 } from "lucide-react";
 
 const replaceVars = (text, m) => {
@@ -649,6 +650,27 @@ export const NOTIFICATION_TYPES = {
       const id = m.userId || m.userid || m.responderId;
       return id ? `/workspace/profile/${id}` : "/workspace/friends";
     },
+  },
+  teacher_review_received: {
+    icon: Star,
+    color: "text-amber-500",
+    resolveTitle: (m, t) =>
+      getLoc(t)?.teacher_review_received?.title ||
+      "Bạn có đánh giá giảng viên mới",
+    resolveBody: (m, t) =>
+      (
+        getLoc(t)?.teacher_review_received?.body ||
+        '{reviewerName} đã đánh giá {rating} sao cho bạn ở lớp "{className}".'
+      )
+        .replace("{reviewerName}", m.reviewerName || "Một học viên")
+        .replace("{rating}", String(m.rating ?? 5))
+        .replace("{className}", m.className || ""),
+    resolveUrl: (m) =>
+      m.teacherSlug || m.teacherAccountId
+        ? `/workspace/explore/teachers/${encodeURIComponent(
+            m.teacherSlug || m.teacherAccountId,
+          )}`
+        : "/workspace/profile",
   },
   new_follower: {
     icon: UserPlus,

@@ -5,6 +5,7 @@ import Modal from "@/shared/components/ui/Modal"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetExploreTeacherReviewsQuery } from "@/store/api/exploreTeachersApi"
 import { formatRating, formatTeacherNumber } from "../utils/teacherUtils"
+import { getTeacherTagLabel } from "../constants/teacherEvaluation"
 
 /**
  * Modal hiển thị toàn bộ nhận xét học viên kèm Filter & Infinite Scroll (BR-EX-GV-09, Ticket 08)
@@ -296,8 +297,13 @@ const TeacherReviewsModal = ({
                 >
                   <div className="flex items-center justify-between">
                     {/* Student Real Name (BR-EX-GV-09) */}
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    <span className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                       {rev.studentName}
+                      {rev.isAnonymous && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
+                          {t.courses?.anonymousBadge || "Ẩn danh"}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[11px] text-slate-400 dark:text-gray-500">
                       {revDate}
@@ -319,10 +325,26 @@ const TeacherReviewsModal = ({
                     ))}
                   </div>
 
-                  {/* Comment Body */}
-                  <p className="text-xs sm:text-sm text-slate-700 dark:text-gray-300 leading-relaxed">
-                    {rev.comment}
-                  </p>
+                  {/* Highlight tags (BR-TE-05) */}
+                  {Array.isArray(rev.highlightTags) && rev.highlightTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {rev.highlightTags.map((code) => (
+                        <span
+                          key={code}
+                          className="rounded-full border border-[#990011]/15 bg-[#990011]/5 px-2 py-0.5 text-[10px] font-medium text-[#990011] dark:border-[#FF6B6B]/25 dark:bg-[#FF6B6B]/10 dark:text-[#FF8A8A]"
+                        >
+                          {getTeacherTagLabel(code, t.courses?.teacherReviewTags)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Comment Body (optional on teacher reviews) */}
+                  {rev.comment ? (
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-gray-300 leading-relaxed">
+                      {rev.comment}
+                    </p>
+                  ) : null}
 
                   {/* Class Link in Red */}
                   {rev.className && (

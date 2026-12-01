@@ -2404,6 +2404,10 @@ export default {
       }
     },
     notifications: {
+      teacher_review_received: {
+        title: "您收到了新的讲师评价",
+        body: '{reviewerName} 在“{className}”中给您打了 {rating} 星。',
+      },
       class_update: {
         title: "班级更新",
         body: '班级 "{className}" 已更新'
@@ -2454,6 +2458,14 @@ export default {
       }
     }
   },
+  teacherReviewTags: {
+    easyToUnderstand: "讲解通俗易懂",
+    enthusiastic: "热情敬业",
+    patient: "耐心细致",
+    greatMaterials: "资料实用",
+    goodInteraction: "互动良好",
+  },
+  anonymousBadge: "匿名",
   publicClass: {
     loading: "正在加载班级信息...",
     notFoundTitle: "未找到班级信息",

@@ -30,6 +30,7 @@ import {
 import { openWidget } from "@/store/slices/messageWidgetSlice"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import TeacherReviewsModal from "../components/TeacherReviewsModal"
+import { getTeacherTagLabel } from "../constants/teacherEvaluation"
 import {
   getTeacherInitials,
   getTeacherHeadline,
@@ -713,7 +714,14 @@ const TeacherCompetencyPage = () => {
                       className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#222222] border border-slate-100 dark:border-[#333333] flex flex-col gap-1.5 text-xs"
                     >
                       <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                        <span>{rev.studentName}</span>
+                        <span className="flex items-center gap-1.5">
+                          {rev.studentName}
+                          {rev.isAnonymous && (
+                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
+                              {t.courses?.anonymousBadge || "Ẩn danh"}
+                            </span>
+                          )}
+                        </span>
                         <div className="flex items-center gap-0.5 text-amber-400">
                           {[1, 2, 3, 4, 5].map((s) => (
                             <Star
@@ -729,9 +737,24 @@ const TeacherCompetencyPage = () => {
                         </div>
                       </div>
 
-                      <p className="text-slate-600 dark:text-gray-300 italic leading-relaxed text-[11px]">
-                        "{rev.comment}"
-                      </p>
+                      {Array.isArray(rev.highlightTags) && rev.highlightTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {rev.highlightTags.map((code) => (
+                            <span
+                              key={code}
+                              className="rounded-full border border-[#990011]/15 bg-[#990011]/5 px-1.5 py-0.5 text-[9px] font-medium text-[#990011] dark:border-[#FF6B6B]/25 dark:bg-[#FF6B6B]/10 dark:text-[#FF8A8A]"
+                            >
+                              {getTeacherTagLabel(code, t.courses?.teacherReviewTags)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {rev.comment ? (
+                        <p className="text-slate-600 dark:text-gray-300 italic leading-relaxed text-[11px]">
+                          "{rev.comment}"
+                        </p>
+                      ) : null}
 
                       {rev.className && (
                         <Link

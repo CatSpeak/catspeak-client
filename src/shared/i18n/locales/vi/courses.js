@@ -2550,6 +2550,10 @@ export default {
       },
     },
     notifications: {
+      teacher_review_received: {
+        title: "Bạn có đánh giá giảng viên mới",
+        body: '{reviewerName} đã đánh giá {rating} sao cho bạn ở lớp "{className}".',
+      },
       class_update: {
         title: "Cập nhật lớp học",
         body: 'Thông tin lớp "{className}" đã được cập nhật',
@@ -2600,6 +2604,14 @@ export default {
       },
     },
   },
+  teacherReviewTags: {
+    easyToUnderstand: "Giảng bài dễ hiểu",
+    enthusiastic: "Nhiệt tình",
+    patient: "Kiên nhẫn",
+    greatMaterials: "Tài liệu hay",
+    goodInteraction: "Tương tác tốt",
+  },
+  anonymousBadge: "Ẩn danh",
   publicClass: {
     loading: "Đang tải thông tin lớp học...",
     notFoundTitle: "Không tìm thấy thông tin lớp học",

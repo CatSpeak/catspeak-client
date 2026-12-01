@@ -95,4 +95,32 @@ describe("ISS-23: TeacherPublicProfilePage verified badge", () => {
     const html = renderPage()
     expect(html).toContain("Giảng viên được xác minh bởi Cat Speak")
   })
+
+  it("renders anonymous featured reviews with highlight tags and no comment", () => {
+    mockTeacher = {
+      ...mockTeacher,
+      featuredReviews: [
+        {
+          reviewId: 1,
+          studentName: "N.M.A.",
+          studentAvatar: null,
+          rating: 5,
+          createdAt: "2026-03-01T00:00:00Z",
+          classId: 10,
+          className: "IELTS Academic",
+          comment: null,
+          highlightTags: ["PATIENT", "ENTHUSIASTIC"],
+          isAnonymous: true,
+        },
+      ],
+    }
+
+    const html = renderPage()
+
+    expect(html).toContain("N.M.A.")
+    expect(html).toContain("Ẩn danh")
+    expect(html).toContain("Kiên nhẫn")
+    expect(html).toContain("Nhiệt tình")
+    expect(html).not.toContain("&quot;&quot;")
+  })
 })

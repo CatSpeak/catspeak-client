@@ -18,7 +18,38 @@ export const reviewApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Reviews", "StudentClasses"],
+      invalidatesTags: [
+        "Reviews",
+        "StudentClasses",
+        "PointsOverview",
+        "PointsHistory",
+        "ExploreTeachers",
+        "Courses",
+        "Classes",
+      ],
+    }),
+    createTeacherReview: builder.mutation({
+      query: ({ classId, body }) => ({
+        url: `/student/reviews/${classId}/teacher`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: [
+        "Reviews",
+        "StudentClasses",
+        "PointsOverview",
+        "PointsHistory",
+        "ExploreTeachers",
+        "Courses",
+        "Classes",
+      ],
+    }),
+    getMyReviews: builder.query({
+      query: (classId) => `/student/reviews/${classId}/my`,
+      providesTags: (result, error, classId) => [
+        { type: "Reviews", id: `my-${classId}` },
+        "Reviews",
+      ],
     }),
     getReviewSummary: builder.query({
       query: (classId) => `/student/reviews/${classId}/summary`,
@@ -39,6 +70,9 @@ export const {
   useGetPendingReviewQuery,
   useGetReviewContextQuery,
   useCreateReviewMutation,
+  useCreateTeacherReviewMutation,
+  useGetMyReviewsQuery,
+  useLazyGetMyReviewsQuery,
   useGetReviewSummaryQuery,
   useGetCompletedClassesQuery,
 } = reviewApi

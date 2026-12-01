@@ -317,6 +317,9 @@ const StudentTakeQuizView = lazy(
 const ReviewClassPage = lazy(
   () => import("@/features/courses/pages/ReviewClassPage"),
 )
+const ReviewTeacherPage = lazy(
+  () => import("@/features/courses/pages/ReviewTeacherPage"),
+)
 const VocabularyNotebookPage = lazy(
   () => import("@/features/interactive-script/pages/VocabularyNotebookPage"),
 )
@@ -1446,6 +1449,24 @@ const routesConfig = [
                 ),
               },
               {
+                // Completed classes are FINISHED/ARCHIVED and must remain reviewable,
+                // so both review routes stay OUTSIDE ClassroomAccessGuard.
+                path: "learning/class/:id/review",
+                element: (
+                  <LazyRoute>
+                    <ReviewClassPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "learning/class/:id/review-teacher",
+                element: (
+                  <LazyRoute>
+                    <ReviewTeacherPage />
+                  </LazyRoute>
+                ),
+              },
+              {
                 element: <ClassroomAccessGuard />,
                 children: [
                   {
@@ -1453,14 +1474,6 @@ const routesConfig = [
                     element: (
                       <LazyRoute>
                         <StudentClassDetailPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/review",
-                    element: (
-                      <LazyRoute>
-                        <ReviewClassPage />
                       </LazyRoute>
                     ),
                   },

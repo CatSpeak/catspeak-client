@@ -2494,6 +2494,10 @@ export default {
       },
     },
     notifications: {
+      teacher_review_received: {
+        title: "新しい講師評価があります",
+        body: '{reviewerName} が「{className}」で {rating} つ星を付けました。',
+      },
       class_update: {
         title: "クラスの更新",
         body: 'クラス「{className}」が更新されました',
@@ -2544,6 +2548,14 @@ export default {
       },
     },
   },
+  teacherReviewTags: {
+    easyToUnderstand: "分かりやすい説明",
+    enthusiastic: "熱心",
+    patient: "丁寧・忍耐強い",
+    greatMaterials: "充実した教材",
+    goodInteraction: "活発な対話",
+  },
+  anonymousBadge: "匿名",
   publicClass: {
     loading: "クラスの詳細を読み込み中...",
     notFoundTitle: "クラスの詳細が見つかりません",

@@ -28,6 +28,7 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import Avatar from "@/shared/components/ui/Avatar"
 import ProgressBar from "@/shared/components/ui/ProgressBar"
 import ShareCompletedClassModal from "./ShareCompletedClassModal"
+import CompletedClassEvaluationModal from "./CompletedClassEvaluationModal"
 import { defaultCourseThumbnail } from "@/features/courses/utils/courseUtils"
 
 const UNKNOWN_VALUE = "—"
@@ -65,6 +66,7 @@ const CompletedClass = ({ isOwnProfile }) => {
   const [page, setPage] = useState(1)
   const [sharingClassId, setSharingClassId] = useState(null)
   const [selectedShareClassId, setSelectedShareClassId] = useState(null)
+  const [selectedEvalClassId, setSelectedEvalClassId] = useState(null)
   const PAGE_SIZE = 6
 
   const {
@@ -86,6 +88,11 @@ const CompletedClass = ({ isOwnProfile }) => {
     if (!selectedShareClassId) return null
     return classes.find((c) => c.id === selectedShareClassId) || null
   }, [classes, selectedShareClassId])
+
+  const activeEvalClass = useMemo(() => {
+    if (!selectedEvalClassId) return null
+    return classes.find((c) => c.id === selectedEvalClassId) || null
+  }, [classes, selectedEvalClassId])
 
   // Filter classes based on search query
   const filteredClasses = useMemo(() => {
@@ -283,10 +290,22 @@ const CompletedClass = ({ isOwnProfile }) => {
 
             const thumbnail = cls.thumbnailUrl || defaultCourseThumbnail
 
+            const hasClassReview = Boolean(cls.hasClassReview ?? cls.isReviewed)
+            const hasTeacherReview = Boolean(cls.hasTeacherReview)
+            const completedEvaluationCount =
+              Number(hasClassReview) + Number(hasTeacherReview)
+            const evaluationLabel =
+              completedEvaluationCount === 0
+                ? cc.reviewNow || "Đánh giá ngay"
+                : completedEvaluationCount === 1
+                  ? cc.reviewProgress || "Đánh giá (1/2)"
+                  : cc.viewReviews || "Xem đánh giá"
+
             return (
               <FluentCard
                 key={cls.id}
-                className="relative flex flex-col h-full overflow-hidden !p-0"
+                onClick={() => setSelectedEvalClassId(cls.id)}
+                className="relative flex flex-col h-full cursor-pointer overflow-hidden !p-0"
               >
                 {/* 1. Top Cover / Hero Panel */}
                 <div className="relative w-full h-44 bg-slate-100 dark:bg-[#242424] overflow-hidden shrink-0">
@@ -413,26 +432,16 @@ const CompletedClass = ({ isOwnProfile }) => {
                     </PillButton>
 
                     {/* Review Action or Reviewed Indicator */}
-                    {!cls.isReviewed ? (
-                      <PillButton
-                        variant="primary"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          navigate(`/workspace/learning/class/${cls.id}/review`)
-                        }}
-                        className="flex-1"
-                      >
-                        {cc.reviewNow || "Đánh giá ngay"}
-                      </PillButton>
-                    ) : (
-                      <PillButton
-                        className="flex-1"
-                        variant="secondary"
-                        disabled
-                      >
-                        {cc.reviewed || "Đã đánh giá"}
-                      </PillButton>
-                    )}
+                    <PillButton
+                      variant={completedEvaluationCount === 2 ? "secondary" : "primary"}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedEvalClassId(cls.id)
+                      }}
+                      className="flex-1"
+                    >
+                      {evaluationLabel}
+                    </PillButton>
                   </div>
                 </div>
               </FluentCard>
@@ -463,6 +472,14 @@ const CompletedClass = ({ isOwnProfile }) => {
         open={Boolean(activeShareClass)}
         onClose={() => setSelectedShareClassId(null)}
         classItem={activeShareClass}
+      />
+
+      {/* Completed class evaluation modal (image6–image9) */}
+      <CompletedClassEvaluationModal
+        open={Boolean(activeEvalClass)}
+        onClose={() => setSelectedEvalClassId(null)}
+        classItem={activeEvalClass}
+        onOpenShare={(cls) => setSelectedShareClassId(cls?.id ?? null)}
       />
     </>
   )

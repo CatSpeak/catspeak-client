@@ -6,12 +6,15 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
 import {
   useGetReviewContextQuery,
   useCreateReviewMutation,
+  useGetMyReviewsQuery,
 } from "@/store/api/reviewApi"
 import Modal from "@/shared/components/ui/Modal"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import Avatar from "@/shared/components/ui/Avatar"
 import { getSafeMediaUrl } from "../utils/courseUtils"
 import { getLocalizedLanguageName } from "../data/courseFormOptions"
+import EvaluationSuccessModal from "../components/EvaluationSuccessModal"
+import TeacherEvaluationModal from "../components/TeacherEvaluationModal"
 
 const UNKNOWN = "—"
 
@@ -59,24 +62,27 @@ const ReviewClassPage = () => {
 
   const [scores, setScores] = useState({ content: 0, teaching: 0, materials: 0 })
   const [comment, setComment] = useState("")
-  const [showSuccess, setShowSuccess] = useState(false)
+  const [successData, setSuccessData] = useState(null)
+  const [teacherEvalOpen, setTeacherEvalOpen] = useState(false)
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
-  const [rewardPoints, setRewardPoints] = useState(0)
   const [errorMessage, setErrorMessage] = useState("")
   const [thumbError, setThumbError] = useState(false)
 
   const canReview = context?.canReview === true
   const alreadyReviewed = context?.alreadyReviewed === true
+  const { data: myReviews } = useGetMyReviewsQuery(classId, {
+    skip: !alreadyReviewed,
+  })
 
   useEffect(() => {
     if (!isLoading && !isError && context && !canReview && !alreadyReviewed) {
-      navigate("/workspace/profile", { replace: true })
+      navigate("/workspace/profile?tab=completedClass", { replace: true })
     }
   }, [isLoading, isError, context, canReview, alreadyReviewed, navigate])
 
   const confirmLeave = () => {
     setShowLeaveConfirm(false)
-    navigate("/workspace/profile")
+    navigate("/workspace/profile?tab=completedClass")
   }
 
   const overall = useMemo(() => {
@@ -121,15 +127,7 @@ const ReviewClassPage = () => {
           comment,
         },
       }).unwrap()
-      const earned =
-        result?.rewardPoints ??
-        result?.data?.rewardPoints ??
-        result?.pointsAwarded ??
-        result?.data?.pointsAwarded ??
-        result?.points ??
-        0
-      setRewardPoints(earned)
-      setShowSuccess(true)
+      setSuccessData(result || {})
     } catch {
       setErrorMessage(rv.submitError || "Không thể gửi đánh giá. Vui lòng thử lại.")
     }
@@ -149,7 +147,7 @@ const ReviewClassPage = () => {
         <p className="text-gray-500 dark:text-gray-400">{rv.errorLoading || "Đã xảy ra lỗi khi tải thông tin đánh giá."}</p>
         <button
           type="button"
-          onClick={() => navigate("/workspace/profile")}
+          onClick={() => navigate("/workspace/profile?tab=completedClass")}
           className="rounded-lg bg-[#990011] dark:bg-[#FF6B6B] px-4 py-2 text-sm font-semibold text-white dark:text-[#1A1A1A] hover:bg-[#80000e] dark:hover:bg-[#ff8585]"
         >
           {rv.goBack || "Về trang cá nhân"}
@@ -158,25 +156,60 @@ const ReviewClassPage = () => {
     )
   }
 
-  if (alreadyReviewed) {
-    return (
-      <div className="flex flex-1 min-h-[300px] flex-col items-center justify-center gap-4 p-6">
-        <div className="w-16 h-16 rounded-full bg-[#dcfce7] dark:bg-[#16a34a]/20 flex items-center justify-center">
+  const submittedClassReview = myReviews?.classReview
+
+  const alreadyReviewedCard = (
+    <div className="w-full max-w-[720px] rounded-2xl border border-gray-100/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A] sm:rounded-3xl sm:p-7">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7] dark:bg-[#16a34a]/20">
           <Check size={32} className="text-[#16a34a] dark:text-[#4ade80]" strokeWidth={3} />
         </div>
         <p className="text-lg font-semibold text-gray-800 dark:text-gray-200">
           {rv.alreadyReviewed || "Bạn đã đánh giá lớp học này"}
         </p>
-        <button
-          type="button"
-          onClick={() => navigate("/workspace/profile")}
-          className="rounded-lg bg-[#990011] dark:bg-[#FF6B6B] px-4 py-2 text-sm font-semibold text-white dark:text-[#1A1A1A] hover:bg-[#80000e] dark:hover:bg-[#ff8585]"
-        >
-          {rv.goBack || "Về trang cá nhân"}
-        </button>
+        {submittedClassReview && (
+          <div className="mt-2 w-full space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-4 text-left dark:border-[#3F3F3F] dark:bg-[#222222]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                {rv.overallRating || "Đánh giá tổng quan"}
+              </span>
+              <span className="flex items-center gap-1 text-sm font-bold text-gray-900 dark:text-white">
+                {Number(submittedClassReview.overallScore).toFixed(1)}/5
+                <Star size={15} className="fill-amber-400 text-amber-400" />
+              </span>
+            </div>
+            {submittedClassReview.comment ? (
+              <p className="whitespace-pre-wrap text-xs leading-relaxed text-gray-600 dark:text-gray-300 sm:text-sm">
+                {submittedClassReview.comment}
+              </p>
+            ) : (
+              <p className="text-xs italic text-gray-400 dark:text-gray-500">
+                {rv.noComment || "Không có nhận xét chi tiết"}
+              </p>
+            )}
+          </div>
+        )}
+        <div className="mt-3 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={() => navigate("/workspace/profile?tab=completedClass")}
+            className="cursor-pointer rounded-xl bg-[#990011] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
+          >
+            {rv.goBack || "Về trang cá nhân"}
+          </button>
+          {Boolean(context?.canReviewTeacher) && (
+            <button
+              type="button"
+              onClick={() => setTeacherEvalOpen(true)}
+              className="cursor-pointer rounded-xl border border-[#990011] px-4 py-2.5 text-sm font-semibold text-[#990011] hover:bg-[#990011]/5 dark:border-[#FF6B6B] dark:text-[#FF6B6B] dark:hover:bg-red-950/20"
+            >
+              {rv.evaluateTeacher || "Đánh giá giảng viên"}
+            </button>
+          )}
+        </div>
       </div>
-    )
-  }
+    </div>
+  )
 
   const ratingRows = [
     { key: "content", label: rv.contentQuality || "Chất lượng nội dung" },
@@ -197,6 +230,9 @@ const ReviewClassPage = () => {
 
   return (
     <div className="flex w-full flex-1 items-start justify-center py-1 sm:py-3">
+      {alreadyReviewed ? (
+        alreadyReviewedCard
+      ) : (
       <div className="w-full max-w-[720px] rounded-2xl sm:rounded-3xl bg-white dark:bg-[#1A1A1A] p-5 sm:p-7 shadow-sm border border-gray-100/90 dark:border-[#3F3F3F]">
         {/* Top Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100 dark:border-[#3F3F3F] -mx-5 sm:-mx-7 px-5 sm:px-7 mb-5">
@@ -267,7 +303,7 @@ const ReviewClassPage = () => {
                       {context.teacher?.name || UNKNOWN}
                     </p>
                     <p className="text-[11px] text-gray-400 dark:text-gray-500">
-                      {rv.teacher || "Giảng viên"}
+                      {rv.teacher?.label || "Giảng viên"}
                     </p>
                   </div>
                 </div>
@@ -435,6 +471,7 @@ const ReviewClassPage = () => {
           </button>
         </div>
       </div>
+      )}
 
       {/* Leave confirm modal */}
       <Modal
@@ -467,76 +504,40 @@ const ReviewClassPage = () => {
         </div>
       </Modal>
 
-      {/* Success modal */}
-      <Modal
-        open={showSuccess}
-        showCloseButton={false}
-        fullScreenOnMobile={false}
-        bodyClassName="p-0 !mb-0"
-        className="max-w-[420px] w-full rounded-3xl border border-gray-100 dark:border-[#3F3F3F] shadow-2xl overflow-hidden bg-white dark:bg-[#1A1A1A] mx-4 !p-0"
-      >
-        <div className="relative p-6 sm:p-7 flex flex-col items-center text-center">
-          {/* Close button */}
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => navigate("/workspace/profile")}
-            className="absolute right-4 top-4 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-[#2A2A2A] cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+      {/* Success modal (image2 / image4) */}
+      <EvaluationSuccessModal
+        open={Boolean(successData)}
+        onClose={() => {
+          setSuccessData(null)
+          navigate("/workspace/profile?tab=completedClass")
+        }}
+        evaluatedType="class"
+        hasClassReview={successData?.hasClassReview ?? true}
+        hasTeacherReview={Boolean(successData?.hasTeacherReview)}
+        rewardPoints={successData?.rewardPoints ?? 50}
+        totalClassEvaluationPoints={successData?.totalClassEvaluationPoints ?? 50}
+        canEvaluateRemaining={context?.teacherAvailable !== false}
+        onEvaluateRemaining={() => {
+          setSuccessData(null)
+          setTeacherEvalOpen(true)
+        }}
+        onGoProfile={() => {
+          setSuccessData(null)
+          navigate("/workspace/profile?tab=completedClass")
+        }}
+      />
 
-          {/* Success Check Badge */}
-          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#dcfce7] dark:bg-[#16a34a]/20 flex items-center justify-center mb-4 sm:mb-5">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#16a34a] flex items-center justify-center text-white shadow-sm">
-              <Check size={22} className="text-white" strokeWidth={3} />
-            </div>
-          </div>
-
-          {/* Title */}
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight text-center">
-            {rv.successTitle || "Đánh giá thành công!"}
-          </h2>
-
-          {/* Subtitle */}
-          <p className="mt-2 text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 text-center max-w-[320px] mx-auto leading-relaxed px-1">
-            {rv.successMessage ||
-              "Cảm ơn bạn đã chia sẻ trải nghiệm về khóa học. Đánh giá của bạn sẽ giúp cộng đồng học tốt hơn."}
-          </p>
-
-          {/* Reward Info Card */}
-          {rewardPoints > 0 && (
-            <div className="mt-5 w-full bg-[#f9fafb] dark:bg-[#222222] border border-[#f5d0ce] dark:border-[#FF6B6B]/30 rounded-2xl p-4 text-left flex items-center gap-3.5">
-              {/* Golden coin icon */}
-              <div className="w-10 h-10 rounded-full bg-[#fef3c7] dark:bg-[#f59e0b]/20 flex items-center justify-center shrink-0">
-                <div className="w-6 h-6 rounded-full bg-[#f59e0b] flex items-center justify-center text-white shadow-xs">
-                  <Star size={13} className="fill-white text-white" />
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  {rv.rewardTitle || "Phần thưởng"}
-                </p>
-                <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
-                  {rv.rewardReceived || "Bạn đã nhận được"}{" "}
-                  <span className="text-[#f59e0b] font-bold">
-                    {rewardPoints ?? 0} Points
-                  </span>
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Button to Profile */}
-          <button
-            type="button"
-            onClick={() => navigate("/workspace/profile")}
-            className="mt-6 w-full py-3 rounded-xl bg-[#870003] hover:bg-[#700002] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-semibold text-sm transition-all active:scale-[0.98] shadow-sm cursor-pointer"
-          >
-            {rv.goBack || "Về trang cá nhân"}
-          </button>
-        </div>
-      </Modal>
+      <TeacherEvaluationModal
+        open={teacherEvalOpen}
+        onClose={() => setTeacherEvalOpen(false)}
+        classId={classId}
+        teacherName={context?.teacher?.name}
+        hasClassReview={Boolean(context?.hasClassReview)}
+        onEvaluateCourse={() => {
+          setTeacherEvalOpen(false)
+          navigate(`/workspace/learning/class/${classId}/review`)
+        }}
+      />
     </div>
   )
 }

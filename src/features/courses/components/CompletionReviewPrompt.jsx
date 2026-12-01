@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react"
 import { getProfilePath } from "@/shared/utils/navigation"
 import { useSelector } from "react-redux"
-import { Share2, X, Trophy } from "lucide-react"
+import { Share2, Star, X } from "lucide-react"
 import Confetti from "react-confetti"
 import { selectIsAuthenticated, selectCurrentUser } from "@/store/slices/authSlice"
 import { useGetPendingReviewQuery } from "@/store/api/reviewApi"
@@ -9,7 +9,11 @@ import { getNavigate } from "@/features/video-call/hooks/useNavigateRef"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { copyShareLink } from "@/shared/utils/shareUtils"
+import { getSafeMediaUrl } from "@/features/courses/utils/courseUtils"
+import { MASCOT_COMPLETION_CERTIFICATE } from "@/features/courses/constants/teacherEvaluation"
+import TeacherEvaluationModal from "@/features/courses/components/TeacherEvaluationModal"
 import Modal from "@/shared/components/ui/Modal"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
 
 const getStorageKey = (userId) => {
   return userId ? `catspeak_dismissed_reviews_${userId}` : "catspeak_dismissed_reviews"
@@ -67,6 +71,8 @@ const CompletionReviewPrompt = () => {
   const isAuthenticated = useSelector(selectIsAuthenticated)
   const currentUser = useSelector(selectCurrentUser)
   const [dismissed, setDismissed] = useState(false)
+  const [teacherModalOpen, setTeacherModalOpen] = useState(false)
+  const [activeTeacherTarget, setActiveTeacherTarget] = useState(null)
   const { t } = useLanguage()
   const { formatDate } = useTimezone()
   const windowSize = useWindowSize()
@@ -93,7 +99,7 @@ const CompletionReviewPrompt = () => {
   }, [pendingClassId, userId])
 
   const show = Boolean(
-    isAuthenticated && pending && !dismissed && !isAlreadyDismissedInStorage
+    isAuthenticated && pending && !dismissed && !isAlreadyDismissedInStorage,
   )
 
   // Single write path: storage is only touched when the user actually
@@ -105,10 +111,23 @@ const CompletionReviewPrompt = () => {
     }
   }
 
-  const goReview = () => {
+  const goReviewClass = () => {
     if (!pending) return
     close()
     getNavigate()?.(`/workspace/learning/class/${pending.classId}/review`)
+  }
+
+  const goReviewTeacher = () => {
+    if (!pending) return
+    // Snapshot the target before close(): dismissing flips the query to skip
+    // and clears `pending`, which would leave the nested modal without a class.
+    setActiveTeacherTarget({
+      classId: pendingClassId,
+      teacherName,
+      hasClassReview,
+    })
+    close()
+    setTeacherModalOpen(true)
   }
 
   const formatDateStr = (value) => {
@@ -139,25 +158,20 @@ const CompletionReviewPrompt = () => {
     popupT.defaultStudentName ||
     "Học viên"
 
-  const userAvatarUrl =
-    currentUser?.avatarUrl ||
-    currentUser?.avatar ||
-    currentUser?.profilePictureUrl
-
-  const userInitials = useMemo(() => {
-    if (!displayName) return "U"
-    const parts = displayName.trim().split(/\s+/).filter(Boolean)
-    if (parts.length === 0) return "U"
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-    const p1 = parts[parts.length - 2][0]
-    const p2 = parts[parts.length - 1][0]
-    return (p1 + p2).toUpperCase()
-  }, [displayName])
-
   const completionDate =
     pending?.completedAtUtc || pending?.completedAt || pending?.completionDate
 
   const completionDateStr = completionDate ? formatDateStr(completionDate) : "—"
+
+  const thumbnail = getSafeMediaUrl(
+    pending?.courseThumbnailUrl ||
+      pending?.classThumbnailUrl ||
+      pending?.thumbnailUrl,
+  )
+
+  const teacherName = pending?.teacherName || popupT.defaultTeacherName || "Giảng viên"
+  const hasClassReview = Boolean(pending?.hasClassReview)
+  const hasTeacherReview = Boolean(pending?.hasTeacherReview)
 
   const handleShare = async () => {
     const profileUrl = `${window.location.origin}${getProfilePath(userId)}`
@@ -206,103 +220,140 @@ const CompletionReviewPrompt = () => {
         showCloseButton={false}
         fullScreenOnMobile={false}
         bodyClassName="p-0 !mb-0"
-        className="max-w-[420px] w-full rounded-3xl border border-gray-100 dark:border-[#3F3F3F] shadow-2xl overflow-hidden bg-white dark:bg-[#1A1A1A] mx-4"
+        className="max-h-[92vh] w-full max-w-[460px] rounded-3xl border border-gray-100 bg-white shadow-2xl dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
       >
-        <div className="relative p-6 sm:p-7 flex flex-col items-center text-center">
-          {/* Close button */}
+        <div className="relative flex flex-col items-center overflow-y-auto px-6 pb-6 pt-5 text-center sm:px-7">
           <button
             type="button"
-            aria-label="Close"
+            aria-label={popupT.close || "Đóng"}
             onClick={close}
-            className="absolute right-4 top-4 text-gray-400 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-[#2A2A2A] cursor-pointer"
+            className="absolute right-4 top-4 cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-[#2A2A2A] dark:hover:text-gray-200"
           >
             <X size={18} />
           </button>
 
-          {/* Trophy Badge in soft peach/orange circle */}
-          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#ffedd5] dark:bg-amber-950/60 flex items-center justify-center mb-4 sm:mb-5">
-            <Trophy className="w-8 h-8 sm:w-9 sm:h-9 text-[#ea580c] dark:text-amber-400" strokeWidth={2.2} />
-          </div>
+          <img
+            src={MASCOT_COMPLETION_CERTIFICATE}
+            alt=""
+            aria-hidden="true"
+            className="h-28 w-auto object-contain sm:h-32"
+          />
 
-          {/* Title Header */}
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug tracking-tight text-center px-2">
-            {popupT.titlePrefix || "Chúc mừng bạn đã hoàn thành"}
-            <br />
-            {courseDisplayName.endsWith("!") ? courseDisplayName : `${courseDisplayName}!`}
+          <h2 className="mt-1 text-lg font-bold leading-snug tracking-tight text-gray-900 dark:text-white sm:text-xl">
+            {(popupT.title || "Chúc mừng {studentName} đã hoàn thành khóa học!").replace(
+              "{studentName}",
+              displayName,
+            )}
           </h2>
 
-          {/* Subtitle */}
-          <p className="mt-2 text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 text-center max-w-[320px] mx-auto leading-relaxed px-1">
+          <p className="mx-auto mt-2 max-w-[340px] text-xs leading-relaxed text-gray-500 dark:text-gray-400 sm:text-[13px]">
             {popupT.subtitle ||
               "Bạn có thể chia sẻ thành tích này lên trang cá nhân như một chứng thực hoàn thành khóa học."}
           </p>
 
-          {/* User & Completion Info Card */}
-          <div className="mt-5 w-full bg-[#f9fafb] dark:bg-[#222222] border border-gray-100/90 dark:border-[#3F3F3F] rounded-2xl p-4 text-left">
-            {/* User row */}
-            <div className="flex items-center gap-3">
-              {userAvatarUrl ? (
+          {/* Course info */}
+          <div className="mt-4 w-full rounded-2xl border border-gray-100 bg-[#f9fafb] p-4 text-left dark:border-[#3F3F3F] dark:bg-[#222222]">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              {popupT.courseInfo || "Thông tin khóa học"}
+            </p>
+            <div className="mt-2 flex items-start gap-3">
+              {thumbnail ? (
                 <img
-                  src={userAvatarUrl}
-                  alt={displayName}
-                  className="w-9 h-9 rounded-full object-cover shrink-0"
+                  src={thumbnail}
+                  alt={courseDisplayName}
+                  className="h-12 w-16 shrink-0 rounded-xl object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = "none"
                   }}
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-[#fee2e2] dark:bg-red-950/60 text-[#dc2626] dark:text-red-400 font-bold text-xs sm:text-sm flex items-center justify-center shrink-0">
-                  {userInitials}
+                <div className="flex h-12 w-16 shrink-0 items-center justify-center rounded-xl bg-[#5C6AC4] text-sm font-bold text-white">
+                  {courseDisplayName.charAt(0).toUpperCase()}
                 </div>
               )}
-              <span className="font-semibold text-gray-900 dark:text-white text-sm sm:text-[15px] truncate">
-                {displayName}
-              </span>
-            </div>
-
-            {/* Divider line */}
-            <div className="border-t border-gray-200/60 dark:border-[#333333] my-3.5" />
-
-            {/* Completion date row */}
-            <div className="flex items-center justify-between text-xs sm:text-sm">
-              <span className="text-gray-500 dark:text-gray-400">
-                {popupT.completedDate || "Ngày hoàn thành"}
-              </span>
-              <span className="font-semibold text-gray-900 dark:text-white">
-                {completionDateStr}
-              </span>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="truncate text-sm font-bold text-gray-900 dark:text-white">
+                  {courseDisplayName}
+                </p>
+                <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                  {popupT.teacherLabel || "Giảng viên"}:{" "}
+                  <span className="font-medium text-gray-700 dark:text-gray-200">
+                    {teacherName}
+                  </span>
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {popupT.completedDate || "Ngày hoàn thành"}:{" "}
+                  <span className="font-medium text-gray-700 dark:text-gray-200">
+                    {completionDateStr}
+                  </span>
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* Action Buttons Row */}
-          <div className="mt-6 flex items-center gap-3 w-full">
-            <button
-              type="button"
-              onClick={close}
-              className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-200 font-medium text-xs sm:text-sm text-center transition-all active:scale-[0.98] cursor-pointer shadow-sm"
+          {/* Points banner */}
+          <div className="mt-3 flex w-full items-start gap-2.5 rounded-2xl bg-emerald-50 px-4 py-3 text-left text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300 sm:text-[13px]">
+            <Star size={16} className="mt-0.5 shrink-0 fill-emerald-500 text-emerald-500 dark:fill-emerald-400 dark:text-emerald-400" />
+            <span>
+              {popupT.bonusBanner ||
+                "Nhận 50 điểm cho mỗi phần đánh giá khóa học và đánh giá giảng viên (tổng 100 điểm)!"}
+            </span>
+          </div>
+
+          {/* Actions */}
+          <div className="mt-4 flex w-full flex-col gap-2">
+            <PillButton
+              variant={hasClassReview ? "secondary" : "primary"}
+              onClick={hasClassReview ? close : goReviewClass}
+              disabled={hasClassReview}
+              className="w-full"
             >
+              {hasClassReview
+                ? popupT.classReviewed || "Đã đánh giá lớp học"
+                : popupT.reviewClass || "Đánh giá lớp học"}
+            </PillButton>
+            <PillButton
+              variant={hasTeacherReview ? "secondary" : "outline"}
+              onClick={hasTeacherReview ? close : goReviewTeacher}
+              disabled={hasTeacherReview}
+              className="w-full"
+            >
+              {hasTeacherReview
+                ? popupT.teacherReviewed || "Đã đánh giá giảng viên"
+                : popupT.reviewTeacher || "Đánh giá giảng viên"}
+            </PillButton>
+          </div>
+
+          <div className="mt-2 flex w-full items-center gap-2.5">
+            <PillButton variant="ghost" onClick={close} className="flex-1">
               {popupT.later || "Để sau"}
-            </button>
-
-            <button
-              type="button"
-              onClick={goReview}
-              className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-200 font-medium text-xs sm:text-sm text-center transition-all active:scale-[0.98] cursor-pointer shadow-sm"
-            >
-              {popupT.review || "Đánh giá"}
-            </button>
-
-            <button
-              type="button"
+            </PillButton>
+            <PillButton
+              variant="primary"
               onClick={handleShare}
-              aria-label={popupT.share || "Chia sẻ"}
-              className="w-11 h-11 sm:w-11 sm:h-11 rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white flex items-center justify-center shrink-0 transition-all active:scale-[0.98] shadow-sm cursor-pointer"
+              startIcon={<Share2 size={16} />}
+              className="flex-1"
             >
-              <Share2 size={18} className="text-white" />
-            </button>
+              {popupT.share || "Chia sẻ"}
+            </PillButton>
           </div>
         </div>
       </Modal>
+
+      <TeacherEvaluationModal
+        open={teacherModalOpen}
+        onClose={() => setTeacherModalOpen(false)}
+        classId={activeTeacherTarget?.classId}
+        teacherName={activeTeacherTarget?.teacherName}
+        hasClassReview={Boolean(activeTeacherTarget?.hasClassReview)}
+        onEvaluateCourse={() => {
+          const targetId = activeTeacherTarget?.classId
+          setTeacherModalOpen(false)
+          if (targetId) {
+            getNavigate()?.(`/workspace/learning/class/${targetId}/review`)
+          }
+        }}
+      />
     </>
   )
 }
