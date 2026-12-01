@@ -112,6 +112,8 @@ export async function executeSocialListQuery(
       data: collected,
       page: 1,
       pageSize: collected.length,
+      total: collected.length,
+      totalPages: collected.length > 0 ? 1 : 0,
       hasMore: false,
     },
   }
@@ -133,10 +135,28 @@ const mergePaged = (currentCache, newItems, { arg }, idOf = getItemId) => {
     currentCache.page = newItems?.page ?? page
     currentCache.pageSize = newItems?.pageSize ?? effectivePageSize
   }
+
+  const total =
+    newItems?.total ??
+    newItems?.Total ??
+    (page === 1
+      ? incomingData.length
+      : Math.max(
+          Number(currentCache.total) || 0,
+          (page - 1) * effectivePageSize + incomingData.length,
+        ))
+
+  currentCache.total = total
+  currentCache.totalPages =
+    newItems?.totalPages ??
+    newItems?.TotalPages ??
+    (effectivePageSize > 0 ? Math.ceil(total / effectivePageSize) : 0)
   currentCache.hasMore =
     newItems?.hasMore !== undefined
       ? Boolean(newItems.hasMore)
-      : incomingData.length >= effectivePageSize
+      : newItems?.HasMore !== undefined
+        ? Boolean(newItems.HasMore)
+        : page * effectivePageSize < total
 }
 
 const forceRefetchFiltered = ({ currentArg, previousArg }) => {
@@ -353,6 +373,7 @@ export const friendshipApi = socialApi.injectEndpoints({
       }),
       invalidatesTags: (result, error, targetAccountId) => [
         { type: "Friendship", id: targetAccountId },
+        "Friend",
         "Follower",
         "Following",
         "Recommendation",
@@ -366,6 +387,7 @@ export const friendshipApi = socialApi.injectEndpoints({
       }),
       invalidatesTags: (result, error, targetAccountId) => [
         { type: "Friendship", id: targetAccountId },
+        "Friend",
         "Follower",
         "Following",
         "FriendshipCounts",
@@ -419,6 +441,7 @@ export const friendshipApi = socialApi.injectEndpoints({
         "FriendRequest",
         "SentFriendRequest",
         "Friend",
+        "Follower",
         "Following",
         "Recommendation",
         "FriendshipCounts",

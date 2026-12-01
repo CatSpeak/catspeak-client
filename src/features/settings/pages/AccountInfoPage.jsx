@@ -1,4 +1,5 @@
-import React from "react"
+import React, { useEffect, useRef } from "react"
+import { useLocation } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
@@ -12,6 +13,7 @@ import { BankAccountList } from "@/features/bank-accounts"
 
 const AccountInfoPage = () => {
   const { t } = useLanguage()
+  const location = useLocation()
   const { isTeacher } = useRoleOverride()
   // Teacher accounts are blocked at route level (RoleGuard -> /setting/system).
   // This page provides account-level settings (country, address, email/phone).
@@ -44,6 +46,27 @@ const AccountInfoPage = () => {
     handleOtpResend,
     handleCountryChange,
   } = mutationHooks
+
+  // "Thêm bio cá nhân của bạn" deep-link: /setting/account#bio opens the
+  // personal-info editor and focuses the bio textarea exactly once.
+  const bioOpenedRef = useRef(false)
+  useEffect(() => {
+    if (isTeacherAccount || bioOpenedRef.current) return
+    if (location.hash !== "#bio" || isLoading || !profile) return
+
+    bioOpenedRef.current = true
+    handleEdit("personalInfo")
+
+    const timer = window.setTimeout(() => {
+      const textarea = document.querySelector('textarea[name="bio"]')
+      if (textarea) {
+        textarea.scrollIntoView({ behavior: "smooth", block: "center" })
+        textarea.focus()
+      }
+    }, 60)
+
+    return () => window.clearTimeout(timer)
+  }, [isTeacherAccount, location.hash, isLoading, profile, handleEdit])
 
   if (isLoading) {
     return (

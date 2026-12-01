@@ -6,7 +6,7 @@ import React, {
   useCallback,
 } from "react"
 import { createPortal } from "react-dom"
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion" // eslint-disable-line no-unused-vars
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation"
 
 const Popover = ({
@@ -31,6 +31,7 @@ const Popover = ({
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen
 
   const hoverTimeoutRef = useRef(null)
+  const hoverOpenedAtRef = useRef(0)
 
   useEffect(() => {
     onOpenChange?.(isOpen)
@@ -244,14 +245,26 @@ const Popover = ({
     e.stopPropagation()
     if (!isOpen) {
       updateCoords()
+      setIsOpen(true)
+      return
     }
-    setIsOpen(!isOpen)
+    // Touch devices fire mouseenter right before click: that synthetic hover
+    // must not immediately close the popover the user just tapped open.
+    if (openOnHover && Date.now() - hoverOpenedAtRef.current < 350) return
+    setIsOpen(false)
+  }
+
+  const handleTriggerKeyDown = (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return
+    e.preventDefault()
+    handleToggle(e)
   }
 
   const handleMouseEnter = () => {
     if (!openOnHover) return
     clearTimeout(hoverTimeoutRef.current)
     updateCoords()
+    if (!isOpen) hoverOpenedAtRef.current = Date.now()
     setIsOpen(true)
   }
 
@@ -344,9 +357,15 @@ const Popover = ({
       ref={containerRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onFocus={() => {
+        if (!openOnHover || isOpen) return
+        updateCoords()
+        setIsOpen(true)
+      }}
     >
       <div
         onClick={handleToggle}
+        onKeyDown={handleTriggerKeyDown}
         className={`cursor-pointer ${triggerClassName || "inline-flex items-center justify-center"}`}
       >
         {trigger}

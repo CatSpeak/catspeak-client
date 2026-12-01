@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from "react"
 import { useNavigate, Link } from "react-router-dom"
-import { useDispatch } from "react-redux"
 import toast from "react-hot-toast"
 import {
   Edit2,
@@ -37,12 +36,9 @@ const SocialProfileHeader = ({
   followersCount = 0,
 }) => {
   const navigate = useNavigate()
-  const dispatch = useDispatch()
   const { handleStartChat } = useFriendActions()
   const [isBioExpanded, setIsBioExpanded] = useState(false)
   const [isStartingChat, setIsStartingChat] = useState(false)
-
-  console.log(profile)
 
   const displayName = profile?.fullName || profile?.username || ""
   const username = profile?.username || ""
@@ -58,6 +54,8 @@ const SocialProfileHeader = ({
   const { isTeacher: isActiveTeacher } = useRoleOverride()
   const headline = profile?.headline || null
   const introduction = profile?.introduction || null
+  const personalBio = (profile?.bio || "").trim()
+  const showPersonalBio = !isTeacher && Boolean(personalBio)
   const teachingMotto = profile?.teachingMotto || null
   const teacherSlug = profile?.teacherSlug || targetAccountId
 
@@ -291,6 +289,22 @@ const SocialProfileHeader = ({
           </span>
         </span>
       </div>
+
+      {/* Personal Bio (Student) */}
+      {showPersonalBio && (
+        <p className="text-sm text-gray-600 dark:text-neutral-300 leading-relaxed whitespace-pre-line max-w-2xl mt-1">
+          {personalBio}
+        </p>
+      )}
+
+      {!isTeacher && !personalBio && isOwnProfile && (
+        <Link
+          to="/setting/account#bio"
+          className="text-sm text-gray-400 hover:text-[#990011] dark:text-neutral-400 dark:hover:text-[#FF6B6B] transition-colors mt-1 inline-block"
+        >
+          {t.profile?.bio?.addPrompt || "Thêm bio cá nhân của bạn"}
+        </Link>
+      )}
     </div>
   )
 

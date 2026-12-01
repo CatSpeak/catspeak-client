@@ -5,31 +5,90 @@ import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import TeacherPublicProfilePage from "./TeacherPublicProfilePage"
 
-let mockTeacher = null
-let mockLoading = false
-let mockError = false
+const mocks = vi.hoisted(() => ({
+  teacher: null,
+  params: new URLSearchParams(),
+  setSearchParams: vi.fn(),
+  auth: { user: null, isAuthenticated: false },
+  reviews: null,
+  courses: null,
+  friends: [],
+}))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useParams: () => ({ slugOrId: "cat-speak-474" }),
   useLocation: () => ({ pathname: "/explore/teachers/cat-speak-474" }),
+  useSearchParams: () => [mocks.params, mocks.setSearchParams],
 }))
 
-vi.mock("react-redux", () => ({ useDispatch: () => vi.fn() }))
+vi.mock("react-redux", () => ({
+  useDispatch: () => vi.fn(),
+  useSelector: () => ({ accountId: 999 }),
+}))
 
 vi.mock("@/features/auth", () => ({
-  useAuth: () => ({ user: null, isAuthenticated: false }),
+  useAuth: () => mocks.auth,
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
+      profile: {
+        personalInfo: { cancel: "Hủy", save: "Lưu" },
+        teacherProfile: {
+          verifiedBadge: "Giáo viên được xác minh bởi CatSpeak",
+          settingsButton: "Cài đặt hồ sơ GV",
+          stats: {
+            students: "Tổng số học viên",
+            classes: "Tổng lớp học",
+            experience: "Kinh nghiệm giảng dạy",
+            rating: "Rating trung bình",
+            enrolling: "Lớp đang tuyển sinh",
+          },
+          tabs: {
+            overview: "Tổng quan",
+            home: "Nhà",
+            courses: "Khoá học",
+            friends: "Bạn bè",
+          },
+          about: "Giới thiệu",
+          readMore: "Xem thêm",
+          viewCompetency: "Xem hồ sơ năng lực chi tiết",
+          editBio: "Chỉnh sửa giới thiệu",
+          introVideo: "Video giới thiệu",
+          noVideo: "Chưa có video giới thiệu",
+          enrollingClasses: "Lớp học đang tuyển sinh",
+          viewDetail: "Xem chi tiết",
+          enrollNow: "Đăng kí ngay",
+          reviewsTitle: "Đánh giá",
+          allTags: "Tất cả",
+          viewAllReviews: "Xem tất cả đánh giá",
+          openCourses: "Khóa học đang mở",
+          completedCourses: "Khóa học đã hoàn thành",
+          searchFriends: "Tìm kiếm tên người dùng",
+          mutualFriends: "{{count}} bạn chung",
+          roles: { all: "Giảng viên và học viên", teacher: "Giảng viên", student: "Học viên" },
+        },
+        friends: {
+          subTabs: { all: "Tất cả", following: "Đang theo dõi", followers: "Người theo dõi" },
+        },
+        trustScore: {
+          title: "Trust Score",
+          tiers: { excellent: "Xuất sắc", good: "Tốt", fair: "Khá", standard: "Tiêu chuẩn" },
+          criteria: {
+            identityVerification: "Xác minh danh tính",
+            credentialsExpertise: "Bằng cấp & Chuyên môn",
+            teachingExperience: "Kinh nghiệm giảng dạy",
+            teachingEffectiveness: "Hiệu quả giảng dạy",
+            conductReliability: "Tác phong & Độ tin cậy",
+          },
+        },
+      },
       courses: {
-        verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
-        sendMessage: "Nhắn tin",
         follow: "Theo dõi",
         following: "Đang theo dõi",
-        defaultTeacherHeadline: "Giảng viên ngôn ngữ",
+        teacherReviewTags: {},
       },
     },
   }),
@@ -37,28 +96,81 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 
 vi.mock("@/store/api/exploreTeachersApi", () => ({
   useGetExploreTeacherDetailQuery: () => ({
-    data: mockTeacher,
-    isLoading: mockLoading,
-    isError: mockError,
+    data: mocks.teacher,
+    isLoading: false,
+    isError: false,
     refetch: vi.fn(),
   }),
+  useGetExploreTeacherReviewsQuery: () => ({
+    data: mocks.reviews,
+    isLoading: false,
+  }),
+  useGetExploreTeacherCoursesQuery: () => ({
+    data: mocks.courses,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useToggleTeacherReviewLikeMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@/store/api/social/friendshipApi", () => ({
   useGetConnectionStatusQuery: () => ({ data: null }),
   useFollowUserMutation: () => [vi.fn(), { isLoading: false }],
   useUnfollowUserMutation: () => [vi.fn(), { isLoading: false }],
+  useGetFriendshipCountsQuery: () => ({
+    data: { friends: 4, following: 2, followers: 1 },
+  }),
+  useGetFriendsQuery: () => ({ data: { data: mocks.friends, total: 1 }, isLoading: false, isFetching: false }),
+  useGetFollowersQuery: () => ({ data: { data: [], total: 0 }, isLoading: false, isFetching: false }),
+  useGetFollowingQuery: () => ({ data: { data: [], total: 0 }, isLoading: false, isFetching: false }),
+  useGetPendingFriendRequestsQuery: () => ({ data: { data: [], total: 0 }, isLoading: false }),
+  useSendFriendRequestMutation: () => [vi.fn(), { isLoading: false }],
+  useRespondFriendRequestMutation: () => [vi.fn(), { isLoading: false }],
+  useDeleteFriendshipMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
-vi.mock("@/store/slices/messageWidgetSlice", () => ({ openWidget: vi.fn() }))
-
-vi.mock("@/shared/components/ui/ConfirmationModal", () => ({
-  default: () => null,
+vi.mock("@/store/api/social/conversationsApi", () => ({
+  useCreatePrivateConversationMutation: () => [vi.fn(), { isLoading: false }],
 }))
-vi.mock("../components/TeacherOpenClassCard", () => ({ default: () => null }))
+
+vi.mock("@/store/api/userApi", () => ({
+  useUpdateAvatarMutation: () => [vi.fn(), { isLoading: false }],
+  useUpdateCoverMutation: () => [vi.fn(), { isLoading: false }],
+  useUpdateInstructorIntroductionMutation: () => [vi.fn(), { isLoading: false }],
+}))
+
+vi.mock("@/store/slices/messageWidgetSlice", () => ({
+  openWidget: vi.fn(),
+  closeWidget: vi.fn(),
+}))
+
+vi.mock("@/features/profile/components/ProfileHomeTab", () => ({
+  default: () => <div data-testid="home-tab" />,
+}))
+vi.mock("@/features/profile/components/ProfileMaterialsTab", () => ({
+  default: () => <div data-testid="materials-tab" />,
+}))
 vi.mock("../components/TeacherClassesModal", () => ({ default: () => null }))
-vi.mock("../components/TeacherReviewsModal", () => ({ default: () => null }))
 vi.mock("../components/TeacherReportModal", () => ({ default: () => null }))
+vi.mock("@/shared/components/ui/ConfirmationModal", () => ({ default: () => null }))
+vi.mock("@/shared/components/ui/Modal", () => ({
+  default: ({ open, isOpen, title, children }) =>
+    (open ?? isOpen) ? (
+      <div>
+        {title}
+        {children}
+      </div>
+    ) : null,
+}))
+vi.mock("@/shared/components/ui/Popover", () => ({
+  default: ({ trigger, content }) => (
+    <div>
+      {trigger}
+      <div>{typeof content === "function" ? content(() => {}) : content}</div>
+    </div>
+  ),
+}))
 
 const renderPage = () =>
   renderToStaticMarkup(
@@ -67,60 +179,159 @@ const renderPage = () =>
     </MemoryRouter>,
   )
 
-describe("ISS-23: TeacherPublicProfilePage verified badge", () => {
+describe("Teacher Profile 4-tab (User View & Owner View)", () => {
   beforeEach(() => {
-    mockLoading = false
-    mockError = false
-    mockTeacher = {
+    mocks.params = new URLSearchParams()
+    mocks.setSearchParams.mockClear()
+    mocks.auth = { user: null, isAuthenticated: false }
+    mocks.reviews = {
+      data: [],
+      tagCounts: { PATIENT: 2 },
+      rating: 4.8,
+      reviewCount: 6,
+      starDistribution: { 5: 4, 4: 2, 3: 0, 2: 0, 1: 0 },
+    }
+    mocks.courses = { openCourses: [], completedCourses: [] }
+    mocks.friends = []
+    mocks.teacher = {
       accountId: 474,
       fullName: "Cat Speak 474",
       isVerified: false,
-      rating: 4.2,
-      reviewCount: 3,
-      activeClassCount: 0,
-      yearsOfExperience: 0,
+      rating: 0,
+      reviewCount: 0,
+      studentCount: 12,
+      totalClassCount: 7,
+      yearsOfExperience: 4,
+      openEnrollmentClassCount: 2,
+      trustScore: {
+        score: 92,
+        tier: "EXCELLENT",
+        criteriaCodes: ["IDENTITY_VERIFICATION"],
+      },
+      languagesTeach: [{ language: "English", level: "B2" }],
+      school: "ĐH Ngoại ngữ",
+      country: "vietnam",
+      introduction: "Xin chào, tôi là giảng viên.",
       activeClasses: [],
       featuredReviews: [],
       starDistribution: {},
+      tagCounts: {},
     }
   })
 
-  it("hides the verification pill when isVerified is false", () => {
+  it("renders the 4 tabs and 5 read-only stats", () => {
     const html = renderPage()
-    expect(html).not.toContain("Giảng viên được xác minh bởi Cat Speak")
+
+    for (const label of ["Tổng quan", "Nhà", "Khoá học", "Bạn bè"]) {
+      expect(html).toContain(label)
+    }
+    for (const label of [
+      "Tổng số học viên",
+      "Tổng lớp học",
+      "Kinh nghiệm giảng dạy",
+      "Rating trung bình",
+      "Lớp đang tuyển sinh",
+    ]) {
+      expect(html).toContain(label)
+    }
   })
 
-  it("shows the verification pill only when isVerified is true", () => {
-    mockTeacher = { ...mockTeacher, isVerified: true }
+  it("shows — instead of 0 for rating when there are no reviews", () => {
     const html = renderPage()
-    expect(html).toContain("Giảng viên được xác minh bởi Cat Speak")
+    expect(html).toContain(">—<")
+    expect(html).not.toContain(">0.0<")
   })
 
-  it("renders anonymous featured reviews with highlight tags and no comment", () => {
-    mockTeacher = {
-      ...mockTeacher,
-      featuredReviews: [
+  it("shows the verification pill only for verified teachers", () => {
+    expect(renderPage()).not.toContain("Giáo viên được xác minh bởi CatSpeak")
+
+    mocks.teacher = { ...mocks.teacher, isVerified: true }
+    expect(renderPage()).toContain("Giáo viên được xác minh bởi CatSpeak")
+  })
+
+  it("exposes the Trust Score badge with score/tier popover data", () => {
+    const html = renderPage()
+    expect(html).toContain("Trust Score: 92/100")
+    expect(html).toContain("92")
+  })
+
+  it("renders the Courses tab with user CTA routing", () => {
+    mocks.params = new URLSearchParams("tab=courses")
+    mocks.courses = {
+      openCourses: [
         {
-          reviewId: 1,
-          studentName: "N.M.A.",
-          studentAvatar: null,
-          rating: 5,
-          createdAt: "2026-03-01T00:00:00Z",
-          classId: 10,
-          className: "IELTS Academic",
-          comment: null,
-          highlightTags: ["PATIENT", "ENTHUSIASTIC"],
-          isAnonymous: true,
+          courseId: 11,
+          name: "IELTS Foundation",
+          language: "ENGLISH",
+          hasEnrollableClass: true,
+          enrollableClassCount: 1,
+          firstEnrollableClassId: 501,
+          totalUniqueStudents: 3,
+          studentAvatars: [],
+        },
+        {
+          courseId: 12,
+          name: "IELTS Advanced",
+          language: "ENGLISH",
+          hasEnrollableClass: true,
+          enrollableClassCount: 2,
+          firstEnrollableClassId: 601,
+          totalUniqueStudents: 0,
+          studentAvatars: [],
+        },
+      ],
+      completedCourses: [
+        {
+          courseId: 13,
+          name: "Completed Course",
+          language: "ENGLISH",
+          isPubliclyViewable: false,
+          totalUniqueStudents: 0,
+          studentAvatars: [],
         },
       ],
     }
 
     const html = renderPage()
 
-    expect(html).toContain("N.M.A.")
-    expect(html).toContain("Ẩn danh")
-    expect(html).toContain("Kiên nhẫn")
-    expect(html).toContain("Nhiệt tình")
-    expect(html).not.toContain("&quot;&quot;")
+    expect(html).toContain("Khóa học đang mở")
+    expect(html).toContain("Khóa học đã hoàn thành")
+    expect(html).toContain("/explore-courses/class/501/checkout")
+    expect(html).toContain("/explore-courses/details/12")
+    expect(html).toContain("disabled")
+  })
+
+  it("renders the Friends tab with mutual friends for signed-in viewers", () => {
+    mocks.params = new URLSearchParams("tab=friends")
+    mocks.auth = { user: { accountId: 999 }, isAuthenticated: true }
+    mocks.friends = [
+      {
+        accountId: 700,
+        fullName: "Nguyễn Minh Anh",
+        username: "nma",
+        isTeacher: false,
+        mutualFriendsCount: 3,
+        coverImageUrl: "https://cdn/cover.jpg",
+      },
+    ]
+
+    const html = renderPage()
+    expect(html).toContain("Nguyễn Minh Anh")
+    expect(html).toContain("3 bạn chung")
+    expect(html).toContain("Tìm kiếm tên người dùng")
+  })
+
+  it("shows Teacher Owner controls when the viewer owns the account", () => {
+    mocks.auth = { user: { accountId: 474 }, isAuthenticated: true }
+
+    const html = renderPage()
+    expect(html).toContain("Cài đặt hồ sơ GV")
+    expect(html).toContain("Chỉnh sửa giới thiệu")
+  })
+
+  it("keeps ProfileMaterialsTab mounted for sharedMaterialToken links", () => {
+    mocks.params = new URLSearchParams("sharedMaterialToken=abc")
+    const html = renderPage()
+    expect(html).toContain('data-testid="materials-tab"')
   })
 })

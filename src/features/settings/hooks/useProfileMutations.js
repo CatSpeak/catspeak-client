@@ -26,6 +26,20 @@ const parseProfileApiError = (err, t, fallbackField) => {
     return { field: "username", message: t.auth?.usernameExists || apiMessage }
   }
 
+  if (
+    lowerMsg.includes("bio") ||
+    lowerMsg.includes("giới thiệu cá nhân") ||
+    errCode === "BIO_TOO_LONG"
+  ) {
+    return {
+      field: "bio",
+      message:
+        apiMessage ||
+        t.profile?.bio?.tooLong ||
+        "Nội dung giới thiệu cá nhân không được vượt quá 300 ký tự.",
+    }
+  }
+
   if (lowerMsg.includes("email") || errCode === "EMAIL_ALREADY_EXISTS") {
     return {
       field: "email",
@@ -69,6 +83,17 @@ const validateFieldInput = (field, formData, t) => {
     }
     if (!/\S+@\S+\.\S+/.test(formData.email)) {
       return { email: t.auth?.validationEmailInvalid || "Vui lòng nhập email hợp lệ!" }
+    }
+  }
+
+  if (field === "personalInfo") {
+    const bioLength = (formData.bio || "").trim().length
+    if (bioLength > 300) {
+      return {
+        bio:
+          t.profile?.bio?.tooLong ||
+          "Nội dung giới thiệu cá nhân không được vượt quá 300 ký tự.",
+      }
     }
   }
 
@@ -120,15 +145,40 @@ export const useProfileMutations = (t, profileData, stateHooks, identityState) =
 
   // Handles direct update for non-email fields (Username, Nickname, Phone, Address, etc.)
   const handleDirectProfileSave = async () => {
+    const prevBio = (profileData?.bio || "").trim()
+    const nextBio = (formData.bio || "").trim()
+    const isBioEdit = editingField === "personalInfo"
+    const isDeletingBio = isBioEdit && prevBio.length > 0 && nextBio.length === 0
+    const isBioChanged = isBioEdit && prevBio !== nextBio
+
     try {
       await updateProfile(buildProfilePayload(editingField, formData)).unwrap()
-      toast.success(t.profile?.personalInfo?.accountUpdateSuccess || "Cập nhật thông tin tài khoản thành công!")
+
+      if (isDeletingBio) {
+        toast.success(t.profile?.bio?.deleteSuccess || "Đã xóa thành công")
+      } else if (isBioChanged) {
+        toast.success(t.profile?.bio?.updateSuccess || "Cập nhật thành công")
+      } else {
+        toast.success(
+          t.profile?.personalInfo?.accountUpdateSuccess ||
+            "Cập nhật thông tin tài khoản thành công!"
+        )
+      }
       setEditingField(null)
     } catch (err) {
       console.error("Failed to update profile", err)
       const { field: errField, message } = parseProfileApiError(err, t, editingField)
+
+      if (isDeletingBio) {
+        // Restore the previously saved bio so the failed delete leaves the
+        // form consistent with the profile still on screen.
+        setFormData((prev) => ({ ...prev, bio: profileData?.bio || "" }))
+        toast.error(t.profile?.bio?.deleteError || "Chưa xóa thành công")
+      } else {
+        toast.error(message)
+      }
+
       setErrors((prev) => ({ ...prev, [errField]: message }))
-      toast.error(message)
     }
   }
 

@@ -1,11 +1,20 @@
-import React, { useState, useEffect, useRef, useMemo } from "react"
-import { Link } from "react-router-dom"
-import { Star, Search, ChevronDown, Loader2 } from "lucide-react"
+import React, { useState, useEffect, useRef, useContext } from "react"
+import { Link, useLocation } from "react-router-dom"
+import toast from "react-hot-toast"
+import { Star, Search, ChevronDown, Loader2, ThumbsUp } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useGetExploreTeacherReviewsQuery } from "@/store/api/exploreTeachersApi"
+import { useAuth } from "@/features/auth"
+import AuthModalContext from "@/shared/context/AuthModalContext"
+import {
+  useGetExploreTeacherReviewsQuery,
+  useToggleTeacherReviewLikeMutation,
+} from "@/store/api/exploreTeachersApi"
 import { formatRating, formatTeacherNumber } from "../utils/teacherUtils"
-import { getTeacherTagLabel } from "../constants/teacherEvaluation"
+import {
+  TEACHER_HIGHLIGHT_TAGS,
+  getTeacherTagLabel,
+} from "../constants/teacherEvaluation"
 
 /**
  * Modal hiển thị toàn bộ nhận xét học viên kèm Filter & Infinite Scroll (BR-EX-GV-09, Ticket 08)
@@ -21,12 +30,19 @@ const TeacherReviewsModal = ({
   initialStarDistribution = {},
 }) => {
   const { t } = useLanguage()
+  const { isAuthenticated } = useAuth()
+  const location = useLocation()
+  const authModalCtx = useContext(AuthModalContext)
 
   // ─── Filter States ───
   const [selectedStars, setSelectedStars] = useState(0) // 0 = all
+  const [selectedTag, setSelectedTag] = useState("ALL")
   const [selectedSort, setSelectedSort] = useState("newest") // newest | highest | lowest
   const [searchKeyword, setSearchKeyword] = useState("")
   const [debouncedKeyword, setDebouncedKeyword] = useState("")
+  const [likingIds, setLikingIds] = useState(() => new Set())
+  const [toggleLike] = useToggleTeacherReviewLikeMutation()
+  const wasOpenRef = useRef(false)
 
   // Debounce search input (300ms)
   useEffect(() => {
@@ -41,11 +57,27 @@ const TeacherReviewsModal = ({
   const [accumulatedReviews, setAccumulatedReviews] = useState([])
   const [hasMore, setHasMore] = useState(false)
 
+  // Every reopening starts from a clean filter state instead of inheriting
+  // the previous session's tag/star/search selection.
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      setSelectedStars(0)
+      setSelectedTag("ALL")
+      setSelectedSort("newest")
+      setSearchKeyword("")
+      setDebouncedKeyword("")
+      setPage(1)
+      setAccumulatedReviews([])
+      setHasMore(false)
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen])
+
   // Reset pagination and list whenever filters change
   useEffect(() => {
     setPage(1)
     setAccumulatedReviews([])
-  }, [selectedStars, selectedSort, debouncedKeyword, slugOrId])
+  }, [selectedStars, selectedTag, selectedSort, debouncedKeyword, slugOrId])
 
   // ─── Query Hook ───
   const {
@@ -56,6 +88,7 @@ const TeacherReviewsModal = ({
     {
       slugOrId,
       stars: selectedStars,
+      tag: selectedTag === "ALL" ? undefined : selectedTag,
       sort: selectedSort,
       keyword: debouncedKeyword,
       page,
@@ -68,7 +101,7 @@ const TeacherReviewsModal = ({
 
   // Update accumulated list as new pages arrive
   useEffect(() => {
-    if (!reviewsResponse) return
+    if (!isOpen || !reviewsResponse) return
     const incoming = reviewsResponse.data || []
     const pagination = reviewsResponse.pagination || {}
     const totalPages = pagination.totalPages || 1
@@ -80,11 +113,18 @@ const TeacherReviewsModal = ({
       if (currentPage === 1) {
         return incoming
       }
-      const existingIds = new Set(prev.map((r) => r.reviewId))
-      const fresh = incoming.filter((r) => !existingIds.has(r.reviewId))
-      return [...prev, ...fresh]
+      // Items can reappear on a later page after the list shifted (a new review
+      // was posted): merge by reviewId so like state and content stay fresh.
+      const incomingById = new Map(incoming.map((r) => [r.reviewId, r]))
+      const merged = prev.map((r) =>
+        incomingById.has(r.reviewId)
+          ? { ...r, ...incomingById.get(r.reviewId) }
+          : r,
+      )
+      const existingIds = new Set(merged.map((r) => r.reviewId))
+      return [...merged, ...incoming.filter((r) => !existingIds.has(r.reviewId))]
     })
-  }, [reviewsResponse, page])
+  }, [isOpen, reviewsResponse, page])
 
   // ─── Infinite Scroll Sentinel ───
   const sentinelRef = useRef(null)
@@ -110,24 +150,85 @@ const TeacherReviewsModal = ({
   }, [isOpen, hasMore, isFetching])
 
   // Summary numbers
-  const ratingValue = formatRating(
-    reviewsResponse?.rating != null ? reviewsResponse.rating : initialRating
-  )
   const reviewCount =
     reviewsResponse?.reviewCount != null
       ? reviewsResponse.reviewCount
       : initialReviewCount
+  // No reviews yet: never show "0.0" or five filled stars.
+  const ratingValue =
+    Number(reviewCount) > 0
+      ? formatRating(
+          reviewsResponse?.rating != null
+            ? reviewsResponse.rating
+            : initialRating,
+        )
+      : "—"
+  const filledStars =
+    Number(reviewCount) > 0
+      ? Math.round(
+          Number(
+            reviewsResponse?.rating != null
+              ? reviewsResponse.rating
+              : initialRating || 0,
+          ),
+        )
+      : 0
   const starDistribution =
     reviewsResponse?.starDistribution || initialStarDistribution || {}
   const totalReviewsCount = reviewCount || 1
+
+  const tagCounts = reviewsResponse?.tagCounts || {}
+
+  const handleLike = async (review) => {
+    if (!isAuthenticated) {
+      authModalCtx?.openAuthModal?.("login", location.pathname)
+      return
+    }
+    if (likingIds.has(review.reviewId)) return
+
+    setLikingIds((prev) => new Set(prev).add(review.reviewId))
+    try {
+      const result = await toggleLike({
+        slugOrId,
+        reviewId: review.reviewId,
+      }).unwrap()
+      // Page 2+ lives in local state, so apply the authoritative server result.
+      setAccumulatedReviews((prev) =>
+        prev.map((item) =>
+          item.reviewId === (result?.reviewId ?? review.reviewId)
+            ? {
+                ...item,
+                isLiked: Boolean(result?.isLiked),
+                likeCount: Number(result?.likeCount || 0),
+              }
+            : item,
+        ),
+      )
+    } catch {
+      toast.error(
+        t?.profile?.teacherProfile?.actionError ||
+          t?.courses?.reviewLikeError ||
+          "Có lỗi xảy ra, vui lòng thử lại.",
+      )
+    } finally {
+      setLikingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(review.reviewId)
+        return next
+      })
+    }
+  }
 
   const modalTitle = (
     <div className="flex items-center gap-2">
       <span className="w-2.5 h-2.5 rounded-full bg-[#990011] shrink-0" />
       <span className="font-extrabold text-slate-900 dark:text-white text-lg sm:text-xl">
-        {t.courses?.reviewsAboutTeacher
+        {t.courses?.student?.reviewsAboutTeacher
           ?.replace("{{name}}", teacherName)
           ?.replace("{{count}}", reviewCount) ||
+          t.courses?.reviewsAboutTeacher
+            ?.replace("{{name}}", teacherName)
+            ?.replace("{{count}}", reviewCount) ||
           `Nhận xét về ${teacherName} (${reviewCount})`}
       </span>
     </div>
@@ -157,15 +258,24 @@ const TeacherReviewsModal = ({
                 <Star
                   key={s}
                   size={16}
-                  className="fill-amber-400 text-amber-400"
+                  className={
+                    s <= filledStars
+                      ? "fill-amber-400 text-amber-400"
+                      : "text-slate-200 dark:text-[#333333]"
+                  }
                 />
               ))}
             </div>
             <span className="text-xs text-slate-500 dark:text-gray-400 font-medium mt-1">
-              {t.courses?.basedOnReviews?.replace(
+              {t.courses?.student?.basedOnReviews?.replace(
                 "{{count}}",
                 formatTeacherNumber(reviewCount)
-              ) || `Dựa trên ${reviewCount} nhận xét`}
+              ) ||
+                t.courses?.basedOnReviews?.replace(
+                  "{{count}}",
+                  formatTeacherNumber(reviewCount)
+                ) ||
+                `Dựa trên ${reviewCount} nhận xét`}
             </span>
           </div>
 
@@ -189,7 +299,10 @@ const TeacherReviewsModal = ({
                     isSelected ? "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200" : "text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-[#2A2A2A]"
                   }`}
                 >
-                  <span className="w-10 shrink-0">{star} sao</span>
+                  <span className="w-10 shrink-0">
+                    {t.courses?.starsCount?.replace("{{count}}", star) ||
+                      `${star} sao`}
+                  </span>
                   <div className="flex-1 h-2 rounded-full bg-slate-100 dark:bg-[#333333] overflow-hidden">
                     <div
                       className="h-full bg-[#FBBF24] rounded-full transition-all duration-300"
@@ -205,6 +318,36 @@ const TeacherReviewsModal = ({
           </div>
         </div>
 
+        {/* Highlight tag chips (Q14) — combines AND with stars/sort/keyword */}
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedTag("ALL")}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+              selectedTag === "ALL"
+                ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
+            }`}
+          >
+            {t.courses?.allTags || "Tất cả"} ({reviewCount})
+          </button>
+          {TEACHER_HIGHLIGHT_TAGS.map((tag) => (
+            <button
+              key={tag.code}
+              type="button"
+              onClick={() => setSelectedTag(tag.code)}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                selectedTag === tag.code
+                  ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                  : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
+              }`}
+            >
+              {getTeacherTagLabel(tag.code, t.courses?.teacherReviewTags)} (
+              {Number(tagCounts?.[tag.code] || 0)})
+            </button>
+          ))}
+        </div>
+
         {/* Filter Controls Row: Star Filter, Sort, Search */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-slate-100 dark:border-[#333333]">
           {/* Stars Dropdown */}
@@ -212,15 +355,20 @@ const TeacherReviewsModal = ({
             <select
               value={selectedStars}
               onChange={(e) => setSelectedStars(Number(e.target.value))}
-              aria-label={t.courses?.filterByStars || "Lọc theo số sao"}
+              aria-label={
+                t.courses?.student?.filterByStars ||
+                t.courses?.filterByStars ||
+                "Lọc theo số sao"
+              }
               className="w-full h-10 appearance-none pl-3 pr-8 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-slate-50/50 dark:bg-[#242424] text-xs font-bold text-slate-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011] cursor-pointer"
             >
-              <option value={0}>Tất cả sao</option>
-              <option value={5}>5 sao</option>
-              <option value={4}>4 sao</option>
-              <option value={3}>3 sao</option>
-              <option value={2}>2 sao</option>
-              <option value={1}>1 sao</option>
+              <option value={0}>{t.courses?.allStars || "Tất cả sao"}</option>
+              {[5, 4, 3, 2, 1].map((value) => (
+                <option key={value} value={value}>
+                  {t.courses?.starsCount?.replace("{{count}}", value) ||
+                    `${value} sao`}
+                </option>
+              ))}
             </select>
             <ChevronDown
               size={14}
@@ -233,12 +381,22 @@ const TeacherReviewsModal = ({
             <select
               value={selectedSort}
               onChange={(e) => setSelectedSort(e.target.value)}
-              aria-label={t.courses?.sortReviews || "Sắp xếp nhận xét"}
+              aria-label={
+                t.courses?.student?.sortReviews ||
+                t.courses?.sortReviews ||
+                "Sắp xếp nhận xét"
+              }
               className="w-full h-10 appearance-none pl-3 pr-8 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-slate-50/50 dark:bg-[#242424] text-xs font-bold text-slate-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011] cursor-pointer"
             >
-              <option value="newest">Mới nhất</option>
-              <option value="highest">Đánh giá cao nhất</option>
-              <option value="lowest">Đánh giá thấp nhất</option>
+              <option value="newest">
+                {t.courses?.sortNewest || "Mới nhất"}
+              </option>
+              <option value="highest">
+                {t.courses?.sortHighest || "Đánh giá cao nhất"}
+              </option>
+              <option value="lowest">
+                {t.courses?.sortLowest || "Đánh giá thấp nhất"}
+              </option>
             </select>
             <ChevronDown
               size={14}
@@ -256,7 +414,9 @@ const TeacherReviewsModal = ({
               type="text"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
-              placeholder="Tìm trong nhận xét..."
+              placeholder={
+                t.courses?.searchReviewsPlaceholder || "Tìm trong nhận xét..."
+              }
               className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-slate-50/50 dark:bg-[#242424] text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011]"
             />
           </div>
@@ -277,7 +437,8 @@ const TeacherReviewsModal = ({
           </div>
         ) : accumulatedReviews.length === 0 ? (
           <div className="p-12 text-center bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-[#3F3F3F] text-slate-400 dark:text-gray-400 text-xs sm:text-sm">
-            {t.courses?.noMatchingReviews ||
+            {t.courses?.student?.noMatchingReviews ||
+              t.courses?.noMatchingReviews ||
               "Không tìm thấy nhận xét phù hợp với điều kiện lọc."}
           </div>
         ) : (
@@ -296,16 +457,29 @@ const TeacherReviewsModal = ({
                   className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs flex flex-col gap-2.5"
                 >
                   <div className="flex items-center justify-between">
-                    {/* Student Real Name (BR-EX-GV-09) */}
-                    <span className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                      {rev.studentName}
+                    {/* Student avatar + name (BR-EX-GV-09) */}
+                    <span className="flex min-w-0 items-center gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                      <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-[#2A2A2A]">
+                        {rev.studentAvatar ? (
+                          <img
+                            src={rev.studentAvatar}
+                            alt={rev.studentName || "Học viên"}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-[10px] font-black text-slate-500 dark:text-gray-300">
+                            {(rev.studentName || "H").slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
+                      </span>
+                      <span className="truncate">{rev.studentName}</span>
                       {rev.isAnonymous && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
                           {t.courses?.anonymousBadge || "Ẩn danh"}
                         </span>
                       )}
                     </span>
-                    <span className="text-[11px] text-slate-400 dark:text-gray-500">
+                    <span className="shrink-0 text-[11px] text-slate-400 dark:text-gray-500">
                       {revDate}
                     </span>
                   </div>
@@ -353,10 +527,33 @@ const TeacherReviewsModal = ({
                         to={`/explore-courses/class/${rev.classId}`}
                         className="text-[11px] font-bold text-[#990011] dark:text-[#FF6B6B] hover:underline"
                       >
-                        Lớp: {rev.className}
+                        {t.courses?.classLabel || "Lớp:"} {rev.className}
                       </Link>
                     </div>
                   )}
+
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleLike(rev)}
+                      disabled={likingIds.has(rev.reviewId)}
+                      aria-pressed={Boolean(rev.isLiked)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold transition disabled:opacity-60 ${
+                        rev.isLiked
+                          ? "bg-[#990011]/10 text-[#990011] dark:bg-[#FF6B6B]/15 dark:text-[#FF8A8A]"
+                          : "text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-[#2A2A2A]"
+                      }`}
+                    >
+                      {likingIds.has(rev.reviewId) ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : (
+                        <ThumbsUp size={12} />
+                      )}
+                      {Number(rev.likeCount || 0) > 0
+                        ? formatTeacherNumber(rev.likeCount)
+                        : ""}
+                    </button>
+                  </div>
                 </div>
               )
             })}
@@ -368,7 +565,9 @@ const TeacherReviewsModal = ({
             {isFetching && (
               <div className="flex items-center justify-center py-4 text-xs font-semibold text-slate-400 dark:text-gray-500 gap-2">
                 <Loader2 size={16} className="animate-spin text-[#990011] dark:text-[#FF6B6B]" />
-                <span>Đang tải thêm nhận xét...</span>
+                <span>
+                  {t.courses?.loadingMoreReviews || "Đang tải thêm nhận xét..."}
+                </span>
               </div>
             )}
           </>

@@ -33,6 +33,19 @@ export const userApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["UserProfile", "User", "PublicProfile"],
     }),
+    updateInstructorIntroduction: builder.mutation({
+      query: ({ introduction }) => ({
+        url: "/InstructorProfile/my/introduction",
+        method: "PUT",
+        body: { introduction },
+      }),
+      invalidatesTags: [
+        "InstructorProfile",
+        "ExploreTeachers",
+        "PublicProfile",
+        "UserProfile",
+      ],
+    }),
     changePassword: builder.mutation({
       query: (data) => ({
         url: "/user-profile/change-password",
@@ -141,7 +154,7 @@ export const userApi = baseApi.injectEndpoints({
         method: "POST",
         body: formData,
       }),
-      invalidatesTags: ["UserProfile", "User", "PublicProfile"],
+      invalidatesTags: ["UserProfile", "User", "PublicProfile", "ExploreTeachers"],
     }),
     updateCover: builder.mutation({
       query: (formData) => ({
@@ -149,7 +162,7 @@ export const userApi = baseApi.injectEndpoints({
         method: "POST",
         body: formData,
       }),
-      invalidatesTags: ["UserProfile", "User", "PublicProfile"],
+      invalidatesTags: ["UserProfile", "User", "PublicProfile", "ExploreTeachers"],
     }),
     uploadMeetingAvatar: builder.mutation({
       query: (formData) => ({
@@ -168,6 +181,7 @@ export const {
   useLazyGetUserProfileQuery,
   useGetPublicProfileQuery,
   useUpdateUserProfileMutation,
+  useUpdateInstructorIntroductionMutation,
   useChangePasswordMutation,
   useRequestUserProfileOtpMutation,
   useRequestEmailChangeOtpMutation,

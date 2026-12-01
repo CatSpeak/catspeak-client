@@ -198,6 +198,50 @@ const AccountSettingsForm = ({
                     containerClassName="!gap-0"
                   />
                 </div>
+
+                {/* Personal Bio (students) — shares the personal info Save/Cancel */}
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>
+                      {t.profile?.bio?.label || "Giới thiệu cá nhân (Bio)"}
+                    </Label>
+                    <span
+                      className={`text-xs font-medium tabular-nums ${
+                        (formData.bio || "").length > 300
+                          ? "text-red-500"
+                          : "text-gray-400 dark:text-neutral-500"
+                      }`}
+                    >
+                      {(formData.bio || "").length}/300
+                    </span>
+                  </div>
+                  <textarea
+                    name="bio"
+                    rows={3}
+                    value={formData.bio || ""}
+                    onChange={onChange}
+                    disabled={!isEditingPersonal || isUpdating}
+                    placeholder={
+                      t.profile?.bio?.placeholder ||
+                      "Nhập giới thiệu cá nhân của bạn..."
+                    }
+                    aria-label={t.profile?.bio?.label || "Giới thiệu cá nhân (Bio)"}
+                    className={`w-full resize-none rounded border px-3 py-2 text-sm text-gray-900 dark:text-white bg-gray-50/50 dark:bg-[#242424] placeholder:text-gray-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#990011]/20 focus:border-[#990011] disabled:opacity-60 ${
+                      errors?.bio
+                        ? "border-red-500"
+                        : "border-border dark:border-[#3F3F3F]"
+                    }`}
+                  />
+                  <p className="text-xs text-gray-500 dark:text-neutral-400">
+                    {t.profile?.bio?.helper ||
+                      "Hiển thị trên trang hồ sơ cá nhân bên dưới tên của bạn."}
+                  </p>
+                  {errors?.bio && (
+                    <p role="alert" className="text-xs text-red-500">
+                      {errors.bio}
+                    </p>
+                  )}
+                </div>
               </>
             )}
           </div>

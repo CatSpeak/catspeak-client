@@ -42,6 +42,14 @@ import viRecordings from "@/shared/i18n/locales/vi/recordings"
 import enRecordings from "@/shared/i18n/locales/en/recordings"
 import zhRecordings from "@/shared/i18n/locales/zh/recordings"
 import jaRecordings from "@/shared/i18n/locales/ja/recordings"
+import viProfile from "@/shared/i18n/locales/vi/pages/profile"
+import enProfile from "@/shared/i18n/locales/en/pages/profile"
+import zhProfile from "@/shared/i18n/locales/zh/pages/profile"
+import jaProfile from "@/shared/i18n/locales/ja/pages/profile"
+import viCourses from "@/shared/i18n/locales/vi/courses"
+import enCourses from "@/shared/i18n/locales/en/courses"
+import zhCourses from "@/shared/i18n/locales/zh/courses"
+import jaCourses from "@/shared/i18n/locales/ja/courses"
 import { billingTranslations } from "@/features/billing/i18n"
 
 const dicts = {
@@ -269,6 +277,70 @@ describe("ISS-11/35/48/69/75: i18n keys exist in vi, en, zh and ja", () => {
   ])("calendar.%s is translated", (key) => {
     for (const lang of ["vi", "en", "zh", "ja"]) {
       expect(dicts.calendar[lang][key], `${lang}.calendar.${key}`).toBeTruthy()
+    }
+  })
+})
+
+describe("Teacher profile & personal bio i18n parity", () => {
+  const profileDicts = {
+    vi: viProfile,
+    en: enProfile,
+    zh: zhProfile,
+    ja: jaProfile,
+  }
+  const courseDicts = {
+    vi: viCourses,
+    en: enCourses,
+    zh: zhCourses,
+    ja: jaCourses,
+  }
+
+  const getPath = (value, path) =>
+    path.split(".").reduce((current, key) => current?.[key], value)
+
+  it.each([
+    "teacherProfile.addFriend",
+    "teacherProfile.roleFilter",
+    "teacherProfile.decline",
+    "teacherProfile.weekdays.mon",
+    "teacherProfile.weekdays.sun",
+    "personalInfo.saving",
+    "personalInfo.cropAvatarTitle",
+    "personalInfo.cropCoverTitle",
+    "home.postsError",
+    "home.retry",
+    "home.loadingMore",
+  ])("profile.%s exists in all four locales", (path) => {
+    for (const [lang, dict] of Object.entries(profileDicts)) {
+      const value = getPath(dict, path)
+      expect(typeof value, `${lang}.${path}`).toBe("string")
+      expect(value.length, `${lang}.${path}`).toBeGreaterThan(0)
+    }
+  })
+
+  it.each([
+    "starsCount",
+    "allStars",
+    "sortNewest",
+    "sortHighest",
+    "sortLowest",
+    "searchReviewsPlaceholder",
+    "classLabel",
+    "loadingMoreReviews",
+    "reviewLikeError",
+  ])("courses.%s exists in all four locales", (path) => {
+    for (const [lang, dict] of Object.entries(courseDicts)) {
+      const value = getPath(dict, path)
+      expect(typeof value, `${lang}.${path}`).toBe("string")
+      expect(value.length, `${lang}.${path}`).toBeGreaterThan(0)
+    }
+  })
+
+  it("keeps the {{count}} placeholder in every starsCount translation", () => {
+    for (const [lang, dict] of Object.entries(courseDicts)) {
+      expect(dict.starsCount, `${lang}.courses.starsCount`).toContain(
+        "{{count}}",
+      )
     }
   })
 })

@@ -22,6 +22,7 @@ import ProfileFriendsTab from "../components/ProfileFriendsTab"
 import ProfileMaterialsTab from "../components/ProfileMaterialsTab"
 import CompletedClass from "../components/CompletedClass"
 import useRoleOverride from "@/features/courses/components/RoleSwitcher"
+import TeacherProfileView from "@/features/courses/components/teacher-profile/TeacherProfileView"
 
 export const PROFILE_TAB_ALIASES = {
   home: "home",
@@ -167,6 +168,20 @@ const ProfilePage = () => {
   }
 
   if (isLoading) return <ProfilePageSkeleton />
+
+  // Q1: a Teacher account renders the unified 4-tab TeacherProfileView on both
+  // /workspace/profile/:accountId and /explore/teachers/:slugOrId.
+  if (
+    targetAccountId &&
+    Boolean(profile?.isTeacher || profile?.accountType === "Teacher")
+  ) {
+    return (
+      <TeacherProfileView
+        slugOrId={profile?.teacherSlug || String(targetAccountId)}
+        showBreadcrumbs={false}
+      />
+    )
+  }
 
   // ISS-78: never flash an empty own-profile ("U" avatar) while the auth user
   // is still being hydrated from `/Account/profile`.

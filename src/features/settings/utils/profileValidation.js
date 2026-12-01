@@ -26,6 +26,7 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
     address: null,
     phoneNumber: null,
     email: null,
+    bio: null,
   };
 
   if (editingField === "fullName") payload.fullName = formData.fullName;
@@ -46,6 +47,8 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
     payload.timeZone = formData.timeZone;
     payload.dateOfBirth = formData.dateOfBirth || null;
     payload.address = formData.address;
+    // Always send a string for bio: "" means delete, null (other fields) means keep.
+    payload.bio = formData.bio ?? "";
   }
 
   if (editingField === "securityInfo") {

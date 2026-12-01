@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   params: new URLSearchParams(),
   navigate: vi.fn(),
   roleState: { isTeacher: false, isTeacherProfile: false },
+  publicProfile: {},
 }))
 
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
@@ -44,7 +45,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 }))
 
 vi.mock("@/store/api/userApi", () => ({
-  useGetPublicProfileQuery: () => ({ data: {}, isLoading: false }),
+  useGetPublicProfileQuery: () => ({ data: mocks.publicProfile, isLoading: false }),
 }))
 
 vi.mock("@/store/api/social/friendshipApi", () => ({
@@ -56,7 +57,13 @@ vi.mock("@/store/api/social/friendshipApi", () => ({
 }))
 
 vi.mock("../components/SocialProfileHeader", () => ({
-  default: () => <header data-testid="profile-header" />,
+  default: ({ profile, isOwnProfile }) => (
+    <header
+      data-testid="profile-header"
+      data-bio={profile?.bio || ""}
+      data-own={String(Boolean(isOwnProfile))}
+    />
+  ),
 }))
 vi.mock("../components/ProfilePageSkeleton", () => ({ default: () => null }))
 vi.mock("../components/ProfileHomeTab", () => ({
@@ -73,6 +80,13 @@ vi.mock("../components/ProfileMaterialsTab", () => ({
 }))
 vi.mock("../components/CompletedClass", () => ({
   default: () => <div data-testid="completed-tab" />,
+}))
+vi.mock("@/features/courses/components/teacher-profile/TeacherProfileView", () => ({
+  default: ({ slugOrId, showBreadcrumbs }) => (
+    <div data-testid="teacher-profile-view" data-slug={slugOrId}>
+      {showBreadcrumbs ? "breadcrumbs" : "no-breadcrumbs"}
+    </div>
+  ),
 }))
 vi.mock("@/shared/components/ui/animations/FluentAnimation", () => ({
   default: ({ children }) => <div>{children}</div>,
@@ -176,11 +190,51 @@ describe("R1-1: shared material token cleanup must not unmount the documents tab
   })
 })
 
+describe("Q1: Teacher accounts render the unified TeacherProfileView", () => {
+  beforeEach(() => {
+    mocks.params = new URLSearchParams()
+    mocks.navigate.mockClear()
+    mocks.roleState = { isTeacher: false, isTeacherProfile: false }
+  })
+
+  it("routes a Teacher target to the 4-tab view with the teacher slug", () => {
+    mocks.publicProfile = {
+      accountId: 446,
+      isTeacher: true,
+      teacherSlug: "nguyen-van-a-446",
+      bio: "Teacher bio",
+    }
+
+    const { container } = mount()
+    const view = container.querySelector('[data-testid="teacher-profile-view"]')
+
+    expect(view).toBeTruthy()
+    expect(view.getAttribute("data-slug")).toBe("nguyen-van-a-446")
+    expect(view.textContent).toContain("no-breadcrumbs")
+  })
+
+  it("keeps Student profiles on SocialProfileHeader and forwards the personal bio", () => {
+    mocks.publicProfile = {
+      accountId: 446,
+      isTeacher: false,
+      fullName: "Student A",
+      bio: "Xin chào, mình là học viên.",
+    }
+
+    const { container } = mount()
+    const header = container.querySelector('[data-testid="profile-header"]')
+
+    expect(container.querySelector('[data-testid="teacher-profile-view"]')).toBeNull()
+    expect(header.getAttribute("data-bio")).toBe("Xin chào, mình là học viên.")
+  })
+})
+
 describe("ISS-15: documents tab is teacher-only on the personal profile", () => {
   beforeEach(() => {
     mocks.params = new URLSearchParams()
     mocks.navigate.mockClear()
     mocks.roleState = { isTeacher: false, isTeacherProfile: false }
+    mocks.publicProfile = {}
   })
 
   it("hides the documents tab for a Student owner", () => {
