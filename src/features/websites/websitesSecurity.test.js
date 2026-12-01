@@ -93,6 +93,16 @@ describe("ISS-03 / ISS-46: CSP and resource icon consistency", () => {
     }
   })
 
+  it("allows CARTO basemap tiles and Leaflet marker icons in img-src without wildcard https:", () => {
+    for (const { value } of rules) {
+      const imgSrc = directive(value, "img-src")
+      expect(imgSrc).not.toMatch(/(^|\s)https:(\s|$)/)
+      expect(imgSrc).toContain("https://*.basemaps.cartocdn.com")
+      expect(imgSrc).not.toContain("openstreetmap.org")
+      expect(imgSrc).toContain("https://unpkg.com")
+    }
+  })
+
   it("self-hosts every card image and never stores SVG or remote URLs", () => {
     const data = fs.readFileSync(
       path.join(ROOT, "src/features/websites/config/websitesCatalog.js"),
