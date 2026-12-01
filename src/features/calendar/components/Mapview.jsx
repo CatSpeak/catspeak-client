@@ -30,6 +30,34 @@ const geocodeCache = {}
 
 const getMapEventKey = (ev) => ev?.occurrenceId ?? ev?.eventId ?? ev?.id
 
+const GEOAPIFY_ATTRIBUTION =
+  'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> | &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+
+/**
+ * Resolves Geoapify raster tile configuration for the current theme.
+ * Returns `url: null` when `VITE_GEOAPIFY_API_KEY` is unset so Leaflet never requests `?apiKey=undefined`.
+ */
+export function getMapTileConfig({
+  isDark = false,
+  apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY,
+} = {}) {
+  const trimmedKey = typeof apiKey === "string" ? apiKey.trim() : ""
+  if (!trimmedKey) {
+    return {
+      url: null,
+      attribution: GEOAPIFY_ATTRIBUTION,
+      maxZoom: 20,
+    }
+  }
+
+  const style = isDark ? "dark-matter" : "osm-bright"
+  return {
+    url: `https://maps.geoapify.com/v1/tile/${style}/{z}/{x}/{y}{r}.png?apiKey=${encodeURIComponent(trimmedKey)}`,
+    attribution: GEOAPIFY_ATTRIBUTION,
+    maxZoom: 20,
+  }
+}
+
 function MapFlyTo({ center }) {
   const map = useMap()
 
@@ -58,9 +86,7 @@ export default function MapView({
   const [flyTrigger, setFlyTrigger] = useState(0)
   const autoFocusedRef = useRef(false)
 
-  const tileUrl = isDark
-    ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-    : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+  const tileConfig = getMapTileConfig({ isDark })
 
   useEffect(() => {
     let cancelled = false
@@ -194,7 +220,7 @@ export default function MapView({
   }, [markers, selectedEvent, focusLocation])
 
   return (
-    <div className="relative w-full h-[360px] md:h-[420px] overflow-hidden">
+    <div className="relative w-full h-[360px] md:h-[420px] overflow-hidden bg-neutral-100 dark:bg-[#1A1A1A]">
       <MapContainer
         center={activeCenter}
         zoom={15}
@@ -202,12 +228,14 @@ export default function MapView({
         scrollWheelZoom
         className="w-full h-full"
       >
-        <TileLayer
-          key={tileUrl}
-          attribution="&copy; OpenStreetMap contributors &copy; CARTO"
-          url={tileUrl}
-          subdomains="abcd"
-        />
+        {tileConfig.url && (
+          <TileLayer
+            key={tileConfig.url}
+            attribution={tileConfig.attribution}
+            url={tileConfig.url}
+            maxZoom={tileConfig.maxZoom}
+          />
+        )}
 
         {markers.map((marker) => (
           <Marker key={marker.id} position={[marker.lat, marker.lng]}>
