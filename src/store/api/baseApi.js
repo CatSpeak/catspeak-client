@@ -431,7 +431,12 @@ export function createReauthBaseQuery(queryResolver) {
     if (!isAborted && isServerError && !isBrowserOffline()) {
       const isHealthy = await checkIsServerHealthy()
       if (!isHealthy) {
-        savePendingAutoCrashReport({ failedUrl: url, status })
+        // Only genuine HTTP 5xx responses are reportable. A FETCH_ERROR can
+        // simply mean the learner's own network dropped, even when the health
+        // probe also failed, so it must never queue an admin bug report.
+        if (typeof status === "number" && status >= 500) {
+          savePendingAutoCrashReport({ failedUrl: url, status })
+        }
         console.warn(
           AUTH_LOG,
           `Server unreachable for ${url} (health check failed) — not an auth issue, skipping logout`,

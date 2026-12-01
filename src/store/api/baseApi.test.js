@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { checkIsServerHealthy } from "@/shared/utils/healthCheck"
 import { store } from "../index"
 import { decodeJwtPayload, logout, setCredentials } from "../slices/authSlice"
 import { createReauthBaseQuery } from "./baseApi"
@@ -16,6 +17,7 @@ describe("baseApi auth revocation, rate-limit, and logout reset", () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
+    vi.mocked(checkIsServerHealthy).mockResolvedValue(true)
   })
 
   afterEach(() => {
@@ -190,5 +192,57 @@ describe("baseApi auth revocation, rate-limit, and logout reset", () => {
     expect(r1.data).toEqual({ ok: true })
     expect(r2.data).toEqual({ ok: true })
     expect(authState.token).toBe("header.eyJleHAiOjk5OTk5OTk5OTl9.sig")
+  })
+
+  it("does not persist a pending crash report for FETCH_ERROR", async () => {
+    vi.mocked(checkIsServerHealthy).mockResolvedValue(false)
+
+    const queryResolver = vi.fn(async () => ({
+      error: { status: "FETCH_ERROR", error: "TypeError: Load failed" },
+    }))
+
+    const wrappedQuery = createReauthBaseQuery(queryResolver)
+    await wrappedQuery(
+      { url: "/rooms", method: "GET" },
+      {
+        dispatch: vi.fn(),
+        getState: () => ({
+          auth: { token: null },
+          serverStatus: { isServerDown: false },
+        }),
+        signal: new AbortController().signal,
+      },
+      {},
+    )
+
+    expect(checkIsServerHealthy).toHaveBeenCalled()
+    expect(localStorage.getItem("pending_auto_bug_report")).toBeNull()
+  })
+
+  it("persists a pending crash report for a 502 when the health check fails", async () => {
+    vi.mocked(checkIsServerHealthy).mockResolvedValue(false)
+
+    const queryResolver = vi.fn(async () => ({
+      error: { status: 502, data: { message: "Bad gateway" } },
+    }))
+
+    const wrappedQuery = createReauthBaseQuery(queryResolver)
+    await wrappedQuery(
+      { url: "/rooms", method: "GET" },
+      {
+        dispatch: vi.fn(),
+        getState: () => ({
+          auth: { token: null },
+          serverStatus: { isServerDown: false },
+        }),
+        signal: new AbortController().signal,
+      },
+      {},
+    )
+
+    const pending = JSON.parse(localStorage.getItem("pending_auto_bug_report"))
+    expect(pending.category).toBe("system_auto")
+    expect(pending.createdAt).toBeTypeOf("number")
+    expect(pending.description).toContain("502")
   })
 })
