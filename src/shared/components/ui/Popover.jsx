@@ -37,6 +37,8 @@ const Popover = ({
     onOpenChange?.(isOpen)
   }, [isOpen, onOpenChange])
 
+  useEffect(() => () => clearTimeout(hoverTimeoutRef.current), [])
+
   const [actualPlacement, setActualPlacement] = useState(placement)
   const [coords, setCoords] = useState({
     top: 0,
@@ -199,33 +201,43 @@ const Popover = ({
 
   // Click outside and scroll/resize handling
   useEffect(() => {
+    // `resize`/`scroll` listeners can receive `window` or `document` as the
+    // event target, which is not a DOM Node — calling `.contains()` on it
+    // throws `TypeError: parameter 1 is not of type 'Node'`.
+    const isNodeTarget = (target) =>
+      typeof Node !== "undefined" && target instanceof Node
+
     const handleClickOutside = (e) => {
+      if (!isOpen || !isNodeTarget(e.target)) return
       if (
-        isOpen &&
-        containerRef.current &&
-        !containerRef.current.contains(e.target) &&
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target)
+        containerRef.current?.contains(e.target) ||
+        popoverRef.current?.contains(e.target)
       ) {
-        setIsOpen(false)
+        return
       }
+      setIsOpen(false)
     }
 
     const handleScrollOrResize = (e) => {
-      // Ignore scroll events from within the popover itself so internal scrolling works
-      if (popoverRef.current && popoverRef.current.contains(e.target)) return
-      if (isOpen) {
-        if (e.type === "resize") {
-          updateCoords()
-        } else {
-          setIsOpen(false)
-        }
+      if (e.type === "resize") {
+        if (isOpen) updateCoords()
+        return
       }
+      // Ignore scroll events from within the popover itself so internal scrolling works
+      if (isNodeTarget(e.target) && popoverRef.current?.contains(e.target)) {
+        return
+      }
+      if (isOpen) setIsOpen(false)
+    }
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setIsOpen(false)
     }
 
     let scrollTimeout
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside)
+      document.addEventListener("keydown", handleKeyDown)
       window.addEventListener("resize", handleScrollOrResize)
       // Delay attaching scroll to avoid immediate closing from layout shifts
       scrollTimeout = setTimeout(() => {
@@ -236,6 +248,7 @@ const Popover = ({
     return () => {
       clearTimeout(scrollTimeout)
       document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
       window.removeEventListener("resize", handleScrollOrResize)
       window.removeEventListener("scroll", handleScrollOrResize, true)
     }
@@ -272,7 +285,7 @@ const Popover = ({
     if (!openOnHover) return
     hoverTimeoutRef.current = setTimeout(() => {
       setIsOpen(false)
-    }, 150)
+    }, 200)
   }
 
   const animDirection =

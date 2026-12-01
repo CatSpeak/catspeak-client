@@ -16,6 +16,7 @@ import {
 } from "@/store/api/social/friendshipApi"
 import TeacherFriendCard from "./TeacherFriendCard"
 import FriendRequestsModal from "./FriendRequestsModal"
+import FilterSelect from "../FilterSelect"
 
 const RELATION_TABS = ["friends", "following", "followers"]
 const PAGE_SIZE = 12
@@ -354,23 +355,32 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
               </button>
             ))}
 
-            <select
+            <FilterSelect
               value={role}
-              onChange={(event) => setRole(event.target.value)}
-              aria-label={t?.profile?.teacherProfile?.roleFilter || "Vai trò"}
-              className="ml-auto h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 focus:outline-none dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-gray-200"
-            >
-              <option value="all">
-                {t?.profile?.teacherProfile?.roles?.all ||
-                  "Giảng viên và học viên"}
-              </option>
-              <option value="teacher">
-                {t?.profile?.teacherProfile?.roles?.teacher || "Giảng viên"}
-              </option>
-              <option value="student">
-                {t?.profile?.teacherProfile?.roles?.student || "Học viên"}
-              </option>
-            </select>
+              onChange={setRole}
+              options={[
+                {
+                  value: "all",
+                  label:
+                    t?.profile?.teacherProfile?.roles?.all ||
+                    "Giảng viên và học viên",
+                },
+                {
+                  value: "teacher",
+                  label:
+                    t?.profile?.teacherProfile?.roles?.teacher || "Giảng viên",
+                },
+                {
+                  value: "student",
+                  label:
+                    t?.profile?.teacherProfile?.roles?.student || "Học viên",
+                },
+              ]}
+              ariaLabel={t?.profile?.teacherProfile?.roleFilter || "Vai trò"}
+              compact
+              placement="bottom-right"
+              className="ml-auto"
+            />
           </div>
         </div>
 

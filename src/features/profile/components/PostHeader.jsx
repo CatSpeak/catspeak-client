@@ -1,5 +1,5 @@
 import React from "react"
-import { useNavigate, useLocation } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { MoreHorizontal, Edit, Trash2 } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import { IconButton } from "@/shared/components/ui/buttons"
@@ -16,7 +16,6 @@ const PostHeader = ({ post, isOwnProfile, onEdit, onDelete }) => {
   const { t } = useLanguage()
   const { formatTimeAgo } = useTimezone()
   const navigate = useNavigate()
-  const location = useLocation()
   const authorAccountId = post.accountId || post.authorId || post.userId
   const isTeacher = isUserTeacher(post)
 
@@ -62,10 +61,8 @@ const PostHeader = ({ post, isOwnProfile, onEdit, onDelete }) => {
             size={40}
             src={post.avatarUrl}
             name={post.authorName || "User"}
-            accountId={authorAccountId}
             hoverScale={false}
             className="group-hover:opacity-85"
-            onClick={handleProfileClick}
           />
         </div>
         <div>

@@ -28,11 +28,14 @@ const { mockState, toggleLike, authState } = vi.hoisted(() => ({
 
 vi.mock("@/store/api/exploreTeachersApi", () => {
   return {
-    useGetExploreTeacherReviewsQuery: (args) => ({
-      data: mockState.pages[args?.page] ?? mockState.pages[1],
-      isLoading: false,
-      isFetching: false,
-    }),
+    useGetExploreTeacherReviewsQuery: (args) => {
+      mockState.lastArgs = args
+      return {
+        data: mockState.pages[args?.page] ?? mockState.pages[1],
+        isLoading: false,
+        isFetching: false,
+      }
+    },
     useToggleTeacherReviewLikeMutation: () => [
       toggleLike,
       { isLoading: false },
@@ -46,26 +49,20 @@ vi.mock("@/features/auth", () => ({
 
 vi.mock("framer-motion", async () => {
   const React = await import("react")
+  const MotionDiv = React.forwardRef(({ children, ...rest }, ref) => {
+    // Strip framer-motion-only props before handing them to a plain <div>.
+    /* eslint-disable no-unused-vars */
+    const { initial, animate, exit, transition, variants, ...domProps } = rest
+    /* eslint-enable no-unused-vars */
+    return React.createElement("div", { ref, ...domProps }, children)
+  })
   return {
     AnimatePresence: ({ children }) => children,
+    useReducedMotion: () => true,
     motion: new Proxy(
       {},
       {
-        get: () =>
-          React.forwardRef(
-            (
-              {
-                children,
-                initial,
-                animate,
-                exit,
-                transition,
-                variants,
-                ...rest
-              },
-              ref,
-            ) => React.createElement("div", { ref, ...rest }, children),
-          ),
+        get: () => MotionDiv,
       },
     ),
   }
@@ -282,5 +279,34 @@ describe("TeacherReviewsModal highlight tags & anonymous reviews", () => {
     // not leave it stuck at the empty array from the filter reset.
     expect(document.body.textContent).toContain("N.M.A.")
     expect(document.body.textContent).toContain("Giảng viên rất nhiệt tình")
+  })
+
+  it("applies the star filter through the shared dropdown", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <TeacherReviewsModal
+            isOpen
+            onClose={vi.fn()}
+            slugOrId="teacher-1"
+            teacherName="Olivia Rhye"
+          />
+        </MemoryRouter>,
+      )
+    })
+
+    const trigger = document.querySelector('[aria-label="Lọc theo số sao"]')
+    expect(trigger).toBeTruthy()
+
+    await act(async () => trigger.click())
+
+    const option = Array.from(
+      document.querySelectorAll('[role="option"]'),
+    ).find((element) => element.textContent.trim() === "4 sao")
+    expect(option).toBeTruthy()
+
+    await act(async () => option.click())
+
+    expect(mockState.lastArgs?.stars).toBe(4)
   })
 })

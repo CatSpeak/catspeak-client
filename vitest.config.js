@@ -52,6 +52,7 @@ export default defineConfig({
       "src/features/chat/components/ChatSidebar.test.jsx",
       "src/features/websites/**/*.test.{js,jsx}",
       "src/features/courses/components/*.test.jsx",
+      "src/features/courses/components/teacher-profile/**/*.test.jsx",
       "src/features/notifications/**/*.test.{js,jsx}",
       "src/features/courses/data/**/*.test.{js,jsx}",
       "src/features/courses/components/sessions/**/*.test.{js,jsx}",

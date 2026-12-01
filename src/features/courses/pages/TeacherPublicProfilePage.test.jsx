@@ -33,6 +33,7 @@ vi.mock("@/features/auth", () => ({
 
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
+    language: "vi",
     t: {
       profile: {
         personalInfo: { cancel: "Hủy", save: "Lưu" },
@@ -234,6 +235,8 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
     ]) {
       expect(html).toContain(label)
     }
+    expect(html).toContain("Việt Nam")
+    expect(html).not.toContain("Từ Vietnam")
   })
 
   it("shows — instead of 0 for rating when there are no reviews", () => {

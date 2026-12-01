@@ -48,7 +48,7 @@ const TrustScoreBadgePopover = ({ trustScore, t }) => {
         </div>
       }
       content={
-        <div className="w-[286px] p-4 flex flex-col gap-3">
+        <div className="flex w-[286px] flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xl dark:border-[#3F3F3F] dark:bg-[#1E1E1E]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-black text-slate-900 dark:text-white">
               {t?.profile?.trustScore?.title || "Trust Score"}: {score}/100

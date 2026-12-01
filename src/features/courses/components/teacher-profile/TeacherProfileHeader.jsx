@@ -29,6 +29,7 @@ import ImageCropModal from "@/shared/components/ui/ImageCropModal"
 import RequestButton from "@/shared/components/ui/buttons/RequestButton"
 import { validateUploadFile } from "@/shared/utils/fileValidation"
 import { getCountryLabel } from "@/shared/constants/countriesOptions"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import TeacherReportModalFallback from "../TeacherReportModal"
 import { getTeacherInitials } from "../../utils/teacherUtils"
 import TeacherStatsBar from "./TeacherStatsBar"
@@ -42,6 +43,7 @@ const LANGUAGE_CHIP_STYLES = [
 ]
 
 const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
+  const { language } = useLanguage()
   const { isAuthenticated } = useAuth()
   const location = useLocation()
   const authModalCtx = useContext(AuthModalContext)
@@ -319,13 +321,15 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                     </span>
                   )}
                   {teacher?.school && teacher?.country && (
-                    <span className="text-slate-300 dark:text-gray-600">|</span>
+                    <span className="hidden text-slate-300 dark:text-gray-600 sm:inline">
+                      |
+                    </span>
                   )}
                   {teacher?.country && (
                     <span className="inline-flex items-center gap-1">
                       <MapPin size={13} />
                       {t?.profile?.teacherProfile?.fromCountry || "Từ"}{" "}
-                      {getCountryLabel(teacher.country, teacher.country)}
+                      {getCountryLabel(teacher.country, teacher.country, language)}
                     </span>
                   )}
                 </div>

@@ -78,6 +78,9 @@ export default {
     noClasses: "No classes are open for enrollment yet.",
     viewDetail: "View details",
     enrollNow: "Enroll now",
+    chooseClass: "Choose a class",
+    completedNotPublic:
+      "This course has ended and is no longer publicly visible.",
     classFull: "Full",
     remainingSlots: "{{remaining}}/{{capacity}} seats left",
     roomSize: "Class size",

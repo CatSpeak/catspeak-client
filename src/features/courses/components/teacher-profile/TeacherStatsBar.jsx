@@ -41,7 +41,7 @@ const TeacherStatsBar = ({ teacher, t }) => {
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-y-4 pt-5 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-x-1 gap-y-4 pt-5 sm:grid-cols-3 md:grid-cols-5">
       {stats.map((stat) => {
         const Icon = stat.icon
         return (

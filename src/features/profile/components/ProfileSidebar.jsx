@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { useNavigate, useLocation } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import Avatar from "@/shared/components/ui/Avatar"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import ListItem from "@/shared/components/ui/ListItem"
@@ -20,7 +20,6 @@ const getUserRoleLabel = (user, t) => {
 
 const ProfileSidebar = ({ isOwnProfile, onNavigateToFriends }) => {
   const navigate = useNavigate()
-  const location = useLocation()
   const { t } = useLanguage()
   const [sentRequests, setSentRequests] = useState(new Set())
   const [loadingIds, setLoadingIds] = useState(new Set())
@@ -104,19 +103,26 @@ const ProfileSidebar = ({ isOwnProfile, onNavigateToFriends }) => {
               {recommendations.map((user) => (
                 <ListItem
                   key={user.accountId}
+                  as="div"
                   hoverEffect={true}
                   lines={2}
                   className="overflow-hidden"
-                  onClick={() => {
-                    navigate(`/workspace/profile/${user.accountId}`)
-                  }}
                   leftContent={
-                    <Avatar
-                      size={40}
-                      src={user.avatarImageUrl}
-                      name={user.nickname || user.username}
-                      accountId={user.accountId}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate(`/workspace/profile/${user.accountId}`)
+                      }}
+                      aria-label={user.nickname || user.username || "User"}
+                      className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-[#990011]/40"
+                    >
+                      <Avatar
+                        size={40}
+                        src={user.avatarImageUrl}
+                        name={user.nickname || user.username}
+                        clickable={false}
+                      />
+                    </button>
                   }
                   rightContent={
                     sentRequests.has(user.accountId) ? (
@@ -134,16 +140,23 @@ const ProfileSidebar = ({ isOwnProfile, onNavigateToFriends }) => {
                     )
                   }
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="truncate">
-                      {user.nickname || user.username}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigate(`/workspace/profile/${user.accountId}`)
+                    }}
+                    className="flex min-w-0 flex-col items-start text-left"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">
+                        {user.nickname || user.username}
+                      </span>
+                      {user?.isTeacher && <TeacherBadge />}
                     </span>
-                    {user?.isTeacher && <TeacherBadge />}
-                  </div>
-
-                  <span className="text-sm text-secondary dark:text-[#AAAAAA] truncate">
-                    {getUserRoleLabel(user, t)}
-                  </span>
+                    <span className="truncate text-sm text-secondary dark:text-[#AAAAAA]">
+                      {getUserRoleLabel(user, t)}
+                    </span>
+                  </button>
                 </ListItem>
               ))}
             </div>

@@ -78,6 +78,9 @@ export default {
     noClasses: "募集中のクラスはまだありません。",
     viewDetail: "詳細を見る",
     enrollNow: "今すぐ登録",
+    chooseClass: "クラスを選択",
+    completedNotPublic:
+      "このコースは終了しており、公開されていません。",
     classFull: "満席",
     remainingSlots: "残り{{remaining}}/{{capacity}}席",
     roomSize: "定員",

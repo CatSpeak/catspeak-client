@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useContext } from "react"
 import { Link, useLocation } from "react-router-dom"
 import toast from "react-hot-toast"
-import { Star, Search, ChevronDown, Loader2, ThumbsUp } from "lucide-react"
+import { Star, Search, Loader2, ThumbsUp } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
+import FilterSelect from "./FilterSelect"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuth } from "@/features/auth"
 import AuthModalContext from "@/shared/context/AuthModalContext"
@@ -179,6 +180,28 @@ const TeacherReviewsModal = ({
 
   const tagCounts = reviewsResponse?.tagCounts || {}
 
+  const starOptions = [
+    { value: 0, label: t.courses?.allStars || "Tất cả sao" },
+    ...[5, 4, 3, 2, 1].map((star) => ({
+      value: star,
+      label:
+        t.courses?.starsCount?.replace("{{count}}", star) || `${star} sao`,
+    })),
+  ]
+  const sortOptions = [
+    { value: "newest", label: t.courses?.sortNewest || "Mới nhất" },
+    { value: "highest", label: t.courses?.sortHighest || "Đánh giá cao nhất" },
+    { value: "lowest", label: t.courses?.sortLowest || "Đánh giá thấp nhất" },
+  ]
+  const starFilterLabel =
+    t.courses?.student?.filterByStars ||
+    t.courses?.filterByStars ||
+    "Lọc theo số sao"
+  const sortReviewsLabel =
+    t.courses?.student?.sortReviews ||
+    t.courses?.sortReviews ||
+    "Sắp xếp nhận xét"
+
   const handleLike = async (review) => {
     if (!isAuthenticated) {
       authModalCtx?.openAuthModal?.("login", location.pathname)
@@ -351,56 +374,22 @@ const TeacherReviewsModal = ({
         {/* Filter Controls Row: Star Filter, Sort, Search */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-slate-100 dark:border-[#333333]">
           {/* Stars Dropdown */}
-          <div className="sm:col-span-4 relative">
-            <select
+          <div className="sm:col-span-4">
+            <FilterSelect
               value={selectedStars}
-              onChange={(e) => setSelectedStars(Number(e.target.value))}
-              aria-label={
-                t.courses?.student?.filterByStars ||
-                t.courses?.filterByStars ||
-                "Lọc theo số sao"
-              }
-              className="w-full h-10 appearance-none pl-3 pr-8 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-slate-50/50 dark:bg-[#242424] text-xs font-bold text-slate-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011] cursor-pointer"
-            >
-              <option value={0}>{t.courses?.allStars || "Tất cả sao"}</option>
-              {[5, 4, 3, 2, 1].map((value) => (
-                <option key={value} value={value}>
-                  {t.courses?.starsCount?.replace("{{count}}", value) ||
-                    `${value} sao`}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500 pointer-events-none"
+              onChange={(next) => setSelectedStars(Number(next))}
+              options={starOptions}
+              ariaLabel={starFilterLabel}
             />
           </div>
 
           {/* Sort Dropdown */}
-          <div className="sm:col-span-4 relative">
-            <select
+          <div className="sm:col-span-4">
+            <FilterSelect
               value={selectedSort}
-              onChange={(e) => setSelectedSort(e.target.value)}
-              aria-label={
-                t.courses?.student?.sortReviews ||
-                t.courses?.sortReviews ||
-                "Sắp xếp nhận xét"
-              }
-              className="w-full h-10 appearance-none pl-3 pr-8 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-slate-50/50 dark:bg-[#242424] text-xs font-bold text-slate-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011] cursor-pointer"
-            >
-              <option value="newest">
-                {t.courses?.sortNewest || "Mới nhất"}
-              </option>
-              <option value="highest">
-                {t.courses?.sortHighest || "Đánh giá cao nhất"}
-              </option>
-              <option value="lowest">
-                {t.courses?.sortLowest || "Đánh giá thấp nhất"}
-              </option>
-            </select>
-            <ChevronDown
-              size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500 pointer-events-none"
+              onChange={setSelectedSort}
+              options={sortOptions}
+              ariaLabel={sortReviewsLabel}
             />
           </div>
 

@@ -78,6 +78,9 @@ export default {
     noClasses: "Hiện chưa có lớp học nào đang tuyển sinh.",
     viewDetail: "Xem chi tiết",
     enrollNow: "Đăng ký ngay",
+    chooseClass: "Chọn lớp học",
+    completedNotPublic:
+      "Khóa học đã kết thúc và không còn hiển thị công khai.",
     classFull: "Đã đầy chỗ",
     remainingSlots: "Còn {{remaining}}/{{capacity}} chỗ",
     roomSize: "Sĩ số phòng",

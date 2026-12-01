@@ -274,13 +274,15 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onViewAll}
-        className="w-full rounded-xl border border-[#990011] px-4 py-2.5 text-xs font-bold text-[#990011] transition hover:bg-[#990011]/5 dark:border-[#FF6B6B] dark:text-[#FF6B6B] dark:hover:bg-red-950/30 sm:text-sm"
-      >
-        {t?.profile?.teacherProfile?.viewAllReviews || "Xem tất cả đánh giá"}
-      </button>
+      {reviewCount > 0 && (
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="w-full rounded-xl border border-[#990011] px-4 py-2.5 text-xs font-bold text-[#990011] transition hover:bg-[#990011]/5 dark:border-[#FF6B6B] dark:text-[#FF6B6B] dark:hover:bg-red-950/30 sm:text-sm"
+        >
+          {t?.profile?.teacherProfile?.viewAllReviews || "Xem tất cả đánh giá"}
+        </button>
+      )}
     </section>
   )
 }

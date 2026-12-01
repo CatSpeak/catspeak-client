@@ -23,12 +23,7 @@ const TeacherFriendCard = ({
 
   return (
     <article
-      role="button"
-      tabIndex={0}
       onClick={() => onOpen?.(user)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") onOpen?.(user)
-      }}
       className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
     >
       <div
@@ -56,7 +51,16 @@ const TeacherFriendCard = ({
 
       <div className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-8">
         <h3 className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-          {name}
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onOpen?.(user)
+            }}
+            className="block max-w-full truncate text-left hover:underline focus:outline-none focus-visible:underline"
+          >
+            {name}
+          </button>
         </h3>
 
         {isAuthenticated && user?.mutualFriendsCount != null && (

@@ -78,6 +78,8 @@ export default {
     noClasses: "暂无招生中的班级。",
     viewDetail: "查看详情",
     enrollNow: "立即报名",
+    chooseClass: "选择班级",
+    completedNotPublic: "该课程已结束，不再公开展示。",
     classFull: "已满员",
     remainingSlots: "剩余{{remaining}}/{{capacity}}个名额",
     roomSize: "班级人数",

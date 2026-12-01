@@ -307,6 +307,8 @@ describe("Teacher profile & personal bio i18n parity", () => {
     "personalInfo.saving",
     "personalInfo.cropAvatarTitle",
     "personalInfo.cropCoverTitle",
+    "teacherProfile.chooseClass",
+    "teacherProfile.completedNotPublic",
     "home.postsError",
     "home.retry",
     "home.loadingMore",

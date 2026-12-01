@@ -45,6 +45,18 @@ export const formatTeacherNumber = (num) => {
 }
 
 /**
+ * Map a raw language enum (ENGLISH, CHINESE...) to the localized label.
+ * Falls back to a capitalized enum value when the locale has no entry.
+ */
+export const formatCourseLanguage = (language, languages) => {
+  if (!language) return ""
+  const raw = String(language).trim()
+  if (!raw) return ""
+  const key = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
+  return languages?.[key] || key
+}
+
+/**
  * BR-EX-GV-04: Format rating 1 chữ số thập phân
  */
 export const formatRating = (rating) => {

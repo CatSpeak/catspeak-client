@@ -1,6 +1,7 @@
 import React from "react"
 import { Link } from "react-router-dom"
 import { BookOpen } from "lucide-react"
+import { formatCourseLanguage } from "../../utils/teacherUtils"
 
 const StudentAvatarStack = ({ avatars = [], total = 0, borderClass = "" }) => {
   const shown = avatars.slice(0, 2)
@@ -88,10 +89,17 @@ const TeacherCourseCard = ({
         label: t?.profile?.teacherProfile?.viewDetail || "Xem chi tiết",
         to: `/explore-courses/details/${course.courseId}`,
         disabled: !course?.isPubliclyViewable,
+        title: !course?.isPubliclyViewable
+          ? t?.profile?.teacherProfile?.completedNotPublic ||
+            "Khóa học đã kết thúc và không còn hiển thị công khai."
+          : undefined,
       }
     : course?.hasEnrollableClass
       ? {
-          label: t?.profile?.teacherProfile?.enrollNow || "Đăng kí ngay",
+          label:
+            enrollableCount >= 2
+              ? t?.profile?.teacherProfile?.chooseClass || "Chọn lớp học"
+              : t?.profile?.teacherProfile?.enrollNow || "Đăng kí ngay",
           to:
             enrollableCount === 1 && course?.firstEnrollableClassId
               ? `/explore-courses/class/${course.firstEnrollableClassId}/checkout`
@@ -111,6 +119,10 @@ const TeacherCourseCard = ({
         label: t?.profile?.teacherProfile?.viewDetail || "Xem chi tiết",
         to: `/explore-courses/details/${course.courseId}`,
         disabled: !course?.isPubliclyViewable,
+        title: !course?.isPubliclyViewable
+          ? t?.profile?.teacherProfile?.completedNotPublic ||
+            "Khóa học đã kết thúc và không còn hiển thị công khai."
+          : undefined,
       }
     : course?.hasActiveOrOpenClass
       ? {
@@ -143,7 +155,7 @@ const TeacherCourseCard = ({
             total={course?.totalUniqueStudents || 0}
           />
           <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500">
-            {course?.language}
+            {formatCourseLanguage(course?.language, t?.courses?.languages)}
           </span>
         </div>
 
@@ -156,6 +168,7 @@ const TeacherCourseCard = ({
             <button
               type="button"
               disabled
+              title={cta.title}
               className="mt-auto inline-flex items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-400 dark:bg-[#2A2A2A] dark:text-gray-500"
             >
               {cta.label}

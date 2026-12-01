@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { ChevronRight } from "lucide-react"
 import { useAuth } from "@/features/auth"
@@ -30,6 +30,14 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
     isError,
     refetch,
   } = useGetExploreTeacherDetailQuery(slugOrId, { skip: !slugOrId })
+
+  // Navigating from a friend card to another teacher keeps the previous
+  // scroll position; start each teacher profile at the top.
+  useEffect(() => {
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo(0, 0)
+    }
+  }, [slugOrId])
 
   const teacher = response?.data ?? response ?? null
   const teacherAccountId = teacher?.accountId
