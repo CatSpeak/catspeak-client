@@ -318,13 +318,10 @@ export class GalaxyRenderer {
    * Cập nhật trạng thái học của các sao (0..3) mà không cần dựng lại layout.
    */
   setStates(states) {
-    if (
-      !this.gl ||
-      !this.stateBuf ||
-      !states ||
-      states.length !== this.layout.n
-    )
-      return
+    if (!states || states.length !== this.layout.n) return
+    // Fallback 2D đọc layout.states mỗi frame; renderer dựng lại (mất context) cũng lấy từ đây.
+    this.layout.states.set(states)
+    if (!this.gl || !this.stateBuf) return
     const gl = this.gl
     gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBuf)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, states)
@@ -368,7 +365,7 @@ export class GalaxyRenderer {
     gl.useProgram(this.lineProg)
     gl.uniformMatrix4fv(u.lVP, false, camera.vp)
     gl.uniform1f(u.lIntro, intro)
-    gl.uniform1f(u.lAlpha, 0.10)
+    gl.uniform1f(u.lAlpha, 0.1)
     gl.bindVertexArray(this.lineVao)
     gl.drawElements(gl.LINES, this.lineCount, gl.UNSIGNED_INT, 0)
 

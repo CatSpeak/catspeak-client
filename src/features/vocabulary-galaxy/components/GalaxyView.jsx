@@ -26,10 +26,12 @@ const GalaxyView = ({
   clusters = GALAXY_CLUSTERS,
   onWordClick = null,
   showLegend = true,
+  compact = false,
   className = "",
 }) => {
   const { t } = useLanguage()
   const g = t?.vocabularyGalaxy || {}
+  const stateLabel = (s) => g.states?.[s] || GALAXY_STATE_LABELS[s]
 
   const canvasRef = useRef(null)
   const containerRef = useRef(null)
@@ -207,9 +209,11 @@ const GalaxyView = ({
         role="img"
       />
 
-      {/* Nhãn cụm chủ đề: tạm ẩn theo yêu cầu người dùng, giữ các chòm sao làm nhóm trực quan không nhãn */}
-      {/*
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {/* Nhãn cụm chủ đề, vị trí được hook cập nhật mỗi frame */}
+      <div
+        className={`pointer-events-none absolute inset-0 overflow-hidden ${compact ? "hidden" : ""}`}
+        aria-hidden="true"
+      >
         {clusters.map((c, k) => (
           <span
             key={c.id}
@@ -217,13 +221,15 @@ const GalaxyView = ({
               labelRefs.current[k] = el
             }}
             className="absolute left-0 top-0 whitespace-nowrap text-xs font-semibold tracking-wide opacity-0 will-change-transform"
-            style={{ color: c.color, textShadow: "0 0 10px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)" }}
+            style={{
+              color: c.color,
+              textShadow: "0 0 10px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)",
+            }}
           >
             {c.label}
           </span>
         ))}
       </div>
-      */}
 
       {/* Quick Flashcard (Tự động ghim khi bấm, kèm nút đóng X) */}
       <div
@@ -285,7 +291,7 @@ const GalaxyView = ({
                   background: GALAXY_STATE_COLORS[activeWord.aState ?? 0],
                 }}
               />
-              {GALAXY_STATE_LABELS[activeWord.aState ?? 0]}
+              {stateLabel(activeWord.aState ?? 0)}
 
               {onWordClick && (
                 <span className="ml-auto text-xs text-white/50">
@@ -298,7 +304,7 @@ const GalaxyView = ({
       </div>
 
       {/* Legend 4 mức trạng thái */}
-      {showLegend && (
+      {showLegend && !compact && (
         <div className="pointer-events-none absolute right-4 top-4 flex flex-col gap-1 rounded border border-white/15 bg-black/50 px-2 py-1 backdrop-blur-md">
           {[0, 1, 2, 3].map((s) => (
             <div
@@ -319,72 +325,74 @@ const GalaxyView = ({
       )}
 
       {/* Điều khiển góc dưới bên phải */}
-      <div className="pointer-events-none absolute bottom-4 right-4 flex items-center justify-end">
-        <div className="pointer-events-auto flex items-center gap-2">
-          <IconButton
-            title={g.faceOn || "Face-on view (top-down)"}
-            aria-label={g.faceOn || "Face-on view (top-down)"}
-            onClick={setFaceOnView}
-            variant="overlay"
-            innerClassName="border border-white/15 backdrop-blur-md"
-          >
-            <span className="text-xs font-bold tracking-tight">FACE</span>
-          </IconButton>
-          <IconButton
-            title={g.edgeOn || "Edge-on view (profile)"}
-            aria-label={g.edgeOn || "Edge-on view (profile)"}
-            onClick={setEdgeOnView}
-            variant="overlay"
-            innerClassName="border border-white/15 backdrop-blur-md"
-          >
-            <span className="text-xs font-bold tracking-tight">EDGE</span>
-          </IconButton>
-          <IconButton
-            title={g.zoomIn || "Zoom in"}
-            aria-label={g.zoomIn || "Zoom in"}
-            onClick={() => zoomIn(5)}
-            variant="overlay"
-            innerClassName="border border-white/15 backdrop-blur-md"
-          >
-            <ZoomIn />
-          </IconButton>
-          <IconButton
-            title={g.zoomOut || "Zoom out"}
-            aria-label={g.zoomOut || "Zoom out"}
-            onClick={() => zoomOut(5)}
-            variant="overlay"
-            innerClassName="border border-white/15 backdrop-blur-md"
-          >
-            <ZoomOut />
-          </IconButton>
-          <IconButton
-            title={g.resetView || "Reset view"}
-            aria-label={g.resetView || "Reset view"}
-            onClick={resetView}
-            variant="overlay"
-            innerClassName="border border-white/15 backdrop-blur-md"
-          >
-            <RotateCcw />
-          </IconButton>
-          <IconButton
-            title={
-              isFullscreen
-                ? g.exitFullscreen || "Exit fullscreen"
-                : g.fullscreen || "Fullscreen"
-            }
-            aria-label={
-              isFullscreen
-                ? g.exitFullscreen || "Exit fullscreen"
-                : g.fullscreen || "Fullscreen"
-            }
-            onClick={toggleFullscreen}
-            variant="overlay"
-            innerClassName="border border-white/15 backdrop-blur-md"
-          >
-            {isFullscreen ? <Minimize2 /> : <Maximize2 />}
-          </IconButton>
+      {!compact && (
+        <div className="pointer-events-none absolute bottom-4 right-4 flex items-center justify-end">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <IconButton
+              title={g.faceOn || "Face-on view (top-down)"}
+              aria-label={g.faceOn || "Face-on view (top-down)"}
+              onClick={setFaceOnView}
+              variant="overlay"
+              innerClassName="border border-white/15 backdrop-blur-md"
+            >
+              <span className="text-xs font-bold tracking-tight">FACE</span>
+            </IconButton>
+            <IconButton
+              title={g.edgeOn || "Edge-on view (profile)"}
+              aria-label={g.edgeOn || "Edge-on view (profile)"}
+              onClick={setEdgeOnView}
+              variant="overlay"
+              innerClassName="border border-white/15 backdrop-blur-md"
+            >
+              <span className="text-xs font-bold tracking-tight">EDGE</span>
+            </IconButton>
+            <IconButton
+              title={g.zoomIn || "Zoom in"}
+              aria-label={g.zoomIn || "Zoom in"}
+              onClick={() => zoomIn(5)}
+              variant="overlay"
+              innerClassName="border border-white/15 backdrop-blur-md"
+            >
+              <ZoomIn />
+            </IconButton>
+            <IconButton
+              title={g.zoomOut || "Zoom out"}
+              aria-label={g.zoomOut || "Zoom out"}
+              onClick={() => zoomOut(5)}
+              variant="overlay"
+              innerClassName="border border-white/15 backdrop-blur-md"
+            >
+              <ZoomOut />
+            </IconButton>
+            <IconButton
+              title={g.resetView || "Reset view"}
+              aria-label={g.resetView || "Reset view"}
+              onClick={resetView}
+              variant="overlay"
+              innerClassName="border border-white/15 backdrop-blur-md"
+            >
+              <RotateCcw />
+            </IconButton>
+            <IconButton
+              title={
+                isFullscreen
+                  ? g.exitFullscreen || "Exit fullscreen"
+                  : g.fullscreen || "Fullscreen"
+              }
+              aria-label={
+                isFullscreen
+                  ? g.exitFullscreen || "Exit fullscreen"
+                  : g.fullscreen || "Fullscreen"
+              }
+              onClick={toggleFullscreen}
+              variant="overlay"
+              innerClassName="border border-white/15 backdrop-blur-md"
+            >
+              {isFullscreen ? <Minimize2 /> : <Maximize2 />}
+            </IconButton>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }
