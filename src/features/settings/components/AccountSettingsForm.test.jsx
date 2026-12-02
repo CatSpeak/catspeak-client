@@ -74,4 +74,13 @@ describe("Personal Bio (Q2): textarea, counter and validation UI", () => {
     const html = renderToStaticMarkup(<AccountSettingsForm {...baseProps} />)
     expect(html).toMatch(/<textarea[^>]*name="bio"[^>]*disabled/)
   })
+
+  it("asks for the current password in the security editor (F17)", () => {
+    const html = renderToStaticMarkup(
+      <AccountSettingsForm {...baseProps} editingField="securityInfo" />,
+    )
+
+    expect(html).toContain('name="currentPassword"')
+    expect(html).toContain('type="password"')
+  })
 })
