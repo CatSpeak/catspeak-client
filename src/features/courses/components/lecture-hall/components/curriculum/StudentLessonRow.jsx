@@ -24,7 +24,10 @@ import {
   isProtectedMediaUrl,
   openAuthenticatedMediaInNewTab,
 } from "@/shared/utils/authenticatedMedia"
-import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import {
+  getSafeExternalHttpUrl,
+  getYouTubeVideoId,
+} from "@/shared/utils/safeUrl"
 import { sanitizeHtml } from "@/shared/utils/sanitizeHtml"
 
 // Helper function to resolve icon and background based on item type
@@ -85,7 +88,8 @@ const StudentLessonRow = ({
     locale,
     formatDateTime,
   )
-  const isYoutubeLink = displayData.type === "link" && displayData.meta && (displayData.meta.includes("youtube.com") || displayData.meta.includes("youtu.be"))
+  const isYoutubeLink =
+    displayData.type === "link" && Boolean(getYouTubeVideoId(displayData.meta))
   const config = getItemConfig(displayData.type || "assignment")
   const IconComponent = config.Icon
 
@@ -100,29 +104,10 @@ const StudentLessonRow = ({
     }
   }
 
-  const youtubeId = useMemo(() => {
-    if (!isYoutubeLink || !displayData.meta) return null
-    let result = null
-    try {
-      const url = new URL(displayData.meta.trim())
-      if (url.hostname.includes("youtube.com")) {
-        if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
-        else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
-        else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (url.hostname.includes("youtu.be")) {
-        result = url.pathname.slice(1)
-      }
-    } catch {
-      result = null
-    }
-
-    if (!result) {
-      const match = displayData.meta.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/)
-      result = match ? match[1] : null
-    }
-
-    return result
-  }, [isYoutubeLink, displayData.meta])
+  const youtubeId = useMemo(
+    () => (isYoutubeLink ? getYouTubeVideoId(displayData.meta) : null),
+    [isYoutubeLink, displayData.meta],
+  )
 
   // Hide if not visible to students
   if (item.isVisibleToStudents === false) return null

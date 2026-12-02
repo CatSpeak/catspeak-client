@@ -20,7 +20,8 @@ const toText = (value) =>
 
 const toSafeInternalPath = (value) => {
   const path = toText(value).trim()
-  return path.startsWith("/") && !path.startsWith("//") ? path : ""
+  if (!path || path.includes("\\") || path.startsWith("//")) return ""
+  return path.startsWith("/") ? path : ""
 }
 
 const normalizeActivityType = (value) =>

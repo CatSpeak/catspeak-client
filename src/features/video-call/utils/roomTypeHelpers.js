@@ -70,6 +70,24 @@ export const isRoomHost = (room, userOrAccountId) => {
  * @param {string|number} [roomType] - Optional explicit roomType if room object is not provided
  * @returns {boolean}
  */
+/**
+ * F15: the speaking-stats API is Teacher/Host/Admin only. `UserProfileDto`
+ * exposes `isTeacher` (not `roleId`), so both host and teacher co-hosts must
+ * pass this check; students must not see the menu/widget at all.
+ */
+export const canViewSpeakingTimeBalance = (user, isHost = false) => {
+  if (isHost) return true
+  if (!user) return false
+  return (
+    user.isTeacher === true ||
+    user.accountType === "Teacher" ||
+    user.role === "Teacher" ||
+    user.roleName === "Admin" ||
+    user.role === "Admin" ||
+    user.roleId === 1
+  )
+}
+
 export const isSpeakingTimeBalanceSupported = (room, roomType) => {
   if (!room && roomType == null) return false;
 

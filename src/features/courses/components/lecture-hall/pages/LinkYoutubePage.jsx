@@ -6,7 +6,7 @@ import { ArrowLeft, VideoOff } from 'lucide-react'
 import { LoadingSpinner } from '@/shared/components/ui/indicators'
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import { getSafeExternalHttpUrl, getYouTubeVideoId } from "@/shared/utils/safeUrl"
 
 const LinkYoutubePage = () => {
   const { id: classId, itemId } = useParams()
@@ -53,36 +53,11 @@ const LinkYoutubePage = () => {
     [linkItem],
   )
 
-  const youtubeId = useMemo(() => {
-    if (!safeLinkUrl) return null
-    let result = null
-    try {
-      const url = new URL(safeLinkUrl)
-      const isYouTubeHost =
-        url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com")
-      const isShortHost =
-        url.hostname === "youtu.be" || url.hostname.endsWith(".youtu.be")
-      if (isYouTubeHost) {
-        if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
-        else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
-        else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (isShortHost) {
-        result = url.pathname.slice(1)
-      }
-    } catch {
-      result = null
-    }
-
-    // Fallback if URL API didn't find anything
-    if (!result) {
-      const match = safeLinkUrl.match(
-        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/,
-      )
-      result = match ? match[1] : null
-    }
-
-    return result && /^[A-Za-z0-9_-]{11}$/.test(result) ? result : null
-  }, [safeLinkUrl])
+  // CS-21: only a real YouTube host may enable the embed branch.
+  const youtubeId = useMemo(
+    () => (safeLinkUrl ? getYouTubeVideoId(safeLinkUrl) : null),
+    [safeLinkUrl],
+  )
 
   if (isLoading) {
     return (

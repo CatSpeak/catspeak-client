@@ -3,7 +3,13 @@ import { FileText, Image as ImageIcon, Film, Music, FileSpreadsheet, FileIcon, D
 import { getImageUrl } from '@/shared/utils/imageUtils';
 import { downloadAuthenticatedFile, useAuthenticatedMediaUrl } from '@/shared/utils/authenticatedMedia';
 
-const FilePreview = ({ url, fileName, isThumbnail = false, className = '' }) => {
+const FilePreview = ({
+  url,
+  fileName,
+  isThumbnail = false,
+  allowDownload = true,
+  className = '',
+}) => {
   const resolvedInputUrl = getImageUrl(url);
   const { url: mediaUrl, isLoading: isMediaLoading } = useAuthenticatedMediaUrl(
     resolvedInputUrl,
@@ -64,14 +70,16 @@ const FilePreview = ({ url, fileName, isThumbnail = false, className = '' }) => 
           <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate max-w-xs">
             {fileName || 'Document'}
           </p>
-          <button
-            type="button"
-            onClick={() => downloadAuthenticatedFile(resolvedInputUrl, fileName || 'document')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#990011] hover:bg-[#80000e] text-white text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Download to view safely
-          </button>
+          {allowDownload && (
+            <button
+              type="button"
+              onClick={() => downloadAuthenticatedFile(resolvedInputUrl, fileName || 'document')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#990011] hover:bg-[#80000e] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Download to view safely
+            </button>
+          )}
         </div>
       </div>
     );

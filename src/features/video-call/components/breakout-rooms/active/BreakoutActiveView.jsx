@@ -20,6 +20,7 @@ import BreakoutActiveFooter from "./BreakoutActiveFooter"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useDragScroll } from "../../../hooks/useDragScroll"
 import { useBreakoutSpeakingStats } from "../../../hooks/useBreakoutSpeakingStats"
+import { canViewSpeakingTimeBalance } from "../../../utils/roomTypeHelpers"
 
 const BreakoutActiveView = ({
   sessionId,
@@ -33,6 +34,10 @@ const BreakoutActiveView = ({
   const { t } = useLanguage()
   const dispatch = useDispatch()
   const { callInfo } = useSelector((s) => s.videoCall)
+  const canViewStats = canViewSpeakingTimeBalance(callInfo?.user, isHost)
+  const numericRoomId =
+    callInfo?.apiRoomId ??
+    (Number(callInfo?.roomId) > 0 ? Number(callInfo.roomId) : null)
 
   const { breakoutRoomsMap, breakoutRoomsStats } = useBreakoutSpeakingStats(
     sessionId,
@@ -42,9 +47,11 @@ const BreakoutActiveView = ({
         status?.mainRoom?.liveKitRoomName ||
         callInfo?.roomData?.liveKitRoomName ||
         "",
-      parentRoomId: callInfo?.roomId || null,
+      parentRoomId: numericRoomId,
       enabled: Boolean(
-        status?.isBreakoutActive && (status?.breakoutSessions?.length || 0) > 0,
+        canViewStats &&
+          status?.isBreakoutActive &&
+          (status?.breakoutSessions?.length || 0) > 0,
       ),
       includeMainRoom: true,
       pollingInterval: 60000,

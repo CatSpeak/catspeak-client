@@ -11,6 +11,7 @@ import {
   isProtectedMediaUrl,
   useAuthenticatedMediaUrl,
 } from "@/shared/utils/authenticatedMedia"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 
 /**
  * Unified tile component for both Images and Videos
@@ -451,11 +452,10 @@ const PostMediaGallery = ({
                       })
                       return
                     }
-                    window.open(
-                      doc.mediaUrl,
-                      "_blank",
-                      "noopener,noreferrer",
-                    )
+                    const safeDocUrl = getSafeHttpUrlOrRelative(doc.mediaUrl)
+                    if (safeDocUrl) {
+                      window.open(safeDocUrl, "_blank", "noopener,noreferrer")
+                    }
                   }}
                   variant="ghost"
                   size="sm"

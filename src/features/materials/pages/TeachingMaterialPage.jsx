@@ -719,6 +719,7 @@ const TeachingMaterialPage = () => {
         open={isFilePreviewOpen}
         onClose={() => setIsFilePreviewOpen(false)}
         item={currentSelectedItem}
+        isOwner
       />
 
       <MoveMaterialModal

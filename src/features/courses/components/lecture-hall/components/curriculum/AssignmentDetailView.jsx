@@ -11,7 +11,7 @@ import HorizontalCard from '@/shared/components/ui/HorizontalCard'
 import { LoadingSpinner } from '@/shared/components/ui/indicators'
 import AssignmentStatusBadge from './AssignmentStatusBadge'
 import { sanitizeHtml } from '@/shared/utils/sanitizeHtml'
-import { getSafeExternalHttpUrl } from '@/shared/utils/safeUrl'
+import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl'
 import {
   DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS,
   validateUploadFile,
@@ -107,12 +107,7 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const submissionFileUrl = parsedFiles?.[0]?.FileUrl || "#"
-  const safeSubmissionFileUrl =
-    typeof submissionFileUrl === "string" &&
-    submissionFileUrl.startsWith("/") &&
-    !submissionFileUrl.startsWith("//")
-      ? submissionFileUrl
-      : getSafeExternalHttpUrl(submissionFileUrl)
+  const safeSubmissionFileUrl = getSafeHttpUrlOrRelative(submissionFileUrl)
   const submissionFileName = parsedFiles?.[0]?.FileName || "Bai_lam.docx"
   const submittedAt = apiSubmission?.submittedAt
   const score = apiSubmission?.score ?? "0"
@@ -224,10 +219,7 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const handleDownloadAttachment = (url, name) => {
-    const safeUrl =
-      typeof url === "string" && url.startsWith("/") && !url.startsWith("//")
-        ? url
-        : getSafeExternalHttpUrl(url);
+    const safeUrl = getSafeHttpUrlOrRelative(url);
     if (!safeUrl) return;
     const link = document.createElement("a");
     link.href = safeUrl;

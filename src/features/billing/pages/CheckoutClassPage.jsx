@@ -25,7 +25,7 @@ import {
   getClassEnrollmentIssue,
   getClassEnrollmentIssueMessage,
 } from "@/features/courses/utils/courseUtils";
-import { calculateVoucherDiscount } from "../utils/checkoutUtils";
+import { calculateVoucherDiscountsSequential } from "../utils/checkoutUtils";
 import { getLocalizedLanguageName } from "@/features/courses/data/courseFormOptions";
 import { BILLING_ERROR_CODE, VOUCHER_CODE_PREFIX } from "../utils/billingErrorCodes";
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock";
@@ -287,10 +287,11 @@ const CheckoutClassPage = () => {
     await runLocked(async () => {
       try {
         const subtotal = classData.unitPrice * learners.length;
-        const expectedTotalDiscountVnd = selectedVouchers.reduce(
-          (sum, v) => sum + calculateVoucherDiscount(v, subtotal),
-          0,
-        );
+        // CS-14: match the backend's sequential application of vouchers.
+        const expectedTotalDiscountVnd = calculateVoucherDiscountsSequential(
+          selectedVouchers,
+          subtotal,
+        ).totalDiscount;
         const idempotencyKey =
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()

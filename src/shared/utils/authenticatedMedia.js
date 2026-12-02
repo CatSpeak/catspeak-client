@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { store } from "@/store"
 import { ensureRefresh } from "@/store/api/baseApi"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 
 const CORE_API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "")
 const INSTRUCTOR_API_BASE = (
@@ -65,7 +66,7 @@ const TRUSTED_API_ORIGINS = buildTrustedApiOrigins()
 export function isTrustedApiOrigin(rawUrl) {
   if (!rawUrl || typeof rawUrl !== "string") return false
   const trimmed = rawUrl.trim()
-  if (!trimmed) return false
+  if (!trimmed || trimmed.includes("\\")) return false
   if (trimmed.startsWith("//")) return false
   if (trimmed.startsWith("/")) return true
 
@@ -110,7 +111,7 @@ export function isProtectedMediaUrl(rawUrl) {
   if (!trimmed || trimmed.startsWith("blob:") || trimmed.startsWith("data:")) {
     return false
   }
-  if (trimmed.startsWith("//")) return false
+  if (trimmed.startsWith("//") || trimmed.includes("\\")) return false
   if (trimmed.startsWith("/")) {
     return matchesProtectedPath(trimmed) || trimmed.startsWith("/api/")
   }
@@ -230,7 +231,10 @@ export async function downloadAuthenticatedFile(rawUrl, fileName = "download") {
 export async function openAuthenticatedMediaInNewTab(rawUrl) {
   if (!rawUrl) return
   if (!isProtectedMediaUrl(rawUrl)) {
-    window.open(rawUrl, "_blank", "noopener,noreferrer")
+    const safeUrl = getSafeHttpUrlOrRelative(rawUrl)
+    if (safeUrl) {
+      window.open(safeUrl, "_blank", "noopener,noreferrer")
+    }
     return
   }
   const blob = await fetchAuthenticatedBlob(rawUrl)

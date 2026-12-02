@@ -5,10 +5,17 @@ import { Skeleton, EmptyState } from "@/shared/components/ui/indicators"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 
 const ProfileDocumentsTab = ({ targetAccountId }) => {
   const { t } = useLanguage()
+  const { user } = useAuth()
+  const isOwner = Boolean(
+    user?.accountId != null &&
+      targetAccountId != null &&
+      String(user.accountId) === String(targetAccountId),
+  )
   const [previewDoc, setPreviewDoc] = useState(null)
   const { data, isLoading } = useGetUserWallDocumentsQuery({
     accountId: targetAccountId,
@@ -72,12 +79,7 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
               const fileId = doc.postMediaId || doc.mediaId
               const ext = getFileExtension(doc.fileName)
               const isArchive = ["zip", "rar", "tar", "gz", "7z"].includes(ext)
-              const safeMediaUrl =
-                typeof doc.mediaUrl === "string" &&
-                doc.mediaUrl.startsWith("/") &&
-                !doc.mediaUrl.startsWith("//")
-                  ? doc.mediaUrl
-                  : getSafeExternalHttpUrl(doc.mediaUrl)
+              const safeMediaUrl = getSafeHttpUrlOrRelative(doc.mediaUrl)
 
               return (
                 <FluentCard
@@ -129,6 +131,7 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
           onClose={() => setPreviewDoc(null)}
           item={previewDoc}
           recordMaterialView={false}
+          isOwner={isOwner}
         />
       )}
     </div>

@@ -112,7 +112,13 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
       return isDescendant(f.folderId || f.id, targetFolderId);
     });
 
-    if (filesToDownload.length === 0 && foldersToCreate.length === 0) {
+    const downloadableFiles = filesToDownload.filter(
+      (file) => file.fileUrl && (!isPublicProfile || isDownloadAllowed(file)),
+    );
+
+    if (downloadableFiles.length === 0) {
+      // F8: do not hand the user an empty ZIP with a success toast when every
+      // file was skipped (view-only) or the folder has no files at all.
       toast.error(t?.materials?.folderEmpty || 'Thư mục trống', { id: toastId });
       return;
     }
@@ -142,10 +148,8 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
     });
 
     // Download files and add to zip
-    const downloadPromises = filesToDownload.map(async (file) => {
-      if (!file.fileUrl) return;
-      // F8: never package another user's view-only material into a ZIP.
-      if (isPublicProfile && !isDownloadAllowed(file)) return;
+    let downloadedCount = 0;
+    const downloadPromises = downloadableFiles.map(async (file) => {
       try {
         const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
 
@@ -153,6 +157,7 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
         const fullPath = relativePath ? `${relativePath}/${file.fileName || file.name}` : (file.fileName || file.name);
 
         zip.file(fullPath, blob);
+        downloadedCount += 1;
 
         // Record download for each file
         store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
@@ -162,6 +167,11 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
     });
 
     await Promise.all(downloadPromises);
+
+    if (downloadedCount === 0) {
+      toast.error(t?.materials?.actionFailed || 'Tải xuống thất bại', { id: toastId });
+      return;
+    }
 
     const zipContent = await zip.generateAsync({ type: 'blob' });
     saveAs(zipContent, `${folder.name || folder.folderName || 'Folder'}.zip`);
@@ -287,6 +297,7 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
 
     const zip = new JSZip();
     const downloadTasks = [];
+    let downloadedCount = 0;
 
     // Add standalone files
     standaloneFiles.forEach(file => {
@@ -295,6 +306,7 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
         try {
           const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
           zip.file(file.fileName || file.name, blob);
+          downloadedCount += 1;
           store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
         } catch (e) {
           console.error(e);
@@ -349,6 +361,7 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
             const fullPath = relativePath ? `${relativePath}/${file.fileName || file.name}` : (file.fileName || file.name);
             
             zip.file(fullPath, blob);
+            downloadedCount += 1;
             store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
           } catch (e) {
             console.error(e);
@@ -362,6 +375,11 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
     for (let i = 0; i < downloadTasks.length; i += BATCH_SIZE) {
       const batch = downloadTasks.slice(i, i + BATCH_SIZE);
       await Promise.all(batch.map(task => task()));
+    }
+
+    if (downloadedCount === 0) {
+      toast.error(t?.materials?.actionFailed || 'Không có tệp để tải xuống', { id: toastId });
+      return;
     }
 
     const zipContent = await zip.generateAsync({ type: 'blob' });

@@ -33,7 +33,6 @@ import WatchTogetherPanel from "@/features/video-call/components/WatchTogetherPa
 import BreakoutBanner from "@/features/video-call/components/breakout-rooms/active/BreakoutBanner"
 import BreakoutSidebarPanel from "@/features/video-call/components/breakout-rooms/BreakoutSidebarPanel"
 import SpeakingTimeBalancePanel from "@/features/video-call/components/SpeakingTimeBalancePanel"
-import StudentSpeakingWidget from "@/features/video-call/components/StudentSpeakingWidget"
 
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 
@@ -42,6 +41,7 @@ import { GameProvider } from "@/features/games/context/GameContext"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 import {
+  canViewSpeakingTimeBalance,
   isBreakoutSupported,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -55,8 +55,6 @@ const VideoCallRoomContent = () => {
     showChat,
     showParticipants,
     showSpeakingTimeBalance,
-    showStudentSpeakingWidget,
-    setShowStudentSpeakingWidget,
     showVirtualBackground,
     showAvatarPicker,
     showBreakout,
@@ -387,18 +385,6 @@ const VideoCallRoomContent = () => {
               <VideoGrid />
             )}
 
-            {/* Student Floating Speaking Time Balance Widget */}
-            <AnimatePresence>
-              {showStudentSpeakingWidget &&
-                !isHost &&
-                isSpeakingTimeBalanceSupported(room) && (
-                  <div className="absolute right-4 bottom-4 z-30 pointer-events-auto">
-                    <StudentSpeakingWidget
-                      onClose={() => setShowStudentSpeakingWidget(false)}
-                    />
-                  </div>
-                )}
-            </AnimatePresence>
           </div>
           {/* Watch Together host panel */}
           <WatchTogetherPanel
@@ -435,7 +421,7 @@ const VideoCallRoomContent = () => {
                   <ParticipantList onClose={() => setActiveSidePanel(null)} />
                 )}
                 {showSpeakingTimeBalance &&
-                  isHost &&
+                  canViewSpeakingTimeBalance(user, isHost) &&
                   isSpeakingTimeBalanceSupported(room) && (
                     <SpeakingTimeBalancePanel
                       onClose={() => setActiveSidePanel(null)}
@@ -501,7 +487,7 @@ const VideoCallRoomContent = () => {
                     <ParticipantList onClose={() => setActiveSidePanel(null)} />
                   )}
                   {showSpeakingTimeBalance &&
-                    isHost &&
+                    canViewSpeakingTimeBalance(user, isHost) &&
                     isSpeakingTimeBalanceSupported(room) && (
                       <SpeakingTimeBalancePanel
                         onClose={() => setActiveSidePanel(null)}
@@ -605,7 +591,7 @@ const VideoCallRoomContent = () => {
                 ) : (
                   <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1A1A1A] min-h-0">
                     {showSpeakingTimeBalance &&
-                      isHost &&
+                      canViewSpeakingTimeBalance(user, isHost) &&
                       isSpeakingTimeBalanceSupported(room) && (
                         <SpeakingTimeBalancePanel
                           onClose={() => setActiveSidePanel(null)}

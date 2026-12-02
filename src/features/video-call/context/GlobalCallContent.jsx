@@ -55,6 +55,7 @@ import {
 } from "@/features/video-call/utils/roomSettingHelpers"
 import RoomSettingsModal from "@/features/video-call/components/settings/RoomSettingsModal"
 import {
+  canViewSpeakingTimeBalance,
   isRoomHost,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -1226,15 +1227,12 @@ const GlobalCallContent = ({
     // F15: the AI endpoint requires Teacher/Host/Admin; students would get 403.
     enabled:
       isSpeakingTimeBalanceSupported(roomData) &&
-      (isHostUser ||
-        user?.roleId === 1 ||
-        user?.roleName === "Admin" ||
-        user?.role === "Admin" ||
-        user?.accountType === "Teacher" ||
-        user?.role === "Teacher") &&
+      canViewSpeakingTimeBalance(user, isHostUser) &&
       (panelState.showSpeakingTimeBalance || showStudentSpeakingWidget),
     pollingInterval: 60000,
-    roomId: currentRoomId,
+    // Only the numeric cath-api room id is valid for the AI service; class
+    // rooms also carry "class-{id}" in the URL, which must never be sent.
+    roomId: apiRoomId,
   })
 
   // ── Context value ──

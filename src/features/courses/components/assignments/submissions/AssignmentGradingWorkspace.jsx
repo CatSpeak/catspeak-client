@@ -176,7 +176,7 @@ const AssignmentGradingWorkspace = ({
     student.user?.avatar ||
     student.member?.avatarUrl ||
     student.member?.avatar
-  const safeAvatarUrl = getSafeFileUrl(rawAvatar) || (typeof rawAvatar === "string" && rawAvatar.trim() ? rawAvatar.trim() : "")
+  const safeAvatarUrl = getSafeFileUrl(rawAvatar)
 
   const scoreInputLabel = assignmentMaxScore === 10
     ? (cg.scoreTenSystem || "Điểm (Hệ số 10)")

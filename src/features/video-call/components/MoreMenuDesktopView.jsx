@@ -22,6 +22,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGameControlStatus } from "@/features/games/hooks/useGameControlStatus"
 import { getCommunityPath } from "@/shared/utils/navigation"
 import {
+  canViewSpeakingTimeBalance,
   isBreakoutSupported,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -41,8 +42,6 @@ const MoreMenuDesktopView = ({
     setShowParticipants,
     showSpeakingTimeBalance,
     setShowSpeakingTimeBalance,
-    showStudentSpeakingWidget,
-    setShowStudentSpeakingWidget,
     showVirtualBackground,
     setShowVirtualBackground,
     showAvatarPicker,
@@ -55,6 +54,7 @@ const MoreMenuDesktopView = ({
     isPiP,
     exitPiP,
     room,
+    user,
     showBreakout,
     setShowBreakout,
     isRecording,
@@ -121,14 +121,12 @@ const MoreMenuDesktopView = ({
         label={t.rooms?.videoCall?.controls?.participants || "Participants"}
       />
 
-      {!isAISession && isSpeakingTimeBalanceSupported(room) && (
+      {!isAISession &&
+        isSpeakingTimeBalanceSupported(room) &&
+        canViewSpeakingTimeBalance(user, isHost) && (
         <MenuItem
           onClick={() => {
-            if (isHost) {
-              setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
-            } else {
-              setShowStudentSpeakingWidget(!showStudentSpeakingWidget)
-            }
+            setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
             setShowMoreMenu(false)
           }}
           icon={<BarChart2 size={20} />}

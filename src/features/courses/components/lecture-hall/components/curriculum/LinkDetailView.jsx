@@ -4,7 +4,10 @@ import { IconButton, PillButton } from '@/shared/components/ui/buttons'
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getDisplayData } from "../../utils/curriculumUtils"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import {
+  getSafeExternalHttpUrl,
+  getYouTubeVideoId,
+} from "@/shared/utils/safeUrl"
 
 const LinkDetailView = ({ itemData, onBack }) => {
   const { t, language } = useLanguage()
@@ -18,37 +21,11 @@ const LinkDetailView = ({ itemData, onBack }) => {
     [linkItem],
   )
 
-  const youtubeId = useMemo(() => {
-    // CS-21: only parse a URL that already passed the http(s) allowlist, so a
-    // `javascript:` string can never enable the YouTube branch.
-    if (!safeLinkUrl) return null
-    let result = null
-    try {
-      const url = new URL(safeLinkUrl)
-      const isYouTubeHost =
-        url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com")
-      const isShortHost =
-        url.hostname === "youtu.be" || url.hostname.endsWith(".youtu.be")
-      if (isYouTubeHost) {
-        if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
-        else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
-        else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (isShortHost) {
-        result = url.pathname.slice(1)
-      }
-    } catch {
-      result = null
-    }
-
-    if (!result) {
-      const match = safeLinkUrl.match(
-        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/,
-      )
-      result = match ? match[1] : null
-    }
-
-    return result && /^[A-Za-z0-9_-]{11}$/.test(result) ? result : null
-  }, [safeLinkUrl])
+  // CS-21: only a real YouTube host may enable the embed branch.
+  const youtubeId = useMemo(
+    () => (safeLinkUrl ? getYouTubeVideoId(safeLinkUrl) : null),
+    [safeLinkUrl],
+  )
 
   const locale = language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US"
   const displayData = itemData ? getDisplayData(itemData, { ...dict.curriculum, noTitle: dict.postDetail.noTitle }, locale, formatDateTime) : null

@@ -9,20 +9,38 @@ export const formatCurrency = (amount) => {
  * Tính toán số tiền được giảm giá của một voucher
  */
 export const calculateVoucherDiscount = (voucher, subtotal) => {
-  if (voucher.estimatedDiscountAmount) {
-    return voucher.estimatedDiscountAmount
-  }
-  
   const isPercentage = voucher.discountType?.toLowerCase() === 'percentage'
+  let discount
   if (isPercentage) {
-    const discount = (subtotal * voucher.discountValue) / 100
+    discount = (subtotal * voucher.discountValue) / 100
     if (voucher.maxDiscountAmount) {
-      return Math.min(discount, voucher.maxDiscountAmount)
+      discount = Math.min(discount, voucher.maxDiscountAmount)
     }
-    return discount
+  } else {
+    discount = voucher.discountValue || 0
   }
-  
-  return voucher.discountValue || 0
+  return Math.max(0, Math.min(discount, subtotal))
+}
+
+/**
+ * CS-14: backend applies vouchers sequentially to the remaining amount. The
+ * checkout preview and `expectedTotalDiscountVnd` must use the same rule,
+ * otherwise selecting two overlapping vouchers makes the server reject the
+ * order with `VoucherDiscountChanged`.
+ */
+export const calculateVoucherDiscountsSequential = (vouchers = [], subtotal = 0) => {
+  let totalDiscount = 0
+  const details = vouchers.map((voucher) => {
+    const remaining = Math.max(0, subtotal - totalDiscount)
+    const rawDiscount = calculateVoucherDiscount(voucher, remaining)
+    const discountAmount = Math.max(
+      0,
+      Math.min(Math.round(rawDiscount), remaining),
+    )
+    totalDiscount += discountAmount
+    return { ...voucher, discountAmount }
+  })
+  return { details, totalDiscount }
 }
 
 import { VOUCHER_INELIGIBLE_REASON } from './billingErrorCodes'

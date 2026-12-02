@@ -21,6 +21,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSessionTimer } from "../hooks/useSessionTimer"
 import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
 import {
+  canViewSpeakingTimeBalance,
   isBreakoutSupported,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -40,8 +41,6 @@ const MoreMenuMobileGeneralView = ({
     setShowChat,
     showSpeakingTimeBalance,
     setShowSpeakingTimeBalance,
-    showStudentSpeakingWidget,
-    setShowStudentSpeakingWidget,
     showBreakout,
     setShowBreakout,
     participants,
@@ -60,6 +59,7 @@ const MoreMenuMobileGeneralView = ({
     handleToggleRecording,
     confirmStopRecording,
     room,
+    user,
     closingRemainingSeconds,
     isSubtitleActive,
     isStartingSubtitles,
@@ -140,7 +140,11 @@ const MoreMenuMobileGeneralView = ({
         </button>
       </div>
 
-      {(!isAISession && (isSpeakingTimeBalanceSupported(room) || (isBreakoutSupported(room?.roomType) && (isHost || isBreakoutActive)))) && (
+      {(!isAISession &&
+        ((isSpeakingTimeBalanceSupported(room) &&
+          canViewSpeakingTimeBalance(user, isHost)) ||
+          (isBreakoutSupported(room?.roomType) &&
+            (isHost || isBreakoutActive)))) && (
         <div
           className={`grid ${
             isSpeakingTimeBalanceSupported(room) &&
@@ -150,18 +154,15 @@ const MoreMenuMobileGeneralView = ({
               : "grid-cols-1"
           } gap-3`}
         >
-          {isSpeakingTimeBalanceSupported(room) && (
+          {isSpeakingTimeBalanceSupported(room) &&
+            canViewSpeakingTimeBalance(user, isHost) && (
             <button
               onClick={() => {
-                if (isHost) {
-                  setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
-                } else {
-                  setShowStudentSpeakingWidget(!showStudentSpeakingWidget)
-                }
+                setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
                 setShowMoreMenu(false)
               }}
               className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
-                (isHost ? showSpeakingTimeBalance : showStudentSpeakingWidget)
+                showSpeakingTimeBalance
                   ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
                   : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
               }`}

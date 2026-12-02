@@ -5,11 +5,17 @@ import { useRecordMaterialViewMutation } from '@/store/api/materialApi';
 import { getImageUrl } from '@/shared/utils/imageUtils';
 import { Download, ExternalLink } from 'lucide-react';
 import IconButton from '@/shared/components/ui/buttons/IconButton';
-import { getSafeExternalHttpUrl } from '@/shared/utils/safeUrl';
+import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl';
 import { openAuthenticatedMediaInNewTab } from '@/shared/utils/authenticatedMedia';
 import { downloadFile } from '@/features/materials/utils/materialUtils';
 
-const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) => {
+const FilePreviewModal = ({
+  open,
+  onClose,
+  item,
+  recordMaterialView = true,
+  isOwner = false,
+}) => {
   const [recordView] = useRecordMaterialViewMutation();
 
   useEffect(() => {
@@ -29,15 +35,17 @@ const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) =>
   const rawUrl = item.fileUrl || item.mediaUrl || item.url;
   const fileName = item.fileName || item.name || item.title || 'Tài liệu';
   const resolvedUrl = getImageUrl(rawUrl);
-  const isSameOriginPath =
-    typeof resolvedUrl === 'string' &&
-    resolvedUrl.startsWith('/') &&
-    !resolvedUrl.startsWith('//');
-  const safeOpenUrl = isSameOriginPath ? resolvedUrl : getSafeExternalHttpUrl(resolvedUrl);
+  // CS-21: validate the raw URL, not the display URL. `getImageUrl()` turns
+  // `javascript:...` into a harmless-looking API URL, so reusing it here let
+  // `window.open()` receive the original dangerous value.
+  const safeOpenUrl = getSafeHttpUrlOrRelative(rawUrl);
+  // F8: the owner may always download their own material, even when viewers
+  // are not allowed to.
   const canDownload =
-    item.allowDownload !== false &&
-    item.downloadAllowed !== false &&
-    Boolean(rawUrl);
+    isOwner ||
+    (item.allowDownload !== false &&
+      item.downloadAllowed !== false);
+  const showActions = Boolean(safeOpenUrl) && canDownload;
 
   return (
     <Modal
@@ -51,28 +59,26 @@ const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) =>
           >
             {fileName}
           </h2>
-          {safeOpenUrl && (
+          {showActions && (
             <div className="flex items-center gap-1 shrink-0">
               <IconButton
                 variant="ghost"
                 size="xs"
                 title="Mở trong tab mới"
                 className="text-gray-600 hover:text-black"
-                onClick={() => openAuthenticatedMediaInNewTab(rawUrl)}
+                onClick={() => openAuthenticatedMediaInNewTab(safeOpenUrl)}
               >
                 <ExternalLink size={16} />
               </IconButton>
-              {canDownload && (
-                <IconButton
-                  variant="ghost"
-                  size="xs"
-                  title="Tải xuống"
-                  className="text-gray-600 hover:text-black"
-                  onClick={() => downloadFile({ fileUrl: rawUrl, fileName })}
-                >
-                  <Download size={16} />
-                </IconButton>
-              )}
+              <IconButton
+                variant="ghost"
+                size="xs"
+                title="Tải xuống"
+                className="text-gray-600 hover:text-black"
+                onClick={() => downloadFile({ fileUrl: safeOpenUrl, fileName })}
+              >
+                <Download size={16} />
+              </IconButton>
             </div>
           )}
         </div>
@@ -84,6 +90,7 @@ const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) =>
       <FilePreview
         url={resolvedUrl}
         fileName={fileName}
+        allowDownload={canDownload}
         className="w-full h-full"
       />
     </Modal>

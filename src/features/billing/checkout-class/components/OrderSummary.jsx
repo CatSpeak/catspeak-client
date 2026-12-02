@@ -4,6 +4,7 @@ import { PillButton } from "@/shared/components/ui/buttons";
 import {
   formatCurrency,
   calculateVoucherDiscount,
+  calculateVoucherDiscountsSequential,
 } from "../../utils/checkoutUtils";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
 import { AlertTriangle } from "lucide-react";
@@ -27,15 +28,9 @@ const OrderSummary = ({
   const [voucherToRemove, setVoucherToRemove] = useState(null);
   const subtotal = unitPrice * learnersCount;
 
-  const discountDetails = selectedVouchers.map((v) => ({
-    ...v,
-    discountAmount: calculateVoucherDiscount(v, subtotal),
-  }));
-
-  const totalDiscount = discountDetails.reduce(
-    (sum, v) => sum + v.discountAmount,
-    0,
-  );
+  // CS-14: sequential application, exactly like the instructor service.
+  const { details: discountDetails, totalDiscount } =
+    calculateVoucherDiscountsSequential(selectedVouchers, subtotal);
   const totalPayment = Math.max(0, subtotal - totalDiscount);
 
   return (

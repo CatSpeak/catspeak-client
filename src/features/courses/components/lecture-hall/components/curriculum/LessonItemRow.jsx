@@ -17,7 +17,11 @@ import { getDisplayData } from "../../utils/curriculumUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { sanitizeHtml } from "@/shared/utils/sanitizeHtml"
-import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import {
+  getSafeExternalHttpUrl,
+  getSafeHttpUrlOrRelative,
+  getYouTubeVideoId,
+} from "@/shared/utils/safeUrl"
 
 // Helper function to resolve icon, background, and left accent border based on item type
 const getItemConfig = (type) => {
@@ -86,7 +90,8 @@ const LessonItemRow = ({
     locale,
     formatDateTime,
   )
-  const isYoutubeLink = displayData.type === "link" && displayData.meta && (displayData.meta.includes("youtube.com") || displayData.meta.includes("youtu.be"))
+  const isYoutubeLink =
+    displayData.type === "link" && Boolean(getYouTubeVideoId(displayData.meta))
   const config = getItemConfig(displayData.type || "assignment")
   const IconComponent = config.Icon
 
@@ -101,36 +106,17 @@ const LessonItemRow = ({
     }
   }
 
-  const youtubeId = useMemo(() => {
-    if (!isYoutubeLink || !displayData.meta) return null
-    let result = null
-    try {
-      const url = new URL(displayData.meta.trim())
-      if (url.hostname.includes("youtube.com")) {
-        if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
-        else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
-        else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (url.hostname.includes("youtu.be")) {
-        result = url.pathname.slice(1)
-      }
-    } catch {
-      result = null
-    }
-
-    if (!result) {
-      const match = displayData.meta.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/)
-      result = match ? match[1] : null
-    }
-
-    return result
-  }, [isYoutubeLink, displayData.meta])
+  const youtubeId = useMemo(
+    () => (isYoutubeLink ? getYouTubeVideoId(displayData.meta) : null),
+    [isYoutubeLink, displayData.meta],
+  )
 
   if (isStudent && !item.isVisibleToStudents) return null
 
   const isHidden = item.isVisibleToStudents === false
 
-  // CS-21: sanitize every external link sink (never allow `javascript:` etc.).
-  const safeMetaUrl = getSafeExternalHttpUrl(displayData.meta)
+  // CS-21: sanitize every link sink (never allow `javascript:` etc.).
+  const safeMetaUrl = getSafeHttpUrlOrRelative(displayData.meta)
 
   return (
     <div

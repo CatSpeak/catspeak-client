@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { getSafeExternalHttpUrl } from "./safeUrl"
+import {
+  getSafeExternalHttpUrl,
+  getSafeHttpUrlOrRelative,
+  getYouTubeVideoId,
+} from "./safeUrl"
 
 describe("getSafeExternalHttpUrl (CS-21)", () => {
   it("rejects script-capable schemes", () => {
@@ -39,9 +43,45 @@ describe("getSafeExternalHttpUrl (CS-21)", () => {
     expect(getSafeExternalHttpUrl("/workspace/profile/1")).toBeNull()
   })
 
-  it("rejects control characters", () => {
+  it("rejects control characters and backslash tricks", () => {
     expect(getSafeExternalHttpUrl("https://example.com/\u0000evil")).toBeNull()
     expect(getSafeExternalHttpUrl("https://example.com/\r\nSet-Cookie: x")).toBeNull()
     expect(getSafeExternalHttpUrl("https://example.com/\u001f")).toBeNull()
+    expect(getSafeExternalHttpUrl("https:/\\evil.example/x")).toBeNull()
+  })
+})
+
+describe("getSafeHttpUrlOrRelative (CS-21)", () => {
+  it("keeps same-origin paths used by authenticated media gateways", () => {
+    expect(getSafeHttpUrlOrRelative("/api/media/123")).toBe("/api/media/123")
+    expect(getSafeHttpUrlOrRelative("/api/instructor-profile/media/7/intro-video")).toBe(
+      "/api/instructor-profile/media/7/intro-video",
+    )
+  })
+
+  it("rejects protocol-relative and backslash-smuggled paths", () => {
+    expect(getSafeHttpUrlOrRelative("//evil.example/x")).toBeNull()
+    expect(getSafeHttpUrlOrRelative("/\\evil.example/x")).toBeNull()
+    expect(getSafeHttpUrlOrRelative("/api\\media")).toBeNull()
+  })
+
+  it("still validates absolute URLs", () => {
+    expect(getSafeHttpUrlOrRelative("javascript:alert(1)")).toBeNull()
+    expect(getSafeHttpUrlOrRelative("https://cdn.example.com/a.pdf")).toBe(
+      "https://cdn.example.com/a.pdf",
+    )
+  })
+})
+
+describe("getYouTubeVideoId (CS-21)", () => {
+  it("returns ids only for real YouTube hosts", () => {
+    expect(getYouTubeVideoId("https://www.youtube.com/watch?v=abcdefghijk")).toBe(
+      "abcdefghijk",
+    )
+    expect(getYouTubeVideoId("https://youtu.be/abcdefghijk")).toBe("abcdefghijk")
+    expect(
+      getYouTubeVideoId("https://evil.example/?q=youtube.com/watch?v=abcdefghijk"),
+    ).toBeNull()
+    expect(getYouTubeVideoId("javascript:alert('youtube.com/watch?v=abcdefghijk')")).toBeNull()
   })
 })

@@ -693,6 +693,7 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
         open={isFilePreviewOpen}
         onClose={() => setIsFilePreviewOpen(false)}
         item={selectedItem}
+        isOwner={isOwnProfile}
       />
 
       <BulkActionBar

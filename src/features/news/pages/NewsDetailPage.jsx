@@ -23,6 +23,7 @@ import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useAuth } from "@/features/auth"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { ArrowLeft, Download } from "lucide-react"
 
@@ -256,7 +257,7 @@ const NewsDetailPage = () => {
                         rightAction={
                           <IconButton
                             as="a"
-                            href={getImageUrl(doc.mediaUrl)}
+                            href={getSafeHttpUrlOrRelative(doc.mediaUrl) || undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}

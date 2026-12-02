@@ -18,6 +18,7 @@ import {
   downloadAuthenticatedFile,
   useAuthenticatedMediaUrl,
 } from "@/shared/utils/authenticatedMedia"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 
 const GalleryMediaThumb = ({ item, isVid }) => {
   const { url: resolvedUrl } = useAuthenticatedMediaUrl(item.mediaUrl)
@@ -306,10 +307,11 @@ const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
             {allItems.map((item, idx) => {
               const link = item.linkUrl || item.messageContent
               const domain = getDomain(link)
+              const safeLink = getSafeHttpUrlOrRelative(link)
               return (
                 <a
                   key={item.messageId || idx}
-                  href={link?.startsWith("http") ? link : `https://${link}`}
+                  href={safeLink || undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="h-[72px] flex items-center gap-4 px-4 hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D] transition-colors"

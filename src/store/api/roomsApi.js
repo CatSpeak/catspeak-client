@@ -682,8 +682,16 @@ export const roomsApi = baseApi.injectEndpoints({
     getSpeakingStats: builder.query({
       query: (arg) => {
         const roomName = typeof arg === "string" ? arg : arg?.roomName
-        const roomId = typeof arg === "object" && arg !== null ? arg.roomId : null
-        const query = roomId ? `?room_id=${encodeURIComponent(roomId)}` : ""
+        const rawRoomId =
+          typeof arg === "object" && arg !== null ? arg.roomId : null
+        // F15: the AI API only accepts a positive integer. Class rooms expose
+        // "class-42" as a UI id, which must never reach the query string.
+        const parsedRoomId = Number(rawRoomId)
+        const roomId =
+          Number.isInteger(parsedRoomId) && parsedRoomId > 0
+            ? parsedRoomId
+            : null
+        const query = roomId ? `?room_id=${roomId}` : ""
         return `/rooms/${encodeURIComponent(roomName)}/speaking-stats${query}`
       },
       providesTags: (result, error, arg) => {
