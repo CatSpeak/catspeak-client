@@ -5,6 +5,9 @@ import { useRecordMaterialViewMutation } from '@/store/api/materialApi';
 import { getImageUrl } from '@/shared/utils/imageUtils';
 import { Download, ExternalLink } from 'lucide-react';
 import IconButton from '@/shared/components/ui/buttons/IconButton';
+import { getSafeExternalHttpUrl } from '@/shared/utils/safeUrl';
+import { openAuthenticatedMediaInNewTab } from '@/shared/utils/authenticatedMedia';
+import { downloadFile } from '@/features/materials/utils/materialUtils';
 
 const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) => {
   const [recordView] = useRecordMaterialViewMutation();
@@ -26,6 +29,15 @@ const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) =>
   const rawUrl = item.fileUrl || item.mediaUrl || item.url;
   const fileName = item.fileName || item.name || item.title || 'Tài liệu';
   const resolvedUrl = getImageUrl(rawUrl);
+  const isSameOriginPath =
+    typeof resolvedUrl === 'string' &&
+    resolvedUrl.startsWith('/') &&
+    !resolvedUrl.startsWith('//');
+  const safeOpenUrl = isSameOriginPath ? resolvedUrl : getSafeExternalHttpUrl(resolvedUrl);
+  const canDownload =
+    item.allowDownload !== false &&
+    item.downloadAllowed !== false &&
+    Boolean(rawUrl);
 
   return (
     <Modal
@@ -39,31 +51,28 @@ const FilePreviewModal = ({ open, onClose, item, recordMaterialView = true }) =>
           >
             {fileName}
           </h2>
-          {resolvedUrl && (
+          {safeOpenUrl && (
             <div className="flex items-center gap-1 shrink-0">
               <IconButton
-                as="a"
-                href={resolvedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
                 variant="ghost"
                 size="xs"
                 title="Mở trong tab mới"
                 className="text-gray-600 hover:text-black"
+                onClick={() => openAuthenticatedMediaInNewTab(rawUrl)}
               >
                 <ExternalLink size={16} />
               </IconButton>
-              <IconButton
-                as="a"
-                href={resolvedUrl}
-                download={fileName}
-                variant="ghost"
-                size="xs"
-                title="Tải xuống"
-                className="text-gray-600 hover:text-black"
-              >
-                <Download size={16} />
-              </IconButton>
+              {canDownload && (
+                <IconButton
+                  variant="ghost"
+                  size="xs"
+                  title="Tải xuống"
+                  className="text-gray-600 hover:text-black"
+                  onClick={() => downloadFile({ fileUrl: rawUrl, fileName })}
+                >
+                  <Download size={16} />
+                </IconButton>
+              )}
             </div>
           )}
         </div>

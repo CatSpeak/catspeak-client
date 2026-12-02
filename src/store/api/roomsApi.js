@@ -676,12 +676,20 @@ export const roomsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Rooms", "CustomRooms"],
     }),
 
-    // Get real-time participant speaking stats for a room
+    // Get real-time participant speaking stats for a room.
+    // F15/F21: live rooms not yet persisted need room_id so the AI service can
+    // verify the caller's class/room binding instead of failing closed with 403.
     getSpeakingStats: builder.query({
-      query: (roomName) => `/rooms/${encodeURIComponent(roomName)}/speaking-stats`,
-      providesTags: (result, error, roomName) => [
-        { type: "Rooms", id: `SpeakingStats-${roomName}` },
-      ],
+      query: (arg) => {
+        const roomName = typeof arg === "string" ? arg : arg?.roomName
+        const roomId = typeof arg === "object" && arg !== null ? arg.roomId : null
+        const query = roomId ? `?room_id=${encodeURIComponent(roomId)}` : ""
+        return `/rooms/${encodeURIComponent(roomName)}/speaking-stats${query}`
+      },
+      providesTags: (result, error, arg) => {
+        const roomName = typeof arg === "string" ? arg : arg?.roomName
+        return [{ type: "Rooms", id: `SpeakingStats-${roomName}` }]
+      },
     }),
 
     // Get real-time speaking statistics for all active breakout rooms (and main room)

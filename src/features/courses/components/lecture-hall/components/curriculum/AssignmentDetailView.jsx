@@ -11,6 +11,7 @@ import HorizontalCard from '@/shared/components/ui/HorizontalCard'
 import { LoadingSpinner } from '@/shared/components/ui/indicators'
 import AssignmentStatusBadge from './AssignmentStatusBadge'
 import { sanitizeHtml } from '@/shared/utils/sanitizeHtml'
+import { getSafeExternalHttpUrl } from '@/shared/utils/safeUrl'
 import {
   DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS,
   validateUploadFile,
@@ -106,6 +107,7 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const submissionFileUrl = parsedFiles?.[0]?.FileUrl || "#"
+  const safeSubmissionFileUrl = getSafeExternalHttpUrl(submissionFileUrl)
   const submissionFileName = parsedFiles?.[0]?.FileName || "Bai_lam.docx"
   const submittedAt = apiSubmission?.submittedAt
   const score = apiSubmission?.score ?? "0"
@@ -217,9 +219,10 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const handleDownloadAttachment = (url, name) => {
-    if (!url) return;
+    const safeUrl = getSafeExternalHttpUrl(url);
+    if (!safeUrl) return;
     const link = document.createElement("a");
-    link.href = url;
+    link.href = safeUrl;
     link.download = name || "download";
     link.target = "_blank";
     document.body.appendChild(link);
@@ -303,7 +306,7 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
                       <p className="text-sm text-[#7B7979] dark:text-gray-400 mt-0.5">
                         {t.courses?.grading?.submittedAtLabel || "Nộp lúc: "} {submittedAt ? formatDateTime(submittedAt) : (t.courses?.grading?.justNow || "Vừa xong")}
                       </p>
-                      <a href={submissionFileUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#7B7979] dark:text-gray-400 mt-0.5 hover:underline">
+                      <a href={safeSubmissionFileUrl || undefined} target="_blank" rel="noopener noreferrer" className="text-sm text-[#7B7979] dark:text-gray-400 mt-0.5 hover:underline">
                         {submissionFileName}
                       </a>
                     </div>

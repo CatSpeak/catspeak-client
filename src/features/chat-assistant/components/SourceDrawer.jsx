@@ -3,6 +3,7 @@ import { X, FileText, ExternalLink } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext.jsx"
 import { fetchSource } from "../api/ragClient"
 import { BRAND } from "../lib/theme"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 
 /**
  * Ngăn kéo hiển thị nguyên văn đoạn trích (US-003 AC-002).
@@ -56,6 +57,7 @@ export default function SourceDrawer({ source, onClose }) {
   // lỗi tệ nhất mà màn hình này có thể mắc.
   const fresh = detail?.chunk_id === source.chunk_id ? detail : null
   const text = fresh?.text || source.excerpt || ""
+  const safeOriginalUrl = getSafeExternalHttpUrl(fresh?.url)
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col justify-end">
@@ -98,9 +100,9 @@ export default function SourceDrawer({ source, onClose }) {
           </p>
         )}
 
-        {fresh?.url && (
+        {safeOriginalUrl && (
           <a
-            href={fresh.url}
+            href={safeOriginalUrl}
             target="_blank"
             rel="noreferrer"
             style={{ color: BRAND.red }}

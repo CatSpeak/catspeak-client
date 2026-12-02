@@ -19,15 +19,21 @@ const LinkDetailView = ({ itemData, onBack }) => {
   )
 
   const youtubeId = useMemo(() => {
-    if (!linkItem) return null
+    // CS-21: only parse a URL that already passed the http(s) allowlist, so a
+    // `javascript:` string can never enable the YouTube branch.
+    if (!safeLinkUrl) return null
     let result = null
     try {
-      const url = new URL(linkItem.trim())
-      if (url.hostname.includes("youtube.com")) {
+      const url = new URL(safeLinkUrl)
+      const isYouTubeHost =
+        url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com")
+      const isShortHost =
+        url.hostname === "youtu.be" || url.hostname.endsWith(".youtu.be")
+      if (isYouTubeHost) {
         if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
         else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
         else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (url.hostname.includes("youtu.be")) {
+      } else if (isShortHost) {
         result = url.pathname.slice(1)
       }
     } catch {
@@ -35,16 +41,18 @@ const LinkDetailView = ({ itemData, onBack }) => {
     }
 
     if (!result) {
-      const match = linkItem.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/)
+      const match = safeLinkUrl.match(
+        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/,
+      )
       result = match ? match[1] : null
     }
 
-    return result
-  }, [linkItem])
+    return result && /^[A-Za-z0-9_-]{11}$/.test(result) ? result : null
+  }, [safeLinkUrl])
 
   const locale = language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US"
   const displayData = itemData ? getDisplayData(itemData, { ...dict.curriculum, noTitle: dict.postDetail.noTitle }, locale, formatDateTime) : null
-  const isYoutubeLink = youtubeId !== null;
+  const isYoutubeLink = Boolean(safeLinkUrl && youtubeId);
 
   if (!itemData) {
     return (
@@ -81,14 +89,18 @@ const LinkDetailView = ({ itemData, onBack }) => {
               <h2 className="text-xl sm:text-2xl font-semibold text-[#1A1A1A] dark:text-white truncate">
                 {displayData?.title || itemData.title}
               </h2>
-              <a
-                href={safeLinkUrl || undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-lg text-[#0e6eec] dark:text-blue-400 hover:underline break-all"
-              >
-                {linkItem || displayData?.meta || ""}
-              </a>
+              {safeLinkUrl ? (
+                <a
+                  href={safeLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-lg text-[#0e6eec] dark:text-blue-400 hover:underline break-all"
+                >
+                  {linkItem || displayData?.meta || ""}
+                </a>
+              ) : (
+                <span className="text-lg break-all">{linkItem || displayData?.meta || ""}</span>
+              )}
             </div>
           </div>
 
@@ -121,7 +133,7 @@ const LinkDetailView = ({ itemData, onBack }) => {
                 </div>
                 <p className="mt-3 text-sm text-[#6B7280] dark:text-gray-400">
                   {dict.linkPage?.videoNotLoading || "Video không hiển thị?"}{" "}
-                  <a href={linkItem} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
+                  <a href={safeLinkUrl} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
                     {dict.linkPage?.openInNewTab || "Mở trong tab mới"}
                   </a>
                 </p>

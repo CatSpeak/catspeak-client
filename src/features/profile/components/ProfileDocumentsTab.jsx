@@ -5,6 +5,7 @@ import { Skeleton, EmptyState } from "@/shared/components/ui/indicators"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 
 const ProfileDocumentsTab = ({ targetAccountId }) => {
   const { t } = useLanguage()
@@ -71,6 +72,7 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
               const fileId = doc.postMediaId || doc.mediaId
               const ext = getFileExtension(doc.fileName)
               const isArchive = ["zip", "rar", "tar", "gz", "7z"].includes(ext)
+              const safeMediaUrl = getSafeExternalHttpUrl(doc.mediaUrl)
 
               return (
                 <FluentCard
@@ -96,15 +98,17 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <a
-                      href={doc.mediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2 text-gray-400 hover:text-[#990011] dark:hover:text-red-400 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Download className="w-5 h-5" />
-                    </a>
+                    {safeMediaUrl && (
+                      <a
+                        href={safeMediaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 text-gray-400 hover:text-[#990011] dark:hover:text-red-400 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Download className="w-5 h-5" />
+                      </a>
+                    )}
                   </div>
                 </FluentCard>
               )

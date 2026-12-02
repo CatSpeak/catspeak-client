@@ -1223,10 +1223,18 @@ const GlobalCallContent = ({
     isError: isSpeakingStatsError,
     refetchStats: refetchSpeakingStats,
   } = useSpeakingStats(lkRoom, activeSessionId, {
+    // F15: the AI endpoint requires Teacher/Host/Admin; students would get 403.
     enabled:
       isSpeakingTimeBalanceSupported(roomData) &&
+      (isHostUser ||
+        user?.roleId === 1 ||
+        user?.roleName === "Admin" ||
+        user?.role === "Admin" ||
+        user?.accountType === "Teacher" ||
+        user?.role === "Teacher") &&
       (panelState.showSpeakingTimeBalance || showStudentSpeakingWidget),
     pollingInterval: 60000,
+    roomId: currentRoomId,
   })
 
   // ── Context value ──

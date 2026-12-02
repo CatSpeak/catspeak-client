@@ -6,6 +6,7 @@ import { ArrowLeft, VideoOff } from 'lucide-react'
 import { LoadingSpinner } from '@/shared/components/ui/indicators'
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 
 const LinkYoutubePage = () => {
   const { id: classId, itemId } = useParams()
@@ -46,16 +47,26 @@ const LinkYoutubePage = () => {
     return null
   }, [curriculum, itemId])
 
+  // CS-21: the raw link must pass the http(s) allowlist before any regex match.
+  const safeLinkUrl = useMemo(
+    () => getSafeExternalHttpUrl(linkItem?.url),
+    [linkItem],
+  )
+
   const youtubeId = useMemo(() => {
-    if (!linkItem?.url) return null
+    if (!safeLinkUrl) return null
     let result = null
     try {
-      const url = new URL(linkItem.url.trim())
-      if (url.hostname.includes("youtube.com")) {
+      const url = new URL(safeLinkUrl)
+      const isYouTubeHost =
+        url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com")
+      const isShortHost =
+        url.hostname === "youtu.be" || url.hostname.endsWith(".youtu.be")
+      if (isYouTubeHost) {
         if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
         else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
         else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (url.hostname.includes("youtu.be")) {
+      } else if (isShortHost) {
         result = url.pathname.slice(1)
       }
     } catch {
@@ -64,12 +75,14 @@ const LinkYoutubePage = () => {
 
     // Fallback if URL API didn't find anything
     if (!result) {
-      const match = linkItem.url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/)
+      const match = safeLinkUrl.match(
+        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/,
+      )
       result = match ? match[1] : null
     }
 
-    return result
-  }, [linkItem])
+    return result && /^[A-Za-z0-9_-]{11}$/.test(result) ? result : null
+  }, [safeLinkUrl])
 
   if (isLoading) {
     return (
@@ -112,7 +125,7 @@ const LinkYoutubePage = () => {
         </div>
 
         <div className="flex justify-center items-center">
-          {youtubeId ? (
+          {safeLinkUrl && youtubeId ? (
             <div className="flex flex-col items-center w-full">
               <div className="w-full max-w-4xl aspect-video rounded-xl overflow-hidden shadow-md">
                 <iframe
@@ -125,7 +138,7 @@ const LinkYoutubePage = () => {
               </div>
               <p className="mt-3 text-sm text-[#6B7280] dark:text-gray-400">
                 {dict.linkPage.videoNotLoading}{" "}
-                <a href={linkItem.url} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
+                <a href={safeLinkUrl} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
                   {dict.linkPage.openInNewTab}
                 </a>
               </p>
@@ -134,9 +147,11 @@ const LinkYoutubePage = () => {
             <div className="flex flex-col items-center justify-center p-12 text-sm text-[#5B403C] dark:text-gray-300 w-full border border-dashed border-[#E2E2E2] dark:border-[#3F3F3F] rounded-xl bg-white dark:bg-[#1A1A1A]">
               <VideoOff size={40} className="mb-4 text-[#9CA3AF] dark:text-gray-500 opacity-80" />
               <p>{dict.linkPage.invalidYoutube}</p>
-              <a href={linkItem.url} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline mt-2 inline-block font-medium">
-                {dict.linkPage.openInNewTab}
-              </a>
+              {safeLinkUrl && (
+                <a href={safeLinkUrl} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline mt-2 inline-block font-medium">
+                  {dict.linkPage.openInNewTab}
+                </a>
+              )}
             </div>
           )}
         </div>

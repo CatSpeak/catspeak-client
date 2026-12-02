@@ -3,8 +3,11 @@ import { saveAs } from 'file-saver';
 import { store } from '@/store';
 import { materialApi } from '@/store/api/materialApi';
 import toast from 'react-hot-toast';
-import { flattenFolders } from './materialUtils';
+import { flattenFolders, withDownloadParam } from './materialUtils';
 import { fetchAuthenticatedBlob } from '@/shared/utils/authenticatedMedia';
+
+const isDownloadAllowed = (file) =>
+  file?.allowDownload !== false && file?.downloadAllowed !== false;
 
 export const downloadFolderAsZip = async (folder, isPublicProfile = false, targetAccountId = null, t, silent = false) => {
   const toastId = !silent ? toast.loading(t?.materials?.downloadingFolder || 'Đang chuẩn bị tải xuống...') : null;
@@ -141,10 +144,10 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
     // Download files and add to zip
     const downloadPromises = filesToDownload.map(async (file) => {
       if (!file.fileUrl) return;
+      // F8: never package another user's view-only material into a ZIP.
+      if (isPublicProfile && !isDownloadAllowed(file)) return;
       try {
-        const response = await fetch(file.fileUrl);
-        if (!response.ok) throw new Error('Network error');
-        const blob = await response.blob();
+        const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
 
         const relativePath = getRelativePath(file.folderId, targetFolderId);
         const fullPath = relativePath ? `${relativePath}/${file.fileName || file.name}` : (file.fileName || file.name);
@@ -287,9 +290,10 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
 
     // Add standalone files
     standaloneFiles.forEach(file => {
+      if (isPublicProfile && !isDownloadAllowed(file)) return;
       downloadTasks.push(async () => {
         try {
-          const blob = await fetchAuthenticatedBlob(file.fileUrl);
+          const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
           zip.file(file.fileName || file.name, blob);
           store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
         } catch (e) {
@@ -336,9 +340,10 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
 
       filesInThisFolder.forEach(file => {
         if (!file.fileUrl) return;
+        if (isPublicProfile && !isDownloadAllowed(file)) return;
         downloadTasks.push(async () => {
           try {
-            const blob = await fetchAuthenticatedBlob(file.fileUrl);
+            const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
             
             const relativePath = getRelativePathForFolder(file.folderId, targetId, targetName);
             const fullPath = relativePath ? `${relativePath}/${file.fileName || file.name}` : (file.fileName || file.name);

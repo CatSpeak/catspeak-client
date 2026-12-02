@@ -44,8 +44,9 @@ export const isSpeakingStatsNotFound = (error) =>
   error?.data?.detail?.errorCode === "ROOM_NOT_FOUND"
 
 export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
-  const { enabled = true, pollingInterval = 60000 } = options
+  const { enabled = true, pollingInterval = 60000, roomId = null } = options
   const roomName = lkRoom?.name || (sessionId ? String(sessionId) : null)
+  const queryArg = roomName ? { roomName, roomId } : null
 
   // 1. Poll structured stats from backend API every 60 seconds only when enabled
   const {
@@ -56,7 +57,7 @@ export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
     isError,
     error,
     refetch,
-  } = useGetSpeakingStatsQuery(roomName, {
+  } = useGetSpeakingStatsQuery(queryArg, {
     skip: !roomName || !enabled,
     pollingInterval: enabled ? pollingInterval : 0,
     refetchOnMountOrArgChange: true,

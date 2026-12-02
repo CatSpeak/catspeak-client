@@ -2,6 +2,7 @@ import React from "react"
 import Avatar from "@/shared/components/ui/Avatar"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 
 /**
  * Hiển thị một bình luận đơn lẻ trong danh sách phản hồi.
@@ -33,6 +34,8 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
 
   const { t } = useLanguage()
   const dict = t.courses.lectureHall.postDetail
+  // CS-21: comment links are user-controlled; never render an unsafe scheme.
+  const safeLink = getSafeExternalHttpUrl(link)
 
   return (
     <div className="flex gap-4">
@@ -74,14 +77,20 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
 
         {/* Link attachment */}
         {link && (
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[14px] text-blue-500 dark:text-blue-400 hover:underline block mb-2"
-          >
-            {link}
-          </a>
+          safeLink ? (
+            <a
+              href={safeLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[14px] text-blue-500 dark:text-blue-400 hover:underline block mb-2"
+            >
+              {link}
+            </a>
+          ) : (
+            <span className="text-[14px] text-[#333333] dark:text-gray-200 break-all block mb-2">
+              {link}
+            </span>
+          )
         )}
 
         {/* Action Links */}
