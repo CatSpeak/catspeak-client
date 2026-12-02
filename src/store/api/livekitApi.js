@@ -14,10 +14,10 @@ export const buildLivekitTokenRequest = ({ roomId, sessionId } = {}) => {
 export const livekitApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getLivekitToken: builder.mutation({
-      query: ({ roomId, roomName }) => ({
+      query: (args) => ({
         url: "/livekit/token",
         method: "POST",
-        body: { roomId, roomName },
+        body: buildLivekitTokenRequest(args),
       }),
       transformResponse: (response) => ({
         serverUrl: response.server_url,

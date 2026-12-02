@@ -47,7 +47,7 @@ export const downloadFile = async (file, recordDownloadFn = null) => {
 
   try {
     await downloadAuthenticatedFile(
-      file.fileUrl,
+      withDownloadParam(file.fileUrl),
       file.name || file.fileName || "download",
     )
   } catch (error) {

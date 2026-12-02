@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest"
-import { withDownloadParam } from "./materialUtils"
+import { describe, expect, it, vi } from "vitest"
+
+const downloadAuthenticatedFile = vi.hoisted(() => vi.fn())
+
+vi.mock("@/shared/utils/authenticatedMedia", () => ({
+  downloadAuthenticatedFile,
+}))
+
+import { downloadFile, withDownloadParam } from "./materialUtils"
 
 describe("F8: personal material download flag", () => {
   it("adds download=true for personal media URLs", () => {
@@ -25,5 +32,24 @@ describe("F8: personal material download flag", () => {
   it("is null-safe", () => {
     expect(withDownloadParam(null)).toBeNull()
     expect(withDownloadParam(undefined)).toBeUndefined()
+  })
+
+  it("downloadFile sends download=true for personal materials", async () => {
+    downloadAuthenticatedFile.mockReset()
+
+    await downloadFile({ fileUrl: "/api/media/personal/12", fileName: "a.pdf" })
+
+    expect(downloadAuthenticatedFile).toHaveBeenCalledWith(
+      "/api/media/personal/12?download=true",
+      "a.pdf",
+    )
+  })
+
+  it("downloadFile never rewrites class/public files", async () => {
+    downloadAuthenticatedFile.mockReset()
+
+    await downloadFile({ fileUrl: "/api/media/materials/12", fileName: "a.pdf" })
+
+    expect(downloadAuthenticatedFile).toHaveBeenCalledWith("/api/media/materials/12", "a.pdf")
   })
 })

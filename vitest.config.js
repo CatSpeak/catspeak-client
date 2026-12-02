@@ -68,6 +68,7 @@ export default defineConfig({
       "src/features/courses/pages/TeacherCourseDetailPageElements/TeacherClassOverviewTab.test.jsx",
       "src/features/materials/pages/**/*.test.{js,jsx}",
       "src/features/materials/components/**/*.test.{js,jsx}",
+      "src/features/materials/utils/**/*.test.{js,jsx}",
       "src/features/user/pages/**/*.test.{js,jsx}",
       "src/features/user/components/**/*.test.{js,jsx}",
       "src/features/vouchers/**/*.test.{js,jsx}",
