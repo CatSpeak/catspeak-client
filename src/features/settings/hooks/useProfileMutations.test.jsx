@@ -16,6 +16,10 @@ vi.mock("@/store/api/userApi", () => ({
   useUpdateSecurityProfileMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
+vi.mock("react-redux", () => ({
+  useDispatch: () => vi.fn(),
+}))
+
 vi.mock("react-hot-toast", () => ({
   toast: { success: toastSuccess, error: toastError },
 }))

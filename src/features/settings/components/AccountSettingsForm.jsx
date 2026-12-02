@@ -307,6 +307,32 @@ const AccountSettingsForm = ({
                   />
                 </div>
 
+                {isEditingSecurity && (
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <Label>
+                      {t.profile?.personalInfo?.currentPassword || "Mật khẩu hiện tại"}
+                    </Label>
+                    <TextInput
+                      type="password"
+                      name="currentPassword"
+                      autoComplete="current-password"
+                      value={formData.currentPassword || ""}
+                      onChange={onChange}
+                      disabled={isUpdating}
+                      placeholder={
+                        t.profile?.personalInfo?.enterCurrentPassword ||
+                        "Nhập mật khẩu hiện tại..."
+                      }
+                      error={errors?.currentPassword}
+                      className={`!rounded ${errors?.currentPassword ? "border-red-500" : "border-border dark:border-[#3F3F3F]"}`}
+                    />
+                    <p className="text-[11px] text-[#667085] dark:text-neutral-400">
+                      {t.profile?.personalInfo?.currentPasswordHintGoogle ||
+                        "Tài khoản Google cần dùng Quên mật khẩu để đặt mật khẩu trước khi đổi email hoặc tên người dùng."}
+                    </p>
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-1">
                   <Label>
                     {t.profile?.personalInfo?.phoneNumber || "Số điện thoại"}

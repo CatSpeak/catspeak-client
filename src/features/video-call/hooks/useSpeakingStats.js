@@ -33,6 +33,16 @@ export const formatSpeakingDuration = (totalSeconds = 0) => {
  * @param {number|string|null} sessionId
  * @param {object} options
  */
+/**
+ * F15: the API returns 404 when a room has no live or persisted statistics.
+ * That is a normal empty state, not a UI error/toast.
+ */
+export const isSpeakingStatsNotFound = (error) =>
+  error?.status === 404 ||
+  error?.originalStatus === 404 ||
+  error?.data?.errorCode === "ROOM_NOT_FOUND" ||
+  error?.data?.detail?.errorCode === "ROOM_NOT_FOUND"
+
 export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
   const { enabled = true, pollingInterval = 60000 } = options
   const roomName = lkRoom?.name || (sessionId ? String(sessionId) : null)

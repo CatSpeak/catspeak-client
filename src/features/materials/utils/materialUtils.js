@@ -28,6 +28,16 @@ export const flattenFolders = (nodes, parentId = null) => {
   return flat;
 };
 
+/**
+ * F8: personal-material downloads must explicitly request download=true so the
+ * API can enforce AllowDownload=false. Preview URLs stay unchanged.
+ */
+export const withDownloadParam = (url) => {
+  if (typeof url !== "string" || !url.includes("/api/media/personal/")) return url
+  if (/[?&]download=true(?:&|$)/.test(url)) return url
+  return `${url}${url.includes("?") ? "&" : "?"}download=true`
+}
+
 export const downloadFile = async (file, recordDownloadFn = null) => {
   if (!file?.fileUrl) return
 

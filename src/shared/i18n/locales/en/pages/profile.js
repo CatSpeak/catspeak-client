@@ -162,6 +162,12 @@ export default {
     menu: "Profile Menu",
   },
   personalInfo: {
+    enterCurrentPassword: "Enter your current password...",
+    currentPasswordRequired: "Enter your current password to change your email or username.",
+    invalidCurrentPassword: "Your current password is incorrect. If you signed up with Google, use Forgot password to set a password first.",
+    currentPasswordHintGoogle: "Google accounts must set a password through Forgot password before changing email or username.",
+    usernameReserved: "This username is not available. Please choose another one.",
+    usernameCooldown: "You can change your username only once every 30 days.",
     title: "Personal Information",
     avatar: "Avatar",
     username: "Username",
@@ -420,6 +426,10 @@ export default {
     contactCancel: "Cancel",
     contactSendOtp: "Send verification code",
     contactConfirm: "Confirm",
+    contactCurrentPassword: "Current password",
+    contactCurrentPasswordPlaceholder: "Enter your current password...",
+    contactCurrentPasswordHint: "Google accounts must set a password through Forgot password before changing email.",
+    contactInvalidCurrentPassword: "Your current password is incorrect. If you signed up with Google, use Forgot password to set a password first.",
     contactEmailInvalid: "Email is not in a valid format",
     contactEmailSame: "The new email must differ from the current email",
     contactEmailExists:

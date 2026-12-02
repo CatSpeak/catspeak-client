@@ -111,6 +111,37 @@ const AccountCredentialsForm = ({
               />
             </div>
 
+            {isEditing && (
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <Label>
+                  {t.profile?.personalInfo?.currentPassword || "Mật khẩu hiện tại"}
+                </Label>
+                <TextInput
+                  type="password"
+                  name="currentPassword"
+                  autoComplete="current-password"
+                  value={formData.currentPassword || ""}
+                  onChange={onChange}
+                  disabled={isUpdating}
+                  placeholder={
+                    t.profile?.personalInfo?.enterCurrentPassword ||
+                    "Nhập mật khẩu hiện tại..."
+                  }
+                  error={errors?.currentPassword}
+                  className={`!rounded bg-gray-50/50 dark:bg-[#242424] border px-3 ${
+                    errors?.currentPassword
+                      ? "border-red-500"
+                      : "border-border dark:border-[#3F3F3F]"
+                  }`}
+                  containerClassName="!gap-0"
+                />
+                <p className="text-[11px] text-gray-500 dark:text-neutral-400">
+                  {t.profile?.personalInfo?.currentPasswordHintGoogle ||
+                    "Tài khoản Google cần dùng Quên mật khẩu để đặt mật khẩu trước khi đổi tên người dùng."}
+                </p>
+              </div>
+            )}
+
             <div className="flex flex-col gap-1">
               <Label>{t.profile?.personalInfo?.nickname || "Biệt danh"}</Label>
               <TextInput

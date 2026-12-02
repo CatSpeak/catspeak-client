@@ -162,6 +162,12 @@ export default {
     menu: "プロフィールメニュー",
   },
   personalInfo: {
+    enterCurrentPassword: "現在のパスワードを入力...",
+    currentPasswordRequired: "メールアドレスまたはユーザー名を変更するには、現在のパスワードを入力してください。",
+    invalidCurrentPassword: "現在のパスワードが正しくありません。Google で登録した場合は、先にパスワード再設定でパスワードを設定してください。",
+    currentPasswordHintGoogle: "Google アカウントは、メールアドレスまたはユーザー名を変更する前にパスワード再設定でパスワードを設定する必要があります。",
+    usernameReserved: "このユーザー名は使用できません。別の名前を選択してください。",
+    usernameCooldown: "ユーザー名は30日に一度だけ変更できます。",
     title: "個人情報",
     avatar: "アバター",
     username: "ユーザー名",
@@ -398,6 +404,10 @@ export default {
     contactCancel: "キャンセル",
     contactSendOtp: "認証コードを送信",
     contactConfirm: "確認",
+    contactCurrentPassword: "現在のパスワード",
+    contactCurrentPasswordPlaceholder: "現在のパスワードを入力...",
+    contactCurrentPasswordHint: "Google アカウントは、メールアドレスを変更する前にパスワード再設定でパスワードを設定する必要があります。",
+    contactInvalidCurrentPassword: "現在のパスワードが正しくありません。Google で登録した場合は、先にパスワード再設定でパスワードを設定してください。",
     contactEmailInvalid: "メールアドレスの形式が正しくありません",
     contactEmailSame: "新しいメールアドレスは現在のものと異なる必要があります",
     contactEmailExists:

@@ -51,4 +51,12 @@ describe("AccountCredentialsForm read-only email", () => {
     const html = renderForm({ isTeacher: true })
     expect(html).toContain('href="/setting/instructor"')
   })
+
+  it("asks for the current password while editing credentials (F20)", () => {
+    const html = renderForm({ editingField: "personalInfo" })
+
+    expect(html).toContain('name="currentPassword"')
+    expect(html).toContain('type="password"')
+    expect(html).toContain("Quên mật khẩu")
+  })
 })

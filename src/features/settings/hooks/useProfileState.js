@@ -18,6 +18,7 @@ export const useProfileState = (profileData) => {
     avatarImageUrl: "",
     meetingAvatarUrl: "",
     bio: "",
+    currentPassword: "",
   })
 
   const [editingField, setEditingField] = useState(null)
@@ -43,6 +44,7 @@ export const useProfileState = (profileData) => {
         avatarImageUrl: profileData.avatarImageUrl || "",
         meetingAvatarUrl: profileData.meetingAvatarUrl || "",
         bio: profileData.bio || "",
+        currentPassword: "",
       })
     }
   }, [profileData])
@@ -70,6 +72,7 @@ export const useProfileState = (profileData) => {
         timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
         dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
         bio: profileData.bio || "",
+        currentPassword: "",
       }))
     }
   }
