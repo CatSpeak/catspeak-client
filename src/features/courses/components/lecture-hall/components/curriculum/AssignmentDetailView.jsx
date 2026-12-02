@@ -107,7 +107,12 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const submissionFileUrl = parsedFiles?.[0]?.FileUrl || "#"
-  const safeSubmissionFileUrl = getSafeExternalHttpUrl(submissionFileUrl)
+  const safeSubmissionFileUrl =
+    typeof submissionFileUrl === "string" &&
+    submissionFileUrl.startsWith("/") &&
+    !submissionFileUrl.startsWith("//")
+      ? submissionFileUrl
+      : getSafeExternalHttpUrl(submissionFileUrl)
   const submissionFileName = parsedFiles?.[0]?.FileName || "Bai_lam.docx"
   const submittedAt = apiSubmission?.submittedAt
   const score = apiSubmission?.score ?? "0"
@@ -219,7 +224,10 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const handleDownloadAttachment = (url, name) => {
-    const safeUrl = getSafeExternalHttpUrl(url);
+    const safeUrl =
+      typeof url === "string" && url.startsWith("/") && !url.startsWith("//")
+        ? url
+        : getSafeExternalHttpUrl(url);
     if (!safeUrl) return;
     const link = document.createElement("a");
     link.href = safeUrl;

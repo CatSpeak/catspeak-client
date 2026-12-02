@@ -72,7 +72,12 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
               const fileId = doc.postMediaId || doc.mediaId
               const ext = getFileExtension(doc.fileName)
               const isArchive = ["zip", "rar", "tar", "gz", "7z"].includes(ext)
-              const safeMediaUrl = getSafeExternalHttpUrl(doc.mediaUrl)
+              const safeMediaUrl =
+                typeof doc.mediaUrl === "string" &&
+                doc.mediaUrl.startsWith("/") &&
+                !doc.mediaUrl.startsWith("//")
+                  ? doc.mediaUrl
+                  : getSafeExternalHttpUrl(doc.mediaUrl)
 
               return (
                 <FluentCard
