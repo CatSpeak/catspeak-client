@@ -42,11 +42,13 @@ import {
 
 /**
  * F8: bulk download applies the same grant as a single download. A visitor
- * (not the owner) may only download items whose `allowDownload` is not false.
+ * (not the owner) may only download items where both `allowDownload` and
+ * `downloadAllowed` are not false, matching PublicMaterialModal/FilePreviewModal.
  */
 export const selectBulkDownloadItems = (selectedItems, isOwnProfile) => {
   const isDownloadAllowed = (item) =>
-    isOwnProfile || item.allowDownload !== false
+    isOwnProfile ||
+    (item.allowDownload !== false && item.downloadAllowed !== false)
   return {
     filesToDownload: (selectedItems || []).filter(
       (item) => !isFolder(item) && item.fileUrl && isDownloadAllowed(item),

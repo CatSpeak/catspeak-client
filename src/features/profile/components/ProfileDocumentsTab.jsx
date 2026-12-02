@@ -6,8 +6,7 @@ import FluentCard from "@/shared/components/ui/FluentCard"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuth } from "@/features/auth/hooks/useAuth"
-import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
-import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import {
   downloadAuthenticatedFile,
   isProtectedMediaUrl,
@@ -86,9 +85,9 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
               const isArchive = ["zip", "rar", "tar", "gz", "7z"].includes(ext)
               // H5: `/api/post/...` and `/uploads/...` are relative to the API
               // origin, not the web origin. Resolve before validating/serving.
-              const safeMediaUrl = getSafeHttpUrlOrRelative(
-                getImageUrl(doc.mediaUrl),
-              )
+              // Dangerous schemes are rejected before `getImageUrl` can prefix
+              // them with the API base.
+              const safeMediaUrl = getSafeMediaUrl(doc.mediaUrl)
 
               const handleDownload = (event) => {
                 event.stopPropagation()

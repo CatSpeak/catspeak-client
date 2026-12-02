@@ -15,6 +15,10 @@ describe("assignment media URL helpers (H5/M2)", () => {
     expect(getSafeFileUrl("https:/\\evil.com/payload.pdf")).toBe("")
   })
 
+  it("rejects protocol-relative URLs instead of inheriting the page scheme", () => {
+    expect(getSafeFileUrl("//evil.com/payload.pdf")).toBe("")
+  })
+
   it("keeps normal http(s) URLs", () => {
     expect(getSafeFileUrl("https://cdn.catspeak.com.vn/a.pdf")).toBe(
       "https://cdn.catspeak.com.vn/a.pdf",

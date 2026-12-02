@@ -4,9 +4,20 @@ import FilePreview, { getSafePreviewUrl } from '@/shared/components/ui/FilePrevi
 import { useRecordMaterialViewMutation } from '@/store/api/materialApi';
 import { Download, ExternalLink } from 'lucide-react';
 import IconButton from '@/shared/components/ui/buttons/IconButton';
-import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl';
-import { openAuthenticatedMediaInNewTab } from '@/shared/utils/authenticatedMedia';
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils';
+import {
+  isProtectedMediaUrl,
+  openAuthenticatedMediaInNewTab,
+} from '@/shared/utils/authenticatedMedia';
 import { downloadFile } from '@/features/materials/utils/materialUtils';
+
+/**
+ * B1: dangerous schemes must be rejected before `getImageUrl` can prefix them
+ * with the API base, then the value is normalised (`/uploads/...` -> API
+ * origin) and validated as http(s)/same-origin. `data:` is never allowed to
+ * reach `window.open`.
+ */
+export const getSafeOpenUrl = (rawUrl) => getSafeMediaUrl(rawUrl)
 
 const FilePreviewModal = ({
   open,
@@ -36,8 +47,9 @@ const FilePreviewModal = ({
   const resolvedUrl = getSafePreviewUrl(rawUrl);
   // CS-21: validate the raw URL, not the display URL. `getImageUrl()` turns
   // `javascript:...` into a harmless-looking API URL, so reusing it here let
-  // `window.open()` receive the original dangerous value.
-  const safeOpenUrl = getSafeHttpUrlOrRelative(rawUrl);
+  // `window.open()` receive the original dangerous value. Only after the
+  // scheme guard is the path normalised to the API origin.
+  const safeOpenUrl = getSafeOpenUrl(rawUrl);
   // F8: the owner may always download their own material, even when viewers
   // are not allowed to.
   const canDownload =
@@ -45,6 +57,29 @@ const FilePreviewModal = ({
     (item.allowDownload !== false &&
       item.downloadAllowed !== false);
   const showActions = Boolean(safeOpenUrl) && canDownload;
+
+  const handleOpen = () => {
+    if (!safeOpenUrl) return;
+    if (isProtectedMediaUrl(safeOpenUrl)) {
+      openAuthenticatedMediaInNewTab(safeOpenUrl).catch((error) =>
+        console.error("Failed to open document", error),
+      );
+      return;
+    }
+    window.open(safeOpenUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  // B2: a public CDN / presigned / `/uploads/...` URL has no authenticated
+  // fetch contract, so only protected `/api/media/...` paths go through
+  // `downloadFile` (`downloadAuthenticatedFile` -> fetch).
+  const handleDownload = () => {
+    if (!safeOpenUrl) return;
+    if (isProtectedMediaUrl(safeOpenUrl)) {
+      downloadFile({ fileUrl: safeOpenUrl, fileName });
+      return;
+    }
+    window.open(safeOpenUrl, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <Modal
@@ -65,7 +100,7 @@ const FilePreviewModal = ({
                 size="xs"
                 title="Mở trong tab mới"
                 className="text-gray-600 hover:text-black"
-                onClick={() => openAuthenticatedMediaInNewTab(safeOpenUrl)}
+                onClick={handleOpen}
               >
                 <ExternalLink size={16} />
               </IconButton>
@@ -74,7 +109,7 @@ const FilePreviewModal = ({
                 size="xs"
                 title="Tải xuống"
                 className="text-gray-600 hover:text-black"
-                onClick={() => downloadFile({ fileUrl: safeOpenUrl, fileName })}
+                onClick={handleDownload}
               >
                 <Download size={16} />
               </IconButton>

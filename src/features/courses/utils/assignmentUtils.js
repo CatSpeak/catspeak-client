@@ -126,6 +126,9 @@ export const getSafeFileUrl = (rawUrl) => {
   if (
     !value
     || value.startsWith("#")
+    // Protocol-relative URLs point at a foreign host and must never inherit
+    // the page's http/https scheme (`//evil.com/...`).
+    || value.startsWith("//")
     // Browsers treat backslashes as slashes for special schemes, so
     // `/\evil.com` would resolve to `https://evil.com/`.
     || value.includes("\\")

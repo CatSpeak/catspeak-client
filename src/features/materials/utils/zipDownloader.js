@@ -24,7 +24,11 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
           ).unwrap();
           
           const rawData = res.data || res || {};
-          const subFolders = (rawData.folders || rawData.subFolders || []).map(f => ({ ...f, parentId: folderId }));
+          const subFolders = (rawData.folders || rawData.subFolders || [])
+            .map(f => ({ ...f, parentId: folderId }))
+            // F8: never traverse into a nested view-only folder when building a
+            // visitor ZIP — its files must not be downloaded either.
+            .filter(f => isDownloadAllowed(f));
           const files = (rawData.materials || []).map(f => ({ ...f, folderId: folderId }));
           
           allFiles = [...allFiles, ...files];
@@ -198,7 +202,11 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
           ).unwrap();
           
           const rawData = res.data || res || {};
-          const subFolders = (rawData.folders || rawData.subFolders || []).map(f => ({ ...f, parentId: folderId }));
+          const subFolders = (rawData.folders || rawData.subFolders || [])
+            .map(f => ({ ...f, parentId: folderId }))
+            // F8: never traverse into a nested view-only folder when building a
+            // visitor ZIP — its files must not be downloaded either.
+            .filter(f => isDownloadAllowed(f));
           const files = (rawData.materials || []).map(f => ({ ...f, folderId: folderId }));
           
           allFiles = [...allFiles, ...files];

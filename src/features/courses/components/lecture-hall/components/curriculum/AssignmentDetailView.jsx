@@ -11,8 +11,7 @@ import HorizontalCard from '@/shared/components/ui/HorizontalCard'
 import { LoadingSpinner } from '@/shared/components/ui/indicators'
 import AssignmentStatusBadge from './AssignmentStatusBadge'
 import { sanitizeHtml } from '@/shared/utils/sanitizeHtml'
-import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl'
-import { getImageUrl } from '@/shared/utils/imageUtils'
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 import {
   downloadAuthenticatedFile,
   isProtectedMediaUrl,
@@ -114,9 +113,8 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
 
   const submissionFileUrl = parsedFiles?.[0]?.FileUrl || ""
   // H5: submission files may be relative protected API paths; resolve first.
-  const safeSubmissionFileUrl = getSafeHttpUrlOrRelative(
-    getImageUrl(submissionFileUrl),
-  )
+  // Dangerous schemes are rejected before `getImageUrl` normalization.
+  const safeSubmissionFileUrl = getSafeMediaUrl(submissionFileUrl)
   const submissionFileName = parsedFiles?.[0]?.FileName || "Bai_lam.docx"
   const submittedAt = apiSubmission?.submittedAt
   const score = apiSubmission?.score ?? "0"
@@ -228,7 +226,7 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const handleDownloadAttachment = (url, name) => {
-    const safeUrl = getSafeHttpUrlOrRelative(getImageUrl(url));
+    const safeUrl = getSafeMediaUrl(url);
     if (!safeUrl) return;
     if (isProtectedMediaUrl(safeUrl)) {
       downloadAuthenticatedFile(safeUrl, name || "download").catch((err) =>
@@ -240,6 +238,7 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
     link.href = safeUrl;
     link.download = name || "download";
     link.target = "_blank";
+    link.rel = "noopener noreferrer";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

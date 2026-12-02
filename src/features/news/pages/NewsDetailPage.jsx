@@ -17,13 +17,12 @@ import NewsArticleHeader from "../components/NewsArticleHeader"
 import ShareModal from "../components/ShareModal"
 import RelatedNewsSection from "../components/RelatedNewsSection"
 import NewsDetailSkeleton from "../components/NewsDetailSkeleton"
-import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getImageUrl, getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useAuth } from "@/features/auth"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
-import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 import {
   downloadAuthenticatedFile,
   isProtectedMediaUrl,
@@ -113,7 +112,7 @@ const NewsDetailPage = () => {
   // Resolve them through getImageUrl first, then download protected API media
   // with the bearer token instead of a bare cross-origin <a href>.
   const handleDownloadDocument = (doc) => {
-    const safeUrl = getSafeHttpUrlOrRelative(getImageUrl(doc.mediaUrl))
+    const safeUrl = getSafeMediaUrl(doc.mediaUrl)
     if (!safeUrl) return
     if (isProtectedMediaUrl(safeUrl)) {
       downloadAuthenticatedFile(safeUrl, doc.fileName || "download").catch((err) =>
@@ -124,6 +123,8 @@ const NewsDetailPage = () => {
     const link = document.createElement("a")
     link.href = safeUrl
     link.download = doc.fileName || "download"
+    link.target = "_blank"
+    link.rel = "noopener noreferrer"
     document.body.appendChild(link)
     link.click()
     link.remove()

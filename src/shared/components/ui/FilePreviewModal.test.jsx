@@ -22,21 +22,27 @@ vi.mock("@/features/materials/utils/materialUtils", () => ({
   downloadFile: vi.fn(),
 }))
 
-import FilePreviewModal from "./FilePreviewModal"
+import FilePreviewModal, { getSafeOpenUrl } from "./FilePreviewModal"
+import { downloadFile } from "@/features/materials/utils/materialUtils"
+import { IMAGE_BASE_URL } from "@/shared/utils/imageUtils"
 
 describe("FilePreviewModal (CS-21 / F8)", () => {
   let container
   let root
+  let openSpy
 
   beforeEach(() => {
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
+    openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
+    vi.mocked(downloadFile).mockClear()
   })
 
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
+    openSpy.mockRestore()
   })
 
   const hasTitle = (title) =>
@@ -94,5 +100,50 @@ describe("FilePreviewModal (CS-21 / F8)", () => {
 
     expect(hasTitle("Tải xuống")).toBe(false)
     expect(hasTitle("Mở trong tab mới")).toBe(false)
+  })
+
+  const clickTitle = (title) => {
+    const element = Array.from(container.querySelectorAll("[title]")).find(
+      (node) => node.getAttribute("title") === title,
+    )
+    act(() => element.click())
+  }
+
+  it("normalises /uploads paths to the API origin and rejects dangerous schemes", () => {
+    expect(getSafeOpenUrl("/uploads/notes.pdf")).toBe(
+      `${IMAGE_BASE_URL}/uploads/notes.pdf`,
+    )
+    expect(getSafeOpenUrl("javascript:alert(1)")).toBeNull()
+    expect(getSafeOpenUrl("data:text/html;base64,PHNjcmlwdD4=")).toBeNull()
+    expect(getSafeOpenUrl("//evil.example/x")).toBeNull()
+  })
+
+  it("downloads non-protected public URLs without fetch/downloadFile", () => {
+    renderModal({
+      item: { fileUrl: "/uploads/notes.pdf", fileName: "notes.pdf" },
+    })
+
+    clickTitle("Tải xuống")
+
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(openSpy).toHaveBeenCalledWith(
+      `${IMAGE_BASE_URL}/uploads/notes.pdf`,
+      "_blank",
+      "noopener,noreferrer",
+    )
+  })
+
+  it("still uses downloadFile for protected /api/media paths", () => {
+    renderModal({
+      item: { fileUrl: "/api/media/123", fileName: "x.pdf", allowDownload: true },
+    })
+
+    clickTitle("Tải xuống")
+
+    expect(downloadFile).toHaveBeenCalledWith({
+      fileUrl: "/api/media/123",
+      fileName: "x.pdf",
+    })
+    expect(openSpy).not.toHaveBeenCalled()
   })
 })

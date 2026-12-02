@@ -22,7 +22,7 @@ import {
   getSafeHttpUrlOrRelative,
   getYouTubeVideoId,
 } from "@/shared/utils/safeUrl"
-import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
 
 // Helper function to resolve icon, background, and left accent border based on item type
@@ -167,9 +167,11 @@ const LessonItemRow = ({
                     // Resolve them before the strict external-URL check so the
                     // material opens (with auth for protected paths) instead of
                     // being rejected as a leading "/" path.
-                    const safeUrl = getSafeHttpUrlOrRelative(getImageUrl(fileUrl))
+                    const safeUrl = getSafeMediaUrl(fileUrl)
                     if (safeUrl) {
-                      openAuthenticatedMediaInNewTab(safeUrl)
+                      openAuthenticatedMediaInNewTab(safeUrl).catch((error) =>
+                        console.error("Failed to open material", error),
+                      )
                     }
                   }
                 }}

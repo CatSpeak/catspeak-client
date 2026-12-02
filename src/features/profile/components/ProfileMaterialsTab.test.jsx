@@ -300,6 +300,21 @@ describe("F8: bulk download honours view-only grants", () => {
     expect(filesToDownload.map((item) => item.id)).toEqual([2])
   })
 
+  it("excludes downloadAllowed:false items even when allowDownload is true", () => {
+    const selected = [
+      file({ id: 5, allowDownload: true, downloadAllowed: false }),
+      { id: 6, folderName: "Folder", allowDownload: true, downloadAllowed: false },
+    ]
+
+    const { filesToDownload, foldersToDownload } = selectBulkDownloadItems(
+      selected,
+      false,
+    )
+
+    expect(filesToDownload).toEqual([])
+    expect(foldersToDownload).toEqual([])
+  })
+
   it("leaves nothing downloadable when every selection is view-only", () => {
     const selected = [
       file({ id: 2, allowDownload: false }),
