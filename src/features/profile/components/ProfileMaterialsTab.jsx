@@ -40,6 +40,23 @@ import {
   downloadFile,
 } from "../../materials/utils/materialUtils"
 
+/**
+ * F8: bulk download applies the same grant as a single download. A visitor
+ * (not the owner) may only download items whose `allowDownload` is not false.
+ */
+export const selectBulkDownloadItems = (selectedItems, isOwnProfile) => {
+  const isDownloadAllowed = (item) =>
+    isOwnProfile || item.allowDownload !== false
+  return {
+    filesToDownload: (selectedItems || []).filter(
+      (item) => !isFolder(item) && item.fileUrl && isDownloadAllowed(item),
+    ),
+    foldersToDownload: (selectedItems || []).filter(
+      (item) => isFolder(item) && isDownloadAllowed(item),
+    ),
+  }
+}
+
 const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
   const { t } = useLanguage()
   const { isTeacher, isTeacherProfile } = useRoleOverride()
@@ -726,12 +743,10 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
             : undefined
         }
         onDownload={() => {
-          const filesToDownload = selectedItems.filter(
-            (item) => !isFolder(item) && item.fileUrl,
-          )
-          const foldersToDownload = selectedItems.filter((item) =>
-            isFolder(item),
-          )
+          // F8: bulk download must honour the same view-only grant as a single
+          // download. Owners can always download their own material.
+          const { filesToDownload, foldersToDownload } =
+            selectBulkDownloadItems(selectedItems, isOwnProfile)
 
           if (filesToDownload.length === 0 && foldersToDownload.length === 0) {
             toast.error(t.materials.noFilesToDownload)

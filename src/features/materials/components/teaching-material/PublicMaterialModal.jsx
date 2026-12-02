@@ -111,7 +111,11 @@ const PublicMaterialModal = ({ open, onClose, item, isOwner, onDelete, onMove })
         <div className="flex-1 bg-gray-50 dark:bg-[#141414] flex flex-col overflow-hidden min-h-0 relative">
           {!isFolder ? (
             <div className="flex-1 flex items-center justify-center h-full w-full">
-              <FilePreview url={item.fileUrl} fileName={item.fileName || item.name} />
+              <FilePreview
+                url={item.fileUrl}
+                fileName={item.fileName || item.name}
+                allowDownload={item.allowDownload !== false && item.downloadAllowed !== false}
+              />
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-4 md:p-6">

@@ -3,7 +3,6 @@ import VoucherSection from "./VoucherSection";
 import { PillButton } from "@/shared/components/ui/buttons";
 import {
   formatCurrency,
-  calculateVoucherDiscount,
   calculateVoucherDiscountsSequential,
 } from "../../utils/checkoutUtils";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
@@ -163,7 +162,21 @@ const OrderSummary = ({
           {voucherToRemove && (
             <p>
               {(() => {
-                const discountAmount = calculateVoucherDiscount(voucherToRemove, subtotal);
+                // M2: vouchers apply sequentially, so removing one changes the
+                // discount by its marginal contribution — not by the standalone
+                // amount computed against the full subtotal.
+                const remaining = (selectedVouchers || []).filter(
+                  (voucher) => voucher.id !== voucherToRemove.id,
+                );
+                const discountWithout =
+                  calculateVoucherDiscountsSequential(
+                    remaining,
+                    subtotal,
+                  ).totalDiscount;
+                const discountAmount = Math.max(
+                  0,
+                  totalDiscount - discountWithout,
+                );
                 const template = tc.removeVoucherDesc || "Remove voucher {{code}}?";
                 const parts = template.split(/({{code}}|{{totalAmount}}|{{discountAmount}})/g);
                 return parts.map((part, idx) => {

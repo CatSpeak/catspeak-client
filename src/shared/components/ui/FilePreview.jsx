@@ -1,7 +1,35 @@
 import React from 'react';
 import { FileText, Image as ImageIcon, Film, Music, FileSpreadsheet, FileIcon, Download, Loader2 } from 'lucide-react';
 import { getImageUrl } from '@/shared/utils/imageUtils';
+import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl';
 import { downloadAuthenticatedFile, useAuthenticatedMediaUrl } from '@/shared/utils/authenticatedMedia';
+
+// CS-21: only raster data URLs are ever allowed, and only for <img>. A PDF or
+// HTML data URL must never reach an iframe/video/audio source.
+const SAFE_RASTER_DATA_URL = /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i
+
+/**
+ * Resolve a stored media path to a validated preview URL. Relative storage
+ * paths are expanded through getImageUrl first, then only http(s) / same-origin
+ * absolute paths (or explicitly safe raster data URLs) survive.
+ */
+export const getSafePreviewUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
+
+  // Reject dangerous schemes BEFORE getImageUrl can prefix them with the API
+  // base (which would turn `javascript:` into a harmless-looking https URL).
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed)?.[1]?.toLowerCase()
+  if (scheme && scheme !== 'http' && scheme !== 'https') {
+    return SAFE_RASTER_DATA_URL.test(trimmed) ? trimmed : null
+  }
+
+  const resolved = getImageUrl(trimmed)
+  const safe = getSafeHttpUrlOrRelative(resolved)
+  if (safe) return safe
+  return null
+}
 
 const FilePreview = ({
   url,
@@ -10,7 +38,7 @@ const FilePreview = ({
   allowDownload = true,
   className = '',
 }) => {
-  const resolvedInputUrl = getImageUrl(url);
+  const resolvedInputUrl = getSafePreviewUrl(url);
   const { url: mediaUrl, isLoading: isMediaLoading } = useAuthenticatedMediaUrl(
     resolvedInputUrl,
   );

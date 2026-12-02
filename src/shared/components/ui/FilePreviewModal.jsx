@@ -1,8 +1,7 @@
 import React, { useEffect } from 'react';
 import Modal from '@/shared/components/ui/Modal';
-import FilePreview from '@/shared/components/ui/FilePreview';
+import FilePreview, { getSafePreviewUrl } from '@/shared/components/ui/FilePreview';
 import { useRecordMaterialViewMutation } from '@/store/api/materialApi';
-import { getImageUrl } from '@/shared/utils/imageUtils';
 import { Download, ExternalLink } from 'lucide-react';
 import IconButton from '@/shared/components/ui/buttons/IconButton';
 import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl';
@@ -34,7 +33,7 @@ const FilePreviewModal = ({
 
   const rawUrl = item.fileUrl || item.mediaUrl || item.url;
   const fileName = item.fileName || item.name || item.title || 'Tài liệu';
-  const resolvedUrl = getImageUrl(rawUrl);
+  const resolvedUrl = getSafePreviewUrl(rawUrl);
   // CS-21: validate the raw URL, not the display URL. `getImageUrl()` turns
   // `javascript:...` into a harmless-looking API URL, so reusing it here let
   // `window.open()` receive the original dangerous value.

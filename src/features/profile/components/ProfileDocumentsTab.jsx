@@ -7,6 +7,11 @@ import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
+import { getImageUrl } from "@/shared/utils/imageUtils"
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+} from "@/shared/utils/authenticatedMedia"
 
 const ProfileDocumentsTab = ({ targetAccountId }) => {
   const { t } = useLanguage()
@@ -79,7 +84,26 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
               const fileId = doc.postMediaId || doc.mediaId
               const ext = getFileExtension(doc.fileName)
               const isArchive = ["zip", "rar", "tar", "gz", "7z"].includes(ext)
-              const safeMediaUrl = getSafeHttpUrlOrRelative(doc.mediaUrl)
+              // H5: `/api/post/...` and `/uploads/...` are relative to the API
+              // origin, not the web origin. Resolve before validating/serving.
+              const safeMediaUrl = getSafeHttpUrlOrRelative(
+                getImageUrl(doc.mediaUrl),
+              )
+
+              const handleDownload = (event) => {
+                event.stopPropagation()
+                if (!safeMediaUrl) return
+                if (isProtectedMediaUrl(safeMediaUrl)) {
+                  downloadAuthenticatedFile(
+                    safeMediaUrl,
+                    doc.fileName || "download",
+                  ).catch((err) =>
+                    console.error("Failed to download document", err),
+                  )
+                  return
+                }
+                window.open(safeMediaUrl, "_blank", "noopener,noreferrer")
+              }
 
               return (
                 <FluentCard
@@ -106,15 +130,13 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     {safeMediaUrl && (
-                      <a
-                        href={safeMediaUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={handleDownload}
                         className="p-2 text-gray-400 hover:text-[#990011] dark:hover:text-red-400 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                        onClick={(e) => e.stopPropagation()}
                       >
                         <Download className="w-5 h-5" />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </FluentCard>

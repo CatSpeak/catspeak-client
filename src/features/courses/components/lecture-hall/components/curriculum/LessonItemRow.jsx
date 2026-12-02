@@ -22,6 +22,8 @@ import {
   getSafeHttpUrlOrRelative,
   getYouTubeVideoId,
 } from "@/shared/utils/safeUrl"
+import { getImageUrl } from "@/shared/utils/imageUtils"
+import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
 
 // Helper function to resolve icon, background, and left accent border based on item type
 const getItemConfig = (type) => {
@@ -161,9 +163,13 @@ const LessonItemRow = ({
                     }
                   } else if (displayData.type === "material") {
                     const fileUrl = item.material?.fileUrl || item.material?.url || item.material?.FileUrl || item.fileUrl;
-                    const safeUrl = getSafeExternalHttpUrl(fileUrl)
+                    // H5: `/api/media/...` and `/uploads/...` are API-relative.
+                    // Resolve them before the strict external-URL check so the
+                    // material opens (with auth for protected paths) instead of
+                    // being rejected as a leading "/" path.
+                    const safeUrl = getSafeHttpUrlOrRelative(getImageUrl(fileUrl))
                     if (safeUrl) {
-                      window.open(safeUrl, "_blank", "noopener,noreferrer")
+                      openAuthenticatedMediaInNewTab(safeUrl)
                     }
                   }
                 }}

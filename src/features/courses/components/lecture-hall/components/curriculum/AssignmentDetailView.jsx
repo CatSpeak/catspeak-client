@@ -12,6 +12,12 @@ import { LoadingSpinner } from '@/shared/components/ui/indicators'
 import AssignmentStatusBadge from './AssignmentStatusBadge'
 import { sanitizeHtml } from '@/shared/utils/sanitizeHtml'
 import { getSafeHttpUrlOrRelative } from '@/shared/utils/safeUrl'
+import { getImageUrl } from '@/shared/utils/imageUtils'
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+  openAuthenticatedMediaInNewTab,
+} from '@/shared/utils/authenticatedMedia'
 import {
   DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS,
   validateUploadFile,
@@ -106,8 +112,11 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
     parsedFiles = apiSubmission.files
   }
 
-  const submissionFileUrl = parsedFiles?.[0]?.FileUrl || "#"
-  const safeSubmissionFileUrl = getSafeHttpUrlOrRelative(submissionFileUrl)
+  const submissionFileUrl = parsedFiles?.[0]?.FileUrl || ""
+  // H5: submission files may be relative protected API paths; resolve first.
+  const safeSubmissionFileUrl = getSafeHttpUrlOrRelative(
+    getImageUrl(submissionFileUrl),
+  )
   const submissionFileName = parsedFiles?.[0]?.FileName || "Bai_lam.docx"
   const submittedAt = apiSubmission?.submittedAt
   const score = apiSubmission?.score ?? "0"
@@ -219,8 +228,14 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   const handleDownloadAttachment = (url, name) => {
-    const safeUrl = getSafeHttpUrlOrRelative(url);
+    const safeUrl = getSafeHttpUrlOrRelative(getImageUrl(url));
     if (!safeUrl) return;
+    if (isProtectedMediaUrl(safeUrl)) {
+      downloadAuthenticatedFile(safeUrl, name || "download").catch((err) =>
+        console.error("Failed to download attachment", err),
+      );
+      return;
+    }
     const link = document.createElement("a");
     link.href = safeUrl;
     link.download = name || "download";
@@ -306,7 +321,21 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
                       <p className="text-sm text-[#7B7979] dark:text-gray-400 mt-0.5">
                         {t.courses?.grading?.submittedAtLabel || "Nộp lúc: "} {submittedAt ? formatDateTime(submittedAt) : (t.courses?.grading?.justNow || "Vừa xong")}
                       </p>
-                      <a href={safeSubmissionFileUrl || undefined} target="_blank" rel="noopener noreferrer" className="text-sm text-[#7B7979] dark:text-gray-400 mt-0.5 hover:underline">
+                      <a
+                        href={safeSubmissionFileUrl || undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(event) => {
+                          if (
+                            safeSubmissionFileUrl &&
+                            isProtectedMediaUrl(safeSubmissionFileUrl)
+                          ) {
+                            event.preventDefault();
+                            openAuthenticatedMediaInNewTab(safeSubmissionFileUrl);
+                          }
+                        }}
+                        className="text-sm text-[#7B7979] dark:text-gray-400 mt-0.5 hover:underline"
+                      >
                         {submissionFileName}
                       </a>
                     </div>

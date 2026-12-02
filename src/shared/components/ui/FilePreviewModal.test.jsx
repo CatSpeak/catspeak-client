@@ -16,6 +16,7 @@ vi.mock("@/shared/components/ui/Modal", () => ({
 }))
 vi.mock("@/shared/components/ui/FilePreview", () => ({
   default: () => <div data-testid="file-preview" />,
+  getSafePreviewUrl: () => null,
 }))
 vi.mock("@/features/materials/utils/materialUtils", () => ({
   downloadFile: vi.fn(),

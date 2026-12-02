@@ -24,6 +24,10 @@ import { useAuth } from "@/features/auth"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
 import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+} from "@/shared/utils/authenticatedMedia"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { ArrowLeft, Download } from "lucide-react"
 
@@ -104,6 +108,26 @@ const NewsDetailPage = () => {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [shareUrl, setShareUrl] = useState("")
   const [previewDoc, setPreviewDoc] = useState(null)
+
+  // H5: attachment paths may be relative (`/api/post/...`, `/uploads/...`).
+  // Resolve them through getImageUrl first, then download protected API media
+  // with the bearer token instead of a bare cross-origin <a href>.
+  const handleDownloadDocument = (doc) => {
+    const safeUrl = getSafeHttpUrlOrRelative(getImageUrl(doc.mediaUrl))
+    if (!safeUrl) return
+    if (isProtectedMediaUrl(safeUrl)) {
+      downloadAuthenticatedFile(safeUrl, doc.fileName || "download").catch((err) =>
+        console.error("Failed to download document", err),
+      )
+      return
+    }
+    const link = document.createElement("a")
+    link.href = safeUrl
+    link.download = doc.fileName || "download"
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
 
   const handleShare = async () => {
     if (!newsItem?.postId) return
@@ -256,11 +280,12 @@ const NewsDetailPage = () => {
                         className="cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-[#272727]"
                         rightAction={
                           <IconButton
-                            as="a"
-                            href={getSafeHttpUrlOrRelative(doc.mediaUrl) || undefined}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
+                            as="button"
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDownloadDocument(doc)
+                            }}
                             variant="ghost"
                             size="sm"
                             className="shrink-0"

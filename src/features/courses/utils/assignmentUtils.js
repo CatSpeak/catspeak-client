@@ -126,6 +126,9 @@ export const getSafeFileUrl = (rawUrl) => {
   if (
     !value
     || value.startsWith("#")
+    // Browsers treat backslashes as slashes for special schemes, so
+    // `/\evil.com` would resolve to `https://evil.com/`.
+    || value.includes("\\")
     || hasControlCharacter
   ) {
     return ""

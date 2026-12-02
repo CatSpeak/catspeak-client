@@ -2,7 +2,7 @@
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import ProfileMaterialsTab from "./ProfileMaterialsTab"
+import ProfileMaterialsTab, { selectBulkDownloadItems } from "./ProfileMaterialsTab"
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -120,7 +120,7 @@ vi.mock("@/features/materials/utils/zipDownloader", () => ({
 }))
 vi.mock("@/features/materials/utils/materialUtils", () => ({
   formatSize: () => "",
-  isFolder: () => false,
+  isFolder: (item) => Boolean(item?.folderName || item?.isFolder),
   flattenFolders: () => [],
   downloadFile: vi.fn(),
 }))
@@ -202,8 +202,7 @@ describe("ISS-73: ProfileMaterialsTab invalid shared token destination", () => {
   })
 })
 
-describe("ISS-15: personal material queries stay teacher-only", () => {
-  beforeEach(() => {
+describe("ISS-15: personal material queries stay teacher-only", () => {  beforeEach(() => {
     mocks.isTeacher = false
     mocks.isTeacherProfile = false
     mocks.personalCalls = []
@@ -265,5 +264,54 @@ describe("ISS-15: personal material queries stay teacher-only", () => {
     const cleaned = mocks.setSearchParams.mock.calls.at(-1)[0]
     expect(cleaned.get("sharedMaterialToken")).toBeNull()
     expect(cleaned.get("tab")).toBeNull()
+  })
+})
+
+describe("F8: bulk download honours view-only grants", () => {
+  const file = (overrides = {}) => ({
+    id: 1,
+    fileUrl: "/api/media/1",
+    allowDownload: true,
+    ...overrides,
+  })
+
+  it("excludes files and folders where a visitor is not allowed to download", () => {
+    const selected = [
+      file({ id: 1 }),
+      file({ id: 2, allowDownload: false }),
+      { id: 3, folderName: "Folder", allowDownload: false },
+      { id: 4, folderName: "Allowed folder", allowDownload: true },
+    ]
+
+    const { filesToDownload, foldersToDownload } = selectBulkDownloadItems(
+      selected,
+      false,
+    )
+
+    expect(filesToDownload.map((item) => item.id)).toEqual([1])
+    expect(foldersToDownload.map((item) => item.id)).toEqual([4])
+  })
+
+  it("lets the owner bulk-download their own view-only material", () => {
+    const selected = [file({ id: 2, allowDownload: false })]
+
+    const { filesToDownload } = selectBulkDownloadItems(selected, true)
+
+    expect(filesToDownload.map((item) => item.id)).toEqual([2])
+  })
+
+  it("leaves nothing downloadable when every selection is view-only", () => {
+    const selected = [
+      file({ id: 2, allowDownload: false }),
+      { id: 3, folderName: "Folder", allowDownload: false },
+    ]
+
+    const { filesToDownload, foldersToDownload } = selectBulkDownloadItems(
+      selected,
+      false,
+    )
+
+    expect(filesToDownload).toEqual([])
+    expect(foldersToDownload).toEqual([])
   })
 })
