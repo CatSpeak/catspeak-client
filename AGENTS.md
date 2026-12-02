@@ -13,4 +13,6 @@ Enforce these guidelines alongside `catspeak-security-checklist` for auth, media
 - **Checkout & LiveKit:** Keep sequential discount UI aligned with backend rounding via `calculateVoucherDiscountsSequential` (`OrderSummary`, `CheckoutClassPage`), gate speaking stats with `canViewSpeakingTimeBalance(user, isHost)` + numeric `apiRoomId` (`GlobalCallContent`, `BreakoutActiveView`), and send only `{ roomId, sessionId }` via `buildLivekitTokenRequest` to `/livekit/token`.
 
 ## 3. Verification & Zero-Server Security Gate
-- Verify helpers are wired at real runtime call sites, and run `npm run lint` (`eslint`), `npm audit --audit-level=high`, `npx vitest run --run`, and `npm run build` (`vite build`) before finishing.
+- Verify helpers are wired at real runtime call sites.
+- Iterate with `../scripts/verify.ps1 -Repo catspeak-client` (changed files only); run the full gate once before reporting completion — this is the final gate, not a per-edit gate.
+- Full gate: `../scripts/verify.ps1 -Repo catspeak-client -Full` (`npm run lint`, `npx vitest run`, `npm run build`), plus `npm audit --audit-level=high` when the network is available.
