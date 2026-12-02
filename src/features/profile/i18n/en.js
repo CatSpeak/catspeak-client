@@ -3,6 +3,7 @@ export default {
     social: {
       follow: "Follow",
       following: "Following",
+      message: "Message",
       addFriend: "Add friend",
       unfriend: "Unfriend",
       cancelRequest: "Cancel request",
@@ -41,6 +42,8 @@ export default {
     },
     friends: {
       title: "Friends",
+      countsError: "Could not load friend counts.",
+      retry: "Try again",
       member: "Member",
       teacher: "Teacher",
       searchPlaceholder: "Search friends...",
@@ -72,6 +75,13 @@ export default {
         chatError: "Unable to start conversation",
         error: "An error occurred",
       },
+    },
+    bio: {
+      collapse: "Show less",
+      expand: "Show more",
+    },
+    instructor: {
+      addIntroPrompt: "Add an introduction to your teacher profile",
     },
     sidebar: {
       suggestedFriends: "Suggested friends",

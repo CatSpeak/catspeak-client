@@ -140,9 +140,15 @@ export function sanitizeHtml(
  */
 export function stripHtmlToText(html) {
   if (!html || typeof html !== "string") return ""
+  const spaced = html
+    .replace(/<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(
+      /<(?:br\s*\/?|\/(?:p|div|li|h[1-6]|tr|blockquote))>/gi,
+      " $&",
+    )
   if (typeof DOMParser !== "undefined") {
-    const doc = new DOMParser().parseFromString(html, "text/html")
+    const doc = new DOMParser().parseFromString(spaced, "text/html")
     return doc.body?.textContent?.replace(/\s+/g, " ").trim() || ""
   }
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  return spaced.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
 }

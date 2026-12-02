@@ -92,6 +92,10 @@ const TeacherOpenClassCard = ({ classItem }) => {
 
   // Slot status color according to BR-EX-GV-08
   const slotColor = getSlotStatusColor(remainingSlots)
+  const freeLabel =
+    t?.courses?.student?.priceFree ||
+    t?.courses?.studentCourseDetail?.priceFree ||
+    "Miễn phí"
 
   const handleRegisterClick = (e) => {
     e.stopPropagation()
@@ -159,7 +163,7 @@ const TeacherOpenClassCard = ({ classItem }) => {
           {/* Price & Slot Count */}
           <div className="text-left sm:text-right">
             <div className="text-lg sm:text-xl font-black text-[#990011] dark:text-[#FF6B6B] leading-tight">
-              {formatTeacherPrice(price)}
+              {formatTeacherPrice(price, freeLabel)}
             </div>
             <div
               className={`text-[11px] font-bold mt-0.5 ${slotColor.textColor}`}

@@ -146,12 +146,12 @@ const SocialProfileHeader = ({
   const actions = (
     <>
       {isOwnProfile ? (
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <PillButton
             variant="outline"
             startIcon={<Edit2 className="w-4 h-4" />}
             onClick={handleEdit}
-            className="max-[425px]:flex-1"
+            className="min-w-fit max-[425px]:flex-1"
           >
             {t.profile?.personalInfo?.edit || "Chỉnh sửa trang cá nhân"}
           </PillButton>
@@ -159,12 +159,12 @@ const SocialProfileHeader = ({
           {isTeacher && (
             <Link
               to={`/explore/teachers/${encodeURIComponent(teacherSlug)}`}
-              className="inline-flex items-center max-[425px]:flex-1"
+              className="inline-flex min-w-fit items-center max-[425px]:flex-1"
             >
               <PillButton
                 variant="secondary"
                 startIcon={<GraduationCap className="w-4 h-4" />}
-                className="max-[425px]:flex-1"
+                className="min-w-fit max-[425px]:flex-1"
               >
                 {t.profile?.instructor?.viewPublicPage || "Trang giảng viên"}
               </PillButton>
@@ -172,7 +172,7 @@ const SocialProfileHeader = ({
           )}
         </div>
       ) : (
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <PillButton
             variant={status?.isFollowing ? "secondary" : "primary"}
             startIcon={
@@ -185,7 +185,7 @@ const SocialProfileHeader = ({
             onClick={handleFollowToggle}
             disabled={isFollowLoading}
             loading={isFollowLoading}
-            className={`max-[425px]:flex-1 ${
+            className={`min-w-fit max-[425px]:flex-1 ${
               isFollowLoading ? "cursor-not-allowed" : ""
             }`}
           >
@@ -198,7 +198,7 @@ const SocialProfileHeader = ({
             id={targetAccountId}
             relationship={status}
             t={t}
-            className="max-[425px]:flex-1"
+            className="min-w-fit max-[425px]:flex-1"
           />
 
           <PillButton
@@ -207,7 +207,7 @@ const SocialProfileHeader = ({
             onClick={handleSendMessage}
             loading={isStartingChat}
             disabled={isStartingChat}
-            className="max-[425px]:flex-1"
+            className="min-w-fit max-[425px]:flex-1"
           >
             {t.profile?.social?.message || "Nhắn tin"}
           </PillButton>
@@ -356,11 +356,13 @@ const SocialProfileHeader = ({
                 >
                   {isBioExpanded ? (
                     <>
-                      Thu gọn <ChevronUp className="w-3.5 h-3.5" />
+                      {t.profile?.bio?.collapse || "Thu gọn"}{" "}
+                      <ChevronUp className="w-3.5 h-3.5" />
                     </>
                   ) : (
                     <>
-                      Xem thêm <ChevronDown className="w-3.5 h-3.5" />
+                      {t.profile?.bio?.expand || "Xem thêm"}{" "}
+                      <ChevronDown className="w-3.5 h-3.5" />
                     </>
                   )}
                 </button>
@@ -394,7 +396,10 @@ const SocialProfileHeader = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-gray-300 dark:border-[#3F3F3F] hover:border-primary/50 bg-gray-50/50 dark:bg-[#242424] hover:bg-primary/5 transition-all text-xs font-medium text-gray-600 dark:text-neutral-300 hover:text-primary max-w-md group"
             >
               <Sparkles className="w-4 h-4 text-gray-400 group-hover:text-primary transition-colors" />
-              <span>Thêm lời giới thiệu bản thân vào hồ sơ giáo viên</span>
+              <span>
+                {t.profile?.instructor?.addIntroPrompt ||
+                  "Thêm lời giới thiệu bản thân vào hồ sơ giáo viên"}
+              </span>
             </Link>
           )}
         </div>

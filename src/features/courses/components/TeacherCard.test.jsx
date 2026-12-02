@@ -24,10 +24,38 @@ const t = {
   verifiedTeacher: "Đã xác minh",
 }
 
-const renderCard = (viewMode) => {
+const enT = {
+  teacherReviewSingular: "{{count}} review",
+  teacherReviews: "{{count}} reviews",
+  teacherNoReviews: "No reviews yet",
+  teacherStudentSingular: "{{count}} student",
+  teacherStudents: "{{count}} students",
+  teacherOpenClassSingular: "{{count}} open class",
+  teacherOpenClasses: "{{count}} open classes",
+  teacherNoOpenClasses: "No open classes",
+  teacherLanguageHeadline: "{{languages}} teacher",
+  defaultTeacherHeadline: "Language Teacher",
+  languages: { English: "English" },
+  viewProfile: "View profile",
+  verifiedTeacher: "Verified",
+}
+
+const enTeacher = (count) => ({
+  id: 2,
+  name: "Teacher Two",
+  avatarUrl: "",
+  headline: "Giảng viên Tiếng Anh",
+  languages: ["ENGLISH"],
+  rating: 4.9,
+  reviewCount: count,
+  totalStudents: count,
+  activeClassCount: count,
+})
+
+const renderCard = (viewMode, props = {}) => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <TeacherCard teacher={teacher} t={t} viewMode={viewMode} />
+      <TeacherCard teacher={teacher} t={t} viewMode={viewMode} {...props} />
     </MemoryRouter>,
   )
   const container = document.createElement("div")
@@ -51,5 +79,36 @@ describe("ISS-47: TeacherCard layout modes", () => {
     expect(card.className).toContain("flex-col items-center")
     expect(card.className).not.toContain("md:flex-row")
     expect(card.textContent).toContain("Teacher One")
+  })
+})
+
+describe("TeacherCard EN i18n", () => {
+  it("localizes synthesized headlines and singular counts", () => {
+    const card = renderCard("grid", {
+      teacher: enTeacher(1),
+      t: enT,
+      language: "en",
+    })
+
+    expect(card.textContent).toContain("English teacher")
+    expect(card.textContent).not.toContain("Giảng viên Tiếng Anh")
+    expect(card.textContent).toContain("1 review")
+    expect(card.textContent).toContain("1 student")
+    expect(card.textContent).toContain("1 open class")
+    expect(card.textContent).not.toContain("1 reviews")
+    expect(card.textContent).not.toContain("1 students")
+    expect(card.textContent).not.toContain("1 open classes")
+  })
+
+  it("keeps plural units for multiple counts", () => {
+    const card = renderCard("grid", {
+      teacher: enTeacher(2),
+      t: enT,
+      language: "en",
+    })
+
+    expect(card.textContent).toContain("2 reviews")
+    expect(card.textContent).toContain("2 students")
+    expect(card.textContent).toContain("2 open classes")
   })
 })

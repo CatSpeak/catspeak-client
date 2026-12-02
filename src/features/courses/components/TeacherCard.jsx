@@ -8,11 +8,13 @@ import {
   formatRating,
   getTeacherSlugOrId,
 } from "../utils/teacherUtils"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const TeacherCard = ({
   teacher,
   onViewProfile,
   t,
+  language = "vi",
   viewMode = "grid",
 }) => {
   const navigate = useNavigate()
@@ -22,7 +24,12 @@ const TeacherCard = ({
 
   const name = teacher.name || teacher.fullName || t?.defaultTeacherHeadline
   const avatarUrl = teacher.avatarUrl || teacher.avatar
-  const headline = getTeacherHeadline(teacher, t?.defaultTeacherHeadline, t?.teacherLanguageHeadline)
+  const headline = getTeacherHeadline(
+    teacher,
+    t?.defaultTeacherHeadline,
+    t?.teacherLanguageHeadline,
+    t?.languages,
+  )
   const rating = formatRating(teacher.rating || teacher.averageRating)
   const reviewCount = Number(teacher.reviewCount || teacher.totalReviews || 0)
   const totalStudents = teacher.totalStudents || teacher.studentCount || 0
@@ -72,7 +79,14 @@ const TeacherCard = ({
       <Star size={13} className="fill-[#FBBF24] text-[#FBBF24]" />
       <span className="font-bold text-slate-800 dark:text-gray-200">{rating}</span>
       <span className="text-slate-400 dark:text-gray-500 font-normal">
-        ({reviewCount > 0 ? t?.teacherReviews?.replace("{{count}}", reviewCount) : t?.teacherNoReviews})
+        ({reviewCount > 0
+          ? formatCountUnit(
+              reviewCount,
+              t?.teacherReviewSingular,
+              t?.teacherReviews,
+              language,
+            )?.replace("{{count}}", reviewCount)
+          : t?.teacherNoReviews})
       </span>
     </div>
   )
@@ -82,7 +96,14 @@ const TeacherCard = ({
       {/* Số học viên */}
       <div className="flex items-center gap-1 text-slate-600 dark:text-gray-300 font-semibold truncate">
         <Users size={13} className="text-slate-400 dark:text-gray-500 shrink-0" />
-        <span>{t?.teacherStudents?.replace("{{count}}", formatTeacherNumber(totalStudents))}</span>
+        <span>
+          {formatCountUnit(
+            totalStudents,
+            t?.teacherStudentSingular,
+            t?.teacherStudents,
+            language,
+          )?.replace("{{count}}", formatTeacherNumber(totalStudents))}
+        </span>
       </div>
 
       <span className="text-slate-300 dark:text-gray-600 font-bold">·</span>
@@ -90,7 +111,16 @@ const TeacherCard = ({
       {/* Số lớp đang mở */}
       <div className="flex items-center gap-1 text-[#990011] dark:text-[#FF6B6B] font-semibold truncate shrink-0">
         <GraduationCap size={14} className="text-[#990011] dark:text-[#FF6B6B] shrink-0" />
-        <span>{Number(activeClassesCount) > 0 ? t?.teacherOpenClasses?.replace("{{count}}", activeClassesCount) : t?.teacherNoOpenClasses}</span>
+        <span>
+          {Number(activeClassesCount) > 0
+            ? formatCountUnit(
+                activeClassesCount,
+                t?.teacherOpenClassSingular,
+                t?.teacherOpenClasses,
+                language,
+              )?.replace("{{count}}", activeClassesCount)
+            : t?.teacherNoOpenClasses}
+        </span>
       </div>
     </div>
   )

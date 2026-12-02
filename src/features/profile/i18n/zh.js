@@ -3,6 +3,7 @@ export default {
     social: {
       follow: "关注",
       following: "已关注",
+      message: "发消息",
       addFriend: "加为好友",
       unfriend: "删除好友",
       cancelRequest: "取消申请",
@@ -41,6 +42,8 @@ export default {
     },
     friends: {
       title: "好友",
+      countsError: "无法加载好友数量。",
+      retry: "重试",
       member: "成员",
       teacher: "教师",
       searchPlaceholder: "搜索好友...",
@@ -72,6 +75,13 @@ export default {
         chatError: "无法发起聊天",
         error: "发生错误",
       },
+    },
+    bio: {
+      collapse: "收起",
+      expand: "展开更多",
+    },
+    instructor: {
+      addIntroPrompt: "在教师资料中添加个人简介",
     },
     sidebar: {
       suggestedFriends: "推荐好友",

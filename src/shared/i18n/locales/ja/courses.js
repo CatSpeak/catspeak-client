@@ -486,6 +486,7 @@ export default {
     linkCopied: "リンクをコピーしました！",
     linkCopyFailed: "リンクのコピーに失敗しました",
     shareCourse: "コースを共有",
+    yearsExperience: "指導年数",
 
     // Tabs & Overview
     tabOverview: "概要",
@@ -1022,6 +1023,15 @@ export default {
     teacherOpenClasses: "募集中のクラス {{count}} 件",
     teacherNoOpenClasses: "募集中のクラスはありません",
     teacherLanguageHeadline: "{{languages}}の講師",
+    teacherReviewSingular: "レビュー {{count}} 件",
+    teacherStudentSingular: "受講生 {{count}} 人",
+    teacherOpenClassSingular: "募集中のクラス {{count}} 件",
+    studentsUnit: "名",
+    studentUnitSingular: "名",
+    classesOpen: "募集中のクラス",
+    classOpenSingular: "募集中のクラス",
+    classesUnit: "クラス",
+    classUnitSingular: "クラス",
     myLearningOverview: {
       registered: "受講中",
       from: "から",

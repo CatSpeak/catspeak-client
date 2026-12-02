@@ -3,6 +3,7 @@ export default {
     social: {
       follow: "Theo dõi",
       following: "Đang theo dõi",
+      message: "Nhắn tin",
       addFriend: "Kết bạn",
       unfriend: "Hủy kết bạn",
       cancelRequest: "Hủy yêu cầu",
@@ -41,6 +42,8 @@ export default {
     },
     friends: {
       title: "Bạn bè",
+      countsError: "Không thể tải số liệu bạn bè.",
+      retry: "Thử lại",
       member: "Thành viên",
       teacher: "Giảng viên",
       searchPlaceholder: "Tìm kiếm bạn bè...",
@@ -73,6 +76,13 @@ export default {
         chatError: "Không thể mở cuộc trò chuyện",
         error: "Có lỗi xảy ra",
       },
+    },
+    bio: {
+      collapse: "Thu gọn",
+      expand: "Xem thêm",
+    },
+    instructor: {
+      addIntroPrompt: "Thêm lời giới thiệu bản thân vào hồ sơ giáo viên",
     },
     sidebar: {
       suggestedFriends: "Đề xuất bạn bè",

@@ -471,6 +471,7 @@ export default {
     linkCopied: "链接已复制！",
     linkCopyFailed: "无法复制链接",
     shareCourse: "分享课程",
+    yearsExperience: "年教龄",
 
     // Tabs & Overview
     tabOverview: "总览",
@@ -974,6 +975,15 @@ export default {
     teacherOpenClasses: "{{count}} 个开放班级",
     teacherNoOpenClasses: "暂无开放班级",
     teacherLanguageHeadline: "{{languages}}教师",
+    teacherReviewSingular: "{{count}} 条评价",
+    teacherStudentSingular: "{{count}} 名学员",
+    teacherOpenClassSingular: "{{count}} 个开放班级",
+    studentsUnit: "名学员",
+    studentUnitSingular: "名学员",
+    classesOpen: "个开放班级",
+    classOpenSingular: "个开放班级",
+    classesUnit: "个班级",
+    classUnitSingular: "个班级",
     myLearningOverview: {
       registered: "已注册",
       completed: "已完成",

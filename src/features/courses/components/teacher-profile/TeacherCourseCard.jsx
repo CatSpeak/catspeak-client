@@ -1,6 +1,7 @@
 import React from "react"
 import { Link } from "react-router-dom"
 import { BookOpen } from "lucide-react"
+import { stripHtmlToText } from "@/shared/utils/sanitizeHtml"
 import { formatCourseLanguage } from "../../utils/teacherUtils"
 
 const StudentAvatarStack = ({ avatars = [], total = 0, borderClass = "" }) => {
@@ -83,6 +84,7 @@ const TeacherCourseCard = ({
 }) => {
   const isCompleted = mode === "completed"
   const enrollableCount = Number(course?.enrollableClassCount || 0)
+  const plainDescription = stripHtmlToText(course?.description)
 
   const userCta = isCompleted
     ? {
@@ -163,7 +165,7 @@ const TeacherCourseCard = ({
         </div>
 
         <p className="line-clamp-4 min-h-[4.5rem] text-xs leading-relaxed text-slate-500 dark:text-gray-400">
-          {course?.description || ""}
+          {plainDescription}
         </p>
 
         {cta ? (

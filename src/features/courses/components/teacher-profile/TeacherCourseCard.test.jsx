@@ -86,4 +86,35 @@ describe("TeacherCourseCard", () => {
     expect(html).toContain("Tiếng Trung")
     expect(html).not.toContain("CHINESE")
   })
+
+  it("flattens rich-text descriptions into plain text without glued paragraphs", () => {
+    const html = renderCard({
+      course: {
+        ...course,
+        description:
+          '<p dir="ltr"><strong>Luyện nói</strong></p><p>Cơ bản &amp; nâng cao</p>',
+      },
+    })
+
+    expect(html).toContain("Luyện nói Cơ bản &amp; nâng cao")
+    expect(html).not.toContain("&lt;p")
+    expect(html).not.toContain('dir="ltr"')
+    expect(html).not.toContain("<strong>")
+  })
+
+  it("renders untrusted description HTML as inert plain text", () => {
+    const html = renderCard({
+      course: {
+        ...course,
+        description:
+          '<img src=x onerror=alert(1)><script>alert(1)</script><p>Safe text</p>',
+      },
+    })
+
+    expect(html).toContain("Safe text")
+    expect(html).not.toContain("alert(1)")
+    expect(html).not.toContain("<img")
+    expect(html).not.toContain("<script")
+    expect(html).not.toContain("onerror")
+  })
 })

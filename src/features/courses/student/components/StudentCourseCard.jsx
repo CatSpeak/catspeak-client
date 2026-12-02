@@ -9,6 +9,7 @@ import {
 } from "../../utils/courseUtils"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const StudentCourseCard = ({
   course,
@@ -20,7 +21,7 @@ const StudentCourseCard = ({
   t: propsT,
   index,
 }) => {
-  const { t: contextT } = useLanguage()
+  const { t: contextT, language } = useLanguage()
   const t = propsT || contextT
   const c = t?.courses || {}
   const sc = c?.student || {}
@@ -195,7 +196,7 @@ const StudentCourseCard = ({
               {studentCount != null && (
                 <div className="flex items-center gap-1.5">
                   <Users size={13} className="text-amber-500 dark:text-amber-400 shrink-0" />
-                  <span>{studentCount} {c.studentsUnit || sc.studentsUnit || "học viên"}</span>
+                  <span>{studentCount} {formatCountUnit(studentCount, sc.studentUnitSingular || "student", sc.studentsUnit || c.studentsUnit || "học viên", language)}</span>
                 </div>
               )}
               {(openClassCount != null || classCount != null) && (
@@ -203,8 +204,8 @@ const StudentCourseCard = ({
                   <BookOpen size={13} className="text-amber-500 dark:text-amber-400 shrink-0" />
                   <span>
                     {openClassCount != null
-                      ? `${openClassCount} ${sc.classesOpen || "lớp mở"}`
-                      : `${classCount} ${sc.classesUnit || "lớp"}`}
+                      ? `${openClassCount} ${formatCountUnit(openClassCount, sc.classOpenSingular || "open class", sc.classesOpen || "lớp mở", language)}`
+                      : `${classCount} ${formatCountUnit(classCount, sc.classUnitSingular || "class", sc.classesUnit || "lớp", language)}`}
                   </span>
                 </div>
               )}
@@ -355,7 +356,7 @@ const StudentCourseCard = ({
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-amber-100 min-w-0">
                 <Users size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
                 <span className="truncate">
-                  {studentCount} {c.studentsUnit || sc.studentsUnit || "học viên"}
+                  {studentCount} {formatCountUnit(studentCount, sc.studentUnitSingular || "student", sc.studentsUnit || c.studentsUnit || "học viên", language)}
                 </span>
               </div>
             )}
@@ -366,8 +367,8 @@ const StudentCourseCard = ({
                 <BookOpen size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
                 <span className="truncate">
                   {openClassCount != null
-                    ? `${openClassCount} ${sc.classesOpen || "lớp mở"}`
-                    : `${classCount} ${sc.classesUnit || "lớp"}`}
+                    ? `${openClassCount} ${formatCountUnit(openClassCount, sc.classOpenSingular || "open class", sc.classesOpen || "lớp mở", language)}`
+                    : `${classCount} ${formatCountUnit(classCount, sc.classUnitSingular || "class", sc.classesUnit || "lớp", language)}`}
                 </span>
               </div>
             )}

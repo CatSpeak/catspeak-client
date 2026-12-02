@@ -217,7 +217,7 @@ const ProfilePage = () => {
       distance={12}
       className="p-4 w-full min-h-[calc(100vh-70px)] bg-primaryBg dark:bg-[#0F0F0F]"
     >
-      <div className="w-full max-w-[1200px] mx-auto flex flex-col relative z-10">
+      <div className="w-full max-w-[1200px] mx-auto flex flex-col min-w-0 relative z-10">
         {/* Top Header Section */}
         <SocialProfileHeader
           profile={profile}
@@ -233,13 +233,15 @@ const ProfilePage = () => {
             role="alert"
             className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-300"
           >
-            <span>Không thể tải số liệu bạn bè.</span>
+            <span>
+              {t.profile?.friends?.countsError || "Không thể tải số liệu bạn bè."}
+            </span>
             <button
               type="button"
               onClick={() => refetchCounts()}
               className="rounded-full border border-amber-300 dark:border-amber-800 px-3 py-1 text-xs font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40"
             >
-              Thử lại
+              {t.profile?.friends?.retry || t.common?.retry || "Thử lại"}
             </button>
           </div>
         )}

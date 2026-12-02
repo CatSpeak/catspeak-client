@@ -51,6 +51,7 @@ import enCourses from "@/shared/i18n/locales/en/courses"
 import zhCourses from "@/shared/i18n/locales/zh/courses"
 import jaCourses from "@/shared/i18n/locales/ja/courses"
 import { billingTranslations } from "@/features/billing/i18n"
+import { profileTranslations } from "@/features/profile/i18n"
 
 const dicts = {
   rooms: { vi: viRooms, en: enRooms, zh: zhRooms, ja: jaRooms },
@@ -330,11 +331,43 @@ describe("Teacher profile & personal bio i18n parity", () => {
     "classLabel",
     "loadingMoreReviews",
     "reviewLikeError",
+    "studentCourseDetail.yearsExperience",
+    "student.teacherReviewSingular",
+    "student.teacherStudentSingular",
+    "student.teacherOpenClassSingular",
+    "student.studentsUnit",
+    "student.studentUnitSingular",
+    "student.classesOpen",
+    "student.classOpenSingular",
+    "student.classesUnit",
+    "student.classUnitSingular",
   ])("courses.%s exists in all four locales", (path) => {
     for (const [lang, dict] of Object.entries(courseDicts)) {
       const value = getPath(dict, path)
       expect(typeof value, `${lang}.${path}`).toBe("string")
       expect(value.length, `${lang}.${path}`).toBeGreaterThan(0)
+    }
+  })
+
+  const featureProfileDicts = {
+    vi: profileTranslations.vi.profile,
+    en: profileTranslations.en.profile,
+    zh: profileTranslations.zh.profile,
+    ja: profileTranslations.ja.profile,
+  }
+
+  it.each([
+    "social.message",
+    "friends.countsError",
+    "friends.retry",
+    "bio.collapse",
+    "bio.expand",
+    "instructor.addIntroPrompt",
+  ])("features profile.%s exists in all four locales", (path) => {
+    for (const [lang, dict] of Object.entries(featureProfileDicts)) {
+      const value = getPath(dict, path)
+      expect(typeof value, `${lang}.profile.${path}`).toBe("string")
+      expect(value.length, `${lang}.profile.${path}`).toBeGreaterThan(0)
     }
   })
 

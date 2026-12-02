@@ -488,6 +488,7 @@ export default {
     linkCopied: "Đã sao chép liên kết!",
     linkCopyFailed: "Lỗi sao chép liên kết",
     shareCourse: "Chia sẻ khóa học",
+    yearsExperience: "Năm KN",
 
     // Tabs & Overview
     tabOverview: "Tổng quan",
@@ -1050,6 +1051,15 @@ export default {
     teacherOpenClasses: "{{count}} lớp đang mở",
     teacherNoOpenClasses: "Không có lớp đang mở",
     teacherLanguageHeadline: "Giảng viên {{languages}}",
+    teacherReviewSingular: "{{count}} đánh giá",
+    teacherStudentSingular: "{{count}} học viên",
+    teacherOpenClassSingular: "{{count}} lớp đang mở",
+    studentsUnit: "học viên",
+    studentUnitSingular: "học viên",
+    classesOpen: "lớp mở",
+    classOpenSingular: "lớp mở",
+    classesUnit: "lớp",
+    classUnitSingular: "lớp",
     myLearningOverview: {
       registered: "Đã đăng ký",
       completed: "Hoàn thành",

@@ -17,16 +17,44 @@ export const getTeacherInitials = (name) => {
   return (first + last).toUpperCase()
 }
 
+const SYNTHESIZED_HEADLINE_LANGUAGE_MAP = {
+  "giảng viên tiếng anh": "English",
+  "giảng viên tiếng trung": "Chinese",
+  "giảng viên tiếng nhật": "Japanese",
+  "giảng viên tiếng việt": "Vietnamese",
+}
+
 /**
- * BR-EX-GV-03: Chuyên môn của giảng viên với fallback nếu trống
+ * BR-EX-GV-03: Chuyên môn của giảng viên với fallback nếu trống.
+ * Headline do backend tự tổng hợp ("Giảng viên Tiếng Anh"...) được dịch lại
+ * theo locale hiện tại; headline giảng viên tự nhập được giữ nguyên.
  */
-export const getTeacherHeadline = (teacher, fallbackText = "Giảng viên ngôn ngữ", languageTemplate = "Giảng viên {{languages}}") => {
-  if (teacher?.headline && teacher.headline.trim()) {
-    return teacher.headline.trim()
+export const getTeacherHeadline = (
+  teacher,
+  fallbackText = "Giảng viên ngôn ngữ",
+  languageTemplate = "Giảng viên {{languages}}",
+  languageMap = null,
+) => {
+  const rawHeadline = teacher?.headline?.trim() || ""
+  if (rawHeadline) {
+    const normalized = rawHeadline.toLowerCase()
+    if (normalized === "giảng viên") {
+      // Fall through to localized teacher.languages or fallbackText
+    } else if (SYNTHESIZED_HEADLINE_LANGUAGE_MAP[normalized]) {
+      const enumKey = SYNTHESIZED_HEADLINE_LANGUAGE_MAP[normalized]
+      const localizedLang = formatCourseLanguage(enumKey, languageMap)
+      return languageTemplate.replace("{{languages}}", localizedLang)
+    } else {
+      return rawHeadline
+    }
   }
   if (Array.isArray(teacher?.languages) && teacher.languages.length > 0) {
     const langs = teacher.languages
-      .map((l) => (typeof l === "string" ? l : l?.name || l?.languageName))
+      .map((l) => {
+        const raw =
+          typeof l === "string" ? l : l?.name || l?.languageName || l?.language
+        return languageMap ? formatCourseLanguage(raw, languageMap) : raw
+      })
       .filter(Boolean)
       .join(", ")
     if (langs) {
@@ -126,10 +154,10 @@ export const getSlotStatusColor = (remainingSlots) => {
 /**
  * Format giá tiền VNĐ (ví dụ 900000 -> "900.000đ")
  */
-export const formatTeacherPrice = (price) => {
+export const formatTeacherPrice = (price, freeLabel = "Miễn phí") => {
   if (price == null || isNaN(Number(price))) return "0đ"
   const val = Number(price)
-  if (val === 0) return "Miễn phí"
+  if (val === 0) return freeLabel
   return `${val.toLocaleString("vi-VN")}đ`
 }
 

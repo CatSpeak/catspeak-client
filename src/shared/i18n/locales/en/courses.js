@@ -487,6 +487,7 @@ export default {
     linkCopied: "Link copied!",
     linkCopyFailed: "Failed to copy link",
     shareCourse: "Share course",
+    yearsExperience: "Yrs Exp",
 
     // Tabs & Overview
     tabOverview: "Overview",
@@ -1043,6 +1044,15 @@ export default {
     teacherOpenClasses: "{{count}} open classes",
     teacherNoOpenClasses: "No open classes",
     teacherLanguageHeadline: "{{languages}} teacher",
+    teacherReviewSingular: "{{count}} review",
+    teacherStudentSingular: "{{count}} student",
+    teacherOpenClassSingular: "{{count}} open class",
+    studentsUnit: "students",
+    studentUnitSingular: "student",
+    classesOpen: "open classes",
+    classOpenSingular: "open class",
+    classesUnit: "classes",
+    classUnitSingular: "class",
     myLearningOverview: {
       registered: "Registered",
       completed: "Completed",

@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef, useId } from "react"
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useId } from "react"
 import { motion, LayoutGroup } from "framer-motion"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import { M3_MOTION } from "@/shared/constants/motion"
@@ -95,6 +95,35 @@ const Tabs = memo(
 
     const scrollContainerRef = useRef(null)
     const activeTabRef = useRef(null)
+    const [canScrollLeft, setCanScrollLeft] = useState(false)
+    const [canScrollRight, setCanScrollRight] = useState(false)
+
+    const updateScrollState = useCallback(() => {
+      const el = scrollContainerRef.current
+      if (!el) return
+      const maxScrollLeft = el.scrollWidth - el.clientWidth
+      setCanScrollLeft(el.scrollLeft > 1)
+      setCanScrollRight(maxScrollLeft - el.scrollLeft > 1)
+    }, [])
+
+    const edgeMask = useMemo(() => {
+      if (!canScrollLeft && !canScrollRight) return undefined
+      const leftStop = canScrollLeft ? "transparent 0, black 24px" : "black 0"
+      const rightStop = canScrollRight
+        ? "black calc(100% - 24px), transparent 100%"
+        : "black 100%"
+      return `linear-gradient(to right, ${leftStop}, ${rightStop})`
+    }, [canScrollLeft, canScrollRight])
+
+    useEffect(() => {
+      const el = scrollContainerRef.current
+      if (!el) return
+      updateScrollState()
+      if (typeof ResizeObserver === "undefined") return
+      const observer = new ResizeObserver(updateScrollState)
+      observer.observe(el)
+      return () => observer.disconnect()
+    }, [updateScrollState, tabs])
 
     // Refs cho thao tác kéo chuột (Mouse Drag to scroll) trên Laptop/Desktop
     const isMouseDownRef = useRef(false)
@@ -180,7 +209,14 @@ const Tabs = memo(
           onMouseUp={handleMouseUpOrLeave}
           onMouseLeave={handleMouseUpOrLeave}
           onWheel={handleWheel}
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+          onScroll={updateScrollState}
+          style={{
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+            ...(edgeMask
+              ? { maskImage: edgeMask, WebkitMaskImage: edgeMask }
+              : {}),
+          }}
           className={`w-full min-w-0 flex items-end overflow-x-auto select-none touch-pan-x overscroll-x-contain border-b border-border dark:border-[#3F3F3F] scrollbar-none ${className}`}
         >
           {tabs.map((tab) => {
@@ -204,7 +240,7 @@ const Tabs = memo(
                     isTabStacked
                       ? "flex-col justify-center items-center gap-1 py-1"
                       : "flex-row items-center gap-1.5 sm:gap-2"
-                  } text-sm transition-colors whitespace-nowrap min-w-[24px] ${
+                  } text-xs sm:text-sm transition-colors whitespace-nowrap min-w-[24px] ${
                     isActive ? activeClassName : inactiveClassName
                   }`}
                 >

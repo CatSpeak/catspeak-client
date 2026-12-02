@@ -34,6 +34,10 @@ const TeacherEnrollingClassCard = ({ classItem, isOwnProfile, t }) => {
   const capacity = Number(classItem?.capacity || 0)
   const extraStudents = Math.max(0, enrolled - avatars.length)
   const isFull = Number(classItem?.remainingSlots || 0) === 0
+  const freeLabel =
+    t?.courses?.student?.priceFree ||
+    t?.courses?.studentCourseDetail?.priceFree ||
+    "Miễn phí"
 
   return (
     <div className="border-b border-slate-100 py-4 last:border-b-0 dark:border-[#2E2E2E]">
@@ -52,7 +56,7 @@ const TeacherEnrollingClassCard = ({ classItem, isOwnProfile, t }) => {
               {classItem?.className || "Lớp học"}
             </h3>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
-              {formatTeacherPrice(classItem?.price)}
+              {formatTeacherPrice(classItem?.price, freeLabel)}
             </span>
           </div>
 

@@ -36,7 +36,7 @@ const PAGE_SIZE = 24
 const TAB_TYPES = ["all", "courses", "classes", "teachers"]
 
 const ExploreCoursesPage = () => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const communityLanguage =
     localStorage.getItem("communityLanguage") || DEFAULT_COMMUNITY_LANG
   const navigate = useNavigate()
@@ -672,6 +672,7 @@ const ExploreCoursesPage = () => {
                     key={teacher.id || teacher.slug}
                     teacher={teacher}
                     viewMode={viewMode}
+                    language={language}
                     t={sc}
                   />
                 ))}

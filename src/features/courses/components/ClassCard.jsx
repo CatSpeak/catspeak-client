@@ -8,6 +8,7 @@ import {
 } from "../utils/courseUtils"
 import { getLocalizedLanguageName } from "../data/courseFormOptions"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 
 const ClassCard = ({
@@ -21,7 +22,7 @@ const ClassCard = ({
   progressLabel,
   viewMode = "grid",
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [linkCopied, setLinkCopied] = useState(false)
   const { formatDateMonth, formatScheduleTime, formatScheduleDays } = useTimezone()
   const c = t.courses || {}
@@ -189,7 +190,7 @@ const ClassCard = ({
               <div className="flex items-center gap-1.5">
                 <Users size={13} className="text-amber-500 dark:text-amber-400 shrink-0" />
                 <span>
-                  {studentCount} {c.studentsUnit || "học viên"}
+                  {studentCount} {formatCountUnit(studentCount, sc.studentUnitSingular || "student", c.studentsUnit || sc.studentsUnit || "học viên", language)}
                 </span>
               </div>
             )}
@@ -355,7 +356,7 @@ const ClassCard = ({
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-amber-100 min-w-0">
                 <Users size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
                 <span className="truncate">
-                  {studentCount} {c.studentsUnit || "học viên"}
+                  {studentCount} {formatCountUnit(studentCount, sc.studentUnitSingular || "student", c.studentsUnit || sc.studentsUnit || "học viên", language)}
                 </span>
               </div>
             )}

@@ -190,7 +190,11 @@ const TeacherCompetencyPage = () => {
   const initials = getTeacherInitials(fullName)
   const headline = getTeacherHeadline(
     teacher,
-    t.courses?.defaultTeacherHeadline || "Giảng viên ngôn ngữ"
+    t.courses?.student?.defaultTeacherHeadline ||
+      t.courses?.defaultTeacherHeadline ||
+      "Giảng viên ngôn ngữ",
+    t.courses?.student?.teacherLanguageHeadline || "Giảng viên {{languages}}",
+    t.courses?.student?.languages,
   )
   const ratingValue = formatRating(teacher.rating)
   const numericRating = Number(teacher.rating) || 0

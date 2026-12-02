@@ -68,13 +68,11 @@ const TeacherInforCard = ({
             <h3 className="self-stretch text-center text-black dark:text-white text-sm font-semibold leading-[19.6px] break-words">
               {teacher.name || scd.instructorUnavailable || "Giảng viên"}
             </h3>
-            <p className="self-stretch text-center text-[#7B7979] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
-              {teacher.email ||
-                teacher.contactEmail ||
-                teacher.accountEmail ||
-                teacher.title ||
-                "teacher@catspeak.com"}
-            </p>
+            {teacher.title && (
+              <p className="self-stretch text-center text-[#7B7979] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
+                {teacher.title}
+              </p>
+            )}
           </div>
         </div>
       </div>

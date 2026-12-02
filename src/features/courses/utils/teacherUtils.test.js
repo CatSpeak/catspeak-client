@@ -8,6 +8,8 @@ import {
   getExploreTeachersTotal,
   formatActiveClassesText,
   getTeacherSlugOrId,
+  getTeacherHeadline,
+  formatTeacherPrice,
 } from "./teacherUtils.js"
 
 test("getTeacherSlugOrId falls back to accountId when slug is null and id is absent", () => {
@@ -40,4 +42,59 @@ test("formatActiveClassesText shows zero-state text when no active classes", () 
   assert.equal(formatActiveClassesText(undefined), "Không có lớp đang mở")
   assert.equal(formatActiveClassesText(1), "1 lớp đang mở")
   assert.equal(formatActiveClassesText("3"), "3 lớp đang mở")
+})
+
+test("getTeacherHeadline localizes backend-synthesized headlines", () => {
+  const viLanguages = { English: "Tiếng Anh", Chinese: "Tiếng Trung" }
+  const enLanguages = { English: "English", Chinese: "Chinese" }
+
+  assert.equal(
+    getTeacherHeadline(
+      { headline: "Giảng viên Tiếng Anh" },
+      "Giảng viên ngôn ngữ",
+      "Giảng viên {{languages}}",
+      viLanguages,
+    ),
+    "Giảng viên Tiếng Anh",
+  )
+  assert.equal(
+    getTeacherHeadline(
+      { headline: "Giảng viên Tiếng Anh" },
+      "Language Teacher",
+      "{{languages}} teacher",
+      enLanguages,
+    ),
+    "English teacher",
+  )
+  assert.equal(
+    getTeacherHeadline(
+      { headline: "Giảng viên", languages: ["ENGLISH"] },
+      "Language Teacher",
+      "{{languages}} teacher",
+      enLanguages,
+    ),
+    "English teacher",
+  )
+})
+
+test("getTeacherHeadline keeps custom headlines verbatim", () => {
+  assert.equal(
+    getTeacherHeadline(
+      { headline: "IELTS Coach" },
+      "Language Teacher",
+      "{{languages}} teacher",
+      { English: "English" },
+    ),
+    "IELTS Coach",
+  )
+  assert.equal(
+    getTeacherHeadline({ languages: ["ENGLISH"] }, "Fallback", "{{languages}} teacher", { English: "English" }),
+    "English teacher",
+  )
+})
+
+test("formatTeacherPrice accepts a localized free label", () => {
+  assert.equal(formatTeacherPrice(0), "Miễn phí")
+  assert.equal(formatTeacherPrice(0, "Free"), "Free")
+  assert.equal(formatTeacherPrice(900000), "900.000đ")
 })

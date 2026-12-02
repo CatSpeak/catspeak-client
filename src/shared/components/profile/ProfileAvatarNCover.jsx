@@ -389,7 +389,7 @@ const ProfileAvatarNCover = ({
 
           {/* Right side Actions (Edit, Follow, Request buttons) */}
           {actions && (
-            <div className="flex items-center gap-2 max-[425px]:w-full max-[425px]:justify-start shrink-0 flex-wrap md:flex-nowrap">
+            <div className="flex items-center gap-2 w-full md:w-auto justify-start md:justify-end shrink-0 flex-wrap md:flex-nowrap">
               {actions}
             </div>
           )}

@@ -3,6 +3,7 @@ export default {
     social: {
       follow: "フォロー",
       following: "フォロー中",
+      message: "メッセージ",
       addFriend: "友達を追加",
       unfriend: "友達を解除",
       cancelRequest: "リクエストをキャンセル",
@@ -41,6 +42,8 @@ export default {
     },
     friends: {
       title: "友達",
+      countsError: "友達数を読み込めませんでした。",
+      retry: "再試行",
       member: "メンバー",
       teacher: "先生",
       searchPlaceholder: "友達を検索...",
@@ -67,6 +70,13 @@ export default {
         declineSuccess: "友達リクエストを拒否しました",
         error: "エラーが発生しました",
       },
+    },
+    bio: {
+      collapse: "折りたたむ",
+      expand: "もっと見る",
+    },
+    instructor: {
+      addIntroPrompt: "講師プロフィールに自己紹介を追加",
     },
     sidebar: {
       suggestedFriends: "おすすめの友達",
