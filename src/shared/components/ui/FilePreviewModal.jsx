@@ -4,6 +4,7 @@ import FilePreview, { getSafePreviewUrl } from '@/shared/components/ui/FilePrevi
 import { useRecordMaterialViewMutation } from '@/store/api/materialApi';
 import { Download, ExternalLink } from 'lucide-react';
 import IconButton from '@/shared/components/ui/buttons/IconButton';
+import { useLanguage } from '@/shared/context/LanguageContext';
 import { getSafeMediaUrl } from '@/shared/utils/imageUtils';
 import {
   isProtectedMediaUrl,
@@ -26,6 +27,7 @@ const FilePreviewModal = ({
   recordMaterialView = true,
   isOwner = false,
 }) => {
+  const { t } = useLanguage();
   const [recordView] = useRecordMaterialViewMutation();
 
   useEffect(() => {
@@ -43,7 +45,7 @@ const FilePreviewModal = ({
   if (!item) return null;
 
   const rawUrl = item.fileUrl || item.mediaUrl || item.url;
-  const fileName = item.fileName || item.name || item.title || 'Tài liệu';
+  const fileName = item.fileName || item.name || item.title || t.common?.document || 'Document';
   const resolvedUrl = getSafePreviewUrl(rawUrl);
   // CS-21: validate the raw URL, not the display URL. `getImageUrl()` turns
   // `javascript:...` into a harmless-looking API URL, so reusing it here let
@@ -88,7 +90,7 @@ const FilePreviewModal = ({
       title={
         <div className="flex items-center justify-between w-full min-w-0 pr-2">
           <h2
-            className="text-[18px] sm:text-[20px] leading-[26px] font-semibold truncate min-w-0 mr-3"
+            className="text-[18px] sm:text-[20px] leading-[26px] font-semibold text-gray-900 dark:text-white truncate min-w-0 mr-3"
             title={fileName}
           >
             {fileName}
@@ -98,8 +100,8 @@ const FilePreviewModal = ({
               <IconButton
                 variant="ghost"
                 size="xs"
-                title="Mở trong tab mới"
-                className="text-gray-600 hover:text-black"
+                title={t.common?.openInNewTab || "Open in new tab"}
+                className="text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white"
                 onClick={handleOpen}
               >
                 <ExternalLink size={16} />
@@ -107,8 +109,8 @@ const FilePreviewModal = ({
               <IconButton
                 variant="ghost"
                 size="xs"
-                title="Tải xuống"
-                className="text-gray-600 hover:text-black"
+                title={t.common?.download || "Download"}
+                className="text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white"
                 onClick={handleDownload}
               >
                 <Download size={16} />
@@ -118,8 +120,8 @@ const FilePreviewModal = ({
         </div>
       }
       className="w-full h-full md:w-[90vw] md:max-w-5xl md:h-[90vh]"
-      bodyClassName="p-0 flex-1 overflow-hidden bg-[#F3F3F3] flex flex-col"
-      headerClassName="flex items-center justify-between p-4 border-b bg-white"
+      bodyClassName="p-0 flex-1 overflow-hidden bg-[#F3F3F3] dark:bg-[#0F0F0F] flex flex-col"
+      headerClassName="flex items-center justify-between p-4 border-b border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A]"
     >
       <FilePreview
         url={resolvedUrl}

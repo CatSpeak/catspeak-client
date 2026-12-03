@@ -31,8 +31,8 @@ const HeroSection = ({ openAuthModal }) => {
       id="problem"
       className="w-full scroll-mt-[72px] bg-white px-5 py-8 transition-colors sm:px-8 sm:py-10 dark:bg-[#0F0F0F] lg:px-8 lg:py-0"
     >
-      <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 lg:min-h-[560px] lg:grid-cols-[minmax(0,1.35fr)_minmax(420px,0.95fr)] lg:gap-8 xl:gap-10">
-        <div className="flex flex-col justify-center lg:py-10">
+      <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 lg:min-h-[560px] lg:grid-cols-[minmax(0,1.2fr)_minmax(420px,1fr)] lg:gap-8 xl:gap-10">
+        <div className="relative z-10 flex min-w-0 flex-col justify-center lg:py-10">
           <Motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}

@@ -60,7 +60,7 @@ export default function LanguageCard({ onCommunityChange }) {
     <div className="flex justify-center items-center py-2 sm:py-6 md:py-8 lg:py-4 xl:py-8 h-[280px] sm:h-[340px] md:h-[380px] lg:h-[420px] xl:h-[480px] w-full max-w-full overflow-visible select-none">
       {/* 3D Perspective Viewport */}
       <div
-        className="relative scale-[0.5] sm:scale-[0.62] md:scale-[0.72] lg:scale-[0.85] xl:scale-100 transition-transform duration-300 origin-center"
+        className="relative scale-[0.48] sm:scale-[0.6] md:scale-[0.7] lg:scale-[0.72] xl:scale-[0.78] 2xl:scale-[0.9] transition-transform duration-300 origin-center"
         style={{ perspective: "1400px" }}
       >
         {/* ═══════════════════════════════════════════════════ */}

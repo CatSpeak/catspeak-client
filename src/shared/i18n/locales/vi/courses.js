@@ -1,4 +1,5 @@
 export default {
+  createNew: "Tạo mới",
   allTags: "Tất cả",
   starsCount: "{{count}} sao",
   allStars: "Tất cả sao",
@@ -386,6 +387,7 @@ export default {
     na: "N/A",
     filters: {
       timePeriod: "Khoảng thời gian",
+      currentPeriod: "Kỳ đang xem",
       compareTo: "So sánh với",
       course: "Khóa học",
       class: "Lớp học",

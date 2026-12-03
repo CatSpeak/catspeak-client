@@ -204,7 +204,7 @@ const PricingPage = () => {
       {/* Top-Right Close Button (X) */}
       <button
         onClick={handleClose}
-        aria-label="Đóng"
+        aria-label={t.common?.close || "Close"}
         className="absolute top-5 right-5 sm:top-6 sm:right-6 p-2 rounded-full text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/60 dark:hover:bg-[#272727] active:scale-95 transition-all cursor-pointer z-50"
       >
         <X size={24} />

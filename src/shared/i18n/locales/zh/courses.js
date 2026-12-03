@@ -1,4 +1,5 @@
 export default {
+  createNew: "新建",
   allTags: "全部",
   starsCount: "{{count}} 星",
   allStars: "全部星级",
@@ -372,6 +373,7 @@ export default {
     na: "N/A",
     filters: {
       timePeriod: "时间范围",
+      currentPeriod: "查看周期",
       compareTo: "对比",
       course: "课程",
       class: "班级",

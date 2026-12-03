@@ -1,4 +1,5 @@
 export default {
+  createNew: "Create New",
   allTags: "All",
   starsCount: "{{count}} stars",
   allStars: "All stars",
@@ -386,6 +387,7 @@ export default {
     na: "N/A",
     filters: {
       timePeriod: "Time Range",
+      currentPeriod: "Period in view",
       compareTo: "Compare To",
       course: "Course",
       class: "Class",

@@ -59,20 +59,20 @@ describe("FilePreviewModal (CS-21 / F8)", () => {
   it("never opens a javascript: URL even though getImageUrl would make it look safe", () => {
     renderModal({ item: { fileUrl: "javascript:alert(1)", fileName: "x.png" } })
 
-    expect(hasTitle("Mở trong tab mới")).toBe(false)
-    expect(hasTitle("Tải xuống")).toBe(false)
+    expect(hasTitle("Open in new tab")).toBe(false)
+    expect(hasTitle("Download")).toBe(false)
   })
 
   it("rejects protocol-relative and backslash-smuggled media paths", () => {
     renderModal({
       item: { fileUrl: "/\\evil.example/x", fileName: "x.png" },
     })
-    expect(hasTitle("Mở trong tab mới")).toBe(false)
+    expect(hasTitle("Open in new tab")).toBe(false)
 
     renderModal({
       item: { fileUrl: "//evil.example/x", fileName: "x.png" },
     })
-    expect(hasTitle("Mở trong tab mới")).toBe(false)
+    expect(hasTitle("Open in new tab")).toBe(false)
   })
 
   it("lets the owner download their own view-only material", () => {
@@ -85,8 +85,8 @@ describe("FilePreviewModal (CS-21 / F8)", () => {
       },
     })
 
-    expect(hasTitle("Tải xuống")).toBe(true)
-    expect(hasTitle("Mở trong tab mới")).toBe(true)
+    expect(hasTitle("Download")).toBe(true)
+    expect(hasTitle("Open in new tab")).toBe(true)
   })
 
   it("hides download/open actions for a view-only material owned by someone else", () => {
@@ -98,8 +98,8 @@ describe("FilePreviewModal (CS-21 / F8)", () => {
       },
     })
 
-    expect(hasTitle("Tải xuống")).toBe(false)
-    expect(hasTitle("Mở trong tab mới")).toBe(false)
+    expect(hasTitle("Download")).toBe(false)
+    expect(hasTitle("Open in new tab")).toBe(false)
   })
 
   const clickTitle = (title) => {
@@ -123,7 +123,7 @@ describe("FilePreviewModal (CS-21 / F8)", () => {
       item: { fileUrl: "/uploads/notes.pdf", fileName: "notes.pdf" },
     })
 
-    clickTitle("Tải xuống")
+    clickTitle("Download")
 
     expect(downloadFile).not.toHaveBeenCalled()
     expect(openSpy).toHaveBeenCalledWith(
@@ -138,7 +138,7 @@ describe("FilePreviewModal (CS-21 / F8)", () => {
       item: { fileUrl: "/api/media/123", fileName: "x.pdf", allowDownload: true },
     })
 
-    clickTitle("Tải xuống")
+    clickTitle("Download")
 
     expect(downloadFile).toHaveBeenCalledWith({
       fileUrl: "/api/media/123",

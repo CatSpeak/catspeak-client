@@ -1,4 +1,5 @@
 export default {
+  createNew: "新規作成",
   allTags: "すべて",
   starsCount: "{{count}}つ星",
   allStars: "すべての星",
@@ -386,6 +387,7 @@ export default {
     na: "N/A",
     filters: {
       timePeriod: "期間",
+      currentPeriod: "表示期間",
       compareTo: "比較対象",
       course: "コース",
       class: "クラス",
