@@ -96,47 +96,60 @@ export default {
       eyebrow: "Achievements & Milestones",
       title: "Awards that confirm the quality",
       description:
-        "The CAT SPEAK journey has been recognised by education-startup awards and reputable academic organisations nationwide.",
-      confirmed: "Verified",
+        "The CAT SPEAK journey has been recognised across national startup competitions, incubation programmes and innovation networks.",
+      sponsor: "Supported by HubNetwork HCM",
       items: [
         {
-          year: "2025",
-          category: "NATIONAL CHAMPION",
-          title: "EdTech Youth Innovation Champion",
-          organization: "Innovation in Education Initiatives Network",
+          year: "2026",
+          badge: "CHAMPION",
+          title: "InnoStart Demo Day Champion",
+          organization: "InnoStart",
           description:
-            "Beat more than 120 education-technology projects thanks to a transparent 1-on-1 room model and a smart AI conversation assistant.",
-          metric: "120+ participating projects",
+            "Won the InnoStart Demo Day 2026 final and also received the Most Favourite Team award.",
+        },
+        {
+          year: "2026",
+          badge: "RUNNER-UP",
+          title: "iHUB Ventures Runner-up",
+          organization: "HUB Network",
+          description:
+            "Runner-up at iHUB Ventures 2026 with a business challenge from 1Hub.",
+        },
+        {
+          year: "2026",
+          badge: "TOP 20",
+          title: "Top 20 CYE – JCI Vietnam",
+          organization: "JCI Vietnam",
+          description:
+            "Selected into the Top 20 of Creative Young Entrepreneur 2026, organised by JCI Vietnam.",
         },
         {
           year: "2025",
-          category: "NATIONAL TOP 5",
-          title: "Top 5 Young Innovative Startup Projects",
-          organization: "Startup Development & International Cooperation Council",
+          badge: "INCUBATION",
+          title: "Innovation Quest Incubation Project",
+          organization: "SIHUB – HCMC Department of Science & Technology",
           description:
-            'Recognised for solving the root cause of Vietnamese learners who “study vocabulary for years but never dare to speak”.',
-          metric: "Evaluated by an expert council",
+            "Selected for the Incubation stage of Innovation Quest 2025, run by SIHUB.",
         },
         {
-          year: "2024",
-          category: "EXCELLENCE CERTIFICATION",
-          title: "Human-Centred Education Initiative",
-          organization: "ASEAN Technology & Youth Forum",
+          year: "2026",
+          badge: "SEMI-FINAL",
+          title: "Startup Runway Semi-finalist",
+          organization: "University of Economics – University of Danang",
           description:
-            "Honoured for the commitment to a safe, beginner-friendly space for practising four languages (English – Chinese – Japanese – Vietnamese).",
-          metric: "Community safety standard",
+            "Reached the semi-final of Startup Runway 2026, a student startup competition hosted by the University of Economics – University of Danang.",
         },
         {
-          year: "2024",
-          category: "STUDENT VOTE",
-          title: "Pioneering Multilingual Reflex Training Project",
-          organization: "Vietnamese Student Language Cooperation Alliance",
+          year: "2026",
+          badge: "TOP 100",
+          title: "Top 100 Startup – TECHFEST Vietnam",
+          organization: "TECHFEST Vietnam",
           description:
-            "94% of learners reported feeling more confident entering interviews and oral exams.",
-          metric: "94% satisfaction",
+            "Named among the Top 100 startups of the National Innovative Startup Talent Competition – TECHFEST Vietnam 2026.",
         },
       ],
     },
+
     learningBarriers: {
       eyebrow: "Common learner challenges",
       title: "You know the vocabulary and grammar,",
@@ -569,27 +582,70 @@ export default {
     },
     partnerNetwork: {
       eyebrow: "OUR PARTNERS & NETWORK",
-      title: "Partnering with universities & language clubs",
+      title: "Working alongside communities, universities & businesses",
       description:
-        "CAT SPEAK works with academic clubs and educational organizations to bring real speaking practice to young learners nationwide.",
+        "CAT SPEAK connects with academic clubs, language communities, universities and education businesses to bring real speaking practice to young learners.",
       cta: "Become a school / club partner",
       partnersLabel: "Partner network",
       mailSubject: "School / club partner registration",
       items: [
-        { category: "Youth", organization: "Learner community" },
         {
-          category: "Japanese",
-          organization: "University of Social Sciences & Humanities",
+          description:
+            "Student Startup Club within the Student Community group.",
         },
-        { category: "Chinese", organization: "Chinese community" },
-        { category: "AI technology", organization: "Innovation incubator" },
-        { category: "English", organization: "Hanoi University of Science and Technology" },
         {
-          category: "International cooperation",
-          organization: "Vietnam - Japan connection",
+          description:
+            "A startup and innovation event for young people and students.",
+        },
+        {
+          description:
+            "Japanese – Chinese language club of FPT University, Ho Chi Minh City campus.",
+        },
+        {
+          description:
+            "Chinese learning community within the Academic Community group.",
+        },
+        { description: "English club of FPT University." },
+        {
+          description:
+            "Chinese (Hán) language learning community within the Academic Community group.",
+        },
+        { description: "Academic community" },
+        {
+          description:
+            "HUB Network chapter in Ho Chi Minh City and a Cat Speak sponsor.",
+        },
+        { description: "Sharing community" },
+        { description: "Sharing community" },
+        { description: "Sharing community" },
+        {
+          description:
+            "Interpretation and translation community within the Global Community group.",
+        },
+        { description: "Global community" },
+        { description: "English club for young leaders." },
+        {
+          description:
+            "Part of JCI (Junior Chamber International), a global organisation developing young leaders.",
+        },
+        { description: "Business – Global culture" },
+        {
+          description:
+            "University within FPT Group (FPT Education), strong in information technology.",
+        },
+        { description: "Business – Schools" },
+        {
+          description:
+            "English education provider with the motto Learn English the Light Way.",
+        },
+        { description: "Global English education organisation." },
+        {
+          description:
+            "TESOL (English teaching) certification provider.",
         },
       ],
     },
+
     response: {
       title: "Feedback",
       subtitle: "See what people are saying about Cat Speak!",

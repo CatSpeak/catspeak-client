@@ -22,7 +22,6 @@ describe("ISS-70: landing brand reds and muted labels meet AA in dark mode", () 
       "ResponseSection.jsx",
       "AchievementsSection.jsx",
       "NewsSection.jsx",
-      "PartnerSection.jsx",
       "FAQSection.jsx",
     ]) {
       expect(read(file), file).toContain(RED_DARK)

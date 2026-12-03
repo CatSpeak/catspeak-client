@@ -96,48 +96,60 @@ export default {
       eyebrow: "Thành tích & Dấu ấn nổi bật",
       title: "Thành tích & Giải thưởng khẳng định chất lượng",
       description:
-        "Hành trình xây dựng CAT SPEAK được ghi nhận bởi các giải thưởng khởi nghiệp giáo dục và các tổ chức học thuật uy tín trên toàn quốc.",
-      confirmed: "Xác nhận",
+        "Hành trình xây dựng CAT SPEAK được ghi nhận tại các cuộc thi khởi nghiệp, chương trình ươm tạo và mạng lưới đổi mới sáng tạo trong nước.",
+      sponsor: "Được HubNetwork HCM bảo trợ",
       items: [
         {
-          year: "2025",
-          category: "GIẢI NHẤT TOÀN QUỐC",
-          title: "Quán Quân EdTech Youth Innovation",
-          organization:
-            "Mạng lưới Sáng kiến Giáo dục Đổi mới & Đổi mới Sáng tạo",
+          year: "2026",
+          badge: "QUÁN QUÂN",
+          title: "Quán quân InnoStart Demo Day",
+          organization: "InnoStart",
           description:
-            "Vượt qua hơn 120 dự án công nghệ giáo dục nhờ mô hình kết hợp Room 1–1 vận hành minh bạch và trợ lý đàm thoại AI thông minh.",
-          metric: "120+ Dự án tham gia",
+            "Chiến thắng chung cuộc tại InnoStart Demo Day 2026, đồng thời nhận giải Đội thi được yêu thích nhất.",
+        },
+        {
+          year: "2026",
+          badge: "Á QUÂN",
+          title: "Á quân iHUB Ventures",
+          organization: "HUB Network",
+          description:
+            "Giải Á quân tại iHUB Ventures 2026 với bài toán doanh nghiệp đến từ 1Hub.",
+        },
+        {
+          year: "2026",
+          badge: "TOP 20",
+          title: "Top 20 CYE – JCI Vietnam",
+          organization: "JCI Vietnam",
+          description:
+            "Lọt Top 20 Creative Young Entrepreneur 2026 – chương trình do JCI Vietnam tổ chức.",
         },
         {
           year: "2025",
-          category: "TOP 5 QUỐC GIA",
-          title: "Top 5 Dự án Khởi nghiệp Sáng tạo Trẻ",
-          organization: "Hội đồng Phát triển Khởi nghiệp & Hợp tác Quốc tế",
+          badge: "ƯƠM TẠO",
+          title: "Dự án Ươm tạo Innovation Quest",
+          organization: "SIHUB – Sở Khoa học & Công nghệ TP.HCM",
           description:
-            "Ghi nhận giải pháp giải quyết tận gốc vấn đề “học từ vựng nhiều năm nhưng không dám mở lời” của người học Việt Nam.",
-          metric: "Hội đồng chuyên gia đánh giá",
+            "Được tuyển chọn vào giai đoạn Ươm tạo của Innovation Quest 2025 do SIHUB triển khai.",
         },
         {
-          year: "2025",
-          category: "CHỨNG NHẬN XUẤT SẮC",
-          title: "Sáng kiến Giáo dục Vị Nhân Sinh",
-          organization: "Diễn đàn Công nghệ & Thanh niên ASEAN",
+          year: "2026",
+          badge: "BÁN KẾT",
+          title: "Bán kết Startup Runway",
+          organization: "Đại học Kinh tế – Đại học Đà Nẵng",
           description:
-            "Vinh danh cam kết tạo dựng không gian luyện nói 4 ngôn ngữ (Anh – Trung – Nhật – Việt) an toàn, tôn trọng người mới bắt đầu.",
-          metric: "Quy chuẩn an toàn cộng đồng",
+            "Góp mặt tại vòng Bán kết Startup Runway 2026 – cuộc thi khởi nghiệp dành cho sinh viên do Đại học Kinh tế – Đại học Đà Nẵng tổ chức.",
         },
         {
-          year: "2024",
-          category: "BÌNH CHỌN SINH VIÊN",
-          title: "Dự án Tiên phong Đào tạo Phản xạ Đa ngữ",
-          organization: "Liên minh Hợp tác Ngôn ngữ Sinh viên Việt Nam",
+          year: "2026",
+          badge: "TOP 100",
+          title: "Top 100 Startup TECHFEST Việt Nam",
+          organization: "TECHFEST Việt Nam",
           description:
-            "Đạt 94% tỷ lệ học viên phản hồi tích cực về việc tăng độ tự tin khi bước vào các buổi phỏng vấn và kỳ thi vấn đáp.",
-          metric: "94% Mức độ hài lòng",
+            "Được xướng tên trong Top 100 Startup Cuộc thi Tìm kiếm Tài năng Khởi nghiệp Sáng tạo Quốc gia – TECHFEST Việt Nam 2026.",
         },
       ],
     },
+
     learningBarriers: {
       eyebrow: "Rào cản phổ biến của người học",
       title: "Biết từ vựng và ngữ pháp,",
@@ -570,27 +582,73 @@ export default {
     },
     partnerNetwork: {
       eyebrow: "ĐỐI TÁC & MẠNG LƯỚI ĐỒNG HÀNH",
-      title: "Đồng hành cùng các trường đại học & câu lạc bộ ngôn ngữ",
+      title: "Đồng hành cùng mạng lưới cộng đồng, trường học & doanh nghiệp",
       description:
-        "CAT SPEAK hợp tác cùng các câu lạc bộ học thuật và tổ chức giáo dục để mang môi trường luyện nói thực tế đến cộng đồng người học trẻ trên toàn quốc.",
+        "CAT SPEAK kết nối với các câu lạc bộ học thuật, cộng đồng ngôn ngữ, trường đại học và doanh nghiệp giáo dục để mang môi trường luyện nói thực tế đến người học trẻ.",
       cta: "Đăng ký đối tác trường / CLB",
       partnersLabel: "Mạng lưới đối tác",
       mailSubject: "Đăng ký đối tác trường / CLB",
       items: [
-        { category: "Thanh niên", organization: "Cộng đồng người học" },
         {
-          category: "Tiếng Nhật",
-          organization: "ĐH Khoa học Xã hội & Nhân văn",
+          description:
+            "Câu lạc bộ khởi nghiệp sinh viên (Student Startup Club) thuộc nhóm Cộng đồng sinh viên.",
         },
-        { category: "Tiếng Trung", organization: "Cộng đồng Tiếng Trung" },
-        { category: "Công nghệ AI", organization: "Vườn ươm Đổi mới Sáng tạo" },
-        { category: "Tiếng Anh", organization: "ĐH Bách Khoa Hà Nội" },
         {
-          category: "Hợp tác Quốc tế",
-          organization: "Kết nối Việt Nam - Nhật Bản",
+          description:
+            "Sự kiện khởi nghiệp và đổi mới sáng tạo dành cho giới trẻ, sinh viên.",
+        },
+        {
+          description:
+            "Câu lạc bộ ngôn ngữ Nhật – Trung của Trường Đại học FPT cơ sở TP.HCM.",
+        },
+        {
+          description:
+            "Cộng đồng học tiếng Trung thuộc nhóm Cộng đồng học thuật.",
+        },
+        { description: "Câu lạc bộ tiếng Anh của Trường Đại học FPT." },
+        {
+          description:
+            "Cộng đồng học Hán ngữ (tiếng Trung) thuộc nhóm Cộng đồng học thuật.",
+        },
+        { description: "Cộng đồng học thuật" },
+        {
+          description:
+            "Mạng lưới HUB Network tại TP.HCM; đơn vị bảo trợ cho Cat Speak.",
+        },
+        { description: "Cộng đồng chia sẻ" },
+        { description: "Cộng đồng chia sẻ" },
+        { description: "Cộng đồng chia sẻ" },
+        {
+          description:
+            "Cộng đồng về thông dịch, phiên dịch thuộc nhóm Cộng đồng toàn cầu.",
+        },
+        { description: "Cộng đồng toàn cầu" },
+        {
+          description:
+            "Câu lạc bộ tiếng Anh dành cho các nhà lãnh đạo trẻ.",
+        },
+        {
+          description:
+            "Thuộc JCI (Junior Chamber International) – tổ chức quốc tế phát triển lãnh đạo trẻ.",
+        },
+        { description: "Doanh nghiệp – Văn hóa toàn cầu" },
+        {
+          description:
+            "Trường đại học thuộc Tập đoàn FPT (FPT Education), mạnh về công nghệ thông tin.",
+        },
+        { description: "Doanh nghiệp – Trường học" },
+        {
+          description:
+            "Đơn vị giáo dục tiếng Anh với khẩu hiệu Learn English the Light Way.",
+        },
+        { description: "Tổ chức giáo dục tiếng Anh toàn cầu." },
+        {
+          description:
+            "Đơn vị đào tạo chứng chỉ TESOL (giảng dạy tiếng Anh).",
         },
       ],
     },
+
     response: {
       title: "Phản hồi",
       subtitle: "Hãy xem mọi người đang nói gì về Cat Speak!",

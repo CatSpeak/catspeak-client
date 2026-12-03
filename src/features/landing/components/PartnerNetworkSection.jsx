@@ -1,44 +1,52 @@
 import Marquee from "react-fast-marquee"
 import { Building2, Handshake } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  CLBNhatTrungFPTUHCM,
+  CulturalRoots,
+  EAC,
+  EnglishLanguageFPTU,
+  EZTalking,
+  FPTUniversity,
+  Go4AILife,
+  GoCuaTraiTrung,
+  HubNetworkHCMC,
+  ITESOL,
+  IntracomUniversity,
+  JCITrevi,
+  LightLearning,
+  MeduEnglish,
+  NgayHoiKhoiNghiep,
+  SinopathChinese,
+  SipAndShare,
+  SpeakUpGlobal,
+  ThongNgonHoiQuan,
+  VietDStudentStartupClub,
+  WilliamsLanternHanNgu,
+} from "@/features/landing/assets/index.jsx"
 
 const PARTNERS = [
-  {
-    code: "YLC",
-    name: "Youth Language Club",
-    category: "Thanh niên",
-    organization: "Cộng đồng người học",
-  },
-  {
-    code: "USSH",
-    name: "CLB Nhật Ngữ Sakura (USSH)",
-    category: "Tiếng Nhật",
-    organization: "ĐH Khoa học Xã hội & Nhân văn",
-  },
-  {
-    code: "HNLC",
-    name: "Cộng đồng Hoa Ngữ Giao Tiếp",
-    category: "Tiếng Trung",
-    organization: "Cộng đồng Tiếng Trung",
-  },
-  {
-    code: "ETA",
-    name: "EdTech Impact Accelerator",
-    category: "Công nghệ AI",
-    organization: "Vườn ươm Đổi mới Sáng tạo",
-  },
-  {
-    code: "HUST",
-    name: "CLB Tiếng Anh Bách Khoa",
-    category: "Tiếng Anh",
-    organization: "ĐH Bách Khoa Hà Nội",
-  },
-  {
-    code: "THTE",
-    name: "Tokyo - Hanoi Talent Exchange",
-    category: "Hợp tác Quốc tế",
-    organization: "Kết nối Việt Nam - Nhật Bản",
-  },
+  { key: "vietd", name: "VietD Student Startup Club", image: VietDStudentStartupClub },
+  { key: "khoi-nghiep", name: "Ngày hội Khởi nghiệp Đổi mới Sáng tạo", image: NgayHoiKhoiNghiep },
+  { key: "nhat-trung-fptu", name: "CLB Nhật – Trung, FPT University HCM", image: CLBNhatTrungFPTUHCM },
+  { key: "sinopath", name: "Sinopath Chinese", image: SinopathChinese },
+  { key: "english-fptu", name: "English Language – FPT University", image: EnglishLanguageFPTU },
+  { key: "williams-lantern", name: "William's Lantern Hán Ngữ", image: WilliamsLanternHanNgu },
+  { key: "go-cua-trai-trung", name: "Gõ Cửa Trại Trung", image: GoCuaTraiTrung },
+  { key: "hub-network", name: "HUB Network HCMC", image: HubNetworkHCMC },
+  { key: "eztalking", name: "EZTalking", image: EZTalking },
+  { key: "go4ai-life", name: "Go4AI Life", image: Go4AILife },
+  { key: "eac", name: "EAC", image: EAC },
+  { key: "thong-ngon", name: "Thông Ngôn Hội Quán", image: ThongNgonHoiQuan },
+  { key: "sip-share", name: "Sip & Share", image: SipAndShare },
+  { key: "speak-up-global", name: "Speak Up Global", image: SpeakUpGlobal },
+  { key: "jci-trevi", name: "JCI Trevi", image: JCITrevi },
+  { key: "cultural-roots", name: "Cultural Roots, Global Reach", image: CulturalRoots },
+  { key: "fpt-university", name: "FPT University (FPT Education)", image: FPTUniversity },
+  { key: "intracom", name: "Intracom University", image: IntracomUniversity },
+  { key: "light-learning", name: "Light Learning", image: LightLearning },
+  { key: "medu-english", name: "Medu English", image: MeduEnglish },
+  { key: "i-tesol", name: "I-TESOL", image: ITESOL },
 ]
 
 const PartnerNetworkSection = () => {
@@ -57,11 +65,11 @@ const PartnerNetworkSection = () => {
           </div>
           <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl lg:text-[34px]">
             {sectionT.title ||
-              "Đồng hành cùng các trường đại học & câu lạc bộ ngôn ngữ"}
+              "Đồng hành cùng mạng lưới cộng đồng, trường học & doanh nghiệp"}
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-600 dark:text-gray-400 sm:text-base">
             {sectionT.description ||
-              "CAT SPEAK hợp tác cùng các câu lạc bộ học thuật và tổ chức giáo dục để mang môi trường luyện nói thực tế đến cộng đồng người học trẻ trên toàn quốc."}
+              "CAT SPEAK kết nối với các câu lạc bộ học thuật, cộng đồng ngôn ngữ, trường đại học và doanh nghiệp giáo dục để mang môi trường luyện nói thực tế đến người học trẻ."}
           </p>
         </div>
 
@@ -88,24 +96,24 @@ const PartnerNetworkSection = () => {
         >
           {PARTNERS.map((partner, index) => (
             <article
-              key={partner.code}
-              className="mx-2 flex h-[82px] w-[290px] items-center gap-3 rounded-2xl border border-[#dedede] bg-white px-4 shadow-sm dark:border-white/10 dark:bg-[#191a20] sm:mx-2.5 sm:w-[320px]"
+              key={partner.key}
+              className="mx-2 flex h-[136px] w-[340px] items-center gap-3 rounded-2xl border border-[#dedede] bg-white px-3.5 shadow-sm dark:border-white/10 dark:bg-[#191a20] sm:mx-2.5 sm:w-[360px]"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-[11px] font-bold text-[#b3261e] dark:border-red-800/50 dark:bg-red-950/60 dark:text-rose-400">
-                {partner.code}
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#ececec] bg-white p-1.5">
+                <img
+                  src={partner.image}
+                  alt={partner.name}
+                  className="h-full w-full object-contain"
+                  decoding="async"
+                  draggable={false}
+                />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-xs font-bold text-gray-900 dark:text-gray-100 sm:text-[13px]">
-                    {partner.name}
-                  </h3>
-                  <span className="shrink-0 text-[10px] font-semibold text-[#b3261e] dark:text-rose-400">
-                    {sectionT.items?.[index]?.category || partner.category}
-                  </span>
-                </div>
-                <p className="mt-1 truncate text-xs text-gray-600 dark:text-gray-400">
-                  {sectionT.items?.[index]?.organization ||
-                    partner.organization}
+                <h3 className="truncate text-[13px] font-bold text-gray-900 dark:text-gray-100 sm:text-sm">
+                  {partner.name}
+                </h3>
+                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                  {sectionT.items?.[index]?.description}
                 </p>
               </div>
             </article>
