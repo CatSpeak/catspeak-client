@@ -61,6 +61,7 @@ const AssignmentSubmissionsList = ({
   assignmentDueLabel,
   classId,
   students = [],
+  totalStudents = null,
   onBack,
   onToggleSubmissionsLock,
   onDownloadGradeSheet,
@@ -102,7 +103,10 @@ const AssignmentSubmissionsList = ({
     return () => document.removeEventListener("keydown", closeOnEscape)
   }, [showMoreMenu])
 
-  const stats = useMemo(() => getSubmissionStats(students), [students])
+  const stats = useMemo(
+    () => getSubmissionStats(students, totalStudents),
+    [students, totalStudents],
+  )
 
   const submissionStatusOptions = [
     { label: qg.all || "Tất cả", value: "all" },
@@ -233,7 +237,7 @@ const AssignmentSubmissionsList = ({
       />
 
       {/* Main Header Card matching screenshot */}
-      <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-xs border border-border dark:border-[#3F3F3F] mb-6">
+      <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-sm border border-border dark:border-[#3F3F3F] mb-6">
         {/* Top Header Row */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 sm:gap-6">
           {/* Left Title & Badges */}
@@ -244,22 +248,22 @@ const AssignmentSubmissionsList = ({
             <div className="flex flex-wrap items-center gap-2">
               {/* Upcoming / Expired Badge */}
               {assignmentExpired ? (
-                <span className="bg-[#EF4444] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#EF4444] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgeExpired || "Hết hạn"}
                 </span>
               ) : (
-                <span className="bg-[#F59E0B] text-gray-950 text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#F59E0B] text-gray-950 text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgeUpcoming || "Sắp đến hạn"}
                 </span>
               )}
 
               {/* Published / Closed Badge */}
               {assignmentClosed ? (
-                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgeClosed || "Đã đóng"}
                 </span>
               ) : (
-                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgePublished || "Đã đăng"}
                 </span>
               )}
@@ -493,7 +497,7 @@ const AssignmentSubmissionsList = ({
             >
               <SlidersHorizontal className="w-4 h-4" />
               {activeFiltersCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#990011] dark:bg-[#B20514] text-white text-[10px] font-bold flex items-center justify-center">
                   {activeFiltersCount}
                 </span>
               )}

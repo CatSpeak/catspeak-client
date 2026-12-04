@@ -300,7 +300,7 @@ const StudentQuizRow = ({ quiz, cg, onSelect }) => {
                 event.stopPropagation()
                 onSelect?.(quiz.id, "result")
               }}
-              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold rounded-lg shadow-2xs transition-all cursor-pointer flex items-center gap-1 shrink-0"
+              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold rounded-lg shadow-sm transition-all cursor-pointer flex items-center gap-1 shrink-0"
             >
               <Eye size={11} />
               <span>{cg.seeQuizResultBtn}</span>
@@ -312,7 +312,7 @@ const StudentQuizRow = ({ quiz, cg, onSelect }) => {
                   event.stopPropagation()
                   onSelect?.(quiz.id, "intro")
                 }}
-                className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 text-[10px] font-extrabold rounded-lg shadow-2xs transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 text-[10px] font-extrabold rounded-lg shadow-sm transition-all cursor-pointer flex items-center gap-1 shrink-0"
               >
                 <RotateCcw size={11} />
                 <span>{cg.retakeQuizBtn || "Retake Quiz"}</span>
@@ -327,7 +327,7 @@ const StudentQuizRow = ({ quiz, cg, onSelect }) => {
               event.stopPropagation()
               onSelect?.(quiz.id)
             }}
-            className="ml-auto px-2.5 py-1 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 text-[10px] font-extrabold rounded-lg shadow-2xs transition-all cursor-pointer flex items-center gap-1 shrink-0"
+            className="ml-auto px-2.5 py-1 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 text-[10px] font-extrabold rounded-lg shadow-sm transition-all cursor-pointer flex items-center gap-1 shrink-0"
           >
             <RotateCcw size={11} />
             <span>{cg.continueQuizBtn || "Continue Quiz"}</span>
@@ -400,7 +400,7 @@ const StudentAssignmentCard = ({ assignment, classId, cd, cg, onSelect, nowMs })
   return (
     <div
       onClick={() => onSelect(assignment.id)}
-      className="group relative bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] hover:border-amber-400/70 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer border-t-4 border-t-amber-500 overflow-hidden"
+      className="group relative bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] hover:border-amber-400/70 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer border-t-4 border-t-amber-500 overflow-hidden"
     >
       <div>
         {/* Top Header Row */}
@@ -473,7 +473,7 @@ const StudentAssignmentCard = ({ assignment, classId, cd, cg, onSelect, nowMs })
               <Award size={14} className="text-emerald-600" />
               {cg.scoreLabel}
             </span>
-            <span className="font-black text-emerald-700 dark:text-emerald-400 text-sm bg-white dark:bg-[#222222] px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/40 shadow-2xs">
+            <span className="font-black text-emerald-700 dark:text-emerald-400 text-sm bg-white dark:bg-[#222222] px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/40 shadow-sm">
               {gradeLabel}
             </span>
           </div>
@@ -491,7 +491,7 @@ const StudentAssignmentCard = ({ assignment, classId, cd, cg, onSelect, nowMs })
               ? "bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-950/50 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40"
               : isExpired
                 ? "bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/40"
-                : "bg-[#990011] hover:bg-[#80000e] text-white shadow-xs"
+                : "bg-[#990011] hover:bg-[#80000e] text-white shadow-sm"
             }`}
         >
           <span>
@@ -544,7 +544,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
   return (
     <div
       onClick={() => onSelect && onSelect(quiz.id)}
-      className="group relative bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] hover:border-red-400/70 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer border-t-4 border-t-[#990011] overflow-hidden"
+      className="group relative bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] hover:border-red-400/70 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer border-t-4 border-t-[#990011] overflow-hidden"
     >
       <div>
         {/* Top Header Row */}
@@ -611,7 +611,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
                 e.stopPropagation()
                 onSelect?.(quiz.id, "result")
               }}
-              className={`w-full py-2.5 px-2 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer shadow-2xs ${!hasRemainingAttempts ? "col-span-2" : ""}`}
+              className={`w-full py-2.5 px-2 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer shadow-sm ${!hasRemainingAttempts ? "col-span-2" : ""}`}
             >
               <Eye size={13} />
               <span>{cg.seeQuizResultBtn}</span>
@@ -623,7 +623,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
                   e.stopPropagation()
                   onSelect?.(quiz.id, "intro")
                 }}
-                className="w-full py-2.5 px-2 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer shadow-2xs"
+                className="w-full py-2.5 px-2 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer shadow-sm"
               >
                 <RotateCcw size={13} />
                 <span>{cg.retakeQuizBtn || "Retake Quiz"}</span>
@@ -637,7 +637,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
               e.stopPropagation()
               onSelect?.(quiz.id)
             }}
-            className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer shadow-xs"
+            className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer shadow-sm"
           >
             <RotateCcw size={13} />
             <span>{cg.continueQuizBtn || "Continue Quiz"}</span>
@@ -649,7 +649,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
               e.stopPropagation()
               onSelect?.(quiz.id)
             }}
-            className="w-full py-2.5 px-4 bg-[#990011] hover:bg-[#80000e] text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer shadow-xs"
+            className="w-full py-2.5 px-4 bg-[#990011] hover:bg-[#80000e] text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer shadow-sm"
           >
             <span>{cg.startQuizBtn}</span>
             <ArrowRight size={13} />
@@ -775,7 +775,7 @@ const QuizCard = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]">
+    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]">
       <div>
         {/* Header Row: Badges & 3-dot Menu */}
         <div className="flex items-center justify-between gap-2">
@@ -902,7 +902,7 @@ const QuizCard = ({
           <button
             type="button"
             onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quiz.id)}/edit`)}
-            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-2xs active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
           >
             <span>{cg.btnContinueEditing || "Tiếp tục chỉnh sửa"}</span>
             <Pencil size={13} />
@@ -911,7 +911,7 @@ const QuizCard = ({
           <button
             type="button"
             onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quiz.id)}`)}
-            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
           >
             <span>{cg.btnViewSubmissions || "Xem bài nộp"}</span>
             <ArrowRight size={14} />
@@ -1005,7 +1005,7 @@ const TeacherAssignmentCard = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]">
+    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]">
       <div>
         {/* Header Row: Badges & 3-dot Menu */}
         <div className="flex items-center justify-between gap-2">
@@ -1128,7 +1128,7 @@ const TeacherAssignmentCard = ({
           <button
             type="button"
             onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/assignment/${encodeURIComponent(assignment.id)}`)}
-            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-2xs active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
           >
             <span>{cg.btnContinueEditing || "Tiếp tục chỉnh sửa"}</span>
             <Pencil size={13} />
@@ -1137,7 +1137,7 @@ const TeacherAssignmentCard = ({
           <button
             type="button"
             onClick={() => onViewSubmissions(assignment.id)}
-            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
           >
             <span>{cg.btnViewSubmissions || "Xem bài nộp"}</span>
             <ArrowRight size={14} />
@@ -1595,7 +1595,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
         {/* ─── 1. Student Dashboard Overview Metrics (4 Cards) ─── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Card 1: Total Items */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-2xs flex items-center gap-3.5 hover:shadow-xs transition-shadow">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 hover:shadow transition-shadow">
             <div className="w-11 h-11 rounded-xl bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 border border-red-100 dark:border-red-900/40">
               <FileText size={20} />
             </div>
@@ -1606,7 +1606,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
           </div>
 
           {/* Card 2: Action Required / Pending */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-2xs flex items-center gap-3.5 hover:shadow-xs transition-shadow">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 hover:shadow transition-shadow">
             <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${pendingStudentItemsCount > 0
               ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/40"
               : "bg-gray-100 dark:bg-[#2A2A2A] text-gray-500 dark:text-gray-400 border-border dark:border-[#3F3F3F]"
@@ -1620,7 +1620,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
           </div>
 
           {/* Card 3: Completed */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-2xs flex items-center gap-3.5 hover:shadow-xs transition-shadow">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 hover:shadow transition-shadow">
             <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200 dark:border-emerald-900/40">
               <CheckCircle2 size={20} />
             </div>
@@ -1631,7 +1631,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
           </div>
 
           {/* Card 4: Graded / Returned */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-2xs flex items-center gap-3.5 hover:shadow-xs transition-shadow">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 hover:shadow transition-shadow">
             <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-200 dark:border-blue-900/40">
               <Award size={20} />
             </div>
@@ -1643,18 +1643,18 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
         </div>
 
         {/* ─── 2. Rich Control Bar (Search, Tabs, Filter, Sort, View Mode Toggle) ─── */}
-        <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-2xs flex flex-col lg:flex-row gap-4 justify-between items-stretch lg:items-center">
+        <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex flex-col lg:flex-row gap-4 justify-between items-stretch lg:items-center">
 
           {/* Left: Content Type Tabs with Counts */}
-          <div className="flex items-center gap-1 bg-gray-100/80 dark:bg-[#222222] p-1 rounded-xl shrink-0">
+          <div className="flex items-center gap-1 bg-gray-100/80 dark:bg-[#222222] p-1 rounded-xl shrink-0 max-w-full overflow-x-auto scrollbar-hidden">
             <button
               type="button"
               onClick={() => selectContentType("all")}
               aria-pressed={contentType === "all"}
-              className={`px-3.5 py-1.5 text-xs font-extrabold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${contentType === "all" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+              className={`px-3.5 py-1.5 text-xs font-extrabold rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${contentType === "all" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
             >
-              <span>{cg.filterAll}</span>
+              <span className="whitespace-nowrap">{cg.filterAll}</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${contentType === "all" ? "bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B]" : "bg-gray-200 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-400"
                 }`}>
                 {totalItemsCount}
@@ -1665,11 +1665,11 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
               type="button"
               onClick={() => selectContentType("assignments")}
               aria-pressed={contentType === "assignments"}
-              className={`px-3.5 py-1.5 text-xs font-extrabold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${contentType === "assignments" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+              className={`px-3.5 py-1.5 text-xs font-extrabold rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${contentType === "assignments" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
             >
               <FileText size={13} />
-              <span>{cg.contentAssignments}</span>
+              <span className="whitespace-nowrap">{cg.contentAssignments}</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${contentType === "assignments" ? "bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B]" : "bg-gray-200 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-400"
                 }`}>
                 {totalAssignmentsCount}
@@ -1680,11 +1680,11 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
               type="button"
               onClick={() => selectContentType("quizzes")}
               aria-pressed={contentType === "quizzes"}
-              className={`px-3.5 py-1.5 text-xs font-extrabold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${contentType === "quizzes" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+              className={`px-3.5 py-1.5 text-xs font-extrabold rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${contentType === "quizzes" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
             >
               <Timer size={13} />
-              <span>{cg.contentQuizzes}</span>
+              <span className="whitespace-nowrap">{cg.contentQuizzes}</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${contentType === "quizzes" ? "bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B]" : "bg-gray-200 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-400"
                 }`}>
                 {totalQuizzesCount}
@@ -1746,7 +1746,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
                 type="button"
                 onClick={() => setViewMode("grid")}
                 title={cg.viewModeGrid}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === "grid" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-2xs font-bold" : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === "grid" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm font-bold" : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
                   }`}
               >
                 <LayoutGrid size={15} />
@@ -1755,7 +1755,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
                 type="button"
                 onClick={() => setViewMode("list")}
                 title={cg.viewModeList}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === "list" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-2xs font-bold" : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === "list" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm font-bold" : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
                   }`}
               >
                 <List size={15} />
@@ -1842,7 +1842,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
           </div>
         ) : (
           /* Table List View Layout */
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-2xs">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
                 <thead>
@@ -1920,7 +1920,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
             type="button"
             onClick={() => selectContentType("all")}
             aria-pressed={contentType === "all"}
-            className={`flex-1 md:flex-initial px-4 py-2 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${contentType === "all" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            className={`flex-1 md:flex-initial px-4 py-2 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${contentType === "all" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               }`}
           >
             {cg.filterAll}
@@ -1929,7 +1929,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
             type="button"
             onClick={() => selectContentType("assignments")}
             aria-pressed={contentType === "assignments"}
-            className={`flex-1 md:flex-initial px-4 py-2 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${contentType === "assignments" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            className={`flex-1 md:flex-initial px-4 py-2 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${contentType === "assignments" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               }`}
           >
             {cg.contentAssignments}
@@ -1938,7 +1938,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
             type="button"
             onClick={() => selectContentType("quizzes")}
             aria-pressed={contentType === "quizzes"}
-            className={`flex-1 md:flex-initial px-4 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${contentType === "quizzes" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            className={`flex-1 md:flex-initial px-4 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${contentType === "quizzes" ? "bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               }`}
           >
             <Timer size={14} />
@@ -2012,7 +2012,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
 
       {/* ─── Grid of Assignment & Quiz Cards ─── */}
       {hasNoItems ? (
-        <div className="text-center py-16 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs text-xs text-gray-400 dark:text-gray-500 font-bold">
+        <div className="text-center py-16 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm text-xs text-gray-400 dark:text-gray-500 font-bold">
           {hasVisibleListError
             ? listErrorMessage
             : cg.noDataLabel}

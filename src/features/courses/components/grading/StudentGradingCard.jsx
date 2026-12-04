@@ -20,17 +20,25 @@ const StudentGradingCard = ({
   score,
   footerText,
   actionText,
+  isActionable,
   onAction,
 }) => {
   const { t } = useLanguage()
   const gradingT = t?.courses?.grading || {}
 
   const isOverdue = status === "overdue"
+  const isUpcoming = status === "upcoming"
   const isPending = status === "pending"
+  const isActionDisabled = isActionable === undefined
+    ? (isOverdue || isUpcoming)
+    : !isActionable
+  const isClosedOverdue = isOverdue && isActionDisabled
 
   // Màu sắc badge trạng thái
   let statusBadgeClasses = "bg-[#E2E2E2] dark:bg-[#2A2A2A] text-[#7B7979] dark:text-gray-400" // pending, overdue
-  if (status === "submitted" || status === "late") {
+  if (isUpcoming) {
+    statusBadgeClasses = "bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-900/40"
+  } else if (status === "submitted" || status === "late") {
     statusBadgeClasses = status === "late"
       ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40"
       : "bg-[#DAFFEB] dark:bg-green-950/30 text-[#34CE56] dark:text-green-400 border border-green-200 dark:border-green-900/40"
@@ -46,7 +54,7 @@ const StudentGradingCard = ({
   return (
     <FluentCard
       className={`relative flex flex-col justify-between space-y-4 ${
-        isOverdue ? "bg-gray-50 dark:bg-[#1A1A1A]/80 opacity-90" : "bg-white dark:bg-[#1A1A1A]"
+        isClosedOverdue ? "bg-gray-50 dark:bg-[#1A1A1A]/80 opacity-90" : "bg-white dark:bg-[#1A1A1A]"
       } border border-border dark:border-[#3F3F3F] transition-all duration-300 hover:shadow-lg`}
     >
       {/* Status Badges */}
@@ -65,7 +73,7 @@ const StudentGradingCard = ({
 
       {/* Title */}
       <h3
-        className={`text-lg font-bold line-clamp-2 ${isOverdue ? "text-gray-500 dark:text-gray-400" : "text-gray-900 dark:text-white"}`}
+        className={`text-lg font-bold line-clamp-2 ${isClosedOverdue ? "text-gray-500 dark:text-gray-400" : "text-gray-900 dark:text-white"}`}
         title={title}
       >
         {title}
@@ -101,6 +109,11 @@ const StudentGradingCard = ({
               {timeRemainingText}
             </span>
           )}
+          {isUpcoming && (
+            <span className="text-sky-700 dark:text-sky-400 font-medium text-sm">
+              {timeRemainingText || deadlineText}
+            </span>
+          )}
           {isOverdue && (
             <span className="text-gray-400 dark:text-gray-500 font-medium text-sm">
               {deadlineText}
@@ -125,11 +138,11 @@ const StudentGradingCard = ({
 
         <div>
           <PillButton
-            onClick={isOverdue ? undefined : onAction}
-            disabled={isOverdue}
-            variant={isOverdue ? "secondary-no-outline" : "primary"}
+            onClick={isActionDisabled ? undefined : onAction}
+            disabled={isActionDisabled}
+            variant={isActionDisabled ? "secondary-no-outline" : "primary"}
             className="min-w-[110px] font-bold"
-            endIcon={!isOverdue ? <ArrowRight size={16} strokeWidth={3} /> : undefined}
+            endIcon={!isActionDisabled ? <ArrowRight size={16} strokeWidth={3} /> : undefined}
           >
             {actionText}
           </PillButton>

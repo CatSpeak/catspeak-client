@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { transformCommunity } from "./studentDashboardApi"
+import {
+  transformActivities,
+  transformCommunity,
+  transformCourses,
+  transformPurchases,
+  transformSpeakingBalance,
+} from "./studentDashboardApi"
 
 describe("ISS-13: learner dashboard community CTA targets", () => {
   it("points challenges, videos and articles at existing routes", () => {
@@ -22,5 +28,61 @@ describe("ISS-13: learner dashboard community CTA targets", () => {
     expect(data.publishedArticles.targetUrl).not.toBe(
       "/workspace/profile?tab=posts",
     )
+  })
+
+  it("treats 'No Subscription' as inactive with empty planName", () => {
+    const res = transformPurchases({
+      data: {
+        currentSubscriptionName: "No Subscription",
+        subscriptionRemainingDays: null,
+        vipPackagesBoughtCount: 1,
+        voucherCount: 2,
+        rewardPoints: 100,
+      },
+    })
+    expect(res.subscription.isActive).toBe(false)
+    expect(res.subscription.planName).toBe("")
+    expect(res.subscription.planNameEn).toBe("")
+  })
+
+  it("maps UserActivityEventType codes like user_login_success to activityKey and drops raw 'Gần đây' from timeAgoEn", () => {
+    const items = transformActivities({
+      data: [
+        {
+          activityType: "UserLoginSuccess",
+          activityTitle: "user_login_success",
+          relativeTime: "Gần đây",
+          occurredAt: "2026-08-01T10:00:00Z",
+        },
+      ],
+    })
+    expect(items).toHaveLength(1)
+    expect(items[0].activityKey).toBe("user_login_success")
+    expect(items[0].timeAgoEn).toBe("")
+  })
+
+  it("returns null speaking balance when the API has no real metrics", () => {
+    expect(transformSpeakingBalance({ data: null })).toBeNull()
+    expect(transformSpeakingBalance({})).toBeNull()
+  })
+
+  it("maps enrolled classes to the class workspace and keeps real attendance progress", () => {
+    const courses = transformCourses({
+      data: [
+        {
+          courseId: 8,
+          classId: 9,
+          courseName: "Lớp Giao Tiếp Phản Xạ K14",
+          level: "B1",
+          progressPercentage: 42.5,
+          learnedDurationHours: 0,
+        },
+      ],
+    })
+
+    expect(courses).toHaveLength(1)
+    expect(courses[0].targetUrl).toBe("/workspace/learning/class/9")
+    expect(courses[0].progressPercent).toBe(42.5)
+    expect(courses[0].title).toBe("Lớp Giao Tiếp Phản Xạ K14")
   })
 })

@@ -1,8 +1,7 @@
 import React from "react"
 import { Calendar, Clock, Users } from "lucide-react"
 import CourseStatusPill from "../CourseStatusPill"
-import { useLanguage } from "@/shared/context/LanguageContext"
-import { getLocalizedLanguageName } from "../../data/courseFormOptions"
+import CourseLanguagePill from "../CourseLanguagePill"
 
 const UpcomingSessionsPanel = ({
   title,
@@ -15,10 +14,8 @@ const UpcomingSessionsPanel = ({
   onViewSchedule,
   onOpenSession,
 }) => {
-  const { t } = useLanguage()
-
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-xs flex flex-col gap-5 h-full">
+    <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-sm flex flex-col gap-5 h-full">
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-4 bg-[#990011] dark:bg-[#b20a1c] rounded-full" />
@@ -40,7 +37,7 @@ const UpcomingSessionsPanel = ({
 
       <div className="flex flex-col gap-4 flex-1">
         {sessions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-gray-400 font-bold text-base gap-3 h-full min-h-[220px]">
+          <div className="flex flex-col items-center justify-center py-16 text-center text-gray-600 dark:text-gray-400 font-bold text-base gap-3 h-full min-h-[220px]">
             <Calendar size={54} className="text-gray-300 dark:text-gray-600 stroke-[1.2]" />
             <span>{emptyLabel}</span>
           </div>
@@ -50,17 +47,19 @@ const UpcomingSessionsPanel = ({
               key={item.id}
               type="button"
               onClick={() => onOpenSession(item)}
-              className="text-left bg-[#FCFCFC] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 hover:shadow-xs transition-all duration-300 cursor-pointer"
+              className="text-left bg-[#FCFCFC] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 hover:shadow-sm transition-all duration-300 cursor-pointer"
             >
               <div className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                    {getLocalizedLanguageName(item.language, t)}
-                  </span>
-                  <span className="bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                    {item.levels?.[0]}
-                  </span>
-                  {item.status && <CourseStatusPill status={item.status} />}
+                  {item.language && <CourseLanguagePill language={item.language} />}
+                  {item.levels?.[0] && (
+                    <span className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs px-2.5 rounded-full leading-none">
+                      {item.levels[0]}
+                    </span>
+                  )}
+                  {(item.sessionStatus || item.status) && (
+                    <CourseStatusPill status={item.sessionStatus || item.status} />
+                  )}
                 </div>
 
                 <h3 className="font-extrabold text-base text-gray-950 dark:text-white leading-snug">
@@ -87,7 +86,7 @@ const UpcomingSessionsPanel = ({
                   </span>
                 </div>
 
-                <span className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap">
+                <span className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap">
                   <span>{item.status === "OPEN" ? viewClassLabel : joinRoomLabel}</span>
                   <span>&rarr;</span>
                 </span>

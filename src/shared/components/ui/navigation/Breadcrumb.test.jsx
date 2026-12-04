@@ -20,4 +20,21 @@ describe("ISS-75: Breadcrumb links meet AA contrast in light mode", () => {
   it("keeps the dark-mode #AAAAAA token", () => {
     expect(html).toContain("dark:text-[#AAAAAA]")
   })
+
+  it("truncates long intermediate segments on mobile with compact spacing and focus rings", () => {
+    const longHtml = renderToStaticMarkup(
+      <Breadcrumb
+        items={[
+          { label: "Workspace", onClick: () => {} },
+          { label: "Very Long Course Name For Mobile 390px Test", onClick: () => {} },
+          { label: "Lesson" },
+        ]}
+      />,
+    )
+
+    expect(longHtml).toContain("gap-1.5 sm:gap-2.5")
+    expect(longHtml).toContain("max-w-[110px] sm:max-w-[240px]")
+    expect(longHtml).toContain('title="Very Long Course Name For Mobile 390px Test"')
+    expect(longHtml).toContain("focus-visible:ring-2")
+  })
 })

@@ -34,18 +34,19 @@ const FilePreviewModal = ({
     if (
       open &&
       item?.id &&
+      Boolean(item?.isPublic) &&
       recordMaterialView &&
       item?.isMaterial !== false &&
       !item?.postMediaId
     ) {
       recordView(item.id).catch((err) => console.error("Failed to record view", err));
     }
-  }, [open, item?.id, recordMaterialView, item?.isMaterial, item?.postMediaId, recordView]);
+  }, [open, item?.id, item?.isPublic, recordMaterialView, item?.isMaterial, item?.postMediaId, recordView]);
 
   if (!item) return null;
 
   const rawUrl = item.fileUrl || item.mediaUrl || item.url;
-  const fileName = item.fileName || item.name || item.title || t.common?.document || 'Document';
+  const fileName = item.fileName || item.name || item.title || t.document || t.common?.document || 'Document';
   const resolvedUrl = getSafePreviewUrl(rawUrl);
   // CS-21: validate the raw URL, not the display URL. `getImageUrl()` turns
   // `javascript:...` into a harmless-looking API URL, so reusing it here let
@@ -100,7 +101,7 @@ const FilePreviewModal = ({
               <IconButton
                 variant="ghost"
                 size="xs"
-                title={t.common?.openInNewTab || "Open in new tab"}
+                title={t.openInNewTab || t.common?.openInNewTab || "Open in new tab"}
                 className="text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white"
                 onClick={handleOpen}
               >
@@ -109,7 +110,7 @@ const FilePreviewModal = ({
               <IconButton
                 variant="ghost"
                 size="xs"
-                title={t.common?.download || "Download"}
+                title={t.download || t.common?.download || "Download"}
                 className="text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white"
                 onClick={handleDownload}
               >

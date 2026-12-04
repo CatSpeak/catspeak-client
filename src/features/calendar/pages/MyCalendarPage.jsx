@@ -116,11 +116,11 @@ const MyCalendarPage = () => {
 
   return (
     <div className="w-full space-y-4">
-      <div className="px-4 pt-4">
+      <div>
         <PageTitle>{t.nav?.myCalendar || "Lịch của tôi"}</PageTitle>
       </div>
 
-      <div className="flex gap-4 px-4">
+      <div className="flex flex-wrap gap-4">
         {isTeacher && (
           <PillButton
             variant="primary"
@@ -148,7 +148,7 @@ const MyCalendarPage = () => {
         fullWidth={false}
       />
 
-      <div className="px-4 pb-4">
+      <div className="pb-4">
         <TabContent
           activeTab={effectiveTab}
           tabs={tabOptions}

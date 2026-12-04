@@ -1,6 +1,7 @@
-import React from "react"
+import React, { useState } from "react"
 import { Check, UserPlus, Users } from "lucide-react"
 import RequestButton from "@/shared/components/ui/buttons/RequestButton"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 const TeacherFriendCard = ({
   user,
@@ -14,6 +15,13 @@ const TeacherFriendCard = ({
   viewerAccountId,
 }) => {
   const name = user?.fullName || user?.username || "Người dùng"
+  const safeCoverUrl = getSafeMediaUrl(user?.coverImageUrl)
+  const safeAvatarUrl = getSafeMediaUrl(user?.avatarImageUrl)
+  const [failedCoverUrl, setFailedCoverUrl] = useState(null)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const coverError = Boolean(safeCoverUrl) && failedCoverUrl === safeCoverUrl
+  const avatarError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
+
   const friendshipStatus = user?.friendshipStatus
   const isFollowing = Boolean(user?.isFollowing)
   const isSelf =
@@ -24,21 +32,23 @@ const TeacherFriendCard = ({
   return (
     <article
       onClick={() => onOpen?.(user)}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
     >
-      <div
-        className="relative h-20 bg-gradient-to-r from-slate-800 to-zinc-900 bg-cover bg-center"
-        style={
-          user?.coverImageUrl
-            ? { backgroundImage: `url("${user.coverImageUrl}")` }
-            : undefined
-        }
-      >
+      <div className="relative h-20 bg-gradient-to-r from-slate-800 to-zinc-900">
+        {safeCoverUrl && !coverError && (
+          <img
+            src={safeCoverUrl}
+            alt=""
+            onError={() => setFailedCoverUrl(safeCoverUrl)}
+            className="h-full w-full object-cover"
+          />
+        )}
         <div className="absolute -bottom-6 left-3 h-14 w-14 overflow-hidden rounded-full border-2 border-white bg-slate-200 dark:border-[#1A1A1A] dark:bg-[#2A2A2A]">
-          {user?.avatarImageUrl ? (
+          {safeAvatarUrl && !avatarError ? (
             <img
-              src={user.avatarImageUrl}
+              src={safeAvatarUrl}
               alt={name}
+              onError={() => setFailedAvatarUrl(safeAvatarUrl)}
               className="h-full w-full object-cover"
             />
           ) : (
@@ -113,7 +123,7 @@ const TeacherFriendCard = ({
               <button
                 type="button"
                 onClick={onAuthRequired}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#990011] px-2 py-1.5 text-[11px] font-bold text-white dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#990011] px-2 py-1.5 text-[11px] font-bold text-white dark:bg-[#B20514]"
               >
                 <UserPlus size={12} />
                 {t?.profile?.teacherProfile?.addFriend || "Kết bạn +"}

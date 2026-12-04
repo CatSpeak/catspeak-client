@@ -133,8 +133,19 @@ const formatMinutes = (minutes) => {
   return remainder ? `${hours}h ${remainder}m` : `${hours}h`
 }
 
-const transformSpeakingBalance = (response) => {
-  const data = unwrapData(response) || {}
+export const transformSpeakingBalance = (response) => {
+  const data = response?.data !== undefined ? response.data : response
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null
+
+  const hasSpeakingMetrics = [
+    "stbScore",
+    "totalSpeakingTimeMinutes",
+    "totalWordsSpoken",
+    "trendChart",
+    "status",
+  ].some((key) => data[key] !== undefined && data[key] !== null)
+  if (!hasSpeakingMetrics) return null
+
   const score = toNumber(data.stbScore)
   const minutes = toNumber(data.totalSpeakingTimeMinutes)
   const words = toNumber(data.totalWordsSpoken)
@@ -159,21 +170,25 @@ const transformSpeakingBalance = (response) => {
   }
 }
 
-const transformCourses = (response) =>
+export const transformCourses = (response) =>
   toList(response).map((course) => {
     const id = toText(course?.courseId)
+    const classId = toText(course?.classId)
     const learnedHours = toNumber(course?.learnedDurationHours)
 
     return {
       id,
+      classId,
       title: toText(course?.courseName),
       level: toText(course?.level),
       progressPercent: Math.min(100, Math.max(0, toNumber(course?.progressPercentage))),
       learnedDuration: `${learnedHours.toLocaleString()}h`,
       learnedDurationHours: learnedHours,
-      targetUrl: id
-        ? `/workspace/explore-courses/details/${encodeURIComponent(id)}`
-        : "/workspace/explore-courses",
+      targetUrl: classId
+        ? `/workspace/learning/class/${encodeURIComponent(classId)}`
+        : id
+          ? `/workspace/explore-courses/details/${encodeURIComponent(id)}`
+          : "/workspace/explore-courses",
     }
   })
 
@@ -207,15 +222,45 @@ export const transformCommunity = (response) => {
   }
 }
 
-const transformPurchases = (response) => {
+const KNOWN_ACTIVITY_CODES = new Set([
+  "user_registered",
+  "first_login_completed",
+  "user_login_failed",
+  "user_login_success",
+  "join_room",
+  "create_post",
+  "send_message",
+  "join_course",
+  "join_workshop",
+  "attend_class",
+  "attend_workshop",
+  "comment",
+  "message_sent",
+  "ask_ai",
+  "react_post",
+  "share_post",
+  "react_comment",
+  "room_session",
+  "lesson_complete",
+  "video_post",
+])
+
+const isNoSubscriptionValue = (value) => {
+  const normalized = toText(value).trim().toLowerCase()
+  return !normalized || normalized === "no subscription" || normalized === "none"
+}
+
+export const transformPurchases = (response) => {
   const data = unwrapData(response) || {}
-  const planName = toText(data.currentSubscriptionName)
+  const rawPlanName = toText(data.currentSubscriptionName).trim()
+  const hasRealPlan = !isNoSubscriptionValue(rawPlanName)
+  const planName = hasRealPlan ? rawPlanName : ""
   const remainingDays = toNullableNumber(data.subscriptionRemainingDays)
 
   return {
     vipPackagesBought: toNumber(data.vipPackagesBoughtCount),
     subscription: {
-      isActive: Boolean(planName) && (remainingDays === null || remainingDays >= 0),
+      isActive: hasRealPlan && (remainingDays === null || remainingDays >= 0),
       planName,
       planNameEn: planName,
       daysRemaining: remainingDays,
@@ -230,20 +275,27 @@ const transformPurchases = (response) => {
   }
 }
 
-const transformActivities = (response) =>
+export const transformActivities = (response) =>
   toList(response).map((activity, index) => {
     const type = normalizeActivityType(activity?.activityType)
-    const title = toText(activity?.activityTitle)
-    const relativeTime = toText(activity?.relativeTime)
+    const title = toText(activity?.activityTitle).trim()
+    const normalizedTitle = normalizeActivityType(title)
+    const activityKey = KNOWN_ACTIVITY_CODES.has(normalizedTitle)
+      ? normalizedTitle
+      : KNOWN_ACTIVITY_CODES.has(type)
+        ? type
+        : ""
+    const relativeTime = toText(activity?.relativeTime).trim()
     const occurredAt = toText(activity?.occurredAt)
 
     return {
       id: `${type || "activity"}-${occurredAt || index}-${index}`,
       type,
+      activityKey,
       titleVi: title,
       titleEn: title,
       timeAgoVi: relativeTime,
-      timeAgoEn: relativeTime,
+      timeAgoEn: relativeTime === "Gần đây" ? "" : relativeTime,
       occurredAt,
       targetUrl: toSafeInternalPath(activity?.targetUrl),
     }

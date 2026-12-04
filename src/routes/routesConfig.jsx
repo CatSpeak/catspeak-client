@@ -1496,17 +1496,21 @@ const routesConfig = [
                   {
                     path: "learning/class/:id/bulletin-board/:boardId/create-post",
                     element: (
-                      <LazyRoute>
-                        <CreatePostPage />
-                      </LazyRoute>
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreatePostPage />
+                        </LazyRoute>
+                      </RoleGuard>
                     ),
                   },
                   {
                     path: "learning/class/:id/bulletin-board/:boardId/edit-post/:postId",
                     element: (
-                      <LazyRoute>
-                        <CreatePostPage />
-                      </LazyRoute>
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreatePostPage />
+                        </LazyRoute>
+                      </RoleGuard>
                     ),
                   },
                   {
@@ -1592,6 +1596,10 @@ const routesConfig = [
               {
                 path: "voucher-exchange",
                 element: <Navigate to="/workspace/points-and-offers" replace />,
+              },
+              {
+                path: "setting/instructor",
+                element: <Navigate to="/setting/instructor" replace />,
               },
               { path: "*", element: <PageNotFound /> },
             ],

@@ -50,14 +50,14 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           : "bg-white dark:bg-[#0F0F0F]"
       }`}
     >
-      <div className="flex w-full h-full items-center justify-between px-1">
+      <div className="flex w-full h-full items-center justify-between gap-2 px-1">
         {/* Left Section: Mobile Menu + Community Switcher + Online count */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           {showSidebar && (
             <IconButton
               onClick={handleDrawerToggle}
               variant="ghost"
-              className="lg:hidden"
+              className="lg:hidden shrink-0"
             >
               <Menu />
             </IconButton>
@@ -66,7 +66,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           {/* Logo */}
           <Link
             to="/"
-            className={`flex items-center gap-2 ${
+            className={`flex items-center gap-2 shrink-0 ${
               showSidebar ? "lg:hidden" : "flex"
             }`}
           >
@@ -85,9 +85,9 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
           {/* Learning path title or Community Switcher */}
           {location.pathname.includes("/learning-path") ? (
-            <div className="hidden lg:flex items-center gap-2.5">
-              <LayoutGrid className="w-5 h-5 text-cath-red-700 dark:text-[#FF7A8A]" />
-              <span className="text-base font-bold text-gray-900 dark:text-white tracking-tight">
+            <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+              <LayoutGrid className="w-5 h-5 shrink-0 text-cath-red-700 dark:text-[#FF7A8A]" />
+              <span className="text-base font-bold text-gray-900 dark:text-white tracking-tight truncate">
                 Lộ trình 5 ngày
               </span>
             </div>
@@ -95,7 +95,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
             <>
               {/* Community Switcher Dropdown (Desktop only, drawer handles mobile/tablet) */}
               {showSidebar && (
-                <div className="hidden lg:block" data-tour="community-switcher">
+                <div className="hidden lg:block shrink-0" data-tour="community-switcher">
                   <CommunitySwitcher />
                 </div>
               )}
@@ -107,8 +107,8 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
         </div>
 
         {/* Right Section: Search + Filter + Lang + User */}
-        {/* min-w-0 + flex-1: ô tìm kiếm co lại thay vì đẩy chuông/chat/avatar ra ngoài mép (BUG-PT-17) */}
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+        {/* shrink-0: giữ cụm điều khiển bên phải không co đè sang trái lên OnlinePresence */}
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
           {/* Search */}
           <div data-tour="header-search-filter">
             <HeaderSearchBar />

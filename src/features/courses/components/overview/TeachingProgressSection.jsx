@@ -38,7 +38,7 @@ const TeachingProgressSection = ({
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-5 ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-5 ${className}`}
     >
       <h3 className="text-xl font-bold text-gray-950 dark:text-white tracking-tight">
         {cd.teachingProgress || "Teaching Progress"}

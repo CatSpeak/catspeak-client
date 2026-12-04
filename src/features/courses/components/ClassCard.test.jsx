@@ -1,0 +1,206 @@
+// @vitest-environment happy-dom
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import ClassCard from "./ClassCard"
+import { defaultCourseThumbnail } from "../utils/courseUtils"
+
+import viCourses from "@/shared/i18n/locales/vi/courses"
+import enCourses from "@/shared/i18n/locales/en/courses"
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const mocks = vi.hoisted(() => ({
+  language: "vi",
+  t: { courses: { student: {}, workspaceUi: {} } },
+}))
+
+vi.mock("@/shared/context/LanguageContext", () => ({
+  useLanguage: () => ({ t: mocks.t, language: mocks.language }),
+}))
+
+vi.mock("@/shared/hooks/useTimezone", () => ({
+  useTimezone: () => ({
+    formatDateMonth: () => "01/09",
+    formatScheduleTime: () => "19:00",
+    formatScheduleDays: () => "T2, T4",
+  }),
+}))
+
+let root = null
+
+afterEach(() => {
+  if (root) {
+    act(() => root.unmount())
+    root = null
+  }
+  document.body.innerHTML = ""
+})
+
+describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () => {
+  it("rejects unsafe javascript: and protocol-relative // URLs before rendering img src", () => {
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 1,
+            name: "Safe Course Class",
+            thumbnailUrl: "javascript:alert(1)",
+            teacher: {
+              name: "Minh Anh",
+              avatarUrl: "//evil.example.com/avatar.png",
+            },
+          }}
+        />,
+      )
+    })
+
+    const imgs = Array.from(container.querySelectorAll("img"))
+    expect(imgs.some((img) => (img.getAttribute("src") || "").includes("javascript:"))).toBe(false)
+    expect(imgs.some((img) => (img.getAttribute("src") || "").includes("evil.example"))).toBe(false)
+    expect(imgs[0]?.getAttribute("src")).toBe(defaultCourseThumbnail)
+  })
+
+  it("falls back to default thumbnail and teacher initials when image loading fails", () => {
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 2,
+            name: "Broken Image Class",
+            thumbnailUrl: "https://cdn.example.com/broken-cover.jpg",
+            teacher: {
+              name: "Lan Anh",
+              avatarUrl: "https://cdn.example.com/broken-avatar.jpg",
+            },
+          }}
+        />,
+      )
+    })
+
+    const coverImg = container.querySelector('img[src="https://cdn.example.com/broken-cover.jpg"]')
+    const avatarImg = container.querySelector('img[src="https://cdn.example.com/broken-avatar.jpg"]')
+    expect(coverImg).toBeTruthy()
+    expect(avatarImg).toBeTruthy()
+
+    act(() => {
+      coverImg.dispatchEvent(new Event("error"))
+      avatarImg.dispatchEvent(new Event("error"))
+    })
+
+    expect(container.querySelector('img[src="https://cdn.example.com/broken-avatar.jpg"]')).toBeNull()
+    expect(container.textContent).toContain("L")
+    const fallbackThumb = container.querySelector("img")
+    expect(fallbackThumb?.getAttribute("src")).toBe(defaultCourseThumbnail)
+  })
+
+  it("uses singular '1 slot remaining' in en and localized share tooltip in vi", () => {    mocks.language = "en"
+    mocks.t = { courses: enCourses }
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 3,
+            name: "Singular Slot Class",
+            remainingSlots: 1,
+          }}
+        />,
+      )
+    })
+    expect(container.textContent).toContain("1 slot remaining")
+    expect(container.textContent).not.toContain("1 slots remaining")
+
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 4,
+            name: "Plural Slot Class",
+            remainingSlots: 2,
+          }}
+        />,
+      )
+    })
+    expect(container.textContent).toContain("2 slots remaining")
+
+    mocks.language = "vi"
+    mocks.t = { courses: viCourses }
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 5,
+            name: "Vietnamese Share Class",
+          }}
+          onShare={vi.fn()}
+        />,
+      )
+    })
+    const shareBtn = container.querySelector('button[title="Chia sẻ lớp học"]')
+    expect(shareBtn).toBeTruthy()
+    expect(container.querySelector('button[title="Share"]')).toBeNull()
+  })
+
+  it("S4-BUG-06: derives the enrolled count from capacity and remainingSlots instead of showing 0", () => {
+    mocks.language = "vi"
+    mocks.t = { courses: viCourses }
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 6,
+            name: "Public Class 9",
+            capacity: 15,
+            remainingSlots: 12,
+            studentCount: 0,
+          }}
+        />,
+      )
+    })
+
+    expect(container.textContent).toContain("3")
+    expect(container.textContent).not.toContain("0 học viên")
+  })
+
+  it("S4-BUG-06: hides the count for a course with no open classes instead of showing 0", () => {
+    mocks.language = "vi"
+    mocks.t = { courses: viCourses }
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(
+        <ClassCard
+          cls={{
+            id: 8,
+            type: "Course",
+            name: "Ongoing course",
+            openClassCount: 0,
+            studentCount: 0,
+            remainingSlots: 0,
+          }}
+        />,
+      )
+    })
+
+    expect(container.textContent).not.toContain("0 học viên")
+    expect(container.textContent).toContain("Đã đóng đăng ký")
+  })
+})

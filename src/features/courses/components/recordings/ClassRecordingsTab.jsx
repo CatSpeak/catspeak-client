@@ -291,7 +291,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
   return (
     <div className="flex flex-col gap-6">
       {/* ── Header & Banner Thống Kê ───────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl shadow-sm">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-[#990011]/10 dark:bg-[#FF6B6B]/10 rounded-xl text-[#990011] dark:text-[#FF6B6B]">
@@ -311,7 +311,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
           bgColor="#990011"
           icon={<Plus className="w-4 h-4" />}
           onClick={() => setShowAddModal(true)}
-          className="shadow-xs self-start md:self-auto shrink-0"
+          className="shadow-sm self-start md:self-auto shrink-0"
         >
           Thêm video bài giảng
         </PillButton>
@@ -319,13 +319,13 @@ const ClassRecordingsTab = ({ classId, classData }) => {
 
       {/* ── Thống kê nhanh ─────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-xs">
+        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
           <span className="text-xs text-neutral-500 dark:text-gray-400 font-medium">Tổng video</span>
           <span className="text-xl font-bold text-neutral-900 dark:text-white mt-1">
             {stats.total}
           </span>
         </div>
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-xs">
+        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
           <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" /> Đã đăng
           </span>
@@ -333,7 +333,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
             {stats.published}
           </span>
         </div>
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-xs">
+        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
           <span className="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
             <FileText className="w-3.5 h-3.5" /> Bản nháp
           </span>
@@ -341,7 +341,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
             {stats.draft}
           </span>
         </div>
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-xs">
+        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
           <span className="text-xs text-neutral-500 dark:text-gray-400 font-medium flex items-center gap-1">
             <Clock className="w-3.5 h-3.5" /> Tổng thời lượng
           </span>
@@ -374,7 +374,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
               onClick={() => setStatusFilter("all")}
               className={`px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
                 statusFilter === "all"
-                  ? "bg-[#990011] dark:bg-[#b20a1c] text-white shadow-xs"
+                  ? "bg-[#990011] dark:bg-[#b20a1c] text-white shadow-sm"
                   : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
@@ -385,7 +385,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
               onClick={() => setStatusFilter("published")}
               className={`px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
                 statusFilter === "published"
-                  ? "bg-emerald-600 text-white shadow-xs"
+                  ? "bg-emerald-600 text-white shadow-sm"
                   : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
@@ -396,7 +396,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
               onClick={() => setStatusFilter("draft")}
               className={`px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
                 statusFilter === "draft"
-                  ? "bg-amber-600 text-white shadow-xs"
+                  ? "bg-amber-600 text-white shadow-sm"
                   : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
@@ -477,7 +477,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
             return (
               <div
                 key={recording.id}
-                className="group flex flex-col bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] hover:border-neutral-300 dark:hover:border-neutral-500 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200"
+                className="group flex flex-col bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] hover:border-neutral-300 dark:hover:border-neutral-500 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200"
               >
                 {/* Thumbnail Preview Area */}
                 <div className="relative aspect-video bg-neutral-900 flex items-center justify-center overflow-hidden">
@@ -496,13 +496,13 @@ const ClassRecordingsTab = ({ classId, classData }) => {
                   {/* Top Badges */}
                   <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
                     {recording.sessionNumber != null && (
-                      <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-xs border border-white/10">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-sm border border-white/10">
                         Buổi {recording.sessionNumber}
                       </span>
                     )}
 
                     <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold backdrop-blur-xs flex items-center gap-1 border ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold backdrop-blur-sm flex items-center gap-1 border ${
                         recording.isPublished
                           ? "bg-emerald-500/90 text-white border-emerald-400"
                           : "bg-amber-500/90 text-white border-amber-400"
@@ -522,7 +522,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
 
                   {/* Bottom Duration Badge */}
                   {recording.durationSeconds != null && recording.durationSeconds > 0 && (
-                    <div className="absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-black/75 text-white backdrop-blur-xs">
+                    <div className="absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-black/75 text-white backdrop-blur-sm">
                       {formatDuration(recording.durationSeconds)}
                     </div>
                   )}
@@ -594,7 +594,7 @@ const ClassRecordingsTab = ({ classId, classData }) => {
         </div>
       ) : (
         /* ── Table View ── */
-        <div className="bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-xs">
+        <div className="bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-neutral-700 dark:text-neutral-200">
               <thead className="bg-neutral-50/80 dark:bg-[#222222] border-b border-neutral-200 dark:border-[#3F3F3F] text-xs font-semibold text-neutral-600 dark:text-neutral-300 uppercase">

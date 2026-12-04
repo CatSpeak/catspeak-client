@@ -5,6 +5,7 @@ import useClickOutside from "@/shared/hooks/useClickOutside"
 import { IconButton } from "@/shared/components/ui/buttons"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import CourseThumbnail from "@/features/courses/components/CourseThumbnail"
 
 const TeachingTasksTable = ({ tasks, defaultCourseThumbnail }) => {
   const { t } = useLanguage()
@@ -29,14 +30,15 @@ const TeachingTasksTable = ({ tasks, defaultCourseThumbnail }) => {
           return (
             <div
               key={`mobile-${uniqueId}`}
-              className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border/90 dark:border-[#3F3F3F] p-4 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col gap-3"
+              className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border/90 dark:border-[#3F3F3F] p-4 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-3"
             >
               {/* Header: thumbnail + info + 3 dots */}
               <div className="flex items-start gap-3">
-                <img
-                  src={item.thumbnailUrl || defaultCourseThumbnail}
-                  alt={item.className || "Thumbnail"}
-                  className="w-20 h-16 min-w-[80px] max-w-[80px] rounded-2xl bg-gray-200 dark:bg-[#2A2A2A] shadow-2xs shrink-0 object-cover"
+                <CourseThumbnail
+                  item={{ ...item, thumbnailUrl: item.thumbnailUrl || defaultCourseThumbnail }}
+                  title={item.className || "Thumbnail"}
+                  className="w-20 h-16 min-w-[80px] max-w-[80px] rounded-2xl bg-gray-200 dark:bg-[#2A2A2A] shadow-sm shrink-0 overflow-hidden"
+                  imageClassName="w-full h-full object-cover"
                 />
                 <div className="flex flex-col flex-1 min-w-0 gap-0.5">
                   <h4 className="font-bold text-sm text-gray-950 dark:text-white truncate leading-snug">
@@ -119,26 +121,26 @@ const TeachingTasksTable = ({ tasks, defaultCourseThumbnail }) => {
       </div>
 
       {/* ─── Desktop View ─── */}
-      <div className="hidden md:block w-full overflow-x-auto rounded-3xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] shadow-xs">
-        <table className="w-full min-w-[920px] border-collapse text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
+      <div className="hidden md:block w-full overflow-x-auto rounded-3xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] shadow-sm">
+        <table className="w-full min-w-[780px] border-collapse text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
           <thead>
             <tr className="border-b border-border dark:border-[#3F3F3F] bg-gray-50/60 dark:bg-[#222222] text-gray-800 dark:text-gray-200 font-bold">
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[170px] min-w-[150px] whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[128px] min-w-[120px] whitespace-nowrap">
                 {c.taskColCoverImage || c.coverImage || "Ảnh đại diện"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] min-w-[200px]">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] min-w-[140px]">
                 {c.taskColBelongsToCourse || c.belongsToCourse || "Thuộc khóa học"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] min-w-[260px]">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] min-w-[200px]">
                 {c.taskColTaskDescription || "Mô tả việc"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[130px] min-w-[120px] text-center whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[96px] min-w-[88px] text-center whitespace-nowrap">
                 {c.taskColDueTime || "Giờ hết"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[130px] min-w-[120px] text-center whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[105px] min-w-[96px] text-center whitespace-nowrap">
                 {c.taskColDueDate || "Ngày hết"}
               </th>
-              <th className="p-4 w-[110px] text-center whitespace-nowrap">
+              <th className="p-3 w-[84px] text-center whitespace-nowrap">
                 {c.taskColAction || c.action || "Hành động"}
               </th>
             </tr>
@@ -154,23 +156,24 @@ const TeachingTasksTable = ({ tasks, defaultCourseThumbnail }) => {
                   className="hover:bg-gray-50/70 dark:hover:bg-[#222222]/70 transition-colors group"
                 >
                   {/* Ảnh đại diện */}
-                  <td className="p-4 border-r border-border dark:border-[#3F3F3F] align-middle">
-                    <img
-                      src={item.thumbnailUrl || defaultCourseThumbnail}
-                      alt={item.className || "Thumbnail"}
-                      className="w-[140px] h-[120px] min-w-[140px] max-w-[140px] rounded-2xl bg-gray-200 dark:bg-[#2A2A2A] shadow-xs shrink-0 object-cover"
+                  <td className="p-3 border-r border-border dark:border-[#3F3F3F] align-middle">
+                    <CourseThumbnail
+                      item={{ ...item, thumbnailUrl: item.thumbnailUrl || defaultCourseThumbnail }}
+                      title={item.className || "Thumbnail"}
+                      className="w-[104px] h-[72px] min-w-[104px] max-w-[104px] rounded-2xl bg-gray-200 dark:bg-[#2A2A2A] shadow-sm shrink-0 overflow-hidden"
+                      imageClassName="w-full h-full object-cover"
                     />
                   </td>
 
                   {/* Thuộc khóa học */}
-                  <td className="p-4 border-r border-border dark:border-[#3F3F3F] align-middle">
+                  <td className="p-3 border-r border-border dark:border-[#3F3F3F] align-middle">
                     <h4 className="font-bold text-sm text-gray-950 dark:text-white leading-snug">
                       {c.taskColBelongsToCourse || "Khóa học"} (ID: {item.courseId})
                     </h4>
                   </td>
 
                   {/* Mô tả việc */}
-                  <td className="p-4 border-r border-border dark:border-[#3F3F3F] align-middle">
+                  <td className="p-3 border-r border-border dark:border-[#3F3F3F] align-middle">
                     <div className="flex flex-col gap-2">
                       <h4 className="font-bold text-sm text-gray-950 dark:text-white leading-snug">
                         {item.className}
@@ -192,17 +195,17 @@ const TeachingTasksTable = ({ tasks, defaultCourseThumbnail }) => {
                   </td>
 
                   {/* Giờ hết */}
-                  <td className="p-4 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
+                  <td className="p-3 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
                     {formatScheduleTime(item.dueDate) || "—"}
                   </td>
 
                   {/* Ngày hết */}
-                  <td className="p-4 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
+                  <td className="p-3 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
                     {formatDate(item.dueDate) || "—"}
                   </td>
 
                   {/* Hành động */}
-                  <td className="p-4 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="p-3 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-center gap-2">
                       <div
                         className="relative inline-block"

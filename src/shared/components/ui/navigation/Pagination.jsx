@@ -5,7 +5,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 const Pagination = ({ page, totalPages, onChangePage, className = "" }) => {
   const { t, language } = useLanguage()
-  const p = t.common?.pagination || {}
+  const p = t.pagination || t.common?.pagination || {}
 
   const goPrevPage = () => onChangePage(Math.max(1, page - 1))
   const goNextPage = () => onChangePage(Math.min(totalPages, page + 1))
@@ -64,7 +64,7 @@ const Pagination = ({ page, totalPages, onChangePage, className = "" }) => {
 
   return (
     <div
-      className={`mt-4 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-center sm:justify-between w-full ${className}`}
+      className={`mt-4 pb-2 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-center sm:justify-between w-full ${className}`}
     >
       <p className="text-sm text-gray-600 dark:text-[#AAAAAA] text-center sm:text-left font-medium">
         {pageInfoText}

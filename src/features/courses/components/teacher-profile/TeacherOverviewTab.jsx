@@ -45,7 +45,7 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="flex flex-col gap-6 lg:col-span-7">
         {/* Introduction */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
@@ -118,7 +118,7 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
         <IntroVideoSection url={teacher?.introVideoUrl} t={t} />
 
         {/* Enrolling classes */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
@@ -132,7 +132,7 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
                   aria-label={
                     t?.profile?.teacherProfile?.createClass || "Mở thêm lớp"
                   }
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-[#990011] text-white transition hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-[#990011] text-white transition hover:bg-[#80000e] dark:bg-[#B20514]"
                 >
                   <Plus size={14} />
                 </Link>

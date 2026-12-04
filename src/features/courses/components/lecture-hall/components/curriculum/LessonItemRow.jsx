@@ -169,7 +169,10 @@ const LessonItemRow = ({
                     // being rejected as a leading "/" path.
                     const safeUrl = getSafeMediaUrl(fileUrl)
                     if (safeUrl) {
-                      openAuthenticatedMediaInNewTab(safeUrl).catch((error) =>
+                      openAuthenticatedMediaInNewTab(
+                        safeUrl,
+                        displayData.title,
+                      ).catch((error) =>
                         console.error("Failed to open material", error),
                       )
                     }

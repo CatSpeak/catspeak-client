@@ -16,6 +16,7 @@ import {
   validateUploadFile,
 } from "@/shared/utils/fileValidation"
 import backgroundAccount from "@/shared/assets/backgrounds/background-account.png"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -52,14 +53,19 @@ const ProfileAvatarNCover = ({
   children = null,
 }) => {
   const profileData = profile ?? formData ?? user ?? {}
-  const displayAvatarUrl =
-    profileData?.avatarImageUrl || profileData?.avatarUrl || null
-  const displayCoverUrl =
+  const displayAvatarUrl = getSafeMediaUrl(
+    profileData?.avatarImageUrl || profileData?.avatarUrl || null,
+  )
+  const safeCoverUrl = getSafeMediaUrl(
     profileData?.coverImageUrl ||
-    profileData?.coverUrl ||
-    profileData?.CoverImageUrl ||
-    profileData?.CoverUrl ||
-    null
+      profileData?.coverUrl ||
+      profileData?.CoverImageUrl ||
+      profileData?.CoverUrl ||
+      null,
+  )
+  const [failedCoverUrl, setFailedCoverUrl] = useState(null)
+  const coverError = Boolean(safeCoverUrl) && failedCoverUrl === safeCoverUrl
+  const displayCoverUrl = coverError ? null : safeCoverUrl
   const displayName = profileData?.username || ""
 
   const [fileToCropAvatar, setFileToCropAvatar] = useState(null)
@@ -223,6 +229,9 @@ const ProfileAvatarNCover = ({
         <img
           src={displayCoverUrl || backgroundAccount}
           alt="Cover"
+          onError={() => {
+            if (safeCoverUrl) setFailedCoverUrl(safeCoverUrl)
+          }}
           className="w-full h-full object-cover"
         />
         {isUpdatingCover && (

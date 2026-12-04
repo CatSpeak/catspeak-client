@@ -350,7 +350,7 @@ export default {
     competencyProfileSubtitle: "管理您的专业领域、教学理念、教育背景、工作经历和公开资格证书。",
     editCompetencyProfile: "编辑教学能力档案",
     viewPublicProfile: "查看公开个人主页",
-    headlineLabel: "展示专业头衔 (Headline)",
+    headlineLabel: "展示的专业领域",
     teachingMottoLabel: "教学理念 / 座右铭",
     credentialsSummary: "专业档案摘要",
     certificatesLabel: "资格证书与文凭",

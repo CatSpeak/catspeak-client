@@ -16,7 +16,7 @@ const CourseInfoCard = ({
     || "No description provided."
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-6">
+    <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
         {/* Ngôn ngữ */}

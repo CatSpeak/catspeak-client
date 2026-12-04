@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useId } from "react"
 import Modal from "./Modal"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -17,6 +17,7 @@ const ConfirmationModal = ({
   children,
 }) => {
   const { t } = useLanguage()
+  const messageId = useId()
 
   const finalCancelText = cancelText || t.cancel || "Cancel"
   const finalConfirmText = confirmText || t.confirm || "Confirm"
@@ -26,6 +27,7 @@ const ConfirmationModal = ({
       open={open}
       onClose={isPending ? undefined : onClose}
       title={title}
+      ariaDescribedBy={message || children ? messageId : undefined}
       showCloseButton={false}
       fullScreenOnMobile={false}
       className={`rounded-3xl border border-border dark:border-[#3F3F3F] ${className}`.trim()}
@@ -50,7 +52,7 @@ const ConfirmationModal = ({
         </div>
       }
     >
-      <div className="text-[#606060] dark:text-[#AAAAAA] text-sm">
+      <div id={messageId} className="text-[#606060] dark:text-[#AAAAAA] text-sm">
         {message ? <p>{message}</p> : children}
       </div>
     </Modal>

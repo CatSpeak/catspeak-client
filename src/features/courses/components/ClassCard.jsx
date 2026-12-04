@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Clock, Medal, Users, BookOpen, Share2, Check, ArrowRight } from "lucide-react"
 import {
   formatCurrencyVND,
@@ -35,6 +35,18 @@ const ClassCard = ({
   const teacher = cls.teacher || {}
   const teacherName = teacher.name || teacher.fullName || c.defaultInstructor || "Giảng viên CatSpeak"
   const teacherAvatar = getSafeMediaUrl(teacher.avatarImageUrl || teacher.avatar || teacher.avatarUrl)
+  const [thumbSrc, setThumbSrc] = useState(thumbnailUrl || defaultCourseThumbnail)
+  const [thumbError, setThumbError] = useState(false)
+  const [avatarError, setAvatarError] = useState(false)
+
+  useEffect(() => {
+    setThumbSrc(thumbnailUrl || defaultCourseThumbnail)
+    setThumbError(false)
+  }, [thumbnailUrl])
+
+  useEffect(() => {
+    setAvatarError(false)
+  }, [teacherAvatar])
 
   // Pricing
   const tuitionValue = cls.price ?? cls.tuitionFee ?? cls.priceMin
@@ -46,8 +58,22 @@ const ClassCard = ({
       : ui.tba || "TBA"
 
   // Counts & Slot Info
-  const studentCount = cls.studentCount ?? cls.enrolledStudents ?? null
   const remainingSlots = cls.remainingSlots
+  const capacityValue = Number(cls.capacity ?? cls.slots)
+  const rawStudentCount = cls.studentCount ?? cls.enrolledStudents
+  const derivedStudentCount =
+    Number.isFinite(capacityValue) && remainingSlots != null
+      ? Math.max(0, capacityValue - Number(remainingSlots))
+      : null
+  const isCourseItem = String(cls.type || "").trim().toLowerCase() === "course"
+  const hasOpenClasses = !isCourseItem || Number(cls.openClassCount) > 0
+  const studentCount = !hasOpenClasses
+    ? null
+    : (rawStudentCount == null || Number(rawStudentCount) === 0) &&
+        derivedStudentCount != null &&
+        derivedStudentCount > 0
+      ? derivedStudentCount
+      : (rawStudentCount ?? derivedStudentCount)
   const minEnrollmentEnd = cls.minEnrollmentEnd || cls.enrollmentEnd
   const scheduleDays = Array.isArray(cls.schedule)
     ? cls.schedule.map((s) => s.dayOfWeek).filter(Boolean)
@@ -85,12 +111,19 @@ const ClassCard = ({
 
   const closingSoon = isClosingSoon(minEnrollmentEnd, Date.now(), 1)
 
+  const slotsTemplate =
+    Number(remainingSlots) === 1 && language === "en"
+      ? (sc.slotRemaining || c.slotRemaining || "{{count}} slot remaining")
+      : (c.slotsRemaining || sc.slotsRemaining)
+
   const slotsText =
-    remainingSlots != null
-      ? (c.slotsRemaining || sc.slotsRemaining
-        ? (c.slotsRemaining || sc.slotsRemaining).replace("{{count}}", remainingSlots)
-        : `Còn ${remainingSlots} chỗ`)
-      : c.slotsAvailable || sc.slotsAvailable || "Còn chỗ"
+    isCourseItem && !hasOpenClasses
+      ? (c.enrollmentClosed || sc.enrollmentClosed || "Đã đóng đăng ký")
+      : remainingSlots != null
+        ? (slotsTemplate
+          ? slotsTemplate.replace("{{count}}", remainingSlots)
+          : `Còn ${remainingSlots} chỗ`)
+        : c.slotsAvailable || sc.slotsAvailable || "Còn chỗ"
 
   return viewMode === "list" ? (
     <div
@@ -101,14 +134,25 @@ const ClassCard = ({
     >
       <div className="flex items-center gap-4 sm:gap-5 flex-1 min-w-0">
         {/* Thumbnail */}
-        <div className="h-20 w-32 shrink-0 rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#2A2A2A] flex items-center justify-center relative shadow-xs border border-border dark:border-[#3F3F3F]">
-          <img
-            src={thumbnailUrl || defaultCourseThumbnail}
-            alt={cls.name || cls.title || ""}
-            className="w-full h-full object-cover"
-            loading="lazy"
-            decoding="async"
-          />
+        <div className="h-20 w-32 shrink-0 rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#2A2A2A] flex items-center justify-center relative shadow-sm border border-border dark:border-[#3F3F3F]">
+          {!thumbError ? (
+            <img
+              src={thumbSrc}
+              alt={cls.name || cls.title || ""}
+              onError={() => {
+                if (thumbSrc !== defaultCourseThumbnail) {
+                  setThumbSrc(defaultCourseThumbnail)
+                } else {
+                  setThumbError(true)
+                }
+              }}
+              className="w-full h-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <BookOpen size={24} className="text-slate-400 dark:text-gray-500" aria-hidden="true" />
+          )}
           {onShare && (
             <button
               type="button"
@@ -123,7 +167,7 @@ const ClassCard = ({
                 }
               }}
               className="absolute top-1.5 right-1.5 z-10 h-6 w-6 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/60 backdrop-blur-sm text-white transition-all duration-200 opacity-0 group-hover:opacity-100 active:scale-90 cursor-pointer"
-              title={c.classDetail?.shareClass || "Share"}
+              title={c.classDetail?.shareClass || sc.shareClass || "Share"}
             >
               {linkCopied ? <Check size={10} /> : <Share2 size={10} />}
             </button>
@@ -137,7 +181,7 @@ const ClassCard = ({
               {c.classBadge || "Lớp học"}
             </span>
             {languageLabel && (
-              <span className="bg-[#b20a1c] dark:bg-[#990011] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs shrink-0">
+              <span className="bg-[#b20a1c] dark:bg-[#990011] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm shrink-0">
                 {languageLabel}
               </span>
             )}
@@ -153,10 +197,11 @@ const ClassCard = ({
 
           {/* Row 3: Teacher info (No "Giảng viên" text) */}
           <div className="flex items-center gap-2 min-w-0">
-            {teacherAvatar ? (
+            {teacherAvatar && !avatarError ? (
               <img
                 src={teacherAvatar}
                 alt={teacherName}
+                onError={() => setAvatarError(true)}
                 className="w-5 h-5 rounded-full object-cover ring-1 ring-slate-200 dark:ring-[#3F3F3F] shrink-0"
               />
             ) : (
@@ -205,7 +250,7 @@ const ClassCard = ({
       </div>
 
       {/* Right Stats, Slots & Action Button */}
-      <div className="flex items-center gap-6 justify-between md:justify-end w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-slate-150 dark:border-[#333333] shrink-0">
+      <div className="flex items-center gap-6 justify-between md:justify-end w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-slate-200 dark:border-[#333333] shrink-0">
         <div className="flex flex-col items-center justify-center text-center">
           <span className="text-[10px] font-bold text-slate-400 dark:text-gray-400 leading-none mb-1">
             {c.tuition || "Học phí"}
@@ -233,7 +278,7 @@ const ClassCard = ({
             }
           }}
           disabled={isLocked}
-          className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#b20a1c] hover:bg-[#960817] text-white text-xs font-bold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 ${isLocked ? "opacity-60 cursor-not-allowed" : ""
+          className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#b20a1c] hover:bg-[#960817] text-white text-xs font-bold transition-all shrink-0 cursor-pointer shadow-sm active:scale-95 ${isLocked ? "opacity-60 cursor-not-allowed" : ""
             }`}
         >
           <span>{c.viewClass || "Xem lớp"}</span>
@@ -245,7 +290,7 @@ const ClassCard = ({
     <div
       onClick={isLocked ? undefined : onClick}
       aria-disabled={isLocked || undefined}
-      className={`relative bg-white dark:bg-[#1A1A1A] border rounded-3xl overflow-visible shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between group ${isClassEnrolled
+      className={`relative bg-white dark:bg-[#1A1A1A] border rounded-3xl overflow-visible shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between group ${isClassEnrolled
           ? "border-emerald-400 dark:border-emerald-500 ring-2 ring-emerald-50 dark:ring-emerald-950/40"
           : isLocked
             ? "border-border dark:border-[#3F3F3F] opacity-60 cursor-not-allowed"
@@ -254,13 +299,24 @@ const ClassCard = ({
     >
       {/* Thumbnail Area (-25% height: h-36 instead of h-48) */}
       <div className="relative h-36 w-full bg-slate-100 dark:bg-[#2A2A2A] flex items-center justify-center shrink-0 rounded-t-3xl overflow-visible border-b border-slate-100 dark:border-[#333333]">
-        <img
-          src={thumbnailUrl || defaultCourseThumbnail}
-          alt={cls.name || cls.title || ""}
-          className="w-full h-full object-cover rounded-t-3xl"
-          loading="lazy"
-          decoding="async"
-        />
+        {!thumbError ? (
+          <img
+            src={thumbSrc}
+            alt={cls.name || cls.title || ""}
+            onError={() => {
+              if (thumbSrc !== defaultCourseThumbnail) {
+                setThumbSrc(defaultCourseThumbnail)
+              } else {
+                setThumbError(true)
+              }
+            }}
+            className="w-full h-full object-cover rounded-t-3xl"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <BookOpen size={32} className="text-slate-400 dark:text-gray-500" aria-hidden="true" />
+        )}
 
         {/* Language Badge centered at bottom edge of thumbnail */}
         {languageLabel && (
@@ -283,7 +339,7 @@ const ClassCard = ({
               }
             }}
             className="absolute top-3 right-3 z-10 h-8 w-8 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/60 backdrop-blur-sm text-white transition-all duration-200 opacity-0 group-hover:opacity-100 active:scale-90 cursor-pointer"
-            title={c.classDetail?.shareClass || "Share"}
+            title={c.classDetail?.shareClass || sc.shareClass || "Share"}
           >
             {linkCopied ? <Check size={14} /> : <Share2 size={14} />}
           </button>
@@ -296,11 +352,12 @@ const ClassCard = ({
           {/* Hàng 1: Avatar & Teacher Name (Left) + Soft Red Badge (Right) */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              {teacherAvatar ? (
+              {teacherAvatar && !avatarError ? (
                 <img
                   src={teacherAvatar}
                   alt={teacherName}
-                  className="w-7 h-7 rounded-full object-cover ring-1 ring-slate-200 dark:ring-[#3F3F3F] shrink-0 shadow-2xs"
+                  onError={() => setAvatarError(true)}
+                  className="w-7 h-7 rounded-full object-cover ring-1 ring-slate-200 dark:ring-[#3F3F3F] shrink-0 shadow-sm"
                 />
               ) : (
                 <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-[#2E2E2E] text-slate-700 dark:text-gray-300 flex items-center justify-center font-bold text-xs shrink-0">
@@ -372,7 +429,7 @@ const ClassCard = ({
         </div>
 
         {/* Footer: Pricing (Left) + Còn {remainingSlots} chỗ / Sắp đóng tuyển sinh (Right) */}
-        <div className="pt-2.5 border-t border-slate-150 dark:border-[#333333] flex items-center justify-between gap-3">
+        <div className="pt-2.5 border-t border-slate-200 dark:border-[#333333] flex items-center justify-between gap-3">
           <div className="flex flex-col">
             <span className="text-slate-400 dark:text-gray-400 text-[10px] leading-none mb-1 font-bold">
               {c.tuition || "Học phí"}

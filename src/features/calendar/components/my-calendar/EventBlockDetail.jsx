@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import Modal from '@/shared/components/ui/Modal'
 import { Clock, MapPin, Tag, Info, ArrowRight, Share2 } from 'lucide-react'
 import dayjs from 'dayjs'
@@ -11,12 +11,14 @@ import { getClassLanguageCode, getCommunityLang } from '@/shared/utils/navigatio
 import { getAddressHref } from '@/shared/utils/locationLink'
 import SharePopover from '../EventDetailModal/SharePopover'
 import { getIsCreator } from '../../utils/eventPermissions'
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 
 const EventBlockDetail = ({ event, open, onClose }) => {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
   const { user } = useAuth()
   const { formatDate, formatTime } = useTimezone()
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
 
   const EVENT_STYLES = {
     "teaching-schedule": { background: "#f1fff8", label: t.calendar?.teachingSchedule || "Lịch dạy", color: "#34ce56" },
@@ -47,12 +49,20 @@ const EventBlockDetail = ({ event, open, onClose }) => {
 
   const renderImage = (event) => {
     if (['teaching-schedule', 'student-schedule'].includes(event.eventType)) return null;
+    const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl);
+    const thumbnailError =
+      Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
 
     return (
       <div>
-        {['registered-event', 'my-event'].includes(event.eventType) && event.thumbnailUrl ? (
+        {['registered-event', 'my-event'].includes(event.eventType) && safeThumbnailUrl && !thumbnailError ? (
           <div className="w-full h-44 bg-[#F8F9FA] dark:bg-[#242424] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0">
-            <img src={event.thumbnailUrl} alt="thumbnail" className="w-full h-full object-cover" />
+            <img
+              src={safeThumbnailUrl}
+              alt="thumbnail"
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
+              className="w-full h-full object-cover"
+            />
           </div>
         ) : (
           <div className="w-full h-44 bg-[#F8F9FA] dark:bg-[#242424] text-[#7B7979] dark:text-[#AAAAAA] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0">

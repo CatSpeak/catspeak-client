@@ -25,7 +25,8 @@ export default function HelpChatBox({ open, onClose, onExplore, onReportProblem,
       {/* Backdrop to close on outside click */}
       <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed bottom-[calc(var(--catspeak-fab-bottom,0.75rem)+3rem)] md:bottom-[calc(var(--catspeak-fab-bottom,1.25rem)+3.75rem)] right-3 md:right-6 z-50 w-[385px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-2.5rem)] max-h-[calc(100vh-var(--catspeak-fab-bottom,0.75rem)-5rem)] md:max-h-[calc(100vh-var(--catspeak-fab-bottom,1.25rem)-6rem)] overflow-y-auto rounded-[24px] border border-slate-100 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.18),0_0_12px_rgba(0,0,0,0.04)]"
+        className="fixed right-3 md:right-6 z-50 w-[385px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-2.5rem)] max-h-[calc(100vh-var(--catspeak-fab-bottom,0.75rem)-5rem)] md:max-h-[calc(100vh-var(--catspeak-fab-bottom,1.25rem)-6rem)] overflow-y-auto rounded-[24px] border border-slate-100 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.18),0_0_12px_rgba(0,0,0,0.04)]"
+        style={{ bottom: "calc(var(--catspeak-fab-bottom, 1.25rem) + 3.75rem)" }}
         role="dialog"
         aria-modal="true"
         aria-label={lang.helpTooltip || "Help"}

@@ -6,7 +6,7 @@
  * Scheme-less values coming from lesson content (e.g. "example.com/page") are
  * normalised with an `https://` prefix to preserve the existing UX.
  */
-function hasControlCharacter(value) {
+export function hasControlCharacter(value) {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index)
     if (code <= 0x1f || code === 0x7f) return true
@@ -46,6 +46,9 @@ export function getSafeExternalHttpUrl(rawUrl) {
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return null
+  }
+  if (parsed.username || parsed.password) {
     return null
   }
   return parsed.toString()

@@ -66,7 +66,7 @@ test("the locked lecture hall shows recovery actions instead of a blank screen",
   assert.match(html, /Check status again/)
   assert.match(html, /View enrollment details/)
   assert.doesNotMatch(html, /Private classroom content/)
-  assert.equal(fixture.queryOptions.refetchOnMountOrArgChange, true)
+  assert.notEqual(fixture.queryOptions.refetchOnMountOrArgChange, true)
   assert.equal(fixture.tabs.tabs.find((tab) => tab.value === "grading").locked, true)
 })
 

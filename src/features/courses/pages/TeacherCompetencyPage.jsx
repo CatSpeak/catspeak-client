@@ -37,6 +37,7 @@ import {
   formatRating,
   formatTeacherNumber,
 } from "../utils/teacherUtils"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 /**
  * Trang Hồ sơ Năng lực Chuyên sâu của Giảng viên (EX-GV-03, Ticket 09)
@@ -88,7 +89,7 @@ const TeacherCompetencyPage = () => {
   // Unfollow Modal & Reviews Modal States
   const [isUnfollowModalOpen, setIsUnfollowModalOpen] = useState(false)
   const [isReviewsModalOpen, setIsReviewsModalOpen] = useState(false)
-  const [avatarError, setAvatarError] = useState(false)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
 
   // ─── Action Handlers ───
   const handleMessageClick = () => {
@@ -154,7 +155,7 @@ const TeacherCompetencyPage = () => {
   if (isError || !teacher) {
     return (
       <div className="min-h-[70vh] bg-[#F8F9FA] dark:bg-[#121212] flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-[#3F3F3F] p-8 text-center shadow-xs">
+        <div className="max-w-md w-full bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-[#3F3F3F] p-8 text-center shadow-sm">
           <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-[#FF6B6B] flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             !
           </div>
@@ -175,7 +176,7 @@ const TeacherCompetencyPage = () => {
             </button>
             <Link
               to="/explore-courses"
-              className="px-5 py-2 rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               {t.courses?.backToExplore || "Khám phá khóa học"}
             </Link>
@@ -187,6 +188,8 @@ const TeacherCompetencyPage = () => {
 
   // Teacher fields
   const fullName = teacher.fullName || "Giảng viên"
+  const safeAvatarUrl = getSafeMediaUrl(teacher.avatarUrl)
+  const avatarError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
   const initials = getTeacherInitials(fullName)
   const headline = getTeacherHeadline(
     teacher,
@@ -262,16 +265,16 @@ const TeacherCompetencyPage = () => {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col gap-6">
         {/* ─── Compact Teacher Identity Header Card ─── */}
-        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
           {/* Avatar + Identity + Stats */}
           <div className="flex items-center gap-4 min-w-0">
             {/* Avatar 72x72 */}
-            <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-full overflow-hidden bg-slate-100 dark:bg-[#222222] border border-slate-200 dark:border-[#3F3F3F] shadow-2xs shrink-0 flex items-center justify-center select-none">
-              {teacher.avatarUrl && !avatarError ? (
+            <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-full overflow-hidden bg-slate-100 dark:bg-[#222222] border border-slate-200 dark:border-[#3F3F3F] shadow-sm shrink-0 flex items-center justify-center select-none">
+              {safeAvatarUrl && !avatarError ? (
                 <img
-                  src={teacher.avatarUrl}
+                  src={safeAvatarUrl}
                   alt={fullName}
-                  onError={() => setAvatarError(true)}
+                  onError={() => setFailedAvatarUrl(safeAvatarUrl)}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -350,7 +353,7 @@ const TeacherCompetencyPage = () => {
               <button
                 type="button"
                 onClick={handleMessageClick}
-                className="px-4 py-2 rounded-xl border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-[#990011]/5 dark:hover:bg-red-950/30 transition-colors font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
+                className="px-4 py-2 rounded-xl border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-[#990011]/5 dark:hover:bg-red-950/30 transition-colors font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98]"
               >
                 <MessageSquare size={14} />
                 <span>{t.courses?.sendMessage || "Nhắn tin"}</span>
@@ -360,9 +363,9 @@ const TeacherCompetencyPage = () => {
                 type="button"
                 onClick={handleFollowClick}
                 disabled={isFollowActionPending}
-                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all active:scale-[0.98] ${isFollowing
+                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm transition-all active:scale-[0.98] ${isFollowing
                     ? "bg-slate-50 dark:bg-[#222222] border border-slate-300 dark:border-[#3F3F3F] text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-[#2A2A2A]"
-                    : "bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white"
+                    : "bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white"
                   }`}
               >
                 {isFollowing ? (
@@ -387,7 +390,7 @@ const TeacherCompetencyPage = () => {
           <div className="lg:col-span-8 flex flex-col gap-6">
             {/* 1. Teaching Motto */}
             {teachingMotto && (
-              <div className="p-6 rounded-2xl bg-gradient-to-r from-red-50/70 via-amber-50/40 to-slate-50 dark:from-red-950/30 dark:via-amber-950/20 dark:to-[#1A1A1A] border border-red-100/80 dark:border-red-900/40 shadow-2xs relative overflow-hidden">
+              <div className="p-6 rounded-2xl bg-gradient-to-r from-red-50/70 via-amber-50/40 to-slate-50 dark:from-red-950/30 dark:via-amber-950/20 dark:to-[#1A1A1A] border border-red-100/80 dark:border-red-900/40 shadow-sm relative overflow-hidden">
                 <Quote
                   size={48}
                   className="absolute -bottom-2 -right-2 text-[#990011]/10 dark:text-[#FF6B6B]/10 pointer-events-none"
@@ -405,7 +408,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 2. Introduction ("Giới thiệu bản thân") */}
             {introduction && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-4">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-4">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -430,7 +433,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 3. Certificates & Credentials ("Chứng chỉ & Bằng cấp") */}
             {certificates.length > 0 && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-5">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -478,7 +481,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 4. Education ("Học vấn") */}
             {education.length > 0 && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-5">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -528,7 +531,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 5. Experience Timeline ("Kinh nghiệm giảng dạy") */}
             {experience.length > 0 && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-5">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -546,7 +549,7 @@ const TeacherCompetencyPage = () => {
                       <div key={index} className="relative">
                         {/* Dot indicator on timeline */}
                         <span
-                          className={`absolute -left-[31px] sm:-left-[39px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#1A1A1A] shadow-xs ${isCurrent
+                          className={`absolute -left-[31px] sm:-left-[39px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#1A1A1A] shadow-sm ${isCurrent
                               ? "bg-emerald-500 ring-4 ring-emerald-100 dark:ring-emerald-950/50"
                               : "bg-slate-300 dark:bg-gray-600"
                             }`}
@@ -602,7 +605,7 @@ const TeacherCompetencyPage = () => {
             {teachingMethods &&
               (teachingMethods.tags?.length > 0 ||
                 teachingMethods.description) && (
-                <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-4">
+                <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-4">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                     <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -638,7 +641,7 @@ const TeacherCompetencyPage = () => {
 
           {/* ─── Right Column (4 cols): Sticky Reviews Sidebar ─── */}
           <div className="lg:col-span-4 sticky top-6 flex flex-col gap-6">
-            <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 flex flex-col gap-5">
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 flex flex-col gap-5">
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

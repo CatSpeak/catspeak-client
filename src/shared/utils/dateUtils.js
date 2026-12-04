@@ -9,6 +9,7 @@ import updateLocale from "dayjs/plugin/updateLocale"
 import utc from "dayjs/plugin/utc"
 import "dayjs/locale/vi"
 import "dayjs/locale/zh-cn"
+import "dayjs/locale/ja"
 
 dayjs.extend(relativeTime)
 dayjs.extend(updateLocale)
@@ -69,6 +70,24 @@ dayjs.updateLocale("zh-cn", {
   },
 })
 
+dayjs.updateLocale("ja", {
+  relativeTime: {
+    future: "%s後",
+    past: "%s前",
+    s: "数秒",
+    m: "1分",
+    mm: "%d分",
+    h: "1時間",
+    hh: "%d時間",
+    d: "1日",
+    dd: "%d日",
+    M: "1ヶ月",
+    MM: "%dヶ月",
+    y: "1年",
+    yy: "%d年",
+  },
+})
+
 /**
  * Get the user's locale from the browser (fallback to 'en-US')
  */
@@ -84,6 +103,7 @@ export const getDisplayLocale = (language) => {
   const l = String(language).toLowerCase()
   if (l.startsWith("vi")) return "vi-VN"
   if (l.startsWith("zh")) return "zh-CN"
+  if (l.startsWith("ja")) return "ja-JP"
   if (l.startsWith("en")) return "en-US"
   return undefined
 }
@@ -215,6 +235,7 @@ export const formatRelativeTime = (
   if (diffMins < 1) {
     if (String(language).startsWith("vi")) return "Vừa xong"
     if (String(language).startsWith("zh")) return "刚刚"
+    if (String(language).startsWith("ja")) return "たった今"
     return "Just now"
   }
   if (diffMins < 60) return `${diffMins}m`
@@ -241,7 +262,9 @@ export const formatTimeAgo = (timestamp, language = "en") => {
     ? "vi"
     : l.startsWith("zh")
       ? "zh-cn"
-      : "en"
+      : l.startsWith("ja")
+        ? "ja"
+        : "en"
   const str = dayjs(date).locale(dayjsLocale).fromNow()
   if (!str) return ""
   return str.charAt(0).toUpperCase() + str.slice(1)
@@ -382,6 +405,15 @@ const DAY_NAMES_BY_LANGUAGE = {
     FRI: "周五",
     SAT: "周六",
     SUN: "周日",
+  },
+  ja: {
+    MON: "月",
+    TUE: "火",
+    WED: "水",
+    THU: "木",
+    FRI: "金",
+    SAT: "土",
+    SUN: "日",
   },
   en: {
     MON: "Mon",

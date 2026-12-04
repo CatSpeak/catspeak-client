@@ -524,6 +524,7 @@ export default {
     webViewWarning: "您正在应用内浏览器（微信/Zalo/FB）中打开。请点击右上角在 Safari 中打开以使用麦克风和摄像头。",
     iosPermissionTip: "麦克风已被浏览器阻止。请在地址栏的网站设置中允许使用麦克风。",
     deviceSettings: "设置",
+    changeBackground: "更换背景",
     deviceSettingsTab: "设备设置",
     generalTab: "通用",
     myPreferences: "我的偏好",

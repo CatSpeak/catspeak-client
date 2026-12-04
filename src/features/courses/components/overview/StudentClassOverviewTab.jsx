@@ -14,11 +14,12 @@ import { CircularProgressbar, buildStyles } from "react-circular-progressbar"
 import "react-circular-progressbar/dist/styles.css"
 import CountdownTicker from "../CountdownTicker"
 import CourseStatusPill from "../CourseStatusPill"
+import CourseLanguagePill from "../CourseLanguagePill"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
-import { defaultCourseThumbnail, getSafeMediaUrl } from "../../utils/courseUtils"
+import { defaultCourseThumbnail, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 
 const StudentClassOverviewTab = ({
@@ -91,6 +92,12 @@ const StudentClassOverviewTab = ({
   const progressText = `${completedSessions ?? "—"} / ${totalSessions || "—"}`
 
   const thumbnailUrl = getSafeMediaUrl(classData.thumbnailUrl)
+  const bannerThumbnail = thumbnailUrl || defaultCourseThumbnail
+  const [bannerSrc, setBannerSrc] = useState(bannerThumbnail)
+
+  useEffect(() => {
+    setBannerSrc(bannerThumbnail)
+  }, [bannerThumbnail])
   const instructor =
     classData.instructor && typeof classData.instructor === "object"
       ? classData.instructor
@@ -109,10 +116,12 @@ const StudentClassOverviewTab = ({
     instructor?.avatarUrl ?? instructor?.avatar ?? ""
   ).trim()
   const instructorAvatar = getSafeMediaUrl(instructorAvatarCandidate) || ""
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const avatarError = Boolean(instructorAvatar) && failedAvatarUrl === instructorAvatar
 
   const rawNs = classData.nextSession
-  const nsIsoStart = rawNs?.startTime || rawNs?.rawStartTime || ""
-  const nsIsoEnd = rawNs?.endTime || rawNs?.rawEndTime || ""
+  const nsIsoStart = rawNs?.rawStartTime || rawNs?.startTime || ""
+  const nsIsoEnd = rawNs?.rawEndTime || rawNs?.endTime || ""
   const schedObj = Array.isArray(classData.schedule)
     ? classData.schedule[0]
     : classData.schedule || {}
@@ -122,23 +131,40 @@ const StudentClassOverviewTab = ({
   )
   const nextSession = hasNextSession ? rawNs : null
 
-  const sessionStartTime =
-    schedObj?.startTime ||
-    (typeof nsIsoStart === "string" && !nsIsoStart.includes("T")
-      ? nsIsoStart
-      : null) ||
-    nsIsoStart
-  const sessionEndTime =
-    schedObj?.endTime ||
-    (typeof nsIsoEnd === "string" && !nsIsoEnd.includes("T")
-      ? nsIsoEnd
-      : null) ||
-    nsIsoEnd
+  const sessionStartTime = hasNextSession
+    ? (nsIsoStart || schedObj?.startTime)
+    : (schedObj?.startTime || nsIsoStart)
+  const sessionEndTime = hasNextSession
+    ? (nsIsoEnd || schedObj?.endTime)
+    : (schedObj?.endTime || nsIsoEnd)
   const sessionDate =
     rawNs?.date ||
     (typeof nsIsoStart === "string" && nsIsoStart.includes("T")
       ? nsIsoStart.split("T")[0]
       : classData.startDate)
+  const rawStartForStatus =
+    nextSession?.rawStartTime ||
+    (typeof nsIsoStart === "string" && nsIsoStart.includes("T")
+      ? nsIsoStart
+      : null) ||
+    (sessionDate && sessionStartTime
+      ? `${sessionDate}T${sessionStartTime}`
+      : sessionDate || null)
+  const rawEndForStatus =
+    nextSession?.rawEndTime ||
+    (typeof nsIsoEnd === "string" && nsIsoEnd.includes("T")
+      ? nsIsoEnd
+      : null) ||
+    (sessionDate && sessionEndTime
+      ? `${sessionDate}T${sessionEndTime}`
+      : null)
+  const sessionPillStatus = nextSession
+    ? resolveSessionPillStatus({
+        classStatus: classData.status,
+        startTime: rawStartForStatus,
+        endTime: rawEndForStatus,
+      })
+    : ""
 
   const studentCountValue = Number(
     classData.studentCount ?? classData.enrolledStudents
@@ -157,12 +183,20 @@ const StudentClassOverviewTab = ({
       >
         {/* Visual Banner */}
         <div className="relative rounded-3xl p-8 min-h-[380px] flex flex-col justify-end shadow-sm text-white">
-          <div
-            className="absolute inset-0 rounded-3xl overflow-hidden z-0 bg-cover bg-center"
-            style={{
-              backgroundImage: `url(${thumbnailUrl || defaultCourseThumbnail})`,
-            }}
-          >
+          <div className="absolute inset-0 rounded-3xl overflow-hidden z-0">
+            <img
+              src={bannerSrc}
+              alt=""
+              aria-hidden="true"
+              onError={() => {
+                if (bannerSrc !== defaultCourseThumbnail) {
+                  setBannerSrc(defaultCourseThumbnail)
+                }
+              }}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
           </div>
 
@@ -195,7 +229,7 @@ const StudentClassOverviewTab = ({
 
         {/* Tuition Fee Card (if available) */}
         {classData.tuitionFee !== undefined && classData.tuitionFee !== null && (
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex items-center justify-between">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 shrink-0 rounded-full bg-[#E8F8F0] dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400 flex items-center justify-center font-black text-lg">
                 $
@@ -221,7 +255,7 @@ const StudentClassOverviewTab = ({
         )}
 
         {/* Information Card Grid */}
-        <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-6">
+        <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {/* 1. Language - Blue */}
             <div className="flex items-center gap-3">
@@ -327,12 +361,13 @@ const StudentClassOverviewTab = ({
 
         {/* Lead Instructor Information */}
         {instructorName && (
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col sm:flex-row gap-5 items-start sm:items-center">
-            {instructorAvatar ? (
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col sm:flex-row gap-5 items-start sm:items-center">
+            {instructorAvatar && !avatarError ? (
               <img
                 className="w-14 h-14 rounded-full object-cover border border-border dark:border-[#3F3F3F] shrink-0"
                 src={instructorAvatar}
-                alt=""
+                alt={instructorName}
+                onError={() => setFailedAvatarUrl(instructorAvatar)}
               />
             ) : (
               <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-[#2A2A2A] border border-border dark:border-[#3F3F3F] flex items-center justify-center font-black text-gray-600 dark:text-gray-300">
@@ -360,7 +395,7 @@ const StudentClassOverviewTab = ({
       {showRightColumn && (
         <div className="flex flex-col gap-4">
           {/* Upcoming Session */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-5">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-5">
             <h3 className="text-lg font-black text-gray-950 dark:text-white tracking-tight">
               {upcomingSessionLabel}
             </h3>
@@ -379,17 +414,15 @@ const StudentClassOverviewTab = ({
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {classData.language && (
-                      <span className="bg-[#FEF3C7] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                        {getLocalizedLanguageName(classData.language, t)}
-                      </span>
+                      <CourseLanguagePill language={classData.language} />
                     )}
                     {classData.levels?.[0] && (
-                      <span className="bg-[#FEF3C7] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                      <span className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs px-2.5 rounded-full leading-none">
                         {classData.levels[0]}
                       </span>
                     )}
-                    {classData.status && (
-                      <CourseStatusPill status={classData.status} className="ml-auto" />
+                    {(classData.status || sessionPillStatus) && (
+                      <CourseStatusPill status={sessionPillStatus || classData.status} className="ml-auto" />
                     )}
                   </div>
 
@@ -427,7 +460,7 @@ const StudentClassOverviewTab = ({
                     <button
                       type="button"
                       onClick={onJoinRoom}
-                      className="h-10 px-5 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap ml-auto cursor-pointer"
+                      className="h-10 px-5 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap ml-auto cursor-pointer"
                     >
                       <span>{joinRoomLabel}</span>
                       <span>→</span>
@@ -444,7 +477,7 @@ const StudentClassOverviewTab = ({
                   <button
                     type="button"
                     onClick={onJoinRoom}
-                    className="w-full h-10 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
+                    className="w-full h-10 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
                   >
                     <span>{joinRoomLabel}</span>
                     <span>→</span>
@@ -455,7 +488,7 @@ const StudentClassOverviewTab = ({
           </div>
 
           {/* Study Progress Card */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-4">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-4">
             <h3 className="text-lg font-black text-gray-950 dark:text-white tracking-tight">
               {c.student?.progress || cd.teachingProgress || "Study Progress"}
             </h3>

@@ -1,4 +1,41 @@
-import React from "react";
+import React, { useState } from "react";
+import {
+  getSafeMediaUrl,
+  getSafeRasterImageUrl,
+  isSafeSameOriginBlobUrl,
+} from "@/shared/utils/imageUtils";
+import ProtectedImage from "@/shared/components/ui/ProtectedImage";
+import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia";
+
+const getSafeQuestionAudioUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (isSafeSameOriginBlobUrl(trimmed)) return trimmed;
+  return getSafeMediaUrl(trimmed);
+};
+
+const QuestionAudioPreview = ({ src, className, errorLabel }) => {
+  const { url: resolvedUrl, isLoading, error } = useAuthenticatedMediaUrl(src);
+
+  if (!src) return null;
+  if (error) {
+    return (
+      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+        {errorLabel}
+      </span>
+    );
+  }
+
+  return (
+    <audio
+      controls={!isLoading}
+      aria-disabled={isLoading || undefined}
+      aria-busy={isLoading || undefined}
+      src={resolvedUrl || undefined}
+      className={className}
+    />
+  );
+};
 import {
   ChevronDown,
   ChevronUp,
@@ -53,13 +90,21 @@ const QuestionCard = ({
     toggleCollapse,
   } = handlers;
 
+  const safeMediaUrl = getSafeRasterImageUrl(
+    question.mediaUrl || question.imageUrl,
+    { allowBlob: true },
+  );
+  const safeAudioUrl = getSafeQuestionAudioUrl(question.audioUrl);
+  const [failedMediaUrl, setFailedMediaUrl] = useState(null);
+  const mediaError = Boolean(safeMediaUrl) && failedMediaUrl === safeMediaUrl;
+
   return (
     <div
       draggable={isDraggable}
       onDragStart={(e) => handleDragStart(e, index)}
       onDragOver={(e) => handleDragOver(e, index)}
       onDragEnd={handleDragEnd}
-      className={`relative bg-white dark:bg-[#1A1A1A] border rounded-3xl overflow-hidden flex shadow-xs group transition-all duration-200 ${isDragged
+      className={`relative bg-white dark:bg-[#1A1A1A] border rounded-3xl overflow-hidden flex shadow-sm group transition-all duration-200 ${isDragged
         ? "opacity-40 border-dashed border-[#990011] dark:border-[#FF6B6B] scale-[0.99] bg-red-50/5 dark:bg-[#FF6B6B]/5"
         : "border-border dark:border-[#3F3F3F] border-solid"
         }`}
@@ -98,8 +143,8 @@ const QuestionCard = ({
       {/* Main Card Content */}
       <div className="flex-1 min-w-0 p-4 sm:p-5 md:p-6 flex flex-col gap-4">
         {/* Header Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-[220px]">
             {/* Collapse/Expand Toggle Button */}
             <button
               type="button"
@@ -122,13 +167,14 @@ const QuestionCard = ({
               {ce.question || "Câu"} {index + 1}
             </span>
             {/* Dropdown Type */}
-            <div className="relative min-w-0 flex-1 sm:flex-none">
+            <div className="relative min-w-0 flex-1 max-w-full sm:max-w-[230px]">
               <select
                 value={question.type}
+                aria-label={ce.questionTypeLabel || "Question type"}
                 onChange={(e) =>
                   handleQuestionTypeChange(index, e.target.value)
                 }
-                className="w-full sm:w-auto truncate pl-3 pr-8 py-1.5 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B] appearance-none cursor-pointer"
+                className="w-full max-w-full truncate pl-3 pr-8 py-1.5 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B] appearance-none cursor-pointer"
               >
                 <option value="MultipleChoiceSingle">
                   {ce.mcqSingleOption || "Trắc nghiệm (1 đáp án)"}
@@ -149,16 +195,17 @@ const QuestionCard = ({
               </select>
               <ChevronDown
                 size={12}
+                aria-hidden="true"
                 className="absolute right-2.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
               />
             </div>
           </div>
 
           {/* Controls & Points & File Upload Icons */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Media Image Upload Icon Button */}
             <label
-              className="p-1.5 border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-100 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-200 hover:text-[#990011] dark:hover:text-[#FF6B6B] rounded-xl cursor-pointer flex items-center gap-1 text-xs font-bold transition-all shadow-xs"
+              className="p-1.5 border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-100 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-200 hover:text-[#990011] dark:hover:text-[#FF6B6B] rounded-xl cursor-pointer flex items-center gap-1 text-xs font-bold transition-all shadow-sm"
               title={ce.uploadImageTooltip || ce.uploadImage || "Tải lên ảnh (tối đa 5MB)"}
             >
               <ImageIcon size={15} className="text-[#990011] dark:text-[#FF6B6B]" />
@@ -180,7 +227,7 @@ const QuestionCard = ({
 
             {/* Audio Upload Icon Button */}
             <label
-              className="p-1.5 border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-100 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-200 hover:text-[#990011] dark:hover:text-[#FF6B6B] rounded-xl cursor-pointer flex items-center gap-1 text-xs font-bold transition-all shadow-xs"
+              className="p-1.5 border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-100 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-200 hover:text-[#990011] dark:hover:text-[#FF6B6B] rounded-xl cursor-pointer flex items-center gap-1 text-xs font-bold transition-all shadow-sm"
               title={ce.uploadAudioTooltip || ce.uploadAudio || "Tải lên âm thanh (tối đa 20MB)"}
             >
               <MusicIcon size={15} className="text-[#990011] dark:text-[#FF6B6B]" />
@@ -232,14 +279,16 @@ const QuestionCard = ({
           /* Expanded full editor fields */
           <>
             {/* Image Media Preview (Image on top) */}
-            {question.mediaUrl && !question.clearMedia && (
+            {safeMediaUrl && !question.clearMedia && !mediaError && (
               <div className="relative rounded-2xl overflow-hidden max-h-64 border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2 group/img">
-                <img
-                  src={question.mediaUrl}
+                <ProtectedImage
+                  src={safeMediaUrl}
                   alt={(
                     ce.questionImageAlt ||
                     "Illustration for question {{number}}"
                   ).replace("{{number}}", index + 1)}
+                  onError={() => setFailedMediaUrl(safeMediaUrl)}
+                  allowBlob
                   className="max-h-60 max-w-full object-contain rounded-xl"
                 />
                 <button
@@ -254,16 +303,16 @@ const QuestionCard = ({
             )}
 
             {/* Audio Player (Audio play below image) */}
-            {question.audioUrl && !question.clearAudio && (
+            {safeAudioUrl && !question.clearAudio && (
               <div className="relative p-3 bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl flex items-center justify-between gap-3">
                 <div className="flex-1 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#B20514] text-white flex items-center justify-center shrink-0">
                     <MusicIcon size={16} />
                   </div>
-                  <audio
-                    controls
-                    src={question.audioUrl}
+                  <QuestionAudioPreview
+                    src={safeAudioUrl}
                     className="w-full h-9 rounded-xl"
+                    errorLabel={ce.audioUnavailable || "Không thể tải âm thanh"}
                   />
                 </div>
                 <button

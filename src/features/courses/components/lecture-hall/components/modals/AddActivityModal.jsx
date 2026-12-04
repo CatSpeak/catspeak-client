@@ -146,7 +146,7 @@ const AddActivityModal = ({
             type="button"
             onClick={handleSubmit}
             disabled={selectedIds.length === 0}
-            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-gray-950 font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#ff8080] transition-colors disabled:opacity-70"
+            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#990011] transition-colors disabled:opacity-70"
           >
             {dict.add || "Thêm hoạt động"} <Plus size={18} strokeWidth={2} />
           </button>
@@ -181,7 +181,7 @@ const AddActivityModal = ({
                 onClick={() => setFilterType(opt.value)}
                 className={`h-10 rounded-full px-4 text-sm font-medium transition-colors ${
                   filterType === opt.value
-                    ? "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-gray-950"
+                    ? "bg-[#990011] dark:bg-[#B20514] text-white"
                     : "border border-[#E3BEBA] dark:border-[#3F3F3F] text-[#5B403C] dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2A2A2A]"
                 }`}
               >

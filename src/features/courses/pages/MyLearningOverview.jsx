@@ -13,7 +13,7 @@ import {
 } from "@/store/api/coursesApi"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
-import { getSafeMediaUrl, defaultCourseThumbnail } from "../utils/courseUtils"
+import { getSafeMediaUrl, defaultCourseThumbnail, resolveSessionPillStatus } from "../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 
 import dayjs from "dayjs"
@@ -140,7 +140,18 @@ const MyLearningOverview = () => {
                 )
                 const endRaw = dayjs(session.rawEndTime || session.endTime)
                 const isLive =
-                  now >= startRaw.subtract(15, "minute") && now <= endRaw
+                  startRaw.isValid() &&
+                  (endRaw.isValid()
+                    ? now >= startRaw.subtract(15, "minute") && now <= endRaw
+                    : now >= startRaw.subtract(15, "minute") &&
+                      now <= startRaw.add(2, "hour"))
+                const sessionPillStatus = isLive
+                  ? "LIVE"
+                  : resolveSessionPillStatus({
+                      classStatus: classInfo.status,
+                      startTime: session.rawStartTime || session.startTime,
+                      endTime: session.rawEndTime || session.endTime,
+                    })
 
                 return (
                   <NextSessionCard
@@ -156,7 +167,9 @@ const MyLearningOverview = () => {
                     time={timeDisplay}
                     tags={classInfo.levels || []}
                     status={isLive}
-                    classStatus={classInfo.status}
+                    classStatus={sessionPillStatus}
+                    rawStartTime={session.rawStartTime || session.startTime}
+                    rawEndTime={session.rawEndTime || session.endTime}
                     onAction={() => {
                       if (isLive) {
                         navigate(
@@ -200,7 +213,7 @@ const MyLearningOverview = () => {
           <LoadingSpinner />
         </div>
       ) : (
-        <div className="px-4 pb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="pb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
           {displayClasses.length > 0 ? (
             displayClasses
               .slice(0, showAll ? displayClasses.length : 3)
@@ -353,7 +366,7 @@ const MyLearningOverview = () => {
       )}
 
       {displayClasses.length > 3 && (
-        <div className="flex justify-center items-end">
+        <div className="flex justify-center items-end pb-4">
           <PillButton
             variant="secondary-no-outline"
             className="text-[#990011] dark:text-[#FF6B6B]"

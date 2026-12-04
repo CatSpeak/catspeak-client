@@ -83,7 +83,7 @@ const AllTeachingTasksPage = () => {
       ) : error ? (
         <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
           <span>{c.taskLoadError || "Failed to load teaching tasks. Please try again."}</span>
-          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]">
+          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white">
             {c.taskRetry || "Try again"}
           </button>
         </div>

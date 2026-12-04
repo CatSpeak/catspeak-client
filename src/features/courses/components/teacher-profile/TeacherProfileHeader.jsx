@@ -32,13 +32,14 @@ import { getCountryLabel } from "@/shared/constants/countriesOptions"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import TeacherReportModalFallback from "../TeacherReportModal"
 import { getTeacherInitials } from "../../utils/teacherUtils"
+import { getSafeMediaUrl } from "../../utils/courseUtils"
 import TeacherStatsBar from "./TeacherStatsBar"
 import TrustScoreBadgePopover from "./TrustScoreBadgePopover"
 
 const LANGUAGE_CHIP_STYLES = [
   "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60",
   "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60",
-  "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
+  "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
   "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60",
 ]
 
@@ -52,7 +53,12 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
   const teacherAccountId = teacher?.accountId
   const fullName = teacher?.fullName || "Giảng viên"
 
-  const [avatarError, setAvatarError] = useState(false)
+  const safeCoverUrl = getSafeMediaUrl(teacher?.coverImageUrl)
+  const safeAvatarUrl = getSafeMediaUrl(teacher?.avatarUrl)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const [failedCoverUrl, setFailedCoverUrl] = useState(null)
+  const avatarError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
+  const coverError = Boolean(safeCoverUrl) && failedCoverUrl === safeCoverUrl
   const [isFollowModalOpen, setIsFollowModalOpen] = useState(false)
   const [isReportOpen, setIsReportOpen] = useState(false)
   const [isStartingChat, setIsStartingChat] = useState(false)
@@ -152,7 +158,7 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
       if (kind === "avatar") {
         setIsUploadingAvatar(true)
         await updateAvatar(formData).unwrap()
-        setAvatarError(false)
+        setFailedAvatarUrl(null)
         toast.success(
           t?.profile?.personalInfo?.updateAvatarSuccess ||
             "Cập nhật ảnh đại diện thành công",
@@ -160,6 +166,7 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
       } else {
         setIsUploadingCover(true)
         await updateCover(formData).unwrap()
+        setFailedCoverUrl(null)
         toast.success(
           t?.profile?.personalInfo?.updateCoverSuccess ||
             "Cập nhật ảnh bìa thành công",
@@ -185,19 +192,20 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
         {/* Cover */}
         <div className="relative h-44 w-full overflow-hidden bg-gradient-to-r from-slate-900 via-slate-800 to-zinc-900 sm:h-60">
-          {teacher?.coverImageUrl && (
+          {safeCoverUrl && !coverError && (
             <img
-              src={teacher.coverImageUrl}
+              src={safeCoverUrl}
               alt=""
+              onError={() => setFailedCoverUrl(safeCoverUrl)}
               className="absolute inset-0 h-full w-full object-cover"
             />
           )}
           <div className="absolute inset-0 bg-black/10 dark:bg-black/30" />
           {teacher?.isVerified && (
-            <div className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#990011] px-3 py-1.5 text-xs font-bold text-white shadow-md dark:bg-[#FF6B6B] dark:text-[#1A1A1A]">
+            <div className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#990011] px-3 py-1.5 text-xs font-bold text-white shadow-md dark:bg-[#B20514]">
               <BadgeCheck size={14} />
               <span>
                 {t?.profile?.teacherProfile?.verifiedBadge ||
@@ -237,11 +245,11 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
               <div className="-mt-12 shrink-0 select-none sm:-mt-14">
                 <div className="relative h-24 w-24 rounded-full border-4 border-white bg-slate-100 shadow-md dark:border-[#1A1A1A] dark:bg-[#222222] sm:h-28 sm:w-28">
                   <div className="h-full w-full overflow-hidden rounded-full">
-                    {teacher?.avatarUrl && !avatarError ? (
+                    {safeAvatarUrl && !avatarError ? (
                       <img
-                        src={teacher.avatarUrl}
+                        src={safeAvatarUrl}
                         alt={fullName}
-                        onError={() => setAvatarError(true)}
+                        onError={() => setFailedAvatarUrl(safeAvatarUrl)}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -356,7 +364,7 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                   className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition disabled:opacity-60 ${
                     isFollowing
                       ? "border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-gray-300 dark:hover:bg-[#2A2A2A]"
-                      : "bg-[#990011] text-white hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
+                      : "bg-[#990011] text-white hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011]"
                   }`}
                 >
                   {isFollowing ? <Check size={15} /> : <UserPlus size={15} />}
@@ -378,7 +386,7 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                     onClick={() =>
                       authModalCtx?.openAuthModal?.("login", location.pathname)
                     }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#990011] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#990011] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#80000e] dark:bg-[#B20514]"
                   >
                     <UserPlus size={15} />
                     {t?.profile?.teacherProfile?.addFriend || "Kết bạn +"}

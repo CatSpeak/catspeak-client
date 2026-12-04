@@ -10,7 +10,6 @@ import {
   ChevronRight,
   MessageSquare,
   Clock,
-  VideoOff,
   ChevronDown,
   ChevronUp
 } from "lucide-react"
@@ -21,6 +20,7 @@ import { PillButton } from "@/shared/components/ui/buttons"
 import AssignmentStatusBadge from "./AssignmentStatusBadge"
 import QuizStatusBadge from "./QuizStatusBadge"
 import {
+  downloadAuthenticatedFile,
   isProtectedMediaUrl,
   openAuthenticatedMediaInNewTab,
 } from "@/shared/utils/authenticatedMedia"
@@ -66,6 +66,18 @@ const getItemConfig = (type) => {
   }
 }
 
+// Link `meta` may contain HTML markup or entity-encoded text (e.g.
+// `&amp;`). Strip tags and decode entities before validating the URL so a
+// pasted `<a href="https://youtu.be/...">` still resolves to its video id.
+const getPlainTextUrl = (value) => {
+  if (typeof value !== "string") return ""
+  const withoutTags = value.replace(/<[^>]*>/g, "")
+  if (typeof document === "undefined") return withoutTags.trim()
+  const textarea = document.createElement("textarea")
+  textarea.innerHTML = withoutTags
+  return textarea.value.trim()
+}
+
 const StudentLessonRow = ({
   item = {},
   className = "",
@@ -88,8 +100,9 @@ const StudentLessonRow = ({
     locale,
     formatDateTime,
   )
+  const youtubeCandidate = getPlainTextUrl(displayData.meta)
   const isYoutubeLink =
-    displayData.type === "link" && Boolean(getYouTubeVideoId(displayData.meta))
+    displayData.type === "link" && Boolean(getYouTubeVideoId(youtubeCandidate))
   const config = getItemConfig(displayData.type || "assignment")
   const IconComponent = config.Icon
 
@@ -105,8 +118,8 @@ const StudentLessonRow = ({
   }
 
   const youtubeId = useMemo(
-    () => (isYoutubeLink ? getYouTubeVideoId(displayData.meta) : null),
-    [isYoutubeLink, displayData.meta],
+    () => (isYoutubeLink ? getYouTubeVideoId(youtubeCandidate) : null),
+    [isYoutubeLink, youtubeCandidate],
   )
 
   // Hide if not visible to students
@@ -137,36 +150,30 @@ const StudentLessonRow = ({
       return;
     }
 
+    const originalFilename = fileUrl.split("/").pop().split("?")[0] || "";
+    const ext = originalFilename.includes(".") ? originalFilename.split(".").pop() : "";
+
+    let cleanTitle = displayData.title || item.title || "download";
+
+    if (ext && !cleanTitle.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
+      cleanTitle = `${cleanTitle}.${ext}`;
+    }
+
+    const isProtected = isProtectedMediaUrl(fileUrl);
     setIsDownloading(true);
     try {
-      const response = await fetch(fileUrl);
-      if (!response.ok) throw new Error("Network response was not ok");
-
-      const blob = await response.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = blobUrl;
-
-      const originalFilename = fileUrl.split("/").pop().split("?")[0] || "";
-      const ext = originalFilename.includes(".") ? originalFilename.split(".").pop() : "";
-
-      let cleanTitle = displayData.title || item.title || "download";
-
-      if (ext && !cleanTitle.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
-        cleanTitle = `${cleanTitle}.${ext}`;
+      if (isProtected) {
+        await downloadAuthenticatedFile(fileUrl, cleanTitle);
+      } else {
+        const safeUrl = getSafeExternalHttpUrl(fileUrl);
+        if (!safeUrl) throw new Error("Unsafe download URL");
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
       }
-
-      link.download = cleanTitle;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(blobUrl);
     } catch (error) {
       console.error("Lỗi khi tải file:", error);
       try {
-        if (isProtectedMediaUrl(fileUrl)) {
-          await openAuthenticatedMediaInNewTab(fileUrl)
+        if (isProtected) {
+          await openAuthenticatedMediaInNewTab(fileUrl, cleanTitle)
         } else {
           const safeUrl = getSafeExternalHttpUrl(fileUrl)
           if (safeUrl) {
@@ -189,7 +196,7 @@ const StudentLessonRow = ({
           onClick={(e) => {
             e.stopPropagation();
             if (isYoutubeLink) {
-              setIsExpanded(!isExpanded);
+              setIsExpanded((value) => !value);
             } else {
               handleRowClick();
             }
@@ -289,26 +296,19 @@ const StudentLessonRow = ({
       </div>
 
       {/* Expanded Youtube Video */}
-      {isExpanded && isYoutubeLink && (
+      {isExpanded && isYoutubeLink && youtubeId && (
         <div className="w-full mt-4 pt-4 border-t border-[#E2E2E2] dark:border-[#3F3F3F] flex justify-center items-center">
-          {youtubeId ? (
-            <div className="flex flex-col items-center w-full">
-              <div className="w-full max-w-3xl aspect-video rounded-xl overflow-hidden shadow-md">
-                <iframe
-                  className="w-full h-full"
-                  src={`https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1`}
-                  title={displayData.title || t.courses.lectureHall.linkPage?.videoTitle || "Video"}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              </div>
+          <div className="flex flex-col items-center w-full">
+            <div className="w-full max-w-3xl aspect-video rounded-xl overflow-hidden shadow-md">
+              <iframe
+                className="w-full h-full"
+                src={`https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1`}
+                title={displayData.title || t.courses.lectureHall.linkPage?.videoTitle || "Video"}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
             </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-8 text-sm text-[#5B403C] dark:text-gray-300 w-full border border-dashed border-[#E2E2E2] dark:border-[#3F3F3F] rounded-xl bg-white dark:bg-[#222222]">
-              <VideoOff size={32} className="mb-3 text-[#9CA3AF] dark:text-gray-500 opacity-80" />
-              <p>{t.courses.lectureHall.linkPage?.invalidYoutube || "Invalid YouTube URL"}</p>
-            </div>
-          )}
+          </div>
         </div>
       )}
     </div>

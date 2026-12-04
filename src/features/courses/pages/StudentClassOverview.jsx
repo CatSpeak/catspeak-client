@@ -8,6 +8,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import CountdownTicker from '../components/CountdownTicker'
 import { useNavigate } from 'react-router-dom'
 import PageTitle from '@/shared/components/ui/PageTitle'
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 
 const CountdownCard = ({ rawNs }) => {
   return (
@@ -24,7 +25,12 @@ const StudentClassOverview = ({ classData = {}, onJoinRoom, onChat }) => {
 
   const title = classData.title || ui.untitledClass || "Khóa học chưa có tên";
   const instructorName = classData.teacher?.name || classData.instructorName || t.profile?.sidebar?.instructor || "Giảng viên";
-  const avatarUrl = classData.teacher?.avatarImageUrl || classData.teacher?.avatarUrl || classData.instructorAvatar || "";
+  const avatarUrl = getSafeMediaUrl(
+    classData.teacher?.avatarImageUrl ||
+      classData.teacher?.avatarUrl ||
+      classData.instructorAvatar ||
+      "",
+  );
   const teacherAccountId = classData?.teacherId || classData?.teacher?.accountId || classData?.instructorId;
 
   const hasNextSession = Boolean(classData.nextSession);
@@ -80,7 +86,7 @@ const StudentClassOverview = ({ classData = {}, onJoinRoom, onChat }) => {
             src={avatarUrl}
             name={instructorName}
             size={40}
-            className="ring-2 ring-white dark:ring-[#1A1A1A] shadow-2xs"
+            className="ring-2 ring-white dark:ring-[#1A1A1A] shadow-sm"
           />
         </div>
       </div>

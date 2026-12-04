@@ -103,13 +103,13 @@ const TeacherOpenClassCard = ({ classItem }) => {
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs hover:shadow-sm transition-all p-4 sm:p-5 flex flex-col gap-4">
+    <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm hover:shadow-sm transition-all p-4 sm:p-5 flex flex-col gap-4">
       {/* ─── Main Row: Date Box + Summary + Price & Actions ─── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Left Side: Date Box + Title & Info */}
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           {/* Date Box */}
-          <div className="w-14 h-16 sm:w-16 sm:h-18 rounded-xl bg-slate-50 dark:bg-[#242424] border border-slate-200/80 dark:border-[#333333] flex flex-col items-center justify-center shrink-0 text-center select-none shadow-2xs">
+          <div className="w-14 h-16 sm:w-16 sm:h-18 rounded-xl bg-slate-50 dark:bg-[#242424] border border-slate-200/80 dark:border-[#333333] flex flex-col items-center justify-center shrink-0 text-center select-none shadow-sm">
             <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 dark:text-gray-400 uppercase tracking-wider">
               {t.courses?.startDate || "BẮT ĐẦU"}
             </span>
@@ -194,7 +194,7 @@ const TeacherOpenClassCard = ({ classItem }) => {
             <button
               type="button"
               onClick={handleRegisterClick}
-              className="px-4 py-2 rounded-xl bg-[#990011] dark:bg-[#b20a1c] text-white text-xs font-bold hover:bg-[#80000e] dark:hover:bg-[#960817] transition-all shadow-2xs active:scale-[0.98] flex items-center gap-1.5 cursor-pointer select-none"
+              className="px-4 py-2 rounded-xl bg-[#990011] dark:bg-[#b20a1c] text-white text-xs font-bold hover:bg-[#80000e] dark:hover:bg-[#960817] transition-all shadow-sm active:scale-[0.98] flex items-center gap-1.5 cursor-pointer select-none"
             >
               <span>{t.courses?.registerNow || "Đăng ký ngay"}</span>
               <ArrowRight size={13} />

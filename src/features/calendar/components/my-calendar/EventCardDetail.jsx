@@ -12,6 +12,7 @@ import { getAddressHref } from '@/shared/utils/locationLink'
 import SharePopover from '../EventDetailModal/SharePopover'
 import CommunityBadge from '../CommunityBadge'
 import { getIsCreator } from '../../utils/eventPermissions'
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 
 const EventCardDetail = ({ event, onBack }) => {
   const navigate = useNavigate()
@@ -19,8 +20,13 @@ const EventCardDetail = ({ event, onBack }) => {
   const { user } = useAuth()
   const { formatDate, formatTime } = useTimezone()
   const [isViewerOpen, setIsViewerOpen] = useState(false)
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
 
   if (!event) return null;
+
+  const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl)
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl
 
   const handleNavigate = (event) => {
     switch (event.eventType) {
@@ -42,13 +48,18 @@ const EventCardDetail = ({ event, onBack }) => {
 
     return (
       <div>
-        {['registered-event', 'my-event'].includes(event.eventType) && event.thumbnailUrl ? (
+        {['registered-event', 'my-event'].includes(event.eventType) && safeThumbnailUrl && !thumbnailError ? (
           <button
             type="button"
             onClick={() => setIsViewerOpen(true)}
             className="w-full h-48 bg-neutral-100 dark:bg-[#242424] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0 cursor-zoom-in"
           >
-            <img src={event.thumbnailUrl} alt="thumbnail" className="w-full h-full object-contain" />
+            <img
+              src={safeThumbnailUrl}
+              alt="thumbnail"
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
+              className="w-full h-full object-contain"
+            />
           </button>
         ) : (
           <div className="w-full h-48 bg-[#F8F9FA] dark:bg-[#242424] text-[#7B7979] dark:text-[#AAAAAA] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0">
@@ -188,9 +199,9 @@ const EventCardDetail = ({ event, onBack }) => {
       {/* Footer */}
       {renderFooter(event)}
 
-      {isViewerOpen && event.thumbnailUrl && (
+      {isViewerOpen && safeThumbnailUrl && !thumbnailError && (
         <MediaViewerModal
-          media={event.thumbnailUrl}
+          media={safeThumbnailUrl}
           onClose={() => setIsViewerOpen(false)}
         />
       )}

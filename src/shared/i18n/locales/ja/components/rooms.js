@@ -543,6 +543,7 @@ export default {
     iosPermissionTip:
       "マイクへのアクセスがブロックされています。アドレスバーのサイト設定を開いてマイクへのアクセスを許可してください。",
     deviceSettings: "設定",
+    changeBackground: "背景を変更",
     deviceSettingsTab: "デバイス設定",
     generalTab: "一般",
     myPreferences: "自分の設定",

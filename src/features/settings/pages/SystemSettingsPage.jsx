@@ -238,7 +238,7 @@ const SystemSettingsPage = () => {
   }
 
   return (
-    <div className="p-4 pb-24 max-w-7xl mx-auto">
+    <div className="pb-8 max-w-7xl mx-auto">
       <PageTitle className="mb-4">
         {t.nav?.systemConfig || "Thiết lập hệ thống"}
       </PageTitle>

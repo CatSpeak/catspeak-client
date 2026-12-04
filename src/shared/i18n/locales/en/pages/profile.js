@@ -383,7 +383,7 @@ export default {
       "Manage specialties, teaching philosophy, education, experience, and public credentials.",
     editCompetencyProfile: "Edit Competency Profile",
     viewPublicProfile: "View Public Profile",
-    headlineLabel: "Professional Headline",
+    headlineLabel: "Professional headline",
     teachingMottoLabel: "Teaching Motto / Philosophy",
     credentialsSummary: "Professional Credentials Summary",
     certificatesLabel: "Certificates & Credentials",

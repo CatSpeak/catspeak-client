@@ -228,6 +228,7 @@ export default {
 
       // LearnerSection
       addLearner: "Add learner",
+      removeLearner: "Remove learner {{name}}",
       emailPlaceholder: "Enter learner email",
       adding: "Adding",
       add: "Add",

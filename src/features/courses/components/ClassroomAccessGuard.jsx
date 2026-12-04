@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { Navigate, Outlet, useParams } from "react-router-dom"
 import { useAuth } from "@/features/auth"
 import { useLazyGetClassDetailQuery, useLazyGetStudentClassDetailQuery } from "@/store/api/coursesApi"
@@ -26,6 +26,9 @@ const ClassroomAccessGuard = ({ children, instructorView = false }) => {
     refetch,
   }] = instructorView ? teacherQuery : studentQuery
 
+  const [verifiedGuardKey, setVerifiedGuardKey] = useState(null)
+  const currentGuardKey = `${instructorView ? "teacher" : "student"}:${requestedClassId ?? ""}`
+
   useEffect(() => {
     if (!requestedClassId || !isAuthenticated) return
     // Revalidate on entry, class changes, and API cache resets (e.g. role switching).
@@ -35,12 +38,62 @@ const ClassroomAccessGuard = ({ children, instructorView = false }) => {
     }
   }, [requestedClassId, isAuthenticated, isUninitialized, originalArgs, loadClass])
 
+  const accountId = user?.accountId ?? user?.id
+  const isInstructor = Boolean(
+    accountId != null &&
+      classData &&
+      [
+        classData.instructorId,
+        classData.instructor?.id,
+        classData.teacherId,
+        classData.teacher?.accountId,
+        classData.teacher?.id,
+      ].some((ownerId) => ownerId != null && String(ownerId) === String(accountId)),
+  )
+
+  const matchesRequestedClass = Boolean(
+    requestedClassId &&
+      originalArgs === requestedClassId &&
+      classData?.id &&
+      String(classData.id) === String(requestedClassId) &&
+      !error,
+  )
+  const isAuthorizedForClass = Boolean(
+    isAuthenticated &&
+      matchesRequestedClass &&
+      (isInstructor || (!instructorView && classData.isEnrolled === true)),
+  )
+
+  if (!isAuthenticated || error) {
+    if (verifiedGuardKey !== null) {
+      setVerifiedGuardKey(null)
+    }
+  } else if (!isLoading && !isFetching && !isUninitialized && matchesRequestedClass) {
+    const nextKey = isAuthorizedForClass ? currentGuardKey : null
+    if (verifiedGuardKey !== nextKey) {
+      setVerifiedGuardKey(nextKey)
+    }
+  }
+
   if (!requestedClassId || !isAuthenticated) {
     return <Navigate to="/workspace/explore-courses" replace />
   }
 
-  // Revalidate cached enrollment before mounting content, including on re-entry.
-  if (isLoading || isFetching || isUninitialized || originalArgs !== requestedClassId) {
+  const hasVerifiedCurrentClass =
+    verifiedGuardKey === currentGuardKey &&
+    originalArgs === requestedClassId &&
+    Boolean(classData?.id) &&
+    String(classData.id) === String(requestedClassId) &&
+    !error
+
+  // Revalidate cached enrollment before mounting content, including on re-entry,
+  // while keeping an already-verified class mounted during background refetches.
+  if (
+    isLoading ||
+    isUninitialized ||
+    originalArgs !== requestedClassId ||
+    (isFetching && !hasVerifiedCurrentClass)
+  ) {
     return <LoadingSpinner className="flex min-h-[400px] items-center justify-center" />
   }
 
@@ -62,15 +115,6 @@ const ClassroomAccessGuard = ({ children, instructorView = false }) => {
       </div>
     )
   }
-
-  const accountId = user?.accountId ?? user?.id
-  const isInstructor = accountId != null && [
-    classData.instructorId,
-    classData.instructor?.id,
-    classData.teacherId,
-    classData.teacher?.accountId,
-    classData.teacher?.id,
-  ].some((ownerId) => ownerId != null && String(ownerId) === String(accountId))
 
   if (!isInstructor && (instructorView || classData.isEnrolled !== true)) {
     return <Navigate to={publicClassPath} replace />

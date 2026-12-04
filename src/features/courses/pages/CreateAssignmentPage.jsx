@@ -294,7 +294,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
           {/* ─── LEFT COLUMN: Main Form ─── */}
-          <div className="lg:col-span-2 flex flex-col gap-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs">
+          <div className="lg:col-span-2 flex flex-col gap-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm">
 
             {/* 1. Tên bài nộp */}
             <div className="flex flex-col gap-2">
@@ -488,7 +488,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
             </div>
 
             {/* 5. Cho phép nộp muộn */}
-            <div className="bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-4 flex justify-between items-center shadow-xs">
+            <div className="bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-4 flex justify-between items-center shadow-sm">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-extrabold text-gray-850 dark:text-white">{ca.allowLateSubmission || "Cho phép nộp muộn"}</span>
                 <span className="text-[11px] text-gray-400 dark:text-gray-500 font-semibold">
@@ -503,7 +503,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                 aria-checked={allowLateSubmission}
                 aria-label={ca.allowLateSubmission || "Allow late submission"}
                 onClick={() => toggleField("allowLateSubmission")}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${allowLateSubmission ? "bg-[#990011] dark:bg-[#FF6B6B]" : "bg-gray-200 dark:bg-[#333333]"
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 dark:focus-visible:ring-[#FF6B6B]/40 ${allowLateSubmission ? "bg-[#990011] dark:bg-[#FF6B6B]" : "bg-gray-200 dark:bg-[#333333]"
                   }`}
               >
                 <span
@@ -516,7 +516,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
           </div>
 
           {/* ─── RIGHT COLUMN: Configuration Sidebar ─── */}
-          <div className="flex flex-col gap-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs">
+          <div className="flex flex-col gap-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm">
 
             {/* Sidebar Title */}
             <div>
@@ -537,7 +537,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                   aria-label={ca.uploadFile || "Allow file uploads"}
                   onClick={() => toggleField("submissionTypeFile")}
                   className={`w-5 h-5 border rounded-lg flex items-center justify-center transition-all ${submissionTypeFile
-                    ? "bg-[#990011] dark:bg-[#FF6B6B] border-[#990011] dark:border-[#FF6B6B] text-white dark:text-[#1A1A1A]"
+                    ? "bg-[#990011] dark:bg-[#B20514] border-[#990011] dark:border-[#B20514] text-white"
                     : "border-gray-300 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:border-[#990011] dark:hover:border-[#FF6B6B]"
                     }`}
                 >
@@ -560,7 +560,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                   aria-label={ca.directInput || "Allow direct text input"}
                   onClick={() => toggleField("submissionTypeText")}
                   className={`w-5 h-5 border rounded-lg flex items-center justify-center transition-all ${submissionTypeText
-                    ? "bg-[#990011] dark:bg-[#FF6B6B] border-[#990011] dark:border-[#FF6B6B] text-white dark:text-[#1A1A1A]"
+                    ? "bg-[#990011] dark:bg-[#B20514] border-[#990011] dark:border-[#B20514] text-white"
                     : "border-gray-300 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:border-[#990011] dark:hover:border-[#FF6B6B]"
                     }`}
                 >
@@ -634,7 +634,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                 max={5}
                 value={maxFiles}
                 onChange={(e) => setField("maxFiles", clampMaxFiles(e.target.value))}
-                className="w-full px-4 py-2.5 bg-white dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl focus:outline-none focus:ring-1 focus:ring-[#990011] dark:focus:ring-[#FF6B6B] focus:border-[#990011] dark:focus:border-[#FF6B6B] text-xs font-semibold text-gray-700 dark:text-gray-200 shadow-xs"
+                className="w-full px-4 py-2.5 bg-white dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl focus:outline-none focus:ring-1 focus:ring-[#990011] dark:focus:ring-[#FF6B6B] focus:border-[#990011] dark:focus:border-[#FF6B6B] text-xs font-semibold text-gray-700 dark:text-gray-200 shadow-sm"
               />
             </div>
 
@@ -649,7 +649,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                 aria-checked={enableGrading}
                 aria-label={ca.gradingLabel || "Enable grading"}
                 onClick={() => toggleField("enableGrading")}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${enableGrading ? "bg-[#990011] dark:bg-[#FF6B6B]" : "bg-gray-200 dark:bg-[#333333]"
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 dark:focus-visible:ring-[#FF6B6B]/40 ${enableGrading ? "bg-[#990011] dark:bg-[#FF6B6B]" : "bg-gray-200 dark:bg-[#333333]"
                   }`}
               >
                 <span
@@ -760,16 +760,16 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
               </div>
             </div>
 
-            {/* Đăng lên giảng đường */}
-            <div className="bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl p-4 flex justify-between items-center shadow-xs">
-              <span className="text-xs font-bold text-gray-800 dark:text-gray-200">{ca.postToFeed || "Đăng lên giảng đường"}</span>
+            {/* Đăng lên bảng tin */}
+            <div className="bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl p-4 flex justify-between items-center shadow-sm">
+              <span className="text-xs font-bold text-gray-800 dark:text-gray-200">{ca.postToFeed || "Đăng lên bảng tin"}</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={postToFeed}
                 aria-label={ca.postToFeed || "Post to class feed"}
                 onClick={() => toggleField("postToFeed")}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${postToFeed ? "bg-[#990011] dark:bg-[#FF6B6B]" : "bg-gray-200 dark:bg-[#333333]"
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 dark:focus-visible:ring-[#FF6B6B]/40 ${postToFeed ? "bg-[#990011] dark:bg-[#FF6B6B]" : "bg-gray-200 dark:bg-[#333333]"
                   }`}
               >
                 <span
@@ -798,14 +798,14 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
               type="button"
               onClick={handleSaveDraft}
               disabled={isSaving}
-              className="h-10 px-5 border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-[#FF6B6B]/10 font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-10 px-5 border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-[#FF6B6B]/10 font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {ca.btnSaveDraft || "Lưu nháp"}
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="h-10 px-6 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-10 px-6 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {assignmentId
                 ? ca.btnSaveChanges || "Save Changes"
@@ -902,7 +902,7 @@ const CreateAssignmentPage = () => {
               refetchClass()
               if (assignmentId) refetchAssignment()
             }}
-            className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]"
+            className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white"
           >
             {ca.retry || "Try again"}
           </button>

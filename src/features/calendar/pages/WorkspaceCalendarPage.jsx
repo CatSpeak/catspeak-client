@@ -141,7 +141,7 @@ const WorkspaceCalendarPage = () => {
           giveFeedbackLabel={c.giveFeedback || "Give feedback"}
           prepareLessonLabel={c.prepareLesson || "Prepare lesson plan"}
           actionIcon="plus"
-          emptyLabel={c.noTeachingTasks || "No teaching tasks available"}
+          emptyLabel={c.grading?.noTeachingTasks || c.noTeachingTasks || "No teaching tasks available"}
           onViewAll={() => navigate("/workspace/teaching-tasks")}
         />
       </div>

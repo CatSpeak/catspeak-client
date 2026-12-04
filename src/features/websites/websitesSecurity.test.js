@@ -71,7 +71,7 @@ describe("ISS-03 / ISS-46: CSP and resource icon consistency", () => {
     }
   })
 
-  it("never uses a frame-src wildcard and keeps the default frame-src to 3 origins", () => {
+  it("never uses a frame-src wildcard and keeps the default frame-src to 3 origins plus blob previews", () => {
     for (const { value } of rules) {
       const frameSrc = directive(value, "frame-src")
       expect(frameSrc).not.toMatch(/(^|\s)https:(\s|$)/)
@@ -79,7 +79,7 @@ describe("ISS-03 / ISS-46: CSP and resource icon consistency", () => {
 
     const defaultFrameSrc = directive(rules[0].value, "frame-src")
     expect(defaultFrameSrc).toBe(
-      "'self' https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com",
+      "'self' blob: https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com",
     )
   })
 

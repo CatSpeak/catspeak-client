@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect, useCallback } from "react"
+import React, { useMemo, useRef, useEffect, useCallback, useState } from "react"
 import { useNavigate, useLocation, useParams } from "react-router-dom"
 import dayjs from "dayjs"
 import utc from "dayjs/plugin/utc"
@@ -48,6 +48,7 @@ import {
   formatCurrencyVND,
   getSafeMediaUrl,
 } from "../utils/courseUtils"
+import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 import { parseLocalDateString, toLocalDateString } from "../utils/dateUtils"
 
 import { useClassFormReducer } from "../hooks/useClassFormReducer"
@@ -56,7 +57,7 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
 import ClassScheduleCalendarPreview from "../components/ClassScheduleCalendarPreview"
 import ClassCreationOptions from "../components/ClassCreationOptions"
 import { normalizeClassCreationParticipants } from "../utils/classCreationParticipants"
-import { classTimeToIso, normalizeClassInvitees, assertExistingScheduleSupport } from "../utils/classRecurrence"
+import { classTimeToIso, normalizeClassInvitees, assertExistingScheduleSupport, parseCalendarDate, RECURRENCE_DAYS } from "../utils/classRecurrence"
 
 const DAYS_OF_WEEK = [
   { key: "monday", label: "Mon", code: "T2", fullName: "Monday" },
@@ -137,6 +138,7 @@ const CreateClassPage = () => {
 
   const submitGuardRef = useRef(false)
   const deleteGuardRef = useRef(false)
+  const startDateSectionRef = useRef(null)
 
   activeFormInstanceKeyRef.current = formInstanceKey
 
@@ -258,6 +260,19 @@ const CreateClassPage = () => {
   } = state
   const { userTimeZone, toIsoInZone } = useTimezone()
 
+  const startDateWeekdayMismatch = useMemo(() => {
+    if (isEditMode || !startDate) return false
+    const hasCheckedDay = Object.values(checkedDays || {}).some(Boolean)
+    if (!hasCheckedDay) return false
+    try {
+      const parsed = parseCalendarDate(startDate)
+      const dayKey = RECURRENCE_DAYS[parsed.getUTCDay()]
+      return !checkedDays?.[dayKey]
+    } catch {
+      return false
+    }
+  }, [isEditMode, startDate, checkedDays])
+
   const isLevelDisabled = useMemo(() => {
     if (!isEditMode || !editingClassData) return false
 
@@ -311,6 +326,11 @@ const CreateClassPage = () => {
   const handleThumbnailClick = () => {
     fileInputRef.current?.click()
   }
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
+  const safeThumbnailPreviewUrl = getSafeRasterImageUrl(thumbnailPreview)
+  const thumbnailError =
+    Boolean(safeThumbnailPreviewUrl) &&
+    failedThumbnailUrl === safeThumbnailPreviewUrl
 
   const lockedClass = (isEditMode ? classDetailResponse : recoverClassResponse)?.data
     || (isEditMode ? classDetailResponse : recoverClassResponse)
@@ -452,6 +472,16 @@ const CreateClassPage = () => {
     } catch (error) {
       const msg = error?.message || ""
       if (msg.includes("Choose a start date that falls on a selected teaching weekday")) {
+        setErrors((prev) => ({
+          ...prev,
+          startDate: true,
+          checkedDays: true,
+          startDateMismatch: true,
+        }))
+        startDateSectionRef.current?.scrollIntoView?.({
+          behavior: "smooth",
+          block: "center",
+        })
         toast.error(cc.toastStartDateMismatchFirstSessionDefault || "Ngày bắt đầu lớp học không trùng với ngày buổi học đầu tiên. Vui lòng chọn ngày bắt đầu rơi vào một trong các thứ có lịch học!")
       } else if (msg.includes("Select at least one teaching day")) {
         toast.error(cc.toastSelectSchedule || "Vui lòng chọn ít nhất một ngày dạy!")
@@ -748,7 +778,7 @@ const CreateClassPage = () => {
             else if (isRecoverMode) refetchRecoverDetails()
             else refetchCourses()
           }}
-          className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]"
+          className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white"
         >
           {cc.retry || "Try again"}
         </button>
@@ -769,7 +799,7 @@ const CreateClassPage = () => {
       : (cc.classInfoTitle || cc.classInformation || "Thông tin lớp học")
 
   return (
-    <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-200 flex-1">
+    <div className="flex flex-col gap-6 pb-24 sm:pb-28 text-[#2e2e2e] dark:text-gray-200 flex-1">
 
       {/* ─── Breadcrumb ─── */}
       <Breadcrumb
@@ -785,8 +815,8 @@ const CreateClassPage = () => {
           type="button"
           onClick={() => navigate(-1)}
           disabled={isFormBusy}
-          className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-2xs flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
-          title={t.common?.back || "Quay lại"}
+          className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-sm flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
+          title={t.back || t.common?.back || "Quay lại"}
         >
           <ArrowLeft size={18} />
         </button>
@@ -929,7 +959,7 @@ const CreateClassPage = () => {
                     type="button"
                     onClick={() => setField("sessions", Math.max(1, (parseInt(sessions, 10) || 1) - 1))}
                     disabled={recurrence.endCondition === "until"}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <Minus size={14} />
                   </button>
@@ -947,7 +977,7 @@ const CreateClassPage = () => {
                     type="button"
                     onClick={() => setField("sessions", (parseInt(sessions, 10) || 0) + 1)}
                     disabled={recurrence.endCondition === "until"}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <Plus size={14} />
                   </button>
@@ -961,7 +991,7 @@ const CreateClassPage = () => {
                   <button
                     type="button"
                     onClick={() => setField("capacity", Math.max(1, (parseInt(capacity, 10) || 1) - 1))}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
                   >
                     <Minus size={14} />
                   </button>
@@ -977,7 +1007,7 @@ const CreateClassPage = () => {
                   <button
                     type="button"
                     onClick={() => setField("capacity", (parseInt(capacity, 10) || 0) + 1)}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
                   >
                     <Plus size={14} />
                   </button>
@@ -1005,7 +1035,7 @@ const CreateClassPage = () => {
                     className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-all ${isEditMode
                       ? "cursor-not-allowed opacity-60 bg-gray-100 dark:bg-[#2A2A2A] border-gray-300 dark:border-[#3F3F3F] text-gray-500"
                       : requireMinAttendance
-                        ? "bg-[#990011] dark:bg-[#FF6B6B] border-[#990011] dark:border-[#FF6B6B] text-white dark:text-[#1A1A1A] cursor-pointer"
+                        ? "bg-[#990011] dark:bg-[#B20514] border-[#990011] dark:border-[#B20514] text-white cursor-pointer"
                         : "bg-white dark:bg-[#2A2A2A] border-gray-300 dark:border-[#3F3F3F] hover:border-gray-400 cursor-pointer"
                       }`}
                   >
@@ -1153,7 +1183,7 @@ const CreateClassPage = () => {
             {/* Row 2: Thời gian bắt đầu & Thời gian lưu trữ lớp sau kết thúc */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2 sm:gap-3">
               {/* Col 1: Thời gian bắt đầu */}
-              <div className="flex-1 min-w-0 flex flex-col gap-2">
+              <div ref={startDateSectionRef} className="flex-1 min-w-0 flex flex-col gap-2">
                 <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                   {cc.startDate || "Thời gian bắt đầu"} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span>
                 </label>
@@ -1164,11 +1194,21 @@ const CreateClassPage = () => {
                     setField("startDate", dateStr)
                     setField("startDateHours", timeStr)
                     clearError("startDate")
+                    clearError("startDateMismatch")
                   }}
                   color="#990011"
-                  error={Boolean(errors.startDate)}
+                  error={Boolean(errors.startDate || startDateWeekdayMismatch)}
                   className="w-full"
                 />
+                {(startDateWeekdayMismatch || errors.startDateMismatch) && (
+                  <p
+                    role="alert"
+                    className="text-xs font-semibold text-red-600 dark:text-red-400"
+                  >
+                    {cc.startDateWeekdayMismatch ||
+                      "Start date must fall on one of the selected teaching days."}
+                  </p>
+                )}
               </div>
 
               {/* Invisible spacer to match the dash in Row 1 */}
@@ -1185,7 +1225,7 @@ const CreateClassPage = () => {
                       type="button"
                       disabled={(parseInt(retentionDays, 10) || 0) <= 0}
                       onClick={() => setField("retentionDays", Math.max(0, (parseInt(retentionDays, 10) || 0) - 1))}
-                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >
                       <Minus size={14} />
                     </button>
@@ -1204,7 +1244,7 @@ const CreateClassPage = () => {
                       type="button"
                       disabled={(parseInt(retentionDays, 10) || 0) >= 10}
                       onClick={() => setField("retentionDays", Math.min(10, (parseInt(retentionDays, 10) || 0) + 1))}
-                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >
                       <Plus size={14} />
                     </button>
@@ -1246,7 +1286,7 @@ const CreateClassPage = () => {
               </div>}
 
               {/* Outer Gray Container */}
-              <div className={`bg-white dark:bg-[#222222] rounded-2xl p-4 border ${errors.checkedDays ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"} flex flex-col gap-4`}>
+              <div className={`bg-white dark:bg-[#222222] rounded-2xl p-4 border ${errors.checkedDays || startDateWeekdayMismatch ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"} flex flex-col gap-4`}>
                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
                   {cc.chooseDays || "Choose days of the week"}
                 </span>
@@ -1261,11 +1301,16 @@ const CreateClassPage = () => {
                         key={day.key}
                         aria-pressed={isChecked}
                         disabled={!isEditMode && recurrence.frequency === "daily"}
-                        onClick={() => (isEditMode || recurrence.frequency !== "daily") && handleToggleDay(day.key)}
-                        className={`flex flex-col gap-1.5 sm:gap-2 py-2 cursor-pointer select-none transition-all rounded-lg ${isChecked ? "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A]" : "bg-transparent hover:bg-white dark:hover:bg-[#2A2A2A]"
+                        onClick={() => {
+                          if (isEditMode || recurrence.frequency !== "daily") {
+                            handleToggleDay(day.key)
+                            clearError("startDateMismatch")
+                          }
+                        }}
+                        className={`flex flex-col gap-1.5 sm:gap-2 py-2 cursor-pointer select-none transition-all rounded-lg ${isChecked ? "bg-[#990011] dark:bg-[#B20514] text-white" : "bg-transparent hover:bg-white dark:hover:bg-[#2A2A2A]"
                           }`}
                       >
-                        <span className={`text-[10px] font-black uppercase tracking-wider ${isChecked ? "text-white dark:text-[#1A1A1A]" : "text-gray-400 dark:text-gray-500"}`}>
+                        <span className={`text-[10px] font-black uppercase tracking-wider ${isChecked ? "text-white" : "text-gray-400 dark:text-gray-500"}`}>
                           {cc.days?.[day.key]?.short || cc.days?.[day.key]?.code || day.label}
                         </span>
                         <div className="flex justify-center">
@@ -1296,7 +1341,7 @@ const CreateClassPage = () => {
                       <div key={day.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 first:pt-0 border-t border-border dark:border-[#3F3F3F] first:border-t-0">
                         {/* Day badge & label */}
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] font-extrabold text-xs flex items-center justify-center flex-shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-extrabold text-xs flex items-center justify-center flex-shrink-0">
                             {cc.days?.[day.key]?.code || cc.days?.[day.key]?.short || day.code}
                           </div>
                           <span className="text-sm font-bold text-gray-800 dark:text-gray-200">
@@ -1359,9 +1404,14 @@ const CreateClassPage = () => {
                   className="hidden"
                   onChange={handleThumbnailFileChange}
                 />
-                {thumbnailPreview ? (
+                {safeThumbnailPreviewUrl && !thumbnailError ? (
                   <div className="relative w-full max-h-[190px] flex justify-center overflow-hidden rounded-xl">
-                    <img src={thumbnailPreview} alt="Class thumbnail preview" className="object-contain max-h-[180px]" />
+                    <img
+                      src={safeThumbnailPreviewUrl}
+                      alt="Class thumbnail preview"
+                      onError={() => setFailedThumbnailUrl(safeThumbnailPreviewUrl)}
+                      className="object-contain max-h-[180px]"
+                    />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus:opacity-100 flex items-center justify-center text-white font-semibold text-sm transition-opacity rounded-xl">
                       {cc.changeThumbnail || "Change image"}
                     </div>
@@ -1470,7 +1520,7 @@ const CreateClassPage = () => {
         </div>
 
         {/* BOTTOM ACTION BAR */}
-        <div className={`flex flex-col sm:flex-row ${isEditMode ? "justify-end" : "justify-between"} items-stretch sm:items-center gap-4 sm:gap-6 pt-6 border-t border-border dark:border-[#3F3F3F] mt-auto w-full`}>
+        <div className={`mb-4 flex flex-col sm:flex-row ${isEditMode ? "justify-end" : "justify-between"} items-stretch sm:items-center gap-4 sm:gap-6 pt-6 border-t border-border dark:border-[#3F3F3F] mt-auto w-full`}>
           {/* Left Side: Fee detail (only shown when creating a new class) */}
           {!isEditMode && (
             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -1550,7 +1600,7 @@ const CreateClassPage = () => {
             <button
               type="submit"
               disabled={isFormBusy}
-              className="w-full sm:w-auto h-11 px-7 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-bold text-xs rounded-full transition-all active:scale-95 shadow-sm hover:shadow-md flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+              className="w-full sm:w-auto h-11 px-7 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold text-xs rounded-full transition-all active:scale-95 shadow-sm hover:shadow-md flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isEditMode
                 ? (cc.saveChanges || "Save Changes")

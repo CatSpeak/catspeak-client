@@ -7,6 +7,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mediaState = vi.hoisted(() => ({ isMobile: false }))
 const mediaQuery = vi.hoisted(() => vi.fn())
+const setIsDesktopExpanded = vi.hoisted(() => vi.fn())
 
 vi.mock("@/shared/hooks/useMediaQuery", () => ({
   useMediaQuery: (query) => {
@@ -16,10 +17,6 @@ vi.mock("@/shared/hooks/useMediaQuery", () => ({
 }))
 
 vi.mock("@/shared/hooks/useScrollLock", () => ({
-  default: vi.fn(),
-}))
-
-vi.mock("@/shared/hooks/useClickOutside", () => ({
   default: vi.fn(),
 }))
 
@@ -70,7 +67,7 @@ vi.mock("@/shared/context/ThemeContext", () => ({
 }))
 
 vi.mock("@/shared/context/SidebarContext", () => ({
-  useSidebar: () => ({ setIsDesktopExpanded: vi.fn() }),
+  useSidebar: () => ({ setIsDesktopExpanded }),
 }))
 
 vi.mock("@/features/auth", () => ({
@@ -121,6 +118,7 @@ describe("ISS-33: ProfileDropdown md breakpoint (768px)", () => {
   beforeEach(() => {
     mediaState.isMobile = false
     mediaQuery.mockClear()
+    setIsDesktopExpanded.mockClear()
   })
 
   afterEach(() => {
@@ -173,5 +171,61 @@ describe("ISS-33: ProfileDropdown md breakpoint (768px)", () => {
     )
     expect(hasBackHeader).toBe(true)
     expect(document.body.textContent).toContain("Giao diện")
+  })
+
+  it("closes from an outside click without collapsing the sidebar", () => {
+    mediaState.isMobile = false
+    const container = render()
+    clickAvatar(container)
+    expect(container.querySelector("button").getAttribute("aria-expanded")).toBe(
+      "true",
+    )
+
+    act(() => {
+      document.body.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true }),
+      )
+    })
+
+    expect(container.querySelector("button").getAttribute("aria-expanded")).toBe(
+      "false",
+    )
+    expect(setIsDesktopExpanded).not.toHaveBeenCalled()
+  })
+
+  it("swallows the dismissing click on the sidebar dock so it cannot toggle the sidebar", () => {
+    mediaState.isMobile = false
+    const dock = document.createElement("aside")
+    dock.setAttribute("data-tour", "main-sidebar")
+    const dockRail = document.createElement("div")
+    const dockLink = document.createElement("a")
+    dockLink.href = "#rooms"
+    const dockClick = vi.fn(() => setIsDesktopExpanded((expanded) => !expanded))
+    dockLink.addEventListener("click", dockClick)
+    dockRail.appendChild(dockLink)
+    dock.appendChild(dockRail)
+    document.body.appendChild(dock)
+
+    const container = render()
+    clickAvatar(container)
+    expect(container.querySelector("button").getAttribute("aria-expanded")).toBe(
+      "true",
+    )
+
+    act(() => {
+      dockLink.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+      const clickEvent = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+      })
+      dockLink.dispatchEvent(clickEvent)
+      expect(clickEvent.defaultPrevented).toBe(false)
+    })
+
+    expect(container.querySelector("button").getAttribute("aria-expanded")).toBe(
+      "false",
+    )
+    expect(dockClick).not.toHaveBeenCalled()
+    expect(setIsDesktopExpanded).not.toHaveBeenCalled()
   })
 })

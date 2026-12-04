@@ -42,7 +42,7 @@ export const SingleClassVoucherNoticeModal = ({
       footer={
         <div className="flex items-center justify-end gap-2">
           <PillButton variant="secondary" onClick={onClose}>
-            {nm.cancelButton || cm.cancel || "Hủy"}
+            {nm.cancelButton || t?.cancel || cm.cancel || "Hủy"}
           </PillButton>
           <PillButton variant="primary" onClick={handleProceed}>
             {nm.singleClassButton || "Tạo voucher lớp học"}
@@ -94,7 +94,7 @@ export const NoClassesWarningModal = ({
       footer={
         <div className="flex items-center justify-end gap-2">
           <PillButton variant="secondary" onClick={onClose}>
-            {nm.closeButton || cm.close || "Đóng"}
+            {nm.closeButton || t?.close || cm.close || "Đóng"}
           </PillButton>
           <PillButton
             variant="primary"

@@ -57,7 +57,8 @@ const DataTable = ({
         padding="!p-0"
         className={`overflow-hidden flex-1 hidden md:block shadow-none !border-border dark:!border-[#3F3F3F] !rounded-xl ${className}`}
       >
-        <table className={`w-full text-left border-collapse ${tableClassName}`}>
+        <div className="w-full overflow-x-auto">
+          <table className={`w-full text-left border-collapse ${tableClassName}`}>
           <thead>
             <tr className={headerRowClassName}>
               {columns.map((col) => (
@@ -111,6 +112,7 @@ const DataTable = ({
             })}
           </tbody>
         </table>
+        </div>
       </FluentCard>
 
       {/* Mobile card layout — visible only on mobile */}

@@ -13,6 +13,30 @@ import {
   TEACHER_HIGHLIGHT_TAGS,
   getTeacherTagLabel,
 } from "../../constants/teacherEvaluation"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const ReviewerPanelAvatar = ({ src, name }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt={name || "Học viên"}
+        onError={() => setFailedSrc(safeSrc)}
+        className="h-full w-full object-cover"
+      />
+    )
+  }
+
+  return (
+    <span className="flex h-full w-full items-center justify-center text-[9px] font-black text-slate-500 dark:text-gray-300">
+      {(name || "H").slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
 
 const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
   const { isAuthenticated } = useAuth()
@@ -70,7 +94,7 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
         <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -133,7 +157,7 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
           onClick={() => setSelectedTag("ALL")}
           className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
             selectedTag === "ALL"
-              ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+              ? "border-[#990011] bg-[#990011] text-white dark:border-[#B20514] dark:bg-[#B20514]"
               : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
           }`}
         >
@@ -146,7 +170,7 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
             onClick={() => setSelectedTag(tag.code)}
             className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
               selectedTag === tag.code
-                ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                ? "border-[#990011] bg-[#990011] text-white dark:border-[#B20514] dark:bg-[#B20514]"
                 : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
             }`}
           >
@@ -199,17 +223,7 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
                     <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-[#2A2A2A]">
-                      {review.studentAvatar ? (
-                        <img
-                          src={review.studentAvatar}
-                          alt={review.studentName || "Học viên"}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-[9px] font-black text-slate-500 dark:text-gray-300">
-                          {(review.studentName || "H").slice(0, 1).toUpperCase()}
-                        </span>
-                      )}
+                      <ReviewerPanelAvatar src={review.studentAvatar} name={review.studentName} />
                     </span>
                     <span className="truncate">{review.studentName}</span>
                     {review.isAnonymous && (

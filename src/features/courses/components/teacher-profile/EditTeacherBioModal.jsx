@@ -73,7 +73,7 @@ const EditTeacherBioModal = ({ open, onClose, teacher, t }) => {
               type="button"
               onClick={handleSave}
               disabled={isSaving || isTooLong}
-              className="rounded-xl bg-[#990011] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#80000e] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+              className="rounded-xl bg-[#990011] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#80000e] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#B20514]"
             >
               {isSaving
                 ? t?.profile?.personalInfo?.saving || "Đang lưu..."

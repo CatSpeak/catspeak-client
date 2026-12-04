@@ -185,8 +185,50 @@ export const CLASS_STATUS_CONFIG = {
   OPEN: { bgClass: "bg-[#EFF6FF]", textClass: "text-[#1D4ED8]", dotClass: null, hasPing: false },
   OPEN_FOR_ENROLLMENT: { bgClass: "bg-[#EFF6FF]", textClass: "text-[#1D4ED8]", dotClass: null, hasPing: false },
   UPCOMING: { bgClass: "bg-[#EEF2FF]", textClass: "text-[#4F46E5]", dotClass: null, hasPing: false },
+  SCHEDULED: { bgClass: "bg-[#EEF2FF]", textClass: "text-[#4F46E5]", dotClass: null, hasPing: false },
   NOT_STARTED: { bgClass: "bg-[#FEF3C7]", textClass: "text-[#D97706]", dotClass: null, hasPing: false },
   ARCHIVED: { bgClass: "bg-[#F3F4F6]", textClass: "text-[#6B7280]", dotClass: null, hasPing: false },
+}
+
+export const resolveSessionPillStatus = ({
+  classStatus,
+  startTime,
+  endTime,
+  nowMs = Date.now(),
+  liveWindowBeforeMs = 15 * 60 * 1000,
+} = {}) => {
+  const upper = String(classStatus || "").trim().toUpperCase()
+  if (upper === "LIVE") return "LIVE"
+  const startDate = ensureDate(startTime)
+  const endDate = ensureDate(endTime)
+  const startMs = startDate ? startDate.getTime() : NaN
+  const endMs = endDate ? endDate.getTime() : NaN
+
+  if (Number.isFinite(startMs)) {
+    if (
+      Number.isFinite(endMs) &&
+      nowMs >= startMs - liveWindowBeforeMs &&
+      nowMs <= endMs
+    ) {
+      return "LIVE"
+    }
+    if (
+      !Number.isFinite(endMs) &&
+      nowMs >= startMs - liveWindowBeforeMs &&
+      nowMs <= startMs + 2 * 60 * 60 * 1000
+    ) {
+      return "LIVE"
+    }
+    if (
+      startMs > nowMs &&
+      (upper === "TEACHING" || upper === "SCHEDULED" || !upper)
+    ) {
+      return "UPCOMING"
+    }
+  } else if (upper === "TEACHING") {
+    return "UPCOMING"
+  }
+  return upper || ""
 }
 
 /**
@@ -213,7 +255,19 @@ export const getSafeMediaUrl = (value) => {
       const codePoint = character.codePointAt(0)
       return codePoint <= 31 || codePoint === 127
     })
-    if (hasControlCharacter || trimmedValue.startsWith("#")) return null
+    if (
+      hasControlCharacter
+      || trimmedValue.startsWith("#")
+      || trimmedValue.startsWith("//")
+      || trimmedValue.includes("\\")
+    ) {
+      return null
+    }
+
+    const schemeMatch = trimmedValue.match(/^([a-z][a-z0-9+.-]*):/i)
+    if (schemeMatch && !["http", "https"].includes(schemeMatch[1].toLowerCase())) {
+      return null
+    }
 
     const baseUrl = typeof window !== "undefined"
       ? window.location.origin
@@ -287,6 +341,26 @@ export const getClassEnrollmentIssue = ({
     && capacity > 0
     && enrolledCount >= capacity
   ) {
+    return "full"
+  }
+
+  // The class list endpoint exposes `remainingSlots`, which is authoritative
+  // even when `enrolledCount` is missing/stale (e.g. /explore-courses/class/6
+  // returns capacity 5, remainingSlots 0, enrolledCount 0).
+  const remainingSlotsValue = classData.remainingSlots
+  const hasRemainingSlots = (
+    remainingSlotsValue !== null
+    && remainingSlotsValue !== undefined
+    && remainingSlotsValue !== ""
+  )
+  const remainingSlots = Number(remainingSlotsValue)
+  if (
+    hasRemainingSlots
+    && (!Number.isFinite(remainingSlots) || remainingSlots < 0)
+  ) {
+    return "unavailable"
+  }
+  if (hasRemainingSlots && remainingSlots === 0) {
     return "full"
   }
 

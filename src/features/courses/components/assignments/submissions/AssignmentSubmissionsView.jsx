@@ -12,6 +12,7 @@ import {
   useDownloadAssignmentGradeSheetMutation,
   useGetAssignmentByIdQuery,
   useGetAssignmentSubmissionsQuery,
+  useGetClassDetailQuery,
   useGradeSubmissionMutation,
   useOpenAssignmentMutation,
   useReturnSubmissionMutation,
@@ -30,6 +31,7 @@ import {
 } from "../../../utils/submissionUtils"
 import AssignmentGradingWorkspace from "./AssignmentGradingWorkspace"
 import AssignmentSubmissionsList from "./AssignmentSubmissionsList"
+import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
 
 const SUBMISSION_STATUSES = new Set([
   "graded",
@@ -105,7 +107,12 @@ const getAssignmentFromResponse = (response) => {
 
 const getSubmissionsFromResponse = (response) => {
   const payload = unwrapResponse(response)
-  return Array.isArray(payload) ? payload : null
+  if (Array.isArray(payload)) return payload
+  if (isRecord(payload)) {
+    const submissionsList = payload.data ?? payload.Data
+    if (Array.isArray(submissionsList)) return submissionsList
+  }
+  return null
 }
 
 const getAssignmentMaxScore = (assignment) => {
@@ -187,6 +194,9 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
     classId,
     assignmentId,
   }, { skip: !classId || !assignmentId })
+  const { data: classDetailResponse } = useGetClassDetailQuery(classId, {
+    skip: !classId,
+  })
   const [closeAssignment, { isLoading: isClosingAssignment }] = useCloseAssignmentMutation()
   const [openAssignment, { isLoading: isOpeningAssignment }] = useOpenAssignmentMutation()
   const [deleteAssignment, { isLoading: isDeletingAssignment }] = useDeleteAssignmentMutation()
@@ -246,14 +256,45 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
   )
   const assignmentExpired = isAssignmentExpired(currentAssignment, nowMs)
   const assignmentDueLabel = formatDateTime(currentAssignment?.dueDate)
-  const assignmentMembers = useMemo(
-    () => (
-      Array.isArray(currentAssignment?.members)
-        ? currentAssignment.members
-        : []
-    ),
-    [currentAssignment?.members]
-  )
+  const submissionsPayload = isRecord(submissionsResponse)
+    ? (isRecord(submissionsResponse.data)
+      ? submissionsResponse.data
+      : (isRecord(submissionsResponse.Data) ? submissionsResponse.Data : submissionsResponse))
+    : null
+  const classDetailRaw = unwrapResponse(classDetailResponse)
+  const classDetailPayload = isRecord(classDetailRaw) ? classDetailRaw : null
+  const assignmentMembers = useMemo(() => {
+    const candidates = [
+      submissionsPayload?.members ?? submissionsPayload?.Members,
+      currentAssignment?.members ?? currentAssignment?.Members,
+      classDetailPayload?.members ?? classDetailPayload?.Members,
+      classDetailPayload?.students,
+      classDetailPayload?.enrollments,
+    ]
+    return candidates.find(Array.isArray) || []
+  }, [
+    submissionsPayload?.members,
+    submissionsPayload?.Members,
+    currentAssignment?.members,
+    currentAssignment?.Members,
+    classDetailPayload,
+  ])
+  const resolvedTotalStudents = useMemo(() => {
+    const candidates = [
+      submissionsPayload?.totalStudents ?? submissionsPayload?.TotalStudents,
+      classDetailPayload?.studentCount,
+      classDetailPayload?.enrolledCount,
+    ]
+    for (const candidate of candidates) {
+      const count = Number(candidate)
+      if (Number.isInteger(count) && count >= 0) return count
+    }
+    return null
+  }, [
+    submissionsPayload?.totalStudents,
+    submissionsPayload?.TotalStudents,
+    classDetailPayload,
+  ])
   const students = useMemo(() => buildSubmissionStudentList({
     members: assignmentMembers,
     submissions,
@@ -468,38 +509,25 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
     }
 
     downloadInFlightRef.current = true
-    let downloadUrl = ""
-    let downloadLink = null
     try {
       const response = await downloadGradeSheet({ classId, assignmentId }).unwrap()
-      const blob = response instanceof Blob
-        ? response
-        : (response?.data instanceof Blob ? response.data : null)
-      const responseType = blob?.type?.toLowerCase() || ""
-      if (
-        !blob
-        || blob.size <= 0
-        || responseType.includes("json")
-        || responseType.startsWith("text/")
-      ) {
-        throw new Error(gradingTranslations.invalidGradeSheetResponse)
+      if (!componentActiveRef.current) {
+        if (response?.objectUrl && typeof window !== "undefined") {
+          window.URL?.revokeObjectURL?.(response.objectUrl)
+        }
+        return
       }
-
-      if (!componentActiveRef.current) return
-
-      downloadUrl = window.URL.createObjectURL(blob)
-      downloadLink = document.createElement("a")
-      downloadLink.href = downloadUrl
-      downloadLink.download = gradingTranslations.gradeSheetDownloadName.replace(
+      const fileName = gradingTranslations.gradeSheetDownloadName.replace(
         "{{assignmentTitle}}",
         sanitizeDownloadName(
           assignmentTitle,
           gradingTranslations.gradeSheetFileName,
         ),
       )
-      downloadLink.style.display = "none"
-      document.body.appendChild(downloadLink)
-      downloadLink.click()
+      triggerFileDownloadFromResult(response, fileName, {
+        rejectText: true,
+        invalidResponseMessage: gradingTranslations.invalidGradeSheetResponse,
+      })
       toast.success(gradingTranslations.toastDownloadSuccess)
     } catch (error) {
       if (!componentActiveRef.current) return
@@ -510,10 +538,6 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
         gradingTranslations.toastDownloadError
       ))
     } finally {
-      downloadLink?.remove()
-      if (downloadUrl) {
-        window.setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 0)
-      }
       downloadInFlightRef.current = false
     }
   }
@@ -749,6 +773,7 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
       assignmentMaxScore={assignmentMaxScore}
       classId={classId}
       students={students}
+      totalStudents={resolvedTotalStudents}
       studentSearch={studentSearch}
       activeFilter={activeFilter}
       currentPage={currentPage}

@@ -83,6 +83,9 @@ const DeleteFolderModal = ({ open, onClose, onSuccess, item }) => {
 
   const footer = (
     <div className="flex items-center justify-end gap-2">
+      <PillButton variant="outline" onClick={onClose} disabled={isLoading}>
+        {t.common?.cancel || t.cancel || t.materials.cancel || "Hủy"}
+      </PillButton>
       <PillButton
         onClick={handleDelete}
         loading={isLoading}

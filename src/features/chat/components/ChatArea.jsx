@@ -276,7 +276,26 @@ const ChatArea = ({
     [onSendVoice, scrollToBottomOptimally],
   )
 
-  if (!conversation) return null
+  if (!conversation) {
+    if (!isLoading) return null
+
+    // Conversation metadata is still syncing (e.g. a freshly created group).
+    // Keep the right pane occupied with the same frame instead of going blank.
+    return (
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-white dark:bg-[#1A1A1A] lg:border lg:border-border dark:lg:border-[#3F3F3F] lg:rounded-xl">
+        <div className="flex items-center gap-4 px-4 h-[72px] border-b border-border dark:border-[#3F3F3F] shrink-0">
+          <Skeleton className="h-10 w-10 rounded-full" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-32 rounded" />
+            <Skeleton className="h-3 w-20 rounded" />
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 min-h-0">
+          <ChatMessagesSkeleton />
+        </div>
+      </div>
+    )
+  }
 
   // ── Render message list from grouped items hook ──
   const renderMessages = () => {

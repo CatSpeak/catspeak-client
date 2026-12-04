@@ -1,10 +1,13 @@
 import React, { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
-import { ArrowLeft, Clock, FileText, Upload, X, Check, RefreshCcw } from 'lucide-react'
+import { ArrowLeft, Clock, FileText, Upload, X, Check, RefreshCcw, Lock } from 'lucide-react'
 import { PillButton } from '@/shared/components/ui/buttons'
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useSubmitAssignmentMutation } from "@/store/api/coursesApi"
+import {
+  useGetStudentCurriculumByClassQuery,
+  useSubmitAssignmentMutation,
+} from "@/store/api/coursesApi"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import FluentCard from '@/shared/components/ui/FluentCard'
 import HorizontalCard from '@/shared/components/ui/HorizontalCard'
@@ -54,10 +57,19 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   const [selectedFiles, setSelectedFiles] = useState([])
   const fileInputRef = useRef(null)
   const [isResubmitting, setIsResubmitting] = useState(false)
+  const [submittedSubmission, setSubmittedSubmission] = useState(null)
 
   // API Queries
   const targetAssignmentId = itemData?.itemId
   const [submitAssignment, { isLoading: isSubmitting }] = useSubmitAssignmentMutation()
+  // The lecture-hall list caches the student curriculum under the "Curriculum"
+  // tag, which the submit mutation does not invalidate. Subscribing here lets
+  // us refetch it after a successful (late) submission so the "Nộp muộn" badge
+  // is current when the student returns to the list.
+  const { refetch: refetchStudentCurriculum } = useGetStudentCurriculumByClassQuery(
+    classId,
+    { skip: !classId },
+  )
 
   if (!itemData) {
     return (
@@ -80,7 +92,9 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   // Derived States & Dictionaries
   const assignmentData = itemData?.assignment || itemData
   const apiAssignment = assignmentData
-  const apiSubmission = assignmentData?.studentSubmission
+  // Prefer the just-submitted DTO so the submitted/late state is visible
+  // immediately (the itemData prop is a snapshot taken when the detail opened).
+  const apiSubmission = submittedSubmission || assignmentData?.studentSubmission
 
   const dict = t.courses?.lectureHall?.curriculum || {}
 
@@ -207,11 +221,24 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
     });
 
     try {
-      await submitAssignment({
+      const savedSubmission = await submitAssignment({
         classId,
         assignmentId: targetAssignmentId,
         formData
       }).unwrap();
+
+      const submissionPayload = savedSubmission?.data ?? savedSubmission
+      if (submissionPayload && typeof submissionPayload === "object") {
+        setSubmittedSubmission(submissionPayload)
+      } else {
+        // No DTO in the response: fall back to synthesising the late/submitted
+        // state locally so the badge is not stale.
+        setSubmittedSubmission({
+          status: isExpired ? "Late" : "Submitted",
+          submittedAt: new Date().toISOString(),
+        })
+      }
+      refetchStudentCurriculum()
 
       toast.success(sa.submitSuccess || "Nộp bài thành công!");
       setSelectedFiles([]);
@@ -384,6 +411,22 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
               </FluentCard>
             )}
           </>
+        ) : !allowSubmission ? (
+          <FluentCard className="p-4 sm:p-6 mb-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] border-t-4 border-t-red-500">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-xl bg-[#FEF2F2] dark:bg-red-950/40 flex items-center justify-center shrink-0">
+                <Lock size={24} className="text-[#EF4444] dark:text-red-400" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-[#1A1A1A] dark:text-white">
+                  {sa.submissionsClosedHeading || "Đã đóng nhận bài"}
+                </h2>
+                <p className="text-sm text-[#7B7979] dark:text-gray-400">
+                  {sa.submissionsClosedOrExpired || "Đã quá hạn nộp bài — Bài tập này không cho phép nộp muộn."}
+                </p>
+              </div>
+            </div>
+          </FluentCard>
         ) : (
           <FluentCard className="p-4 sm:p-6 mb-6 space-y-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F]">
             <div className="flex items-center justify-between">

@@ -4,7 +4,8 @@ import FluentCard from "@/shared/components/ui/FluentCard"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
 import { DatePicker } from "@/shared/components/ui/inputs"
 import Dropdown from "@/shared/components/ui/Dropdown"
-import { countryOptions, getCountryOption } from "@/shared/constants/countriesOptions"
+import { countryOptions, getCountryLabel, getCountryOption } from "@/shared/constants/countriesOptions"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import { useUpdateInstructorBasicInfoMutation } from "@/store/api/instructorApi"
 import { parseApiError } from "@/shared/utils/apiError"
 import { toast } from "@/shared/utils/toastBridge"
@@ -50,6 +51,7 @@ const inputClass = "!h-9 !rounded-[7px] !px-3 text-xs"
 
 const PersonalInfoCard = ({ profile, t }) => {
   const ins = t.profile?.instructor || {}
+  const { language } = useLanguage()
   const [updateBasicInfo, { isLoading: isSaving }] =
     useUpdateInstructorBasicInfoMutation()
 
@@ -91,6 +93,29 @@ const PersonalInfoCard = ({ profile, t }) => {
     () => getCountryOption(rawNationality),
     [rawNationality],
   )
+  const nationalityLabel = useMemo(
+    () => getCountryLabel(rawNationality, "", language),
+    [rawNationality, language],
+  )
+
+  const rawNativeLanguage = pick(profile, "nativeLanguage", "NativeLanguage")
+  const nativeLanguageLabel = useMemo(() => {
+    if (!rawNativeLanguage) return ""
+    const normalized = String(rawNativeLanguage).trim().toLowerCase()
+    const aliases = {
+      vietnamese: "Tiếng Việt",
+      chinese: "中文",
+      japanese: "日本語",
+      english: "English",
+    }
+    const canonical = aliases[normalized] || String(rawNativeLanguage).trim()
+    const option = nativeLanguageOptions.find(
+      (item) =>
+        item.value.toLowerCase() === canonical.toLowerCase() ||
+        item.label.toLowerCase() === normalized,
+    )
+    return option?.label || String(rawNativeLanguage).trim()
+  }, [nativeLanguageOptions, rawNativeLanguage])
 
   const startEdit = () => {
     const rawDob = pick(profile, "dateOfBirth", "DateOfBirth")
@@ -387,11 +412,11 @@ const PersonalInfoCard = ({ profile, t }) => {
             {nationalityOption ? (
               <span className="inline-flex items-center gap-2 text-xs text-[#101828] dark:text-neutral-200">
                 {nationalityOption.icon}
-                <span>{nationalityOption.label}</span>
+                <span>{nationalityLabel}</span>
               </span>
             ) : (
               <span className="break-words text-xs text-[#101828] dark:text-neutral-200">
-                {rawNationality || "—"}
+                {nationalityLabel || "—"}
               </span>
             )}
           </Row>
@@ -400,7 +425,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             label={ins.nativeLanguage || "Ngôn ngữ mẹ đẻ"}
           >
             <span className="break-words text-xs text-[#101828] dark:text-neutral-200">
-              {pick(profile, "nativeLanguage", "NativeLanguage") || "—"}
+              {nativeLanguageLabel || "—"}
             </span>
           </Row>
           <Row icon={<MapPin size={20} />} label={ins.address || "Địa chỉ"}>

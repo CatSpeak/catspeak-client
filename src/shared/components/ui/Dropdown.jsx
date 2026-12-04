@@ -47,6 +47,7 @@ const Dropdown = ({
   searchDebounceMs = 300, // Debounce delay in ms for handleSearch
   closeOnSelect, // Optional boolean override for closing dropdown on select
   ariaLabel, // Optional accessible name for the default trigger
+  placement = "auto", // "auto" | "down" | "up" - force the portal direction
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -138,8 +139,15 @@ const Dropdown = ({
         const spaceBelow = window.innerHeight - rect.bottom
         const spaceAbove = rect.top
 
-        // Flip up if there's less than ~300px below and more space above
-        const flipUp = spaceBelow < 300 && spaceAbove > spaceBelow
+        // Flip up if there's less than ~300px below and more space above.
+        // `placement` can force the direction for callers that know the menu
+        // must not cover the fields above it.
+        const flipUp =
+          placement === "up"
+            ? true
+            : placement === "down"
+              ? false
+              : spaceBelow < 300 && spaceAbove > spaceBelow
 
         // Viewport width excluding scrollbar
         const viewportWidth =
@@ -229,7 +237,7 @@ const Dropdown = ({
         observer?.disconnect()
       }
     }
-  }, [isOpen, align])
+  }, [isOpen, align, placement])
 
   // Filter options: if handleSearch is provided, parent/API controls options
   const filteredOptions = useMemo(() => {

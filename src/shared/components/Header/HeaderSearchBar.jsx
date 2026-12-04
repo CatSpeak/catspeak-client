@@ -234,8 +234,8 @@ const HeaderSearchBar = () => {
                         <IconButton
                           variant="ghost"
                           onClick={() => setIsExpanded(false)}
-                          aria-label="Back"
-                          title="Close"
+                          aria-label={t.back || t.common?.back || "Back"}
+                          title={t.close || t.common?.close || "Close"}
                         >
                           <ArrowLeft />
                         </IconButton>
@@ -258,8 +258,8 @@ const HeaderSearchBar = () => {
                         <IconButton
                           variant="secondary"
                           onClick={() => setIsExpanded(false)}
-                          title="Close (Esc)"
-                          aria-label="Close search"
+                          title={t.close || t.common?.close || "Close (Esc)"}
+                          aria-label={t.close || t.common?.close || "Close search"}
                           className="shrink-0"
                         >
                           <X />

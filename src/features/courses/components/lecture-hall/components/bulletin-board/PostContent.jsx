@@ -2,13 +2,35 @@ import React from "react"
 import { Clock } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
-import { getFileIcon } from "../../utils/fileUtils"
+import ProtectedImage from "@/shared/components/ui/ProtectedImage"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import {
   isProtectedMediaUrl,
   openAuthenticatedMediaInNewTab,
 } from "@/shared/utils/authenticatedMedia"
 import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+
+const POST_THUMBNAIL_PLACEHOLDER = (
+  <div className="w-full h-[240px] md:h-[300px] bg-[#D9D9D9] dark:bg-[#2A2A2A] rounded-2xl"></div>
+)
+
+const PostThumbnail = ({ src }) => {
+  const safeSrc = getSafeMediaUrl(src)
+
+  if (!safeSrc) return POST_THUMBNAIL_PLACEHOLDER
+
+  return (
+    <div className="w-full rounded-2xl overflow-hidden bg-[#F8F9FA] dark:bg-[#222222]">
+      <ProtectedImage
+        src={safeSrc}
+        alt="Thumbnail"
+        fallback={POST_THUMBNAIL_PLACEHOLDER}
+        className="w-full h-auto object-cover max-h-[400px]"
+      />
+    </div>
+  )
+}
 
 /**
  * Hiển thị nội dung chi tiết của một bài đăng bảng tin.
@@ -59,7 +81,7 @@ const PostContent = ({ post = {} }) => {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Avatar
-            src={authorAvatar}
+            src={getSafeMediaUrl(authorAvatar)}
             name={authorName}
             alt={authorName}
             size={48}
@@ -85,13 +107,7 @@ const PostContent = ({ post = {} }) => {
       </h2>
 
       {/* Image / Thumbnail */}
-      {thumbnailUrl ? (
-        <div className="w-full rounded-2xl overflow-hidden bg-[#F8F9FA] dark:bg-[#222222]">
-          <img src={thumbnailUrl} alt="Thumbnail" className="w-full h-auto object-cover max-h-[400px]" />
-        </div>
-      ) : (
-        <div className="w-full h-[240px] md:h-[300px] bg-[#D9D9D9] dark:bg-[#2A2A2A] rounded-2xl"></div>
-      )}
+      <PostThumbnail src={thumbnailUrl} />
 
       {/* Content */}
       {content && (

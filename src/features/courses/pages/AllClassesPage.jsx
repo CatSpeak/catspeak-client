@@ -8,7 +8,11 @@ import { Breadcrumb, Pagination, Tabs } from "@/shared/components/ui/navigation"
 import ClassTable from "../components/ClassTable"
 import CourseTablePageHeader from "../components/CourseTablePageHeader"
 import { usePaginatedSearch } from "../hooks/usePaginatedSearch"
-import { mapClassTableRow } from "../utils/courseTransforms"
+import {
+  mapClassTableRow,
+  normalizeCourseStatusKey,
+  toApiStatusFilter,
+} from "../utils/courseTransforms"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 
 const AllClassesPage = () => {
@@ -19,7 +23,9 @@ const AllClassesPage = () => {
   const navigate = useNavigate()
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = searchParams.get("tab") || "all"
+  const rawTab = searchParams.get("tab") || "all"
+  const normalizedTabKey = normalizeCourseStatusKey(rawTab)
+  const activeTab = normalizedTabKey === "open_for_enrollment" ? "open" : normalizedTabKey
   const {
     currentPage,
     debouncedSearchQuery,
@@ -36,7 +42,7 @@ const AllClassesPage = () => {
     refetch,
   } = useGetAllClassesQuery({
     search: debouncedSearchQuery,
-    status: activeTab === "all" ? "" : activeTab.toUpperCase(),
+    status: toApiStatusFilter(activeTab, { emptyForAll: true }),
     page: currentPage,
     pageSize: 5,
   })
@@ -47,6 +53,7 @@ const AllClassesPage = () => {
       index,
       {
         studentsRatio: ac.studentsRatio,
+        studentsCount: c.studentsCount,
         free: c.free || "Miễn phí",
         tba: c.workspaceUi?.tba,
       },
@@ -63,8 +70,9 @@ const AllClassesPage = () => {
     { value: "all", label: ac.tabAll || "All" },
     { value: "teaching", label: ac.tabTeaching || "Teaching" },
     { value: "open", label: ac.tabOpen || "Open Enrollment" },
-    { value: "archived", label: ac.tabArchived || "Archived" },
+    { value: "upcoming", label: ac.tabUpcoming || c.upcomingStatus || "Upcoming" },
     { value: "not_started", label: ac.tabNotStarted || "Coming Soon" },
+    { value: "archived", label: ac.tabArchived || "Archived" },
   ]
 
   const handleTabChange = (tab) => {
@@ -124,7 +132,7 @@ const AllClassesPage = () => {
       ) : error && data === undefined ? (
         <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
           <span>{ac.loadFailed || "Classes could not be loaded. Please try again."}</span>
-          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 text-xs font-bold text-white transition-colors">
+          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors">
             {ac.retry || "Try again"}
           </button>
         </div>

@@ -16,6 +16,7 @@ const ModalContent = ({
   title,
   description,
   ariaLabel = "Dialog",
+  ariaDescribedBy,
   showCloseButton = true,
   closeLabel,
   subHeader,
@@ -135,9 +136,9 @@ const ModalContent = ({
         } ${className}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={typeof title === "string" ? titleId : undefined}
-        aria-label={typeof title === "string" ? undefined : ariaLabel}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : ariaLabel}
+        aria-describedby={description ? descriptionId : ariaDescribedBy || undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
@@ -151,7 +152,7 @@ const ModalContent = ({
                       {title}
                     </h2>
                   ) : (
-                    title
+                    <div id={titleId}>{title}</div>
                   )
                 ) : null}
                 {description && (

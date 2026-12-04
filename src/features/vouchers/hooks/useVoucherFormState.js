@@ -106,9 +106,22 @@ export const useVoucherFormState = (initialData = null, voucherId = null) => {
       const courseList = Array.isArray(initialData.courses)
         ? initialData.courses.map((c) => c.id)
         : initialData.courseIds || []
-      const classList = Array.isArray(initialData.classes)
-        ? initialData.classes.map((c) => c.id)
-        : initialData.classIds || []
+      const classListFromClasses = Array.isArray(initialData.classes)
+        ? initialData.classes
+            .map((c) => (c && typeof c === "object" ? c.id : c))
+            .filter((id) => id != null)
+        : []
+      const fallbackClassIds = Array.isArray(initialData.classIds)
+        ? initialData.classIds.filter((id) => id != null)
+        : initialData.classId
+          ? [initialData.classId]
+          : initialData.class?.id
+            ? [initialData.class.id]
+            : []
+      const classList =
+        classListFromClasses.length > 0
+          ? classListFromClasses
+          : fallbackClassIds
 
       const isCourse = scope === SCOPE_TYPES.SPECIFIC_COURSES
 

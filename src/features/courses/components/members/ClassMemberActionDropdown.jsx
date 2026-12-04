@@ -350,9 +350,9 @@ const ClassMemberActionDropdown = ({
         trigger={
           <button
             type="button"
-            aria-label={t.common?.actions || "Tùy chọn"}
-            title={t.common?.actions || "Tùy chọn"}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#2A2A2A] active:bg-gray-200/80 dark:active:bg-[#333333] transition-all border border-transparent hover:border-gray-200 dark:hover:border-[#3F3F3F] shadow-2xs cursor-pointer"
+            aria-label={t.courses?.lectureHall?.bulletinBoard?.actionsHeader || t.actions || t.common?.actions || "Tùy chọn"}
+            title={t.courses?.lectureHall?.bulletinBoard?.actionsHeader || t.actions || t.common?.actions || "Tùy chọn"}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#2A2A2A] active:bg-gray-200/80 dark:active:bg-[#333333] transition-all border border-transparent hover:border-gray-200 dark:hover:border-[#3F3F3F] shadow-sm cursor-pointer"
           >
             {isMessaging || isActionLoading ? (
               <Loader2 size={15} className="animate-spin text-gray-500" />

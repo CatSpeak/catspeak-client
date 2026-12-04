@@ -53,7 +53,7 @@ const PublicClassFAQ = () => {
           return (
             <div
               key={idx}
-              className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-2xs transition-all"
+              className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-sm transition-all"
             >
               <button
                 type="button"

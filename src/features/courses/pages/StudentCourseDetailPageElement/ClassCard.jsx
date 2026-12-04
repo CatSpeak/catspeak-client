@@ -161,7 +161,7 @@ const ClassCard = ({
                 type="button"
                 onClick={handleShareClick}
                 className="p-1 text-gray-400 dark:text-gray-400 hover:text-cath-red-700 dark:hover:text-[#FF6B6B] transition-colors inline-flex items-center justify-center cursor-pointer"
-                title={c.classDetail?.shareClass || "Share"}
+                title={c.classDetail?.shareClass || c.student?.shareClass || "Share"}
               >
                 {linkCopied ? <Check size={16} /> : <Share2 size={16} />}
               </button>
@@ -247,7 +247,7 @@ const ClassCard = ({
                   }
                 }}
                 className={`w-full h-10 sm:h-11 px-3 sm:px-4 text-xs sm:text-sm font-bold rounded-full transition-all shadow-sm truncate text-center flex items-center justify-center ${classButton.key === "open"
-                    ? "bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white active:scale-95 cursor-pointer"
+                    ? "bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white active:scale-95 cursor-pointer"
                     : "bg-gray-100 dark:bg-[#2A2A2A] text-gray-400 dark:text-gray-500 cursor-not-allowed"
                   }`}
               >

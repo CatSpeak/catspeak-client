@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import { Check, Shield, BookOpen, Video, Award, MessageSquare } from "lucide-react"
 import { formatCurrencyVND, getSafeMediaUrl, defaultCourseThumbnail, getClassEnrollmentIssue } from "../../utils/courseUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -23,6 +23,9 @@ const PublicClassSidebarCTA = ({
       : formatCurrencyVND(tuitionValue)
 
   const thumbnailUrl = getSafeMediaUrl(classData?.thumbnailUrl) || defaultCourseThumbnail
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
+  const thumbSrc =
+    failedThumbnailUrl === thumbnailUrl ? defaultCourseThumbnail : thumbnailUrl
 
   const enrollmentIssue = isEnrolled ? null : getClassEnrollmentIssue({ classData })
 
@@ -35,12 +38,15 @@ const PublicClassSidebarCTA = ({
   ]
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 flex flex-col gap-4 shadow-xs">
+    <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 flex flex-col gap-4 shadow-sm">
       {/* Thumbnail */}
       <div className="relative h-44 rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#2A2A2A] border border-slate-100 dark:border-[#3F3F3F]">
         <img
-          src={thumbnailUrl}
+          src={thumbSrc}
           alt={classData?.title || classData?.name || ""}
+          onError={() => {
+            if (thumbSrc !== defaultCourseThumbnail) setFailedThumbnailUrl(thumbnailUrl)
+          }}
           className="w-full h-full object-cover"
         />
       </div>
@@ -64,7 +70,7 @@ const PublicClassSidebarCTA = ({
             <button
               type="button"
               onClick={onEnroll}
-              className="w-full bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm shadow-md transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm shadow-md transition-all active:scale-[0.98] cursor-pointer"
             >
               <Check size={16} /> {c.enterClass || pc.enterClass || "Vào Lớp Học"}
             </button>
@@ -72,7 +78,7 @@ const PublicClassSidebarCTA = ({
             <button
               type="button"
               disabled
-              className="w-full bg-[#b20a1c] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm opacity-90 cursor-not-allowed shadow-md"
+              className="w-full bg-[#b20a1c] dark:bg-[#B20514] text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm opacity-90 cursor-not-allowed shadow-md"
             >
               {pc.upcomingLabel || c.upcomingStatus || "Sắp diễn ra"}
             </button>
@@ -97,7 +103,7 @@ const PublicClassSidebarCTA = ({
               type="button"
               onClick={onEnroll}
               disabled={isEnrolling}
-              className="w-full bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm shadow-md transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#B20514] dark:hover:bg-[#990011] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm shadow-md transition-all active:scale-[0.98] cursor-pointer"
             >
               {isEnrolling ? (pc.processing || "Đang xử lý...") : (c.enrollNow || pc.enrollNow || "Đăng Ký Ngay")}
             </button>

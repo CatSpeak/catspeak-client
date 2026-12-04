@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { BadgeCheck, Briefcase } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -22,6 +22,8 @@ const PublicClassInstructor = ({ classData }) => {
   const teacherAvatar = getSafeMediaUrl(
     teacher.avatar || teacher.avatarImageUrl || teacher.avatarUrl,
   )
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const avatarError = Boolean(teacherAvatar) && failedAvatarUrl === teacherAvatar
   const teacherBio =
     teacher.introduction ||
     teacher.description ||
@@ -38,7 +40,7 @@ const PublicClassInstructor = ({ classData }) => {
         {pc.instructorTitle || "Thông tin giảng viên"}
       </h2>
 
-      <div className="border border-border dark:border-[#3F3F3F] rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col gap-4 bg-gradient-to-br from-white via-white/80 to-rose-100/30 dark:from-[#1A1A1A] dark:via-[#1A1A1A] dark:to-rose-950/20">
+      <div className="border border-border dark:border-[#3F3F3F] rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col gap-4 bg-gradient-to-br from-white via-white/80 to-rose-100/30 dark:from-[#1A1A1A] dark:via-[#1A1A1A] dark:to-rose-950/20">
         {/* Avatar + Teacher Info (Clickable Block) */}
         <div
           className="group cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6 w-fit transition-all duration-200"
@@ -51,10 +53,11 @@ const PublicClassInstructor = ({ classData }) => {
         >
           {/* Avatar */}
           <div className="shrink-0">
-            {teacherAvatar ? (
+            {teacherAvatar && !avatarError ? (
               <img
                 src={teacherAvatar}
                 alt={teacherName}
+                onError={() => setFailedAvatarUrl(teacherAvatar)}
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-md transition-transform duration-200 group-hover:scale-105"
               />
             ) : (

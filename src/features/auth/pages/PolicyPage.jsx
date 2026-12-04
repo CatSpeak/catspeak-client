@@ -21,7 +21,7 @@ const PolicyPage = () => {
     privacyPolicy.intro ||
     "Cam kết bảo vệ quyền riêng tư và dữ liệu cá nhân của người dùng."
   const backToTopLabel =
-    policy.backToTop || t.common?.scrollToTop || "Lên đầu trang"
+    policy.backToTop || t.scrollToTop || t.common?.scrollToTop || "Lên đầu trang"
   const [showScroll, setShowScroll] = useState(false)
 
   const cinematicBg = useMemo(

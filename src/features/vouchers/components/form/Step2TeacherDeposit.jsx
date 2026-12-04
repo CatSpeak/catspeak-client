@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { Copy, Check } from "lucide-react"
+import { Copy, Check, QrCode } from "lucide-react"
 import { toast } from "react-hot-toast"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import Divider from "@/shared/components/ui/Divider"
@@ -8,6 +8,7 @@ import { Checkbox } from "@/shared/components/ui/inputs"
 import { PillButton, IconButton } from "@/shared/components/ui/buttons"
 import { LoadingSpinner, Skeleton } from "@/shared/components/ui/indicators"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 import PolicyModal from "@/features/auth/components/popups/PolicyModal"
 import {
   useGetVoucherDepositInfoQuery,
@@ -31,6 +32,7 @@ const Step2TeacherDeposit = ({
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false)
+  const [failedQrUrl, setFailedQrUrl] = useState(null)
 
   // 1. Fetch official bank details & VietQR image URL from backend
   const { data: depositInfoData, isLoading: isLoadingDepositInfo } =
@@ -60,11 +62,12 @@ const Step2TeacherDeposit = ({
   const bankAccountNumber = depositInfo.bankAccountNumber || "30218037"
 
   // VietQR direct image URL (prefer backend direct URL)
+  const fallbackVietQrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankName)}-${encodeURIComponent(bankAccountNumber)}-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(
+    transactionContent,
+  )}&accountName=${encodeURIComponent(bankAccountName)}`
   const vietQrUrl =
-    depositInfo.vietQrUrl ||
-    `https://img.vietqr.io/image/${bankName}-${bankAccountNumber}-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(
-      transactionContent,
-    )}&accountName=${encodeURIComponent(bankAccountName)}`
+    getSafeRasterImageUrl(depositInfo.vietQrUrl) || fallbackVietQrUrl
+  const qrLoadError = Boolean(vietQrUrl) && failedQrUrl === vietQrUrl
 
   const handleCopy = (text, fieldName) => {
     if (!text) return
@@ -141,17 +144,24 @@ const Step2TeacherDeposit = ({
               {isLoadingDepositInfo ? (
                 <Skeleton className="w-full aspect-square rounded-xl" />
               ) : (
-                <div className="bg-white p-2 rounded-2xl shadow-xs">
-                  <img
-                    src={vietQrUrl}
-                    alt="VietQR CatSpeak"
-                    className="w-full aspect-square object-contain rounded-xl"
-                    onError={(e) => {
-                      e.target.onerror = null
-                      e.target.src =
-                        "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='1.5'><rect width='18' height='18' x='3' y='3' rx='2'/><path d='M7 7h.01M7 17h.01M17 7h.01M17 17h.01M12 12h.01'/></svg>"
-                    }}
-                  />
+                <div className="bg-white p-2 rounded-2xl shadow-sm">
+                  {qrLoadError ? (
+                    <div
+                      className="w-full aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 text-slate-600 p-4 text-center"
+                      role="img"
+                      aria-label="VietQR fallback"
+                    >
+                      <QrCode className="w-16 h-16 text-slate-700" aria-hidden="true" />
+                      <span className="text-xs font-medium">{bankAccountNumber}</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={vietQrUrl}
+                      alt="VietQR CatSpeak"
+                      className="w-full aspect-square object-contain rounded-xl"
+                      onError={() => setFailedQrUrl(vietQrUrl)}
+                    />
+                  )}
                 </div>
               )}
             </div>

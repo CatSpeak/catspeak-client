@@ -44,6 +44,7 @@ const StudentGradingTab = ({ id: classId }) => {
   })
 
   const handleActionClick = (item) => {
+    if (!item.isActionable) return
     if (item.type === "assignment") {
       setSearchParams({ tab: "grading", assignmentId: item.id })
     } else {
@@ -88,7 +89,7 @@ const StudentGradingTab = ({ id: classId }) => {
             <SlidersHorizontal />
           </IconButton>
           {activeFilterCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[24px] h-[24px] bg-[#990011] dark:bg-[#FF6B6B] text-white text-base font-bold rounded-full flex items-center justify-center border-[1.5px] border-white dark:border-[#1A1A1A] pointer-events-none z-10 px-1 leading-none shadow-sm">
+            <span className="absolute -top-1 -right-1 min-w-[24px] h-[24px] bg-[#990011] dark:bg-[#B20514] text-white text-base font-bold rounded-full flex items-center justify-center border-[1.5px] border-white dark:border-[#1A1A1A] pointer-events-none z-10 px-1 leading-none shadow-sm">
               {activeFilterCount}
             </span>
           )}
@@ -133,6 +134,7 @@ const StudentGradingTab = ({ id: classId }) => {
               score={item.scoreText}
               footerText={item.footerText}
               actionText={item.actionText}
+              isActionable={item.isActionable}
               onAction={() => handleActionClick(item)}
             />
           ))}

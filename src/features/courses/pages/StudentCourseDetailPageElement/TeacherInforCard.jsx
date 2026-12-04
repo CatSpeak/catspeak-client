@@ -1,6 +1,7 @@
-import React, { useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import { SquareUserRound, Mail, Star, Medal, BookOpen } from "lucide-react"
 import { parseLanguages, getLanguageExperienceList } from "@/features/landing/utils/instructorUtils"
+import { getSafeMediaUrl } from "../../utils/courseUtils"
 
 const statBoxClass =
   "flex-1 min-w-0 px-2 py-2 bg-white dark:bg-[#222222] shadow-[0px_1px_4px_rgba(12,12,13,0.05),0px_1px_4px_rgba(12,12,13,0.10)] border border-transparent dark:border-[#333333] rounded-xl flex flex-col justify-center items-center gap-1.5"
@@ -15,6 +16,10 @@ const TeacherInforCard = ({
   navigate,
   className = "",
 }) => {
+  const safeAvatarUrl = getSafeMediaUrl(teacherAvatarUrl)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const avatarError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
+
   const teacherId = teacher.accountId || teacher.id
   const goToProfile = () => {
     if (teacherId) {
@@ -51,11 +56,12 @@ const TeacherInforCard = ({
           className="group cursor-pointer flex flex-col items-center gap-1"
           onClick={goToProfile}
         >
-          {teacherAvatarUrl ? (
+          {safeAvatarUrl && !avatarError ? (
             <img
               className="w-[106px] h-[106px] rounded-full object-cover transition-transform duration-200 group-hover:scale-105"
-              src={teacherAvatarUrl}
+              src={safeAvatarUrl}
               alt={teacher.name || ""}
+              onError={() => setFailedAvatarUrl(safeAvatarUrl)}
               loading="lazy"
               decoding="async"
             />

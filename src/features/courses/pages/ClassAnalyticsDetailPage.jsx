@@ -6,6 +6,7 @@ import {
   useGetClassSessionsSpeakingAnalyticsQuery,
 } from "@/store/api/roomsApi"
 import { useGetClassDetailQuery } from "@/store/api/coursesApi"
+import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import {
   ClassAnalyticsHeader,
   ClassAnalyticsKpis,
@@ -167,14 +168,14 @@ const ClassAnalyticsDetailPage = () => {
       "Đang tải dữ liệu phân tích..."
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] w-full gap-3">
-        <div className="w-8 h-8 border-3 border-gray-200 dark:border-[#3F3F3F] border-t-[#16a34a] rounded-full animate-spin" />
+        <LoadingSpinner />
         <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{loadingText}</p>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-100 min-h-full pb-12 max-w-7xl mx-auto w-full">
+    <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-100 min-h-full min-w-0 pb-12 max-w-7xl mx-auto w-full">
       {/* 1. Header with Breadcrumbs, Title and Subtitle */}
       <ClassAnalyticsHeader classData={classData} />
 
@@ -182,7 +183,7 @@ const ClassAnalyticsDetailPage = () => {
       <ClassAnalyticsKpis classData={classData} />
 
       {/* 3. Tab Navigation & Content Container */}
-      <div className="flex flex-col bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl shadow-xs overflow-hidden">
+      <div className="flex flex-col bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl shadow-sm overflow-hidden">
         {/* Tab Switcher */}
         <div className="flex gap-6 border-b border-gray-200 dark:border-[#3F3F3F] px-6 pt-2">
           <button

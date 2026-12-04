@@ -17,6 +17,7 @@ import {
   SAFE_RASTER_IMAGE_MIME_TYPES,
   validateUploadFile,
 } from "@/shared/utils/fileValidation";
+import { getSafeMediaUrl, getSafeRasterImageUrl } from "@/shared/utils/imageUtils";
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb";
 import { useEventForm } from "../hooks/useEventForm";
 import { communityCodeFromValue } from "../utils/community";
@@ -73,6 +74,11 @@ const CreateEventPage = () => {
   const [imagePreview, setImagePreview] = useState(
     editEvent?.thumbnailUrl || null,
   );
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState(null);
+  const [failedDraftThumbUrls, setFailedDraftThumbUrls] = useState(() => new Set());
+  const safeImagePreview = getSafeRasterImageUrl(imagePreview);
+  const imagePreviewError =
+    Boolean(safeImagePreview) && failedPreviewUrl === safeImagePreview;
   const fileInputRef = useRef(null);
 
   // Draft state
@@ -383,7 +389,11 @@ const CreateEventPage = () => {
               </div>
             ) : (
               <div className="divide-y divide-[#F0F0F0] dark:divide-[#272727]">
-                {drafts.map((draft) => (
+                {drafts.map((draft) => {
+                  const safeDraftThumb = getSafeMediaUrl(draft.thumbnailUrl);
+                  const draftThumbError =
+                    Boolean(safeDraftThumb) && failedDraftThumbUrls.has(safeDraftThumb);
+                  return (
                   <div
                     key={draft.id}
                     className="flex items-start gap-3 p-4 hover:bg-[#FFF5F5] dark:hover:bg-[#242424] transition-colors cursor-pointer"
@@ -391,10 +401,18 @@ const CreateEventPage = () => {
                   >
                     {/* Thumbnail */}
                     <div className="w-12 h-12 rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-[#990011]">
-                      {draft.thumbnailUrl ? (
+                      {safeDraftThumb && !draftThumbError ? (
                         <img
-                          src={draft.thumbnailUrl}
+                          src={safeDraftThumb}
                           alt=""
+                          onError={() =>
+                            setFailedDraftThumbUrls((prev) => {
+                              if (prev.has(safeDraftThumb)) return prev;
+                              const next = new Set(prev);
+                              next.add(safeDraftThumb);
+                              return next;
+                            })
+                          }
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -443,7 +461,8 @@ const CreateEventPage = () => {
                       </p>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -480,10 +499,11 @@ const CreateEventPage = () => {
                 onClick={() => fileInputRef.current?.click()}
                 className="relative w-full aspect-video rounded-2xl border-2 border-dashed border-[#D0D0D0] dark:border-[#3F3F3F] bg-[#FAFAFA] dark:bg-[#242424] flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-[#990011]/40 dark:hover:border-red-400/40 hover:bg-[#990011]/3 transition-all overflow-hidden"
               >
-                {imagePreview ? (
+                {safeImagePreview && !imagePreviewError ? (
                   <img
-                    src={imagePreview}
+                    src={safeImagePreview}
                     alt="Preview"
+                    onError={() => setFailedPreviewUrl(safeImagePreview)}
                     className="w-full h-full object-contain absolute inset-0"
                   />
                 ) : (
@@ -708,10 +728,11 @@ const CreateEventPage = () => {
                   className="w-14 h-14 rounded-full shrink-0 overflow-hidden flex items-center justify-center"
                   style={{ backgroundColor: form.eventColor || "#990011" }}
                 >
-                  {imagePreview ? (
+                  {safeImagePreview && !imagePreviewError ? (
                     <img
-                      src={imagePreview}
+                      src={safeImagePreview}
                       alt="Event"
+                      onError={() => setFailedPreviewUrl(safeImagePreview)}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -777,7 +798,11 @@ const CreateEventPage = () => {
                     </div>
                   ) : (
                     <div className="divide-y divide-[#F0F0F0] dark:divide-[#272727]">
-                      {drafts.map((draft) => (
+                      {drafts.map((draft) => {
+                        const safeDraftThumb = getSafeMediaUrl(draft.thumbnailUrl);
+                        const draftThumbError =
+                          Boolean(safeDraftThumb) && failedDraftThumbUrls.has(safeDraftThumb);
+                        return (
                         <div
                           key={draft.id}
                           className="flex items-start gap-3 p-4 hover:bg-[#FFF5F5] dark:hover:bg-[#242424] transition-colors group"
@@ -787,10 +812,18 @@ const CreateEventPage = () => {
                             className="w-12 h-12 rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-[#990011] cursor-pointer"
                             onClick={() => handleLoadDraft(draft)}
                           >
-                            {draft.thumbnailUrl ? (
+                            {safeDraftThumb && !draftThumbError ? (
                               <img
-                                src={draft.thumbnailUrl}
+                                src={safeDraftThumb}
                                 alt=""
+                                onError={() =>
+                                  setFailedDraftThumbUrls((prev) => {
+                                    if (prev.has(safeDraftThumb)) return prev;
+                                    const next = new Set(prev);
+                                    next.add(safeDraftThumb);
+                                    return next;
+                                  })
+                                }
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -855,7 +888,8 @@ const CreateEventPage = () => {
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

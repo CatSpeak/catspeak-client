@@ -33,21 +33,21 @@ const ClassTable = ({ classes, t, onEdit, onDelete }) => {
             <div
               key={`mobile-${item.id}`}
               onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(String(item.id))}`)}
-              className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border/90 dark:border-[#3F3F3F] p-4 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col gap-3 group"
+              className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border/90 dark:border-[#3F3F3F] p-4 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col gap-3 group"
             >
               {/* Header: Thumbnail + Title + Status + 3-dots */}
               <div className="flex items-start gap-3">
                 <CourseThumbnail
                   item={item}
                   title={item.classTitle || item.title}
-                  className="w-20 h-16 min-w-[80px] max-w-[80px] rounded-2xl bg-slate-100 dark:bg-[#2A2A2A] shadow-2xs shrink-0 overflow-hidden"
+                  className="w-20 h-16 min-w-[80px] max-w-[80px] rounded-2xl bg-slate-100 dark:bg-[#2A2A2A] shadow-sm shrink-0 overflow-hidden"
                   imageClassName="w-full h-full object-cover"
                 />
                 <div className="flex flex-col flex-1 min-w-0 gap-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <CourseStatusPill status={item.status} />
                     {item.level && (
-                      <span className="h-6 min-w-[24px] px-1.5 rounded-full bg-[#F59E0B] text-gray-950 font-bold text-[11px] inline-flex items-center justify-center shrink-0 shadow-xs leading-none aspect-square">
+                      <span className="h-6 px-2.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-700/40 font-bold text-[11px] inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm leading-none">
                         {item.level}
                       </span>
                     )}
@@ -185,29 +185,29 @@ const ClassTable = ({ classes, t, onEdit, onDelete }) => {
       </div>
 
       {/* ─── Desktop View (>= md): Full 7-Column Table ─── */}
-      <div className="hidden md:block w-full overflow-x-auto rounded-3xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] shadow-xs">
-        <table className="w-full min-w-[980px] border-collapse text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
+      <div className="hidden md:block w-full overflow-x-auto rounded-3xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] shadow-sm">
+        <table className="w-full min-w-[820px] border-collapse text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
           <thead>
             <tr className="border-b border-border dark:border-[#3F3F3F] bg-gray-50/60 dark:bg-[#242424] text-gray-800 dark:text-gray-200 font-bold">
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[170px] min-w-[150px] whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[120px] min-w-[112px] whitespace-nowrap">
                 {c.coverImage || "Ảnh đại diện"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[160px] min-w-[140px] whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[120px] min-w-[105px] whitespace-nowrap">
                 {c.belongsToCourse || "Thuộc khóa học"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] min-w-[260px]">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] min-w-[200px]">
                 {c.classInfo || "Thông tin lớp học"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[130px] min-w-[120px] text-center whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[98px] min-w-[90px] text-center whitespace-nowrap">
                 {c.startDate || "Ngày mở"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[130px] min-w-[120px] text-center whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[98px] min-w-[90px] text-center whitespace-nowrap">
                 {c.endDate || "Ngày hết"}
               </th>
-              <th className="p-4 border-r border-border dark:border-[#3F3F3F] w-[150px] min-w-[140px] text-center whitespace-nowrap">
+              <th className="p-3 border-r border-border dark:border-[#3F3F3F] w-[108px] min-w-[96px] text-center whitespace-nowrap">
                 {c.price || "Giá cả"}
               </th>
-              <th className="p-4 w-[110px] text-center whitespace-nowrap">{c.action || "Hành động"}</th>
+              <th className="p-3 w-[80px] text-center whitespace-nowrap">{c.action || "Hành động"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border dark:divide-[#3F3F3F] text-gray-700 dark:text-gray-300">
@@ -225,27 +225,29 @@ const ClassTable = ({ classes, t, onEdit, onDelete }) => {
                 className="hover:bg-gray-50/70 dark:hover:bg-[#242424] cursor-pointer transition-colors group"
               >
                 {/* Cover Image cell with fixed frame */}
-                <td className="p-4 border-r border-border dark:border-[#3F3F3F] align-middle">
+                <td className="p-3 border-r border-border dark:border-[#3F3F3F] align-middle">
                   <CourseThumbnail
                     item={item}
                     title={item.classTitle || item.title}
-                    className="w-[140px] h-[88px] min-w-[140px] max-w-[140px] min-h-[88px] max-h-[88px] rounded-2xl bg-slate-100 dark:bg-[#2A2A2A] shadow-xs shrink-0 overflow-hidden"
+                    className="w-[96px] h-[62px] min-w-[96px] max-w-[96px] min-h-[62px] max-h-[62px] rounded-2xl bg-slate-100 dark:bg-[#2A2A2A] shadow-sm shrink-0 overflow-hidden"
                     imageClassName="w-full h-full object-cover"
                   />
                 </td>
 
                 {/* Belongs to Course cell */}
-                <td className="p-4 border-r border-border dark:border-[#3F3F3F] text-xs font-bold text-gray-700 dark:text-gray-300 min-w-[150px] align-middle">
-                  {item.courseTitle || c.standaloneClass || "Lớp độc lập"}
+                <td className="p-3 border-r border-border dark:border-[#3F3F3F] text-xs font-bold text-gray-700 dark:text-gray-300 w-[120px] min-w-[105px] align-middle">
+                  <span className="line-clamp-2" title={item.courseTitle || c.standaloneClass || "Lớp độc lập"}>
+                    {item.courseTitle || c.standaloneClass || "Lớp độc lập"}
+                  </span>
                 </td>
 
                 {/* Class Info cell */}
-                <td className="p-4 border-r border-border dark:border-[#3F3F3F] min-w-[260px] align-middle">
-                  <div className="flex flex-col gap-1.5">
+                <td className="p-3 border-r border-border dark:border-[#3F3F3F] min-w-[200px] align-middle">
+                  <div className="flex flex-col gap-1.5 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <CourseStatusPill status={item.status} />
                       {item.level && (
-                        <span className="h-6 min-w-[24px] px-1.5 rounded-full bg-[#F59E0B] text-gray-950 font-bold text-[11px] inline-flex items-center justify-center shrink-0 shadow-xs leading-none aspect-square">
+                        <span className="h-6 px-2.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-700/40 font-bold text-[11px] inline-flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm leading-none">
                           {item.level}
                         </span>
                       )}
@@ -255,12 +257,12 @@ const ClassTable = ({ classes, t, onEdit, onDelete }) => {
                       {item.classTitle || item.title}
                     </h4>
 
-                    <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                       <span className="flex items-center gap-1.5 truncate">
                         <Calendar size={13} className="text-gray-400 dark:text-gray-500 shrink-0" />
                         {item.schedule}
                       </span>
-                      <span className="flex items-center gap-1.5 truncate">
+                      <span className="flex items-center gap-1.5 shrink-0">
                         <Users size={13} className="text-gray-400 dark:text-gray-500 shrink-0" />
                         {item.students}
                       </span>
@@ -288,17 +290,17 @@ const ClassTable = ({ classes, t, onEdit, onDelete }) => {
                 </td>
 
                 {/* Start Date */}
-                <td className="p-4 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
+                <td className="p-3 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
                   {item.startDate || "—"}
                 </td>
 
                 {/* End Date */}
-                <td className="p-4 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
+                <td className="p-3 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 align-middle whitespace-nowrap">
                   {item.endDate || "—"}
                 </td>
 
                 {/* Price */}
-                <td className="p-4 border-r border-border dark:border-[#3F3F3F] text-center text-sm sm:text-base font-bold text-gray-950 dark:text-white align-middle whitespace-nowrap">
+                <td className="p-3 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-bold text-gray-950 dark:text-white align-middle whitespace-nowrap">
                   {item.isFree || item.price === "0đ" || item.price === "Miễn phí" || item.price === "Free" || item.price === "免费" || item.price === c.free ? (
                     <span className="text-[#16A34A] dark:text-emerald-400">{c.free || "Miễn phí"}</span>
                   ) : (
@@ -307,7 +309,7 @@ const ClassTable = ({ classes, t, onEdit, onDelete }) => {
                 </td>
 
                 {/* Actions */}
-                <td className="p-4 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                <td className="p-3 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-center gap-2">
                     {/* View Details Eye button */}
                     <IconButton

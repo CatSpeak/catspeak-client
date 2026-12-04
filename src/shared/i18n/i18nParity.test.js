@@ -50,6 +50,10 @@ import viCourses from "@/shared/i18n/locales/vi/courses"
 import enCourses from "@/shared/i18n/locales/en/courses"
 import zhCourses from "@/shared/i18n/locales/zh/courses"
 import jaCourses from "@/shared/i18n/locales/ja/courses"
+import viPointsAndOffers from "@/features/points-and-offers/i18n/vi"
+import enPointsAndOffers from "@/features/points-and-offers/i18n/en"
+import zhPointsAndOffers from "@/features/points-and-offers/i18n/zh"
+import jaPointsAndOffers from "@/features/points-and-offers/i18n/ja"
 import { billingTranslations } from "@/features/billing/i18n"
 import { profileTranslations } from "@/features/profile/i18n"
 
@@ -97,6 +101,18 @@ const dicts = {
     ja: landingTranslations.ja.landing,
   },
   aiTutor: aiTutorTranslations,
+  courses: {
+    vi: viCourses,
+    en: enCourses,
+    zh: zhCourses,
+    ja: jaCourses,
+  },
+  pointsAndOffers: {
+    vi: viPointsAndOffers.pointsAndOffers,
+    en: enPointsAndOffers.pointsAndOffers,
+    zh: zhPointsAndOffers.pointsAndOffers,
+    ja: jaPointsAndOffers.pointsAndOffers,
+  },
 }
 
 const flattenKeys = (value, prefix = "") => {
@@ -133,6 +149,18 @@ const assertParity = (label, path) => {
 describe("ISS-11/35/48/69/75: i18n keys exist in vi, en, zh and ja", () => {
   it("rooms dictionary is complete in every language", () => {
     assertParity("rooms")
+  })
+
+  it("courses dictionary is complete in every language", () => {
+    assertParity("courses")
+  })
+
+  it("pointsAndOffers dictionary is complete in every language", () => {
+    assertParity("pointsAndOffers")
+  })
+
+  it("common dictionary is complete in every language", () => {
+    assertParity("common")
   })
 
   it("recordings dictionary is complete in every language", () => {
@@ -341,6 +369,73 @@ describe("Teacher profile & personal bio i18n parity", () => {
     "student.classOpenSingular",
     "student.classesUnit",
     "student.classUnitSingular",
+    "createAssignment.postToFeed",
+    "grading.gradingLockedNotice",
+    "grading.studentAssignment.outOfScore",
+    "grading.studentTab.statusUpcoming",
+    "grading.studentTab.notOpenYet",
+    "grading.studentTab.opensAt",
+    "grading.studentQuiz.attemptHistoryTitle",
+    "grading.studentQuiz.attemptItemLabel",
+    "grading.studentQuiz.pendingShort",
+    "grading.studentQuiz.provisionalScore",
+    "grading.studentQuiz.provisionalScoreNote",
+    "grading.teacherQuiz.closeModalTitle",
+    "grading.teacherQuiz.closeModalConfirmMsg",
+    "grading.teacherQuiz.closingQuiz",
+    "grading.teacherQuiz.deleteModalTitle",
+    "grading.teacherQuiz.deleteModalConfirmMsg",
+    "grading.teacherQuiz.deletingQuiz",
+    "grading.teacherQuiz.deleteConfirmBtn",
+    "grading.teacherQuiz.cancel",
+    "lectureHall.bulletinBoard.detailTitle",
+    "lectureHall.bulletinBoard.actionsHeader",
+    "lectureHall.bulletinBoard.titleHeader",
+    "lectureHall.bulletinBoard.userFallback",
+    "lectureHall.bulletinBoard.lastUpdateAt",
+    "upcomingStatus",
+    "scheduledStatus",
+    "slotRemaining",
+    "student.slotRemaining",
+    "student.shareCourse",
+    "student.shareClass",
+    "student.myLearningOverview.fromDate",
+    "publicClass.back",
+    "createExam.questionTypeLabel",
+    "allCourses.tabUpcoming",
+    "allClasses.tabUpcoming",
+    "student.languageLabel",
+    "student.allLanguages",
+    "student.languages.Chinese",
+    "student.languages.English",
+    "student.languages.Japanese",
+    "student.languages.Vietnamese",
+    "createClass.startDateWeekdayMismatch",
+    "dashboard.loading",
+    "dashboard.loadError",
+    "dashboard.retry",
+    "dashboard.emptyTopFillRate",
+    "createExam.postToFeed",
+    "createExam.validation.invalidForm",
+    "createExam.validation.QuizNameRequired",
+    "createExam.validation.QuizInvalidTimeLimit",
+    "createExam.validation.QuizInvalidMaxAttempts",
+    "createExam.validation.QuizInvalidPassPercent",
+    "createExam.validation.QuizInvalidOpenTime",
+    "createExam.validation.QuizOpenTimeRequired",
+    "createExam.validation.QuizInvalidCloseTime",
+    "createExam.validation.QuizCloseTimeRequired",
+    "createExam.validation.QuizCloseTimeInPast",
+    "createExam.validation.QuizNoQuestions",
+    "createExam.validation.QuizInvalidQuestion",
+    "createExam.validation.QuizInvalidQuestionType",
+    "createExam.validation.QuizQuestionContentRequired",
+    "createExam.validation.QuizInvalidQuestionPoints",
+    "createExam.validation.QuizInvalidTotalScore",
+    "createExam.validation.QuizInvalidQuestionOptions",
+    "createExam.validation.QuizInvalidCorrectAnswers",
+    "createExam.validation.QuizCorrectAnswerRequired",
+    "createExam.validation.QuizInvalidMaxWordCount",
   ])("courses.%s exists in all four locales", (path) => {
     for (const [lang, dict] of Object.entries(courseDicts)) {
       const value = getPath(dict, path)
@@ -376,6 +471,54 @@ describe("Teacher profile & personal bio i18n parity", () => {
       expect(dict.starsCount, `${lang}.courses.starsCount`).toContain(
         "{{count}}",
       )
+    }
+  })
+
+  it("keeps {{score}} and {{maxScore}} placeholders in outOfScore and fixes vi assignment/exam postToFeed", () => {
+    expect(viCourses.createAssignment.postToFeed).toBe("Đăng lên bảng tin")
+    expect(viCourses.createExam.postToFeed).toBe("Đăng lên bảng tin")
+    for (const [lang, dict] of Object.entries(courseDicts)) {
+      const outOfScore = dict.grading.studentAssignment.outOfScore
+      expect(outOfScore, `${lang}.outOfScore`).toContain("{{score}}")
+      expect(outOfScore, `${lang}.outOfScore`).toContain("{{maxScore}}")
+    }
+  })
+
+  it("validates M3B 4-locale fixes, placeholders, and zero UTF-8 replacement chars", () => {
+    expect(viCourses.createAssignment.resultRelease).toBe("Công bố kết quả")
+    expect(viCourses.classDetail.classFee).toBe("Học phí")
+    expect(enCourses.classDetail.classFee).toBe("Tuition Fee")
+    expect(jaCourses.classDetail.classFee).toBe("受講料")
+    expect(zhCourses.classDetail.classFee).toBe("学费")
+    expect(enCourses.slotRemaining).toBe("{{count}} slot remaining")
+    expect(enCourses.student.slotRemaining).toBe("{{count}} slot remaining")
+    expect(jaCourses.student.myLearningOverview.fromDate).toBe("{{date}}から")
+    expect(jaCourses.grading.teacherQuiz.fromDate).toBe("{{date}}から")
+
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      expect(
+        billingTranslations[lang].billing.checkoutClass.removeLearner,
+        `${lang}.billing.checkoutClass.removeLearner`,
+      ).toContain("{{name}}")
+      expect(
+        dicts.rooms[lang].waitingScreen.changeBackground,
+        `${lang}.rooms.waitingScreen.changeBackground`,
+      ).toBeTruthy()
+      expect(
+        dicts.common[lang].learnerDashboard.recentActivities.eventTitles.user_login_success,
+        `${lang}.common.learnerDashboard.recentActivities.eventTitles.user_login_success`,
+      ).toBeTruthy()
+    }
+
+    const allBundles = [
+      ...Object.values(courseDicts),
+      ...Object.values(dicts.rooms),
+      ...Object.values(dicts.common),
+      ...Object.values(dicts.pointsAndOffers),
+      ...["vi", "en", "zh", "ja"].map((l) => billingTranslations[l]),
+    ]
+    for (const bundle of allBundles) {
+      expect(JSON.stringify(bundle)).not.toContain("\uFFFD")
     }
   })
 })

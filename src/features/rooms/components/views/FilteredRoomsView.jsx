@@ -120,8 +120,8 @@ const FilteredRoomsView = ({
           <IconButton
             variant="ghost"
             onClick={onBackToOverview}
-            aria-label={t.common?.back || "Quay lại"}
-            title={t.common?.back || "Quay lại"}
+            aria-label={t.back || t.common?.back || "Quay lại"}
+            title={t.back || t.common?.back || "Quay lại"}
             className="shrink-0"
           >
             <ArrowLeft className="text-gray-700 dark:text-[#AAAAAA]" />

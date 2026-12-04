@@ -116,7 +116,7 @@ const FileItem = ({
                       toggleDropdown();
                     }}
                   >
-                    <MoreVertical className="w-4 h-4 hover:text-[#6E0009] dark:text-neutral-300 dark:hover:text-[#FF7A8A]" />
+                    <MoreVertical className="w-4 h-4 text-gray-600 dark:text-gray-300 hover:text-[#6E0009] dark:hover:text-[#FF7A8A]" />
                   </IconButton>
                 )}
               />
@@ -190,7 +190,7 @@ const FileItem = ({
                       toggleDropdown();
                     }}
                   >
-                    <MoreVertical className="w-4 h-4 hover:text-[#6E0009] dark:text-neutral-300 dark:hover:text-[#FF7A8A]" />
+                    <MoreVertical className="w-4 h-4 text-gray-600 dark:text-gray-300 hover:text-[#6E0009] dark:hover:text-[#FF7A8A]" />
                   </IconButton>
                 )}
               />

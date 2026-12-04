@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from "react"
 import { createPortal } from "react-dom"
-import { X, RotateCcw, ChevronLeft, ChevronRight } from "lucide-react"
+import { X, RotateCcw, ChevronLeft, ChevronRight, ImageOff } from "lucide-react"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
+import {
+  getSafeMediaUrl,
+  getSafeRasterImageUrl,
+  isSafeSameOriginBlobUrl,
+} from "@/shared/utils/imageUtils"
 
 /**
  * A reusable interactive media lightbox modal supporting single media or playlist browsing,
@@ -20,6 +25,7 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [currentIndex, setCurrentIndex] = useState(initialIndex)
+  const [failedMediaUrl, setFailedMediaUrl] = useState(null)
 
   // Touch swipe gesture refs for mobile/tablet
   const touchStartRef = useRef({ x: 0, y: 0, time: 0 })
@@ -29,18 +35,27 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
   const activeMedia =
     mediaList && mediaList.length > 0 ? mediaList[currentIndex] : media
 
-  useScrollLock(!!activeMedia)
-
-  const mediaUrl =
+  const rawMediaUrl =
     typeof activeMedia === "string"
       ? activeMedia
       : activeMedia?.mediaUrl || activeMedia?.url || ""
-  const { url: resolvedMediaUrl } = useAuthenticatedMediaUrl(mediaUrl)
   const mediaType =
     typeof activeMedia === "string"
       ? "Image"
       : activeMedia?.mediaType ||
-        (mediaUrl.match(/\.(mp4|webm|ogg)$/i) ? "Video" : "Image")
+        (rawMediaUrl.match(/\.(mp4|webm|ogg)$/i) ? "Video" : "Image")
+  const safeMediaUrl =
+    mediaType === "Image"
+      ? getSafeRasterImageUrl(rawMediaUrl, { allowBlob: true })
+      : isSafeSameOriginBlobUrl(rawMediaUrl)
+        ? rawMediaUrl.trim()
+        : getSafeMediaUrl(rawMediaUrl)
+  useScrollLock(Boolean(activeMedia && safeMediaUrl))
+  const { url: resolvedMediaUrl, error: authMediaError } =
+    useAuthenticatedMediaUrl(safeMediaUrl || "")
+  const hasMediaError =
+    Boolean(authMediaError) ||
+    (Boolean(resolvedMediaUrl) && failedMediaUrl === resolvedMediaUrl)
   const fileName =
     typeof activeMedia === "string"
       ? "Preview Image"
@@ -104,7 +119,7 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [activeMedia, handlePrev, handleNext, onClose])
 
-  if (!activeMedia || !mediaUrl) return null
+  if (!activeMedia || !safeMediaUrl) return null
 
   // Mouse wheel zoom handler
   const handleWheel = (e) => {
@@ -280,11 +295,17 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
         </div>
       )}
 
-      {mediaType === "Image" ? (
+      {hasMediaError ? (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900/80 px-6 py-8 text-neutral-300">
+          <ImageOff className="h-8 w-8 text-neutral-400" />
+          <span className="text-sm">{fileName}</span>
+        </div>
+      ) : mediaType === "Image" ? (
         <img
-          key={resolvedMediaUrl || mediaUrl}
+          key={resolvedMediaUrl || safeMediaUrl}
           src={resolvedMediaUrl || undefined}
           alt={fileName}
+          onError={() => resolvedMediaUrl && setFailedMediaUrl(resolvedMediaUrl)}
           className={`max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform ${
             isDragging ? "duration-0" : "duration-100 ease-out"
           }`}
@@ -295,10 +316,11 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
         />
       ) : (
         <video
-          key={resolvedMediaUrl || mediaUrl}
+          key={resolvedMediaUrl || safeMediaUrl}
           src={resolvedMediaUrl || undefined}
           controls
           autoPlay
+          onError={() => resolvedMediaUrl && setFailedMediaUrl(resolvedMediaUrl)}
           className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
           onMouseDown={(e) => e.stopPropagation()}
         />

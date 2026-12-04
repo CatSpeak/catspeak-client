@@ -1,5 +1,6 @@
 import React from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { ChevronRight } from "lucide-react"
 
 import { useGetAllCoursesQuery } from "@/store/api/coursesApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -10,7 +11,11 @@ import CourseTablePageHeader from "../components/CourseTablePageHeader"
 import { Breadcrumb, Pagination, Tabs } from "@/shared/components/ui/navigation"
 import { useDeleteCourse } from "../hooks/useDeleteCourse"
 import { usePaginatedSearch } from "../hooks/usePaginatedSearch"
-import { mapCourseTableRow } from "../utils/courseTransforms"
+import {
+  mapCourseTableRow,
+  normalizeCourseStatusKey,
+  toApiStatusFilter,
+} from "../utils/courseTransforms"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 
 const AllCoursesPage = () => {
@@ -21,7 +26,9 @@ const AllCoursesPage = () => {
   const navigate = useNavigate()
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = searchParams.get("tab") || "all"
+  const rawTab = searchParams.get("tab") || "all"
+  const normalizedTabKey = normalizeCourseStatusKey(rawTab)
+  const activeTab = normalizedTabKey === "open_for_enrollment" ? "open" : normalizedTabKey
   const {
     currentPage,
     debouncedSearchQuery,
@@ -37,7 +44,7 @@ const AllCoursesPage = () => {
     refetch,
   } = useGetAllCoursesQuery({
     search: debouncedSearchQuery,
-    status: activeTab === "all" ? "" : activeTab.toUpperCase(),
+    status: toApiStatusFilter(activeTab, { emptyForAll: true }),
     page: currentPage,
     pageSize: 5,
   })
@@ -69,8 +76,9 @@ const AllCoursesPage = () => {
     { value: "all", label: ac.tabAll || "All" },
     { value: "teaching", label: ac.tabTeaching || "Teaching" },
     { value: "open", label: ac.tabOpen || "Open Enrollment" },
-    { value: "archived", label: ac.tabArchived || "Archived" },
+    { value: "upcoming", label: ac.tabUpcoming || c.upcomingStatus || "Upcoming" },
     { value: "not_started", label: ac.tabNotStarted || "Coming Soon" },
+    { value: "archived", label: ac.tabArchived || "Archived" },
   ]
 
   const handleTabChange = (tab) => {
@@ -109,14 +117,23 @@ const AllCoursesPage = () => {
         onCreate={() => navigate("/workspace/courses/create")}
       />
 
-      <div className="w-full overflow-x-auto scrollbar-hidden -mb-2">
-        <Tabs
-          tabs={tabs}
-          activeTab={activeTab}
-          onChange={handleTabChange}
-          fullWidth={false}
-          className="min-w-max border-b border-border dark:border-[#3F3F3F]"
-        />
+      <div className="relative w-full -mb-2">
+        <div className="w-full overflow-x-auto scrollbar-hidden">
+          <Tabs
+            tabs={tabs}
+            activeTab={activeTab}
+            onChange={handleTabChange}
+            fullWidth={false}
+            className="min-w-max whitespace-nowrap border-b border-border dark:border-[#3F3F3F]"
+          />
+        </div>
+        {/* Mobile-only scroll hint: the tabs row can overflow at 390px. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 flex w-12 items-center justify-end bg-gradient-to-l from-white to-transparent pr-1 dark:from-[#1A1A1A] md:hidden"
+        >
+          <ChevronRight size={16} className="text-gray-400 dark:text-gray-500" />
+        </div>
       </div>
 
       {error && data !== undefined && (
@@ -130,7 +147,7 @@ const AllCoursesPage = () => {
       ) : error && data === undefined ? (
         <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
           <span>{ac.loadFailed || "Courses could not be loaded. Please try again."}</span>
-          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 text-xs font-bold text-white transition-colors">
+          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors">
             {ac.retry || "Try again"}
           </button>
         </div>

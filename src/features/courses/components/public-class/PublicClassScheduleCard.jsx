@@ -291,7 +291,7 @@ const PublicClassScheduleCard = ({ classData }) => {
   let localizedMonth = `Tháng ${monthNum}, ${yearNum}`
   if (language === "en") {
     localizedMonth = `${currentMonth.locale("en").format("MMMM")} ${yearNum}`
-  } else if (language === "zh") {
+  } else if (language === "zh" || language === "ja") {
     localizedMonth = `${yearNum}年 ${monthNum}月`
   }
 
@@ -302,6 +302,9 @@ const PublicClassScheduleCard = ({ classData }) => {
     }
     if (language === "zh") {
       return ["一", "二", "三", "四", "五", "六", "日"]
+    }
+    if (language === "ja") {
+      return ["月", "火", "水", "木", "金", "土", "日"]
     }
     return ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
   }, [language])
@@ -338,7 +341,7 @@ const PublicClassScheduleCard = ({ classData }) => {
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 flex flex-col gap-3.5 shadow-xs">
+    <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 flex flex-col gap-3.5 shadow-sm">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -378,7 +381,7 @@ const PublicClassScheduleCard = ({ classData }) => {
           type="button"
           onClick={() => setCurrentMonth(dayjs())}
           className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${currentMonth.isSame(dayjs(), "day")
-              ? "bg-slate-900 dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] border-slate-900 dark:border-[#FF6B6B] font-bold"
+              ? "bg-slate-900 dark:bg-[#B20514] text-white border-slate-900 dark:border-[#B20514] font-bold"
               : "bg-slate-50 dark:bg-[#222222] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white"
             }`}
         >
@@ -389,7 +392,7 @@ const PublicClassScheduleCard = ({ classData }) => {
             type="button"
             onClick={() => setCurrentMonth(earliestDate)}
             className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${currentMonth.isSame(earliestDate, "day")
-                ? "bg-slate-900 dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] border-slate-900 dark:border-[#FF6B6B] font-bold"
+                ? "bg-slate-900 dark:bg-[#B20514] text-white border-slate-900 dark:border-[#B20514] font-bold"
                 : "bg-slate-50 dark:bg-[#222222] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white"
               }`}
           >
@@ -401,7 +404,7 @@ const PublicClassScheduleCard = ({ classData }) => {
             type="button"
             onClick={() => setCurrentMonth(latestDate)}
             className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${currentMonth.isSame(latestDate, "day")
-                ? "bg-slate-900 dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] border-slate-900 dark:border-[#FF6B6B] font-bold"
+                ? "bg-slate-900 dark:bg-[#B20514] text-white border-slate-900 dark:border-[#B20514] font-bold"
                 : "bg-slate-50 dark:bg-[#222222] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white"
               }`}
           >

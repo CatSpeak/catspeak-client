@@ -13,6 +13,16 @@ export const getDisplayData = (item, labels, locale, formatDateTime) => {
   if (item.type) {
     let finalMeta = item.meta
     let finalMetaType = item.metaType
+    let finalTitle = item.title
+
+    // The API transform flattens material items and overwrites `title` with
+    // `material.fileName`; keep the custom material title in front of it.
+    if (String(item.type).toLowerCase() === "material" && item.material) {
+      const customTitle = typeof item.material.title === "string"
+        ? item.material.title.trim()
+        : ""
+      finalTitle = customTitle || item.material.fileName || item.title || labels.unnamedMaterial
+    }
 
     if (item.type === "assignment" && item.dueDate) {
       const date = formatFn(item.dueDate)
@@ -27,7 +37,7 @@ export const getDisplayData = (item, labels, locale, formatDateTime) => {
 
     return {
       type: item.type,
-      title: item.title,
+      title: finalTitle,
       meta: finalMeta,
       metaType: finalMetaType,
       itemId: item.itemId,
@@ -65,7 +75,10 @@ export const getDisplayData = (item, labels, locale, formatDateTime) => {
     }
   } else if (item.itemType === "Material" && item.material) {
     type = "material"
-    title = item.material.title || item.material.fileName || labels.unnamedMaterial
+    const customTitle = typeof item.material.title === "string"
+      ? item.material.title.trim()
+      : ""
+    title = customTitle || item.material.fileName || labels.unnamedMaterial
     const ext = item.material.fileName
       ? item.material.fileName.split(".").pop().toUpperCase()
       : labels.fileTypeFallback

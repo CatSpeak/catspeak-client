@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -13,14 +13,20 @@ import {
   useExportTeacherQuizReportMutation,
   useGradeTeacherEssayMutation,
   useGetTeacherStudentAttemptQuery,
+  useReleaseQuizResultsMutation,
 } from "@/store/api/coursesApi"
+import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { useGetPublicProfileQuery } from "@/store/api/userApi"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
+import ProtectedImage from "@/shared/components/ui/ProtectedImage"
 import { IconButton } from "@/shared/components/ui/buttons"
-import { getQuizObjectFromResponse } from "@/features/courses/utils/quizUtils"
+import { getSafeMediaUrl, getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
+import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
+import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
+import { getQuizErrorMessage, getQuizObjectFromResponse } from "@/features/courses/utils/quizUtils"
 import TableColumnFilter from "./TableColumnFilter"
 import MobileSubmissionsFilterModal from "./MobileSubmissionsFilterModal"
 
@@ -35,7 +41,7 @@ const getStudentInitials = (name, fallback) => {
 }
 
 const QuizStudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
-  const [hasError, setHasError] = useState(false)
+  const [failedUrl, setFailedUrl] = useState(null)
   const targetId =
     student?.studentId ||
     (typeof student?.id === "number" ||
@@ -47,11 +53,13 @@ const QuizStudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) =>
     skip: Boolean(student?.avatar) || !targetId,
   })
   const profile = profileResponse?.data || profileResponse
-  const avatarUrl =
+  const avatarUrl = getSafeMediaUrl(
     student?.avatar ||
-    profile?.avatarUrl ||
-    profile?.avatar ||
-    profile?.meetingAvatarUrl
+      profile?.avatarUrl ||
+      profile?.avatar ||
+      profile?.meetingAvatarUrl,
+  )
+  const hasError = Boolean(avatarUrl) && failedUrl === avatarUrl
 
   const studentName =
     student?.studentName ||
@@ -69,7 +77,7 @@ const QuizStudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) =>
       <img
         src={avatarUrl}
         alt={studentName}
-        onError={() => setHasError(true)}
+        onError={() => setFailedUrl(avatarUrl)}
         className={`${sizeClasses} rounded-full object-cover shrink-0 border border-border dark:border-[#3F3F3F]`}
       />
     )
@@ -77,9 +85,29 @@ const QuizStudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) =>
 
   return (
     <div
-      className={`${sizeClasses} rounded-full bg-[#990011] text-white font-bold flex items-center justify-center shrink-0 shadow-2xs`}
+      className={`${sizeClasses} rounded-full bg-[#990011] text-white font-bold flex items-center justify-center shrink-0 shadow-sm`}
     >
       {initials}
+    </div>
+  )
+}
+
+const QuizDetailImage = ({ src, alt, wrapperClassName, imgClassName }) => {
+  const safeSrc = getSafeRasterImageUrl(src, { allowBlob: true })
+  const [failedSrc, setFailedSrc] = useState(null)
+  const hasError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (!safeSrc || hasError) return null
+
+  return (
+    <div className={wrapperClassName}>
+      <ProtectedImage
+        src={safeSrc}
+        alt={alt}
+        allowBlob
+        onError={() => setFailedSrc(safeSrc)}
+        className={imgClassName}
+      />
     </div>
   )
 }
@@ -378,13 +406,16 @@ const getGradingStatus = (student, qg) => {
 const AudioPlayerBar = ({ src }) => {
   const { t } = useLanguage()
   const qg = t.courses?.grading?.teacherQuiz || {}
+  const safeSrc = getSafeMediaUrl(src)
+  const { url: resolvedSrc, error: srcError } = useAuthenticatedMediaUrl(safeSrc)
+  const canPlay = Boolean(resolvedSrc) && !srcError
   const audioRef = React.useRef(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
 
   const togglePlay = () => {
-    if (!audioRef.current) return
+    if (!audioRef.current || !canPlay) return
     if (isPlaying) {
       audioRef.current.pause()
     } else {
@@ -402,10 +433,10 @@ const AudioPlayerBar = ({ src }) => {
 
   return (
     <div className="mt-3 mb-3 w-full bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] p-3.5 rounded-2xl flex items-center gap-3">
-      {src && (
+      {resolvedSrc && (
         <audio
           ref={audioRef}
-          src={src}
+          src={resolvedSrc}
           onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
           onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
           onEnded={() => setIsPlaying(false)}
@@ -416,7 +447,8 @@ const AudioPlayerBar = ({ src }) => {
       <button
         type="button"
         onClick={togglePlay}
-        className="w-10 h-10 rounded-full bg-[#990011] hover:bg-[#80000e] text-white flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-sm active:scale-95"
+        disabled={!canPlay}
+        className="w-10 h-10 rounded-full bg-[#990011] hover:bg-[#80000e] text-white flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         aria-label={isPlaying ? qg.pauseAudio : qg.playAudio}
       >
         {isPlaying ? (
@@ -502,8 +534,8 @@ const TeacherAttemptState = ({
 }
 
 // Full-Page Student Attempt Grading View for Teacher
-const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, quizId }) => {
-  const { t } = useLanguage()
+const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, quizId, isManualResultRelease = false, resultsReleased = false, isReleasingResults = false, onRequestReleaseResults }) => {
+  const { t, language } = useLanguage()
   const qg = t.courses?.grading?.teacherQuiz || {}
   const studentId = submission.studentId || submission.id || submission.studentCode
   const {
@@ -522,7 +554,15 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
   const [selectedQuestionIndex, setSelectedQuestionIndex] = useState(0)
   const [essayScores, setEssayScores] = useState({})
   const [essayComments, setEssayComments] = useState({})
+  const [confirmedGradedIds, setConfirmedGradedIds] = useState({})
   const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    setConfirmedGradedIds({})
+    setEssayScores({})
+    setEssayComments({})
+    setSelectedQuestionIndex(0)
+  }, [studentId, quizId])
 
   const attemptTitle = quizDetail?.name || quizDetail?.title || qg.quizDetails
 
@@ -599,16 +639,29 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
     ? Number(rawPointsMax)
     : null
 
-  const totalQuestionsCount = displayQuestions.length
-  const gradedQuestionsCount = displayQuestions.filter((q) => {
+  const isQuestionConfirmedGraded = (q) => {
+    if (!q) return false
     const qId = q.questionId ?? q.id
-    const hasLocalScore = essayScores[qId] !== undefined && essayScores[qId] !== ""
-    if (hasLocalScore) return true
-    if (isEssayQuestion(q)) {
-      return (q.essayScore !== undefined && q.essayScore !== null) || q.essayScoreFinalized === true || (q.pointsEarned !== undefined && q.pointsEarned !== null)
+    if (qId !== undefined && qId !== null && confirmedGradedIds[String(qId)]) {
+      return true
     }
-    return q.isCorrect !== undefined || q.pointsEarned !== undefined || q.status === "Đúng" || q.status === "Sai"
-  }).length
+    if (isEssayQuestion(q)) {
+      return (
+        (q.essayScore !== undefined && q.essayScore !== null) ||
+        q.essayScoreFinalized === true ||
+        (q.pointsEarned !== undefined && q.pointsEarned !== null)
+      )
+    }
+    return (
+      q.isCorrect !== undefined ||
+      q.pointsEarned !== undefined ||
+      q.status === "Đúng" ||
+      q.status === "Sai"
+    )
+  }
+
+  const totalQuestionsCount = displayQuestions.length
+  const gradedQuestionsCount = displayQuestions.filter(isQuestionConfirmedGraded).length
 
   const scoreDisplay = attemptData?.displayScore ?? attemptData?.rawScore ?? submission.score ?? "—"
   const questionPoints = displayQuestions.map((q) => Number(q.points ?? q.maxPoints))
@@ -744,7 +797,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
 
     setIsSaving(true)
     try {
-      await Promise.all(
+      const results = await Promise.allSettled(
         questionsToGrade.map((item) =>
           gradeEssay({
             classId,
@@ -755,34 +808,73 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
             score: item.score,
             comment: item.comment,
             isDraft,
-          }).unwrap()
-        )
+          }).unwrap(),
+        ),
       )
 
-      const msg = questionsToGrade.length === 1
-        ? (isDraft ? qg.gradeDraftSaved : qg.gradingCompleted)
-        : interpolate(
-          isDraft ? qg.gradeDraftSavedMultiple : qg.gradingCompletedMultiple,
-          { count: questionsToGrade.length },
-        )
+      const succeededIds = []
+      let firstError = null
+      results.forEach((result, idx) => {
+        const qId = String(questionsToGrade[idx].questionId)
+        if (result.status === "fulfilled") {
+          succeededIds.push(qId)
+        } else if (!firstError) {
+          firstError = result.reason
+        }
+      })
 
-      toast.success(msg)
-
-      setEssayScores({})
-      setEssayComments({})
-
-      if (refetchAttempt) {
-        await refetchAttempt()
+      if (succeededIds.length > 0) {
+        setConfirmedGradedIds((prev) => {
+          const next = { ...prev }
+          succeededIds.forEach((id) => {
+            next[id] = true
+          })
+          return next
+        })
+        setEssayScores((prev) => {
+          const next = { ...prev }
+          succeededIds.forEach((id) => {
+            delete next[id]
+          })
+          return next
+        })
+        setEssayComments((prev) => {
+          const next = { ...prev }
+          succeededIds.forEach((id) => {
+            delete next[id]
+          })
+          return next
+        })
+        if (refetchAttempt) {
+          await refetchAttempt()
+        }
       }
-    } catch {
-      toast.error(qg.saveGradeError)
+
+      if (firstError) {
+        toast.error(getQuizErrorMessage(firstError, language, qg.saveGradeError))
+      } else if (succeededIds.length > 0) {
+        const msg =
+          succeededIds.length === 1
+            ? isDraft
+              ? qg.gradeDraftSaved
+              : qg.gradingCompleted
+            : interpolate(
+                isDraft
+                  ? qg.gradeDraftSavedMultiple
+                  : qg.gradingCompletedMultiple,
+                { count: succeededIds.length },
+              )
+        toast.success(msg)
+      }
+    } catch (err) {
+      toast.error(getQuizErrorMessage(err, language, qg.saveGradeError))
     } finally {
       setIsSaving(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-[#121212] flex flex-col font-sans">
+    <div className="min-h-screen bg-gray-100 dark:bg-[#121212] flex flex-col font-sans pb-24">
       {/* Top Header Bar */}
       <div className="pb-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -800,7 +892,26 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
         </div>
 
         {/* Right Header: Grading progress + Score badge */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-3 sm:gap-6">
+          {isManualResultRelease && (
+            resultsReleased ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{qg.resultsReleased || "Đã công bố kết quả"}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onRequestReleaseResults}
+                disabled={isReleasingResults}
+                aria-label={qg.releaseResults || "Công bố kết quả"}
+                className="flex items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-all hover:bg-emerald-50/70 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-[#222222] dark:text-emerald-400 dark:hover:bg-emerald-950/20 sm:px-4 sm:py-2"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{qg.releaseResults || "Công bố kết quả"}</span>
+              </button>
+            )
+          )}
           <div className="flex items-center gap-3">
             <div className="flex flex-col items-end gap-0.5">
               <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide">{qg.graded}</span>
@@ -832,7 +943,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
       <div className="flex-1 w-full mx-auto grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
         {/* Left Column: Active Question & Answer Details */}
         {currentQuestion ? (
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 md:p-8 border border-border dark:border-[#3F3F3F] flex flex-col gap-6 shadow-xs">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 md:p-8 border border-border dark:border-[#3F3F3F] flex flex-col gap-6 shadow-sm">
             {/* Question Header */}
             <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pb-4">
               <h2 className="text-xl md:text-2xl font-black text-[#990011] dark:text-[#FF6B6B] tracking-tight">
@@ -858,17 +969,14 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
             )}
 
             {/* Question Image Media */}
-            {(currentQuestion.mediaUrl || currentQuestion.imageUrl) && (
-              <div className="rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2">
-                <img
-                  src={currentQuestion.mediaUrl || currentQuestion.imageUrl}
-                  alt={interpolate(qg.questionIllustration, {
-                    number: currentQuestionIndex + 1,
-                  })}
-                  className="max-h-80 max-w-full w-auto h-auto object-contain rounded-xl shadow-xs"
-                />
-              </div>
-            )}
+            <QuizDetailImage
+              src={currentQuestion.mediaUrl || currentQuestion.imageUrl}
+              alt={interpolate(qg.questionIllustration, {
+                number: currentQuestionIndex + 1,
+              })}
+              wrapperClassName="rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2"
+              imgClassName="max-h-80 max-w-full w-auto h-auto object-contain rounded-xl shadow-sm"
+            />
 
             {/* Question Audio Media */}
             {currentQuestion.audioUrl && (
@@ -961,7 +1069,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
         {/* Right Column: Questions Navigation Grid & Grading Panel */}
         <div className="flex flex-col gap-6 select-none">
           {/* Card 1: Questions List Navigation Grid */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-xs flex flex-col gap-4">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-sm flex flex-col gap-4">
             <h3 className="text-base font-black text-center text-gray-900 dark:text-white tracking-tight">
               {qg.questionsList}
             </h3>
@@ -972,7 +1080,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
                 const isCurrent = currentQuestionIndex === qIdx
                 const isEssay = isEssayQuestion(q)
                 const qId = q.questionId ?? q.id
-                const hasGrade = (essayScores[qId] !== undefined && essayScores[qId] !== "") || (q.essayScore !== undefined && q.essayScore !== null) || q.essayScoreFinalized === true || (q.pointsEarned !== undefined && q.pointsEarned !== null)
+                const hasGrade = isQuestionConfirmedGraded(q)
                 const isPending = isEssay && !hasGrade
 
                 let btnStyle = "bg-gray-200 dark:bg-[#2A2A2A] text-gray-800 dark:text-gray-200 font-bold hover:bg-gray-300 dark:hover:bg-[#333333]"
@@ -997,7 +1105,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
           </div>
 
           {/* Card 2: Grading & Feedback Panel */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-xs flex flex-col gap-5">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-sm flex flex-col gap-5">
             <h3 className="text-base font-black text-center text-gray-900 dark:text-white tracking-tight">
               {isCurrentEssay ? qg.gradingAndFeedback : qg.automaticGradingResult}
             </h3>
@@ -1083,7 +1191,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
                     || currentQId === null
                     || currentQId === undefined
                   }
-                  className="bg-[#990011] hover:bg-[#80000e] text-white font-extrabold text-sm py-3.5 rounded-2xl w-full shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                  className="bg-[#990011] hover:bg-[#80000e] text-white font-extrabold text-sm py-3.5 rounded-2xl w-full shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                 >
                   {isSaving ? qg.saving : qg.save}
                 </button>
@@ -1179,15 +1287,12 @@ const QuestionDetailCard = ({ question, index }) => {
       )}
 
       {/* Image Media Preview */}
-      {imageUrl && (
-        <div className="mb-3 rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] flex justify-center bg-gray-50 dark:bg-[#222222] p-2">
-          <img
-            src={imageUrl}
-            alt={interpolate(qg.questionIllustration, { number: index + 1 })}
-            className="max-h-48 max-w-xs sm:max-w-sm w-auto h-auto object-contain rounded-xl"
-          />
-        </div>
-      )}
+      <QuizDetailImage
+        src={imageUrl}
+        alt={interpolate(qg.questionIllustration, { number: index + 1 })}
+        wrapperClassName="mb-3 rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] flex justify-center bg-gray-50 dark:bg-[#222222] p-2"
+        imgClassName="max-h-48 max-w-xs sm:max-w-sm w-auto h-auto object-contain rounded-xl"
+      />
 
       {/* Audio Media Player Bar */}
       {audioUrl && (
@@ -1242,7 +1347,7 @@ const QuestionDetailCard = ({ question, index }) => {
 
       {/* Fill In Blank Correct Answer display */}
       {type === "FillInBlank" && (
-        <div className="mt-3 p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-2xl text-xs text-emerald-900 dark:text-emerald-300 font-medium flex items-center gap-2.5 shadow-2xs">
+        <div className="mt-3 p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-2xl text-xs text-emerald-900 dark:text-emerald-300 font-medium flex items-center gap-2.5 shadow-sm">
           <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 shrink-0" />
           <div>
             <span className="font-extrabold text-emerald-800 dark:text-emerald-200">
@@ -1268,7 +1373,7 @@ const QuestionDetailCard = ({ question, index }) => {
 
 // Main Teacher Quiz Detail View Component
 const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { formatDate } = useTimezone()
   const c = t?.courses || {}
   const cg = c?.grading || {}
@@ -1292,9 +1397,13 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   const [isQuestionsCollapsed, setIsQuestionsCollapsed] = useState(false)
   const [visibleQuestionsCount, setVisibleQuestionsCount] = useState(1)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [showCloseModal, setShowCloseModal] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showReleaseModal, setShowReleaseModal] = useState(false)
+  const [hasReleasedResults, setHasReleasedResults] = useState(false)
 
   // Submissions search, filter & modal state
-  const [submissionSearch, setSubmissionSearch] = useState("")
+  const [submissionSearch] = useState("")
   const [submissionPage, setSubmissionPage] = useState(1)
   const [selectedStudentSubmission, setSelectedStudentSubmission] = useState(null)
   const [submissionStatusFilter, setSubmissionStatusFilter] = useState("all")
@@ -1321,6 +1430,9 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
     { skip: !classId || !quizId }
   )
   const quizDetail = getQuizObjectFromResponse(detailResponse)
+  const resultReleaseMode = String(quizDetail?.resultReleaseMode || "").trim().toLowerCase()
+  const isManualResultRelease = resultReleaseMode === "manual"
+  const resultsReleased = quizDetail?.resultsReleased === true || hasReleasedResults
 
   // Fetch Students / Submissions from API
   const {
@@ -1359,6 +1471,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   const [publishQuiz, { isLoading: isPublishing }] = usePublishTeacherQuizMutation()
   const [closeQuiz, { isLoading: isClosing }] = useCloseTeacherQuizMutation()
   const [deleteQuiz, { isLoading: isDeleting }] = useDeleteTeacherQuizMutation()
+  const [releaseQuizResults, { isLoading: isReleasingResults }] = useReleaseQuizResultsMutation()
 
   // Extract student submission list and pagination from supported API envelopes.
   const studentsPageData = getStudentsPageFromResponse(studentsResponse, submissionPage)
@@ -1456,18 +1569,70 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
     )
   }
 
+  const handleConfirmReleaseResults = async () => {
+    try {
+      const result = await releaseQuizResults({ classId, quizId }).unwrap()
+      const releasedCount = Number(result?.releasedCount ?? result?.ReleasedCount ?? 0)
+      toast.success(
+        interpolate(
+          qg.releaseResultsSuccess ||
+            "Đã công bố kết quả cho {{count}} học viên.",
+          { count: releasedCount },
+        ),
+      )
+      setHasReleasedResults(true)
+      setShowReleaseModal(false)
+      refetchQuiz()
+      refetchStudents()
+    } catch {
+      toast.error(
+        qg.releaseResultsError || "Không thể công bố kết quả. Vui lòng thử lại.",
+      )
+    }
+  }
+
+  const releaseResultsModal = (
+    <ConfirmationModal
+      open={showReleaseModal}
+      onClose={() => {
+        if (!isReleasingResults) setShowReleaseModal(false)
+      }}
+      onConfirm={handleConfirmReleaseResults}
+      title={qg.releaseResultsTitle || "Công bố kết quả?"}
+      message={
+        qg.releaseResultsConfirmMsg ||
+        "Kết quả bài kiểm tra sẽ được công bố cho học viên đã nộp bài. Bạn có chắc chắn muốn tiếp tục?"
+      }
+      confirmText={
+        isReleasingResults
+          ? qg.releasingResults || "Đang công bố..."
+          : qg.releaseResults || "Công bố kết quả"
+      }
+      cancelText={qg.cancel || "Hủy"}
+      confirmVariant="primary"
+      isPending={isReleasingResults}
+    />
+  )
+
   if (activeSubmission) {
     return (
-      <TeacherStudentGradeView
-        submission={activeSubmission}
-        quizDetail={quizDetail}
-        classId={classId}
-        quizId={quizId}
-        onClose={() => {
-          setSelectedStudentSubmission(null)
-          navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quizId)}?tab=submissions`)
-        }}
-      />
+      <>
+        <TeacherStudentGradeView
+          submission={activeSubmission}
+          quizDetail={quizDetail}
+          classId={classId}
+          quizId={quizId}
+          isManualResultRelease={isManualResultRelease}
+          resultsReleased={resultsReleased}
+          isReleasingResults={isReleasingResults}
+          onRequestReleaseResults={() => setShowReleaseModal(true)}
+          onClose={() => {
+            setSelectedStudentSubmission(null)
+            navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quizId)}?tab=submissions`)
+          }}
+        />
+        {releaseResultsModal}
+      </>
     )
   }
 
@@ -1515,51 +1680,48 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
     : []
 
   const isQuizMutating = isPublishing || isClosing || isDeleting
+  const quizStatusLower = String(quizDetail.status || "").trim().toLowerCase()
 
   const handlePublish = async () => {
     try {
       await publishQuiz({ classId, quizId }).unwrap()
       toast.success(qg.publishSuccess)
       refetchQuiz()
-    } catch {
-      toast.error(qg.publishError)
+    } catch (err) {
+      toast.error(getQuizErrorMessage(err, language, qg.publishError))
     }
   }
 
-  const handleClose = async () => {
+  const handleConfirmClose = async () => {
     try {
       await closeQuiz({ classId, quizId }).unwrap()
       toast.success(qg.closeSuccess)
+      setShowCloseModal(false)
       refetchQuiz()
-    } catch {
-      toast.error(qg.closeError)
+    } catch (err) {
+      toast.error(getQuizErrorMessage(err, language, qg.closeError))
     }
   }
 
-  const handleDelete = async () => {
-    if (window.confirm(qg.deleteConfirm)) {
-      try {
-        await deleteQuiz({ classId, quizId }).unwrap()
-        toast.success(qg.deleteSuccess)
-        if (onBack) onBack()
-        else navigate(`/workspace/courses/class/${classId}`)
-      } catch {
-        toast.error(qg.deleteError)
-      }
+  const handleConfirmDelete = async () => {
+    try {
+      await deleteQuiz({ classId, quizId }).unwrap()
+      toast.success(qg.deleteSuccess)
+      setShowDeleteModal(false)
+      if (onBack) onBack()
+      else navigate(`/workspace/courses/class/${classId}`)
+    } catch (err) {
+      toast.error(getQuizErrorMessage(err, language, qg.deleteError))
     }
   }
 
   const handleExportReport = async () => {
     try {
-      const blob = await exportQuizReport({ classId, quizId }).unwrap()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = interpolate(qg.reportFileName, { quizId })
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const result = await exportQuizReport({ classId, quizId }).unwrap()
+      triggerFileDownloadFromResult(
+        result,
+        interpolate(qg.reportFileName, { quizId }),
+      )
       toast.success(qg.exportSuccess)
     } catch {
       toast.error(qg.exportError)
@@ -1607,6 +1769,28 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 pt-0.5 relative">
+            {isManualResultRelease && !resultsReleased && (
+              <button
+                type="button"
+                onClick={() => setShowReleaseModal(true)}
+                disabled={isReleasingResults}
+                aria-label={qg.releaseResults || "Công bố kết quả"}
+                className="border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#222222] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
+                  {qg.releaseResults || "Công bố kết quả"}
+                </span>
+              </button>
+            )}
+
+            {isManualResultRelease && resultsReleased && (
+              <span className="border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{qg.resultsReleased || "Đã công bố kết quả"}</span>
+              </span>
+            )}
+
             {/* Edit Button */}
             <button
               type="button"
@@ -1630,7 +1814,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
 
               {isMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-[#222222] rounded-2xl shadow-xl border border-border dark:border-[#3F3F3F] py-2 z-30 text-xs font-medium animate-in fade-in zoom-in-95 duration-100">
-                  {quizDetail.status === "Draft" && (
+                  {quizStatusLower === "draft" && (
                     <button
                       type="button"
                       disabled={isQuizMutating}
@@ -1644,13 +1828,13 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                       <span>{qg.publishQuiz}</span>
                     </button>
                   )}
-                  {quizDetail.status !== "Closed" && (
+                  {quizStatusLower === "open" && (
                     <button
                       type="button"
                       disabled={isQuizMutating}
                       onClick={() => {
                         setIsMenuOpen(false)
-                        handleClose()
+                        setShowCloseModal(true)
                       }}
                       className="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-amber-600 dark:text-amber-400 flex items-center gap-2 disabled:opacity-50"
                     >
@@ -1663,7 +1847,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                     disabled={isQuizMutating}
                     onClick={() => {
                       setIsMenuOpen(false)
-                      handleDelete()
+                      setShowDeleteModal(true)
                     }}
                     className="w-full text-left px-4 py-2.5 hover:bg-red-50 dark:hover:bg-red-950/20 text-red-600 dark:text-red-400 flex items-center gap-2 disabled:opacity-50"
                   >
@@ -1679,8 +1863,8 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
         {/* 4 Stat Cards Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mt-4 sm:mt-6">
           {/* Card 1: Số câu hỏi */}
-          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-2xs">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-2xs border border-gray-200/50 dark:border-[#3F3F3F]">
+          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-sm">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-sm border border-gray-200/50 dark:border-[#3F3F3F]">
               <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
@@ -1692,8 +1876,8 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           </div>
 
           {/* Card 2: Thời gian */}
-          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-2xs">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-2xs border border-gray-200/50 dark:border-[#3F3F3F]">
+          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-sm">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-sm border border-gray-200/50 dark:border-[#3F3F3F]">
               <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
@@ -1707,8 +1891,8 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           </div>
 
           {/* Card 3: Thời hạn */}
-          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-2xs">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-2xs border border-gray-200/50 dark:border-[#3F3F3F]">
+          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-sm">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-sm border border-gray-200/50 dark:border-[#3F3F3F]">
               <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -1720,8 +1904,8 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           </div>
 
           {/* Card 4: Số lần nộp */}
-          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-2xs">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-2xs border border-gray-200/50 dark:border-[#3F3F3F]">
+          <div className="bg-gray-100/80 dark:bg-[#222222] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3 border border-gray-200/80 dark:border-[#3F3F3F] shadow-sm">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#1A1A1A] text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center shrink-0 shadow-sm border border-gray-200/50 dark:border-[#3F3F3F]">
               <CheckSquare className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
@@ -1825,7 +2009,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                       <button
                         type="button"
                         onClick={() => setVisibleQuestionsCount(totalQuestions)}
-                        className="text-xs font-bold text-[#990011] inline-flex items-center gap-1 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-[#990011] dark:text-red-400 inline-flex items-center gap-1 hover:underline cursor-pointer"
                       >
                         <span>
                           {interpolate(qg.viewMoreQuestions, {
@@ -1866,7 +2050,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                   <span
                     className={
                       quizDetail.shuffleQuestions
-                        ? "text-[#990011] font-bold"
+                        ? "text-[#990011] dark:text-red-400 font-bold"
                         : "text-gray-900 dark:text-white font-bold"
                     }
                   >
@@ -1880,7 +2064,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                   <span
                     className={
                       quizDetail.shuffleOptions
-                        ? "text-[#990011] font-bold"
+                        ? "text-[#990011] dark:text-red-400 font-bold"
                         : "text-gray-900 dark:text-white font-bold"
                     }
                   >
@@ -1896,7 +2080,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                   <span
                     className={
                       quizDetail.showAnswersAfterSubmission
-                        ? "text-[#990011] font-bold"
+                        ? "text-[#990011] dark:text-red-400 font-bold"
                         : "text-gray-900 dark:text-white font-bold"
                     }
                   >
@@ -1910,7 +2094,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                   <span
                     className={
                       quizDetail.allowLateSubmission
-                        ? "text-[#990011] font-bold"
+                        ? "text-[#990011] dark:text-red-400 font-bold"
                         : "text-gray-900 dark:text-white font-bold"
                     }
                   >
@@ -1972,7 +2156,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                   setGradingStatusFilter("all")
                   setScoreFilter("all")
                 }}
-                className="text-[11px] font-bold text-gray-500 hover:text-[#990011] underline px-1 cursor-pointer"
+                className="text-[11px] font-bold text-gray-500 dark:text-gray-400 hover:text-[#990011] dark:hover:text-red-400 underline px-1 cursor-pointer"
               >
                 {qg.clearFilter || "Xóa tất cả"}
               </button>
@@ -2007,13 +2191,13 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           ) : isStudentsError ? (
             <div className="flex flex-col items-center gap-3 py-12 text-center">
               <AlertCircle className="h-8 w-8 text-red-500" />
-              <p className="text-xs font-semibold text-gray-600">
+              <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">
                 {qg.loadSubmissionsError}
               </p>
               <button
                 type="button"
                 onClick={refetchStudents}
-                className="rounded-xl bg-[#990011] px-4 py-2 text-xs font-bold text-white"
+                className="rounded-xl bg-[#990011] hover:bg-[#700000] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white cursor-pointer"
               >
                 {qg.retry}
               </button>
@@ -2029,7 +2213,6 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                     const hasSubmitted = subStatus.label !== qg.submissionNotSubmitted
                     const studentNumber = ((submissionPage - 1) * SUBMISSIONS_PAGE_SIZE) + idx + 1
                     const studentName = st.studentName || st.name || interpolate(qg.studentNumber, { number: studentNumber })
-                    const initials = getStudentInitials(studentName, qg.studentInitials)
                     const timeAgo = formatTimeAgo(st.updatedAt || st.submittedAt, qg)
                     const targetStudentId = st.studentId ?? st.id
                     const displayScore =
@@ -2040,7 +2223,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                     return (
                       <div
                         key={st.studentId || st.id || idx}
-                        className="bg-white dark:bg-[#1A1A1A] rounded-2xl p-3.5 border border-border dark:border-[#3F3F3F] shadow-2xs space-y-2.5 hover:border-gray-300 dark:hover:border-gray-600 transition-colors"
+                        className="bg-white dark:bg-[#1A1A1A] rounded-2xl p-3.5 border border-border dark:border-[#3F3F3F] shadow-sm space-y-2.5 hover:border-gray-300 dark:hover:border-gray-600 transition-colors"
                       >
                         {/* Top Row: Avatar, Name, Time & Eye Action Button */}
                         <div className="flex items-center justify-between gap-3">
@@ -2071,11 +2254,11 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                               setSelectedStudentSubmission(st)
                               navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quizId)}/submission/${encodeURIComponent(targetStudentId)}`)
                             }}
-                            className="hover:!bg-red-50 !text-[#990011] shrink-0 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:!bg-transparent"
+                            className="hover:!bg-red-50 dark:hover:!bg-red-950/30 !text-[#990011] dark:!text-red-400 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:!bg-transparent"
                             title={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                             aria-label={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                           >
-                            <Eye className="w-4.5 h-4.5 text-[#990011]" />
+                            <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-red-400" />
                           </IconButton>
                         </div>
 
@@ -2193,7 +2376,6 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                         const hasSubmitted = subStatus.label !== qg.submissionNotSubmitted
                         const studentNumber = ((submissionPage - 1) * SUBMISSIONS_PAGE_SIZE) + idx + 1
                         const studentName = st.studentName || st.name || interpolate(qg.studentNumber, { number: studentNumber })
-                        const initials = getStudentInitials(studentName, qg.studentInitials)
                         const timeAgo = formatTimeAgo(st.updatedAt || st.submittedAt, qg)
                         const targetStudentId = st.studentId ?? st.id
                         const displayScore =
@@ -2260,11 +2442,11 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                                   setSelectedStudentSubmission(st)
                                   navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quizId)}/submission/${encodeURIComponent(targetStudentId)}`)
                                 }}
-                                className="hover:!bg-red-50 !text-[#990011] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:!bg-transparent"
+                                className="hover:!bg-red-50 dark:hover:!bg-red-950/30 !text-[#990011] dark:!text-red-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:!bg-transparent"
                                 title={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                                 aria-label={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                               >
-                                <Eye className="w-4.5 h-4.5 text-[#990011]" />
+                                <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-red-400" />
                               </IconButton>
                             </td>
                           </tr>
@@ -2504,6 +2686,52 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           </div>
         )
       )}
+
+      <ConfirmationModal
+        open={showCloseModal}
+        onClose={() => {
+          if (!isClosing) setShowCloseModal(false)
+        }}
+        onConfirm={handleConfirmClose}
+        title={qg.closeModalTitle || "Đóng bài kiểm tra?"}
+        message={interpolate(
+          qg.closeModalConfirmMsg ||
+            "Bạn có chắc chắn muốn đóng “{{quizTitle}}”? Học viên sẽ không thể tiếp tục làm bài và các lượt đang làm sẽ được tự động nộp.",
+          { quizTitle: quizDetail.name || quizDetail.title || qg.quiz || "" },
+        )}
+        confirmText={
+          isClosing
+            ? qg.closingQuiz || "Đang đóng..."
+            : qg.closeQuiz || "Đóng bài kiểm tra"
+        }
+        cancelText={qg.cancel || "Hủy"}
+        confirmVariant="destructive"
+        isPending={isClosing}
+      />
+
+      <ConfirmationModal
+        open={showDeleteModal}
+        onClose={() => {
+          if (!isDeleting) setShowDeleteModal(false)
+        }}
+        onConfirm={handleConfirmDelete}
+        title={qg.deleteModalTitle || "Xóa bài kiểm tra?"}
+        message={interpolate(
+          qg.deleteModalConfirmMsg ||
+            "Bạn có chắc chắn muốn xóa “{{quizTitle}}”? Hành động này không thể hoàn tác.",
+          { quizTitle: quizDetail.name || quizDetail.title || qg.quiz || "" },
+        )}
+        confirmText={
+          isDeleting
+            ? qg.deletingQuiz || "Đang xóa..."
+            : qg.deleteConfirmBtn || "Xóa"
+        }
+        cancelText={qg.cancel || "Hủy"}
+        confirmVariant="destructive"
+        isPending={isDeleting}
+      />
+
+      {releaseResultsModal}
     </div>
   )
 }

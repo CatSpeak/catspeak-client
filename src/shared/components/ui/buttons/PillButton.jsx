@@ -56,6 +56,7 @@ const PillButton = ({
   isActive = false,
   roundedClass = "rounded-full",
   type = "button",
+  fullWidth = false,
   style,
   ...props
 }) => {
@@ -122,6 +123,7 @@ const PillButton = ({
       className={cn(
         "group/pill relative outline-none flex items-center justify-center",
         wrapperHeight,
+        fullWidth && "w-full",
         isActuallyDisabled ? "cursor-not-allowed" : "cursor-pointer",
         "touch-manipulation",
         className,

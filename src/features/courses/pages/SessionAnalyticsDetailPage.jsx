@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetSessionSpeakingStatsQuery } from "@/store/api/roomsApi"
 import { useGetClassDetailQuery } from "@/store/api/coursesApi"
+import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import {
   SessionDetailHeader,
   SessionDetailKpis,
@@ -153,7 +154,7 @@ const SessionAnalyticsDetailPage = () => {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] w-full gap-3">
-        <div className="w-8 h-8 border-3 border-gray-200 dark:border-[#3F3F3F] border-t-[#16a34a] rounded-full animate-spin" />
+        <LoadingSpinner />
         <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{sessT.loading || "Đang tải dữ liệu phân tích buổi học..."}</p>
       </div>
     )
@@ -198,7 +199,7 @@ const SessionAnalyticsDetailPage = () => {
       <SessionDetailHeader sessionData={sessionData} classData={classData} />
 
       {isProcessing ? (
-        <div className="flex flex-col items-center justify-center bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl p-12 sm:p-16 shadow-xs text-center min-h-[320px]">
+        <div className="flex flex-col items-center justify-center bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl p-12 sm:p-16 shadow-sm text-center min-h-[320px]">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
             {sessT.aggregatingTitle || "Buổi học đang tổng hợp dữ liệu"}
           </h3>
@@ -215,7 +216,7 @@ const SessionAnalyticsDetailPage = () => {
           />
 
           {/* 3. Student Speaking Data Table */}
-          <div className="flex flex-col bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl p-5 sm:p-6 shadow-xs overflow-hidden">
+          <div className="flex flex-col bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl p-5 sm:p-6 shadow-sm overflow-hidden">
             <div className="mb-4">
               <h3 className="text-base font-bold text-gray-900 dark:text-white">
                 {sessT.tableTitle || "Dữ liệu phát biểu học viên"}

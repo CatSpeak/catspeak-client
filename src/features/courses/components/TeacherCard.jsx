@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Star, Users, GraduationCap, ArrowRight, Check } from "lucide-react"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import {
   getTeacherInitials,
   getTeacherHeadline,
@@ -18,12 +19,13 @@ const TeacherCard = ({
   viewMode = "grid",
 }) => {
   const navigate = useNavigate()
-  const [imgError, setImgError] = useState(false)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
 
   if (!teacher) return null
 
   const name = teacher.name || teacher.fullName || t?.defaultTeacherHeadline
-  const avatarUrl = teacher.avatarUrl || teacher.avatar
+  const avatarUrl = getSafeMediaUrl(teacher.avatarUrl || teacher.avatar)
+  const imgError = Boolean(avatarUrl) && failedAvatarUrl === avatarUrl
   const headline = getTeacherHeadline(
     teacher,
     t?.defaultTeacherHeadline,
@@ -53,12 +55,12 @@ const TeacherCard = ({
         <img
           src={avatarUrl}
           alt={name}
-          onError={() => setImgError(true)}
-          className={`${size} rounded-full object-cover ring-2 ring-slate-100 dark:ring-[#2E2E2E] shadow-2xs`}
+          onError={() => setFailedAvatarUrl(avatarUrl)}
+          className={`${size} rounded-full object-cover ring-2 ring-slate-100 dark:ring-[#2E2E2E] shadow-sm`}
         />
       ) : (
         <div
-          className={`${size} rounded-full bg-red-50 dark:bg-rose-950/40 text-[#990011] dark:text-[#FF6B6B] font-extrabold text-xl flex items-center justify-center ring-2 ring-slate-100 dark:ring-[#2E2E2E] shadow-2xs`}
+          className={`${size} rounded-full bg-red-50 dark:bg-rose-950/40 text-[#990011] dark:text-[#FF6B6B] font-extrabold text-xl flex items-center justify-center ring-2 ring-slate-100 dark:ring-[#2E2E2E] shadow-sm`}
         >
           {getTeacherInitials(name)}
         </div>
@@ -67,7 +69,7 @@ const TeacherCard = ({
       {/* BR-EX-GV-02: Verified Badge Overlay (bottom-right) */}
       <div
         title={t?.verifiedTeacher}
-        className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#10B981] ring-2 ring-white dark:ring-[#1A1A1A] flex items-center justify-center shadow-xs"
+        className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#10B981] ring-2 ring-white dark:ring-[#1A1A1A] flex items-center justify-center shadow-sm"
       >
         <Check size={11} className="text-white stroke-[3]" />
       </div>
@@ -129,7 +131,7 @@ const TeacherCard = ({
     <button
       type="button"
       onClick={handleCardClick}
-      className={`${extraClassName} rounded-xl border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] group-hover:bg-[#990011] group-hover:text-white dark:group-hover:bg-[#FF6B6B] dark:group-hover:text-black transition-all text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]`}
+      className={`${extraClassName} rounded-xl border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] group-hover:bg-[#990011] group-hover:text-white dark:group-hover:bg-[#FF6B6B] dark:group-hover:text-black transition-all text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98]`}
     >
       <span>{t?.viewProfile || "Xem trang cá nhân"}</span>
       <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />

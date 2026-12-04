@@ -129,10 +129,10 @@ const CommentInput = ({ onSubmit }) => {
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
               hasContent
                 ? "bg-[#990011] text-white hover:bg-[#80000e] dark:bg-[#990011] dark:hover:bg-[#b30014]"
-                : "bg-[#990011] text-white opacity-100"
+                : "bg-gray-200 text-gray-400 dark:bg-[#2A2A2A] dark:text-gray-500 cursor-not-allowed"
             }`}
           >
-            <SendHorizonal size={16} className="ml-[-2px] text-white" />
+            <SendHorizonal size={16} className="ml-[-2px] text-current" />
           </button>
         </div>
       </div>

@@ -17,7 +17,6 @@ import {
 import { useGetExploreCoursesQuery } from "@/store/api/coursesApi"
 import { useGetExploreTeachersQuery } from "@/store/api/exploreTeachersApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 
 import CourseSearchInput from "../components/CourseSearchInput"
@@ -35,24 +34,22 @@ import { copyShareLink } from "@/shared/utils/shareUtils"
 const PAGE_SIZE = 24
 const TAB_TYPES = ["all", "courses", "classes", "teachers"]
 
+const normalizeExploreLanguage = (value) => {
+  const code = String(value || "").trim().toLowerCase()
+  if (code === "zh" || code === "chinese") return "chinese"
+  if (code === "en" || code === "english") return "english"
+  if (code === "ja" || code === "japanese") return "japanese"
+  if (code === "vi" || code === "vn" || code === "vietnamese") return "vietnamese"
+  return "all"
+}
+
 const ExploreCoursesPage = () => {
   const { t, language } = useLanguage()
-  const communityLanguage =
-    localStorage.getItem("communityLanguage") || DEFAULT_COMMUNITY_LANG
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const c = t.courses || {}
   const sc = c.student || {}
   const dict = t.nav || {}
-
-  const resolvedLanguage = useMemo(() => {
-    const code = (communityLanguage || DEFAULT_COMMUNITY_LANG).toLowerCase()
-    if (code === "zh" || code === "chinese") return "chinese"
-    if (code === "en" || code === "english") return "english"
-    if (code === "ja" || code === "japanese") return "japanese"
-    if (code === "vi" || code === "vn" || code === "vietnamese") return "vietnamese"
-    return "chinese"
-  }, [communityLanguage])
 
   // Filter States
   const [contentType, setContentType] = useState(() =>
@@ -60,6 +57,9 @@ const ExploreCoursesPage = () => {
       ? searchParams.get("type")
       : "all",
   ) // "all" | "courses" | "classes" | "teachers"
+  const [selectedLanguage, setSelectedLanguage] = useState(() =>
+    normalizeExploreLanguage(searchParams.get("language")),
+  )
   const [selectedStatus, setSelectedStatus] = useState("all") // "all" | "open" | "upcoming" | "closed"
   const [sortOrder, setSortOrder] = useState("default") // "default" | "price_asc" | "relevance"
   const [viewMode, setViewMode] = useState("grid") // "grid" | "list"
@@ -88,11 +88,13 @@ const ExploreCoursesPage = () => {
   }, [searchInputValue, contentType])
 
   // Explore Teachers API Query
+  const apiLanguage = selectedLanguage !== "all" ? selectedLanguage : undefined
+
   const exploreTeachersQuery = useGetExploreTeachersQuery({
     page: teacherPage,
     pageSize: 6,
     search: appliedSearchQuery || undefined,
-    language: resolvedLanguage,
+    language: apiLanguage,
     sort: teacherSort !== "default" ? teacherSort : undefined,
   })
 
@@ -176,7 +178,7 @@ const ExploreCoursesPage = () => {
       sort: sortOrder !== "default" ? sortOrder : undefined,
       minPrice: minPriceNum,
       maxPrice: maxPriceNum,
-      language: resolvedLanguage,
+      language: apiLanguage,
     },
     {
       skip: contentType === "teachers",
@@ -205,7 +207,7 @@ const ExploreCoursesPage = () => {
     sortOrder,
     minPriceInput,
     maxPriceInput,
-    resolvedLanguage,
+    selectedLanguage,
   ])
 
   // Accumulate items for Infinite Scroll
@@ -284,11 +286,28 @@ const ExploreCoursesPage = () => {
     setCurrentPage(1)
   }
 
-  const handleApplyModalFilters = ({ enrollmentStatus, minPrice, maxPrice }) => {
+  const handleApplyModalFilters = ({
+    enrollmentStatus,
+    language: nextLanguage,
+    minPrice,
+    maxPrice,
+  }) => {
+    const normalizedLang = normalizeExploreLanguage(nextLanguage)
     setSelectedStatus(enrollmentStatus)
+    setSelectedLanguage(normalizedLang)
     setMinPriceInput(minPrice)
     setMaxPriceInput(maxPrice)
     setCurrentPage(1)
+    setTeacherPage(1)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (normalizedLang === "all") next.delete("language")
+        else next.set("language", normalizedLang)
+        return next
+      },
+      { replace: true },
+    )
   }
 
   const isWorkspace = window.location.pathname.startsWith("/workspace")
@@ -330,13 +349,23 @@ const ExploreCoursesPage = () => {
     setSearchInputValue("")
     setAppliedSearchQuery("")
     setTeacherSort("default")
+    setSelectedLanguage("all")
     setTeacherPage(1)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete("language")
+        return next
+      },
+      { replace: true },
+    )
   }
 
   const handleClearFilters = () => {
     setSearchInputValue("")
     setAppliedSearchQuery("")
     setSelectedStatus("all")
+    setSelectedLanguage("all")
     setContentType("all")
     setSortOrder("default")
     setMinPriceInput("")
@@ -344,6 +373,15 @@ const ExploreCoursesPage = () => {
     setCurrentPage(1)
     setTeacherPage(1)
     setTeacherSort("default")
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete("language")
+        next.delete("type")
+        return next
+      },
+      { replace: true },
+    )
   }
 
   const handleShareCourse = async (item) => {
@@ -365,12 +403,14 @@ const ExploreCoursesPage = () => {
   }
 
   const hasPriceFilter = minPriceInput !== "" || maxPriceInput !== ""
-  const hasActiveModalFilters = hasPriceFilter || selectedStatus !== "all"
+  const hasActiveModalFilters =
+    hasPriceFilter || selectedStatus !== "all" || selectedLanguage !== "all"
   const hasActiveFilters =
     appliedSearchQuery !== "" ||
     contentType !== "all" ||
     sortOrder !== "default" ||
     selectedStatus !== "all" ||
+    selectedLanguage !== "all" ||
     hasPriceFilter ||
     teacherSort !== "default"
 
@@ -383,7 +423,7 @@ const ExploreCoursesPage = () => {
 
   return (
     <div
-      className={`flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-200 ${isWorkspace ? "" : "p-4 sm:p-6"}`}
+      className={`flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-200 ${isWorkspace ? "" : "p-4 sm:p-6 pb-24 sm:pb-24"}`}
     >
       {/* ─── Header & Subtitle ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -407,7 +447,15 @@ const ExploreCoursesPage = () => {
           onChange={(tab) => {
             setContentType(tab)
             setCurrentPage(1)
-            setSearchParams(tab === "all" ? {} : { type: tab }, { replace: true })
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev)
+                if (tab === "all") next.delete("type")
+                else next.set("type", tab)
+                return next
+              },
+              { replace: true },
+            )
           }}
         />
 
@@ -416,7 +464,7 @@ const ExploreCoursesPage = () => {
           <button
             type="button"
             onClick={() => setIsFilterModalOpen(true)}
-            className="hidden sm:flex items-center gap-1.5 pb-3 text-sm font-bold text-[#b20a1c] dark:text-[#FF6B6B] hover:opacity-85 transition-all cursor-pointer bg-transparent border-0 outline-none"
+            className="hidden sm:flex items-center gap-1.5 pb-3 text-sm font-bold text-[#b20a1c] dark:text-[#FF6B6B] hover:opacity-85 transition-all cursor-pointer bg-transparent border-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] dark:focus-visible:ring-red-400"
           >
             <Filter size={16} className="text-[#b20a1c] dark:text-[#FF6B6B]" />
             <span>{sc.filter || "Bộ lọc"}</span>
@@ -432,6 +480,7 @@ const ExploreCoursesPage = () => {
         open={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}
         initialEnrollmentStatus={modalEnrollmentStatus}
+        initialLanguage={selectedLanguage}
         initialMinPrice={minPriceInput}
         initialMaxPrice={maxPriceInput}
         onApply={handleApplyModalFilters}
@@ -457,7 +506,7 @@ const ExploreCoursesPage = () => {
                     "Tìm kiếm theo tên khóa học, lớp học hoặc giảng viên..."
                 }
                 className="w-full"
-                inputClassName="w-full h-11 pl-5 pr-11 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] outline-none rounded-full text-sm font-normal text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-gray-500 shadow-2xs focus:ring-2 focus:ring-[#b20a1c]/20 transition-all"
+                inputClassName="w-full h-11 pl-5 pr-11 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] outline-none rounded-full text-sm font-normal text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-gray-500 shadow-sm focus:ring-2 focus:ring-[#b20a1c]/20 transition-all"
               />
             </div>
           </div>
@@ -490,7 +539,7 @@ const ExploreCoursesPage = () => {
               <button
                 type="button"
                 onClick={() => setIsFilterModalOpen(true)}
-                className="sm:hidden h-11 px-4 rounded-full bg-[#b20a1c] hover:bg-[#960817] text-white text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer border-0 outline-none shadow-2xs active:scale-95 shrink-0"
+                className="sm:hidden h-11 px-4 rounded-full bg-[#b20a1c] hover:bg-[#960817] text-white text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer border-0 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] focus-visible:ring-offset-2 active:scale-95 shrink-0"
               >
                 <Filter size={15} className="text-white" />
                 <span>{sc.filter || "Bộ lọc"}</span>
@@ -535,10 +584,11 @@ const ExploreCoursesPage = () => {
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => handleSelectStatus(opt.value)}
-                  className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${isSelected
-                      ? "bg-[#b20a1c] text-white shadow-xs"
-                      : "bg-white dark:bg-[#1A1A1A] text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white border border-border dark:border-[#3F3F3F] shadow-2xs"
+                  className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] dark:focus-visible:ring-red-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0F0F0F] ${isSelected
+                      ? "bg-[#b20a1c] text-white shadow-sm"
+                      : "bg-white dark:bg-[#1A1A1A] text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white border border-border dark:border-[#3F3F3F] shadow-sm"
                     }`}
                 >
                   <span>{opt.label}</span>
@@ -563,7 +613,7 @@ const ExploreCoursesPage = () => {
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
-                    className="rounded-2xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center gap-4 sm:gap-6 animate-pulse"
+                    className="rounded-2xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 sm:p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center gap-4 sm:gap-6 animate-pulse"
                   >
                     <div className="flex items-center gap-4 flex-1 min-w-0 w-full">
                       <div className="w-16 h-16 rounded-full bg-slate-200 dark:bg-[#2A2A2A] shrink-0" />
@@ -585,7 +635,7 @@ const ExploreCoursesPage = () => {
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
-                    className="rounded-2xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 shadow-xs flex flex-col items-center gap-3 animate-pulse"
+                    className="rounded-2xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 shadow-sm flex flex-col items-center gap-3 animate-pulse"
                   >
                     <div className="w-[72px] h-[72px] rounded-full bg-slate-200 dark:bg-[#2A2A2A]" />
                     <div className="h-4 bg-slate-200 dark:bg-[#2A2A2A] rounded-md w-32 mt-2" />
@@ -617,9 +667,9 @@ const ExploreCoursesPage = () => {
                   className="mt-1 flex h-9 items-center gap-1.5 rounded-full border border-red-200 dark:border-red-900/50 bg-white dark:bg-[#1A1A1A] px-5 text-xs font-extrabold text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw size={13} aria-hidden="true" />
-                  <span>{isTeachersFetching ? "Retrying..." : "Retry"}</span>
+                  <span>{isTeachersFetching ? (sc.retrying || "Retrying...") : (sc.retry || "Retry")}</span>
                 </button>
-                {(appliedSearchQuery || teacherSort !== "default") && (
+                {(appliedSearchQuery || teacherSort !== "default" || selectedLanguage !== "all") && (
                   <button
                     type="button"
                     onClick={handleClearTeacherFilters}
@@ -633,7 +683,7 @@ const ExploreCoursesPage = () => {
           ) : teachersList.length === 0 ? (
             <div
               role="status"
-              className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-8 text-center shadow-xs"
+              className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-8 text-center shadow-sm"
             >
               <Users
                 size={52}
@@ -647,7 +697,7 @@ const ExploreCoursesPage = () => {
                 {sc.noTeachersFoundDesc ||
                   "Thử thay đổi từ khóa tìm kiếm hoặc sắp xếp."}
               </p>
-              {(appliedSearchQuery || teacherSort !== "default") && (
+              {(appliedSearchQuery || teacherSort !== "default" || selectedLanguage !== "all") && (
                 <button
                   type="button"
                   onClick={handleClearTeacherFilters}
@@ -691,7 +741,7 @@ const ExploreCoursesPage = () => {
 
                 {/* Pagination controls */}
                 {teacherTotalPages > 1 && (
-                  <div className="flex items-center justify-center gap-3 select-none flex-wrap">
+                  <div className="flex items-center justify-center gap-3 pb-4 select-none flex-wrap">
                     {/* First Page << */}
                     <button
                       type="button"
@@ -732,7 +782,7 @@ const ExploreCoursesPage = () => {
                           type="button"
                           onClick={() => handleTeacherPageChange(p)}
                           className={`w-[38px] h-[38px] rounded-full font-semibold text-sm flex items-center justify-center transition-all cursor-pointer ${isActive
-                              ? "bg-[#990011] text-white shadow-xs"
+                              ? "bg-[#990011] text-white shadow-sm"
                               : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30"
                             }`}
                         >
@@ -780,7 +830,7 @@ const ExploreCoursesPage = () => {
               {Array.from({ length: 8 }).map((_, i) => (
                 <div
                   key={i}
-                  className="rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 shadow-xs flex flex-col gap-4 animate-pulse"
+                  className="rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 shadow-sm flex flex-col gap-4 animate-pulse"
                 >
                   <div className="aspect-[16/10] w-full bg-slate-200 dark:bg-[#2A2A2A] rounded-2xl" />
                   <div className="space-y-2">
@@ -799,7 +849,7 @@ const ExploreCoursesPage = () => {
               {Array.from({ length: 5 }).map((_, i) => (
                 <div
                   key={i}
-                  className="rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-5 shadow-xs flex gap-5 animate-pulse items-center"
+                  className="rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-5 shadow-sm flex gap-5 animate-pulse items-center"
                 >
                   <div className="w-44 h-28 bg-slate-200 dark:bg-[#2A2A2A] rounded-2xl shrink-0" />
                   <div className="flex-1 space-y-3">
@@ -838,7 +888,7 @@ const ExploreCoursesPage = () => {
                 className="mt-1 flex h-9 items-center gap-1.5 rounded-full border border-red-200 dark:border-red-900/50 bg-white dark:bg-[#1A1A1A] px-5 text-xs font-extrabold text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <RefreshCw size={13} aria-hidden="true" />
-                <span>{isFetching ? "Retrying..." : "Retry"}</span>
+                <span>{isFetching ? (sc.retrying || "Retrying...") : (sc.retry || "Retry")}</span>
               </button>
               {hasActiveFilters && (
                 <button
@@ -854,7 +904,7 @@ const ExploreCoursesPage = () => {
         ) : catalogItems.length === 0 ? (
           <div
             role="status"
-            className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-8 text-center shadow-xs"
+            className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-3xl border border-border/80 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-8 text-center shadow-sm"
           >
             <Compass
               size={52}

@@ -546,6 +546,7 @@ export default {
     iosPermissionTip:
       "Microphone đã bị trình duyệt chặn. Vui lòng nhấn vào Cài đặt trang web ở thanh địa chỉ để mở Micro.",
     deviceSettings: "Cài đặt",
+    changeBackground: "Thay đổi phông nền",
     deviceSettingsTab: "Cài đặt thiết bị",
     generalTab: "Chung",
     myPreferences: "Tùy chọn của tôi",

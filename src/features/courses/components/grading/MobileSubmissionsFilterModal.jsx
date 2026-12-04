@@ -27,7 +27,7 @@ const MobileSubmissionsFilterModal = ({
     <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-150"
+        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-150"
         onClick={onClose}
       />
 
@@ -43,7 +43,7 @@ const MobileSubmissionsFilterModal = ({
               {qg.filterModalTitle || qg.filter || "Bộ lọc"}
             </h3>
             {activeFiltersCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white text-xs font-bold flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-[#990011] dark:bg-[#B20514] text-white text-xs font-bold flex items-center justify-center">
                 {activeFiltersCount}
               </span>
             )}

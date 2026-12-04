@@ -3,6 +3,7 @@ export default {
   personalPage: "マイプロフィール",
   settings: "設定",
   generalInfo: "プロフィール編集",
+  tourGuide: "新規ユーザーガイド",
   logout: "ログアウト",
   soon: "近日公開",
   language: "言語",

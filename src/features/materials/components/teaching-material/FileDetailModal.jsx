@@ -28,10 +28,10 @@ const FileDetailModal = ({ open, onClose, item, onDelete, onMove }) => {
   const [recordView] = useRecordMaterialViewMutation();
 
   React.useEffect(() => {
-    if (open && item?.id) {
+    if (open && item?.id && Boolean(item?.isPublic)) {
       recordView(item.id).catch(err => console.error("Failed to record view", err));
     }
-  }, [open, item?.id, recordView]);
+  }, [open, item?.id, item?.isPublic, recordView]);
 
   // Sync state when item changes
   React.useEffect(() => {

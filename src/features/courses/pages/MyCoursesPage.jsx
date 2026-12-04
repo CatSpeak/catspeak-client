@@ -24,6 +24,8 @@ import {
   filterByStatus,
   mapTeacherCourseSummary,
   mapTeacherClassSummary,
+  normalizeCourseStatusKey,
+  toApiStatusFilter,
 } from "../utils/courseTransforms"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { copyShareLink } from "@/shared/utils/shareUtils"
@@ -38,7 +40,9 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = searchParams.get("tab") || initialTab || "courses"
   const viewMode = searchParams.get("view") || "grid"
-  const statusFilter = searchParams.get("status") || "all"
+  const rawStatusFilter = searchParams.get("status") || "all"
+  const normalizedStatusKey = normalizeCourseStatusKey(rawStatusFilter)
+  const statusFilter = normalizedStatusKey === "open_for_enrollment" ? "open" : normalizedStatusKey
 
   const isCoursesTab = activeTab === "courses"
 
@@ -46,8 +50,9 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
     { value: "all", label: mc.statusAll || "All Status" },
     { value: "teaching", label: c.teachingStatus || "Teaching" },
     { value: "open", label: c.openEnrollmentStatus || "Open" },
+    { value: "upcoming", label: c.upcomingStatus || "Upcoming" },
     { value: "not_started", label: c.notStartedStatus || "Not Started" },
-    { value: "archived", label: c.archive || "Archived" },
+    { value: "archived", label: c.archivedStatus || c.archive || "Archived" },
   ]
 
   const mainTabs = useMemo(() => [
@@ -162,7 +167,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
     {
       page: 1,
       pageSize: 6,
-      status: statusFilter === "all" ? undefined : statusFilter.toUpperCase(),
+      status: toApiStatusFilter(statusFilter),
     },
     { skip: activeTab !== "courses" },
   )
@@ -178,7 +183,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
     {
       page: 1,
       pageSize: 6,
-      status: statusFilter === "all" ? undefined : statusFilter.toUpperCase(),
+      status: toApiStatusFilter(statusFilter),
     },
     { skip: activeTab !== "classes" },
   )
@@ -226,6 +231,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
       {
         notAvailable: c.workspaceUi?.notAvailable,
         studentsRatio: c.allClasses?.studentsRatio,
+        studentsCount: c.studentsCount,
         tba: c.workspaceUi?.tba,
       },
       formatDate,
@@ -235,6 +241,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
     [
       classesRaw,
       c.allClasses?.studentsRatio,
+      c.studentsCount,
       c.workspaceUi?.notAvailable,
       c.workspaceUi?.tba,
       formatDate,
@@ -300,7 +307,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
         </span>
       )}
       {refreshError && !error && (
-        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+        <div role="alert" className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
           {isCoursesTab
             ? (mc.refreshCoursesFailed || "Some course data could not be refreshed. The displayed information may be out of date.")
             : (mc.refreshClassesFailed || "Some class data could not be refreshed. The displayed information may be out of date.")}
@@ -395,7 +402,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
       {isLoading ? (
         <LoadingSpinner className="flex justify-center items-center min-h-[400px]" />
       ) : error ? (
-        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3 mt-4">
+        <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3 mt-4">
           <span>
             {isCoursesTab
               ? (mc.loadCoursesFailed || "The course overview could not be loaded. Please try again.")
@@ -440,7 +447,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
                   <button
                     type="button"
                     onClick={() => navigate(isCoursesTab ? "/workspace/courses/create" : "/workspace/classes/create-class")}
-                    className="h-9 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white font-semibold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-2xs active:scale-98 cursor-pointer"
+                    className="h-9 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white font-semibold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
                   >
                     <Plus size={15} />
                     <span>

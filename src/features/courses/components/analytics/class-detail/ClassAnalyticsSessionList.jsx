@@ -52,15 +52,15 @@ const ClassAnalyticsSessionList = ({
   const getStatusBadge = (healthStatus) => {
     if (healthStatus === "good") {
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[#e6f7ef] dark:bg-emerald-950/40 text-[#107c41] dark:text-emerald-400">
-          <CheckCircle2 size={12} />
+        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 bg-[#e6f7ef] dark:bg-emerald-950/40 text-[#107c41] dark:text-emerald-400">
+          <CheckCircle2 size={12} className="shrink-0" />
           {cd.statusNormal || "Cân bằng tốt"}
         </span>
       )
     }
     return (
-      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[#fef3c7] dark:bg-amber-950/40 text-[#b45309] dark:text-amber-400">
-        <AlertCircle size={12} />
+      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 bg-[#fef3c7] dark:bg-amber-950/40 text-[#92400E] dark:text-amber-300">
+        <AlertCircle size={12} className="shrink-0" />
         {cd.statusAttention || "Chưa cân bằng"}
       </span>
     )
@@ -70,15 +70,15 @@ const ClassAnalyticsSessionList = ({
     <div className="w-full flex flex-col bg-white dark:bg-[#1A1A1A]">
       {/* Responsive Table Container */}
       <div className="w-full overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse min-w-[650px]">
+        <table className="w-full text-left text-sm border-collapse min-w-[600px]">
           <thead>
             <tr className="bg-[#f4f6f8] dark:bg-[#222222] text-gray-600 dark:text-gray-300 text-xs font-semibold">
-              <th className="py-3 px-4 font-semibold">{cd.colDate || "Ngày"}</th>
-              <th className="py-3 px-4 font-semibold">{cd.colEndTime || "Giờ kết thúc"}</th>
-              <th className="py-3 px-4 font-semibold text-blue-600 dark:text-blue-400">{cd.colRatio || "Tỷ lệ GV / HV"}</th>
-              <th className="py-3 px-4 font-semibold">{cd.colAvgStb || "STB TB"}</th>
-              <th className="py-3 px-4 font-semibold">{cd.colStatus || "Trạng thái"}</th>
-              <th className="py-3 px-4 text-right"></th>
+              <th className="py-3 px-3 font-semibold whitespace-nowrap">{cd.colDate || "Ngày"}</th>
+              <th className="py-3 px-3 font-semibold whitespace-nowrap">{cd.colEndTime || "Giờ kết thúc"}</th>
+              <th className="py-3 px-3 font-semibold whitespace-nowrap text-blue-600 dark:text-blue-400">{cd.colRatio || "Tỷ lệ GV / HV"}</th>
+              <th className="py-3 px-3 font-semibold whitespace-nowrap">{cd.colAvgStb || "STB TB"}</th>
+              <th className="py-3 px-3 font-semibold whitespace-nowrap">{cd.colStatus || "Trạng thái"}</th>
+              <th className="py-3 px-3 text-right"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-[#333333]">

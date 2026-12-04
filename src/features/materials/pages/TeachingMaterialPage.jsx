@@ -547,6 +547,15 @@ const TeachingMaterialPage = () => {
                     }}
                     onDelete={() => {
                       const fId = folder.id || folder.folderId;
+                      // Never point the impact query at a folder that is no
+                      // longer in the current listing (e.g. a stale id left
+                      // over from a previous deletion).
+                      if (
+                        !fId ||
+                        !folders.some((f) => String(f.id) === String(fId))
+                      ) {
+                        return;
+                      }
                       setImpactFolderId(fId);
                       setDeletingItem({
                         id: fId,
@@ -626,6 +635,7 @@ const TeachingMaterialPage = () => {
                       setIsRenameModalOpen(true);
                     }}
                     onDelete={() => {
+                      setImpactFolderId(null);
                       setDeletingItem({
                         id: file.id,
                         name: file.fileName || file.name,
@@ -699,6 +709,7 @@ const TeachingMaterialPage = () => {
         item={currentSelectedItem}
         onDelete={() => {
           setIsFileDetailOpen(false);
+          setImpactFolderId(null);
           setDeletingItem({
             id: currentSelectedItem.id,
             name: currentSelectedItem.fileName || currentSelectedItem.name,
@@ -786,6 +797,7 @@ const TeachingMaterialPage = () => {
         selectedCount={selectedItems.length}
         onClearSelection={() => setSelectedItems([])}
         onDelete={() => {
+          setImpactFolderId(null);
           if (selectedItems.length === 1) {
             setDeletingItem({
               id: selectedItems[0].id || selectedItems[0].folderId,

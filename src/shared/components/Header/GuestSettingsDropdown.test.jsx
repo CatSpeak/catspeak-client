@@ -2,12 +2,14 @@
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { translations } from "@/shared/i18n"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mediaState = vi.hoisted(() => ({ isMobile: false }))
 const mediaQuery = vi.hoisted(() => vi.fn())
 const navigate = vi.hoisted(() => vi.fn())
+const langState = vi.hoisted(() => ({ language: "vi", t: null }))
 
 vi.mock("@/shared/hooks/useMediaQuery", () => ({
   useMediaQuery: (query) => {
@@ -29,22 +31,10 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   useNavigate: () => navigate,
 }))
 
-const t = {
-  nav: {
-    themeTitle: "Giao diện",
-    themeLight: "Sáng",
-    themeDark: "Tối",
-    themeSystem: "Hệ thống",
-    systemConfig: "Thiết lập hệ thống",
-  },
-  header: { settings: "Cài đặt", language: "Ngôn ngữ" },
-  common: { close: "Đóng", back: "Quay lại" },
-}
-
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
-    t,
-    language: "vi",
+    t: langState.t,
+    language: langState.language,
     setLanguage: vi.fn(),
   }),
 }))
@@ -65,16 +55,18 @@ const render = () => {
   return container
 }
 
-const clickSettingsButton = () => {
-  const button = document.querySelector('button[aria-label="Cài đặt"]')
+const clickSettingsButton = (dict = langState.t) => {
+  const button = document.querySelector(`button[aria-label="${dict.header.settings}"]`)
   act(() => {
     button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
   })
 }
 
-describe("ISS-42: GuestSettingsDropdown sm breakpoint (640px)", () => {
+describe("ISS-42: GuestSettingsDropdown sm breakpoint (640px) & i18n", () => {
   beforeEach(() => {
     mediaState.isMobile = false
+    langState.language = "vi"
+    langState.t = translations.vi
     mediaQuery.mockClear()
     navigate.mockClear()
   })
@@ -97,7 +89,7 @@ describe("ISS-42: GuestSettingsDropdown sm breakpoint (640px)", () => {
 
     expect(document.body.innerHTML).toContain("flex sm:hidden")
     expect(document.body.innerHTML).not.toContain("w-[280px]")
-    expect(document.body.textContent).toContain("Cài đặt")
+    expect(document.body.textContent).toContain(translations.vi.header.settings)
   })
 
   it("renders the 280px desktop popover without the mobile title bar at 640px+", () => {
@@ -116,7 +108,7 @@ describe("ISS-42: GuestSettingsDropdown sm breakpoint (640px)", () => {
     clickSettingsButton()
 
     const themeTrigger = [...document.querySelectorAll("button")].find(
-      (button) => button.getAttribute("title") === "Giao diện",
+      (button) => button.getAttribute("title") === translations.vi.nav.themeTitle,
     )
     act(() => {
       themeTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
@@ -128,6 +120,42 @@ describe("ISS-42: GuestSettingsDropdown sm breakpoint (640px)", () => {
         : false,
     )
     expect(hasBackHeader).toBe(true)
-    expect(document.body.textContent).toContain("Giao diện")
+    expect(document.body.textContent).toContain(translations.vi.nav.themeTitle)
   })
+
+  it.each(["vi", "en", "ja", "zh"])(
+    "localizes mobile close/back title using real translations[%s]",
+    (lang) => {
+      mediaState.isMobile = true
+      langState.language = lang
+      langState.t = translations[lang]
+
+      render()
+      clickSettingsButton(translations[lang])
+
+      const mobileHeaderBtn = document.body.querySelector(".sm\\:hidden button")
+      expect(mobileHeaderBtn).toBeTruthy()
+      expect(mobileHeaderBtn.getAttribute("title")).toBe(translations[lang].close)
+      if (lang !== "en") {
+        expect(mobileHeaderBtn.getAttribute("title")).not.toBe("Close")
+      }
+
+      const themeTrigger = [...document.body.querySelectorAll("span, button")].find(
+        (el) =>
+          el.getAttribute("title") === translations[lang].nav.themeTitle ||
+          el.textContent?.trim() === translations[lang].nav.themeTitle,
+      )
+      expect(themeTrigger).toBeTruthy()
+      act(() => {
+        themeTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      })
+
+      const mobileBackBtn = document.body.querySelector(".sm\\:hidden button")
+      expect(mobileBackBtn).toBeTruthy()
+      expect(mobileBackBtn.getAttribute("title")).toBe(translations[lang].back)
+      if (lang !== "en") {
+        expect(mobileBackBtn.getAttribute("title")).not.toBe("Back")
+      }
+    },
+  )
 })

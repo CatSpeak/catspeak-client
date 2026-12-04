@@ -20,11 +20,13 @@ const teacherCourses = [
   { id: 4, name: "Course without classes", price: 0 },
 ]
 
-const renderForm = (url) =>
+const renderForm = (url, { form, ...props } = {}) =>
   renderToStaticMarkup(
     <MemoryRouter initialEntries={[url]}>
       <Step1TeacherForm
-        form={{ ...INITIAL_VOUCHER_FORM, code: "GV-ABC123", title: "Voucher" }}
+        form={
+          form || { ...INITIAL_VOUCHER_FORM, code: "GV-ABC123", title: "Voucher" }
+        }
         errors={{}}
         onChange={() => {}}
         onBlur={() => {}}
@@ -32,6 +34,7 @@ const renderForm = (url) =>
         isGeneratingCode={false}
         teacherClasses={teacherClasses}
         teacherCourses={teacherCourses}
+        {...props}
       />
     </MemoryRouter>,
   )
@@ -75,6 +78,102 @@ describe("ISS-29: scope selector visibility", () => {
     )
 
     expect(html).not.toContain("Phạm vi áp dụng")
+  })
+
+  it("shows the scope picker while editing a draft voucher", () => {
+    const html = renderForm("/workspace/vouchers/edit/1", {
+      isEditing: true,
+      isDraft: true,
+    })
+
+    expect(html).toContain("Phạm vi áp dụng")
+    expect(html).toContain("Áp dụng cho Lớp học")
+  })
+
+  it("hides the scope picker while editing a non-draft voucher", () => {
+    const html = renderForm("/workspace/vouchers/edit/1", {
+      isEditing: true,
+      isDraft: false,
+    })
+
+    expect(html).not.toContain("Phạm vi áp dụng")
+  })
+
+  it("shows the scope picker when creating a voucher", () => {
+    const html = renderForm("/workspace/vouchers/create", {
+      isEditing: false,
+      isDraft: false,
+    })
+
+    expect(html).toContain("Phạm vi áp dụng")
+  })
+
+  it("keeps the draft's prefilled class selected and estimates from its tuition", () => {
+    const html = renderForm("/workspace/vouchers/edit/1", {
+      isEditing: true,
+      isDraft: true,
+      form: {
+        ...INITIAL_VOUCHER_FORM,
+        classIds: [26],
+        discountValue: 10,
+      },
+    })
+
+    expect(html).toContain("Học phí lớp mẫu:")
+    expect(html).toContain("3.000.000")
+  })
+
+  it("lets a draft change its class and updates the estimate from that class", async () => {
+    const ReactDOM = await import("react-dom/client")
+    const { act } = await import("react")
+    const onChangeSpy = vi.fn()
+
+    const Wrapper = () => {
+      const [form, setForm] = React.useState({ ...INITIAL_VOUCHER_FORM })
+      const handleChange = (field, value) => {
+        onChangeSpy(field, value)
+        setForm((prev) => ({ ...prev, [field]: value }))
+      }
+      return (
+        <MemoryRouter initialEntries={["/workspace/vouchers/edit/1"]}>
+          <Step1TeacherForm
+            form={form}
+            errors={{}}
+            onChange={handleChange}
+            onBlur={() => {}}
+            onAutoGenerateCode={() => {}}
+            isGeneratingCode={false}
+            teacherClasses={teacherClasses}
+            teacherCourses={teacherCourses}
+            isEditing
+            isDraft
+          />
+        </MemoryRouter>
+      )
+    }
+
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    const root = ReactDOM.createRoot(container)
+    await act(async () => {
+      root.render(<Wrapper />)
+    })
+
+    const classSelect = container.querySelector('select[aria-label="Chọn lớp học"]')
+    expect(classSelect).toBeTruthy()
+    expect(container.textContent).toContain("Học phí lớp mẫu:0")
+
+    await act(async () => {
+      classSelect.value = "26"
+      classSelect.dispatchEvent(new window.Event("change", { bubbles: true }))
+    })
+
+    expect(onChangeSpy).toHaveBeenCalledWith("classIds", [26])
+    expect(onChangeSpy).toHaveBeenCalledWith("lowestTuition", 3000000)
+    expect(container.textContent).toContain("Học phí lớp mẫu:3.000.000")
+
+    await act(async () => root.unmount())
+    container.remove()
   })
 
   it("resets lowestTuition when switching scope, changing class or clearing selection", async () => {

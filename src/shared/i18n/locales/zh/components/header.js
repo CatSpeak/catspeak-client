@@ -3,6 +3,7 @@ export default {
   personalPage: "个人主页",
   settings: "设置",
   generalInfo: "编辑资料",
+  tourGuide: "新用户指南",
   logout: "登出",
   soon: "敬请期待",
   language: "语言",

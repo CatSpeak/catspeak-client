@@ -108,16 +108,16 @@ const CourseManagementCard = ({
     return (
       <div
         onClick={() => onOpen(item)}
-        className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-border dark:hover:border-[#555] p-3.5 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-6 shadow-xs hover:shadow-md transition-all duration-300 cursor-pointer group"
+        className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-border dark:hover:border-[#555] p-3.5 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-6 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group"
       >
         {/* Top / Left: Thumbnail and Main Info */}
         <div className="flex items-start sm:items-center gap-3 sm:gap-5 flex-1 min-w-0">
           <CourseThumbnail
             item={item}
             title={item.title}
-            className="h-20 w-24 sm:h-24 sm:w-36 rounded-2xl bg-slate-100 dark:bg-[#2A2A2A] shadow-xs shrink-0"
+            className="h-20 w-24 sm:h-24 sm:w-36 rounded-2xl bg-slate-100 dark:bg-[#2A2A2A] shadow-sm shrink-0"
           >
-            <div className="absolute top-2 left-2 bg-[#F59E0B] text-gray-950 font-bold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
+            <div className="absolute top-2 left-2 bg-[#F59E0B] text-gray-950 font-bold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
               <Users size={11} className="text-gray-950" />
               <span>{slotCount}</span>
             </div>
@@ -203,7 +203,7 @@ const CourseManagementCard = ({
   return (
     <div
       onClick={() => onOpen(item)}
-      className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-border dark:hover:border-[#555] overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between cursor-pointer group select-none h-full"
+      className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-border dark:hover:border-[#555] overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between cursor-pointer group select-none h-full"
     >
       {/* ─── Top Thumbnail Banner ─── */}
       <CourseThumbnail
@@ -212,7 +212,7 @@ const CourseManagementCard = ({
         className="h-44 w-full bg-slate-100 dark:bg-[#2A2A2A]"
       >
         {/* Top-Left Slot/Capacity Badge */}
-        <div className="absolute top-3.5 left-3.5 bg-[#F59E0B] text-gray-950 font-bold text-xs px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shadow-xs z-10">
+        <div className="absolute top-3.5 left-3.5 bg-[#F59E0B] text-gray-950 font-bold text-xs px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shadow-sm z-10">
           <Users size={13} className="text-gray-950" />
           <span>{slotCount}</span>
         </div>

@@ -1,8 +1,28 @@
-import React from "react"
+import React, { useState } from "react"
 import { Link } from "react-router-dom"
 import { BookOpen } from "lucide-react"
 import { stripHtmlToText } from "@/shared/utils/sanitizeHtml"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import { formatCourseLanguage } from "../../utils/teacherUtils"
+
+const SafeImage = ({ src, alt, className, fallback }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt={alt}
+        onError={() => setFailedSrc(safeSrc)}
+        className={className}
+      />
+    )
+  }
+
+  return fallback
+}
 
 const StudentAvatarStack = ({ avatars = [], total = 0, borderClass = "" }) => {
   const shown = avatars.slice(0, 2)
@@ -19,22 +39,21 @@ const StudentAvatarStack = ({ avatars = [], total = 0, borderClass = "" }) => {
             index > 0 ? "-ml-1.5" : ""
           }`}
         >
-          {student.avatarUrl ? (
-            <img
-              src={student.avatarUrl}
-              alt={student.displayName}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-slate-500 dark:text-gray-300">
-              {(student.displayName || "H").slice(0, 1)}
-            </span>
-          )}
+          <SafeImage
+            src={student.avatarUrl}
+            alt={student.displayName}
+            className="h-full w-full object-cover"
+            fallback={
+              <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-slate-500 dark:text-gray-300">
+                {(student.displayName || "H").slice(0, 1)}
+              </span>
+            }
+          />
         </div>
       ))}
       {extra > 0 && (
         <span
-          className={`-ml-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-[#990011] text-[9px] font-black text-white dark:bg-[#FF6B6B] dark:text-[#1A1A1A] ${
+          className={`-ml-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-[#990011] text-[9px] font-black text-white dark:bg-[#B20514] ${
             borderClass || "border-white dark:border-[#1A1A1A]"
           }`}
         >
@@ -47,30 +66,28 @@ const StudentAvatarStack = ({ avatars = [], total = 0, borderClass = "" }) => {
 
 const CourseCover = ({ course, instructorAvatarUrl }) => (
   <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-slate-800 via-slate-700 to-zinc-900">
-    {course?.thumbnailUrl ? (
-      <img
-        src={course.thumbnailUrl}
-        alt={course.name}
-        className="h-full w-full object-cover"
-      />
-    ) : (
-      <div className="flex h-full w-full items-center justify-center text-white/80">
-        <BookOpen size={34} />
-      </div>
-    )}
+    <SafeImage
+      src={course?.thumbnailUrl}
+      alt={course?.name || ""}
+      className="h-full w-full object-cover"
+      fallback={
+        <div className="flex h-full w-full items-center justify-center text-white/80">
+          <BookOpen size={34} />
+        </div>
+      }
+    />
     {instructorAvatarUrl !== undefined && (
       <div className="absolute bottom-2 left-2 h-9 w-9 overflow-hidden rounded-full border-2 border-white bg-slate-200 dark:border-[#1A1A1A] dark:bg-[#2A2A2A]">
-        {instructorAvatarUrl ? (
-          <img
-            src={instructorAvatarUrl}
-            alt=""
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center text-xs font-bold text-slate-500">
-            GV
-          </span>
-        )}
+        <SafeImage
+          src={instructorAvatarUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          fallback={
+            <span className="flex h-full w-full items-center justify-center text-xs font-bold text-slate-500 dark:text-gray-300">
+              GV
+            </span>
+          }
+        />
       </div>
     )}
   </div>
@@ -140,7 +157,7 @@ const TeacherCourseCard = ({
   const cta = isOwnProfile ? ownerCta : userCta
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
       <CourseCover
         course={course}
         instructorAvatarUrl={isCompleted ? course?.instructorAvatarUrl : undefined}
@@ -181,7 +198,7 @@ const TeacherCourseCard = ({
           ) : (
             <Link
               to={cta.to}
-              className="mt-auto inline-flex items-center justify-center rounded-xl bg-[#990011] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+              className="mt-auto inline-flex items-center justify-center rounded-xl bg-[#990011] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#80000e] dark:bg-[#B20514]"
             >
               {cta.label}
             </Link>

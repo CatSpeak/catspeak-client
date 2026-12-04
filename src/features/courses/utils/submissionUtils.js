@@ -21,7 +21,7 @@ const getId = (value) => {
 }
 
 const getMemberStudentId = (member) => (
-  member?.studentId ?? member?.userId ?? member?.id
+  member?.studentId ?? member?.accountId ?? member?.userId ?? member?.id
 )
 
 const getPersonName = (person) => (
@@ -359,12 +359,16 @@ export const filterSubmissionStudents = (students, search, activeFilter) => {
   })
 }
 
-export const getSubmissionStats = (students) => {
+export const getSubmissionStats = (students, totalStudentsOverride = null) => {
   const validStudents = Array.isArray(students) ? students : []
-  const total = validStudents.length
   const notSubmitted = validStudents
     .filter((student) => student?.status === "not_submitted").length
-  const submitted = total - notSubmitted
+  const submitted = validStudents.length - notSubmitted
+  const parsedOverride = Number(totalStudentsOverride)
+  const total =
+    Number.isInteger(parsedOverride) && parsedOverride >= validStudents.length
+      ? parsedOverride
+      : validStudents.length
 
   return {
     total,

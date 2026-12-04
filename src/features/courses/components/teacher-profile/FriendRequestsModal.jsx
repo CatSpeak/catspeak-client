@@ -7,6 +7,30 @@ import {
   useGetPendingFriendRequestsQuery,
   useRespondFriendRequestMutation,
 } from "@/store/api/social/friendshipApi"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const RequesterAvatar = ({ src, name }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt={name}
+        onError={() => setFailedSrc(safeSrc)}
+        className="h-full w-full object-cover"
+      />
+    )
+  }
+
+  return (
+    <span className="flex h-full w-full items-center justify-center text-sm font-bold text-slate-500 dark:text-gray-300">
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
 
 const FriendRequestsModal = ({ open, onClose, t }) => {
   const navigate = useNavigate()
@@ -125,17 +149,7 @@ const FriendRequestsModal = ({ open, onClose, t }) => {
                   className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-slate-200 text-left dark:bg-[#2A2A2A]"
                   aria-label={name}
                 >
-                  {requester.avatarImageUrl ? (
-                    <img
-                      src={requester.avatarImageUrl}
-                      alt={name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-sm font-bold text-slate-500">
-                      {name.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
+                  <RequesterAvatar src={requester.avatarImageUrl} name={name} />
                 </button>
                 <div className="min-w-0 flex-1">
                   <button
@@ -172,7 +186,7 @@ const FriendRequestsModal = ({ open, onClose, t }) => {
                     disabled={isPending}
                     onClick={() => handleRespond(request.friendshipId, "accept")}
                     aria-label={t?.profile?.teacherProfile?.accept || "Chấp nhận"}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#990011] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#80000e] disabled:opacity-60 dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#990011] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#80000e] disabled:opacity-60 dark:bg-[#B20514]"
                   >
                     <Check size={12} />
                     {t?.profile?.teacherProfile?.accept || "Chấp nhận"}

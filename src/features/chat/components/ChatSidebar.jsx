@@ -8,6 +8,12 @@ import Skeleton from "@/shared/components/ui/indicators/Skeleton"
 import ConversationItem from "./widget/ConversationItem"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
+const isGroupConversation = (conversation) =>
+  conversation?.isGroup === true ||
+  conversation?.isGroup === "true" ||
+  conversation?.conversationType === "Group" ||
+  conversation?.type === "group"
+
 /**
  * ChatSidebar — left panel with search, filters, and conversation list.
  */
@@ -29,19 +35,23 @@ const ChatSidebar = ({
 
   // Filter + search conversations
   const filtered = useMemo(() => {
-    let result = [...conversations]
+    // Normalize group flags so every API shape renders/filters as a group.
+    let result = conversations.map((c) =>
+      isGroupConversation(c) && c.isGroup !== true ? { ...c, isGroup: true } : c,
+    )
 
-    // Filter out empty 1:1 conversations unless they are currently selected/active
+    // Filter out empty 1:1 conversations unless they are currently selected/active.
+    // Groups (including new ones with only a System message) always stay visible.
     result = result.filter((c) => {
       const cId = c.conversationId ?? c.id
       if (selectedId != null && String(cId) === String(selectedId)) return true
-      if (c.isGroup) return true
+      if (isGroupConversation(c)) return true
       return Boolean(c.lastMessage || c.lastMessageType || c.lastMessageTime)
     })
 
     // Apply filter
     if (filter === "unread") result = result.filter((c) => c.unreadCount > 0)
-    if (filter === "groups") result = result.filter((c) => c.isGroup)
+    if (filter === "groups") result = result.filter((c) => isGroupConversation(c))
 
     // Apply search
     if (searchQuery.trim()) {

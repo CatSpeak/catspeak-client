@@ -1,21 +1,22 @@
 import React, { useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useLocation, useNavigate, useParams } from "react-router-dom"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { toast } from "react-hot-toast"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import TablePagination from "@/features/courses/components/shared/TablePagination"
-import CourseTablePageHeader from "@/features/courses/components/CourseTablePageHeader"
 import { usePaginatedSearch } from "@/features/courses/hooks/usePaginatedSearch"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { useGetUserProfileQuery } from "@/store/api/userApi"
-import { 
-  useDeletePostInBulletinBoardMutation, 
-  useGetListPostsInBulletinBoardQuery, 
-  useGetStudentClassDetailQuery, 
-  useGetStudentListPostsInBulletinBoardQuery, 
+import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
+import {
+  useDeletePostInBulletinBoardMutation,
+  useGetBulletinBoardDetailQuery,
+  useGetClassDetailQuery,
+  useGetListPostsInBulletinBoardQuery,
+  useGetStudentBulletinBoardDetailQuery,
+  useGetStudentClassDetailQuery,
+  useGetStudentListPostsInBulletinBoardQuery,
   useUpdatePostInBulletinBoardMutation,
-  useGetBulletinBoardDetailQuery
 } from "@/store/api/coursesApi"
 import BulletinBoardTable from "../components/ui/BulletinBoardTable"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -23,39 +24,51 @@ import { FileText } from "lucide-react"
 
 export default function BulletinBoardPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { id: classId, boardId } = useParams()
   const { t, language } = useLanguage()
-  const { formatDate } = useTimezone()
+  const { formatDate, formatScheduleTime, formatTime } = useTimezone()
   const dict = t.courses.lectureHall
 
-  const { data: boardDetailResponse } = useGetBulletinBoardDetailQuery(
+  const { isStudent: roleIsStudent, isRoleResolved } = useRoleOverride()
+  const isLearningRoute = location.pathname.includes("/workspace/learning")
+  const isStudent = isLearningRoute || roleIsStudent === true
+  const basePath = `/workspace/${isStudent ? "learning" : "courses"}`
+
+  const teacherBoardQuery = useGetBulletinBoardDetailQuery(
     { classId, boardId },
-    { skip: !classId || !boardId }
+    { skip: !classId || !boardId || !isRoleResolved || isStudent },
   )
+  const studentBoardQuery = useGetStudentBulletinBoardDetailQuery(
+    { classId, boardId },
+    { skip: !classId || !boardId || !isRoleResolved || !isStudent },
+  )
+  const { data: boardDetailResponse, isLoading: isBoardLoading } = isStudent
+    ? studentBoardQuery
+    : teacherBoardQuery
   const boardDetail = boardDetailResponse?.data || boardDetailResponse || {}
-  const title = boardDetail?.title || dict?.board || "Bảng tin"
+  const title =
+    boardDetail?.title ||
+    dict?.bulletinBoard?.detailTitle ||
+    dict?.board ||
+    "Chi tiết bảng tin"
 
-  const { data: profileResponse } = useGetUserProfileQuery()
-  const profile = profileResponse?.data || profileResponse || {}
-  const currentUserId = profile.accountId?.toString() || ""
-
-  const { data: detailResponse } = useGetStudentClassDetailQuery(classId, { skip: !classId })
+  const teacherClassQuery = useGetClassDetailQuery(classId, {
+    skip: !classId || !isRoleResolved || isStudent,
+  })
+  const studentClassQuery = useGetStudentClassDetailQuery(classId, {
+    skip: !classId || !isRoleResolved || !isStudent,
+  })
+  const detailResponse = isStudent
+    ? studentClassQuery.data
+    : teacherClassQuery.data
   const classData = detailResponse?.data || detailResponse || {}
-
-  const isOwner = currentUserId && (
-    classData.instructorId?.toString() === currentUserId ||
-    classData.instructor?.id?.toString() === currentUserId ||
-    classData.teacherId?.toString() === currentUserId
-  )
-  const isStudent = !isOwner
-  const basePath = `/workspace/${isStudent ? 'learning' : 'courses'}`
 
   const {
     currentPage,
     debouncedSearchQuery,
     searchQuery,
     setCurrentPage,
-    setSearchQuery,
   } = usePaginatedSearch(300)
 
   const [updatePost] = useUpdatePostInBulletinBoardMutation()
@@ -64,22 +77,27 @@ export default function BulletinBoardPage() {
 
   const teacherQuery = useGetListPostsInBulletinBoardQuery(
     { classId, boardId, page: currentPage, pageSize: 10, search: debouncedSearchQuery },
-    { skip: !classId || !boardId || isStudent }
+    { skip: !classId || !boardId || !isRoleResolved || isStudent },
   )
   const studentQuery = useGetStudentListPostsInBulletinBoardQuery(
     { classId, boardId, page: currentPage, pageSize: 10, search: debouncedSearchQuery },
-    { skip: !classId || !boardId || !isStudent }
+    { skip: !classId || !boardId || !isRoleResolved || !isStudent },
   )
 
-  const { data: apiPosts, isLoading: isPostsLoading } = isStudent ? studentQuery : teacherQuery
-  const isLoading = isPostsLoading
+  const { data: apiPosts, isLoading: isPostsLoading } = isStudent
+    ? studentQuery
+    : teacherQuery
+  const isLoading =
+    !isRoleResolved ||
+    isPostsLoading ||
+    (isBoardLoading && !boardDetailResponse)
 
   const paginationRaw = apiPosts?.pagination || {}
   const pagination = {
     page: paginationRaw.page || 1,
     pageSize: paginationRaw.pageSize || 10,
     totalPages: paginationRaw.totalPages || Math.ceil((paginationRaw.totalItems || paginationRaw.total || 0) / (paginationRaw.pageSize || 10)) || 1,
-    total: paginationRaw.totalItems || paginationRaw.total || 0
+    total: paginationRaw.totalItems || paginationRaw.total || 0,
   }
 
   // Format data for DataTable
@@ -94,6 +112,10 @@ export default function BulletinBoardPage() {
       title: post.title,
       author: post.accountName,
       date: post.createdAt ? formatDate(post.createdAt) : "",
+      time: post.createdAt
+        ? (formatScheduleTime?.(post.createdAt) || formatTime?.(post.createdAt) || "")
+        : "",
+      updatedAt: post.updatedAt || post.createdAt || null,
       replies: post.replyCount,
       isPinned: post.isPinned,
       isVisibleToStudents: post.isVisibleToStudents,
@@ -104,6 +126,8 @@ export default function BulletinBoardPage() {
     }))
 
   const handleAction = async (action, rowId) => {
+    if (isStudent) return
+
     if (action === "edit") {
       navigate(`${basePath}/class/${classId}/bulletin-board/${boardId}/edit-post/${rowId}`)
       return
@@ -114,7 +138,7 @@ export default function BulletinBoardPage() {
       return
     }
 
-    const originalPost = postsArray.find(p => p.id === rowId)
+    const originalPost = postsArray.find((p) => p.id === rowId)
     if (!originalPost) return
 
     const formData = new FormData()
@@ -124,7 +148,7 @@ export default function BulletinBoardPage() {
     let isPinned = originalPost.isPinned
     let isVisibleToStudents = originalPost.isVisibleToStudents
     let allowReply = originalPost.allowReply
-    let isLocked = originalPost.isLocked !== undefined ? originalPost.isLocked : false
+    const isLocked = originalPost.isLocked !== undefined ? originalPost.isLocked : false
 
     if (action === "togglePin") isPinned = !isPinned
     if (action === "toggleVisibility") isVisibleToStudents = !isVisibleToStudents
@@ -139,7 +163,7 @@ export default function BulletinBoardPage() {
       await updatePost({
         classId,
         postId: rowId,
-        formData
+        formData,
       }).unwrap()
       toast.success(dict.bulletinBoard.toastUpdateSuccess)
     } catch {
@@ -148,7 +172,7 @@ export default function BulletinBoardPage() {
   }
 
   const handleConfirmDelete = async () => {
-    if (!deleteConfirm.postId) return
+    if (isStudent || !deleteConfirm.postId) return
     try {
       await deletePost({ classId, postId: deleteConfirm.postId }).unwrap()
       toast.success(dict.bulletinBoard.toastDeleteSuccess)
@@ -176,17 +200,17 @@ export default function BulletinBoardPage() {
           { label: dict.postDetail.breadcrumbs.home, onClick: () => navigate("/workspace") },
           { label: isStudent ? dict.postDetail.breadcrumbs.myLearning : dict.postDetail.breadcrumbs.myCourses, onClick: () => navigate(basePath) },
           { label: dict.postDetail.breadcrumbs.allCourses, onClick: () => navigate(basePath) },
-          { label: dict.postDetail.breadcrumbs.courseDetail, onClick: () => navigate(`${basePath}/details/${classData?.courseId || ''}`) },
+          { label: dict.postDetail.breadcrumbs.courseDetail, onClick: () => navigate(`${basePath}/details/${classData?.courseId || ""}`) },
           { label: dict.postDetail.breadcrumbs.classDetail, onClick: () => navigate(`${basePath}/class/${classId}?tab=lecture-hall`) },
-          { label: "Chi tiết bảng tin", active: true },
+          { label: title, active: true },
         ]}
       />
 
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 py-2">
         <h1 className="text-[32px] md:text-[40px] font-semibold text-[#191C1D] dark:text-white">
-          Chi tiết bảng tin
+          {title}
         </h1>
-        {(!isStudent) && (
+        {!isStudent && (
           <button
             type="button"
             onClick={() => navigate(`${basePath}/class/${classId}/bulletin-board/${boardId}/create-post`)}
@@ -234,6 +258,6 @@ export default function BulletinBoardPage() {
         title={dict.bulletinBoard.confirmDelete}
         message={dict.bulletinBoard.confirmDeleteMsg}
       />
-    </div >
+    </div>
   )
 }

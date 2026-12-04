@@ -31,12 +31,14 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 vi.mock("../../api/vouchersApi", () => ({
   useGetVoucherDepositInfoQuery: () => ({
     data: {
-      data: { amount: 100000, transactionContent: "VOUCHER-ABC" },
+      data: mockDepositInfo,
     },
     isLoading: false,
   }),
   useSubmitVoucherDepositMutation: () => [vi.fn(), { isLoading: false }],
 }))
+
+let mockDepositInfo = { amount: 100000, transactionContent: "VOUCHER-ABC" }
 
 vi.mock("@/features/auth/components/popups/PolicyModal", () => ({
   default: ({ open, title }) =>
@@ -64,6 +66,7 @@ const render = () => {
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  mockDepositInfo = { amount: 100000, transactionContent: "VOUCHER-ABC" }
 })
 
 afterEach(() => {
@@ -123,5 +126,25 @@ describe("ISS-76 / ISS-30: Step2TeacherDeposit", () => {
     ]) {
       expect(getPolicyComponent(title)).toBe(PaymentPolicy)
     }
+  })
+
+  it("sanitizes unsafe vietQrUrl and renders QrCode fallback without data:image/svg+xml on error", () => {
+    mockDepositInfo = {
+      amount: 100000,
+      transactionContent: "VOUCHER-ABC",
+      vietQrUrl: "javascript:alert(1)",
+    }
+    const c = render()
+    const img = c.querySelector('img[alt="VietQR CatSpeak"]')
+    expect(img).toBeTruthy()
+    expect(img.getAttribute("src")).toContain("https://img.vietqr.io/image/")
+    expect(img.getAttribute("src")).not.toContain("javascript:")
+
+    act(() => {
+      img.dispatchEvent(new Event("error"))
+    })
+    expect(c.querySelector('img[alt="VietQR CatSpeak"]')).toBeNull()
+    expect(c.querySelector('[role="img"][aria-label="VietQR fallback"]')).toBeTruthy()
+    expect(c.innerHTML).not.toContain("data:image/svg+xml")
   })
 })

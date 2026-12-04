@@ -2,11 +2,11 @@ import React, { useMemo } from "react"
 import { Calendar, Clock, Users } from "lucide-react"
 
 import CourseStatusPill from "../CourseStatusPill"
+import CourseLanguagePill from "../CourseLanguagePill"
 import OverlapAvatar from "@/shared/components/ui/OverlapAvatar"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { getLocalizedLanguageName } from "../../data/courseFormOptions"
-import { getSafeMediaUrl } from "../../utils/courseUtils"
+import { getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { useGetClassDetailQuery } from "@/store/api/coursesApi"
 
 const UpcomingSessionCard = ({
@@ -58,15 +58,64 @@ const UpcomingSessionCard = ({
         s?.email ??
         ""
       ).toString().trim(),
-      avatarUrl:
-        getSafeMediaUrl(s.avatarUrl ?? s.avatar ?? s.avatarImageUrl) ||
-        (s.avatarUrl ?? s.avatar ?? s.avatarImageUrl),
+      avatarUrl: getSafeMediaUrl(s.avatarUrl ?? s.avatar ?? s.avatarImageUrl),
     }))
   }, [mergedClass])
 
+  const ns = nextClass?.nextSession
+  const schedObj = Array.isArray(nextClass?.schedule)
+    ? nextClass.schedule[0]
+    : nextClass?.schedule
+  const sessionStartTime = ns
+    ? (ns.rawStartTime || ns.startTime || schedObj?.startTime || nextClass?.startTime)
+    : (schedObj?.startTime || nextClass?.startTime)
+  const sessionEndTime = ns
+    ? (ns.rawEndTime || ns.endTime || schedObj?.endTime || nextClass?.endTime)
+    : (schedObj?.endTime || nextClass?.endTime)
+  const rawIsoDate =
+    ns?.rawStartTime ||
+    ns?.date ||
+    (typeof ns?.startTime === "string" &&
+    (ns.startTime.includes("T") || ns.startTime.includes("-"))
+      ? ns.startTime
+      : null) ||
+    nextClass?.date ||
+    nextClass?.startDate
+  const sessionDate =
+    typeof rawIsoDate === "string" ? rawIsoDate.split("T")[0] : null
+  const rawStartForStatus =
+    ns?.rawStartTime ||
+    (typeof ns?.startTime === "string" && ns.startTime.includes("T")
+      ? ns.startTime
+      : null) ||
+    (typeof nextClass?.startTime === "string" && nextClass.startTime.includes("T")
+      ? nextClass.startTime
+      : null) ||
+    (sessionDate && sessionStartTime
+      ? `${sessionDate}T${sessionStartTime}`
+      : sessionDate)
+  const rawEndForStatus =
+    ns?.rawEndTime ||
+    (typeof ns?.endTime === "string" && ns.endTime.includes("T")
+      ? ns.endTime
+      : null) ||
+    (typeof nextClass?.endTime === "string" && nextClass.endTime.includes("T")
+      ? nextClass.endTime
+      : null) ||
+    (sessionDate && sessionEndTime
+      ? `${sessionDate}T${sessionEndTime}`
+      : null)
+  const sessionPillStatus = nextClass
+    ? resolveSessionPillStatus({
+        classStatus: nextClass.status,
+        startTime: rawStartForStatus,
+        endTime: rawEndForStatus,
+      })
+    : ""
+
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-xs flex flex-col justify-between overflow-hidden transition-all ${nextClass ? "hover:shadow-md hover:cursor-pointer hover:bg-gray-50/50 dark:hover:bg-[#222222]" : ""
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-sm flex flex-col justify-between overflow-hidden transition-all ${nextClass ? "hover:shadow-md hover:cursor-pointer hover:bg-gray-50/50 dark:hover:bg-[#222222]" : ""
         }`}
       onClick={nextClass ? onJoin : undefined}
     >
@@ -78,17 +127,20 @@ const UpcomingSessionCard = ({
         {nextClass ? (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="bg-[#FEF3C7] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                {getLocalizedLanguageName(
-                  nextClass.language || courseData?.language,
-                  t,
-                ) || "—"}
-              </span>
-              <span className="bg-[#FEF3C7] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                {nextClass.levels?.[0] || courseData?.levels?.[0] || "—"}
-              </span>
-              {nextClass.status && (
-                <CourseStatusPill status={nextClass.status} className="ml-auto" />
+              {(nextClass.language || courseData?.language) ? (
+                <CourseLanguagePill language={nextClass.language || courseData?.language} />
+              ) : (
+                <span className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 px-2.5 rounded-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 font-semibold text-xs leading-none">
+                  —
+                </span>
+              )}
+              {(nextClass.levels?.[0] || courseData?.levels?.[0]) && (
+                <span className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs px-2.5 rounded-full leading-none">
+                  {nextClass.levels?.[0] || courseData?.levels?.[0]}
+                </span>
+              )}
+              {(nextClass.status || sessionPillStatus) && (
+                <CourseStatusPill status={sessionPillStatus || nextClass.status} className="ml-auto" />
               )}
             </div>
 
@@ -105,22 +157,12 @@ const UpcomingSessionCard = ({
                     const schedObj = Array.isArray(nextClass?.schedule)
                       ? nextClass.schedule[0]
                       : nextClass?.schedule
-                    const sessionStartTime =
-                      schedObj?.startTime ||
-                      (typeof ns?.startTime === "string" &&
-                        !ns.startTime.includes("T")
-                        ? ns.startTime
-                        : null) ||
-                      ns?.startTime ||
-                      nextClass?.startTime
-                    const sessionEndTime =
-                      schedObj?.endTime ||
-                      (typeof ns?.endTime === "string" &&
-                        !ns.endTime.includes("T")
-                        ? ns.endTime
-                        : null) ||
-                      ns?.endTime ||
-                      nextClass?.endTime
+                    const sessionStartTime = ns
+                      ? (ns.rawStartTime || ns.startTime || schedObj?.startTime || nextClass?.startTime)
+                      : (schedObj?.startTime || nextClass?.startTime)
+                    const sessionEndTime = ns
+                      ? (ns.rawEndTime || ns.endTime || schedObj?.endTime || nextClass?.endTime)
+                      : (schedObj?.endTime || nextClass?.endTime)
 
                     if (!sessionStartTime) return ui.tba || "TBA"
                     const startFormatted = formatScheduleTime(sessionStartTime)
@@ -182,7 +224,7 @@ const UpcomingSessionCard = ({
                   e.stopPropagation()
                   onJoin?.(e)
                 }}
-                className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
+                className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
               >
                 <span>{joinRoomLabel}</span>
                 <span>&rarr;</span>
@@ -190,15 +232,15 @@ const UpcomingSessionCard = ({
             </div>
           </div>
         ) : (
-          <div className="bg-[#FCFCFC] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-6 flex flex-col items-center justify-center text-center min-h-[140px]">
-            <div className="w-10 h-10 rounded-full bg-gray-50 dark:bg-[#1A1A1A] flex items-center justify-center text-gray-400">
+          <div className="bg-[#FCFCFC] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-6 flex flex-col items-center justify-center gap-3 text-center min-h-[140px]">
+            <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-[#1A1A1A] flex items-center justify-center text-gray-500 dark:text-gray-400">
               <Calendar size={18} />
             </div>
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-1">
               <span className="font-extrabold text-base text-gray-700 dark:text-gray-200">
                 {noUpcomingLabel}
               </span>
-              <p className="text-sm text-gray-400 font-semibold max-w-[200px] leading-relaxed">
+              <p className="text-sm text-gray-600 dark:text-gray-400 font-medium max-w-[220px] leading-relaxed">
                 {createClassToScheduleLabel}
               </p>
             </div>

@@ -18,7 +18,27 @@ import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import Modal from "@/shared/components/ui/Modal"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import CoHostModal from "@/features/co-host/CoHostModal"
+import { CO_HOST_ALL } from "@/features/co-host/constants"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+
+const MemberAvatar = ({ src, alt, fallback }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        className="w-full h-full object-cover"
+        src={safeSrc}
+        alt={alt}
+        onError={() => setFailedSrc(safeSrc)}
+      />
+    )
+  }
+
+  return fallback
+}
 import {
   CheckCircle2,
   Clock,
@@ -457,15 +477,15 @@ const ClassMembersTab = ({
       {/* ─── 1. INTEGRATED LEADERSHIP & CAPACITY CARDS (3-COLUMN GRID) ─── */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Card 1: Sĩ số lớp học & Tiến trình lấp đầy */}
-        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-200/80 dark:border-[#3F3F3F] p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3 min-h-[148px]">
+        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-200/80 dark:border-[#3F3F3F] p-4 sm:p-5 shadow-sm hover:shadow transition-all flex flex-col justify-between gap-3 min-h-[148px]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold text-gray-400 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
               <Users size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
-              <span>Sĩ số lớp học</span>
+              <span>{cd.classCapacityTitle || "Sĩ số lớp học"}</span>
             </span>
             {capacity !== null && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/40 text-[#990011] dark:text-[#FF6B6B] border border-red-100 dark:border-red-900/40">
-                {fillRate}% lấp đầy
+                {(cd.fillRateLabel || "{{percent}}% lấp đầy").replace("{{percent}}", String(fillRate))}
               </span>
             )}
           </div>
@@ -477,7 +497,7 @@ const ClassMembersTab = ({
               </span>
               {capacity !== null && (
                 <span className="text-xs font-bold text-gray-400 dark:text-gray-400">
-                  / {capacity} chỗ
+                  {(cd.slotsSuffix || "/ {{count}} chỗ").replace("{{count}}", String(capacity))}
                 </span>
               )}
             </div>
@@ -492,20 +512,20 @@ const ClassMembersTab = ({
                 </div>
                 <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                   {remainingSlots === 0
-                    ? "Lớp học đã đủ sĩ số"
-                    : `Còn ${remainingSlots} chỗ nhận học viên`}
+                    ? (cd.classFullSeats || "Lớp học đã đủ sĩ số")
+                    : (cd.remainingSeatsHint || "Còn {{count}} chỗ nhận học viên").replace("{{count}}", String(remainingSlots))}
                 </span>
               </div>
             ) : (
               <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mt-1">
-                Lớp học không giới hạn sĩ số
+                {cd.unlimitedSeats || "Lớp học không giới hạn sĩ số"}
               </span>
             )}
           </div>
         </div>
 
         {/* Card 2: Giảng viên chính (Lead Instructor) */}
-        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-200/80 dark:border-[#3F3F3F] p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all border-l-4 border-l-[#990011] dark:border-l-[#FF6B6B] flex flex-col justify-between gap-3 min-h-[148px]">
+        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-gray-200/80 dark:border-[#3F3F3F] p-4 sm:p-5 shadow-sm hover:shadow transition-all border-l-4 border-l-[#990011] dark:border-l-[#FF6B6B] flex flex-col justify-between gap-3 min-h-[148px]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold text-gray-400 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
               <GraduationCap size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
@@ -513,18 +533,18 @@ const ClassMembersTab = ({
             </span>
             {teacher?.id && isOwnAccount(teacher.id) ? (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F]">
-                Bạn
+                {cd.youBadge || "Bạn"}
               </span>
             ) : (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/40 text-[#990011] dark:text-[#FF6B6B] border border-red-100 dark:border-red-900/40">
-                Chủ nhiệm
+                {cd.homeroomBadge || "Chủ nhiệm"}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`w-11 h-11 shrink-0 rounded-full bg-red-50 dark:bg-red-950/40 text-[#990011] dark:text-[#FF6B6B] border-2 border-red-100 dark:border-red-900/40 overflow-hidden font-black text-sm flex items-center justify-center shadow-xs ${
+              className={`w-11 h-11 shrink-0 rounded-full bg-red-50 dark:bg-red-950/40 text-[#990011] dark:text-[#FF6B6B] border-2 border-red-100 dark:border-red-900/40 overflow-hidden font-black text-sm flex items-center justify-center shadow-sm ${
                 teacher?.id ? "cursor-pointer hover:scale-105 transition" : ""
               }`}
               onClick={() => teacher?.id && handleProfileNavigate(teacher.id)}
@@ -533,15 +553,11 @@ const ClassMembersTab = ({
               tabIndex={teacher?.id ? 0 : undefined}
               title={teacher?.id ? viewProfileLabel : undefined}
             >
-              {teacherAvatar ? (
-                <img
-                  className="w-full h-full object-cover"
-                  src={teacherAvatar}
-                  alt={teacherName}
-                />
-              ) : (
-                getInitials(teacherName)
-              )}
+              <MemberAvatar
+                src={teacherAvatar}
+                alt={teacherName}
+                fallback={getInitials(teacherName)}
+              />
             </div>
 
             <div className="flex flex-col min-w-0 flex-1">
@@ -559,7 +575,7 @@ const ClassMembersTab = ({
                 ) : teacher?.phone ? (
                   <span>{teacher.phone}</span>
                 ) : (
-                  <span className="text-gray-400 dark:text-gray-400">Chủ nhiệm lớp học</span>
+                  <span className="text-gray-400 dark:text-gray-400">{cd.homeroomTeacherRole || "Chủ nhiệm lớp học"}</span>
                 )}
               </div>
             </div>
@@ -571,7 +587,7 @@ const ClassMembersTab = ({
                 type="button"
                 onClick={(e) => handleStartChat(teacher.id, e)}
                 disabled={messagingId === teacher.id}
-                className="h-8 px-3 rounded-full border border-gray-200 dark:border-[#3F3F3F] hover:border-[#990011] dark:hover:border-[#FF6B6B] hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 bg-white dark:bg-[#222222] text-gray-700 dark:text-gray-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                className="h-8 px-3 rounded-full border border-gray-200 dark:border-[#3F3F3F] hover:border-[#990011] dark:hover:border-[#FF6B6B] hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 bg-white dark:bg-[#222222] text-gray-700 dark:text-gray-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
               >
                 <MessageSquare size={13} />
                 <span>{cd.message || "Nhắn tin"}</span>
@@ -583,14 +599,14 @@ const ClassMembersTab = ({
             </div>
           ) : (
             <div className="text-[11px] text-gray-400 italic pt-1 border-t border-gray-100/60 dark:border-[#333333]">
-              Phụ trách giảng dạy và duyệt bài học
+              {cd.leadTeacherResponsibilities || "Phụ trách giảng dạy và duyệt bài học"}
             </div>
           )}
         </div>
 
         {/* Card 3: Co-host Lớp học (Co-host Manager Card) */}
         <div
-          className={`rounded-2xl border p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3 min-h-[148px] ${
+          className={`rounded-2xl border p-4 sm:p-5 shadow-sm hover:shadow transition-all flex flex-col justify-between gap-3 min-h-[148px] ${
             hasCoHost
               ? "bg-gradient-to-br from-amber-50/40 via-white to-amber-50/15 dark:from-amber-950/20 dark:via-[#1A1A1A] dark:to-amber-950/10 border-amber-200/90 dark:border-amber-900/40 border-l-4 border-l-amber-500"
               : "bg-white dark:bg-[#1A1A1A] border-gray-200/80 dark:border-[#3F3F3F] border-dashed hover:border-amber-300 hover:bg-amber-50/20 dark:hover:bg-amber-950/20"
@@ -606,12 +622,14 @@ const ClassMembersTab = ({
             </span>
 
             {hasCoHost ? (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-2xs">
-                {initialPermissions.length}/11 quyền
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-sm">
+                {(cd.coHostPermissionsFraction || "{{count}}/{{total}} quyền")
+                  .replace("{{count}}", String(initialPermissions.length))
+                  .replace("{{total}}", String(CO_HOST_ALL.length))}
               </span>
             ) : (
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-500 dark:text-gray-400">
-                Chưa phân công
+                {cd.unassignedBadge || "Chưa phân công"}
               </span>
             )}
           </div>
@@ -620,7 +638,7 @@ const ClassMembersTab = ({
             <>
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-11 h-11 shrink-0 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-2 border-amber-200 dark:border-amber-800 overflow-hidden font-black text-sm flex items-center justify-center shadow-xs ring-2 ring-amber-300/40 ring-offset-1 dark:ring-offset-[#1A1A1A] ${
+                  className={`w-11 h-11 shrink-0 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-2 border-amber-200 dark:border-amber-800 overflow-hidden font-black text-sm flex items-center justify-center shadow-sm ring-2 ring-amber-300/40 ring-offset-1 dark:ring-offset-[#1A1A1A] ${
                     coHostAccountId ? "cursor-pointer hover:scale-105 transition" : ""
                   }`}
                   onClick={() => coHostAccountId && handleProfileNavigate(coHostAccountId)}
@@ -629,15 +647,11 @@ const ClassMembersTab = ({
                   tabIndex={coHostAccountId ? 0 : undefined}
                   title={coHostAccountId ? viewProfileLabel : undefined}
                 >
-                  {coHostAvatar ? (
-                    <img
-                      className="w-full h-full object-cover"
-                      src={coHostAvatar}
-                      alt={coHostName}
-                    />
-                  ) : (
-                    getInitials(coHostName)
-                  )}
+                  <MemberAvatar
+                    src={coHostAvatar}
+                    alt={coHostName}
+                    fallback={getInitials(coHostName)}
+                  />
                 </div>
 
                 <div className="flex flex-col min-w-0 flex-1">
@@ -647,10 +661,10 @@ const ClassMembersTab = ({
                     }`}
                     onClick={() => coHostAccountId && handleProfileNavigate(coHostAccountId)}
                   >
-                    {coHostName || "Co-host lớp"}
+                    {coHostName || cd.coHostClassTitle || "Co-host lớp"}
                   </h4>
                   <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium truncate mt-0.5">
-                    {coHostEmail || coHostPhone || "Hỗ trợ điều hành phòng học"}
+                    {coHostEmail || coHostPhone || cd.coHostSupportDesc || "Hỗ trợ điều hành phòng học"}
                   </span>
                 </div>
               </div>
@@ -661,10 +675,10 @@ const ClassMembersTab = ({
                     type="button"
                     onClick={(e) => handleStartChat(coHostAccountId, e)}
                     disabled={messagingId === coHostAccountId}
-                    className="h-8 px-3 rounded-full border border-amber-200 dark:border-amber-800/80 hover:border-amber-400 bg-white dark:bg-[#222222] text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    className="h-8 px-3 rounded-full border border-amber-200 dark:border-amber-800/80 hover:border-amber-400 bg-white dark:bg-[#222222] text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
                   >
                     <MessageSquare size={13} />
-                    <span>Nhắn tin</span>
+                    <span>{cd.message || "Nhắn tin"}</span>
                   </button>
                 )}
 
@@ -673,17 +687,17 @@ const ClassMembersTab = ({
                     <button
                       type="button"
                       onClick={() => setCoHostModalOpen(true)}
-                      className="h-8 px-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                      className="h-8 px-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition-all active:scale-95 cursor-pointer"
                     >
                       <SlidersHorizontal size={13} />
-                      <span>Quản lý quyền</span>
+                      <span>{cd.managePermissions || "Quản lý quyền"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmRevokeOpen(true)}
                       className="h-8 px-2.5 rounded-full text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                     >
-                      Gỡ
+                      {cd.revokeShort || "Gỡ"}
                     </button>
                   </div>
                 )}
@@ -697,27 +711,29 @@ const ClassMembersTab = ({
                 </div>
                 <div className="flex flex-col min-w-0 flex-1">
                   <h4 className="text-sm font-bold text-gray-800 dark:text-white">
-                    Chưa có Co-host
+                    {cd.noCoHostTitle || "Chưa có Co-host"}
                   </h4>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">
-                    Hỗ trợ quản lý mic, camera, chia sẻ màn hình
+                    {cd.noCoHostHint || "Hỗ trợ quản lý mic, camera, chia sẻ màn hình"}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center justify-between pt-2.5 border-t border-gray-100 dark:border-[#333333] mt-auto">
-                <span className="text-[11px] text-gray-400 font-medium">11 quyền tùy chọn</span>
+                <span className="text-[11px] text-gray-400 font-medium">
+                  {(cd.coHostOptionalCount || "{{total}} quyền tùy chọn").replace("{{total}}", String(CO_HOST_ALL.length))}
+                </span>
                 {isClassTeacher ? (
                   <button
                     type="button"
                     onClick={() => setCoHostModalOpen(true)}
-                    className="h-9 px-4 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold flex items-center gap-2 shadow-xs hover:shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
+                    className="h-9 px-4 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm hover:shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
                   >
                     <Crown size={14} className="fill-amber-300/30 shrink-0" />
                     <span>{roomsCoHost.add || "Phân công Co-host"}</span>
                   </button>
                 ) : (
-                  <span className="text-[11px] text-gray-400 italic">Chưa chỉ định</span>
+                  <span className="text-[11px] text-gray-400 italic">{cd.notAssignedYet || "Chưa chỉ định"}</span>
                 )}
               </div>
             </>
@@ -726,7 +742,7 @@ const ClassMembersTab = ({
       </section>
 
       {/* ─── 2. STUDENTS ROSTER SECTION (SINGLE-LINE INTEGRATED TOOLBAR) ─── */}
-      <section id="class-members-list" className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-gray-100 dark:border-[#3F3F3F] p-4 sm:p-6 shadow-xs flex flex-col gap-4 sm:gap-5">
+      <section id="class-members-list" className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-gray-100 dark:border-[#3F3F3F] p-4 sm:p-6 shadow-sm flex flex-col gap-4 sm:gap-5">
         {/* Unified Header & Filter Toolbar: Title on Left, Search + Sort + Invite Button on Right */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-[#333333]">
           <div className="flex items-center gap-2.5">
@@ -756,7 +772,7 @@ const ClassMembersTab = ({
                 placeholder={cd.searchPlaceholder || "Tìm tên, email, SĐT..."}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-9 pl-9 pr-8 bg-gray-50/90 dark:bg-[#222222] hover:bg-gray-100/70 dark:hover:bg-[#2A2A2A] focus:bg-white dark:focus:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] focus:border-[#990011]/50 dark:focus:border-[#FF6B6B]/50 focus:ring-2 focus:ring-[#990011]/10 outline-none rounded-full text-xs font-medium text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 shadow-2xs"
+                className="w-full h-9 pl-9 pr-8 bg-gray-50/90 dark:bg-[#222222] hover:bg-gray-100/70 dark:hover:bg-[#2A2A2A] focus:bg-white dark:focus:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] focus:border-[#990011]/50 dark:focus:border-[#FF6B6B]/50 focus:ring-2 focus:ring-[#990011]/10 outline-none rounded-full text-xs font-medium text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 shadow-sm"
               />
               <Search
                 size={14}
@@ -783,7 +799,7 @@ const ClassMembersTab = ({
               }
               title={sortLabel}
               aria-label={sortLabel}
-              className={`w-9 h-9 rounded-full border transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-2xs ${
+              className={`w-9 h-9 rounded-full border transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-sm ${
                 sortOrder
                   ? "border-gray-300 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-800 dark:text-gray-200"
                   : "border-gray-200 dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#2A2A2A] text-gray-400"
@@ -801,7 +817,7 @@ const ClassMembersTab = ({
               <button
                 type="button"
                 onClick={onInviteStudents}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white text-xs font-bold transition-all shadow-xs hover:shadow-sm active:scale-95 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white text-xs font-bold transition-all shadow-sm hover:shadow-sm active:scale-95 cursor-pointer shrink-0"
               >
                 <UserPlus size={14} />
                 <span>{cd.inviteStudent || "Mời học viên"}</span>
@@ -828,7 +844,7 @@ const ClassMembersTab = ({
                 <button
                   type="button"
                   onClick={onInviteStudents}
-                  className="mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#990011] hover:bg-[#700000] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white text-xs font-bold transition-all active:scale-95 shadow-xs cursor-pointer"
+                  className="mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#990011] hover:bg-[#700000] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   <UserPlus size={14} className="shrink-0" />
                   <span>{cd.inviteStudent || "Mời học viên"}</span>
@@ -855,7 +871,7 @@ const ClassMembersTab = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-gray-200 dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-200 text-xs font-bold transition-all active:scale-95 shadow-2xs cursor-pointer"
+                className="mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-gray-200 dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-200 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer"
               >
                 <X size={13} className="shrink-0" />
                 <span>{cd.clearSearch || "Xóa tìm kiếm"}</span>
@@ -901,7 +917,7 @@ const ClassMembersTab = ({
                   role="listitem"
                   className={`flex items-center justify-between gap-3 py-3.5 px-2.5 sm:px-3 rounded-2xl transition-all ${
                     isCoHostUser
-                      ? "bg-amber-50/30 dark:bg-amber-950/20 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 border border-amber-200/50 dark:border-amber-900/40 my-1 shadow-2xs"
+                      ? "bg-amber-50/30 dark:bg-amber-950/20 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 border border-amber-200/50 dark:border-amber-900/40 my-1 shadow-sm"
                       : "hover:bg-gray-50/80 dark:hover:bg-[#222222] border border-transparent"
                   }`}
                 >
@@ -920,21 +936,17 @@ const ClassMembersTab = ({
                     onKeyDown={handlePersonKeyDown(id)}
                   >
                     <div
-                      className={`w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-full font-black text-xs flex items-center justify-center shadow-xs overflow-hidden transition-all group-hover:scale-105 ${
+                      className={`w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-full font-black text-xs flex items-center justify-center shadow-sm overflow-hidden transition-all group-hover:scale-105 ${
                         isCoHostUser
                           ? "ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-[#1A1A1A] bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300"
                           : getAvatarPalette(id || name)
                       }`}
                     >
-                      {avatar ? (
-                        <img
-                          className="w-full h-full object-cover"
-                          src={avatar}
-                          alt={name}
-                        />
-                      ) : (
-                        getInitials(name)
-                      )}
+                      <MemberAvatar
+                        src={avatar}
+                        alt={name}
+                        fallback={getInitials(name)}
+                      />
                     </div>
 
                     <div className="flex flex-col min-w-0 flex-1">
@@ -949,7 +961,7 @@ const ClassMembersTab = ({
 
                         {/* Co-host Special Badge */}
                         {isCoHostUser && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800 shadow-2xs">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800 shadow-sm">
                             <Crown size={11} className="text-amber-700 dark:text-amber-400 fill-amber-500/30" />
                             <span>Co-host</span>
                           </span>
@@ -966,7 +978,7 @@ const ClassMembersTab = ({
 
                         {isOwn && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F] shrink-0">
-                            Bạn
+                            {cd.youBadge || "Bạn"}
                           </span>
                         )}
                       </div>
@@ -995,7 +1007,7 @@ const ClassMembersTab = ({
                           )}
                           {isUnnamed && id && !displayEmail && (
                             <span className="text-gray-400">
-                              (Mã HV: #{id})
+                              {(cd.studentCodePrefix || "(Mã HV: #{{id}})").replace("{{id}}", String(id))}
                             </span>
                           )}
                         </div>
@@ -1007,7 +1019,7 @@ const ClassMembersTab = ({
                   <div className="flex items-center gap-2 shrink-0">
                     {attendanceConfig && (
                       <span
-                        className={`inline-flex items-center gap-1 shrink-0 text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border shadow-2xs ${attendanceConfig.bg}`}
+                        className={`inline-flex items-center gap-1 shrink-0 text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border shadow-sm ${attendanceConfig.bg}`}
                       >
                         <attendanceConfig.icon size={13} className="shrink-0" />
                         <span className="hidden sm:inline">
@@ -1024,7 +1036,7 @@ const ClassMembersTab = ({
                         disabled={messagingId === id}
                         title={cd.message || "Nhắn tin"}
                         aria-label={cd.message || "Nhắn tin"}
-                        className="h-8 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 text-gray-600 dark:text-gray-300 hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-red-50/60 dark:hover:bg-red-950/30 active:bg-red-100 dark:active:bg-red-900/40 transition-all border border-gray-200/90 dark:border-[#3F3F3F] hover:border-red-200 text-xs font-bold shadow-2xs cursor-pointer disabled:opacity-50"
+                        className="h-8 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 text-gray-600 dark:text-gray-300 hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-red-50/60 dark:hover:bg-red-950/30 active:bg-red-100 dark:active:bg-red-900/40 transition-all border border-gray-200/90 dark:border-[#3F3F3F] hover:border-red-200 text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
                       >
                         <MessageSquare size={13} className="shrink-0" />
                         <span className="hidden md:inline">{cd.message || "Nhắn tin"}</span>

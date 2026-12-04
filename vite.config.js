@@ -55,11 +55,40 @@ function selfHostTinyMcePlugin() {
   }
 }
 
+const toOrigin = (rawUrl, fallback) => {
+  try {
+    return rawUrl && /^https?:\/\//i.test(rawUrl) ? new URL(rawUrl).origin : fallback
+  } catch {
+    return fallback
+  }
+}
+
+const R2_TARGET =
+  "https://3bef3ed6d4d479f38c51000461eeaa0f.r2.cloudflarestorage.com"
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // Load .env.development.local vars into process.env (for server-side plugins)
   const env = loadEnv(mode, process.cwd(), "")
   Object.assign(process.env, env)
+
+  // `VITE_*_BASE_URL` may point at `/api` locally or an absolute API URL in
+  // other environments; proxy rules always need the bare origin.
+  const instructorOrigin = toOrigin(
+    env.VITE_INSTRUCTOR_API_BASE_URL,
+    "https://instructor-staging-api.catspeak.com.vn",
+  )
+  const socialOrigin = toOrigin(
+    env.VITE_SOCIAL_API_BASE_URL,
+    "https://social-staging-api.catspeak.com.vn",
+  )
+  const coreOrigin = toOrigin(
+    env.VITE_API_BASE_URL,
+    "https://staging-api.catspeak.com.vn",
+  )
+  const instructorSecure = instructorOrigin.startsWith("https://")
+  const socialSecure = socialOrigin.startsWith("https://")
+  const coreSecure = coreOrigin.startsWith("https://")
 
   return {
     plugins: [react(), selfHostTinyMcePlugin()],
@@ -85,79 +114,78 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         "/api/v1/Instructors": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/v1/instructor": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/media": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/teacher": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/student": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/explore": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/personal-materials": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/vouchers": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: instructorSecure,
         },
         "/api/v1/Payments": {
-          target: "https://staging-api.catspeak.com.vn",
+          target: coreOrigin,
           changeOrigin: true,
-          secure: true,
+          secure: coreSecure,
         },
         "/api/social": {
-          target: "https://social-staging-api.catspeak.com.vn",
+          target: socialOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: socialSecure,
           rewrite: (path) => path.replace(/^\/api\/social/, "/api"),
         },
         "/api": {
-          target: "https://staging-api.catspeak.com.vn",
+          target: coreOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: coreSecure,
         },
         "/hubs/social": {
-          target: "https://social-staging-api.catspeak.com.vn",
+          target: socialOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: socialSecure,
           ws: true,
         },
         "/hubs": {
-          target: "https://staging-api.catspeak.com.vn",
+          target: coreOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: coreSecure,
           ws: true,
         },
 
         "/r2": {
-          target:
-            "https://3bef3ed6d4d479f38c51000461eeaa0f.r2.cloudflarestorage.com",
+          target: R2_TARGET,
           changeOrigin: true,
-          secure: true,
+          secure: R2_TARGET.startsWith("https://"),
           rewrite: (path) => path.replace(/^\/r2/, ""),
         },
       },

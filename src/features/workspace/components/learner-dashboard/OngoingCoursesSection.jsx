@@ -5,8 +5,9 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 const OngoingCoursesSection = ({ courses = [] }) => {
   const navigate = useNavigate()
-  const { language } = useLanguage()
+  const { t, language } = useLanguage()
   const isEn = language === "en"
+  const ld = t?.learnerDashboard?.ongoingCourses || {}
 
   return (
     <section
@@ -19,11 +20,11 @@ const OngoingCoursesSection = ({ courses = [] }) => {
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#72000D] dark:text-red-400" />
             <h2 id="ongoing-courses-heading" className="text-base font-bold text-[#14171F] dark:text-white">
-              {isEn ? "Ongoing Courses" : "Khóa học đang học"}
+              {ld.title || (isEn ? "Ongoing Courses" : "Khóa học đang học")}
             </h2>
           </div>
           <p className="text-xs text-[#6E788C] dark:text-neutral-400 mt-0.5">
-            {isEn ? "Resume where you left off" : "Tiếp tục bài giảng và theo dõi tiến độ hoàn thành"}
+            {ld.subtitle || (isEn ? "Resume where you left off" : "Tiếp tục bài giảng và theo dõi tiến độ hoàn thành")}
           </p>
         </div>
 
@@ -32,7 +33,7 @@ const OngoingCoursesSection = ({ courses = [] }) => {
           onClick={() => navigate("/workspace/explore-courses")}
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#B80514] dark:text-red-400 hover:underline cursor-pointer"
         >
-          <span>{isEn ? "All Courses" : "Tất cả khóa học"}</span>
+          <span>{ld.allCourses || (isEn ? "All Courses" : "Tất cả khóa học")}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -53,7 +54,7 @@ const OngoingCoursesSection = ({ courses = [] }) => {
                     </span>
                   )}
                   <span className="text-xs text-[#6E788C] dark:text-neutral-400">
-                    {isEn ? "Studied: " : "Đã học: "}
+                    {ld.studied || (isEn ? "Studied:" : "Đã học:")}{" "}
                     <strong className="text-[#14171F] dark:text-white font-semibold">{course.learnedDuration}</strong>
                     {course.totalDuration ? ` / ${course.totalDuration}` : ""}
                   </span>
@@ -85,7 +86,7 @@ const OngoingCoursesSection = ({ courses = [] }) => {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#72000D] hover:bg-[#85000F] active:bg-[#5E000A] rounded-lg shadow-2xs transition-colors cursor-pointer"
                 >
                   <Play className="w-3 h-3 fill-white" />
-                  <span>{isEn ? "Continue" : "Tiếp tục học"}</span>
+                  <span>{ld.continue || (isEn ? "Continue" : "Tiếp tục học")}</span>
                 </button>
               </div>
             </article>
@@ -94,7 +95,7 @@ const OngoingCoursesSection = ({ courses = [] }) => {
       ) : (
         <div className="py-8 text-center text-gray-400 dark:text-neutral-500 text-xs">
           <CheckCircle2 className="w-8 h-8 text-gray-300 dark:text-neutral-600 mx-auto mb-2" />
-          <p>{isEn ? "No courses in progress." : "Bạn chưa tham gia khóa học nào."}</p>
+          <p>{ld.empty || (isEn ? "No courses in progress." : "Hiện chưa có khóa học nào đang học.")}</p>
         </div>
       )}
     </section>

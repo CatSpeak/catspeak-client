@@ -414,7 +414,7 @@ const CustomRoomCard = ({
           "Xóa phòng?"
         }
         message={deleteConfirmMessage}
-        cancelText={t.common?.cancel || "Hủy"}
+        cancelText={t.cancel || t.common?.cancel || "Hủy"}
         confirmText={isDeleting ? "..." : customRooms.delete || "Xóa"}
         confirmVariant="destructive"
       />

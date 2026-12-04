@@ -9,7 +9,10 @@ export default function HelpButton({ onClick, isActive }) {
   const tooltip = t.helpBox?.helpTooltip || t.bugReport?.buttonTooltip || "Help"
 
   return (
-    <div className="fixed right-3 md:right-6 bottom-[var(--catspeak-fab-bottom,0.75rem)] md:bottom-[var(--catspeak-fab-bottom,1.25rem)] z-40 transition-[bottom] duration-200">
+    <div
+      className="fixed right-3 md:right-6 z-40 transition-[bottom] duration-200"
+      style={{ bottom: "var(--catspeak-fab-bottom, 1.25rem)" }}
+    >
       <button
         type="button"
         onClick={onClick}

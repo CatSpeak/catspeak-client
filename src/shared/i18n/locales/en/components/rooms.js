@@ -567,6 +567,7 @@ export default {
     iosPermissionTip:
       "Microphone access is blocked. Please open Site Settings in your address bar to allow Microphone access.",
     deviceSettings: "Settings",
+    changeBackground: "Change background",
     deviceSettingsTab: "Device settings",
     generalTab: "General",
     myPreferences: "My preferences",

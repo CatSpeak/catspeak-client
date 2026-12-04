@@ -83,7 +83,7 @@ const TablePagination = ({ currentPage, totalPages, totalCount, limit, onPageCha
   )
 
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-center gap-4 py-4 px-1 text-xs font-semibold text-gray-400 dark:text-gray-400">
+    <div className="flex flex-col sm:flex-row justify-between items-center gap-4 py-4 pb-6 sm:pb-4 px-1 text-xs font-semibold text-gray-500 dark:text-gray-400">
 
       {/* Results counter */}
       <span aria-live="polite">{resultsText}</span>

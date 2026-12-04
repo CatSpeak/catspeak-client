@@ -124,7 +124,7 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
   return (
     <div className="flex flex-col gap-6">
       {/* ── Banner Giới Thiệu ───────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl shadow-sm">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-[#990011]/10 dark:bg-[#FF6B6B]/10 rounded-xl text-[#990011] dark:text-[#FF6B6B]">
@@ -210,7 +210,7 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
               <div
                 key={recording.id}
                 onClick={() => setSelectedVideoToPlay(recording)}
-                className="group flex flex-col bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] hover:border-[#990011]/40 dark:hover:border-[#FF6B6B]/40 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg transition-all duration-200 cursor-pointer"
+                className="group flex flex-col bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] hover:border-[#990011]/40 dark:hover:border-[#FF6B6B]/40 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer"
               >
                 {/* Thumbnail & Video Preview */}
                 <div className="relative aspect-video bg-neutral-950 flex items-center justify-center overflow-hidden">
@@ -224,7 +224,7 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
                   {/* Top Badges */}
                   <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
                     {recording.sessionNumber != null && (
-                      <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-xs border border-white/10">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-sm border border-white/10">
                         Buổi {recording.sessionNumber}
                       </span>
                     )}
@@ -232,7 +232,7 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
 
                   {/* Bottom Duration Badge */}
                   {recording.durationSeconds != null && recording.durationSeconds > 0 && (
-                    <div className="absolute bottom-2.5 right-2.5 z-10 px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-black/75 text-white backdrop-blur-xs flex items-center gap-1.5">
+                    <div className="absolute bottom-2.5 right-2.5 z-10 px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-black/75 text-white backdrop-blur-sm flex items-center gap-1.5">
                       <Clock className="w-3 h-3 text-neutral-300" />
                       <span>{formatDuration(recording.durationSeconds)}</span>
                     </div>
@@ -327,7 +327,7 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
                   onClick={() => setPage(p)}
                   className={`w-8 h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     p === page
-                      ? "bg-[#990011] dark:bg-[#b20a1c] text-white shadow-xs"
+                      ? "bg-[#990011] dark:bg-[#b20a1c] text-white shadow-sm"
                       : "border border-neutral-200 dark:border-[#3F3F3F] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-[#2A2A2A]"
                   }`}
                 >

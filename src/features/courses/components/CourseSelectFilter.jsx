@@ -35,12 +35,12 @@ const CourseSelectFilter = ({
             title={title}
             className={
               variant === "ghost"
-                ? `h-11 px-4 rounded-full border border-border dark:border-[#3F3F3F] text-sm font-normal flex items-center gap-2 transition-all cursor-pointer outline-none bg-transparent text-slate-700 dark:text-gray-300 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-950 dark:hover:text-white box-border leading-none ${
+                ? `h-11 px-4 rounded-full border border-border dark:border-[#3F3F3F] text-sm font-normal flex items-center gap-2 transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:focus-visible:ring-[#FF6B6B]/30 bg-transparent text-slate-700 dark:text-gray-300 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-950 dark:hover:text-white box-border leading-none ${
                     isOpen
                       ? "border-[#b20a1c] dark:border-[#FF6B6B] text-[#b20a1c] dark:text-[#FF6B6B] ring-2 ring-rose-100 dark:ring-rose-950/40"
                       : ""
                   } ${className}`
-                : `h-9 px-3.5 rounded-full border text-xs font-normal flex items-center gap-2 transition-all cursor-pointer shadow-2xs outline-none box-border leading-none ${
+                : `h-9 px-3.5 rounded-full border text-xs font-normal flex items-center gap-2 transition-all cursor-pointer shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:focus-visible:ring-[#FF6B6B]/30 box-border leading-none ${
                     isOpen
                       ? "border-[#b20a1c] dark:border-[#FF6B6B] bg-rose-50 dark:bg-rose-950/40 text-[#b20a1c] dark:text-[#FF6B6B] ring-2 ring-rose-100 dark:ring-rose-950/40"
                       : "border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] text-slate-800 dark:text-gray-200 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-[#242424]"

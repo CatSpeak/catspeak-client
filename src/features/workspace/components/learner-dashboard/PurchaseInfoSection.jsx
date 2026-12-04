@@ -5,12 +5,25 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 const PurchaseInfoSection = ({ data }) => {
   const navigate = useNavigate()
-  const { language } = useLanguage()
+  const { t, language } = useLanguage()
   const isEn = language === "en"
+  const ld = t?.learnerDashboard?.purchases || {}
 
   const sub = data?.subscription
   const rewards = data?.rewards
   const paymentHistory = data?.paymentHistory
+
+  const rawPlanName = (isEn ? sub?.planNameEn : sub?.planName) || sub?.planName || ""
+  const normalizedPlan = rawPlanName.trim().toLowerCase()
+  const hasRealSubscription =
+    Boolean(sub?.isActive) &&
+    Boolean(normalizedPlan) &&
+    normalizedPlan !== "no subscription" &&
+    normalizedPlan !== "none"
+
+  const displayPlanName = hasRealSubscription
+    ? rawPlanName
+    : ld.freeTier || (isEn ? "Free Tier" : "Gói Cơ bản")
 
   return (
     <section
@@ -23,13 +36,13 @@ const PurchaseInfoSection = ({ data }) => {
           <div className="flex items-center gap-2">
             <CreditCard className="w-4 h-4 text-[#72000D] dark:text-red-400" />
             <h2 id="purchase-info-heading" className="text-base font-bold text-[#14171F] dark:text-white">
-              {isEn ? "Purchases & Subscriptions" : "Thông tin mua hàng & Gói cước"}
+              {ld.title || (isEn ? "Purchases & Subscriptions" : "Thông tin mua hàng & Gói cước")}
             </h2>
           </div>
           <p className="text-xs text-[#6E788C] dark:text-neutral-400 mt-0.5">
-            {isEn
+            {ld.subtitle || (isEn
               ? "Active plan status, payment records, and rewards"
-              : "Tình trạng gói thành viên, ưu đãi điểm thưởng và lịch sử thanh toán"}
+              : "Tình trạng gói thành viên, ưu đãi điểm thưởng và lịch sử thanh toán")}
           </p>
         </div>
 
@@ -39,7 +52,7 @@ const PurchaseInfoSection = ({ data }) => {
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#B80514] dark:text-red-400 hover:underline cursor-pointer"
         >
           <History className="w-3.5 h-3.5" />
-          <span>{isEn ? "Billing History" : "Lịch sử thanh toán"}</span>
+          <span>{ld.billingHistory || (isEn ? "Billing History" : "Lịch sử thanh toán")}</span>
         </button>
       </div>
 
@@ -51,26 +64,28 @@ const PurchaseInfoSection = ({ data }) => {
             <div className="w-7 h-7 rounded-lg bg-[#72000D]/10 dark:bg-red-950/40 text-[#72000D] dark:text-red-400 flex items-center justify-center">
               <Crown className="w-4 h-4" />
             </div>
-            {sub?.isActive ? (
+            {hasRealSubscription ? (
               <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                {isEn ? "ACTIVE" : "ĐANG KÍCH HOẠT"}
+                {ld.statusActive || (isEn ? "ACTIVE" : "ĐANG KÍCH HOẠT")}
               </span>
             ) : (
               <span className="text-[10px] font-bold text-gray-500 dark:text-neutral-400 bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded-full">
-                {isEn ? "NO SUBSCRIPTION" : "CHƯA ĐĂNG KÝ"}
+                {ld.statusNoSubscription || (isEn ? "NO SUBSCRIPTION" : "CHƯA ĐĂNG KÝ")}
               </span>
             )}
           </div>
           <div>
             <h3 className="text-xs font-bold text-[#14171F] dark:text-white">
-              {isEn ? sub?.planNameEn || "Free Tier" : sub?.planName || "Gói Cơ bản"}
+              {displayPlanName}
             </h3>
-            {sub?.isActive && sub.daysRemaining !== null && sub.daysRemaining !== undefined && (
+            {hasRealSubscription && sub.daysRemaining !== null && sub.daysRemaining !== undefined && (
               <p className="text-[11px] text-[#6E788C] dark:text-neutral-400 mt-1 flex items-center gap-1">
                 <CalendarClock className="w-3 h-3 text-[#72000D] dark:text-red-400" />
                 <span>
-                  {isEn ? "Remaining: " : "Còn lại: "}
-                  <strong className="text-[#14171F] dark:text-neutral-200 font-semibold">{sub.daysRemaining} {isEn ? "days" : "ngày"}</strong>
+                  {ld.remainingPrefix || (isEn ? "Remaining:" : "Còn lại:")}{" "}
+                  <strong className="text-[#14171F] dark:text-neutral-200 font-semibold">
+                    {sub.daysRemaining} {ld.daysUnit || (isEn ? "days" : "ngày")}
+                  </strong>
                 </span>
               </p>
             )}
@@ -81,7 +96,7 @@ const PurchaseInfoSection = ({ data }) => {
         <div className="bg-[#FBFBFC] dark:bg-[#202020] border border-[#DEE0E5] dark:border-[#333333] rounded-xl p-3 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-[#6E788C] dark:text-neutral-400">
-              {isEn ? "VIP Packages Owned" : "Gói VIP đã mua"}
+              {ld.vipOwned || (isEn ? "VIP Packages Owned" : "Gói VIP đã mua")}
             </span>
             <Crown className="w-4 h-4 text-amber-500" />
           </div>
@@ -89,10 +104,12 @@ const PurchaseInfoSection = ({ data }) => {
             <span className="text-xl font-bold text-[#14171F] dark:text-white tabular-nums">
               {data?.vipPackagesBought || 0}
             </span>
-            <span className="text-xs text-[#6E788C] dark:text-neutral-400 ml-1">{isEn ? "packages" : "gói"}</span>
+            <span className="text-xs text-[#6E788C] dark:text-neutral-400 ml-1">
+              {ld.packagesUnit || (isEn ? "packages" : "gói")}
+            </span>
           </div>
           <p className="text-[10px] text-[#6E788C] dark:text-neutral-400 pt-1 border-t border-[#DEE0E5]/60 dark:border-[#2E2E2E]">
-            {isEn ? "Lifetime learning entitlements" : "Quyền lợi phòng và bài giảng VIP"}
+            {ld.vipBenefits || (isEn ? "Lifetime learning entitlements" : "Quyền lợi phòng và bài giảng VIP")}
           </p>
         </div>
 
@@ -100,7 +117,7 @@ const PurchaseInfoSection = ({ data }) => {
         <div className="bg-[#FBFBFC] dark:bg-[#202020] border border-[#DEE0E5] dark:border-[#333333] rounded-xl p-3 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-[#6E788C] dark:text-neutral-400">
-              {isEn ? "Rewards & Points" : "Voucher & Điểm thưởng"}
+              {ld.rewardsAndPoints || (isEn ? "Rewards & Points" : "Voucher & Điểm thưởng")}
             </span>
             <Gift className="w-4 h-4 text-purple-600" />
           </div>
@@ -109,14 +126,18 @@ const PurchaseInfoSection = ({ data }) => {
               <span className="text-xl font-bold text-[#14171F] dark:text-white tabular-nums">
                 {rewards?.vouchersCount || 0}
               </span>
-              <span className="text-xs text-[#6E788C] dark:text-neutral-400 ml-1">Vouchers</span>
+              <span className="text-xs text-[#6E788C] dark:text-neutral-400 ml-1">
+                {ld.vouchersUnit || "Vouchers"}
+              </span>
             </div>
             <span className="text-gray-300 dark:text-neutral-600">•</span>
             <div>
               <span className="text-base font-bold text-[#72000D] dark:text-red-400 tabular-nums">
                 {rewards?.rewardPoints?.toLocaleString() || 0}
               </span>
-              <span className="text-xs text-[#6E788C] dark:text-neutral-400 ml-1">Pts</span>
+              <span className="text-xs text-[#6E788C] dark:text-neutral-400 ml-1">
+                {ld.pointsUnit || "Pts"}
+              </span>
             </div>
           </div>
           <button
@@ -124,7 +145,7 @@ const PurchaseInfoSection = ({ data }) => {
             onClick={() => navigate("/workspace/points-and-offers")}
             className="text-[11px] font-semibold text-[#72000D] dark:text-red-400 hover:underline cursor-pointer flex items-center justify-between pt-1 border-t border-[#DEE0E5]/60 dark:border-[#2E2E2E]"
           >
-            <span>{isEn ? "Redeem rewards" : "Đổi ưu đãi"}</span>
+            <span>{ld.redeemRewards || (isEn ? "Redeem rewards" : "Đổi ưu đãi")}</span>
             <ChevronRight className="w-3 h-3" />
           </button>
         </div>

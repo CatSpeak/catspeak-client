@@ -74,6 +74,7 @@ const ChatPage = () => {
     conversations,
     activeConversation,
     isLoadingConversations,
+    isFetchingConversations,
     isConversationsError,
     refetchConversations,
   } = useChatConversations(selectedId, accumulatedMessagesCount)
@@ -269,7 +270,11 @@ const ChatPage = () => {
           isSearchOpen={showInfoPanel && infoPanelView === "search"}
           showInfoActive={showInfoPanel}
           friendOnlineStatus={friendOnlineStatus}
-          isLoading={isLoadingMessages}
+          isLoading={
+            isLoadingMessages ||
+            (!activeConversation &&
+              (isLoadingConversations || isFetchingConversations))
+          }
           isLoadingMore={isFetchingOlder}
           isLoadingNewer={isFetchingNewer}
           hasMoreMessages={hasMoreMessages}

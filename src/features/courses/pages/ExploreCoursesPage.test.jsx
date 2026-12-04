@@ -9,7 +9,9 @@ const mocks = vi.hoisted(() => ({
   catalogCalls: [],
   teacherCalls: [],
   teacherCardProps: [],
+  modalProps: [],
   searchParams: new URLSearchParams(),
+  setSearchParams: vi.fn(),
   catalogError: null,
   catalogItems: [],
   teachers: [],
@@ -19,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => vi.fn(),
-  useSearchParams: () => [mocks.searchParams, vi.fn()],
+  useSearchParams: () => [mocks.searchParams, mocks.setSearchParams],
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -78,20 +80,39 @@ vi.mock("../components/TeacherCard", () => ({
 }))
 vi.mock("../components/CourseTabs", () => ({ default: () => null }))
 vi.mock("../components/ExploreCoursesFilterModal", () => ({
-  default: ({ onApply }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onApply({
-          enrollmentStatus: "all",
-          minPrice: "2000000",
-          maxPrice: "100000",
-        })
-      }
-    >
-      apply-invalid-range
-    </button>
-  ),
+  default: (props) => {
+    mocks.modalProps.push(props)
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() =>
+            props.onApply({
+              enrollmentStatus: "all",
+              language: "all",
+              minPrice: "2000000",
+              maxPrice: "100000",
+            })
+          }
+        >
+          apply-invalid-range
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            props.onApply({
+              enrollmentStatus: "all",
+              language: "english",
+              minPrice: "",
+              maxPrice: "",
+            })
+          }
+        >
+          apply-english-language
+        </button>
+      </div>
+    )
+  },
 }))
 vi.mock("@/shared/components/ui/indicators", () => ({
   LoadingSpinner: () => null,
@@ -129,7 +150,9 @@ beforeEach(() => {
   mocks.catalogCalls = []
   mocks.teacherCalls = []
   mocks.teacherCardProps = []
+  mocks.modalProps = []
   mocks.searchParams = new URLSearchParams()
+  mocks.setSearchParams.mockClear()
   mocks.catalogError = null
   mocks.catalogItems = []
   mocks.teachers = []
@@ -146,20 +169,39 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-describe("ISS-71: ExploreCoursesPage default community language", () => {
-  it("queries Chinese when no communityLanguage preference is stored", () => {
+describe("BUG-13: ExploreCoursesPage language filter defaults to all", () => {
+  it("omits language when no URL language is selected, even if communityLanguage is set", () => {
+    localStorage.setItem("communityLanguage", "zh")
     renderToStaticMarkup(<ExploreCoursesPage />)
 
-    expect(mocks.catalogCalls[0].language).toBe("chinese")
-    expect(mocks.teacherCalls[0].language).toBe("chinese")
+    expect(mocks.catalogCalls[0].language).toBeUndefined()
+    expect(mocks.teacherCalls[0].language).toBeUndefined()
   })
 
-  it("still honours an explicit stored language", () => {
-    localStorage.setItem("communityLanguage", "en")
-
-    renderToStaticMarkup(<ExploreCoursesPage />)
+  it("honours an explicit ?language= query param and updates when filter modal applies a language", () => {
+    mocks.searchParams = new URLSearchParams("language=en")
+    const container = mount()
 
     expect(mocks.catalogCalls[0].language).toBe("english")
+    expect(mocks.teacherCalls[0].language).toBe("english")
+    expect(mocks.modalProps.at(-1).initialLanguage).toBe("english")
+
+    clickByText(container, "apply-english-language")
+
+    expect(mocks.catalogCalls.at(-1).language).toBe("english")
+    expect(mocks.teacherCalls.at(-1).language).toBe("english")
+    expect(mocks.setSearchParams).toHaveBeenCalled()
+  })
+
+  it("resets language back to undefined when clearing filters", () => {
+    const container = mount()
+
+    clickByText(container, "apply-english-language")
+    expect(mocks.catalogCalls.at(-1).language).toBe("english")
+
+    clickByText(container, "Clear filters")
+    expect(mocks.catalogCalls.at(-1).language).toBeUndefined()
+    expect(mocks.teacherCalls.at(-1).language).toBeUndefined()
   })
 })
 
@@ -213,5 +255,14 @@ describe("ISS-49: invalid price range alert", () => {
         (button) => button.textContent.trim() === "Xóa bộ lọc",
       ),
     ).toBe(false)
+  })
+
+  it("renders accessible aria-pressed and focus-visible rings on category filter pills", () => {
+    const html = renderToStaticMarkup(<ExploreCoursesPage />)
+
+    expect(html).toContain('aria-pressed="true"')
+    expect(html).toContain('aria-pressed="false"')
+    expect(html).toContain("focus-visible:ring-2")
+    expect(html).not.toContain("shadow-2xs")
   })
 })

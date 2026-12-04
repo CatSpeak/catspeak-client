@@ -3,7 +3,7 @@ import ClassInfoSection from "../checkout-class/components/ClassInfoSection";
 import LearnerSection from "../checkout-class/components/LearnerSection";
 import OrderSummary from "../checkout-class/components/OrderSummary";
 import VoucherModal from "../checkout-class/components/VoucherModal";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
 import { Breadcrumb } from "@/shared/components/ui/navigation";
@@ -46,6 +46,8 @@ const CheckoutClassPage = () => {
   const tc = t.billing.checkoutClass;
   const pc = t.courses?.publicClassDetail;
   const navigate = useNavigate();
+  const location = useLocation();
+  const isWorkspace = location.pathname.startsWith("/workspace");
 
   const { data: profileResponse } = useGetProfileQuery();
   const currentUser = profileResponse?.data || profileResponse;
@@ -402,7 +404,7 @@ const CheckoutClassPage = () => {
 
   return (
     <div className="min-h-screen bg-primaryBg dark:bg-[#0F0F0F]">
-      <div className="p-4 md:p-6 space-y-6">
+      <div className={`${isWorkspace ? "" : "p-4 md:p-6"} space-y-6`}>
         <Breadcrumb
           className="flex-wrap"
           items={[

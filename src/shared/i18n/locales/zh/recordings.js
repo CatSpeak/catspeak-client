@@ -47,10 +47,17 @@ export default {
   },
   player: {
     title: "录音",
+    defaultTitle: "课程录像",
+    loadingVideo: "正在加载视频...",
     videoNotAvailable: "视频文件不可用。",
+    videoLoadError: "无法播放该课程视频。",
+    retry: "重试",
     browserNotSupported: "您的浏览器不支持视频标签。",
     urlExpiry: "链接在 60 分钟后失效",
     meetingIdFallback: "录音 #{{id}}",
+    sessionBadge: "第 {{number}} 节",
+    publishedBadge: "已发布到讲堂",
+    draftBadge: "草稿（未发布）",
   },
   deleteModal: {
     title: "删除录音？",

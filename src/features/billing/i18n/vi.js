@@ -228,6 +228,7 @@ export default {
 
       // LearnerSection
       addLearner: "Thêm người học",
+      removeLearner: "Xóa người học {{name}}",
       emailPlaceholder: "Nhập email người học",
       adding: "Đang thêm",
       add: "Thêm",

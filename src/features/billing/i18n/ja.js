@@ -221,6 +221,7 @@ export default {
 
       // LearnerSection
       addLearner: "学習者を追加",
+      removeLearner: "学習者 {{name}} を削除",
       emailPlaceholder: "学習者のメールを入力",
       adding: "追加中",
       add: "追加",

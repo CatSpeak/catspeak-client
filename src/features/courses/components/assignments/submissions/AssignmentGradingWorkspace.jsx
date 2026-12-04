@@ -150,21 +150,17 @@ const AssignmentGradingWorkspace = ({
     ? assignmentTitle.trim()
     : (cg.untitledAssignment || "Bài tập chưa có tiêu đề")
 
-  function safeTitleToFileName(title) {
-    if (!title || typeof title !== "string") return "Bai_tap"
-    return title
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-zA-Z0-9_-]/g, "_")
-      .slice(0, 30)
-  }
-
   const firstFile = submissionFiles[0]
     ? getFileMeta(submissionFiles[0], cg.unnamedFile || "Tệp đính kèm")
     : null
   const firstFileUrl = getSafeFileUrl(firstFile?.url)
-  const firstFileName = firstFile?.name || (submissionText ? `${safeTitleToFileName(assignmentTitle)}.pdf` : "Tệp bài làm")
-  const fileExtension = getFileExtension(firstFileName)
+  const hasFileAttachment = Boolean(firstFile)
+  const firstFileName = firstFile?.name || (
+    submissionText
+      ? (cg.textResponseHeader || "Nội dung bài viết")
+      : (cg.submissionHeader || "Bài nộp")
+  )
+  const fileExtension = hasFileAttachment ? getFileExtension(firstFileName) : ""
 
   const rawAvatar =
     student.avatar ||
@@ -233,10 +229,16 @@ const AssignmentGradingWorkspace = ({
         {/* ─── LEFT COLUMN: Document & Submission Preview (8 cols) ─── */}
         <div className="lg:col-span-8 flex flex-col gap-3">
           {/* Document Header Bar */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] px-4 py-3 flex items-center justify-between shadow-2xs">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] px-4 py-3 flex items-center justify-between shadow-sm">
             {/* Left: Document Type Badge + File Name */}
             <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
-              <DocumentTypeBadge extension={fileExtension} className="w-8 h-10" />
+              {hasFileAttachment ? (
+                <DocumentTypeBadge extension={fileExtension} className="w-8 h-10" />
+              ) : (
+                <div className="w-8 h-10 rounded-lg bg-gray-100 dark:bg-[#2A2A2A] flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                </div>
+              )}
               <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
                 {firstFileName}
               </span>
@@ -245,7 +247,7 @@ const AssignmentGradingWorkspace = ({
             {/* Right: Connected Pill Zoom Controls & More */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Single Connected Pill Zoom Control */}
-              <div className="flex items-center rounded-full overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-100/90 dark:bg-[#222222] h-9 shadow-2xs">
+              <div className="flex items-center rounded-full overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-100/90 dark:bg-[#222222] h-9 shadow-sm">
                 {/* Zoom Out: Red Rounded-L Button */}
                 <button
                   type="button"
@@ -324,7 +326,7 @@ const AssignmentGradingWorkspace = ({
           </div>
 
           {/* Document Content Canvas */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] p-6 sm:p-10 shadow-xs min-h-[550px] overflow-hidden flex flex-col">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] p-6 sm:p-10 shadow-sm min-h-[550px] overflow-hidden flex flex-col">
             {!isSubmitted ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-gray-400 gap-3">
                 <div className="w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-500 dark:text-amber-400 flex items-center justify-center">
@@ -438,7 +440,7 @@ const AssignmentGradingWorkspace = ({
         </div>
 
         {/* ─── RIGHT COLUMN: Grading & Feedback Card (4 cols) ─── */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-xs flex flex-col gap-5 sticky top-6">
+        <div className="lg:col-span-4 bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-sm flex flex-col gap-5 sticky top-6">
           {/* Card Title */}
           <div>
             <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
@@ -448,7 +450,7 @@ const AssignmentGradingWorkspace = ({
           </div>
 
           {/* Student Profile Box */}
-          <div className="border border-border dark:border-[#3F3F3F] rounded-2xl p-3.5 flex items-center gap-3.5 bg-white dark:bg-[#222222] shadow-2xs">
+          <div className="border border-border dark:border-[#3F3F3F] rounded-2xl p-3.5 flex items-center gap-3.5 bg-white dark:bg-[#222222] shadow-sm">
             {safeAvatarUrl && !hasAvatarError ? (
               <img
                 src={safeAvatarUrl}
@@ -457,7 +459,7 @@ const AssignmentGradingWorkspace = ({
                 className="w-11 h-11 rounded-full object-cover shrink-0 border border-border dark:border-[#3F3F3F]"
               />
             ) : (
-              <div className="w-11 h-11 rounded-full bg-[#990011] text-white font-bold text-sm font-sans flex items-center justify-center shrink-0 shadow-2xs">
+              <div className="w-11 h-11 rounded-full bg-[#990011] text-white font-bold text-sm font-sans flex items-center justify-center shrink-0 shadow-sm">
                 {studentInitials}
               </div>
             )}
@@ -486,24 +488,34 @@ const AssignmentGradingWorkspace = ({
               </div>
             ) : !assignmentClosed ? (
               /* State 1: Assignment is OPEN -> Disabled Gray Stepper (Cannot grade yet) */
-              <div
-                className="flex items-center rounded-full overflow-hidden border border-gray-200 dark:border-[#3F3F3F] bg-gray-100/90 dark:bg-[#222222] h-11 select-none"
-                title="Bài tập đang mở, bạn cần khóa bài nộp để chấm điểm"
-              >
-                {/* Left Disabled Minus Button */}
-                <div className="w-12 h-full bg-[#9CA3AF] dark:bg-[#4B5563] text-white flex items-center justify-center font-bold text-xl rounded-l-full shrink-0 cursor-not-allowed">
-                  <Minus className="w-4 h-4 stroke-[3]" />
-                </div>
+              <div className="space-y-2">
+                <div
+                  className="flex items-center rounded-full overflow-hidden border border-gray-200 dark:border-[#3F3F3F] bg-gray-100/90 dark:bg-[#222222] h-11 select-none"
+                  title={cg.gradingLockedNotice || cg.closeBeforeGrading || "Bài tập đang mở, bạn cần khóa bài nộp để chấm điểm"}
+                  aria-label={cg.gradingLockedNotice || cg.closeBeforeGrading || "Bài tập đang mở, bạn cần khóa bài nộp để chấm điểm"}
+                >
+                  {/* Left Disabled Minus Button */}
+                  <div className="w-12 h-full bg-[#9CA3AF] dark:bg-[#4B5563] text-white flex items-center justify-center font-bold text-xl rounded-l-full shrink-0 cursor-not-allowed">
+                    <Minus className="w-4 h-4 stroke-[3]" />
+                  </div>
 
-                {/* Centered Gray Score Display */}
-                <div className="flex-1 flex items-center justify-center gap-1.5 text-base font-bold">
-                  <span className="text-gray-900 dark:text-white font-bold">{score || "0"}</span>
-                  <span className="text-gray-400 font-medium">/ {assignmentMaxScore}</span>
-                </div>
+                  {/* Centered Gray Score Display */}
+                  <div className="flex-1 flex items-center justify-center gap-1.5 text-base font-bold">
+                    <span className="text-gray-900 dark:text-white font-bold">{score || "0"}</span>
+                    <span className="text-gray-400 font-medium">/ {assignmentMaxScore}</span>
+                  </div>
 
-                {/* Right Disabled Plus Button */}
-                <div className="w-12 h-full bg-[#4B5563] text-white flex items-center justify-center font-bold text-xl rounded-r-full shrink-0 cursor-not-allowed">
-                  <Plus className="w-4 h-4 stroke-[3]" />
+                  {/* Right Disabled Plus Button */}
+                  <div className="w-12 h-full bg-[#4B5563] text-white flex items-center justify-center font-bold text-xl rounded-r-full shrink-0 cursor-not-allowed">
+                    <Plus className="w-4 h-4 stroke-[3]" />
+                  </div>
+                </div>
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{cg.gradingLockedNotice || cg.closeBeforeGrading || "Hãy khóa nhận bài trước khi chấm điểm."}</span>
                 </div>
               </div>
             ) : (
@@ -637,7 +649,7 @@ const AssignmentGradingWorkspace = ({
                   endIcon={<Save className="w-4 h-4 text-white" />}
                   onClick={handleSave}
                   disabled={!assignmentClosed || isSaving || isReleasing || !!scoreError}
-                  title={!assignmentClosed ? "Cần khóa bài nộp để lưu điểm" : undefined}
+                  title={!assignmentClosed ? (cg.gradingLockedNotice || cg.closeBeforeGrading || "Cần khóa bài nộp để lưu điểm") : undefined}
                 >
                   <span className="font-bold text-xs uppercase tracking-wider text-white">
                     {studentStatus === "graded" || studentStatus === "returned"

@@ -53,10 +53,17 @@ export default {
   },
   player: {
     title: "録画",
+    defaultTitle: "講義動画",
+    loadingVideo: "動画を読み込み中...",
     videoNotAvailable: "動画ファイルを利用できません。",
+    videoLoadError: "講義動画を再生できません。",
+    retry: "再試行",
     browserNotSupported: "お使いのブラウザは動画タグに対応していません。",
     urlExpiry: "URLは60分で有効期限切れになります",
     meetingIdFallback: "録画 #{{id}}",
+    sessionBadge: "第{{number}}回",
+    publishedBadge: "講義室に公開済み",
+    draftBadge: "下書き（未公開）",
   },
   deleteModal: {
     title: "録画を削除しますか？",

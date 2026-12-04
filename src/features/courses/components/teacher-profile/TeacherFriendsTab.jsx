@@ -17,6 +17,26 @@ import {
 import TeacherFriendCard from "./TeacherFriendCard"
 import FriendRequestsModal from "./FriendRequestsModal"
 import FilterSelect from "../FilterSelect"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const SafeFriendImage = ({ src, alt, className, fallback = null }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt={alt}
+        onError={() => setFailedSrc(safeSrc)}
+        className={className}
+      />
+    )
+  }
+
+  return fallback
+}
 
 const RELATION_TABS = ["friends", "following", "followers"]
 const PAGE_SIZE = 12
@@ -203,7 +223,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
     <div className="flex flex-col gap-6">
       {/* Owner requests */}
       {isOwnProfile && requests.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
               {t?.profile?.teacherProfile?.friendRequests || "Lời mời kết bạn"}
@@ -238,13 +258,11 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
                       aria-label={name}
                       className="relative h-16 cursor-pointer overflow-hidden bg-gradient-to-r from-slate-800 to-zinc-900"
                     >
-                      {requester.coverImageUrl && (
-                        <img
-                          src={requester.coverImageUrl}
-                          alt=""
-                          className="absolute inset-0 h-full w-full object-cover"
-                        />
-                      )}
+                      <SafeFriendImage
+                        src={requester.coverImageUrl}
+                        alt=""
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
                     </div>
                     <button
                       type="button"
@@ -252,17 +270,16 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
                       className="absolute -bottom-4 left-3 h-9 w-9 overflow-hidden rounded-full border-2 border-white bg-slate-200 text-left dark:border-[#1A1A1A] dark:bg-[#2A2A2A]"
                       aria-label={name}
                     >
-                      {requester.avatarImageUrl ? (
-                        <img
-                          src={requester.avatarImageUrl}
-                          alt={name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-xs font-bold text-slate-500 dark:text-gray-300">
-                          {name.slice(0, 1).toUpperCase()}
-                        </span>
-                      )}
+                      <SafeFriendImage
+                        src={requester.avatarImageUrl}
+                        alt={name}
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <span className="flex h-full w-full items-center justify-center text-xs font-bold text-slate-500 dark:text-gray-300">
+                            {name.slice(0, 1).toUpperCase()}
+                          </span>
+                        }
+                      />
                     </button>
                   </div>
                   <div className="flex flex-1 flex-col gap-1 p-3 pt-5">
@@ -305,7 +322,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
                         aria-label={
                           t?.profile?.teacherProfile?.accept || "Chấp nhận"
                         }
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#990011] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-60 dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#990011] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-60 dark:bg-[#B20514]"
                       >
                         <Check size={11} />
                         {t?.profile?.teacherProfile?.accept || "Chấp nhận"}
@@ -321,7 +338,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
 
       {/* Friend list */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
           <div className="relative">
             <Search
               size={15}
@@ -347,7 +364,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
                 onClick={() => setRelation(tab.id)}
                 className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                   relation === tab.id
-                    ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                    ? "border-[#990011] bg-[#990011] text-white dark:border-[#B20514] dark:bg-[#B20514]"
                     : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
                 }`}
               >
@@ -393,7 +410,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
             <button
               type="button"
               onClick={() => activeQuery.refetch()}
-              className="rounded-full bg-[#990011] px-4 py-1.5 text-xs font-bold text-white dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+              className="rounded-full bg-[#990011] px-4 py-1.5 text-xs font-bold text-white dark:bg-[#B20514]"
             >
               {t?.profile?.teacherProfile?.retry || "Thử lại"}
             </button>

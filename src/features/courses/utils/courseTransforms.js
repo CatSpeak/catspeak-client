@@ -1,6 +1,7 @@
 import {
   formatCurrencyVND,
   getCourseGradientAndIcon,
+  resolveSessionPillStatus,
   stripHtmlToText,
 } from "./courseUtils"
 import { toLocalDateString } from "./dateUtils"
@@ -60,12 +61,37 @@ export const getProgressPercent = (progress) => {
   return 0
 }
 
+export const normalizeCourseStatusKey = (status) => {
+  const normalized = String(status || "").trim().toLowerCase()
+  if (!normalized || normalized === "all") return "all"
+  if (
+    normalized === "open"
+    || normalized === "open_enrollment"
+    || normalized === "open_for_enrollment"
+  ) {
+    return "open_for_enrollment"
+  }
+  if (normalized === "completed" || normalized === "finished") {
+    return "finished"
+  }
+  if (normalized === "upcoming") return "upcoming"
+  if (normalized === "not_started") return "not_started"
+  if (normalized === "teaching") return "teaching"
+  if (normalized === "archived") return "archived"
+  return normalized
+}
+
+export const toApiStatusFilter = (status, { emptyForAll = false } = {}) => {
+  const key = normalizeCourseStatusKey(status)
+  if (!key || key === "all") return emptyForAll ? "" : undefined
+  return key.toUpperCase()
+}
+
 export const filterByStatus = (list, statusFilter) => {
   if (!Array.isArray(list)) return []
-  if (statusFilter === "all") return list
-  return list.filter((item) => (
-    String(item?.status || "").toLowerCase() === statusFilter
-  ))
+  const target = normalizeCourseStatusKey(statusFilter)
+  if (!target || target === "all") return list
+  return list.filter((item) => normalizeCourseStatusKey(item?.status) === target)
 }
 
 export const mapTeacherCourseSummary = (
@@ -145,7 +171,6 @@ export const mapTeacherClassSummary = (
   const startTimeStr = cls.schedule?.startTime
   const endTimeStr = cls.schedule?.endTime
   const startDateStr = cls.startDate
-  const endDateStr = cls.endDate
 
   const scheduleDaysText = formatScheduleDaysFunc
     ? formatScheduleDaysFunc(cls.schedule?.days, labels.tba, " - ", startTimeStr, startDateStr)
@@ -175,8 +200,28 @@ export const mapTeacherClassSummary = (
   const maxPriceNum = toNonNegativeNumber(cls.maxPrice ?? cls.priceMax ?? cls.price ?? cls.tuitionFee)
   const tuitionNum = toNonNegativeNumber(cls.tuitionFee ?? cls.price ?? cls.minPrice)
 
-  const rawSlotCount = toNonNegativeNumber(cls.slots ?? cls.capacity ?? cls.maxStudents ?? cls.studentCount) ?? 0
-  const enrolledCount = toNonNegativeNumber(cls.studentCount ?? cls.enrolledStudents) ?? 0
+  const rawSlotCount = toNonNegativeNumber(cls.slots ?? cls.capacity ?? cls.maxStudents)
+  const rawEnrolledCount = toNonNegativeNumber(cls.studentCount ?? cls.enrolledStudents)
+  const remainingSlots = toNonNegativeNumber(cls.remainingSlots)
+  const derivedEnrolledCount = rawSlotCount !== null && remainingSlots !== null
+    ? Math.max(0, rawSlotCount - remainingSlots)
+    : null
+  const enrolledCount =
+    (rawEnrolledCount === null || rawEnrolledCount === 0) &&
+    derivedEnrolledCount !== null &&
+    derivedEnrolledCount > 0
+      ? derivedEnrolledCount
+      : (rawEnrolledCount ?? derivedEnrolledCount)
+  const studentsText = rawSlotCount !== null
+    ? fillTemplate(labels.studentsRatio, {
+        enrolled: toDisplayCount(enrolledCount),
+        slots: toDisplayCount(rawSlotCount),
+      })
+    : labels.studentsCount
+      ? fillTemplate(labels.studentsCount, {
+          count: toDisplayCount(enrolledCount),
+        })
+      : `${toDisplayCount(enrolledCount)} students`
 
   return {
     id: cls.id,
@@ -192,10 +237,7 @@ export const mapTeacherClassSummary = (
     time: startFormatted && endFormatted
       ? `${startFormatted} - ${endFormatted}`
       : (labels.tba || "—"),
-    students: fillTemplate(labels.studentsRatio, {
-      enrolled: toDisplayCount(enrolledCount),
-      slots: toDisplayCount(rawSlotCount),
-    }),
+    students: studentsText,
     studentCount: enrolledCount,
     slots: rawSlotCount,
     progress,
@@ -313,6 +355,31 @@ export const mapClassTableRow = (
     ? formatScheduleTime(endTimeStr, startDateStr)
     : endTimeStr
 
+  const rawEnrolledCount = toNonNegativeNumber(cls.enrolledStudents ?? cls.studentCount)
+  const slotCount = toNonNegativeNumber(cls.capacity)
+    ?? toNonNegativeNumber(cls.slots)
+    ?? toNonNegativeNumber(cls.maxStudents)
+  const remainingSlots = toNonNegativeNumber(cls.remainingSlots)
+  const derivedEnrolledCount = slotCount !== null && remainingSlots !== null
+    ? Math.max(0, slotCount - remainingSlots)
+    : null
+  const enrolledCount =
+    (rawEnrolledCount === null || rawEnrolledCount === 0) &&
+    derivedEnrolledCount !== null &&
+    derivedEnrolledCount > 0
+      ? derivedEnrolledCount
+      : (rawEnrolledCount ?? derivedEnrolledCount)
+  const studentsText = slotCount !== null
+    ? fillTemplate(labels.studentsRatio, {
+        enrolled: toDisplayCount(enrolledCount),
+        slots: toDisplayCount(slotCount),
+      })
+    : labels.studentsCount
+      ? fillTemplate(labels.studentsCount, {
+          count: toDisplayCount(enrolledCount),
+        })
+      : `${toDisplayCount(enrolledCount)} students`
+
   return {
     id: cls.id,
     courseTitle: cls.courseId
@@ -321,10 +388,7 @@ export const mapClassTableRow = (
     classTitle: cls.title || cls.name,
     status: cls.status,
     schedule: scheduleDaysText,
-    students: fillTemplate(labels.studentsRatio, {
-      enrolled: toDisplayCount(cls.enrolledStudents ?? cls.studentCount),
-      slots: toDisplayCount(cls.slots),
-    }),
+    students: studentsText,
     time: startFormatted && endFormatted
       ? `${startFormatted} - ${endFormatted}`
       : labels.tba,
@@ -345,6 +409,16 @@ export const mapClassTableRow = (
     gradient,
     thumbnailUrl: cls.thumbnailUrl,
   }
+}
+
+const isDateOnlyString = (value) => (
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
+)
+
+const formatPreConvertedDateOnly = (dateStr) => {
+  if (!isDateOnlyString(dateStr)) return null
+  const [year, month, day] = dateStr.trim().split("-")
+  return `${day}/${month}/${year}`
 }
 
 export const mapUpcomingSession = (
@@ -370,25 +444,75 @@ export const mapUpcomingSession = (
     ? session.schedule[0]
     : (Array.isArray(matchedClass?.schedule) ? matchedClass.schedule[0] : (session.schedule || matchedClass?.schedule))
 
+  const rawStart =
+    schedObj?.rawStartTime
+    || ns.rawStartTime
+    || session.rawStartTime
+    || (typeof session.startTime === "string" && session.startTime.includes("T")
+      ? session.startTime
+      : null)
+  const rawEnd =
+    schedObj?.rawEndTime
+    || ns.rawEndTime
+    || session.rawEndTime
+    || (typeof session.endTime === "string" && session.endTime.includes("T")
+      ? session.endTime
+      : null)
+
   const fallbackStart = schedObj?.startTime || ns.startTime || session.startTime
   const fallbackEnd = schedObj?.endTime || ns.endTime || session.endTime
   const fallbackDate = ns.date || session.date || session.startDate || matchedClass?.startDate
   const sessionDate = typeof fallbackDate === "string" ? fallbackDate.split("T")[0] : null
+  const hasScheduleEntryTimes = Boolean(schedObj?.startTime || schedObj?.endTime)
+  const isPreConvertedSession = Boolean(
+    !rawStart
+    && !hasScheduleEntryTimes
+    && session.date
+    && session.startTime
+    && !String(session.startTime).includes("T"),
+  )
 
-  const startFormatted = formatScheduleTime
-    ? formatScheduleTime(fallbackStart, sessionDate)
-    : (fallbackStart || "—")
-  const endFormatted = formatScheduleTime
-    ? formatScheduleTime(fallbackEnd, sessionDate)
-    : (fallbackEnd || "")
+  const startFormatted = rawStart
+    ? (formatScheduleTime ? formatScheduleTime(rawStart) : rawStart)
+    : isPreConvertedSession
+      ? (session.startTime || "—")
+      : (formatScheduleTime ? formatScheduleTime(fallbackStart, sessionDate) : (fallbackStart || "—"))
+
+  const endFormatted = rawEnd
+    ? (formatScheduleTime ? formatScheduleTime(rawEnd) : rawEnd)
+    : isPreConvertedSession
+      ? (session.endTime || "")
+      : (formatScheduleTime ? formatScheduleTime(fallbackEnd, sessionDate) : (fallbackEnd || ""))
 
   const timeStr = startFormatted && endFormatted
     ? `${startFormatted} - ${endFormatted}`
     : (startFormatted || endFormatted || "—")
 
-  const dateFormatted = formatDate
-    ? formatDate(sessionDate || fallbackDate, "—", fallbackStart)
-    : (fallbackDate || "—")
+  const dateFormatted = (() => {
+    if (!rawStart && isDateOnlyString(sessionDate) && (isPreConvertedSession || !fallbackStart)) {
+      return formatPreConvertedDateOnly(sessionDate) || "—"
+    }
+    if (formatDate) {
+      return formatDate(
+        rawStart || sessionDate || fallbackDate,
+        "—",
+        rawStart || isPreConvertedSession ? null : fallbackStart,
+      )
+    }
+    return fallbackDate || "—"
+  })()
+
+  const rawClassStatus = session.class?.status || session.status || matchedClass?.status || ""
+  const startForStatus =
+    rawStart ||
+    (sessionDate && fallbackStart
+      ? `${sessionDate}T${fallbackStart}`
+      : sessionDate || null)
+  const endForStatus =
+    rawEnd ||
+    (sessionDate && fallbackEnd
+      ? `${sessionDate}T${fallbackEnd}`
+      : null)
 
   return {
     id: `sess-${classId}-${session.sessionNumber || index}`,
@@ -396,7 +520,14 @@ export const mapUpcomingSession = (
     title: session.class?.name || session.name || matchedClass?.title || matchedClass?.name || "—",
     time: timeStr,
     date: dateFormatted,
-    status: session.class?.status || session.status || matchedClass?.status || "",
+    rawStartTime: rawStart || null,
+    rawEndTime: rawEnd || null,
+    status: rawClassStatus,
+    sessionStatus: resolveSessionPillStatus({
+      classStatus: rawClassStatus,
+      startTime: startForStatus,
+      endTime: endForStatus,
+    }),
     language: sessionLanguage,
     levels: Array.isArray(session.levels) ? session.levels : (Array.isArray(matchedClass?.levels) ? matchedClass.levels : []),
     studentCount: toNonNegativeNumber(session.studentCount ?? matchedClass?.studentCount),
@@ -414,7 +545,7 @@ export const mapUpcomingSessions = (
     .slice()
     .sort((left, right) => {
       const getStartTime = (session) => {
-        const directTime = new Date(session?.startTime || "").getTime()
+        const directTime = new Date(session?.rawStartTime || session?.startTime || "").getTime()
         if (Number.isFinite(directTime)) return directTime
 
         const date = String(session?.date || "").slice(0, 10)
@@ -474,7 +605,13 @@ export const formatTaskDueText = (task, options = {}) => {
   const lang = options.language || "vi"
 
   if (!dueDate && typeof daysSinceDue !== "number") {
-    return lang === "vi" ? "Chưa có hạn" : lang === "zh" ? "无截止日期" : "No due date"
+    return lang === "vi"
+      ? "Chưa có hạn"
+      : lang === "zh"
+        ? "无截止日期"
+        : lang === "ja"
+          ? "期限なし"
+          : "No due date"
   }
 
   let daysDiff = null
@@ -510,6 +647,16 @@ export const formatTaskDueText = (task, options = {}) => {
     }
     if (daysDiff === 0) return "今天截止"
     return `还剩 ${daysDiff} 天`
+  }
+
+  if (lang === "ja") {
+    if (daysDiff === null) return "本日期限"
+    if (daysDiff < 0) {
+      const absDays = Math.abs(daysDiff)
+      return absDays === 0 ? "本日期限切れ" : `${absDays}日超過`
+    }
+    if (daysDiff === 0) return "本日期限"
+    return `残り${daysDiff}日`
   }
 
   // en
@@ -594,7 +741,7 @@ export const mapTeachingTask = (task, labels = {}) => {
     badgeClass,
     accentColor,
     pendingText,
-    iconColor: isQuiz ? "text-purple-600" : "text-[#990011]",
+    iconColor: isQuiz ? "text-purple-600 dark:text-purple-400" : "text-[#990011] dark:text-red-400",
     taskType,
     assignmentId,
     quizId,

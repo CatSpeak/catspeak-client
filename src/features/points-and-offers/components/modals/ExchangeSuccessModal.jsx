@@ -16,10 +16,19 @@ const ExchangeSuccessModal = ({
 
   if (!isOpen || !voucher) return null
 
-  const voucherTitle = voucher.title || voucher.name || ""
-  const messageText = sc.message
-    ? sc.message.replace("{{title}}", voucherTitle)
-    : `Voucher ${voucherTitle} đã được thêm vào kho của bạn.`
+  const voucherTitle = (voucher.title || voucher.name || "").trim()
+  const rawTemplate = sc.message || "Voucher {{title}} đã được thêm vào kho của bạn."
+  const hasLeadingPrefix =
+    /^(?:(?:voucher|phiếu ưu đãi)(?=$|[\s:：\-–—([「【.,!])|バウチャー|クーポン|优惠券|代金券)/i.test(
+      voucherTitle,
+    )
+  const dedupedTemplate = hasLeadingPrefix
+    ? rawTemplate.replace(
+        /^(?:Voucher|Phiếu ưu đãi|バウチャー|クーポン|优惠券|代金券)\s*(?=「?\{\{title\}\})/i,
+        "",
+      )
+    : rawTemplate
+  const messageText = dedupedTemplate.replace("{{title}}", voucherTitle)
 
   const expiryText = sc.validUntil
     ? sc.validUntil.replace(

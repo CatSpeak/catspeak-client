@@ -80,14 +80,14 @@ const VoucherTable = ({
     {
       key: "code",
       label: vt.table?.code || "Mã voucher",
-      headerClassName: "w-[14%]",
-      className: "w-[14%] font-bold",
+      headerClassName: "w-[12%] whitespace-nowrap",
+      className: "w-[12%] font-bold whitespace-nowrap",
     },
     {
       key: "title",
       label: vt.table?.title || "Tên voucher",
-      headerClassName: "w-[18%]",
-      className: "w-[18%]",
+      headerClassName: "w-[16%]",
+      className: "w-[16%]",
       render: (voucher) => (
         <span className="line-clamp-1" title={voucher.title || "-"}>
           {voucher.title || "-"}
@@ -97,8 +97,8 @@ const VoucherTable = ({
     {
       key: "discountType",
       label: vt.table?.discountType || "Loại giảm",
-      headerClassName: "w-[12%]",
-      className: "w-[12%]",
+      headerClassName: "w-[10%] whitespace-nowrap",
+      className: "w-[10%] whitespace-nowrap",
       render: (voucher) => {
         const isPercent =
           voucher.discountType === DISCOUNT_TYPES.PERCENTAGE ||
@@ -113,8 +113,8 @@ const VoucherTable = ({
     {
       key: "discount",
       label: vt.table?.discount || "Mức giảm",
-      headerClassName: "w-[14%]",
-      className: "w-[14%] font-bold text-cath-red-700 dark:text-red-400",
+      headerClassName: "w-[12%] whitespace-nowrap",
+      className: "w-[12%] font-bold text-cath-red-700 dark:text-red-400 whitespace-nowrap",
       render: (voucher) => {
         const isPercent =
           voucher.discountType === DISCOUNT_TYPES.PERCENTAGE ||
@@ -153,8 +153,8 @@ const VoucherTable = ({
     {
       key: "usage",
       label: vt.table?.usage || "Đã dùng",
-      headerClassName: "w-[10%]",
-      className: "w-[10%]",
+      headerClassName: "w-[9%] whitespace-nowrap",
+      className: "w-[9%] whitespace-nowrap",
       render: (voucher) => {
         const used = voucher.usedCount || 0
         const limit = voucher.totalUsageLimit || 0
@@ -164,15 +164,15 @@ const VoucherTable = ({
     {
       key: "status",
       label: vt.table?.status || "Trạng thái",
-      headerClassName: "w-[10%]",
-      className: "w-[10%]",
+      headerClassName: "w-[16%] min-w-[140px] whitespace-nowrap",
+      className: "w-[16%] min-w-[140px] whitespace-nowrap",
       render: (voucher) => <VoucherStatusBadge status={voucher.status} />,
     },
     {
       key: "actions",
       label: <span className="sr-only">{vt.table?.actions || "Thao tác"}</span>,
-      headerClassName: "w-[6%] text-right",
-      className: "w-[6%] whitespace-nowrap text-right",
+      headerClassName: "w-[9%] text-right",
+      className: "w-[9%] whitespace-nowrap text-right",
       render: (voucher) => {
         const status = voucher.status
         const isActive =

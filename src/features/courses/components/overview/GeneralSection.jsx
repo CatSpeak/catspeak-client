@@ -99,7 +99,7 @@ const GeneralSection = ({
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-xs overflow-hidden flex flex-col ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-sm overflow-hidden flex flex-col ${className}`}
     >
       {/* Visual Banner */}
       <div className="relative p-6 sm:p-8 min-h-[380px] flex flex-col justify-end text-white">

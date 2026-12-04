@@ -10,9 +10,9 @@ import {
   useGetStudentPostDetailQuery,
   useCreateCommentInBulletinBoardMutation,
   useCreateStudentCommentInBulletinBoardMutation,
+  useGetClassDetailQuery,
   useGetStudentClassDetailQuery,
 } from "@/store/api/coursesApi"
-import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useSelector } from "react-redux"
 import { formatFileSize } from "../utils/fileUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -41,20 +41,19 @@ const PostDetailPage = () => {
   const { formatDate } = useTimezone()
   const dict = t.courses.lectureHall.postDetail
 
-  // Robust role check
-  const { data: profileResponse } = useGetUserProfileQuery()
-  const profile = profileResponse?.data || profileResponse || {}
-  const currentUserId = profile.accountId?.toString() || ""
+  // Route-aware: teacher pages must never call the student class/post endpoints.
+  const isTeacherRoute = location.pathname.startsWith("/workspace/courses")
+  const teacherClassQuery = useGetClassDetailQuery(classId, {
+    skip: !classId || !isTeacherRoute,
+  })
+  const studentClassQuery = useGetStudentClassDetailQuery(classId, {
+    skip: !classId || isTeacherRoute,
+  })
+  const classData = isTeacherRoute
+    ? (teacherClassQuery.data?.data || teacherClassQuery.data || {})
+    : (studentClassQuery.data?.data || studentClassQuery.data || {})
 
-  const { data: detailResponse } = useGetStudentClassDetailQuery(classId, { skip: !classId })
-  const classData = detailResponse?.data || detailResponse || {}
-
-  const isOwner = currentUserId && (
-    classData.instructorId?.toString() === currentUserId ||
-    classData.instructor?.id?.toString() === currentUserId ||
-    classData.teacherId?.toString() === currentUserId
-  )
-  const isStudent = !isOwner
+  const isStudent = !isTeacherRoute
   const basePath = `/workspace/${isStudent ? 'learning' : 'courses'}`
 
   const [showAll, setShowAll] = useState(false)

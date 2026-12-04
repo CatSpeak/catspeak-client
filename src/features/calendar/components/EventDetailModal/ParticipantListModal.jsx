@@ -1,12 +1,14 @@
-import React from "react"
+import React, { useState } from "react"
 import { X, User } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetOccurrenceRegistrationsQuery } from "@/store/api/eventsApi"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 const ParticipantListModal = ({ open, onClose, occurrenceId }) => {
   const { t } = useLanguage()
+  const [failedAvatarUrls, setFailedAvatarUrls] = useState(() => new Set())
 
   const { data, isLoading, isFetching } = useGetOccurrenceRegistrationsQuery(
     occurrenceId,
@@ -65,16 +67,28 @@ const ParticipantListModal = ({ open, onClose, occurrenceId }) => {
             </div>
           ) : (
             <ul className="flex flex-col gap-3">
-              {participants.map((p, idx) => (
+              {participants.map((p, idx) => {
+                const safeAvatarUrl = getSafeMediaUrl(p.avatarImageUrl)
+                const hasAvatarError =
+                  Boolean(safeAvatarUrl) && failedAvatarUrls.has(safeAvatarUrl)
+                return (
                 <li
                   key={p.accountId || idx}
                   className="flex items-center gap-3"
                 >
                   <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-[#272727] flex items-center justify-center text-gray-500 dark:text-neutral-400 shrink-0 overflow-hidden">
-                    {p.avatarImageUrl ? (
+                    {safeAvatarUrl && !hasAvatarError ? (
                       <img
-                        src={p.avatarImageUrl}
+                        src={safeAvatarUrl}
                         alt={p.username}
+                        onError={() =>
+                          setFailedAvatarUrls((prev) => {
+                            if (prev.has(safeAvatarUrl)) return prev
+                            const next = new Set(prev)
+                            next.add(safeAvatarUrl)
+                            return next
+                          })
+                        }
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -100,7 +114,8 @@ const ParticipantListModal = ({ open, onClose, occurrenceId }) => {
                     </span>
                   )} */}
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
         </div>

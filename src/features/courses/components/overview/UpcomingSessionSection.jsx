@@ -3,11 +3,11 @@ import { useNavigate } from "react-router-dom"
 import { Clock, Calendar, Users } from "lucide-react"
 import CountdownTicker from "../CountdownTicker"
 import CourseStatusPill from "../CourseStatusPill"
+import CourseLanguagePill from "../CourseLanguagePill"
 import OverlapAvatar from "@/shared/components/ui/OverlapAvatar"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { getLocalizedLanguageName } from "../../data/courseFormOptions"
-import { getSafeMediaUrl } from "../../utils/courseUtils"
+import { getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 
 const UpcomingSessionSection = ({
@@ -30,8 +30,8 @@ const UpcomingSessionSection = ({
     "Upcoming Session"
 
   const rawNs = classData?.nextSession
-  const nsIsoStart = rawNs?.startTime || rawNs?.rawStartTime || ""
-  const nsIsoEnd = rawNs?.endTime || rawNs?.rawEndTime || ""
+  const nsIsoStart = rawNs?.rawStartTime || rawNs?.startTime || ""
+  const nsIsoEnd = rawNs?.rawEndTime || rawNs?.endTime || ""
   const schedObj = Array.isArray(classData?.schedule)
     ? classData.schedule[0]
     : classData?.schedule || {}
@@ -41,23 +41,40 @@ const UpcomingSessionSection = ({
   )
   const nextSession = hasNextSession ? rawNs : null
 
-  const sessionStartTime =
-    schedObj?.startTime ||
-    (typeof nsIsoStart === "string" && !nsIsoStart.includes("T")
-      ? nsIsoStart
-      : null) ||
-    nsIsoStart
-  const sessionEndTime =
-    schedObj?.endTime ||
-    (typeof nsIsoEnd === "string" && !nsIsoEnd.includes("T")
-      ? nsIsoEnd
-      : null) ||
-    nsIsoEnd
+  const sessionStartTime = hasNextSession
+    ? (nsIsoStart || schedObj?.startTime)
+    : (schedObj?.startTime || nsIsoStart)
+  const sessionEndTime = hasNextSession
+    ? (nsIsoEnd || schedObj?.endTime)
+    : (schedObj?.endTime || nsIsoEnd)
   const sessionDate =
     rawNs?.date ||
     (typeof nsIsoStart === "string" && nsIsoStart.includes("T")
       ? nsIsoStart.split("T")[0]
       : classData?.startDate)
+  const rawStartForStatus =
+    nextSession?.rawStartTime ||
+    (typeof nsIsoStart === "string" && nsIsoStart.includes("T")
+      ? nsIsoStart
+      : null) ||
+    (sessionDate && sessionStartTime
+      ? `${sessionDate}T${sessionStartTime}`
+      : sessionDate || null)
+  const rawEndForStatus =
+    nextSession?.rawEndTime ||
+    (typeof nsIsoEnd === "string" && nsIsoEnd.includes("T")
+      ? nsIsoEnd
+      : null) ||
+    (sessionDate && sessionEndTime
+      ? `${sessionDate}T${sessionEndTime}`
+      : null)
+  const sessionPillStatus = nextSession
+    ? resolveSessionPillStatus({
+        classStatus: classData?.status,
+        startTime: rawStartForStatus,
+        endTime: rawEndForStatus,
+      })
+    : ""
 
   const studentCountValue = Number(
     classData?.studentCount ?? classData?.enrolledStudents,
@@ -105,7 +122,7 @@ const UpcomingSessionSection = ({
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-5 ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-5 ${className}`}
     >
       <h3 className="text-lg font-bold text-gray-950 dark:text-white tracking-tight">
         {upcomingSessionLabel}
@@ -125,18 +142,16 @@ const UpcomingSessionSection = ({
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-1.5">
               {classData?.language && (
-                <span className="bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                  {getLocalizedLanguageName(classData.language, t)}
-                </span>
+                <CourseLanguagePill language={classData.language} />
               )}
               {classData?.levels?.[0] && (
-                <span className="bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                <span className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs px-2.5 rounded-full leading-none">
                   {classData.levels[0]}
                 </span>
               )}
-              {classData?.status && (
+              {(classData?.status || sessionPillStatus) && (
                 <CourseStatusPill
-                  status={classData.status}
+                  status={sessionPillStatus || classData.status}
                   className="ml-auto"
                 />
               )}
@@ -180,7 +195,7 @@ const UpcomingSessionSection = ({
               <button
                 type="button"
                 onClick={handleJoinRoom}
-                className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
+                className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
               >
                 <span>{cd.joinRoom || "Join room"}</span>
                 <span>→</span>
@@ -196,7 +211,7 @@ const UpcomingSessionSection = ({
           <button
             type="button"
             onClick={handleJoinRoom}
-            className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
+            className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
           >
             <span>{cd.joinRoom || "Join room"}</span>
             <span>→</span>

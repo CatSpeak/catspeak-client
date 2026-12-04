@@ -54,10 +54,17 @@ export default {
   },
   player: {
     title: "Bản ghi hình",
-    videoNotAvailable: "Không có video.",
+    defaultTitle: "Video bài giảng",
+    loadingVideo: "Đang tải video...",
+    videoNotAvailable: "Đường dẫn video hiện không khả dụng.",
+    videoLoadError: "Không thể phát video bài giảng.",
+    retry: "Thử lại",
     browserNotSupported: "Trình duyệt của bạn không hỗ trợ thẻ video.",
     urlExpiry: "Liên kết hết hạn sau 60 phút",
     meetingIdFallback: "Bản ghi #{{id}}",
+    sessionBadge: "Buổi {{number}}",
+    publishedBadge: "Đã đăng lên giảng đường",
+    draftBadge: "Bản nháp (Chưa đăng)",
   },
   deleteModal: {
     title: "Xóa bản ghi?",

@@ -132,7 +132,7 @@ const StudentJoinModal = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm"
           onClick={isSubmitting ? null : success ? onSuccessClose : onClose}
         />
 
@@ -239,7 +239,7 @@ const StudentJoinModal = ({
                   type="button"
                   disabled={isSubmitting}
                   onClick={onConfirm}
-                  className="w-full h-11 bg-[#b20a1c] hover:bg-[#990011] disabled:bg-gray-300 dark:disabled:bg-gray-700 text-white font-extrabold text-sm rounded-full flex items-center justify-center gap-2 transition-colors shadow-xs active:scale-95 cursor-pointer"
+                  className="w-full h-11 bg-[#b20a1c] hover:bg-[#990011] disabled:bg-gray-300 dark:disabled:bg-gray-700 text-white font-extrabold text-sm rounded-full flex items-center justify-center gap-2 transition-colors shadow-sm active:scale-95 cursor-pointer"
                 >
                   {isSubmitting && <Loader2 size={16} className="animate-spin" />}
                   <span>{sc.enrollNow}</span>

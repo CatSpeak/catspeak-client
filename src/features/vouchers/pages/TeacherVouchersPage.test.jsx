@@ -32,5 +32,6 @@ describe("ISS-22: TeacherVouchersPage", () => {
     expect(html).toContain("Quản lý Voucher &amp; Ưu đãi")
     expect(html).toContain("Workspace")
     expect(html).toContain('data-testid="vouchers-tab">all')
+    expect(html).not.toContain("p-4 md:p-8")
   })
 })

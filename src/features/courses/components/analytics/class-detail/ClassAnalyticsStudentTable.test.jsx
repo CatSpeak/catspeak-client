@@ -45,4 +45,28 @@ describe("ISS-23: ClassAnalyticsStudentTable threshold hint never divides by zer
     expect(html).toContain("1/4 học viên")
     expect(html).not.toContain("1/0")
   })
+
+  it("compacts table width to fit 1280px containers and keeps high-contrast attention badges", () => {
+    const html = renderToStaticMarkup(
+      <ClassAnalyticsStudentTable
+        students={[
+          {
+            id: 7,
+            studentId: 7,
+            studentName: "Nguyễn Văn A",
+            avgSpeechPercent: 18,
+            sessionsMet: 1,
+            totalSessions: 3,
+            trend: "down",
+            status: "attention",
+          },
+        ]}
+        totalStudents={4}
+      />,
+    )
+
+    expect(html).toContain("min-w-[640px]")
+    expect(html).toContain("whitespace-nowrap")
+    expect(html).toContain("#92400E")
+  })
 })

@@ -81,7 +81,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
   if (isError || !teacher) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center bg-[#F8F9FA] px-4 dark:bg-[#121212]">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-2xl font-bold text-red-600 dark:bg-red-950/40 dark:text-[#FF6B6B]">
             !
           </div>
@@ -102,7 +102,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
             </button>
             <Link
               to="/explore-courses"
-              className="rounded-xl bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+              className="rounded-xl bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#80000e] dark:bg-[#B20514]"
             >
               {t?.profile?.teacherProfile?.backToExplore || "Khám phá khóa học"}
             </Link>
@@ -145,7 +145,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-6 sm:px-6">
         <TeacherProfileHeader teacher={teacher} t={t} isOwnProfile={isOwnProfile} />
 
-        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200/90 bg-white px-2 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200/90 bg-white px-2 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id
             return (

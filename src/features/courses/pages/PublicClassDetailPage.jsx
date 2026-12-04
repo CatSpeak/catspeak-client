@@ -148,7 +148,7 @@ const PublicClassDetailPage = () => {
         <button
           type="button"
           onClick={handleBack}
-          className="mt-2 bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white font-bold px-6 py-3 rounded-2xl shadow-md transition-colors text-sm cursor-pointer"
+          className="mt-2 bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold px-6 py-3 rounded-2xl shadow-md transition-colors text-sm cursor-pointer"
         >
           {pc.exploreOtherBtn || "Khám Phá Các Lớp Học Khác"}
         </button>
@@ -158,7 +158,11 @@ const PublicClassDetailPage = () => {
 
   return (
     <>
-      <div className="min-h-screen text-slate-900 dark:text-gray-100 pb-12">
+      <div
+        className={`min-h-screen text-slate-900 dark:text-gray-100 pb-12 ${
+          isWorkspace ? "-mx-4 sm:-mx-6 -mt-4 sm:-mt-6" : ""
+        }`}
+      >
         {/* Hero Section */}
         <PublicClassHero
           classData={classData}
@@ -187,7 +191,7 @@ const PublicClassDetailPage = () => {
             <div className="lg:col-span-8 flex flex-col gap-6">
               {/* About / Class Overview */}
               <section id="about" className="scroll-mt-24">
-                <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 sm:p-6 shadow-xs">
+                <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 sm:p-6 shadow-sm">
                   <h2 className="text-lg sm:text-xl font-bold text-slate-950 dark:text-white tracking-tight mb-3">
                     {pc.overviewTitle || "Về lớp học"}
                   </h2>

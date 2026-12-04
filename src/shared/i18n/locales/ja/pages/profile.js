@@ -363,7 +363,7 @@ export default {
     competencyProfileSubtitle: "専門分野、指導方針・モットー、学歴、経歴、公開資格を管理します。",
     editCompetencyProfile: "指導力プロフィールを編集",
     viewPublicProfile: "公開プロフィールを見る",
-    headlineLabel: "専門肩書 (Headline)",
+    headlineLabel: "表示される専門分野",
     teachingMottoLabel: "指導方針 / モットー",
     credentialsSummary: "専門プロフィール要約",
     certificatesLabel: "資格・認定証",

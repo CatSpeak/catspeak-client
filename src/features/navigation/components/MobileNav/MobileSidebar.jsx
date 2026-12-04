@@ -99,8 +99,8 @@ const MobileSidebar = ({ isMobileOpen, setIsMobileOpen, hideBreakpoint = "lg" })
               size="sm"
               variant="ghost"
               onClick={() => setIsMobileOpen(false)}
-              title={t.common?.close || "Close"}
-              aria-label={t.common?.close || "Close"}
+              title={t.close || t.common?.close || "Close"}
+              aria-label={t.close || t.common?.close || "Close"}
             >
               <X />
             </IconButton>

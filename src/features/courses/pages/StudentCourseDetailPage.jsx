@@ -298,7 +298,7 @@ const StudentCourseDetailPage = () => {
         <button
           type="button"
           onClick={() => navigate(exploreHomePath)}
-          className="mt-2 cursor-pointer rounded-2xl bg-[#b20a1c] px-6 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-[#960817] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
+          className="mt-2 cursor-pointer rounded-2xl bg-[#b20a1c] px-6 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-[#960817] dark:bg-[#B20514] dark:hover:bg-[#990011]"
         >
           {scd.exploreOtherCourses || "Khám phá các khóa học khác"}
         </button>
@@ -320,7 +320,7 @@ const StudentCourseDetailPage = () => {
           <button
             type="button"
             onClick={refetch}
-            className="rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 text-xs font-black text-white transition-colors cursor-pointer"
+            className="rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-black text-white transition-colors cursor-pointer"
           >
             {scd.retry || "Try again"}
           </button>
@@ -355,7 +355,7 @@ const StudentCourseDetailPage = () => {
 
   return (
     <div
-      className={`flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-100 ${isWorkspace ? "" : "p-4 sm:p-6"}`}
+      className={`flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-100 ${isWorkspace ? "" : "p-4 sm:p-6 pb-24 sm:pb-24"}`}
     >
       {isFetching && (
         <span className="sr-only" role="status">
@@ -481,7 +481,7 @@ const StudentCourseDetailPage = () => {
                   setConflictClasses(null)
                   doEnroll(target.classId)
                 }}
-                className="h-10 px-4 rounded-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-sm font-black cursor-pointer"
+                className="h-10 px-4 rounded-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-sm font-black cursor-pointer"
               >
                 {scd.confirmEnroll || "Vẫn đăng ký"}
               </button>

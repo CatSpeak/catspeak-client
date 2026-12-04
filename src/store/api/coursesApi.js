@@ -1,4 +1,5 @@
 import { baseApi } from "./baseApi"
+import { conversationsApi } from "./social/conversationsApi"
 import { normalizeClassCreationParticipants } from "@/features/courses/utils/classCreationParticipants"
 import {
   buildQuizFormData,
@@ -525,6 +526,32 @@ const getQuizContentInvalidationTags = (classId, quizId) => [
   ...getQuizListInvalidationTags(classId),
 ]
 
+export const executeBlobDownloadQuery = async (requestConfig, baseQuery) => {
+  const res = await baseQuery({
+    ...requestConfig,
+    responseHandler: (response) => response.blob(),
+  })
+  if (res.error) return { error: res.error }
+  const blob = res.data
+  if (typeof Blob === "undefined" || !(blob instanceof Blob)) {
+    return {
+      error: { status: "CUSTOM_ERROR", error: "Invalid binary response" },
+    }
+  }
+  const objectUrl =
+    typeof window !== "undefined" &&
+    typeof window.URL?.createObjectURL === "function"
+      ? window.URL.createObjectURL(blob)
+      : ""
+  return {
+    data: {
+      objectUrl,
+      size: blob.size,
+      type: blob.type || "",
+    },
+  }
+}
+
 // ─── API Injector Slice ───────────────────────────────────────────────
 
 const isFileValue = (value) =>
@@ -785,11 +812,14 @@ export const coursesApi = baseApi.injectEndpoints({
             params?.sort && params.sort !== "default" ? params.sort : undefined,
           language:
             params?.language && params.language !== "all"
-              ? params.language.toLowerCase() === "zh"
-                ? "chinese"
-                : params.language.toLowerCase() === "en"
-                  ? "english"
-                  : params.language.toLowerCase()
+              ? (() => {
+                  const normalizedLang = String(params.language).trim().toLowerCase()
+                  if (normalizedLang === "zh") return "chinese"
+                  if (normalizedLang === "en") return "english"
+                  if (normalizedLang === "ja") return "japanese"
+                  if (normalizedLang === "vi" || normalizedLang === "vn") return "vietnamese"
+                  return normalizedLang
+                })()
               : undefined,
           minPrice:
             params?.minPrice != null && !isNaN(Number(params.minPrice))
@@ -1329,6 +1359,22 @@ export const coursesApi = baseApi.injectEndpoints({
           : []),
         { type: "CourseDetail", id: String(data.courseId) },
       ],
+      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+        try {
+          const { data } = await queryFulfilled
+          const createdClass =
+            data?.class ?? data?.data?.class ?? data?.data ?? data
+          const chatGroupId =
+            createdClass?.chatGroupId ?? createdClass?.chat_group_id
+          if (chatGroupId) {
+            // Class chat groups live in the Social API slice, so invalidate
+            // that slice's Conversations tag (baseApi's util cannot reach it).
+            dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
+          }
+        } catch {
+          // Checkout/fetch errors are surfaced by the mutation consumer.
+        }
+      },
     }),
 
     // 11. Update Class
@@ -1506,6 +1552,7 @@ export const coursesApi = baseApi.injectEndpoints({
       invalidatesTags: (result, error, { classId, assignmentId }) => [
         { type: "ClassGrading", id: `student-${classId}` },
         { type: "ClassGrading", id: `my-submission-${assignmentId}` },
+        { type: "Curriculum", id: classId },
       ],
     }),
 
@@ -1635,11 +1682,14 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     downloadAssignmentGradeSheet: builder.mutation({
-      query: ({ classId, assignmentId }) => ({
-        url: `/teacher/classes/${encodePathSegment(classId)}/assignments/${encodePathSegment(assignmentId)}/grade-sheet`,
-        method: "GET",
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: ({ classId, assignmentId }, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: `/teacher/classes/${encodePathSegment(classId)}/assignments/${encodePathSegment(assignmentId)}/grade-sheet`,
+            method: "GET",
+          },
+          baseQuery,
+        ),
     }),
 
     // ─── Materials Management ───────────────────────────────────────
@@ -1869,8 +1919,7 @@ export const coursesApi = baseApi.injectEndpoints({
                   title = item.link.title || title
                   meta = item.link.url || meta
                 } else if (item.itemType === "Material" && item.material) {
-                  // title = item.material.title || item.material.name || title
-                  title = item.material.fileName
+                  title = item.material.title || item.material.name || item.material.fileName
                   const ext = item.material.fileUrl
                     ? item.material.fileUrl.split(".").pop().toUpperCase()
                     : "FILE"
@@ -1982,8 +2031,7 @@ export const coursesApi = baseApi.injectEndpoints({
                   title = item.link.title || title
                   meta = item.link.url || meta
                 } else if (item.itemType === "Material" && item.material) {
-                  // title = item.material.title || item.material.name || title
-                  title = item.material.fileName
+                  title = item.material.title || item.material.name || item.material.fileName
                   const ext = item.material.fileUrl
                     ? item.material.fileUrl.split(".").pop().toUpperCase()
                     : "FILE"
@@ -2116,10 +2164,21 @@ export const coursesApi = baseApi.injectEndpoints({
       ],
     }),
 
-    // Get a bulletin board detail
+    // Get a bulletin board detail (teacher)
     getBulletinBoardDetail: builder.query({
       query: ({ classId, boardId }) => ({
-        url: `/teacher/classes/${classId}/curriculum/bulletin-boards/${boardId}`,
+        url: `/teacher/classes/${encodePathSegment(classId)}/curriculum/bulletin-boards/${encodePathSegment(boardId)}`,
+        method: "GET",
+      }),
+      providesTags: (result, error, { classId }) => [
+        { type: "Curriculum", id: classId },
+      ],
+    }),
+
+    // Get a bulletin board detail (student)
+    getStudentBulletinBoardDetail: builder.query({
+      query: ({ classId, boardId }) => ({
+        url: `/student/classes/${encodePathSegment(classId)}/curriculum/bulletin-boards/${encodePathSegment(boardId)}`,
         method: "GET",
       }),
       providesTags: (result, error, { classId }) => [
@@ -2486,11 +2545,14 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     downloadQuizTemplate: builder.mutation({
-      query: () => ({
-        url: `/teacher/quizzes/template`,
-        method: "GET",
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: (_arg, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: `/teacher/quizzes/template`,
+            method: "GET",
+          },
+          baseQuery,
+        ),
     }),
 
     importTeacherQuestions: builder.mutation({
@@ -2525,9 +2587,24 @@ export const coursesApi = baseApi.injectEndpoints({
       query: ({ classId, quizId, questionId, ...body }) => ({
         url: `/teacher/classes/${encodePathSegment(classId)}/quizzes/${encodePathSegment(quizId)}/grading/${encodePathSegment(questionId)}`,
         method: "PUT",
-        body,
+        body: { questionId, ...body },
       }),
       invalidatesTags: (result, error, { classId, quizId }) => [
+        { type: "QuizGrading", id: getQuizTagId(classId, quizId) },
+        { type: "QuizStats", id: getQuizTagId(classId, quizId) },
+        { type: "QuizStudents", id: getQuizTagId(classId, quizId) },
+        { type: "StudentQuizResult", id: getQuizTagId(classId, quizId) },
+      ],
+    }),
+
+    releaseQuizResults: builder.mutation({
+      query: ({ classId, quizId, studentIds }) => ({
+        url: `/teacher/classes/${encodePathSegment(classId)}/quizzes/${encodePathSegment(quizId)}/release-results`,
+        method: "POST",
+        body: studentIds ? { studentIds } : {},
+      }),
+      invalidatesTags: (result, error, { classId, quizId }) => [
+        ...getQuizContentInvalidationTags(classId, quizId),
         { type: "QuizGrading", id: getQuizTagId(classId, quizId) },
         { type: "QuizStats", id: getQuizTagId(classId, quizId) },
         { type: "QuizStudents", id: getQuizTagId(classId, quizId) },
@@ -2557,11 +2634,14 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     exportTeacherQuizReport: builder.mutation({
-      query: ({ classId, quizId }) => ({
-        url: `/teacher/classes/${encodePathSegment(classId)}/quizzes/${encodePathSegment(quizId)}/export`,
-        method: "GET",
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: ({ classId, quizId }, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: `/teacher/classes/${encodePathSegment(classId)}/quizzes/${encodePathSegment(quizId)}/export`,
+            method: "GET",
+          },
+          baseQuery,
+        ),
     }),
 
     getTeacherStudentAttempt: builder.query({
@@ -2725,12 +2805,15 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     exportAnalyticsCourseClass: builder.mutation({
-      query: (params) => ({
-        url: "/teacher/analytics/course-class/export",
-        method: "GET",
-        params: buildAnalyticsQueryParams(params),
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: (params, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: "/teacher/analytics/course-class/export",
+            method: "GET",
+            params: buildAnalyticsQueryParams(params),
+          },
+          baseQuery,
+        ),
     }),
 
     // 2. AnalyticsQuality
@@ -2771,12 +2854,15 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     exportAnalyticsQuality: builder.mutation({
-      query: (params) => ({
-        url: "/teacher/analytics/quality/export",
-        method: "GET",
-        params: buildAnalyticsQueryParams(params),
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: (params, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: "/teacher/analytics/quality/export",
+            method: "GET",
+            params: buildAnalyticsQueryParams(params),
+          },
+          baseQuery,
+        ),
     }),
 
     // 3. AnalyticsRevenue
@@ -2817,12 +2903,15 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     exportAnalyticsRevenue: builder.mutation({
-      query: (params) => ({
-        url: "/teacher/analytics/revenue/export",
-        method: "GET",
-        params: buildAnalyticsQueryParams(params),
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: (params, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: "/teacher/analytics/revenue/export",
+            method: "GET",
+            params: buildAnalyticsQueryParams(params),
+          },
+          baseQuery,
+        ),
     }),
 
     // 4. AnalyticsStudents
@@ -2863,12 +2952,15 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     exportAnalyticsStudents: builder.mutation({
-      query: (params) => ({
-        url: "/teacher/analytics/students/export",
-        method: "GET",
-        params: buildAnalyticsQueryParams(params),
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: (params, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: "/teacher/analytics/students/export",
+            method: "GET",
+            params: buildAnalyticsQueryParams(params),
+          },
+          baseQuery,
+        ),
     }),
 
     // 5. Dashboard
@@ -2882,12 +2974,15 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     exportDashboard: builder.mutation({
-      query: (params) => ({
-        url: "/teacher/dashboard/export",
-        method: "GET",
-        params: buildDashboardQueryParams(params),
-        responseHandler: (response) => response.blob(),
-      }),
+      queryFn: (params, _api, _extraOptions, baseQuery) =>
+        executeBlobDownloadQuery(
+          {
+            url: "/teacher/dashboard/export",
+            method: "GET",
+            params: buildDashboardQueryParams(params),
+          },
+          baseQuery,
+        ),
     }),
   }),
 })
@@ -2962,6 +3057,7 @@ export const {
   useCreateBulletinBoardMutation,
   useUpdateBulletinBoardMutation,
   useGetBulletinBoardDetailQuery,
+  useGetStudentBulletinBoardDetailQuery,
   useAddAssignmentToSectionMutation,
   useAddQuizToSectionMutation,
   useChangeVisibilityOfItemMutation,
@@ -2994,6 +3090,7 @@ export const {
   useImportTeacherQuestionsPreviewMutation,
   useGetTeacherQuizGradingQuery,
   useGradeTeacherEssayMutation,
+  useReleaseQuizResultsMutation,
   useGetTeacherQuizStatsQuery,
   useGetTeacherQuizStudentsQuery,
   useGetTeacherStudentAttemptQuery,

@@ -1,4 +1,4 @@
-import React, { memo, useCallback } from "react";
+import React, { memo, useCallback, useState } from "react";
 import { Clock, MapPin, Pencil, Trash2, Users, Calendar as CalendarIcon } from "lucide-react";
 import dayjs from "dayjs";
 import { useTimezone } from "@/shared/hooks/useTimezone";
@@ -7,6 +7,7 @@ import CommunityBadge from "../CommunityBadge";
 import SharePopover from "../EventDetailModal/SharePopover";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getIsCreator, getWorkspaceOccurrenceId } from "../../utils/eventPermissions";
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
 
 const WorkspaceEventCard = memo(function WorkspaceEventCard({
   event,
@@ -15,6 +16,10 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
   onDeleteClick,
   onViewRegistrations,
 }) {
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null);
+  const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl);
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
   const isPast = event.endTime
     ? dayjs(event.endTime).isBefore(dayjs())
     : event.startTime
@@ -81,10 +86,15 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
         {/* Circular thumbnail — matches preview card */}
         <div
           className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl shrink-0 overflow-hidden flex items-center justify-center bg-gray-100 dark:bg-[#272727]"
-          style={{ backgroundColor: event.thumbnailUrl ? "transparent" : (event.color || "#990011") }}
+          style={{ backgroundColor: safeThumbnailUrl && !thumbnailError ? "transparent" : (event.color || "#990011") }}
         >
-          {event.thumbnailUrl ? (
-            <img src={event.thumbnailUrl} alt={event.title} className="w-full h-full object-cover" />
+          {safeThumbnailUrl && !thumbnailError ? (
+            <img
+              src={safeThumbnailUrl}
+              alt={event.title}
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
+              className="w-full h-full object-cover"
+            />
           ) : (
             <span className="text-white text-xl font-bold">{titleChar}</span>
           )}

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import TeacherPublicProfilePage from "./TeacherPublicProfilePage"
 
 const mocks = vi.hoisted(() => ({
@@ -141,7 +142,8 @@ vi.mock("@/store/api/userApi", () => ({
   useUpdateInstructorIntroductionMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
-vi.mock("@/store/slices/messageWidgetSlice", () => ({
+vi.mock("@/store/slices/messageWidgetSlice", async (importOriginal) => ({
+  ...(await importOriginal()),
   openWidget: vi.fn(),
   closeWidget: vi.fn(),
 }))
@@ -336,5 +338,97 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
     mocks.params = new URLSearchParams("sharedMaterialToken=abc")
     const html = renderPage()
     expect(html).toContain('data-testid="materials-tab"')
+  })
+
+  it("strips unsafe javascript: image URLs in TeacherFriendCard cover and avatar", () => {
+    mocks.params = new URLSearchParams("tab=friends")
+    mocks.auth = { user: { accountId: 999 }, isAuthenticated: true }
+    mocks.friends = [
+      {
+        accountId: 701,
+        fullName: "Malicious User",
+        username: "evil",
+        isTeacher: false,
+        mutualFriendsCount: 0,
+        coverImageUrl: "javascript:alert(1)",
+        avatarImageUrl: "javascript:alert(2)",
+      },
+    ]
+
+    const html = renderPage()
+    expect(html).toContain("Malicious User")
+    expect(html).not.toContain("javascript:")
+  })
+})
+
+describe("TeacherProfileHeader derived failed-URL error fallback & reset", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    mocks.params = new URLSearchParams()
+    mocks.auth = { user: null, isAuthenticated: false }
+    mocks.teacher = {
+      accountId: 474,
+      fullName: "Cat Speak 474",
+      avatarUrl: "https://cdn.example.com/avatar1.png",
+      coverImageUrl: "https://cdn.example.com/cover1.png",
+      languagesTeach: [],
+      activeClasses: [],
+      featuredReviews: [],
+      starDistribution: {},
+      tagCounts: {},
+    }
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+    document.body.innerHTML = ""
+  })
+
+  it("hides broken avatar/cover images on error and resets when URLs change", () => {
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/explore/teachers/cat-speak-474"]}>
+          <TeacherPublicProfilePage />
+        </MemoryRouter>,
+      )
+    })
+
+    const avatarImg1 = container.querySelector('img[alt="Cat Speak 474"]')
+    const coverImg1 = container.querySelector('img[src="https://cdn.example.com/cover1.png"]')
+    expect(avatarImg1).toBeTruthy()
+    expect(coverImg1).toBeTruthy()
+
+    act(() => {
+      avatarImg1.dispatchEvent(new Event("error"))
+      coverImg1.dispatchEvent(new Event("error"))
+    })
+
+    expect(container.querySelector('img[alt="Cat Speak 474"]')).toBeNull()
+    expect(container.querySelector('img[src="https://cdn.example.com/cover1.png"]')).toBeNull()
+
+    mocks.teacher = {
+      ...mocks.teacher,
+      avatarUrl: "https://cdn.example.com/avatar2.png",
+      coverImageUrl: "https://cdn.example.com/cover2.png",
+    }
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/explore/teachers/cat-speak-474"]}>
+          <TeacherPublicProfilePage />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.querySelector('img[alt="Cat Speak 474"]')?.getAttribute("src")).toBe(
+      "https://cdn.example.com/avatar2.png",
+    )
+    expect(container.querySelector('img[src="https://cdn.example.com/cover2.png"]')).toBeTruthy()
   })
 })

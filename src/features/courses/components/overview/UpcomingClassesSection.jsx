@@ -8,16 +8,15 @@ import {
   useGetClassDetailQuery,
 } from "@/store/api/coursesApi"
 import CourseStatusPill from "../CourseStatusPill"
+import CourseLanguagePill from "../CourseLanguagePill"
 import OverlapAvatar from "@/shared/components/ui/OverlapAvatar"
-import { getLocalizedLanguageName } from "../../data/courseFormOptions"
-import { getSafeMediaUrl } from "../../utils/courseUtils"
+import { getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 
 const UpcomingClassCardItem = ({
   session,
   formatDateMonth,
   formatScheduleTime,
-  t,
   cd,
   ui,
 }) => {
@@ -31,15 +30,19 @@ const UpcomingClassCardItem = ({
 
   const langCodeRaw =
     classDetail?.language || session?.class?.language || session?.language || ""
-  const langName = getLocalizedLanguageName(langCodeRaw, t) || langCodeRaw
   const levels = classDetail?.levels || session?.class?.levels || []
   const levelText = Array.isArray(levels) ? levels[0] : levels || ""
 
-  const status =
+  const rawStatus =
     classDetail?.status ||
     session?.class?.status ||
     session?.status ||
     "TEACHING"
+  const status = resolveSessionPillStatus({
+    classStatus: rawStatus,
+    startTime: session?.rawStartTime || session?.startTime,
+    endTime: session?.rawEndTime || session?.endTime,
+  })
   const className =
     classDetail?.name ||
     classDetail?.title ||
@@ -117,17 +120,13 @@ const UpcomingClassCardItem = ({
   return (
     <div
       onClick={handleCardClick}
-      className="bg-[#FCFCFC] dark:bg-[#222222] rounded-2xl border border-gray-100 dark:border-[#333333] p-3.5 sm:p-4 hover:border-gray-200 dark:hover:border-[#444] hover:shadow-xs transition-all flex flex-col gap-3 cursor-pointer group shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
+      className="bg-[#FCFCFC] dark:bg-[#222222] rounded-2xl border border-gray-100 dark:border-[#333333] p-3.5 sm:p-4 hover:border-gray-200 dark:hover:border-[#444] hover:shadow-sm transition-all flex flex-col gap-3 cursor-pointer group shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
     >
       {/* Top Row: Language, Level, Status Pill */}
       <div className="flex flex-wrap items-center gap-1.5">
-        {langName && (
-          <span className="bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-            {langName}
-          </span>
-        )}
+        {langCodeRaw && <CourseLanguagePill language={langCodeRaw} />}
         {levelText && (
-          <span className="bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+          <span className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs px-2.5 rounded-full leading-none">
             {levelText}
           </span>
         )}
@@ -171,7 +170,7 @@ const UpcomingClassCardItem = ({
               e.stopPropagation()
               handleJoinRoom()
             }}
-            className="h-7 sm:h-8 px-3.5 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
+            className="h-7 sm:h-8 px-3.5 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
           >
             <span>{cd.joinRoom || "Vào phòng"}</span>
             <span>→</span>
@@ -207,7 +206,7 @@ const UpcomingClassesSection = ({ className = "" }) => {
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-xs p-4 sm:p-5 flex flex-col gap-3.5 h-fit ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-sm p-4 sm:p-5 flex flex-col gap-3.5 h-fit ${className}`}
     >
       {/* ─── Header ─── */}
       <div className="flex items-center justify-between">
@@ -257,11 +256,10 @@ const UpcomingClassesSection = ({ className = "" }) => {
         <div className="flex flex-col gap-3 flex-1">
           {upcomingSessions.map((item, index) => (
             <UpcomingClassCardItem
-              key={item.class?.id || item.id || index}
+              key={`${item.class?.id ?? item.classId ?? "cls"}-${item.id ?? "sess"}-${item.sessionNumber ?? item.rawStartTime ?? item.startTime ?? index}-${index}`}
               session={item}
               formatDateMonth={formatDateMonth}
               formatScheduleTime={formatScheduleTime}
-              t={t}
               cd={cd}
               ui={ui}
             />

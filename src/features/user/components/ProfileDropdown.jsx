@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react"
+import React, { useState, useRef, useEffect } from "react"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import useClickOutside from "@/shared/hooks/useClickOutside"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
@@ -44,6 +44,9 @@ const LANGUAGES = [
   { key: "en", label: "English", flag: UK },
   { key: "ja", label: "日本語", flag: Japan },
 ]
+
+// The 72px primary dock inside the desktop sidebar (`DesktopSidebar.jsx`).
+const SIDEBAR_DOCK_SELECTOR = '[data-tour="main-sidebar"] > div:first-child'
 
 const ProfileDropdown = () => {
   const { t, language, setLanguage } = useLanguage()
@@ -143,6 +146,43 @@ const ProfileDropdown = () => {
 
   // Click outside to close (desktop only)
   useClickOutside(menuRef, handleCloseMenu, { enabled: isOpen && !isMobile })
+
+  // The desktop sidebar dock handles its own clicks (navigate / expand /
+  // collapse). When this menu is open, the same gesture that dismisses it can
+  // also reach the dock and toggle the left sidebar. Swallow that one click
+  // on the 72px dock; only propagation is stopped, so Link navigation still
+  // works (and the secondary panel is left untouched).
+  const isOpenRef = useRef(isOpen)
+  isOpenRef.current = isOpen
+  const isMobileRef = useRef(isMobile)
+  isMobileRef.current = isMobile
+  const sidebarDismissClickRef = useRef(false)
+
+  useEffect(() => {
+    const handleDismissStart = (event) => {
+      if (!isOpenRef.current || isMobileRef.current) return
+      if (event.target.closest?.(SIDEBAR_DOCK_SELECTOR)) {
+        sidebarDismissClickRef.current = true
+      }
+    }
+    const handleDismissClick = (event) => {
+      if (!sidebarDismissClickRef.current) return
+      sidebarDismissClickRef.current = false
+      if (event.target.closest?.(SIDEBAR_DOCK_SELECTOR)) {
+        event.stopPropagation()
+      }
+    }
+
+    document.addEventListener("mousedown", handleDismissStart, true)
+    document.addEventListener("touchstart", handleDismissStart, true)
+    document.addEventListener("click", handleDismissClick, true)
+
+    return () => {
+      document.removeEventListener("mousedown", handleDismissStart, true)
+      document.removeEventListener("touchstart", handleDismissStart, true)
+      document.removeEventListener("click", handleDismissClick, true)
+    }
+  }, [])
 
   // Lock body scroll when fullscreen on mobile
   useScrollLock(isOpen && isMobile)
@@ -286,8 +326,8 @@ const ProfileDropdown = () => {
             }
             title={
               currentView === "root"
-                ? t.common?.close || "Close"
-                : t.common?.back || "Back"
+                ? t.close || t.common?.close || "Close"
+                : t.back || t.common?.back || "Back"
             }
           >
             <ArrowLeft />

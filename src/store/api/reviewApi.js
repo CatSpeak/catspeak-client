@@ -1,10 +1,20 @@
 import { baseApi } from "./baseApi"
 
+export const normalizePendingReviewResponse = (response) => {
+  if (!response) return null
+  const data = response?.data ?? response
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return null
+  }
+  return data.classId || data.id ? data : null
+}
+
 export const reviewApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getPendingReview: builder.query({
       query: () => "/student/reviews/pending",
       providesTags: ["Reviews"],
+      transformResponse: normalizePendingReviewResponse,
     }),
     getReviewContext: builder.query({
       query: (classId) => `/student/reviews/${classId}/context`,

@@ -53,10 +53,17 @@ export default {
   },
   player: {
     title: "Recording",
+    defaultTitle: "Lecture Video",
+    loadingVideo: "Loading video...",
     videoNotAvailable: "Video file is not available.",
+    videoLoadError: "Unable to play this lecture video.",
+    retry: "Retry",
     browserNotSupported: "Your browser does not support the video tag.",
     urlExpiry: "URL expires in 60 min",
     meetingIdFallback: "Recording #{{id}}",
+    sessionBadge: "Session {{number}}",
+    publishedBadge: "Published to Lecture Hall",
+    draftBadge: "Draft (Unpublished)",
   },
   deleteModal: {
     title: "Delete Recording?",

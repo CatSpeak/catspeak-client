@@ -82,4 +82,26 @@ describe("ISS-22/ISS-45/ISS-61: routesConfig structure", () => {
       expect(route.element.props.fallbackMode).toBe("notFound")
     }
   })
+
+  it("protects student-side bulletin board create-post and edit-post routes with Teacher notFound guards", () => {
+    for (const path of [
+      "learning/class/:id/bulletin-board/:boardId/create-post",
+      "learning/class/:id/bulletin-board/:boardId/edit-post/:postId",
+    ]) {
+      const [route] = findByPath(path)
+      expect(route, path).toBeTruthy()
+      expect(route.element.type).toBe(RoleGuard)
+      expect(route.element.props.allowedRoles).toEqual(["Teacher"])
+      expect(route.element.props.fallbackMode).toBe("notFound")
+      expect(route.element.props.children.type).toBe(LazyRoute)
+    }
+  })
+
+  it("redirects /workspace/setting/instructor to /setting/instructor", () => {
+    const [route] = findByPath("setting/instructor")
+    expect(route).toBeTruthy()
+    expect(route.element.type).toBe(Navigate)
+    expect(route.element.props.to).toBe("/setting/instructor")
+    expect(route.element.props.replace).toBe(true)
+  })
 })

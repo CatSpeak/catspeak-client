@@ -14,6 +14,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { selectCurrentUser } from "@/store/slices/authSlice"
 import { useGetFriendsQuery } from "@/store/api/social/friendshipApi"
 import { useInviteToClassMutation } from "@/store/api/coursesApi"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import Avatar from "@/shared/components/ui/Avatar"
 import { PillButton } from "@/shared/components/ui/buttons"
 import SearchInput from "@/shared/components/ui/inputs/SearchInput"
@@ -306,11 +307,11 @@ const ClassInviteFriendsTab = ({ classData, cd = {} }) => {
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar
                         size={40}
-                        src={
+                        src={getSafeMediaUrl(
                           friend.avatarImageUrl ||
                           friend.avatarUrl ||
-                          friend.avatar
-                        }
+                          friend.avatar,
+                        )}
                         name={name}
                         accountId={friendId}
                       />

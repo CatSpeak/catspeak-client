@@ -77,7 +77,7 @@ const AccountInfoPage = () => {
   }
 
   return (
-    <div className="flex flex-col p-4 gap-4 w-full max-w-7xl mx-auto">
+    <div className="flex flex-col gap-4 w-full max-w-7xl mx-auto">
       <PageTitle>{t.nav?.accountInfo || "Thông tin tài khoản"}</PageTitle>
 
       <div id="account-info-sections" className="w-full">

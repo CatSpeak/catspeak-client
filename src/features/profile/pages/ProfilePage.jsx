@@ -215,7 +215,7 @@ const ProfilePage = () => {
       duration={0.28}
       direction="up"
       distance={12}
-      className="p-4 w-full min-h-[calc(100vh-70px)] bg-primaryBg dark:bg-[#0F0F0F]"
+      className="pb-4 w-full min-h-[calc(100vh-70px)] bg-primaryBg dark:bg-[#0F0F0F]"
     >
       <div className="w-full max-w-[1200px] mx-auto flex flex-col min-w-0 relative z-10">
         {/* Top Header Section */}

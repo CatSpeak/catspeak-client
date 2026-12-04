@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Clock, FileText, Timer, RefreshCcw, Eye, Play } from 'lucide-react'
+import { ArrowLeft, Clock, FileText, Timer, RefreshCcw, Eye, Play, Lock } from 'lucide-react'
 import { PillButton } from '@/shared/components/ui/buttons'
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -55,7 +55,13 @@ const QuizDetailView = ({ itemData, onBack, sectionData }) => {
   const recordStatus = typeof apiSubmission?.status === "string" ? apiSubmission.status.trim().toLowerCase() : "pending"
   const isDone = recordStatus === "submitted" || recordStatus === "graded" || recordStatus === "completed"
 
+  const openTimeMs = openTime ? new Date(openTime).getTime() : 0
   const closeTimeMs = closeTime ? new Date(closeTime).getTime() : 0
+  const quizStatusLower = String(quizData?.status || "").trim().toLowerCase()
+  const isUpcoming =
+    quizStatusLower === "upcoming" ||
+    (Number.isFinite(openTimeMs) && openTimeMs > 0 && openTimeMs > nowMs)
+  const isClosed = quizStatusLower === "closed"
   const isExpired = closeTimeMs > 0 && closeTimeMs < nowMs
 
   const hasTimeLimit = (
@@ -187,38 +193,65 @@ const QuizDetailView = ({ itemData, onBack, sectionData }) => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-              {isDone && (
-                <PillButton
-                  variant='outline'
-                  borderColor={"#1A1C1C"}
-                  textColor={"#1A1C1C"}
-                  roundedClass='rounded-xl'
-                  onClick={() => handleTakeQuiz("result")}
-                  startIcon={<Eye size={16} />}
-                  className="w-full sm:w-auto"
-                >
-                  {cg.seeQuizResultBtn || "Xem kết quả"}
-                </PillButton>
-              )}
+            {(() => {
+              const canStartOrRetake =
+                hasRemainingAttempts && !isExpired && !isClosed && !isUpcoming
+              const showUpcomingLocked =
+                !canStartOrRetake &&
+                !isExpired &&
+                !isClosed &&
+                isUpcoming &&
+                hasRemainingAttempts
+              const showCannotTake =
+                !isDone && (isClosed || isExpired || !hasRemainingAttempts)
 
-              {(!isDone || hasRemainingAttempts) && (!isExpired) && (
-                <PillButton
-                  onClick={handleTakeQuiz}
-                  roundedClass='rounded-xl'
-                  startIcon={isDone ? <RefreshCcw size={16} /> : <Play size={16} />}
-                  className="w-full sm:w-auto"
-                >
-                  {isDone ? (cg.retakeQuizBtn || "Làm lại bài") : (cg.startQuizBtn || "Làm bài")}
-                </PillButton>
-              )}
+              return (
+                <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                  {isDone && (
+                    <PillButton
+                      variant='outline'
+                      borderColor={"#1A1C1C"}
+                      textColor={"#1A1C1C"}
+                      roundedClass='rounded-xl'
+                      onClick={() => handleTakeQuiz("result")}
+                      startIcon={<Eye size={16} />}
+                      className="w-full sm:w-auto"
+                    >
+                      {cg.seeQuizResultBtn || "Xem kết quả"}
+                    </PillButton>
+                  )}
 
-              {isExpired && !hasRemainingAttempts && !isDone && (
-                <span className="text-sm font-bold text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-4 py-2 rounded-xl border border-red-100 dark:border-red-900/40">
-                  {sq.cannotTakeQuiz || "Không thể làm bài"}
-                </span>
-              )}
-            </div>
+                  {canStartOrRetake && (
+                    <PillButton
+                      onClick={handleTakeQuiz}
+                      roundedClass='rounded-xl'
+                      startIcon={isDone ? <RefreshCcw size={16} /> : <Play size={16} />}
+                      className="w-full sm:w-auto"
+                    >
+                      {isDone ? (cg.retakeQuizBtn || "Làm lại bài") : (cg.startQuizBtn || "Làm bài")}
+                    </PillButton>
+                  )}
+
+                  {showUpcomingLocked && (
+                    <PillButton
+                      disabled
+                      variant="secondary-no-outline"
+                      roundedClass="rounded-xl"
+                      startIcon={<Lock size={16} />}
+                      className="w-full sm:w-auto"
+                    >
+                      {sq.notOpenYet || "Chưa đến giờ mở"}
+                    </PillButton>
+                  )}
+
+                  {showCannotTake && (
+                    <span className="text-sm font-bold text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-4 py-2 rounded-xl border border-red-100 dark:border-red-900/40">
+                      {sq.cannotTakeQuiz || "Không thể làm bài"}
+                    </span>
+                  )}
+                </div>
+              )
+            })()}
           </div>
         </FluentCard>
       </div>

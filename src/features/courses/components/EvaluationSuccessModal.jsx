@@ -90,7 +90,7 @@ const EvaluationSuccessModal = ({
 
         <div className="mt-5 flex w-full items-center gap-3.5 rounded-2xl border border-[#f5d0ce] bg-[#f9fafb] p-4 text-left dark:border-[#FF6B6B]/30 dark:bg-[#222222]">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#fef3c7] dark:bg-[#f59e0b]/20">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f59e0b] text-white shadow-xs">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f59e0b] text-white shadow-sm">
               <Star size={13} className="fill-white text-white" />
             </div>
           </div>

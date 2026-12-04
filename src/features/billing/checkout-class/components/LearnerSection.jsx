@@ -176,9 +176,15 @@ const LearnerSection = ({
                     key={id}
                     role="button"
                     tabIndex={0}
+                    aria-pressed={isChecked}
                     className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-[#272727] transition-colors border-b border-border/50 dark:border-[#3F3F3F]/50 last:border-0 cursor-pointer select-none"
                     onClick={() => toggleFriend(friend)}
-                    onKeyDown={(e) => e.key === "Enter" && toggleFriend(friend)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleFriend(friend);
+                      }
+                    }}
                   >
                     {/* Custom checkbox */}
                     <div
@@ -266,11 +272,15 @@ const LearnerSection = ({
 
             {!learner.isPayer && (
               <IconButton
-                size="xs"
+                size="sm"
                 variant="ghost"
+                aria-label={(tc.removeLearner || "Remove learner {{name}}").replace(
+                  "{{name}}",
+                  learner.name || learner.email || ""
+                )}
                 onClick={() => onRemoveLearner(learner.id)}
               >
-                <X />
+                <X aria-hidden="true" />
               </IconButton>
             )}
           </div>

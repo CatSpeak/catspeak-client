@@ -386,7 +386,7 @@ export default {
       "Quản lý chuyên môn, triết lý giảng dạy, học vấn, kinh nghiệm và chứng chỉ công khai.",
     editCompetencyProfile: "Chỉnh sửa hồ sơ năng lực",
     viewPublicProfile: "Xem trang cá nhân công khai",
-    headlineLabel: "Chuyên môn hiển thị (Headline)",
+    headlineLabel: "Chuyên môn hiển thị",
     teachingMottoLabel: "Phương châm / Triết lý giảng dạy",
     credentialsSummary: "Tóm tắt hồ sơ chuyên môn",
     certificatesLabel: "Chứng chỉ & Bằng cấp",

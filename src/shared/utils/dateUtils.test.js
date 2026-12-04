@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { convertTimeStrToTz, formatWeeklyScheduleText } from "./dateUtils"
+import {
+  convertTimeStrToTz,
+  formatScheduleDays,
+  formatTimeAgo,
+  formatWeeklyScheduleText,
+  getDisplayLocale,
+  getLocalizedDayName,
+} from "./dateUtils"
 
 describe("dateUtils timezone conversions", () => {
   it("converts UTC HH:mm to target timezone with 2 or 3 args", () => {
@@ -47,5 +54,31 @@ describe("dateUtils timezone conversions", () => {
         "Asia/Ho_Chi_Minh",
       ),
     ).toBe("Mon, Wed (18:00 - 19:30)")
+  })
+
+  it("localizes Japanese and Chinese weekdays, display locales, and relative time", () => {
+    expect(getLocalizedDayName("MON", "ja")).toBe("月")
+    expect(getLocalizedDayName("MON", "zh")).toBe("周一")
+    expect(formatScheduleDays(["WED", "FRI"], "ja")).toBe("水 - 金")
+    expect(formatScheduleDays(["WED", "FRI"], "zh")).toBe("周三 - 周五")
+    expect(
+      formatWeeklyScheduleText(
+        {
+          schedule: [
+            { dayOfWeek: "MON", startTime: "18:00", endTime: "19:30" },
+          ],
+        },
+        "ja",
+        "—",
+        "Asia/Ho_Chi_Minh",
+      ),
+    ).toBe("火 (01:00 - 02:30)")
+
+    expect(getDisplayLocale("ja")).toBe("ja-JP")
+    expect(getDisplayLocale("zh")).toBe("zh-CN")
+
+    const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+    expect(formatTimeAgo(fiveMinsAgo, "ja")).toContain("5分")
+    expect(formatTimeAgo(fiveMinsAgo, "zh")).toContain("5 分钟")
   })
 })

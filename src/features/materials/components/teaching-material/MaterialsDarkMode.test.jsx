@@ -144,6 +144,7 @@ const mount = (element) => {
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   mocks.recordView.mockResolvedValue(undefined)
+  mocks.recordView.mockClear()
 })
 
 afterEach(() => {
@@ -253,6 +254,25 @@ describe("ISS-24: teaching materials support dark mode", () => {
     expect(html).toContain("dark:bg-[#1A1A1A]")
     expect(html).toContain("dark:border-[#3F3F3F]")
     expect(html).toContain("dark:text-white")
+  })
+
+  it("does not record a view for a private material", () => {
+    mount(
+      <FileDetailModal
+        open
+        onClose={vi.fn()}
+        item={{
+          id: 2,
+          fileName: "private.pdf",
+          fileSize: 1024,
+          fileUrl: "https://example.com/private.pdf",
+          isPublic: false,
+          allowDownload: true,
+        }}
+      />,
+    )
+
+    expect(mocks.recordView).not.toHaveBeenCalled()
   })
 
   it("renders UploadMaterialModal with dark drop zone and surface classes", () => {

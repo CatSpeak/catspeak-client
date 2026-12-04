@@ -5,6 +5,7 @@ import Avatar from "@/shared/components/ui/Avatar"
 import CommentItem from "./CommentItem"
 import CommentInput from "./CommentInput"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 /**
  * Section "Phản hồi" hoàn chỉnh: header, ô nhập, danh sách bình luận.
@@ -55,7 +56,7 @@ const CommentList = ({
         {!locked && (
           <div className="flex flex-row items-start gap-3 md:gap-4 w-full">
             <Avatar
-              src={currentUserAvatar}
+              src={getSafeMediaUrl(currentUserAvatar)}
               name={currentUserName}
               alt={currentUserName}
               size={40}

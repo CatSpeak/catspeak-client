@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom"
 import Avatar from "@/shared/components/ui/Avatar"
 import { getProfilePath } from "@/shared/utils/navigation"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 /**
  * Compact creator identity row used by calendar event cards and detail panels.
@@ -22,7 +23,7 @@ const EventCreatorRow = ({
     <>
       <Avatar
         size={size}
-        src={creatorAvatarUrl}
+        src={getSafeMediaUrl(creatorAvatarUrl)}
         name={creatorName}
         clickable={false}
         hoverScale={false}

@@ -18,6 +18,7 @@ import useConversationSignalR from "./useConversationSignalR"
 export default function useChatConversations(selectedId) {
   const dispatch = useDispatch()
   const lastMarkedConvRef = useRef(null)
+  const retriedConversationIdsRef = useRef(new Set())
 
   // Real-time group governance updates
   const signalRHandlers = useMemo(
@@ -77,6 +78,7 @@ export default function useChatConversations(selectedId) {
   const {
     data: conversationsResponse = [],
     isLoading: isLoadingConversations,
+    isFetching: isFetchingConversations,
     isError: isConversationsError,
     error: conversationsError,
     refetch: refetchConversations,
@@ -166,6 +168,25 @@ export default function useChatConversations(selectedId) {
     )
   }, [conversations, selectedId])
 
+  // One-shot recovery: a conversation opened by URL (e.g. a freshly created
+  // class group) may not be in the cached list yet. Refetch once per selected
+  // id per mount instead of leaving the right pane blank.
+  useEffect(() => {
+    if (!selectedId) return
+    if (isLoadingConversations || isFetchingConversations) return
+    if (activeConversationRaw) return
+    if (retriedConversationIdsRef.current.has(String(selectedId))) return
+
+    retriedConversationIdsRef.current.add(String(selectedId))
+    refetchConversations()
+  }, [
+    selectedId,
+    isLoadingConversations,
+    isFetchingConversations,
+    activeConversationRaw,
+    refetchConversations,
+  ])
+
   const activeConversation = useMemo(() => {
     if (!activeConversationRaw) return null
     return {
@@ -190,6 +211,7 @@ export default function useChatConversations(selectedId) {
     conversations,
     activeConversation,
     isLoadingConversations,
+    isFetchingConversations,
     isConversationsError,
     conversationsError,
     refetchConversations,

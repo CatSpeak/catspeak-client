@@ -254,7 +254,7 @@ export default function MapView({
                     href={marker.locationUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 inline-block text-sm font-medium text-[#990011] hover:underline"
+                    className="mt-2 inline-block text-sm font-medium text-[#990011] dark:text-red-400 hover:underline"
                   >
                     {marker.isGoogleMaps
                       ? cal.openMaps || "Mở Google Maps"

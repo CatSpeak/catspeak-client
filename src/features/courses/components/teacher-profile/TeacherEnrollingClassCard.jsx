@@ -1,11 +1,35 @@
-import React from "react"
+import React, { useState } from "react"
 import { Link } from "react-router-dom"
 import { CalendarDays, Eye, Pencil, Users } from "lucide-react"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import {
   formatTeacherNumber,
   formatTeacherPrice,
   getSlotStatusColor,
 } from "../../utils/teacherUtils"
+
+const SafeEnrollingAvatar = ({ src, alt, initial }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt={alt}
+        onError={() => setFailedSrc(safeSrc)}
+        className="h-full w-full object-cover"
+      />
+    )
+  }
+
+  return (
+    <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-slate-500 dark:text-gray-300">
+      {initial}
+    </span>
+  )
+}
 
 const formatStartDate = (value) => {
   if (!value) return "—"
@@ -119,21 +143,15 @@ const TeacherEnrollingClassCard = ({ classItem, isOwnProfile, t }) => {
                   }`}
                   title={student.displayName}
                 >
-                  {student.avatarUrl ? (
-                    <img
-                      src={student.avatarUrl}
-                      alt={student.displayName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-slate-500 dark:text-gray-300">
-                      {(student.displayName || "H").slice(0, 1)}
-                    </span>
-                  )}
+                  <SafeEnrollingAvatar
+                    src={student.avatarUrl}
+                    alt={student.displayName}
+                    initial={(student.displayName || "H").slice(0, 1)}
+                  />
                 </div>
               ))}
               {extraStudents > 0 && (
-                <span className="-ml-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#990011] text-[9px] font-black text-white dark:border-[#1A1A1A] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]">
+                <span className="-ml-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#990011] text-[9px] font-black text-white dark:border-[#1A1A1A] dark:bg-[#B20514]">
                   +{formatTeacherNumber(extraStudents)}
                 </span>
               )}
@@ -171,7 +189,7 @@ const TeacherEnrollingClassCard = ({ classItem, isOwnProfile, t }) => {
                 ) : (
                   <Link
                     to={`/explore-courses/class/${classItem?.classId}/checkout`}
-                    className="rounded-xl bg-[#990011] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                    className="rounded-xl bg-[#990011] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#80000e] dark:bg-[#B20514]"
                   >
                     {t?.profile?.teacherProfile?.enrollNow || "Đăng ký ngay"}
                   </Link>

@@ -25,6 +25,7 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import Dropdown from "@/shared/components/ui/Dropdown"
 import { getInstructorFormLanguages, getLocalizedLanguageName } from "../data/courseFormOptions"
 import { getSafeMediaUrl } from "../utils/courseUtils"
+import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 
 const CreateCoursePage = () => {
   const { t } = useLanguage()
@@ -84,6 +85,10 @@ const CreateCoursePage = () => {
   // Form states
   const [avatar, setAvatar] = useState(null)
   const [avatarPreview, setAvatarPreview] = useState("")
+  const [failedPreview, setFailedPreview] = useState(null)
+  const safeAvatarPreviewUrl = getSafeRasterImageUrl(avatarPreview)
+  const thumbnailError =
+    Boolean(safeAvatarPreviewUrl) && failedPreview === safeAvatarPreviewUrl
   const [courseName, setCourseName] = useState("")
   const [selectedLanguage, setSelectedLanguage] = useState("")
   const [description, setDescription] = useState("")
@@ -323,7 +328,7 @@ const CreateCoursePage = () => {
     return (
       <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
         <span>{cc.loadFailed || "The course form could not be loaded. Please try again."}</span>
-        <button type="button" onClick={refetchDetails} className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]">
+        <button type="button" onClick={refetchDetails} className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white">
           {cc.retry || "Try again"}
         </button>
       </div>
@@ -331,7 +336,7 @@ const CreateCoursePage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-200 flex-1">
+    <div className="flex flex-col gap-6 pb-24 sm:pb-28 text-[#2e2e2e] dark:text-gray-200 flex-1">
 
       {/* ─── Breadcrumb ─── */}
       <Breadcrumb
@@ -346,8 +351,8 @@ const CreateCoursePage = () => {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-2xs flex items-center justify-center"
-          title={t.common?.back || "Quay lại"}
+          className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-sm flex items-center justify-center"
+          title={t.back || t.common?.back || "Quay lại"}
         >
           <ArrowLeft size={18} />
         </button>
@@ -382,7 +387,7 @@ const CreateCoursePage = () => {
               }}
               role="button"
               tabIndex={0}
-              className="group relative w-full aspect-[4/3] rounded-xl border border-dashed border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-500 bg-gray-50/50 dark:bg-[#222222]/50 hover:bg-gray-100/50 dark:hover:bg-[#222222] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 overflow-hidden shadow-2xs"
+              className="group relative w-full aspect-[4/3] rounded-xl border border-dashed border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-500 bg-gray-50/50 dark:bg-[#222222]/50 hover:bg-gray-100/50 dark:hover:bg-[#222222] flex flex-col items-center justify-center cursor-pointer transition-all duration-200 overflow-hidden shadow-sm"
             >
               <input
                 ref={fileInputRef}
@@ -391,15 +396,16 @@ const CreateCoursePage = () => {
                 className="hidden"
                 onChange={handleFileChange}
               />
-              {avatarPreview ? (
+              {safeAvatarPreviewUrl && !thumbnailError ? (
                 <div className="relative w-full h-full">
                   <img
-                    src={avatarPreview}
+                    src={safeAvatarPreviewUrl}
                     alt="Course Thumbnail"
+                    onError={() => setFailedPreview(safeAvatarPreviewUrl)}
                     className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-300"
                   />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-2 text-white font-semibold text-xs transition-opacity p-4 text-center">
-                    <div className="flex items-center gap-1.5 bg-black/70 px-3 py-1.5 rounded-lg backdrop-blur-xs hover:bg-black/90 transition-colors">
+                    <div className="flex items-center gap-1.5 bg-black/70 px-3 py-1.5 rounded-lg backdrop-blur-sm hover:bg-black/90 transition-colors">
                       <Upload size={14} />
                       <span>{cc.changeImage || "Thay đổi ảnh"}</span>
                     </div>
@@ -419,7 +425,7 @@ const CreateCoursePage = () => {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 p-4 text-center">
-                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#2A2A2A] border border-border dark:border-[#3F3F3F] shadow-2xs flex items-center justify-center text-gray-400 dark:text-gray-500 group-hover:text-[#990011] dark:group-hover:text-[#FF6B6B] group-hover:scale-105 transition-all">
+                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#2A2A2A] border border-border dark:border-[#3F3F3F] shadow-sm flex items-center justify-center text-gray-400 dark:text-gray-500 group-hover:text-[#990011] dark:group-hover:text-[#FF6B6B] group-hover:scale-105 transition-all">
                     <Upload size={18} />
                   </div>
                   <div className="space-y-0.5">
@@ -476,6 +482,7 @@ const CreateCoursePage = () => {
                 }}
                 placeholder={cc.languagePlaceholder || c.languagePlaceholder || "—"}
                 dropdownClassName="w-full"
+                placement="down"
                 trigger={(isOpen, selectedOption, toggle) => (
                   <button
                     type="button"
@@ -528,7 +535,7 @@ const CreateCoursePage = () => {
         </div>
 
         {/* ─── Action Buttons ─── */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-border dark:border-[#3F3F3F] mt-auto w-full">
+        <div className="mb-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-border dark:border-[#3F3F3F] mt-auto w-full">
           {/* Secondary / auxiliary actions (Delete & Clear) */}
           <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
             {isEditMode && (
@@ -576,7 +583,7 @@ const CreateCoursePage = () => {
         title={c.courseDetail?.deleteCourse || "Xóa khóa học"}
         message={c.courseDetail?.confirmDeleteCourse || "Bạn có chắc chắn muốn xóa khóa học này? Tất cả các lớp học liên quan cũng sẽ bị ảnh hưởng."}
         confirmText={c.courseDetail?.deleteCourse || "Xóa"}
-        cancelText={c.createClass?.cancel || t.common?.cancel || "Hủy"}
+        cancelText={c.createClass?.cancel || t.cancel || t.common?.cancel || "Hủy"}
       />
 
       <ConfirmationModal
@@ -586,7 +593,7 @@ const CreateCoursePage = () => {
         title={cc.clear || c.clearBtn || "Làm mới"}
         message={c.deleteConfirm || "Bạn có chắc chắn muốn xóa tất cả thông tin đã điền?"}
         confirmText={cc.clear || c.clearBtn || "Làm mới"}
-        cancelText={c.createClass?.cancel || t.common?.cancel || "Hủy"}
+        cancelText={c.createClass?.cancel || t.cancel || t.common?.cancel || "Hủy"}
       />
     </div>
   )

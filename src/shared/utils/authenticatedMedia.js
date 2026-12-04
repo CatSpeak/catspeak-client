@@ -228,7 +228,11 @@ export async function downloadAuthenticatedFile(rawUrl, fileName = "download") {
   }
 }
 
-export async function openAuthenticatedMediaInNewTab(rawUrl) {
+const POPUP_LOADING_DOC =
+  '<!doctype html><html><head><meta charset="utf-8"><title>Loading...</title></head>' +
+  '<body>Loading...</body></html>'
+
+export async function openAuthenticatedMediaInNewTab(rawUrl, fallbackFileName) {
   if (!rawUrl) return
   if (!isProtectedMediaUrl(rawUrl)) {
     const safeUrl = getSafeHttpUrlOrRelative(rawUrl)
@@ -237,12 +241,46 @@ export async function openAuthenticatedMediaInNewTab(rawUrl) {
     }
     return
   }
-  const blob = await fetchAuthenticatedBlob(rawUrl)
-  const objectUrl = window.URL.createObjectURL(blob)
-  window.open(objectUrl, "_blank", "noopener,noreferrer")
-  setTimeout(() => {
-    window.URL.revokeObjectURL(objectUrl)
-  }, 60_000)
+
+  // Open the tab synchronously inside the user gesture: awaiting the media
+  // fetch first would let popup blockers treat the tab as programmatic.
+  const popup = window.open("", "_blank")
+  if (!popup) {
+    // Popup blocked: keep the user gesture useful by downloading instead.
+    await downloadAuthenticatedFile(rawUrl, fallbackFileName)
+    return
+  }
+
+  popup.opener = null
+  try {
+    // Static document only — never interpolate the (untrusted) media URL.
+    popup.document.write(POPUP_LOADING_DOC)
+    popup.document.close()
+  } catch {
+    // Some browsers refuse document access on a fresh tab; not required.
+  }
+
+  let objectUrl = null
+  try {
+    const blob = await fetchAuthenticatedBlob(rawUrl)
+    objectUrl = window.URL.createObjectURL(blob)
+    if (popup.closed) {
+      window.URL.revokeObjectURL(objectUrl)
+      return
+    }
+    popup.location.replace(objectUrl)
+    const revoke = () => window.URL.revokeObjectURL(objectUrl)
+    setTimeout(revoke, 60_000)
+    window.addEventListener("pagehide", revoke, { once: true })
+  } catch (error) {
+    if (!popup.closed) {
+      popup.close()
+    }
+    if (objectUrl) {
+      window.URL.revokeObjectURL(objectUrl)
+    }
+    throw error
+  }
 }
 
 export function useAuthenticatedMediaUrl(rawUrl) {

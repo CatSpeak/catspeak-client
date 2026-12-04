@@ -12,6 +12,7 @@ import Modal from "@/shared/components/ui/Modal"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { TIMEZONE_IDS, getTimezoneOffset } from "@/shared/constants/timezones"
 import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import { formatEventDateTimeLocalized } from "../../utils/calendarLocaleFormat"
 import LocationLink from "../LocationLink"
 import CommunityBadge from "../CommunityBadge"
@@ -32,6 +33,10 @@ const EventDetailBody = ({
     useCancelEventOccurrenceMutation()
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [isViewerOpen, setIsViewerOpen] = useState(false)
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
+  const safeThumbnailUrl = getSafeMediaUrl(ev?.thumbnailUrl)
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl
 
   const isCreator = Boolean(
     user &&
@@ -61,15 +66,16 @@ const EventDetailBody = ({
   return (
     <div className="relative bg-white dark:bg-[#1A1A1A] text-gray-900 dark:text-white text-base  [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#990011] [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb:hover]:border-0 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar]:h-[6px]">
       {/* Thumbnail banner */}
-      {ev.thumbnailUrl && (
+      {safeThumbnailUrl && !thumbnailError && (
         <button
           type="button"
           onClick={() => setIsViewerOpen(true)}
           className="w-full h-40 overflow-hidden bg-neutral-100 dark:bg-[#242424] cursor-zoom-in"
         >
           <img
-            src={ev.thumbnailUrl}
+            src={safeThumbnailUrl}
             alt={ev.title}
+            onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
             className="w-full h-full object-contain"
           />
         </button>
@@ -358,9 +364,9 @@ const EventDetailBody = ({
         </div>
       </Modal>
 
-      {isViewerOpen && ev.thumbnailUrl && (
+      {isViewerOpen && safeThumbnailUrl && !thumbnailError && (
         <MediaViewerModal
-          media={ev.thumbnailUrl}
+          media={safeThumbnailUrl}
           onClose={() => setIsViewerOpen(false)}
         />
       )}

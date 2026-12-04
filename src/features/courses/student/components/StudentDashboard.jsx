@@ -315,12 +315,12 @@ const StudentDashboard = ({ t }) => {
       />
 
       {/* ─── Coursera-Style Student Profile Welcome Banner ─── */}
-      <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-xs relative flex flex-col md:flex-row items-center justify-between gap-6 shrink-0 mt-2">
+      <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 border border-border dark:border-[#3F3F3F] shadow-sm relative flex flex-col md:flex-row items-center justify-between gap-6 shrink-0 mt-2">
         <div className="flex items-start gap-4 flex-1">
           {/* Avatar initial in dark circle */}
           <div
             aria-hidden="true"
-            className="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center font-black text-xl shadow-xs shrink-0 select-none"
+            className="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center font-black text-xl shadow-sm shrink-0 select-none"
           >
             {avatarInitial}
           </div>
@@ -404,7 +404,7 @@ const StudentDashboard = ({ t }) => {
       <div className="flex flex-col gap-6">
 
         {/* Search & Selection Filters bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full justify-between bg-white dark:bg-[#1A1A1A] rounded-3xl p-5 border border-border dark:border-[#3F3F3F] shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full justify-between bg-white dark:bg-[#1A1A1A] rounded-3xl p-5 border border-border dark:border-[#3F3F3F] shadow-sm">
           {/* Search Box */}
           <label className="flex-1">
             <span className="sr-only">
@@ -516,9 +516,9 @@ const StudentDashboard = ({ t }) => {
               {visibleFilteredClasses.length === 0 ? (
                 <div
                   role="status"
-                  className="flex min-h-[450px] flex-col items-center justify-center gap-4 rounded-3xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-8 text-center shadow-xs"
+                  className="flex min-h-[450px] flex-col items-center justify-center gap-4 rounded-3xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-8 text-center shadow-sm"
                 >
-                  <div className="w-16 h-16 rounded-3xl bg-red-50 dark:bg-red-950/40 text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center border border-red-100/60 dark:border-red-900/40 shadow-xs mb-1 select-none">
+                  <div className="w-16 h-16 rounded-3xl bg-red-50 dark:bg-red-950/40 text-[#990011] dark:text-[#FF6B6B] flex items-center justify-center border border-red-100/60 dark:border-red-900/40 shadow-sm mb-1 select-none">
                     {isFilteredEmpty ? (
                       <Compass size={30} className="stroke-[1.8]" />
                     ) : (
@@ -553,7 +553,7 @@ const StudentDashboard = ({ t }) => {
                     <button
                       type="button"
                       onClick={() => navigate("/explore-courses")}
-                      className="h-11 px-6 rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-xs font-black transition-all shadow-md hover:shadow-lg cursor-pointer active:scale-95 flex items-center gap-2"
+                      className="h-11 px-6 rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-black transition-all shadow-md hover:shadow-lg cursor-pointer active:scale-95 flex items-center gap-2"
                     >
                       <Compass size={16} />
                       <span>{sc.exploreMore || "Explore Courses"}</span>
@@ -677,7 +677,7 @@ const StudentDashboard = ({ t }) => {
                               event.stopPropagation()
                               handleJoinClassRoom(cls)
                             }}
-                            className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-5 text-xs font-black text-white shadow-xs transition-all active:scale-95 group-hover:translate-x-0.5 cursor-pointer"
+                            className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-5 text-xs font-black text-white shadow-sm transition-all active:scale-95 group-hover:translate-x-0.5 cursor-pointer"
                           >
                             <span>{sc.joinRoom || "Join Room"}</span>
                             <ArrowRight size={13} aria-hidden="true" />

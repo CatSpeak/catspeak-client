@@ -98,7 +98,7 @@ const VoucherDetailPage = () => {
   if (isVoucherError || !voucher) {
     return (
       <div className="flex-1 w-full flex items-center justify-center py-12 px-4 my-auto animate-in fade-in zoom-in-95 duration-200">
-        <FluentCard className="w-full max-w-md text-center flex flex-col items-center justify-center shadow-xs p-6">
+        <FluentCard className="w-full max-w-md text-center flex flex-col items-center justify-center shadow-sm p-6">
           <AlertCircle className="w-12 h-12 text-rose-500 mb-4" />
           <h2 className="font-bold text-2xl text-primary dark:text-white tracking-tight mb-2">
             {t?.vouchers?.notFound || "Không tìm thấy thông tin voucher"}

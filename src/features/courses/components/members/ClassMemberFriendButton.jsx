@@ -300,7 +300,7 @@ const ClassMemberFriendButton = ({
         onClick={handleUnfriend}
         disabled={isLoading}
         title={t.profile?.social?.unfriend || "Bạn bè (Nhấn để hủy kết bạn)"}
-        className={`h-8 px-2.5 sm:px-3 rounded-full border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/50 text-emerald-700 dark:text-emerald-300 hover:text-red-700 dark:hover:text-red-300 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-2xs group active:scale-95 cursor-pointer disabled:opacity-50 shrink-0 ${className}`}
+        className={`h-8 px-2.5 sm:px-3 rounded-full border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/50 text-emerald-700 dark:text-emerald-300 hover:text-red-700 dark:hover:text-red-300 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm group active:scale-95 cursor-pointer disabled:opacity-50 shrink-0 ${className}`}
       >
         {isLoading ? (
           <Loader2 size={13} className="animate-spin text-emerald-600 dark:text-emerald-400" />
@@ -324,7 +324,7 @@ const ClassMemberFriendButton = ({
         onClick={handleCancelFriendRequest}
         disabled={isLoading}
         title={t.profile?.social?.cancelRequest || "Đã gửi lời mời (Nhấn để hủy)"}
-        className={`h-8 px-2.5 sm:px-3 rounded-full border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/50 text-amber-700 dark:text-amber-300 hover:text-red-700 dark:hover:text-red-300 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-2xs group active:scale-95 cursor-pointer disabled:opacity-50 shrink-0 ${className}`}
+        className={`h-8 px-2.5 sm:px-3 rounded-full border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/50 text-amber-700 dark:text-amber-300 hover:text-red-700 dark:hover:text-red-300 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm group active:scale-95 cursor-pointer disabled:opacity-50 shrink-0 ${className}`}
       >
         {isLoading ? (
           <Loader2 size={13} className="animate-spin text-amber-600 dark:text-amber-400" />
@@ -349,7 +349,7 @@ const ClassMemberFriendButton = ({
           onClick={handleAcceptFriendRequest}
           disabled={isLoading}
           title={t.profile?.friends?.actions?.accept || "Chấp nhận kết bạn"}
-          className="h-8 px-2.5 sm:px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 cursor-pointer disabled:opacity-50"
+          className="h-8 px-2.5 sm:px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer disabled:opacity-50"
         >
           {isLoading ? (
             <Loader2 size={13} className="animate-spin text-white" />
@@ -380,7 +380,7 @@ const ClassMemberFriendButton = ({
       onClick={handleSendFriendRequest}
       disabled={isLoading}
       title={t.profile?.social?.addFriend || "Kết bạn"}
-      className={`h-8 px-2.5 sm:px-3 rounded-full border border-gray-200 dark:border-[#3F3F3F] hover:border-[#990011] dark:hover:border-[#FF6B6B] hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 bg-white dark:bg-[#222222] text-gray-700 dark:text-gray-200 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 cursor-pointer disabled:opacity-50 shrink-0 ${className}`}
+      className={`h-8 px-2.5 sm:px-3 rounded-full border border-gray-200 dark:border-[#3F3F3F] hover:border-[#990011] dark:hover:border-[#FF6B6B] hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 bg-white dark:bg-[#222222] text-gray-700 dark:text-gray-200 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 shrink-0 ${className}`}
     >
       {isLoading ? (
         <Loader2 size={13} className="animate-spin text-gray-400" />

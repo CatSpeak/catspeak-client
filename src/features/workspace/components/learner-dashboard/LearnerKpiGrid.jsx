@@ -99,7 +99,11 @@ export const LearnerKpiCard = ({ kpiKey, data }) => {
         <span className="text-xl sm:text-2xl font-bold text-[#14171F] dark:text-white tabular-nums tracking-tight">
           {typeof value === "number" ? value.toLocaleString() : value}
         </span>
-        {unit && <span className="text-[11px] font-medium text-[#6E788C] dark:text-neutral-400">{unit}</span>}
+        {unit && (
+          <span className="text-[11px] font-medium text-[#6E788C] dark:text-neutral-400">
+            {"\u00A0"}{unit}
+          </span>
+        )}
       </div>
 
       {/* Bottom Growth / Delta Indicator */}

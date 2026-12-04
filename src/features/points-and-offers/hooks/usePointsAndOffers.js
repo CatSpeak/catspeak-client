@@ -493,9 +493,12 @@ export const usePointsAndOffers = () => {
   }, [ts])
 
   const handleGoToVault = useCallback(() => {
-    handleCloseModal()
-    setActiveTab(TAB_KEYS.VAULT)
+    // Navigate first: handleCloseModal() only resets modal state, but keeping
+    // the URL write ahead of it makes the tab switch independent of the modal
+    // close/processing guard.
     setVaultSubTab("unused")
+    setActiveTab(TAB_KEYS.VAULT)
+    handleCloseModal()
   }, [handleCloseModal, setActiveTab])
 
   const handleUseVoucher = useCallback((voucher) => {

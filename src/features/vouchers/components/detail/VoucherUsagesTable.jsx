@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react"
 import { ChevronLeft, ChevronRight, User } from "lucide-react"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import Dropdown from "@/shared/components/ui/Dropdown"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
@@ -13,6 +14,10 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 // User Avatar with initials fallback (e.g. "NT" for "Nguyễn Văn A")
 const UserAvatar = ({ name = "", avatarUrl = "" }) => {
+  const safeAvatarUrl = getSafeMediaUrl(avatarUrl)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const imgError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
+
   const getInitials = (fullName) => {
     if (!fullName) return "U"
     const parts = fullName.trim().split(" ")
@@ -22,11 +27,12 @@ const UserAvatar = ({ name = "", avatarUrl = "" }) => {
     ).toUpperCase()
   }
 
-  if (avatarUrl) {
+  if (safeAvatarUrl && !imgError) {
     return (
       <img
-        src={avatarUrl}
+        src={safeAvatarUrl}
         alt={name}
+        onError={() => setFailedAvatarUrl(safeAvatarUrl)}
         className="w-8 h-8 rounded-full object-cover border border-border shrink-0"
       />
     )

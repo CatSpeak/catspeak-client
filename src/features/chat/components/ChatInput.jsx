@@ -244,6 +244,13 @@ const ChatInput = ({
 
   const handleKeyDown = useCallback(
     (e) => {
+      // IME composition: the Enter that commits a Vietnamese/Chinese/Japanese
+      // composition must never send the message. `keyCode === 229` covers
+      // browsers that do not set `isComposing` on the React synthetic event.
+      if (e.nativeEvent?.isComposing || e.isComposing || e.keyCode === 229) {
+        return
+      }
+
       if (handleMentionKeyDown(e)) {
         return
       }

@@ -34,15 +34,29 @@ const PublicClassHero = ({
   const teacherAvatar = getSafeMediaUrl(
     teacher.avatar || teacher.avatarImageUrl,
   )
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const avatarError = Boolean(teacherAvatar) && failedAvatarUrl === teacherAvatar
   const bgThumbnailUrl =
     getSafeMediaUrl(classData?.thumbnailUrl) || defaultCourseThumbnail
+  const [bgSrc, setBgSrc] = useState(bgThumbnailUrl)
+
+  React.useEffect(() => {
+    setBgSrc(bgThumbnailUrl)
+  }, [bgThumbnailUrl])
 
   return (
     <section className="relative bg-slate-950 text-white overflow-hidden min-h-[360px] sm:min-h-[420px] lg:min-h-[460px] flex flex-col justify-between pt-4 pb-12 sm:pb-14 border-b border-slate-800 dark:border-[#3F3F3F]">
       {/* Full-Vibrancy Thumbnail Background Image */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-85 transition-all duration-700"
-        style={{ backgroundImage: `url(${bgThumbnailUrl})` }}
+      <img
+        src={bgSrc}
+        alt=""
+        aria-hidden="true"
+        onError={() => {
+          if (bgSrc !== defaultCourseThumbnail) setBgSrc(defaultCourseThumbnail)
+        }}
+        className="absolute inset-0 h-full w-full object-cover opacity-85 transition-all duration-700"
+        loading="lazy"
+        decoding="async"
       />
 
       {/* Lightweight Scrim Overlays */}
@@ -61,7 +75,7 @@ const PublicClassHero = ({
               size={16}
               className="transition-transform duration-200 text-slate-300"
             />
-            <span>{pc.back || t.common?.back || "Quay lại"}</span>
+            <span>{pc.back || t.back || t.common?.back || "Quay lại"}</span>
           </button>
         </div>
       )}
@@ -104,10 +118,11 @@ const PublicClassHero = ({
               }
             }}
           >
-            {teacherAvatar ? (
+            {teacherAvatar && !avatarError ? (
               <img
                 src={teacherAvatar}
                 alt={teacherName}
+                onError={() => setFailedAvatarUrl(teacherAvatar)}
                 className="w-10 h-10 rounded-full object-cover shadow-md transition-transform duration-200 group-hover:scale-105"
               />
             ) : (

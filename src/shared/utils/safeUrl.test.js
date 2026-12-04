@@ -49,6 +49,11 @@ describe("getSafeExternalHttpUrl (CS-21)", () => {
     expect(getSafeExternalHttpUrl("https://example.com/\u001f")).toBeNull()
     expect(getSafeExternalHttpUrl("https:/\\evil.example/x")).toBeNull()
   })
+
+  it("rejects URLs with embedded userinfo credentials", () => {
+    expect(getSafeExternalHttpUrl("https://user:pass@evil.com/x.mp4")).toBeNull()
+    expect(getSafeExternalHttpUrl("https://user@evil.com/x.mp4")).toBeNull()
+  })
 })
 
 describe("getSafeHttpUrlOrRelative (CS-21)", () => {

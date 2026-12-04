@@ -129,7 +129,7 @@ const TeacherCoursesTab = ({ slugOrId, isOwnProfile, t }) => {
           isOwnProfile ? (
             <Link
               to="/workspace/courses/create"
-              className="inline-flex items-center gap-1 rounded-xl bg-[#990011] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#990011] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#80000e] dark:bg-[#B20514]"
             >
               <Plus size={13} />
               {t?.profile?.teacherProfile?.addCourse || "Mở thêm khóa học"}

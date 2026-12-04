@@ -240,7 +240,9 @@ const VideoPreview = ({
           onClick={onOpenBgModal}
           variant="secondary"
           title={
-            t?.rooms?.waitingScreen?.changeBackground || "Change Background"
+            t?.rooms?.waitingScreen?.changeBackground ||
+            t?.rooms?.videoCall?.controls?.applyVisualEffects ||
+            "Change Background"
           }
         >
           <Image />

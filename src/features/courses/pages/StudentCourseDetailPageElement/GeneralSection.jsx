@@ -1,5 +1,6 @@
-import React from "react"
+import React, { useState } from "react"
 import { Check, Share2 } from "lucide-react"
+import { getSafeMediaUrl } from "../../utils/courseUtils"
 
 const GeneralSection = ({
   rawCourse = {},
@@ -10,6 +11,9 @@ const GeneralSection = ({
   scd = {},
   className = "",
 }) => {
+  const safeThumb = getSafeMediaUrl(thumbnailUrl) || defaultCourseThumbnail
+  const [failedThumb, setFailedThumb] = useState(null)
+  const imgSrc = failedThumb === safeThumb ? defaultCourseThumbnail : safeThumb
   return (
     <div className={`p-4 sm:p-6 flex flex-col items-center${className}`}>
       <div className="w-full flex flex-col items-center">
@@ -35,8 +39,11 @@ const GeneralSection = ({
         {/* ThumbnailUrl */}
         <div className="w-full flex justify-center mt-5">
           <img
-            src={thumbnailUrl || defaultCourseThumbnail}
+            src={imgSrc}
             alt={rawCourse?.title || "Course thumbnail"}
+            onError={() => {
+              if (imgSrc !== defaultCourseThumbnail) setFailedThumb(safeThumb)
+            }}
             className="w-full max-w-lg aspect-video object-cover rounded-2xl sm:rounded-3xl border border-gray-200 dark:border-[#3F3F3F] shadow-sm block"
             loading="lazy"
             decoding="async"

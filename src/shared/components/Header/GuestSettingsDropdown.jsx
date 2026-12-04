@@ -177,8 +177,8 @@ const GuestSettingsDropdown = ({ className = "" }) => {
             }
             title={
               currentView === "root"
-                ? t.common?.close || "Close"
-                : t.common?.back || "Back"
+                ? t.close || t.common?.close || "Close"
+                : t.back || t.common?.back || "Back"
             }
           >
             <ArrowLeft />

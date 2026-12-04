@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset"
 import { toast as hotToast } from "react-hot-toast"
 import {
   Clock,
@@ -32,6 +33,9 @@ import {
 } from "@/store/api/coursesApi"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
+import ProtectedImage from "@/shared/components/ui/ProtectedImage"
+import { getSafeMediaUrl, getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
+import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
 import {
   buildQuizAnswerPayload,
   getQuizDeadlineMs,
@@ -99,10 +103,55 @@ const getQuestionImageUrl = (q) => {
   ]
   for (const url of candidates) {
     if (typeof url === "string" && url.trim() && !isAudioFileUrl(url)) {
-      return url.trim()
+      const safe = getSafeRasterImageUrl(url, { allowBlob: true })
+      if (safe) return safe
     }
   }
   return null
+}
+
+const QuizQuestionImage = ({ src, alt, wrapperClassName }) => {
+  const safeSrc = getSafeRasterImageUrl(src, { allowBlob: true })
+  const [failedSrc, setFailedSrc] = useState(null)
+  const hasError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (!safeSrc || hasError) return null
+
+  return (
+    <div className={wrapperClassName}>
+      <ProtectedImage
+        src={safeSrc}
+        alt={alt}
+        allowBlob
+        onError={() => setFailedSrc(safeSrc)}
+        className="max-h-56 max-w-full w-auto h-auto object-contain rounded-xl shadow-sm"
+      />
+    </div>
+  )
+}
+
+const QuizQuestionAudio = ({ src, errorLabel }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const { url: resolvedUrl, isLoading, error } = useAuthenticatedMediaUrl(safeSrc)
+
+  if (!safeSrc) return null
+  if (error) {
+    return (
+      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+        {errorLabel}
+      </span>
+    )
+  }
+
+  return (
+    <audio
+      controls={!isLoading}
+      aria-disabled={isLoading || undefined}
+      aria-busy={isLoading || undefined}
+      src={resolvedUrl || undefined}
+      className="w-full h-10 rounded-xl"
+    />
+  )
 }
 
 const getQuestionAudioUrl = (q) => {
@@ -159,7 +208,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
   const { formatTime, formatDateTime } = useTimezone()
   const navigate = useNavigate()
   const params = useParams()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const classId = propsClassId || params.classId || params.id || searchParams.get("classId") || searchParams.get("id")
   const quizId = propsQuizId || params.quizId || searchParams.get("quizId")
@@ -230,12 +279,22 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
   const submitDialogRef = useRef(null)
   const cancelSubmitButtonRef = useRef(null)
   const previousFocusRef = useRef(null)
+  const resultFooterRef = useRef(null)
+  const examFooterRef = useRef(null)
 
   const quizKey = JSON.stringify([classId ?? null, quizId ?? null])
   const activeQuizKeyRef = useRef(quizKey)
   activeQuizKeyRef.current = quizKey
   const hasCurrentQuizFlow = flowQuizKey === quizKey
   const requestedStep = searchParams.get("step") || searchParams.get("view")
+  const rawAttemptParam = searchParams.get("attempt")
+  const parsedAttemptParam = rawAttemptParam != null ? Number(rawAttemptParam) : Number.NaN
+  const urlAttemptNumber =
+    Number.isInteger(parsedAttemptParam) && parsedAttemptParam > 0
+      ? parsedAttemptParam
+      : null
+  const selectedAttemptNumber = submittedAttemptNumber ?? urlAttemptNumber ?? undefined
+
   const defaultStep = requestedStep === "result"
     ? "result"
     : (String(quiz?.recordStatus ?? "").toLowerCase() === "submitted" ? "result" : "intro")
@@ -253,12 +312,37 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
     {
       classId,
       quizId,
-      attempt: submittedAttemptNumber ?? undefined,
+      attempt: selectedAttemptNumber,
     },
     {
       skip: !classId || !quizId || attemptStep !== "result",
     },
   )
+
+  const queriedResultForOffset = getQuizObjectFromResponse(quizResultResponse)
+  const submitAttemptNumForOffset =
+    submitResult?.attemptNumber ?? submitResult?.AttemptNumber
+  const canUseSubmitFallbackForOffset = Boolean(
+    submitResult &&
+      (selectedAttemptNumber == null ||
+        (submitAttemptNumForOffset != null &&
+          Number(submitAttemptNumForOffset) === Number(selectedAttemptNumber))),
+  )
+  const hasResultFooter = Boolean(
+    quiz &&
+      attemptStep === "result" &&
+      (queriedResultForOffset || (canUseSubmitFallbackForOffset && submitResult)),
+  )
+  const isExamFooterActive = Boolean(
+    quiz &&
+      attemptStep !== "intro" &&
+      attemptStep !== "result" &&
+      !((isQuizzesLoading || isQuizzesFetching) && quizzesResponse === undefined) &&
+      !(quizzesError || (quizzesResponse !== undefined && quizList === null)),
+  )
+
+  useStickyFabOffset(resultFooterRef, hasResultFooter)
+  useStickyFabOffset(examFooterRef, isExamFooterActive)
 
   const questions = useMemo(
     () =>
@@ -538,12 +622,26 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
         return
       }
 
+      const submittedNum = data.attemptNumber ?? data.AttemptNumber ?? null
       setSubmitResult(data)
       setSubmissionError("")
-      setSubmittedAttemptNumber(data.attemptNumber ?? null)
+      setSubmittedAttemptNumber(submittedNum)
       setDeadlineMs(null)
       setSaveStatus("saved")
       setStepOverride("result")
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set("step", "result")
+          if (submittedNum != null) {
+            next.set("attempt", String(submittedNum))
+          } else {
+            next.delete("attempt")
+          }
+          return next
+        },
+        { replace: true },
+      )
       try {
         const refetchRequest = refetchQuizResult()
         refetchRequest?.catch?.(() => undefined)
@@ -566,7 +664,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       setSubmissionError(errorMessage)
       hotToast.error(errorMessage)
     }
-  }, [classId, language, quizId, refetchQuizResult, sq, submitAttempt])
+  }, [classId, language, quizId, refetchQuizResult, setSearchParams, sq, submitAttempt])
 
   const handleAutoSubmitOnTimeOut = useCallback(async () => {
     if (autoSubmitTriggeredRef.current) return
@@ -656,6 +754,17 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       markedQuestionsRef.current = initialMarked
       setSubmitResult(null)
       setSubmittedAttemptNumber(null)
+      if (searchParams.has("attempt") || searchParams.has("step")) {
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev)
+            next.delete("attempt")
+            next.delete("step")
+            return next
+          },
+          { replace: true },
+        )
+      }
       setLastSavedTimeStr("")
       setSaveStatus("idle")
       setSubmissionError("")
@@ -743,7 +852,13 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
     return questions.filter((q) => isQuestionAnswered(q)).length
   }, [questions, isQuestionAnswered])
 
-  const quizStatus = String(quiz?.status || "").toLowerCase()
+  const openTimeMs = quiz?.openTime ? new Date(quiz.openTime).getTime() : 0
+  const rawQuizStatus = String(quiz?.status || "").toLowerCase()
+  const quizStatus =
+    rawQuizStatus === "upcoming" ||
+    (Number.isFinite(openTimeMs) && openTimeMs > 0 && openTimeMs > Date.now())
+      ? "upcoming"
+      : rawQuizStatus
   const recordStatus = String(quiz?.recordStatus || "")
   const hasRemainingAttempts =
     quiz?.remainingAttempts === undefined ||
@@ -762,6 +877,21 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
     closed: sq.statusClosed,
   }[quizStatus] ?? sq.statusUnknown
 
+  const handleSelectAttempt = (attemptNum) => {
+    const num = Number(attemptNum)
+    if (!Number.isInteger(num) || num <= 0) return
+    setSubmittedAttemptNumber(num)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set("step", "result")
+        next.set("attempt", String(num))
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   const handleRetake = () => {
     setFlowQuizKey(quizKey)
     setAttemptData(null)
@@ -774,6 +904,17 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
     setTimeRemaining(0)
     setSubmitResult(null)
     setSubmittedAttemptNumber(null)
+    if (searchParams.has("attempt") || searchParams.has("step")) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete("attempt")
+          next.delete("step")
+          return next
+        },
+        { replace: true },
+      )
+    }
     setSaveStatus("idle")
     setSubmissionError("")
     setLastSavedTimeStr("")
@@ -1034,7 +1175,16 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
   // ─── STEP 3: DETAILED QUIZ RESULT VIEW (Matching Design Screenshot) ───
   if (attemptStep === "result") {
     const queriedResult = getQuizObjectFromResponse(quizResultResponse)
-    const resultData = queriedResult || submitResult
+    const submitAttemptNum =
+      submitResult?.attemptNumber ?? submitResult?.AttemptNumber
+    const canUseSubmitFallback = Boolean(
+      submitResult &&
+        (selectedAttemptNumber == null ||
+          (submitAttemptNum != null &&
+            Number(submitAttemptNum) === Number(selectedAttemptNumber))),
+    )
+    const resultData =
+      queriedResult || (canUseSubmitFallback ? submitResult : null)
     const hasMalformedResult =
       quizResultResponse !== undefined && quizResultResponse !== null && !queriedResult
 
@@ -1099,25 +1249,36 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
     }
 
     const displayScore =
-      resultData?.displayScore ?? resultData?.rawScore ?? null
+      resultData?.displayScore ??
+      resultData?.DisplayScore ??
+      resultData?.rawScore ??
+      resultData?.RawScore ??
+      null
     const maxDisplayScore =
-      resultData?.maxDisplayScore ?? resultData?.maxScore ?? null
-    const isPassed =
-      typeof resultData?.passed === "boolean" ? resultData.passed : null
+      resultData?.maxDisplayScore ??
+      resultData?.MaxDisplayScore ??
+      resultData?.maxScore ??
+      resultData?.MaxScore ??
+      null
+    const rawPassed = resultData?.passed ?? resultData?.Passed
+    const isPassed = typeof rawPassed === "boolean" ? rawPassed : null
     const passStatusStr = isPassed === true
       ? sq.resultPassed
       : isPassed === false
         ? sq.resultFailed
         : sq.pendingGrading
 
-    const submittedAtMs = resultData?.submittedAt
-      ? new Date(resultData.submittedAt).getTime()
+    const submittedAtRaw = resultData?.submittedAt ?? resultData?.SubmittedAt
+    const submittedAtMs = submittedAtRaw
+      ? new Date(submittedAtRaw).getTime()
       : Number.NaN
     const submittedDateStr = Number.isFinite(submittedAtMs)
       ? formatDateTime(submittedAtMs)
       : "—"
 
-    const timeSpentSecs = Number(resultData?.timeSpentSeconds)
+    const timeSpentSecs = Number(
+      resultData?.timeSpentSeconds ?? resultData?.TimeSpentSeconds,
+    )
     const timeSpentFormatted = Number.isFinite(timeSpentSecs)
       ? interpolate(sq.timeSpentDuration, {
         minutes: Math.floor(Math.max(0, timeSpentSecs) / 60),
@@ -1125,8 +1286,31 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       })
       : "—"
 
-    const rawResultQuestions = Array.isArray(resultData?.questions)
-      ? resultData.questions
+    const rawAttempts = Array.isArray(resultData?.attempts)
+      ? resultData.attempts
+      : Array.isArray(resultData?.Attempts)
+        ? resultData.Attempts
+        : []
+    const attemptsList = rawAttempts
+      .map((a) => ({
+        attemptNumber: a.attemptNumber ?? a.AttemptNumber,
+        status: a.status ?? a.Status,
+        submittedAt: a.submittedAt ?? a.SubmittedAt,
+        displayScore: a.displayScore ?? a.DisplayScore,
+        maxDisplayScore: a.maxDisplayScore ?? a.MaxDisplayScore,
+        passed: a.passed ?? a.Passed,
+      }))
+      .filter((a) => a.attemptNumber != null)
+    const activeAttemptNumber =
+      resultData?.attemptNumber ??
+      resultData?.AttemptNumber ??
+      selectedAttemptNumber ??
+      null
+
+    const rawResultQuestionsSource =
+      resultData?.questions ?? resultData?.Questions
+    const rawResultQuestions = Array.isArray(rawResultQuestionsSource)
+      ? rawResultQuestionsSource
       : Array.isArray(resultData?.results)
         ? resultData.results.map((result) => ({
           ...result,
@@ -1134,13 +1318,41 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
           points: undefined,
         }))
         : []
+    const activeSessionAttemptNum =
+      attemptData?.attemptNumber ?? attemptData?.AttemptNumber
+    const isSameAttemptAsActiveSession =
+      activeSessionAttemptNum != null &&
+      activeAttemptNumber != null &&
+      Number(activeSessionAttemptNum) === Number(activeAttemptNumber)
     const resultQuestions = mergeQuizResultQuestions(
       rawResultQuestions,
-      questions,
+      isSameAttemptAsActiveSession ? questions : [],
     )
 
+    const resultStatusLower = String(
+      resultData?.status ?? resultData?.Status ?? "",
+    )
+      .trim()
+      .toLowerCase()
+    const hasPendingEssay = resultQuestions.some((q) => {
+      const isEssay = String(q?.type || "").trim().toLowerCase() === "essay"
+      const hasEarned = q?.pointsEarned !== undefined && q?.pointsEarned !== null
+      const qStatusLower = String(q?.status || "").trim().toLowerCase()
+      return (
+        (isEssay && !hasEarned) ||
+        qStatusLower.includes("chờ") ||
+        qStatusLower.includes("pending")
+      )
+    })
+    const isProvisionalScore =
+      displayScore != null &&
+      (isPassed === null ||
+        resultStatusLower.includes("chờ") ||
+        resultStatusLower.includes("pending") ||
+        hasPendingEssay)
+
     return (
-      <div className="min-h-screen bg-[#f4f5f7] dark:bg-[#121212] pb-24 font-sans text-gray-850 dark:text-gray-200">
+      <div className="min-h-screen bg-[#f4f5f7] dark:bg-[#121212] pb-28 sm:pb-32 font-sans text-gray-850 dark:text-gray-200">
         <div className="max-w-4xl mx-auto p-4 md:p-8 flex flex-col gap-6">
 
           {(quizResultError || hasMalformedResult) && (
@@ -1164,8 +1376,61 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
             </div>
           )}
 
+          {attemptsList.length > 1 && (
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] p-4 shadow-sm flex flex-col gap-3">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                {sq.attemptHistoryTitle || "Lịch sử các lần làm bài"}
+              </span>
+              <div
+                role="tablist"
+                aria-label={sq.attemptHistoryTitle || "Lịch sử các lần làm bài"}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {attemptsList.map((attemptItem) => {
+                  const isCurrentAttempt =
+                    activeAttemptNumber != null &&
+                    Number(attemptItem.attemptNumber) === Number(activeAttemptNumber)
+                  const attemptScoreText =
+                    attemptItem.displayScore != null
+                      ? `${attemptItem.displayScore}/${attemptItem.maxDisplayScore ?? maxDisplayScore ?? 10}`
+                      : (sq.pendingShort || "Chờ chấm")
+                  return (
+                    <button
+                      key={attemptItem.attemptNumber}
+                      type="button"
+                      role="tab"
+                      aria-selected={isCurrentAttempt}
+                      disabled={isQuizResultFetching}
+                      onClick={() => handleSelectAttempt(attemptItem.attemptNumber)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-60 flex items-center gap-2 ${
+                        isCurrentAttempt
+                          ? "bg-[#990011] dark:bg-[#B20514] text-white border-[#990011] dark:border-[#B20514] shadow-sm"
+                          : "bg-gray-50 dark:bg-[#222222] text-gray-700 dark:text-gray-300 border-border dark:border-[#3F3F3F] hover:bg-gray-100 dark:hover:bg-[#2A2A2A]"
+                      }`}
+                    >
+                      <span>
+                        {interpolate(sq.attemptItemLabel || "Lần {{number}}", {
+                          number: attemptItem.attemptNumber,
+                        })}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                          isCurrentAttempt
+                            ? "bg-white/20 text-white"
+                            : "bg-gray-200/80 dark:bg-[#333333] text-gray-600 dark:text-gray-300"
+                        }`}
+                      >
+                        {attemptScoreText}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* ─── Top Result Header Banner Card ─── */}
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] p-6 md:p-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] p-6 md:p-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative shadow-sm overflow-hidden">
             {/* Left Edge Accent Bar */}
             <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#990011] rounded-l-2xl" />
 
@@ -1193,7 +1458,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
               {/* Score Display */}
               <div className="flex flex-col gap-0.5">
                 <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">
-                  {sq.score}
+                  {isProvisionalScore ? (sq.provisionalScore || "ĐIỂM TẠM TÍNH") : sq.score}
                 </span>
                 <div className="flex items-baseline">
                   <span className="text-3xl md:text-4xl font-black text-[#990011] dark:text-[#FF6B6B] tracking-tight">
@@ -1205,6 +1470,11 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                     </span>
                   )}
                 </div>
+                {isProvisionalScore && (
+                  <span className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                    {sq.provisionalScoreNote || "Chưa bao gồm câu tự luận đang chờ chấm"}
+                  </span>
+                )}
               </div>
 
               {/* Vertical Divider */}
@@ -1216,17 +1486,17 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                   {sq.status}
                 </span>
                 {isPassed === true ? (
-                  <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 text-xs font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-2xs">
+                  <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 text-xs font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-sm">
                     <Check size={13} className="stroke-[3]" />
                     <span>{passStatusStr}</span>
                   </span>
                 ) : isPassed === false ? (
-                  <span className="bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/40 text-xs font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-2xs">
+                  <span className="bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/40 text-xs font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-sm">
                     <X size={13} className="stroke-[3]" />
                     <span>{passStatusStr}</span>
                   </span>
                 ) : (
-                  <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 text-xs font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-2xs">
+                  <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 text-xs font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-sm">
                     <Clock size={13} />
                     <span>{passStatusStr}</span>
                   </span>
@@ -1300,7 +1570,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
               return (
                 <div
                   key={q.questionId || q.id || qIdx}
-                  className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] overflow-hidden shadow-xs"
+                  className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-border dark:border-[#3F3F3F] overflow-hidden shadow-sm"
                 >
                   {/* Card Header Bar */}
                   <div
@@ -1354,20 +1624,19 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                   </div>
 
                   {/* Question Image Media (Image below content, small scale, un-cropped) */}
-                  {getQuestionImageUrl(q) && (
-                    <div className="mx-5 mt-2 rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2">
-                      <img
-                        src={getQuestionImageUrl(q)}
-                        alt={interpolate(sq.questionIllustration, { number: qIdx + 1 })}
-                        className="max-h-56 max-w-full w-auto h-auto object-contain rounded-xl shadow-xs"
-                      />
-                    </div>
-                  )}
+                  <QuizQuestionImage
+                    src={getQuestionImageUrl(q)}
+                    alt={interpolate(sq.questionIllustration, { number: qIdx + 1 })}
+                    wrapperClassName="mx-5 mt-2 rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2"
+                  />
 
                   {/* Question Audio Media (Audio play below image) */}
                   {getQuestionAudioUrl(q) && (
-                    <div className="mx-5 mt-3 p-3 bg-red-50/20 dark:bg-red-950/20 border border-red-100 dark:border-red-900/40 rounded-2xl flex items-center gap-3 shadow-2xs">
-                      <audio controls src={getQuestionAudioUrl(q)} className="w-full h-10 rounded-xl" />
+                    <div className="mx-5 mt-3 p-3 bg-red-50/20 dark:bg-red-950/20 border border-red-100 dark:border-red-900/40 rounded-2xl flex items-center gap-3 shadow-sm">
+                      <QuizQuestionAudio
+                        src={getQuestionAudioUrl(q)}
+                        errorLabel={sq.audioUnavailable || "Không thể tải âm thanh"}
+                      />
                     </div>
                   )}
 
@@ -1499,7 +1768,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
                   {/* Correct Answer Display Box Below Question */}
                   {hasAnswerKey && correctAnswers.length > 0 && (
-                    <div className="mx-5 mb-5 p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2.5 shadow-2xs">
+                    <div className="mx-5 mb-5 p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-2.5 shadow-sm">
                       <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>
                         {sq.correctAnswer}
@@ -1543,7 +1812,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
         </div>
 
         {/* ─── Bottom Sticky Action Bar ─── */}
-        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#1A1A1A] border-t border-border dark:border-[#3F3F3F] px-6 py-3.5 flex justify-end items-center gap-3 z-40 shadow-lg">
+        <div
+          ref={resultFooterRef}
+          className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#1A1A1A] border-t border-border dark:border-[#3F3F3F] px-6 py-3.5 flex justify-end items-center gap-3 z-30 shadow-lg"
+        >
           <button
             type="button"
             onClick={handleBack}
@@ -1569,10 +1841,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
   // ─── STEP 2: EXAM PROGRESSION UI (Full Page, Standalone Route, Custom Layout) ───
   return (
-    <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#121212] flex flex-col overflow-hidden font-sans text-gray-850 dark:text-gray-200">
+    <div className="h-dvh bg-[#f8f9fa] dark:bg-[#121212] flex flex-col overflow-hidden font-sans text-gray-850 dark:text-gray-200">
 
       {/* ─── TOP HEADER (Full Width) ─── */}
-      <div className="bg-white dark:bg-[#1A1A1A] border-b border-border dark:border-[#3F3F3F] px-6 py-3.5 flex items-center justify-between shadow-2xs shrink-0 select-none">
+      <div className="bg-white dark:bg-[#1A1A1A] border-b border-border dark:border-[#3F3F3F] px-6 py-3.5 flex items-center justify-between shadow-sm shrink-0 select-none">
 
         {/* Header Left: Title + Online/Status Pill */}
         <div className="flex items-center gap-4">
@@ -1619,7 +1891,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
           </div>
 
           {/* TIMER BOX (Prominently placed on RIGHT SIDE of header) */}
-          <div className={`px-4 py-2 border rounded-full flex items-center gap-2 font-black tracking-wider text-base md:text-lg shadow-2xs transition-all ${isLowTime
+          <div className={`px-4 py-2 border rounded-full flex items-center gap-2 font-black tracking-wider text-base md:text-lg shadow-sm transition-all ${isLowTime
             ? "bg-red-50 dark:bg-red-950/30 text-red-650 dark:text-red-400 border-red-200 dark:border-red-900/40 animate-pulse"
             : "bg-gray-50 dark:bg-[#222222] text-gray-900 dark:text-white border-border dark:border-[#3F3F3F]"
             }`}>
@@ -1655,11 +1927,11 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
         {/* ─── LEFT COLUMN: Active Question Card ─── */}
         <div className="flex-1 flex flex-col gap-6">
           {questions.length === 0 ? (
-            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-12 text-center text-gray-400 dark:text-gray-500 font-bold shadow-xs">
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-12 text-center text-gray-400 dark:text-gray-500 font-bold shadow-sm">
               {sq.noQuestions}
             </div>
           ) : (
-            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 md:p-8 flex flex-col gap-6 shadow-xs relative">
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 md:p-8 flex flex-col gap-6 shadow-sm relative">
 
               {/* Question Header: Number + Skill Tag Badge */}
               <div className="flex justify-between items-center border-b border-border dark:border-[#3F3F3F] pb-4 select-none">
@@ -1682,7 +1954,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                     type="button"
                     onClick={() => toggleMarkForReview(currentQuestion?.id)}
                     className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${markedQuestions[currentQuestion?.id]
-                      ? "border-red-500 bg-red-50 dark:bg-red-950/30 text-red-500 shadow-2xs"
+                      ? "border-red-500 bg-red-50 dark:bg-red-950/30 text-red-500 shadow-sm"
                       : "border-border dark:border-[#3F3F3F] text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50/50 dark:hover:bg-red-950/20"
                       }`}
                     title={
@@ -1711,20 +1983,19 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
               </div>
 
               {/* Question Image Media (Image below content, small scale, un-cropped) */}
-              {getQuestionImageUrl(currentQuestion) && (
-                <div className="rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2">
-                  <img
-                    src={getQuestionImageUrl(currentQuestion)}
-                    alt={interpolate(sq.questionIllustration, { number: currentIndex + 1 })}
-                    className="max-h-56 max-w-full w-auto h-auto object-contain rounded-xl shadow-xs"
-                  />
-                </div>
-              )}
+              <QuizQuestionImage
+                src={getQuestionImageUrl(currentQuestion)}
+                alt={interpolate(sq.questionIllustration, { number: currentIndex + 1 })}
+                wrapperClassName="rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2"
+              />
 
               {/* Question Audio Media (Audio play below image) */}
               {getQuestionAudioUrl(currentQuestion) && (
-                <div className="p-3 bg-red-50/20 dark:bg-red-950/20 border border-red-100 dark:border-red-900/40 rounded-2xl flex items-center gap-3 shadow-2xs">
-                  <audio controls src={getQuestionAudioUrl(currentQuestion)} className="w-full h-10 rounded-xl" />
+                <div className="p-3 bg-red-50/20 dark:bg-red-950/20 border border-red-100 dark:border-red-900/40 rounded-2xl flex items-center gap-3 shadow-sm">
+                  <QuizQuestionAudio
+                    src={getQuestionAudioUrl(currentQuestion)}
+                    errorLabel={sq.audioUnavailable || "Không thể tải âm thanh"}
+                  />
                 </div>
               )}
 
@@ -1755,7 +2026,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                             onClick={() => handleSingleOptionSelect(currentQuestion.id, optIdx)}
                             aria-pressed={isSelected}
                             className={`w-full text-left flex items-center gap-4 p-4 md:p-5 border rounded-2xl cursor-pointer select-none transition-all active:scale-[0.99] ${isSelected
-                              ? "border-[#990011] dark:border-[#FF6B6B] bg-red-50/10 dark:bg-red-950/20 shadow-xs"
+                              ? "border-[#990011] dark:border-[#FF6B6B] bg-red-50/10 dark:bg-red-950/20 shadow-sm"
                               : "border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50/80 dark:hover:bg-[#2A2A2A]"
                               }`}
                           >
@@ -1786,14 +2057,14 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                             onClick={() => handleMultipleOptionToggle(currentQuestion.id, optIdx)}
                             aria-pressed={isSelected}
                             className={`w-full text-left flex items-center gap-4 p-4 md:p-5 border rounded-2xl cursor-pointer select-none transition-all active:scale-[0.99] ${isSelected
-                              ? "border-[#990011] dark:border-[#FF6B6B] bg-red-50/10 dark:bg-red-950/20 shadow-xs"
+                              ? "border-[#990011] dark:border-[#FF6B6B] bg-red-50/10 dark:bg-red-950/20 shadow-sm"
                               : "border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50/80 dark:hover:bg-[#2A2A2A]"
                               }`}
                           >
                             <span
                               aria-hidden="true"
                               className={`w-5 h-5 rounded border flex items-center justify-center ${isSelected
-                                ? "border-[#990011] dark:border-[#FF6B6B] bg-[#990011] dark:bg-[#FF6B6B] text-white"
+                                ? "border-[#990011] dark:border-[#B20514] bg-[#990011] dark:bg-[#B20514] text-white"
                                 : "border-gray-300 dark:border-gray-600 bg-white dark:bg-[#1A1A1A]"
                                 }`}
                             >
@@ -1825,7 +2096,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                             onClick={() => handleSingleOptionSelect(currentQuestion.id, optIdx)}
                             aria-pressed={isSelected}
                             className={`w-full text-left flex items-center gap-4 p-4 md:p-5 border rounded-2xl cursor-pointer select-none transition-all active:scale-[0.99] ${isSelected
-                              ? "border-[#990011] dark:border-[#FF6B6B] bg-red-50/10 dark:bg-red-950/20 shadow-xs"
+                              ? "border-[#990011] dark:border-[#FF6B6B] bg-red-50/10 dark:bg-red-950/20 shadow-sm"
                               : "border-border dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50/80 dark:hover:bg-[#2A2A2A]"
                               }`}
                           >
@@ -1917,7 +2188,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
         {/* ─── RIGHT COLUMN: Questions List Grid (PLACED ON RIGHT SIDE AS REQUESTED) ─── */}
         <div className="w-full lg:w-80 shrink-0 select-none">
-          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-5 md:p-6 flex flex-col gap-4 shadow-xs">
+          <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-5 md:p-6 flex flex-col gap-4 shadow-sm">
 
             {/* Sidebar Title */}
             <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pb-3">
@@ -1958,7 +2229,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
                 let btnStyle = "bg-white dark:bg-[#222222] border border-border dark:border-[#3F3F3F] text-gray-700 dark:text-gray-300 font-bold hover:bg-gray-100 dark:hover:bg-[#2A2A2A]"
                 if (isCurrent) {
-                  btnStyle = "bg-[#990011] text-white font-extrabold shadow-xs border-[#990011]"
+                  btnStyle = "bg-[#990011] text-white font-extrabold shadow-sm border-[#990011]"
                 } else if (isAnswered) {
                   btnStyle = "bg-gray-200 dark:bg-[#333333] border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white font-extrabold"
                 }
@@ -1980,7 +2251,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                   >
                     <span>{idx + 1}</span>
                     {isMarked && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full flex items-center justify-center border border-white dark:border-[#1A1A1A] shadow-xs">
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full flex items-center justify-center border border-white dark:border-[#1A1A1A] shadow-sm">
                         <Flag className="w-2 h-2 text-white fill-white" />
                       </span>
                     )}
@@ -1995,7 +2266,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       </div>
 
       {/* ─── BOTTOM FOOTER NAVIGATION BAR ─── */}
-      <div className="bg-white dark:bg-[#1A1A1A] border-t border-border dark:border-[#3F3F3F] px-6 py-3.5 flex items-center justify-between shadow-xs shrink-0 select-none">
+      <div
+        ref={examFooterRef}
+        className="bg-white dark:bg-[#1A1A1A] border-t border-border dark:border-[#3F3F3F] px-6 py-3.5 flex items-center justify-between shadow-sm shrink-0 select-none"
+      >
 
         {/* Left: Previous Question */}
         <button
@@ -2036,7 +2310,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       {/* ─── SUBMIT CONFIRMATION MODAL ─── */}
       {showSubmitConfirmModal && (
         <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
           role="presentation"
         >
           <div

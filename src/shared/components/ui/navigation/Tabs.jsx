@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useId } from "react"
 import { motion, LayoutGroup } from "framer-motion"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import { M3_MOTION } from "@/shared/constants/motion"
 import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
@@ -200,25 +201,48 @@ const Tabs = memo(
       onChange(tabKey)
     }
 
+    const scrollTabsBy = (delta) => {
+      const el = scrollContainerRef.current
+      if (!el) return
+      if (typeof el.scrollBy === "function") {
+        el.scrollBy({ left: delta, behavior: "smooth" })
+      } else {
+        el.scrollLeft += delta
+      }
+    }
+
     return (
       <LayoutGroup id={layoutGroupId}>
-        <div
-          ref={scrollContainerRef}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUpOrLeave}
-          onMouseLeave={handleMouseUpOrLeave}
-          onWheel={handleWheel}
-          onScroll={updateScrollState}
-          style={{
-            scrollbarWidth: "none",
-            msOverflowStyle: "none",
-            ...(edgeMask
-              ? { maskImage: edgeMask, WebkitMaskImage: edgeMask }
-              : {}),
-          }}
-          className={`w-full min-w-0 flex items-end overflow-x-auto select-none touch-pan-x overscroll-x-contain border-b border-border dark:border-[#3F3F3F] scrollbar-none ${className}`}
-        >
+        <div className="relative flex items-end w-full min-w-0">
+          {canScrollLeft && (
+            <button
+              type="button"
+              aria-label="Scroll tabs left"
+              onClick={() => scrollTabsBy(-160)}
+              className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white/95 text-gray-600 shadow-sm transition-colors hover:text-[#990011] dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-gray-300 dark:hover:text-white cursor-pointer"
+            >
+              <ChevronLeft size={15} />
+            </button>
+          )}
+          <div
+            ref={scrollContainerRef}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUpOrLeave}
+            onMouseLeave={handleMouseUpOrLeave}
+            onWheel={handleWheel}
+            onScroll={updateScrollState}
+            style={{
+              scrollbarWidth: "none",
+              msOverflowStyle: "none",
+              ...(edgeMask
+                ? { maskImage: edgeMask, WebkitMaskImage: edgeMask }
+                : {}),
+            }}
+            className={`w-full min-w-0 flex items-end overflow-x-auto select-none touch-pan-x overscroll-x-contain border-b border-border dark:border-[#3F3F3F] scrollbar-none ${
+              canScrollLeft ? "pl-7" : ""
+            } ${canScrollRight ? "pr-7" : ""} ${className}`}
+          >
           {tabs.map((tab) => {
             const tabKey = tab.id ?? tab.value
             const Icon = tab.icon
@@ -346,6 +370,17 @@ const Tabs = memo(
               </button>
             )
           })}
+          </div>
+          {canScrollRight && (
+            <button
+              type="button"
+              aria-label="Scroll tabs right"
+              onClick={() => scrollTabsBy(160)}
+              className="absolute right-0 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white/95 text-gray-600 shadow-sm transition-colors hover:text-[#990011] dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-gray-300 dark:hover:text-white cursor-pointer"
+            >
+              <ChevronRight size={15} />
+            </button>
+          )}
         </div>
       </LayoutGroup>
     )

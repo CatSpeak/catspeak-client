@@ -1,5 +1,4 @@
-// eslint-disable-next-line import/no-unresolved
-import test from "node:test"
+import { test } from "vitest"
 // The repository's alias-only import resolver does not recognize Node's built-in protocol.
 // eslint-disable-next-line import/no-unresolved
 import assert from "node:assert/strict"
@@ -91,9 +90,69 @@ test("enrollment eligibility does not treat malformed limits as available", () =
   )
 })
 
-test("safe media URLs reject executable schemes and embedded credentials", () => {
+test("enrollment eligibility trusts remainingSlots when the class is full", () => {
+  const nowMs = Date.parse("2026-07-25T00:00:00.000Z")
+
+  // /explore-courses/class/6: capacity 5, remainingSlots 0, enrolledCount 0.
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, capacity: 5, enrolledCount: 0, remainingSlots: 0 },
+      nowMs,
+    }),
+    "full",
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, capacity: 5, enrolledCount: 0, remainingSlots: "0" },
+      nowMs,
+    }),
+    "full",
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, capacity: 5, enrolledCount: 0, remainingSlots: 2 },
+      nowMs,
+    }),
+    null,
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, capacity: 5, enrolledCount: 0, remainingSlots: "abc" },
+      nowMs,
+    }),
+    "unavailable",
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, capacity: 5, enrolledCount: 0, remainingSlots: -1 },
+      nowMs,
+    }),
+    "unavailable",
+  )
+})
+
+test("enrollment eligibility keeps UPCOMING status above remainingSlots", () => {
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, status: "UPCOMING", capacity: 5, remainingSlots: 0 },
+      nowMs: Date.parse("2026-07-25T00:00:00.000Z"),
+    }),
+    "upcoming",
+  )
+})
+
+test("safe media URLs reject executable schemes, protocol-relative, backslashes, control chars, and embedded credentials", () => {
   assert.equal(getSafeMediaUrl("javascript:alert(1)"), null)
+  assert.equal(getSafeMediaUrl("data:text/html,<script>alert(1)</script>"), null)
+  assert.equal(getSafeMediaUrl("vbscript:msgbox(1)"), null)
+  assert.equal(getSafeMediaUrl("//evil.com/video.mp4"), null)
+  assert.equal(getSafeMediaUrl("/\\evil.com/video.mp4"), null)
+  assert.equal(getSafeMediaUrl("https://cdn.example.com/\tbad.mp4"), null)
   assert.equal(getSafeMediaUrl("https://user:secret@example.com/file.png"), null)
+  assert.equal(
+    getSafeMediaUrl("/api/media/recordings/1.mp4"),
+    "https://localhost/api/media/recordings/1.mp4",
+  )
   assert.equal(
     getSafeMediaUrl("https://cdn.example.com/file.png"),
     "https://cdn.example.com/file.png",

@@ -32,7 +32,7 @@ const CannotEditVoucher = ({
 
   return (
     <div className="flex-1 w-full flex items-center justify-center py-12 px-4 my-auto animate-in fade-in zoom-in-95 duration-200">
-      <FluentCard className="w-full max-w-md text-center flex flex-col items-center justify-center shadow-xs">
+      <FluentCard className="w-full max-w-md text-center flex flex-col items-center justify-center shadow-sm">
         {/* Status Icon */}
         <Ban className="w-12 h-12 mb-4 text-amber-500" />
 

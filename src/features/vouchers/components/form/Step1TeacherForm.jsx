@@ -22,6 +22,7 @@ const Step1TeacherForm = ({
   teacherClasses = [],
   estimatedDeposit = 0,
   isEditing = false,
+  isDraft = false,
 }) => {
   const [searchParams] = useSearchParams()
   const classIdParam = searchParams.get("classId")
@@ -29,9 +30,11 @@ const Step1TeacherForm = ({
   const courseIdParam = searchParams.get("courseId")
   const courseNameParam = searchParams.get("courseName")
 
-  // On a bare /workspace/vouchers/create URL the teacher picks the scope here;
-  // when opened from a class/course tab (or editing a draft) it stays locked.
-  const showScopeSelector = !isEditing && !classIdParam && !courseIdParam
+  // On a bare /workspace/vouchers/create URL the teacher picks the scope here.
+  // Opened from a class/course tab, the scope is locked by context; when editing,
+  // only a draft can still change its scope (the page blocks non-draft editing).
+  const showScopeSelector =
+    !classIdParam && !courseIdParam && (!isEditing || isDraft)
 
   // Determine context: Course Scope vs Class Scope
   const isCourseScope = form.scopeType === SCOPE_TYPES.SPECIFIC_COURSES

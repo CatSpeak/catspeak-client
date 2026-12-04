@@ -59,7 +59,7 @@ const WorkspaceLayout = () => {
 
   return (
     <div className="flex-1 h-full overflow-y-auto flex flex-col bg-primaryBg dark:bg-[#0F0F0F] relative">
-      <div className="mx-auto w-full min-w-0 flex-1 flex flex-col">
+      <div className="mx-auto w-full min-w-0 flex-1 flex flex-col px-4 sm:px-6 py-4 sm:py-6 pb-24">
         <Outlet />
       </div>
     </div>

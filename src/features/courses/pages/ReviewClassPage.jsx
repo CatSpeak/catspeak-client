@@ -148,7 +148,7 @@ const ReviewClassPage = () => {
         <button
           type="button"
           onClick={() => navigate("/workspace/profile?tab=completedClass")}
-          className="rounded-lg bg-[#990011] dark:bg-[#FF6B6B] px-4 py-2 text-sm font-semibold text-white dark:text-[#1A1A1A] hover:bg-[#80000e] dark:hover:bg-[#ff8585]"
+          className="rounded-lg bg-[#990011] dark:bg-[#B20514] px-4 py-2 text-sm font-semibold text-white hover:bg-[#80000e] dark:hover:bg-[#990011]"
         >
           {rv.goBack || "Về trang cá nhân"}
         </button>
@@ -193,7 +193,7 @@ const ReviewClassPage = () => {
           <button
             type="button"
             onClick={() => navigate("/workspace/profile?tab=completedClass")}
-            className="cursor-pointer rounded-xl bg-[#990011] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
+            className="cursor-pointer rounded-xl bg-[#990011] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011]"
           >
             {rv.goBack || "Về trang cá nhân"}
           </button>
@@ -260,7 +260,7 @@ const ReviewClassPage = () => {
             {/* Left: Thumbnail / Initial Letter Fallback + Course Name + Teacher */}
             <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
               {classThumbnailUrl && !thumbError ? (
-                <div className="w-[84px] sm:w-[96px] h-[56px] sm:h-[64px] min-w-[84px] sm:min-w-[96px] rounded-xl sm:rounded-2xl overflow-hidden shrink-0 shadow-xs border border-gray-100 dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#2A2A2A]">
+                <div className="w-[84px] sm:w-[96px] h-[56px] sm:h-[64px] min-w-[84px] sm:min-w-[96px] rounded-xl sm:rounded-2xl overflow-hidden shrink-0 shadow-sm border border-gray-100 dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#2A2A2A]">
                   <img
                     src={classThumbnailUrl}
                     alt={context.courseName || context.className || "Thumbnail"}
@@ -269,7 +269,7 @@ const ReviewClassPage = () => {
                   />
                 </div>
               ) : (
-                <div className="w-[84px] sm:w-[96px] h-[56px] sm:h-[64px] min-w-[84px] sm:min-w-[96px] rounded-xl sm:rounded-2xl flex items-center justify-center bg-[#5C6AC4] text-lg sm:text-xl font-bold text-white shrink-0 shadow-xs">
+                <div className="w-[84px] sm:w-[96px] h-[56px] sm:h-[64px] min-w-[84px] sm:min-w-[96px] rounded-xl sm:rounded-2xl flex items-center justify-center bg-[#5C6AC4] text-lg sm:text-xl font-bold text-white shrink-0 shadow-sm">
                   {initialLetter}
                 </div>
               )}
@@ -342,7 +342,7 @@ const ReviewClassPage = () => {
         {/* Section 1: Detailed ratings */}
         <div>
           <div className="flex items-center gap-2.5 mb-3">
-            <span className="flex h-6 w-6 min-w-[24px] min-h-[24px] items-center justify-center rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-xs font-bold text-white dark:text-[#1A1A1A] shrink-0">
+            <span className="flex h-6 w-6 min-w-[24px] min-h-[24px] items-center justify-center rounded-full bg-[#990011] dark:bg-[#B20514] text-xs font-bold text-white shrink-0">
               1
             </span>
             <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
@@ -396,7 +396,7 @@ const ReviewClassPage = () => {
         {/* Section 2: Comment experience */}
         <div>
           <div className="flex items-center gap-2.5 mb-3">
-            <span className="flex h-6 w-6 min-w-[24px] min-h-[24px] items-center justify-center rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-xs font-bold text-white dark:text-[#1A1A1A] shrink-0">
+            <span className="flex h-6 w-6 min-w-[24px] min-h-[24px] items-center justify-center rounded-full bg-[#990011] dark:bg-[#B20514] text-xs font-bold text-white shrink-0">
               2
             </span>
             <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
@@ -456,7 +456,7 @@ const ReviewClassPage = () => {
           <button
             type="button"
             onClick={() => setShowLeaveConfirm(true)}
-            className="rounded-xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] transition active:scale-[0.98] cursor-pointer shadow-2xs"
+            className="rounded-xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] transition active:scale-[0.98] cursor-pointer shadow-sm"
           >
             {rv.back || "Quay lại"}
           </button>
@@ -465,7 +465,7 @@ const ReviewClassPage = () => {
             type="button"
             disabled={isSubmitting}
             onClick={handleSubmit}
-            className="rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] px-6 sm:px-8 py-2.5 text-xs sm:text-sm font-semibold text-white dark:text-[#1A1A1A] transition active:scale-[0.98] cursor-pointer shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] px-6 sm:px-8 py-2.5 text-xs sm:text-sm font-semibold text-white transition active:scale-[0.98] cursor-pointer shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? "..." : rv.submit || "Gửi đánh giá"}
           </button>
@@ -496,7 +496,7 @@ const ReviewClassPage = () => {
             <button
               type="button"
               onClick={confirmLeave}
-              className="rounded-lg bg-[#B10A0A] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#1A1A1A] transition hover:bg-[#870003] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585]"
+              className="rounded-lg bg-[#B10A0A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#870003] dark:bg-[#B20514] dark:hover:bg-[#990011]"
             >
               {rv.leave || "Rời khỏi"}
             </button>

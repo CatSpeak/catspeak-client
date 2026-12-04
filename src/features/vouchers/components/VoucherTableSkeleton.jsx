@@ -93,7 +93,7 @@ const VoucherTableSkeleton = ({ rows = 5 }) => {
         {Array.from({ length: 3 }).map((_, idx) => (
           <div
             key={idx}
-            className="p-4 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/80 dark:border-[#3F3F3F] space-y-3 shadow-xs"
+            className="p-4 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/80 dark:border-[#3F3F3F] space-y-3 shadow-sm"
           >
             {/* Header: Code & Status */}
             <div className="flex items-center justify-between gap-2">

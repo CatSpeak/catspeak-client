@@ -16,6 +16,30 @@ import {
   TEACHER_HIGHLIGHT_TAGS,
   getTeacherTagLabel,
 } from "../constants/teacherEvaluation"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const ReviewerModalAvatar = ({ src, name }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt={name || "Học viên"}
+        onError={() => setFailedSrc(safeSrc)}
+        className="h-full w-full object-cover"
+      />
+    )
+  }
+
+  return (
+    <span className="flex h-full w-full items-center justify-center text-[10px] font-black text-slate-500 dark:text-gray-300">
+      {(name || "H").slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
 
 /**
  * Modal hiển thị toàn bộ nhận xét học viên kèm Filter & Infinite Scroll (BR-EX-GV-09, Ticket 08)
@@ -348,7 +372,7 @@ const TeacherReviewsModal = ({
             onClick={() => setSelectedTag("ALL")}
             className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
               selectedTag === "ALL"
-                ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                ? "border-[#990011] bg-[#990011] text-white dark:border-[#B20514] dark:bg-[#B20514]"
                 : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
             }`}
           >
@@ -361,7 +385,7 @@ const TeacherReviewsModal = ({
               onClick={() => setSelectedTag(tag.code)}
               className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                 selectedTag === tag.code
-                  ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                  ? "border-[#990011] bg-[#990011] text-white dark:border-[#B20514] dark:bg-[#B20514]"
                   : "border-slate-200 text-slate-600 hover:border-[#990011]/40 dark:border-[#3F3F3F] dark:text-gray-300"
               }`}
             >
@@ -443,23 +467,13 @@ const TeacherReviewsModal = ({
               return (
                 <div
                   key={rev.reviewId}
-                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs flex flex-col gap-2.5"
+                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm flex flex-col gap-2.5"
                 >
                   <div className="flex items-center justify-between">
                     {/* Student avatar + name (BR-EX-GV-09) */}
                     <span className="flex min-w-0 items-center gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                       <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-[#2A2A2A]">
-                        {rev.studentAvatar ? (
-                          <img
-                            src={rev.studentAvatar}
-                            alt={rev.studentName || "Học viên"}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span className="flex h-full w-full items-center justify-center text-[10px] font-black text-slate-500 dark:text-gray-300">
-                            {(rev.studentName || "H").slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
+                        <ReviewerModalAvatar src={rev.studentAvatar} name={rev.studentName} />
                       </span>
                       <span className="truncate">{rev.studentName}</span>
                       {rev.isAnonymous && (

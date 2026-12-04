@@ -215,6 +215,7 @@ export default {
 
       // LearnerSection
       addLearner: "添加学员",
+      removeLearner: "移除学员 {{name}}",
       emailPlaceholder: "输入学员邮箱",
       adding: "添加中",
       add: "添加",

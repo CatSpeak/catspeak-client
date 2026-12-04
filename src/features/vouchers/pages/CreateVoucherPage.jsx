@@ -223,7 +223,7 @@ const CreateVoucherPage = () => {
 
   if (isEditing && (isDetailError || !voucherDetail)) {
     return (
-      <div className="p-8 text-center bg-white dark:bg-[#1A1A1A] rounded-3xl border border-slate-200 dark:border-[#3F3F3F] max-w-lg mx-auto my-12 shadow-xs">
+      <div className="p-8 text-center bg-white dark:bg-[#1A1A1A] rounded-3xl border border-slate-200 dark:border-[#3F3F3F] max-w-lg mx-auto my-12 shadow-sm">
         <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
         <h3 className="text-base font-bold text-slate-900 dark:text-white">
           {t?.vouchers?.notFound || "Không tìm thấy thông tin voucher"}
@@ -306,6 +306,7 @@ const CreateVoucherPage = () => {
             teacherClasses={teacherClasses}
             estimatedDeposit={estimatedDeposit}
             isEditing={isEditing}
+            isDraft={isDraftStatus}
           />
         ) : (
           <Step2TeacherDeposit

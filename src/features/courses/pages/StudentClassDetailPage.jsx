@@ -84,7 +84,6 @@ const StudentClassDetailPage = () => {
     refetch: refetchDetail,
   } = useGetStudentClassDetailQuery(id, {
     skip: !id,
-    refetchOnMountOrArgChange: true,
   })
   const [enrollInCourse, { isLoading: isEnrolling }] = useEnrollInCourseMutation()
   const { data: profileResponse } = useGetUserProfileQuery()
@@ -246,7 +245,7 @@ const StudentClassDetailPage = () => {
       <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
         <span>{scd.classLoadFailed || "This class could not be loaded. Please try again."}</span>
         {id && (
-          <button type="button" onClick={refetchDetail} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer">
+          <button type="button" onClick={refetchDetail} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer">
             {scd.retry || "Try again"}
           </button>
         )}
@@ -344,7 +343,7 @@ const StudentClassDetailPage = () => {
                 <button
                   type="button"
                   onClick={() => navigate(`/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`)}
-                  className="h-10 px-5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
+                  className="h-10 px-5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   <Video size={14} className="fill-white" />
                   <span>{c.student?.joinRoom || c.joinRoom || "Vào phòng học"}</span>
@@ -359,7 +358,7 @@ const StudentClassDetailPage = () => {
                       navigate("/chat")
                     }
                   }}
-                  className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-xs cursor-pointer"
+                  className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   <MessageSquare size={14} className="fill-[#990011] dark:fill-[#FF6B6B]" />
                   <span>{c.student?.chat || "Chat"}</span>
@@ -387,7 +386,7 @@ const StudentClassDetailPage = () => {
               type="button"
               onClick={refetchDetail}
               disabled={isDetailFetching}
-              className="rounded-full bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 font-semibold text-white disabled:opacity-50 cursor-pointer"
+              className="rounded-full bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
               {isDetailFetching ? scd.refreshingClass : scd.recheckEnrollment}
             </button>

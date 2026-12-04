@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useId, useRef, useState } from "react"
 import {
   X,
   Users,
@@ -14,6 +14,30 @@ import { useGetVoucherUsagesQuery } from "../api/vouchersApi"
 import { formatCurrency, formatVoucherDate } from "../utils/voucherTransforms"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const UsageUserAvatar = ({ src }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (safeSrc && !imgError) {
+    return (
+      <img
+        src={safeSrc}
+        alt=""
+        onError={() => setFailedSrc(safeSrc)}
+        className="w-7 h-7 rounded-full object-cover shrink-0"
+      />
+    )
+  }
+
+  return (
+    <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-[#272727] flex items-center justify-center text-slate-500 dark:text-neutral-400 shrink-0">
+      <User className="w-3.5 h-3.5" />
+    </div>
+  )
+}
 
 const VoucherUsagesModal = ({
   voucher,
@@ -30,6 +54,60 @@ const VoucherUsagesModal = ({
   const pageSize = 10
 
   const effectiveId = voucher?.id || voucherId
+  const isModalVisible = isOpen !== false && Boolean(effectiveId)
+  const dialogRef = useRef(null)
+  const previousFocusRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+  const titleId = useId()
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!isModalVisible) return undefined
+    previousFocusRef.current = document.activeElement
+    const firstFocusable = dialogRef.current?.querySelector(
+      "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    )
+    ;(firstFocusable || dialogRef.current)?.focus?.()
+
+    const handleKeyDown = (event) => {
+      if (!dialogRef.current) return
+      if (event.key === "Escape") {
+        event.preventDefault()
+        onCloseRef.current?.()
+        return
+      }
+      if (event.key !== "Tab") return
+      const focusableElements = Array.from(
+        dialogRef.current.querySelectorAll(
+          "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      )
+      if (focusableElements.length === 0) {
+        event.preventDefault()
+        dialogRef.current.focus?.()
+        return
+      }
+      const firstElement = focusableElements[0]
+      const lastElement = focusableElements[focusableElements.length - 1]
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault()
+        lastElement.focus?.()
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault()
+        firstElement.focus?.()
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown)
+      previousFocusRef.current?.focus?.()
+      previousFocusRef.current = null
+    }
+  }, [isModalVisible])
 
   const { data: usagesData, isLoading } = useGetVoucherUsagesQuery(
     {
@@ -80,16 +158,29 @@ const VoucherUsagesModal = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#1A1A1A] border border-slate-200 dark:border-[#3F3F3F] rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        role="presentation"
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative z-10 bg-white dark:bg-[#1A1A1A] border border-slate-200 dark:border-[#3F3F3F] rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-[#272727] bg-slate-50/50 dark:bg-[#202020]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-cath-red-50 dark:bg-red-950/40 text-cath-red-700 dark:text-red-400 flex items-center justify-center shadow-xs">
-              <Users className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-2xl bg-cath-red-50 dark:bg-red-950/40 text-cath-red-700 dark:text-red-400 flex items-center justify-center shadow-sm">
+              <Users className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 id={titleId} className="text-base font-extrabold text-slate-900 dark:text-white">
                 {vt.title || "Lịch sử sử dụng Voucher"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-neutral-400">
@@ -100,9 +191,10 @@ const VoucherUsagesModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-[#272727] transition-colors cursor-pointer"
+            aria-label={t.common?.closeDialog || "Close dialog"}
+            className="p-2 text-slate-500 hover:text-slate-700 dark:text-neutral-400 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-[#272727] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] dark:focus-visible:ring-red-400"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -171,17 +263,7 @@ const VoucherUsagesModal = ({
                   <tr key={usage.id} className="hover:bg-slate-50/60 dark:hover:bg-[#222222] transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2.5">
-                        {usage.userAvatar ? (
-                          <img
-                            src={usage.userAvatar}
-                            alt=""
-                            className="w-7 h-7 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-[#272727] flex items-center justify-center text-slate-500 dark:text-neutral-400">
-                            <User className="w-3.5 h-3.5" />
-                          </div>
-                        )}
+                        <UsageUserAvatar src={usage.userAvatar} />
                         <div>
                           <p className="font-semibold text-slate-900 dark:text-white">
                             {usage.userName || vt.studentFallback || "Học viên"}

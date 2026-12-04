@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
 import { formatLocation } from "../utils/eventFormatters";
 import { formatEventDateTimeLocalized } from "../utils/calendarLocaleFormat";
 import {
@@ -25,6 +27,10 @@ const DEFAULT_COLOR = "#990011";
 const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
   const { t, language } = useLanguage();
   const { userTimeZone } = useTimezone();
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null);
+  const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl);
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
 
   const startTime = event.startTime
     ? formatEventDateTimeLocalized(event.startTime, userTimeZone, language)
@@ -67,10 +73,11 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
           className="w-12 h-12 md:w-14 md:h-14 rounded-full shrink-0 flex items-center justify-center overflow-hidden"
           style={{ backgroundColor: event.color || DEFAULT_COLOR }}
         >
-          {event.thumbnailUrl ? (
+          {safeThumbnailUrl && !thumbnailError ? (
             <img
-              src={event.thumbnailUrl}
+              src={safeThumbnailUrl}
               alt={event.title}
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
               className="w-full h-full object-cover"
             />
           ) : (

@@ -3,7 +3,7 @@ export default {
   personalPage: "My Profile",
   settings: "Settings",
   generalInfo: "Edit Profile",
-  tourGuide: "Take a Tour",
+  tourGuide: "New user guide",
   logout: "Log out",
   soon: "Soon",
   language: "Language",

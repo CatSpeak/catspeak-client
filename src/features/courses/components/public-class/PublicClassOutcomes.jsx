@@ -31,7 +31,7 @@ const PublicClassOutcomes = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-6">
           {outcomes.map((item, idx) => (
-            <div key={idx} className="flex items-start gap-3 bg-white dark:bg-[#222222] p-4 rounded-2xl border border-slate-100 dark:border-[#333333] shadow-2xs">
+            <div key={idx} className="flex items-start gap-3 bg-white dark:bg-[#222222] p-4 rounded-2xl border border-slate-100 dark:border-[#333333] shadow-sm">
               <CheckCircle2 size={20} className="text-[#b20a1c] dark:text-[#FF6B6B] shrink-0 mt-0.5" />
               <span className="text-sm font-medium text-slate-800 dark:text-gray-200 leading-relaxed">
                 {item}
@@ -49,7 +49,7 @@ const PublicClassOutcomes = () => {
             {skills.map((skill, i) => (
               <span
                 key={i}
-                className="bg-white dark:bg-[#222222] border border-border dark:border-[#3F3F3F] hover:border-rose-300 dark:hover:border-rose-500/50 text-slate-800 dark:text-gray-200 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-2xs transition-colors"
+                className="bg-white dark:bg-[#222222] border border-border dark:border-[#3F3F3F] hover:border-rose-300 dark:hover:border-rose-500/50 text-slate-800 dark:text-gray-200 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm transition-colors"
               >
                 + {skill}
               </span>

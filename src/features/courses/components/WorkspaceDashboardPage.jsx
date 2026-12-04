@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { LayoutDashboard, ChevronRight } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
+import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
 
 import DashboardFilterBar from "./analytics/DashboardFilterBar"
 import { ALL_COURSES_VALUE, ALL_CLASSES_VALUE } from "./analytics/filterConstants"
@@ -113,14 +114,19 @@ const WorkspaceDashboardPage = () => {
 
   const updateParams = useCallback(
     (patch) => {
-      const next = new URLSearchParams(searchParams)
-      Object.entries(patch).forEach(([key, val]) => {
-        if (val === undefined || val === null || val === "") next.delete(key)
-        else next.set(key, val)
-      })
-      setSearchParams(next, { replace: true })
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          Object.entries(patch).forEach(([key, val]) => {
+            if (val === undefined || val === null || val === "") next.delete(key)
+            else next.set(key, val)
+          })
+          return next
+        },
+        { replace: true },
+      )
     },
-    [searchParams, setSearchParams],
+    [setSearchParams],
   )
 
   const { data: coursesResponse } = useGetAllCoursesQuery({ page: 1, pageSize: 100, fetchAll: true })
@@ -143,23 +149,23 @@ const WorkspaceDashboardPage = () => {
     [preset, fromDate, toDate, compare, selectedCourse, selectedClass],
   )
 
-  const { data } = useGetDashboardQuery(dashboardParams)
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetDashboardQuery(dashboardParams)
+  const isInitialLoading = isLoading || (isFetching && data === undefined)
   const dashboard = data || {}
 
   const [exportDashboard, { isLoading: isExporting }] = useExportDashboardMutation()
 
   const handleExport = async () => {
     try {
-      const blob = await exportDashboard(dashboardParams).unwrap()
-      if (blob) {
-        const url = window.URL.createObjectURL(new Blob([blob]))
-        const link = document.createElement("a")
-        link.href = url
-        link.setAttribute("download", "catspeak-dashboard-report.csv")
-        document.body.appendChild(link)
-        link.click()
-        link.parentNode.removeChild(link)
-        window.URL.revokeObjectURL(url)
+      const result = await exportDashboard(dashboardParams).unwrap()
+      if (result) {
+        triggerFileDownloadFromResult(result, "catspeak-dashboard-report.csv")
       }
     } catch (err) {
       console.warn("Dashboard export failed:", err)
@@ -307,6 +313,7 @@ const WorkspaceDashboardPage = () => {
         setCourse={(v) => updateParams({ course: v })}
         className={className}
         setClassName={(v) => updateParams({ class: v })}
+        updateFilters={updateParams}
         courses={courses}
         classes={classes}
         onExport={handleExport}
@@ -314,273 +321,382 @@ const WorkspaceDashboardPage = () => {
         resolvedFilter={dashboard?.filter}
       />
 
-      {/* 6 Top KPI Cards */}
-      <AnalyticsKpiGrid items={kpiItems} cols={6} />
-
-      {/* Middle Row: 2 Big Cards (Học viên & Doanh thu) */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        {/* Học viên snapshot */}
-        <SnapshotCard
-          title={secT.students || "Học viên"}
-          subtitle={secT.studentsSubtitle || "Tình hình học viên trong kỳ đang chọn"}
-          onViewDetails={() => handleViewDetails("students")}
-          viewDetailsLabel={viewDetailsLabel}
+      {isInitialLoading ? (
+        <div
+          aria-busy="true"
+          aria-label={dashT.loading || "Đang tải bảng điều khiển..."}
+          className="flex flex-col gap-5"
         >
-          <div className="flex flex-col sm:flex-row gap-4 items-center w-full min-w-0">
-            <div className="flex-1 min-w-0 w-full">
-              <AnalyticsLineChart
-                chartLabels={studentChartLabels}
-                series={[
-                  {
-                    name: kpiT.totalStudents || "Tổng học viên",
-                    values: studentTrendPoints.map((p) => p.totalStudents ?? 0),
-                    color: "#E11D48",
-                  },
-                  {
-                    name: kpiT.newStudents || "Học viên mới",
-                    values: studentTrendPoints.map((p) => p.newStudents ?? 0),
-                    color: "#F97316",
-                  },
-                ]}
-                valueFormatter={(val) => numberVi(val, 0, language)}
-                axisFormatter={(val) => numberVi(Math.round(val), 0, language)}
-              />
-            </div>
-            <div className="w-full sm:w-48 lg:w-56 flex flex-col gap-2.5 flex-shrink-0">
-              <MiniStatBox
-                label={kpiT.newStudents || "Học viên mới"}
-                value={numberVi(students.metrics?.newStudents ?? 0, 0, language)}
-                delta={studentGrowthVal ? `${studentGrowthVal} ${currentCompareNote}` : ""}
-              />
-              <MiniStatBox
-                label={kpiT.returningStudents || "Học viên quay lại"}
-                value={numberVi(students.metrics?.returningStudents ?? 0, 0, language)}
-                delta={studentRetVal ? `${studentRetVal} ${currentCompareNote}` : ""}
-              />
-              <MiniStatBox
-                label={kpiT.retentionRate || "Tỷ lệ duy trì"}
-                value={`${numberVi(students.metrics?.retentionRate ?? 0, 1, language)}%`}
-                delta={studentRetVal ? `${studentRetVal} ${currentCompareNote}` : ""}
-              />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3 mb-4">
+            {KPI_DEFS.map((def) => (
+              <div
+                key={def.key}
+                className="bg-white dark:bg-[#1A1A1A] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl p-4 shadow-sm animate-pulse flex flex-col gap-2.5"
+              >
+                <div className="h-3 w-20 rounded bg-slate-200 dark:bg-[#2A2A2A]" />
+                <div className="h-6 w-24 rounded bg-slate-200 dark:bg-[#2A2A2A]" />
+                <div className="h-3 w-16 rounded bg-slate-100 dark:bg-[#222222]" />
+              </div>
+            ))}
           </div>
-        </SnapshotCard>
 
-        {/* Doanh thu snapshot */}
-        <SnapshotCard
-          title={secT.revenue || "Doanh thu"}
-          subtitle={secT.revenueSubtitle || "Doanh thu phát sinh trực tiếp ở cấp lớp học"}
-          onViewDetails={() => handleViewDetails("revenue")}
-          viewDetailsLabel={viewDetailsLabel}
-        >
-          <div className="flex flex-col sm:flex-row gap-4 items-center w-full min-w-0">
-            <div className="flex-1 min-w-0 w-full">
-              <AnalyticsLineChart
-                chartLabels={revenueChartLabels}
-                series={[
-                  {
-                    name: kpiT.totalRevenue || "Doanh thu",
-                    values: revenueTrendPoints.map((p) => p.totalRevenue ?? 0),
-                    color: "#E11D48",
-                  },
-                ]}
-                valueFormatter={(val) => money(val, language)}
-                axisFormatter={(val) => money(Math.round(val), language)}
-              />
-            </div>
-            <div className="w-full sm:w-48 lg:w-56 flex flex-col gap-2.5 flex-shrink-0">
-              <MiniStatBox
-                label={kpiT.totalRevenue || "Tổng doanh thu"}
-                value={money(revenue.metrics?.totalRevenue ?? 0, language)}
-                delta={revenueGrowthVal ? `${revenueGrowthVal} ${currentCompareNote}` : ""}
-              />
-              <MiniStatBox
-                label={kpiT.platformFee || "Phí nền tảng"}
-                value={money(platformFee, language)}
-                delta={compare !== "none" ? (metricsT.platformFeeRate || "5% phí sàn") : ""}
-              />
-              <MiniStatBox
-                label={kpiT.netEarnings || "Thực nhận"}
-                value={money(netReceipt, language)}
-                delta={revenueGrowthVal ? `${revenueGrowthVal} ${currentCompareNote}` : ""}
-              />
-            </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="bg-white dark:bg-[#1A1A1A] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl p-4 shadow-sm animate-pulse flex flex-col gap-4"
+              >
+                <div className="space-y-1.5">
+                  <div className="h-4 w-32 rounded bg-slate-200 dark:bg-[#2A2A2A]" />
+                  <div className="h-3 w-48 rounded bg-slate-100 dark:bg-[#222222]" />
+                </div>
+                <div className="flex flex-col sm:flex-row gap-4 items-center">
+                  <div className="h-[220px] flex-1 w-full rounded-xl bg-slate-100 dark:bg-[#222222]" />
+                  <div className="w-full sm:w-48 lg:w-56 flex flex-col gap-2.5">
+                    {[0, 1, 2].map((box) => (
+                      <div
+                        key={box}
+                        className="h-16 rounded-xl bg-slate-100 dark:bg-[#222222]"
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-        </SnapshotCard>
-      </div>
 
-      {/* Bottom Row: 3 Cards (Hiệu suất giảng dạy, Khóa học & Lớp học, Chất lượng giảng dạy) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {/* Hiệu suất giảng dạy snapshot */}
-        <SnapshotCard
-          title={secT.performance || "Hiệu suất giảng dạy"}
-          subtitle={secT.performanceSubtitle || "Snapshot vận hành trong kỳ"}
-        >
-          <div className="flex flex-col gap-2.5 py-1">
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-full bg-[#E8FAED] dark:bg-[#E8FAED]/10 text-[#0D9E3D] dark:text-[#4ADE80] flex items-center justify-center font-bold text-xs flex-shrink-0">
-                  ⏱
-                </span>
-                <span className="text-xs text-[#6E788C] dark:text-gray-400 font-normal truncate">
-                  {metricsT.teachingHours || "Tổng giờ giảng dạy"}
-                </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="bg-white dark:bg-[#1A1A1A] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl p-4 shadow-sm animate-pulse flex flex-col gap-3"
+              >
+                <div className="space-y-1.5">
+                  <div className="h-4 w-36 rounded bg-slate-200 dark:bg-[#2A2A2A]" />
+                  <div className="h-3 w-44 rounded bg-slate-100 dark:bg-[#222222]" />
+                </div>
+                <div className="space-y-2.5">
+                  <div className="h-12 rounded-xl bg-slate-100 dark:bg-[#222222]" />
+                  <div className="h-12 rounded-xl bg-slate-100 dark:bg-[#222222]" />
+                  <div className="h-12 rounded-xl bg-slate-100 dark:bg-[#222222]" />
+                </div>
               </div>
-              <strong className="text-sm font-bold text-[#14171F] dark:text-white flex-shrink-0 ml-2">
-                {numberVi(performance.totalTeachingHours ?? 127.5, 1, language)} {metricsT.hours || "giờ"}
-              </strong>
-            </div>
-
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-full bg-[#F0E5FF] dark:bg-[#F0E5FF]/10 text-[#7C3AED] dark:text-[#C084FC] flex items-center justify-center font-bold text-xs flex-shrink-0">
-                  ✓
-                </span>
-                <span className="text-xs text-[#6E788C] dark:text-gray-400 font-normal truncate">
-                  {metricsT.completedSessions || "Buổi đã hoàn thành"}
-                </span>
-              </div>
-              <strong className="text-sm font-bold text-[#14171F] dark:text-white flex-shrink-0 ml-2">
-                {numberVi(performance.completedSessions ?? 48, 0, language)} {metricsT.sessions || "buổi"}
-              </strong>
-            </div>
-
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-full bg-[#E5F0FF] dark:bg-[#E5F0FF]/10 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center font-bold text-xs flex-shrink-0">
-                  ⏳
-                </span>
-                <span className="text-xs text-[#6E788C] dark:text-gray-400 font-normal truncate">
-                  {metricsT.avgSessionDuration || "Thời lượng TB/buổi"}
-                </span>
-              </div>
-              <strong className="text-sm font-bold text-[#14171F] dark:text-white flex-shrink-0 ml-2">
-                {performance.averageDurationMinutes != null
-                  ? `${numberVi(performance.averageDurationMinutes, 0, language)} ${metricsT.minutes || "phút"}`
-                  : `75 ${metricsT.minutes || "phút"}`}
-              </strong>
-            </div>
+            ))}
           </div>
-        </SnapshotCard>
-
-        {/* Khóa học & Lớp học snapshot */}
-        <SnapshotCard
-          title={secT.courseClass || "Khóa học & Lớp học"}
-          subtitle={secT.courseClassSubtitle || "Hiệu quả vận hành và mức độ lấp đầy"}
-          onViewDetails={() => handleViewDetails("courses")}
-          viewDetailsLabel={viewDetailsLabel}
+        </div>
+      ) : isError && !data ? (
+        <div
+          role="alert"
+          className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-5 rounded-xl text-sm font-semibold flex flex-col items-start gap-3"
         >
-          <div className="flex flex-col gap-3">
-            {/* 3 mini stats in 1 row */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl px-3 py-2.5 sm:block sm:p-2 sm:text-center flex items-center justify-between gap-2 min-w-0">
-                <span className="text-[10px] sm:text-[11px] text-[#6E788C] dark:text-gray-400 font-normal block truncate" title={kpiT.activeClasses || "Lớp đang mở"}>
-                  {kpiT.activeClasses || "Lớp đang mở"}
-                </span>
-                <strong className="text-sm sm:text-base font-bold text-[#14171F] dark:text-white block truncate">
-                  {courseClass.metrics?.openClasses ?? 14}
-                </strong>
-              </div>
-              <div className="bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl px-3 py-2.5 sm:block sm:p-2 sm:text-center flex items-center justify-between gap-2 min-w-0">
-                <span className="text-[10px] sm:text-[11px] text-[#6E788C] dark:text-gray-400 font-normal block truncate" title={kpiT.avgFillRate || "Lấp đầy TB"}>
-                  {kpiT.avgFillRate || "Lấp đầy TB"}
-                </span>
-                <strong className="text-sm sm:text-base font-bold text-[#14171F] dark:text-white block truncate">
-                  {Math.round(courseClass.metrics?.averageFillRate ?? 82)}%
-                </strong>
-              </div>
-              <div className="bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl px-3 py-2.5 sm:block sm:p-2 sm:text-center flex items-center justify-between gap-2 min-w-0">
-                <span className="text-[10px] sm:text-[11px] text-[#6E788C] dark:text-gray-400 font-normal block truncate" title={kpiT.avgCompletionRate || "Hoàn thành TB"}>
-                  {kpiT.avgCompletionRate || "Hoàn thành TB"}
-                </span>
-                <strong className="text-sm sm:text-base font-bold text-[#14171F] dark:text-white block truncate">
-                  {Math.round(courseClass.metrics?.averageCompletionRate ?? 76)}%
-                </strong>
-              </div>
-            </div>
-
-            {/* Top fill rate bars */}
-            <div className="mt-1">
-              <span className="text-xs font-semibold text-[#14171F] dark:text-white block mb-2">
-                {secT.topFillRate || "Top lớp theo tỷ lệ lấp đầy"}
+          <span>
+            {dashT.loadError ||
+              "Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại."}
+          </span>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+          >
+            {dashT.retry || "Thử lại"}
+          </button>
+        </div>
+      ) : (
+        <>
+          {isError && (
+            <div
+              role="alert"
+              className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            >
+              <span>
+                {dashT.loadError ||
+                  "Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại."}
               </span>
-              <div className="flex flex-col gap-2">
-                {(fillRateRows.length > 0
-                  ? fillRateRows
-                  : [
-                      { className: "Giao tiếp 1-1 - Anh Minh", fill: 100 },
-                      { className: "AC-T2-4-6 Buổi tối", fill: 92 },
-                      { className: "IELTS-T3-5-7", fill: 86 },
-                    ]
-                ).map((r, idx) => {
-                  const fillVal = Math.min(Math.max(Math.round(r.fill ?? 0), 0), 100)
-                  return (
-                    <div key={idx} className="flex items-center justify-between text-xs gap-2 min-w-0">
-                      <span className="font-semibold text-[#B25905] dark:text-[#F59E0B] w-4 flex-shrink-0 text-center">{idx + 1}</span>
-                      <span className="text-[#14171F] dark:text-gray-200 font-medium truncate flex-1 min-w-0" title={r.className}>{r.className}</span>
-                      <div className="w-16 sm:w-20 h-2 rounded-full bg-[#EDEDF0] dark:bg-[#2A2A2A] overflow-hidden flex-shrink-0">
-                        <div
-                          className="h-full bg-[#E51A33] dark:bg-[#FF6B6B] rounded-full"
-                          style={{ width: `${fillVal}%` }}
-                        />
-                      </div>
-                      <span className="font-semibold text-[#14171F] dark:text-white w-9 text-right flex-shrink-0 tabular-nums">{fillVal}%</span>
-                    </div>
-                  )
-                })}
-              </div>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer self-start sm:self-auto"
+              >
+                {dashT.retry || "Thử lại"}
+              </button>
             </div>
-          </div>
-        </SnapshotCard>
+          )}
+          {/* 6 Top KPI Cards */}
+          <AnalyticsKpiGrid items={kpiItems} cols={6} />
 
-        {/* Chất lượng giảng dạy snapshot */}
-        <SnapshotCard
-          title={secT.quality || "Chất lượng giảng dạy"}
-          subtitle={secT.qualitySubtitle || "Chất lượng sau học và sức hút trước học"}
-          onViewDetails={() => handleViewDetails("quality")}
-          viewDetailsLabel={viewDetailsLabel}
-        >
-          <div className="grid grid-cols-2 gap-2">
-            <MiniStatBox
-              label={kpiT.avgRating || "Đánh giá TB"}
-              value={
-                quality.metrics?.averageRating != null
-                  ? `${numberVi(quality.metrics.averageRating, 1, language)}/5`
-                  : "0/5"
-              }
-              delta={compare !== "none" && quality.metrics?.ratingGrowth != null ? `${fmtGrowth(quality.metrics.ratingGrowth)} ${currentCompareNote}` : ""}
-            />
-            <MiniStatBox
-              label={kpiT.reEnrollmentRate || "Tỷ lệ ĐK lại"}
-              value={
-                quality.metrics?.reenrollmentRate != null
-                  ? `${numberVi(quality.metrics.reenrollmentRate, 1, language)}%`
-                  : "0%"
-              }
-              delta={compare !== "none" && quality.metrics?.reenrollmentGrowth != null ? `${fmtGrowth(quality.metrics.reenrollmentGrowth)} ${currentCompareNote}` : ""}
-            />
-            <MiniStatBox
-              label={kpiT.conversionRate || "Chuyển đổi ĐK"}
-              value={
-                quality.metrics?.conversionRate != null
-                  ? `${numberVi(quality.metrics.conversionRate, 1, language)}%`
-                  : "0%"
-              }
-              delta={compare !== "none" && quality.metrics?.conversionGrowth != null ? `${fmtGrowth(quality.metrics.conversionGrowth)} ${currentCompareNote}` : ""}
-            />
-            <MiniStatBox
-              label={kpiT.cancellationRate || "Tỷ lệ hủy"}
-              value={
-                quality.metrics?.cancellationRate != null
-                  ? `${numberVi(quality.metrics.cancellationRate, 1, language)}%`
-                  : "0%"
-              }
-              delta={compare !== "none" && quality.metrics?.cancellationGrowth != null ? `${fmtGrowth(quality.metrics.cancellationGrowth)} ${currentCompareNote}` : ""}
-              isDown={Boolean(quality.metrics?.cancellationGrowth && quality.metrics.cancellationGrowth < 0)}
-            />
+          {/* Middle Row: 2 Big Cards (Học viên & Doanh thu) */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {/* Học viên snapshot */}
+            <SnapshotCard
+              title={secT.students || "Học viên"}
+              subtitle={secT.studentsSubtitle || "Tình hình học viên trong kỳ đang chọn"}
+              onViewDetails={() => handleViewDetails("students")}
+              viewDetailsLabel={viewDetailsLabel}
+            >
+              <div className="flex flex-col sm:flex-row gap-4 items-center w-full min-w-0">
+                <div className="flex-1 min-w-0 w-full">
+                  <AnalyticsLineChart
+                    chartLabels={studentChartLabels}
+                    series={[
+                      {
+                        name: kpiT.totalStudents || "Tổng học viên",
+                        values: studentTrendPoints.map((p) => p.totalStudents ?? 0),
+                        color: "#E11D48",
+                      },
+                      {
+                        name: kpiT.newStudents || "Học viên mới",
+                        values: studentTrendPoints.map((p) => p.newStudents ?? 0),
+                        color: "#F97316",
+                      },
+                    ]}
+                    valueFormatter={(val) => numberVi(val, 0, language)}
+                    axisFormatter={(val) => numberVi(Math.round(val), 0, language)}
+                  />
+                </div>
+                <div className="w-full sm:w-48 lg:w-56 flex flex-col gap-2.5 flex-shrink-0">
+                  <MiniStatBox
+                    label={kpiT.newStudents || "Học viên mới"}
+                    value={numberVi(students.metrics?.newStudents ?? 0, 0, language)}
+                    delta={studentGrowthVal ? `${studentGrowthVal} ${currentCompareNote}` : ""}
+                  />
+                  <MiniStatBox
+                    label={kpiT.returningStudents || "Học viên quay lại"}
+                    value={numberVi(students.metrics?.returningStudents ?? 0, 0, language)}
+                    delta={studentRetVal ? `${studentRetVal} ${currentCompareNote}` : ""}
+                  />
+                  <MiniStatBox
+                    label={kpiT.retentionRate || "Tỷ lệ duy trì"}
+                    value={
+                      students.metrics?.retentionRate != null
+                        ? `${numberVi(students.metrics.retentionRate, 1, language)}%`
+                        : na
+                    }
+                    delta={studentRetVal ? `${studentRetVal} ${currentCompareNote}` : ""}
+                  />
+                </div>
+              </div>
+            </SnapshotCard>
+
+            {/* Doanh thu snapshot */}
+            <SnapshotCard
+              title={secT.revenue || "Doanh thu"}
+              subtitle={secT.revenueSubtitle || "Doanh thu phát sinh trực tiếp ở cấp lớp học"}
+              onViewDetails={() => handleViewDetails("revenue")}
+              viewDetailsLabel={viewDetailsLabel}
+            >
+              <div className="flex flex-col sm:flex-row gap-4 items-center w-full min-w-0">
+                <div className="flex-1 min-w-0 w-full">
+                  <AnalyticsLineChart
+                    chartLabels={revenueChartLabels}
+                    series={[
+                      {
+                        name: kpiT.totalRevenue || "Doanh thu",
+                        values: revenueTrendPoints.map((p) => p.totalRevenue ?? 0),
+                        color: "#E11D48",
+                      },
+                    ]}
+                    valueFormatter={(val) => money(val, language)}
+                    axisFormatter={(val) => money(Math.round(val), language)}
+                  />
+                </div>
+                <div className="w-full sm:w-48 lg:w-56 flex flex-col gap-2.5 flex-shrink-0">
+                  <MiniStatBox
+                    label={kpiT.totalRevenue || "Tổng doanh thu"}
+                    value={money(revenue.metrics?.totalRevenue ?? 0, language)}
+                    delta={revenueGrowthVal ? `${revenueGrowthVal} ${currentCompareNote}` : ""}
+                  />
+                  <MiniStatBox
+                    label={kpiT.platformFee || "Phí nền tảng"}
+                    value={money(platformFee, language)}
+                    delta={compare !== "none" ? (metricsT.platformFeeRate || "5% phí sàn") : ""}
+                  />
+                  <MiniStatBox
+                    label={kpiT.netEarnings || "Thực nhận"}
+                    value={money(netReceipt, language)}
+                    delta={revenueGrowthVal ? `${revenueGrowthVal} ${currentCompareNote}` : ""}
+                  />
+                </div>
+              </div>
+            </SnapshotCard>
           </div>
-        </SnapshotCard>
-      </div>
+
+          {/* Bottom Row: 3 Cards (Hiệu suất giảng dạy, Khóa học & Lớp học, Chất lượng giảng dạy) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {/* Hiệu suất giảng dạy snapshot */}
+            <SnapshotCard
+              title={secT.performance || "Hiệu suất giảng dạy"}
+              subtitle={secT.performanceSubtitle || "Snapshot vận hành trong kỳ"}
+            >
+              <div className="flex flex-col gap-2.5 py-1">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-full bg-[#E8FAED] dark:bg-[#E8FAED]/10 text-[#0D9E3D] dark:text-[#4ADE80] flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      ⏱
+                    </span>
+                    <span className="text-xs text-[#6E788C] dark:text-gray-400 font-normal truncate">
+                      {metricsT.teachingHours || "Tổng giờ giảng dạy"}
+                    </span>
+                  </div>
+                  <strong className="text-sm font-bold text-[#14171F] dark:text-white flex-shrink-0 ml-2">
+                    {numberVi(performance.totalTeachingHours ?? 0, 1, language)} {metricsT.hours || "giờ"}
+                  </strong>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-full bg-[#F0E5FF] dark:bg-[#F0E5FF]/10 text-[#7C3AED] dark:text-[#C084FC] flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      ✓
+                    </span>
+                    <span className="text-xs text-[#6E788C] dark:text-gray-400 font-normal truncate">
+                      {metricsT.completedSessions || "Buổi đã hoàn thành"}
+                    </span>
+                  </div>
+                  <strong className="text-sm font-bold text-[#14171F] dark:text-white flex-shrink-0 ml-2">
+                    {numberVi(performance.completedSessions ?? 0, 0, language)} {metricsT.sessions || "buổi"}
+                  </strong>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-full bg-[#E5F0FF] dark:bg-[#E5F0FF]/10 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      ⏳
+                    </span>
+                    <span className="text-xs text-[#6E788C] dark:text-gray-400 font-normal truncate">
+                      {metricsT.avgSessionDuration || "Thời lượng TB/buổi"}
+                    </span>
+                  </div>
+                  <strong className="text-sm font-bold text-[#14171F] dark:text-white flex-shrink-0 ml-2">
+                    {performance.averageDurationMinutes != null
+                      ? `${numberVi(performance.averageDurationMinutes, 0, language)} ${metricsT.minutes || "phút"}`
+                      : na}
+                  </strong>
+                </div>
+              </div>
+            </SnapshotCard>
+
+            {/* Khóa học & Lớp học snapshot */}
+            <SnapshotCard
+              title={secT.courseClass || "Khóa học & Lớp học"}
+              subtitle={secT.courseClassSubtitle || "Hiệu quả vận hành và mức độ lấp đầy"}
+              onViewDetails={() => handleViewDetails("courses")}
+              viewDetailsLabel={viewDetailsLabel}
+            >
+              <div className="flex flex-col gap-3">
+                {/* 3 mini stats in 1 row */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl px-3 py-2.5 sm:block sm:p-2 sm:text-center flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[10px] sm:text-[11px] text-[#6E788C] dark:text-gray-400 font-normal block truncate" title={kpiT.activeClasses || "Lớp đang mở"}>
+                      {kpiT.activeClasses || "Lớp đang mở"}
+                    </span>
+                    <strong className="text-sm sm:text-base font-bold text-[#14171F] dark:text-white block truncate">
+                      {numberVi(courseClass.metrics?.openClasses ?? 0, 0, language)}
+                    </strong>
+                  </div>
+                  <div className="bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl px-3 py-2.5 sm:block sm:p-2 sm:text-center flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[10px] sm:text-[11px] text-[#6E788C] dark:text-gray-400 font-normal block truncate" title={kpiT.avgFillRate || "Lấp đầy TB"}>
+                      {kpiT.avgFillRate || "Lấp đầy TB"}
+                    </span>
+                    <strong className="text-sm sm:text-base font-bold text-[#14171F] dark:text-white block truncate">
+                      {courseClass.metrics?.averageFillRate != null
+                        ? `${Math.round(courseClass.metrics.averageFillRate)}%`
+                        : na}
+                    </strong>
+                  </div>
+                  <div className="bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl px-3 py-2.5 sm:block sm:p-2 sm:text-center flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[10px] sm:text-[11px] text-[#6E788C] dark:text-gray-400 font-normal block truncate" title={kpiT.avgCompletionRate || "Hoàn thành TB"}>
+                      {kpiT.avgCompletionRate || "Hoàn thành TB"}
+                    </span>
+                    <strong className="text-sm sm:text-base font-bold text-[#14171F] dark:text-white block truncate">
+                      {courseClass.metrics?.averageCompletionRate != null
+                        ? `${Math.round(courseClass.metrics.averageCompletionRate)}%`
+                        : na}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Top fill rate bars */}
+                <div className="mt-1">
+                  <span className="text-xs font-semibold text-[#14171F] dark:text-white block mb-2">
+                    {secT.topFillRate || "Top lớp theo tỷ lệ lấp đầy"}
+                  </span>
+                  {fillRateRows.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      {fillRateRows.map((r, idx) => {
+                        const fillVal = Math.min(Math.max(Math.round(r.fill ?? 0), 0), 100)
+                        return (
+                          <div key={r.classId ?? idx} className="flex items-center justify-between text-xs gap-2 min-w-0">
+                            <span className="font-semibold text-[#B25905] dark:text-[#F59E0B] w-4 flex-shrink-0 text-center">{idx + 1}</span>
+                            <span className="text-[#14171F] dark:text-gray-200 font-medium truncate flex-1 min-w-0" title={r.className}>{r.className}</span>
+                            <div className="w-16 sm:w-20 h-2 rounded-full bg-[#EDEDF0] dark:bg-[#2A2A2A] overflow-hidden flex-shrink-0">
+                              <div
+                                className="h-full bg-[#E51A33] dark:bg-[#FF6B6B] rounded-full"
+                                style={{ width: `${fillVal}%` }}
+                              />
+                            </div>
+                            <span className="font-semibold text-[#14171F] dark:text-white w-9 text-right flex-shrink-0 tabular-nums">{fillVal}%</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#6E788C] dark:text-gray-400 py-4 text-center rounded-xl border border-dashed border-[#DEE0E5] dark:border-[#3F3F3F]">
+                      {dashT.emptyTopFillRate || "Chưa có dữ liệu lớp học trong kỳ này."}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </SnapshotCard>
+
+            {/* Chất lượng giảng dạy snapshot */}
+            <SnapshotCard
+              title={secT.quality || "Chất lượng giảng dạy"}
+              subtitle={secT.qualitySubtitle || "Chất lượng sau học và sức hút trước học"}
+              onViewDetails={() => handleViewDetails("quality")}
+              viewDetailsLabel={viewDetailsLabel}
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <MiniStatBox
+                  label={kpiT.avgRating || "Đánh giá TB"}
+                  value={
+                    quality.metrics?.averageRating != null
+                      ? `${numberVi(quality.metrics.averageRating, 1, language)}/5`
+                      : na
+                  }
+                  delta={compare !== "none" && quality.metrics?.ratingGrowth != null ? `${fmtGrowth(quality.metrics.ratingGrowth)} ${currentCompareNote}` : ""}
+                />
+                <MiniStatBox
+                  label={kpiT.reEnrollmentRate || "Tỷ lệ ĐK lại"}
+                  value={
+                    quality.metrics?.reenrollmentRate != null
+                      ? `${numberVi(quality.metrics.reenrollmentRate, 1, language)}%`
+                      : na
+                  }
+                  delta={compare !== "none" && quality.metrics?.reenrollmentGrowth != null ? `${fmtGrowth(quality.metrics.reenrollmentGrowth)} ${currentCompareNote}` : ""}
+                />
+                <MiniStatBox
+                  label={kpiT.conversionRate || "Chuyển đổi ĐK"}
+                  value={
+                    quality.metrics?.conversionRate != null
+                      ? `${numberVi(quality.metrics.conversionRate, 1, language)}%`
+                      : na
+                  }
+                  delta={compare !== "none" && quality.metrics?.conversionGrowth != null ? `${fmtGrowth(quality.metrics.conversionGrowth)} ${currentCompareNote}` : ""}
+                />
+                <MiniStatBox
+                  label={kpiT.cancellationRate || "Tỷ lệ hủy"}
+                  value={
+                    quality.metrics?.cancellationRate != null
+                      ? `${numberVi(quality.metrics.cancellationRate, 1, language)}%`
+                      : na
+                  }
+                  delta={compare !== "none" && quality.metrics?.cancellationGrowth != null ? `${fmtGrowth(quality.metrics.cancellationGrowth)} ${currentCompareNote}` : ""}
+                  isDown={Boolean(quality.metrics?.cancellationGrowth && quality.metrics.cancellationGrowth < 0)}
+                />
+              </div>
+            </SnapshotCard>
+          </div>
+        </>
+      )}
     </div>
   )
 }

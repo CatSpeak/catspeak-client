@@ -1,8 +1,20 @@
 // @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import PillButton from "./PillButton"
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+let root = null
+afterEach(() => {
+  if (root) {
+    act(() => root.unmount())
+    root = null
+  }
+  document.body.innerHTML = ""
+})
 
 describe("ISS-30: PillButton disabled state is grey, not brand red", () => {
   it("drops the primary red background when disabled", () => {
@@ -38,5 +50,27 @@ describe("ISS-30: PillButton disabled state is grey, not brand red", () => {
 
     expect(html).toContain("opacity-50")
     expect(html).not.toContain("bg-[#BFBFBF]")
+  })
+
+  it("consumes fullWidth prop cleanly as w-full without spreading fullWidth onto DOM button", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(<PillButton fullWidth>Confirm Payment</PillButton>)
+    })
+
+    const btn = container.querySelector("button")
+    expect(btn).toBeTruthy()
+    expect(btn.getAttribute("fullWidth")).toBeNull()
+    expect(btn.getAttribute("fullwidth")).toBeNull()
+    expect(btn.className).toContain("w-full")
+    const fullWidthWarnings = errorSpy.mock.calls.filter((call) =>
+      String(call[0] || "").toLowerCase().includes("fullwidth"),
+    )
+    expect(fullWidthWarnings).toEqual([])
+    errorSpy.mockRestore()
   })
 })

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { BarChart3 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
+import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
 
 import AnalyticsFilterBar from "./analytics/AnalyticsFilterBar"
 import StudentsTab from "./analytics/tabs/StudentsTab"
@@ -177,16 +178,12 @@ const WorkspaceAnalyticsPage = () => {
       else if (activeTab === "quality") exportFn = exportQuality
 
       if (exportFn) {
-        const blob = await exportFn(activeQueryParams).unwrap()
-        if (blob) {
-          const url = window.URL.createObjectURL(new Blob([blob]))
-          const link = document.createElement("a")
-          link.href = url
-          link.setAttribute("download", `catspeak-${activeTab}-report.csv`)
-          document.body.appendChild(link)
-          link.click()
-          link.parentNode.removeChild(link)
-          window.URL.revokeObjectURL(url)
+        const result = await exportFn(activeQueryParams).unwrap()
+        if (result) {
+          triggerFileDownloadFromResult(
+            result,
+            `catspeak-${activeTab}-report.csv`,
+          )
         }
       }
     } catch (err) {
@@ -197,7 +194,7 @@ const WorkspaceAnalyticsPage = () => {
   const currentTabObj = tabsList.find((tItem) => tItem.key === activeTab) || tabsList[0]
 
   return (
-    <div className="flex flex-col gap-5 text-[#14171F] dark:text-white min-h-full pb-10">
+    <div className="flex flex-col gap-6 text-[#14171F] dark:text-white min-h-full pb-10">
       {/* Breadcrumb Header */}
       <Breadcrumb
         items={[
@@ -234,7 +231,7 @@ const WorkspaceAnalyticsPage = () => {
                 key={tab.key}
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
-                className={`pb-3.5 pt-1 text-sm transition-all relative whitespace-nowrap cursor-pointer select-none border-0 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 ${
+                className={`pb-3.5 pt-1 text-sm transition-all relative whitespace-nowrap cursor-pointer select-none border-0 outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 dark:focus-visible:ring-[#FF6B6B]/40 rounded-sm ${
                   isActive
                     ? "text-[#B20514] dark:text-[#FF6B6B] font-bold"
                     : "text-[#424A5C] dark:text-gray-400 hover:text-[#12141A] dark:hover:text-white font-normal"

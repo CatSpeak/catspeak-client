@@ -18,6 +18,7 @@ const CourseStatusPill = ({ status, label, labels, className = "" }) => {
     OPEN_ENROLLMENT: c.openEnrollmentStatus || "Open Enrollment",
     OPEN_FOR_ENROLLMENT: c.openEnrollmentStatus || "Open Enrollment",
     UPCOMING: c.upcomingStatus || "Upcoming",
+    SCHEDULED: c.scheduledStatus || c.upcomingStatus || "Scheduled",
     NOT_STARTED: c.notStartedStatus || "Not Started",
     ARCHIVED: c.archivedStatus || c.archive || "Archived",
     COMPLETED: c.completedStatus || c.student?.completed || "Completed",
@@ -35,6 +36,7 @@ const CourseStatusPill = ({ status, label, labels, className = "" }) => {
     FINISHED: { bgClass: "bg-[#F3F4F6] dark:bg-[#2A2A2A]", textClass: "text-gray-700 dark:text-gray-400" },
     NOT_STARTED: { bgClass: "bg-[#FEF3C7] dark:bg-amber-950/85", textClass: "text-amber-800 dark:text-amber-400" },
     UPCOMING: { bgClass: "bg-[#EEF2FF] dark:bg-indigo-950/85", textClass: "text-indigo-700 dark:text-indigo-400" },
+    SCHEDULED: { bgClass: "bg-[#EEF2FF] dark:bg-indigo-950/85", textClass: "text-indigo-700 dark:text-indigo-400" },
   }
 
   const config = statusConfigMap[upperStatus] || CLASS_STATUS_CONFIG[upperStatus] || {

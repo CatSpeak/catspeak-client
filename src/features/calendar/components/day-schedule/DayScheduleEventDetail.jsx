@@ -16,6 +16,7 @@ import useMediaQuery from "@/shared/hooks/useMediaQuery";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getIsCreator, getEventId } from "../../utils/eventPermissions";
 import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink";
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
 
 const DayScheduleEventDetail = ({
   selectedEvent,
@@ -32,7 +33,12 @@ const DayScheduleEventDetail = ({
   useScrollLock(!isDesktop);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null);
   const ev = fullEvent || selectedEvent || {};
+
+  const safeThumbnailUrl = getSafeMediaUrl(ev.thumbnailUrl);
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
 
   const eventKey = ev.occurrenceId ?? ev.eventId ?? ev.id;
 
@@ -202,15 +208,16 @@ const DayScheduleEventDetail = ({
 
           {/* Thumbnail */}
           <div className="mt-auto w-full rounded-[24px] overflow-hidden bg-neutral-100 dark:bg-[#272727] flex-shrink-0">
-            {ev.thumbnailUrl ? (
+            {safeThumbnailUrl && !thumbnailError ? (
               <button
                 type="button"
                 onClick={() => setIsViewerOpen(true)}
                 className="w-full cursor-zoom-in"
               >
                 <img
-                  src={ev.thumbnailUrl}
+                  src={safeThumbnailUrl}
                   alt={ev.title}
+                  onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
                   className="w-full h-auto max-h-[300px] object-contain"
                 />
               </button>
@@ -237,9 +244,9 @@ const DayScheduleEventDetail = ({
         </div>
       </div>
 
-      {isViewerOpen && ev.thumbnailUrl && (
+      {isViewerOpen && safeThumbnailUrl && !thumbnailError && (
         <MediaViewerModal
-          media={ev.thumbnailUrl}
+          media={safeThumbnailUrl}
           onClose={() => setIsViewerOpen(false)}
         />
       )}

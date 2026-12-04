@@ -2,6 +2,7 @@ import React from "react"
 import { useNavigate } from "react-router-dom"
 import { History, Video, CheckCircle2, Clapperboard, ArrowRight, Activity } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatTimeAgo, getDisplayLocale } from "@/shared/utils/dateUtils"
 import { ACTIVITY_TYPES } from "../../constants/learnerDashboardConstants"
 
 const getActivityIcon = (type) => {
@@ -17,10 +18,25 @@ const getActivityIcon = (type) => {
   }
 }
 
+const resolveActivityTitle = (item, eventTitles, isEn) => {
+  const rawTitle = (isEn ? item.titleEn : item.titleVi) || item.titleVi || item.titleEn || ""
+  const normalizedTitleKey = rawTitle.trim().toLowerCase()
+  const lookupKey = item.activityKey || (eventTitles[normalizedTitleKey] ? normalizedTitleKey : item.type)
+  if (lookupKey && eventTitles[lookupKey]) {
+    if (!rawTitle || rawTitle.trim().toLowerCase() === lookupKey) {
+      return eventTitles[lookupKey]
+    }
+  }
+  return rawTitle || (lookupKey ? eventTitles[lookupKey] : "") || ""
+}
+
 const RecentActivitiesSection = ({ activities = [] }) => {
   const navigate = useNavigate()
-  const { language } = useLanguage()
+  const { t, language } = useLanguage()
   const isEn = language === "en"
+  const ld = t?.learnerDashboard?.recentActivities || {}
+  const eventTitles = ld.eventTitles || {}
+  const intlLocale = getDisplayLocale(language) || "en-US"
 
   // Max 3 items as specified in BR-DASH-62
   const displayList = activities.slice(0, 3)
@@ -36,11 +52,11 @@ const RecentActivitiesSection = ({ activities = [] }) => {
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-[#72000D] dark:text-red-400" />
             <h2 id="recent-activities-heading" className="text-base font-bold text-[#14171F] dark:text-white">
-              {isEn ? "Recent Activities" : "Hoạt động gần đây"}
+              {ld.title || (isEn ? "Recent Activities" : "Hoạt động gần đây")}
             </h2>
           </div>
           <p className="text-xs text-[#6E788C] dark:text-neutral-400 mt-0.5">
-            {isEn ? "Timeline of your latest learning events" : "Nhật ký các hoạt động học tập, luyện nói và tương tác mới nhất"}
+            {ld.subtitle || (isEn ? "Timeline of your latest learning events" : "Nhật ký các hoạt động học tập, luyện nói và tương tác mới nhất")}
           </p>
         </div>
 
@@ -49,7 +65,7 @@ const RecentActivitiesSection = ({ activities = [] }) => {
           onClick={() => navigate("/workspace/profile?tab=home")}
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#B80514] dark:text-red-400 hover:underline cursor-pointer"
         >
-          <span>{isEn ? "View All" : "Xem tất cả"}</span>
+          <span>{ld.viewAll || (isEn ? "View All" : "Xem tất cả")}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -60,15 +76,23 @@ const RecentActivitiesSection = ({ activities = [] }) => {
           {displayList.map((item) => {
             const config = getActivityIcon(item.type)
             const Icon = config.icon
-            const title = isEn ? item.titleEn : item.titleVi
-            const timeAgo = (isEn ? item.timeAgoEn : item.timeAgoVi) || (
-              item.occurredAt
-                ? new Intl.DateTimeFormat(isEn ? "en" : "vi", {
+            const title = resolveActivityTitle(item, eventTitles, isEn)
+            const explicitTimeAgo =
+              language === "vi"
+                ? item.timeAgoVi
+                : language === "en"
+                  ? item.timeAgoEn
+                  : ""
+            const computedAgo = item.occurredAt ? formatTimeAgo(item.occurredAt, language) : ""
+            const timeAgo =
+              (explicitTimeAgo && explicitTimeAgo !== "Gần đây" ? explicitTimeAgo : "") ||
+              computedAgo ||
+              (item.occurredAt
+                ? new Intl.DateTimeFormat(intlLocale, {
                     dateStyle: "medium",
                     timeStyle: "short",
                   }).format(new Date(item.occurredAt))
-                : ""
-            )
+                : ld.justRecently || (isEn ? "Recently" : "Gần đây"))
             const snippet = isEn ? item.metricSnippetEn : item.metricSnippet
 
             return (
@@ -105,7 +129,7 @@ const RecentActivitiesSection = ({ activities = [] }) => {
       ) : (
         <div className="py-6 text-center text-gray-400 dark:text-neutral-500 text-xs">
           <History className="w-6 h-6 text-gray-300 dark:text-neutral-600 mx-auto mb-1.5" />
-          <p>{isEn ? "No recent activities." : "Không có hoạt động gần đây."}</p>
+          <p>{ld.empty || (isEn ? "No recent activities." : "Không có hoạt động gần đây.")}</p>
         </div>
       )}
     </section>

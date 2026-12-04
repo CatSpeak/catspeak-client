@@ -858,7 +858,7 @@ const InstructorPage = () => {
   // on that teacher account — show a switch CTA instead of the "not applied" state.
   if ((hasNotApplied || isStudentWithLinkedTeacher) && !showForm) {
     return (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
         {hasLinkedTeacherAccount ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800/80 dark:bg-emerald-950/35 p-4">
