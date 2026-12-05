@@ -40,7 +40,7 @@ const buildPeriodParams = ({ period, timezoneId } = {}) => ({
   ...(timezoneId ? { TimezoneId: timezoneId } : {}),
 })
 
-const transformSummary = (response) => {
+export const transformSummary = (response) => {
   const data = unwrapData(response) || {}
 
   return {
@@ -57,7 +57,7 @@ const transformSummary = (response) => {
       deltaPercent: toNullableNumber(data.roomCountGrowth),
     },
     speakingStreak: {
-      value: toNumber(data.speakingStreakDays),
+      value: toNullableNumber(data.speakingStreakDays),
       unit: "ngày",
       unitEn: "days",
       deltaPercent: toNullableNumber(data.speakingStreakGrowth),
@@ -175,10 +175,12 @@ export const transformCourses = (response) =>
     const id = toText(course?.courseId)
     const classId = toText(course?.classId)
     const learnedHours = toNumber(course?.learnedDurationHours)
+    const classStatus = toText(course?.classStatus).trim().toUpperCase()
 
     return {
       id,
       classId,
+      classStatus,
       title: toText(course?.courseName),
       level: toText(course?.level),
       progressPercent: Math.min(100, Math.max(0, toNumber(course?.progressPercentage))),
@@ -194,13 +196,19 @@ export const transformCourses = (response) =>
 
 export const transformCommunity = (response) => {
   const data = unwrapData(response) || {}
-  const newFriendsCount = toNumber(data.newFriendsCount)
+  const newFriendsCount = toNullableNumber(data.newFriendsCount)
+  const newFriendsDelta = newFriendsCount === null
+    ? null
+    : `+${newFriendsCount} bạn mới`
+  const newFriendsDeltaEn = newFriendsCount === null
+    ? null
+    : `+${newFriendsCount} new friends`
 
   return {
     friends: {
       count: toNumber(data.friendsCount),
-      newFriendsDelta: `+${newFriendsCount} bạn mới`,
-      newFriendsDeltaEn: `+${newFriendsCount} new friends`,
+      newFriendsDelta,
+      newFriendsDeltaEn,
       targetUrl: "/workspace/profile?tab=friends",
     },
     createdRooms: {
@@ -216,7 +224,7 @@ export const transformCommunity = (response) => {
       targetUrl: "/workspace/reels",
     },
     publishedArticles: {
-      count: toNumber(data.publishedPostsCount),
+      count: toNullableNumber(data.publishedPostsCount),
       targetUrl: "/workspace/profile?tab=home",
     },
   }

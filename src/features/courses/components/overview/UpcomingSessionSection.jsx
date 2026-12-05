@@ -7,7 +7,7 @@ import CourseLanguagePill from "../CourseLanguagePill"
 import OverlapAvatar from "@/shared/components/ui/OverlapAvatar"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
+import { getEnrolledClassCount, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 
 const UpcomingSessionSection = ({
@@ -76,12 +76,7 @@ const UpcomingSessionSection = ({
       })
     : ""
 
-  const studentCountValue = Number(
-    classData?.studentCount ?? classData?.enrolledStudents,
-  )
-  const studentCount = Number.isFinite(studentCountValue)
-    ? Math.max(0, Math.floor(studentCountValue))
-    : null
+  const studentCount = getEnrolledClassCount(classData)
 
   const students = useMemo(() => {
     const list = Array.isArray(classData?.students)

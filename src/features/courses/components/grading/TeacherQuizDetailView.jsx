@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -533,8 +533,99 @@ const TeacherAttemptState = ({
   )
 }
 
+// Server-driven result-release control shared by the quiz header (overview,
+// submissions list) and the per-student submission route.
+const QuizReleaseControl = ({
+  qg,
+  isManualResultRelease,
+  resultsReleased,
+  submittedCount,
+  releasedCount,
+  pendingReleaseCount,
+  releasableCount,
+  isReleasingResults,
+  onRequestReleaseResults,
+  className = "",
+}) => {
+  if (!isManualResultRelease || submittedCount <= 0) return null
+
+  const isPartial = releasedCount > 0 && pendingReleaseCount > 0
+  const canReleaseMore = releasableCount > 0
+  const awaitingGrading = pendingReleaseCount > 0 && !canReleaseMore
+  const allReleased = pendingReleaseCount === 0 && (resultsReleased || releasedCount >= submittedCount)
+
+  if (canReleaseMore) {
+    const releaseMoreLabel = interpolate(
+      qg.releaseMore || "Công bố thêm ({{count}})",
+      { count: releasableCount },
+    )
+    const releaseLabel = isPartial
+      ? releaseMoreLabel
+      : (qg.releaseResults || "Công bố kết quả")
+
+    return (
+      <div className={`flex flex-col items-end gap-1 ${className}`}>
+        {isPartial && (
+          <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+            {interpolate(
+              qg.releasePartial || "Đã công bố {{released}}/{{total}}",
+              { released: releasedCount, total: submittedCount },
+            )}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onRequestReleaseResults}
+          disabled={isReleasingResults}
+          aria-label={releaseLabel}
+          className="border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#222222] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>{releaseLabel}</span>
+        </button>
+      </div>
+    )
+  }
+
+  if (awaitingGrading) {
+    return (
+      <div className={`flex flex-col items-end gap-1 ${className}`}>
+        {isPartial && (
+          <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+            {interpolate(
+              qg.releasePartial || "Đã công bố {{released}}/{{total}}",
+              { released: releasedCount, total: submittedCount },
+            )}
+          </span>
+        )}
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          aria-label={qg.awaitingEssayGrading || "Chờ chấm bài"}
+          className="border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold cursor-not-allowed opacity-80"
+        >
+          <Clock className="w-3.5 h-3.5" />
+          <span>{qg.awaitingEssayGrading || "Chờ chấm bài"}</span>
+        </button>
+      </div>
+    )
+  }
+
+  if (allReleased) {
+    return (
+      <span className={`border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold ${className}`}>
+        <CheckCircle2 className="w-3.5 h-3.5" />
+        <span>{qg.resultsAllReleased || qg.resultsReleased || "Đã công bố kết quả"}</span>
+      </span>
+    )
+  }
+
+  return null
+}
+
 // Full-Page Student Attempt Grading View for Teacher
-const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, quizId, isManualResultRelease = false, resultsReleased = false, isReleasingResults = false, onRequestReleaseResults }) => {
+const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, quizId, isManualResultRelease = false, resultsReleased = false, submittedCount = 0, releasedCount = 0, pendingReleaseCount = 0, releasableCount = 0, isReleasingResults = false, onRequestReleaseResults }) => {
   const { t, language } = useLanguage()
   const qg = t.courses?.grading?.teacherQuiz || {}
   const studentId = submission.studentId || submission.id || submission.studentCode
@@ -894,23 +985,17 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
         {/* Right Header: Grading progress + Score badge */}
         <div className="flex items-center gap-3 sm:gap-6">
           {isManualResultRelease && (
-            resultsReleased ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{qg.resultsReleased || "Đã công bố kết quả"}</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={onRequestReleaseResults}
-                disabled={isReleasingResults}
-                aria-label={qg.releaseResults || "Công bố kết quả"}
-                className="flex items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-all hover:bg-emerald-50/70 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-[#222222] dark:text-emerald-400 dark:hover:bg-emerald-950/20 sm:px-4 sm:py-2"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{qg.releaseResults || "Công bố kết quả"}</span>
-              </button>
-            )
+            <QuizReleaseControl
+              qg={qg}
+              isManualResultRelease={isManualResultRelease}
+              resultsReleased={resultsReleased}
+              submittedCount={submittedCount}
+              releasedCount={releasedCount}
+              pendingReleaseCount={pendingReleaseCount}
+              releasableCount={releasableCount}
+              isReleasingResults={isReleasingResults}
+              onRequestReleaseResults={onRequestReleaseResults}
+            />
           )}
           <div className="flex items-center gap-3">
             <div className="flex flex-col items-end gap-0.5">
@@ -1400,7 +1485,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   const [showCloseModal, setShowCloseModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showReleaseModal, setShowReleaseModal] = useState(false)
-  const [hasReleasedResults, setHasReleasedResults] = useState(false)
+  const releaseInFlightRef = useRef(false)
 
   // Submissions search, filter & modal state
   const [submissionSearch] = useState("")
@@ -1432,7 +1517,16 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   const quizDetail = getQuizObjectFromResponse(detailResponse)
   const resultReleaseMode = String(quizDetail?.resultReleaseMode || "").trim().toLowerCase()
   const isManualResultRelease = resultReleaseMode === "manual"
-  const resultsReleased = quizDetail?.resultsReleased === true || hasReleasedResults
+  const resultsReleased =
+    getFirstBoolean([quizDetail], ["resultsReleased", "ResultsReleased"]) === true
+  const submittedCount =
+    getFirstNonNegativeNumber([quizDetail], ["submittedCount", "SubmittedCount"]) ?? 0
+  const releasedCount =
+    getFirstNonNegativeNumber([quizDetail], ["releasedCount", "ReleasedCount"]) ?? 0
+  const pendingReleaseCount =
+    getFirstNonNegativeNumber([quizDetail], ["pendingReleaseCount", "PendingReleaseCount"]) ?? 0
+  const releasableCount =
+    getFirstNonNegativeNumber([quizDetail], ["releasableCount", "ReleasableCount"]) ?? 0
 
   // Fetch Students / Submissions from API
   const {
@@ -1570,24 +1664,35 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   }
 
   const handleConfirmReleaseResults = async () => {
+    // Guard against a double confirm click racing two idempotent POSTs.
+    if (releaseInFlightRef.current) return
+    releaseInFlightRef.current = true
+    let result
     try {
-      const result = await releaseQuizResults({ classId, quizId }).unwrap()
-      const releasedCount = Number(result?.releasedCount ?? result?.ReleasedCount ?? 0)
-      toast.success(
-        interpolate(
-          qg.releaseResultsSuccess ||
-            "Đã công bố kết quả cho {{count}} học viên.",
-          { count: releasedCount },
-        ),
-      )
-      setHasReleasedResults(true)
-      setShowReleaseModal(false)
-      refetchQuiz()
-      refetchStudents()
+      result = await releaseQuizResults({ classId, quizId }).unwrap()
     } catch {
       toast.error(
         qg.releaseResultsError || "Không thể công bố kết quả. Vui lòng thử lại.",
       )
+      return
+    } finally {
+      releaseInFlightRef.current = false
+    }
+
+    const releasedCount = Number(result?.releasedCount ?? result?.ReleasedCount ?? 0)
+    toast.success(
+      interpolate(
+        qg.releaseResultsSuccess ||
+          "Đã công bố kết quả cho {{count}} học viên.",
+        { count: releasedCount },
+      ),
+    )
+    setShowReleaseModal(false)
+    refetchQuiz()
+    // The students query is skipped outside the submissions tab; calling a
+    // skipped query's refetch would throw into the release error path.
+    if (activeTab === "submissions") {
+      refetchStudents()
     }
   }
 
@@ -1624,6 +1729,10 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           quizId={quizId}
           isManualResultRelease={isManualResultRelease}
           resultsReleased={resultsReleased}
+          submittedCount={submittedCount}
+          releasedCount={releasedCount}
+          pendingReleaseCount={pendingReleaseCount}
+          releasableCount={releasableCount}
           isReleasingResults={isReleasingResults}
           onRequestReleaseResults={() => setShowReleaseModal(true)}
           onClose={() => {
@@ -1769,26 +1878,18 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 pt-0.5 relative">
-            {isManualResultRelease && !resultsReleased && (
-              <button
-                type="button"
-                onClick={() => setShowReleaseModal(true)}
-                disabled={isReleasingResults}
-                aria-label={qg.releaseResults || "Công bố kết quả"}
-                className="border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#222222] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {qg.releaseResults || "Công bố kết quả"}
-                </span>
-              </button>
-            )}
-
-            {isManualResultRelease && resultsReleased && (
-              <span className="border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{qg.resultsReleased || "Đã công bố kết quả"}</span>
-              </span>
+            {isManualResultRelease && (
+              <QuizReleaseControl
+                qg={qg}
+                isManualResultRelease={isManualResultRelease}
+                resultsReleased={resultsReleased}
+                submittedCount={submittedCount}
+                releasedCount={releasedCount}
+                pendingReleaseCount={pendingReleaseCount}
+                releasableCount={releasableCount}
+                isReleasingResults={isReleasingResults}
+                onRequestReleaseResults={() => setShowReleaseModal(true)}
+              />
             )}
 
             {/* Edit Button */}
@@ -2363,7 +2464,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                       </th>
 
                       {/* Col 5: Actions */}
-                      <th className="py-4 px-5 text-center">
+                      <th className="py-4 pl-5 pr-12 text-center min-w-[128px] whitespace-nowrap">
                         <span>{qg.actions}</span>
                       </th>
                     </tr>
@@ -2432,7 +2533,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                             </td>
 
                             {/* Col 5: Action */}
-                            <td className="py-4 px-5 text-center">
+                            <td className="py-4 pl-5 pr-12 text-center min-w-[128px] whitespace-nowrap">
                               <IconButton
                                 size="xs"
                                 variant="transparent"

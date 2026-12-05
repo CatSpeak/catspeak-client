@@ -10,7 +10,7 @@ import {
 import CourseStatusPill from "../CourseStatusPill"
 import CourseLanguagePill from "../CourseLanguagePill"
 import OverlapAvatar from "@/shared/components/ui/OverlapAvatar"
-import { getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
+import { getEnrolledClassCount, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 
 const UpcomingClassCardItem = ({
@@ -76,16 +76,10 @@ const UpcomingClassCardItem = ({
     }))
   }, [rawStudents])
 
-  const studentCountValue = Number(
-    classDetail?.studentCount ??
-    classDetail?.enrolledStudents ??
-    session?.class?.studentCount,
-  )
-  const studentCount = Number.isFinite(studentCountValue)
-    ? Math.max(0, Math.floor(studentCountValue))
-    : students.length > 0
-      ? students.length
-      : null
+  const studentCount =
+    getEnrolledClassCount(classDetail) ??
+    getEnrolledClassCount(session?.class) ??
+    (students.length > 0 ? students.length : null)
 
   // Format Giờ học
   const sessionStartTime = session?.startTime

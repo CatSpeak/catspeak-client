@@ -42,4 +42,12 @@ describe("StudentGradingCard overdue action", () => {
     expect(html).toContain("Đã đóng")
     expect(html).toMatch(/<button[^>]*disabled/)
   })
+
+  it("right-pads the footer action wrapper to clear the fixed help FAB", () => {
+    const html = renderToStaticMarkup(
+      <StudentGradingCard {...baseProps} isActionable onAction={vi.fn()} />,
+    )
+
+    expect(html).toContain('<div class="pr-12">')
+  })
 })

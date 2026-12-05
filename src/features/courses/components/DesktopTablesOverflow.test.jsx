@@ -8,6 +8,7 @@ import CourseTable from "./CourseTable"
 import ClassTable from "./ClassTable"
 import BulletinBoardTable from "./lecture-hall/components/ui/BulletinBoardTable"
 import TeachingTasksTable from "./assignments/TeachingTasksTable"
+import AssignmentSubmissionsTable from "./assignments/submissions/AssignmentSubmissionsTable"
 import VoucherTable from "@/features/vouchers/components/VoucherTable"
 import VoucherStatusBadge from "@/features/vouchers/components/VoucherStatusBadge"
 import DataTable from "@/shared/components/ui/DataTable"
@@ -31,8 +32,14 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 vi.mock("@/shared/hooks/useTimezone", () => ({
   useTimezone: () => ({
     formatDate: () => "01/09/2026",
+    formatTime: () => "10:00",
     formatScheduleTime: () => "19:00",
+    formatRelative: () => "1 giờ trước",
   }),
+}))
+
+vi.mock("@/store/api/userApi", () => ({
+  useGetPublicProfileQuery: () => ({ data: null }),
 }))
 
 vi.mock("@/features/vouchers/api/vouchersApi", () => ({
@@ -127,6 +134,37 @@ describe("M3A Desktop 1280px tables fit container without excess clipping", () =
     )
 
     expect(html).toContain("min-w-[780px]")
+  })
+
+  it("AssignmentSubmissionsTable pins the action column in light/dark and reserves FAB clearance", () => {
+    const html = renderToStaticMarkup(
+      <AssignmentSubmissionsTable
+        students={[
+          {
+            id: 21,
+            name: "Nguyen Minh Anh",
+            status: "Submitted",
+            score: 8,
+            submittedAt: "2026-09-01T10:00:00Z",
+          },
+        ]}
+        qg={{}}
+        submissionStatusOptions={[]}
+        submittedTimeOptions={[]}
+        gradingStatusOptions={[]}
+        scoreOptions={[]}
+        openColumnFilter={null}
+        setOpenColumnFilter={vi.fn()}
+      />,
+    )
+
+    expect(html).toContain("overflow-x-auto")
+    expect(html).toContain("sticky right-0")
+    expect(html).toContain("bg-gray-50 dark:bg-[#222222]")
+    expect(html).toContain("bg-white dark:bg-[#1A1A1A]")
+    expect(html).toContain("pl-3.5 pr-12")
+    expect(html).toContain("min-w-[128px]")
+    expect(html).toContain("pb-24")
   })
 
   it("VoucherTable + DataTable enable overflow-x-auto and nowrap status header; VoucherStatusBadge maps numeric 1..9", () => {

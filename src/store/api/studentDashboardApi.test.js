@@ -5,6 +5,7 @@ import {
   transformCourses,
   transformPurchases,
   transformSpeakingBalance,
+  transformSummary,
 } from "./studentDashboardApi"
 
 describe("ISS-13: learner dashboard community CTA targets", () => {
@@ -64,6 +65,36 @@ describe("ISS-13: learner dashboard community CTA targets", () => {
   it("returns null speaking balance when the API has no real metrics", () => {
     expect(transformSpeakingBalance({ data: null })).toBeNull()
     expect(transformSpeakingBalance({})).toBeNull()
+  })
+
+  it("keeps nullable learner metrics null instead of coercing them to zero", () => {
+    const summary = transformSummary({
+      data: { speakingStreakDays: null, totalLearningHours: 4 },
+    })
+    expect(summary.speakingStreak.value).toBeNull()
+    expect(summary.totalLearningHours.value).toBe(4)
+
+    const community = transformCommunity({
+      data: { friendsCount: 5, newFriendsCount: null, publishedPostsCount: null },
+    })
+    expect(community.friends.count).toBe(5)
+    expect(community.friends.newFriendsDelta).toBeNull()
+    expect(community.friends.newFriendsDeltaEn).toBeNull()
+    expect(community.publishedArticles.count).toBeNull()
+  })
+
+  it("maps enrolled class status so ended classes can be badged in the dashboard", () => {
+    const [finished, archived, teaching] = transformCourses({
+      data: [
+        { courseId: 1, classId: 11, classStatus: "finished" },
+        { courseId: 2, classId: 12, classStatus: "ARCHIVED" },
+        { courseId: 3, classId: 13, classStatus: null },
+      ],
+    })
+
+    expect(finished.classStatus).toBe("FINISHED")
+    expect(archived.classStatus).toBe("ARCHIVED")
+    expect(teaching.classStatus).toBe("")
   })
 
   it("maps enrolled classes to the class workspace and keeps real attendance progress", () => {

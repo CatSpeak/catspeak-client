@@ -154,4 +154,52 @@ describe("BUG-01 ClassroomAccessGuard", () => {
     expect(container.querySelector('[data-testid="private-child"]')).toBeNull()
     expect(container.querySelector('[data-testid="public-class"]')).toBeTruthy()
   })
+
+  it("shows an unavailable message with a return action instead of silently redirecting on 404", () => {
+    mocks.studentQuery = {
+      currentData: undefined,
+      originalArgs: "42",
+      isLoading: false,
+      isFetching: false,
+      isUninitialized: false,
+      error: { status: 404 },
+      refetch: vi.fn(),
+    }
+
+    renderRouter("/workspace/learning/class/42")
+
+    expect(container.textContent).toContain("This course is no longer available")
+    expect(container.querySelector('[data-testid="private-child"]')).toBeNull()
+    const exploreLink = container.querySelector('a[href="/workspace/explore-courses"]')
+    expect(exploreLink).toBeTruthy()
+
+    act(() => {
+      exploreLink.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }))
+    })
+    expect(container.querySelector('[data-testid="explore"]')).toBeTruthy()
+  })
+
+  it.each([
+    ["FINISHED", /finished/i],
+    ["ARCHIVED", /archived/i],
+  ])(
+    "shows a %s class notice for learners instead of a broken public redirect",
+    (status, pattern) => {
+      mocks.studentQuery = {
+        currentData: { id: 42, isEnrolled: false, status },
+        originalArgs: "42",
+        isLoading: false,
+        isFetching: false,
+        isUninitialized: false,
+        error: undefined,
+        refetch: vi.fn(),
+      }
+
+      renderRouter("/workspace/learning/class/42")
+
+      expect(container.textContent).toMatch(pattern)
+      expect(container.textContent).toContain("Back to catalog")
+      expect(container.querySelector('[data-testid="private-child"]')).toBeNull()
+    },
+  )
 })

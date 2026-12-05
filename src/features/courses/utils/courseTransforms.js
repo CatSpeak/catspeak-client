@@ -1,6 +1,7 @@
 import {
   formatCurrencyVND,
   getCourseGradientAndIcon,
+  getEnrolledClassCount,
   resolveSessionPillStatus,
   stripHtmlToText,
 } from "./courseUtils"
@@ -200,18 +201,8 @@ export const mapTeacherClassSummary = (
   const maxPriceNum = toNonNegativeNumber(cls.maxPrice ?? cls.priceMax ?? cls.price ?? cls.tuitionFee)
   const tuitionNum = toNonNegativeNumber(cls.tuitionFee ?? cls.price ?? cls.minPrice)
 
-  const rawSlotCount = toNonNegativeNumber(cls.slots ?? cls.capacity ?? cls.maxStudents)
-  const rawEnrolledCount = toNonNegativeNumber(cls.studentCount ?? cls.enrolledStudents)
-  const remainingSlots = toNonNegativeNumber(cls.remainingSlots)
-  const derivedEnrolledCount = rawSlotCount !== null && remainingSlots !== null
-    ? Math.max(0, rawSlotCount - remainingSlots)
-    : null
-  const enrolledCount =
-    (rawEnrolledCount === null || rawEnrolledCount === 0) &&
-    derivedEnrolledCount !== null &&
-    derivedEnrolledCount > 0
-      ? derivedEnrolledCount
-      : (rawEnrolledCount ?? derivedEnrolledCount)
+  const rawSlotCount = toNonNegativeNumber(cls.capacity ?? cls.slots ?? cls.maxStudents)
+  const enrolledCount = getEnrolledClassCount(cls)
   const studentsText = rawSlotCount !== null
     ? fillTemplate(labels.studentsRatio, {
         enrolled: toDisplayCount(enrolledCount),
@@ -355,20 +346,10 @@ export const mapClassTableRow = (
     ? formatScheduleTime(endTimeStr, startDateStr)
     : endTimeStr
 
-  const rawEnrolledCount = toNonNegativeNumber(cls.enrolledStudents ?? cls.studentCount)
   const slotCount = toNonNegativeNumber(cls.capacity)
     ?? toNonNegativeNumber(cls.slots)
     ?? toNonNegativeNumber(cls.maxStudents)
-  const remainingSlots = toNonNegativeNumber(cls.remainingSlots)
-  const derivedEnrolledCount = slotCount !== null && remainingSlots !== null
-    ? Math.max(0, slotCount - remainingSlots)
-    : null
-  const enrolledCount =
-    (rawEnrolledCount === null || rawEnrolledCount === 0) &&
-    derivedEnrolledCount !== null &&
-    derivedEnrolledCount > 0
-      ? derivedEnrolledCount
-      : (rawEnrolledCount ?? derivedEnrolledCount)
+  const enrolledCount = getEnrolledClassCount(cls)
   const studentsText = slotCount !== null
     ? fillTemplate(labels.studentsRatio, {
         enrolled: toDisplayCount(enrolledCount),
@@ -530,7 +511,14 @@ export const mapUpcomingSession = (
     }),
     language: sessionLanguage,
     levels: Array.isArray(session.levels) ? session.levels : (Array.isArray(matchedClass?.levels) ? matchedClass.levels : []),
-    studentCount: toNonNegativeNumber(session.studentCount ?? matchedClass?.studentCount),
+    studentCount: getEnrolledClassCount({
+      ...(matchedClass || {}),
+      studentCount: session.studentCount ?? matchedClass?.studentCount,
+      enrolledStudents: session.enrolledStudents ?? matchedClass?.enrolledStudents,
+      enrolledCount: session.enrolledCount ?? matchedClass?.enrolledCount,
+      remainingSlots: session.remainingSlots ?? matchedClass?.remainingSlots,
+      capacity: session.capacity ?? matchedClass?.capacity,
+    }),
   }
 }
 

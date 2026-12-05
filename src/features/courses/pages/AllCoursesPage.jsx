@@ -127,12 +127,15 @@ const AllCoursesPage = () => {
             className="min-w-max whitespace-nowrap border-b border-border dark:border-[#3F3F3F]"
           />
         </div>
+        <span className="sr-only">{ac.tabScrollHint || "Cuộn ngang để xem thêm"}</span>
         {/* Mobile-only scroll hint: the tabs row can overflow at 390px. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 flex w-12 items-center justify-end bg-gradient-to-l from-white to-transparent pr-1 dark:from-[#1A1A1A] md:hidden"
+          className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-gradient-to-l from-white via-white/80 to-transparent pr-1 dark:from-[#0F0F0F] dark:via-[#0F0F0F]/80 md:hidden"
         >
-          <ChevronRight size={16} className="text-gray-400 dark:text-gray-500" />
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-white text-[#990011] shadow-sm dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-[#FF6B6B]">
+            <ChevronRight size={16} />
+          </span>
         </div>
       </div>
 

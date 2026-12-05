@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Check, Shield, BookOpen, Video, Award, MessageSquare } from "lucide-react"
-import { formatCurrencyVND, getSafeMediaUrl, defaultCourseThumbnail, getClassEnrollmentIssue } from "../../utils/courseUtils"
+import { formatCurrencyVND, getSafeMediaUrl, defaultCourseThumbnail, getClassEnrollmentIssue, getClassEnrollmentIssueMessage } from "../../utils/courseUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 const PublicClassSidebarCTA = ({
@@ -28,6 +28,9 @@ const PublicClassSidebarCTA = ({
     failedThumbnailUrl === thumbnailUrl ? defaultCourseThumbnail : thumbnailUrl
 
   const enrollmentIssue = isEnrolled ? null : getClassEnrollmentIssue({ classData })
+  const startedNotice = enrollmentIssue === "started"
+    ? getClassEnrollmentIssueMessage("started", c.studentCourseDetail || {})
+    : ""
 
   const highlights = [
     { icon: Video, text: pc.featLive || "Học trực tuyến tương tác trực tiếp" },
@@ -64,6 +67,14 @@ const PublicClassSidebarCTA = ({
       </div>
 
       {/* Primary Action Button */}
+      {startedNotice && (
+        <p
+          role="status"
+          className="text-xs font-semibold text-amber-600 dark:text-amber-400 leading-relaxed rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 px-3 py-2"
+        >
+          {startedNotice}
+        </p>
+      )}
       {onEnroll && (
         <div>
           {isEnrolled ? (
@@ -97,6 +108,14 @@ const PublicClassSidebarCTA = ({
               className="w-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-400 dark:text-gray-500 font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm cursor-not-allowed"
             >
               {pc.enrollmentClosed || "Đã đóng đăng ký"}
+            </button>
+          ) : enrollmentIssue === "started" ? (
+            <button
+              type="button"
+              disabled
+              className="w-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-400 dark:text-gray-500 font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm cursor-not-allowed"
+            >
+              {pc.enrollmentClosed || c.studentCourseDetail?.enrollmentClosed || "Đã đóng đăng ký"}
             </button>
           ) : (
             <button

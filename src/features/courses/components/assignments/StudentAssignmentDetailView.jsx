@@ -1149,7 +1149,13 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                     {cg.noSubmissionYetTitle}
                   </span>
                   <p className="text-[11px] font-medium text-gray-400 leading-relaxed">
-                    {cg.noSubmissionYetMsg}
+                    {!allowSubmission
+                      ? (isClosed
+                        ? sa.submissionsLockedDescription
+                        : !isPublishedAssignment
+                          ? sa.assignmentUnavailableDescription
+                          : sa.deadlinePassedDescription)
+                      : cg.noSubmissionYetMsg}
                   </p>
                 </div>
               </div>

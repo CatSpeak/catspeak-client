@@ -5,6 +5,7 @@ import assert from "node:assert/strict"
 
 import {
   getClassEnrollmentIssue,
+  getEnrolledClassCount,
   getMemberAvatar,
   getMemberDisplayName,
   getMemberEmail,
@@ -192,4 +193,87 @@ test("isClosingSoon flags deadlines within threshold and ignores past/far deadli
   )
   assert.equal(isClosingSoon(null, now), false)
   assert.equal(isClosingSoon("not-a-date", now), false)
+})
+
+test("R5-BUG-01: enrolled count derives from capacity - remainingSlots consistently", () => {
+  assert.equal(
+    getEnrolledClassCount({ capacity: 15, remainingSlots: 12 }),
+    3,
+  )
+  assert.equal(
+    getEnrolledClassCount({ capacity: 15, remainingSlots: 12, studentCount: 0 }),
+    3,
+  )
+  assert.equal(
+    getEnrolledClassCount({ capacity: 15, remainingSlots: 12, studentCount: 2 }),
+    2,
+  )
+  assert.equal(
+    getEnrolledClassCount({ capacity: 5, remainingSlots: 0, enrolledCount: 0 }),
+    5,
+  )
+  assert.equal(getEnrolledClassCount({}), null)
+  assert.equal(getEnrolledClassCount(null), null)
+  assert.equal(
+    getEnrolledClassCount({ capacity: "abc", remainingSlots: 2, studentCount: 4 }),
+    4,
+  )
+})
+
+test("R5-BUG-04: a started class blocks enrollment at the first-session boundary", () => {
+  const firstSessionStartUtc = "2026-07-25T10:00:00.000Z"
+  const classData = {
+    ...openClass,
+    firstSessionStartUtc,
+  }
+
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData,
+      nowMs: Date.parse("2026-07-25T09:59:59.999Z"),
+    }),
+    null,
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData,
+      nowMs: Date.parse(firstSessionStartUtc),
+    }),
+    "started",
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData,
+      nowMs: Date.parse("2026-07-25T10:00:00.001Z"),
+    }),
+    "started",
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: { ...openClass, hasClassStarted: true },
+      nowMs: Date.parse("2026-06-01T00:00:00.000Z"),
+    }),
+    "started",
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: {
+        ...openClass,
+        firstSessionStartUtc: "not-a-date",
+      },
+      nowMs: Date.parse("2026-07-25T00:00:00.000Z"),
+    }),
+    null,
+  )
+  assert.equal(
+    getClassEnrollmentIssue({
+      classData: {
+        ...openClass,
+        firstSessionStartUtc: "2026-07-26T10:00:00.000Z",
+        enrollmentCutoffUtc: "2026-07-24T00:00:00.000Z",
+      },
+      nowMs: Date.parse("2026-07-25T00:00:00.000Z"),
+    }),
+    "closed",
+  )
 })

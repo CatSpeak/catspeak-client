@@ -287,6 +287,52 @@ export const getSafeMediaUrl = (value) => {
   }
 }
 
+const toNullableCount = (value) => {
+  if (value === null || value === undefined || value === "") return null
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : null
+}
+
+/**
+ * Resolve the number of enrolled learners for a class/course card.
+ * Prefer a real explicit count; otherwise derive it from capacity - remainingSlots.
+ * A stale explicit zero never hides a positive derived count, and nothing is
+ * fabricated when neither source exists.
+ */
+export const getEnrolledClassCount = (classData) => {
+  if (!classData || typeof classData !== "object" || Array.isArray(classData)) {
+    return null
+  }
+
+  const explicitCounts = [
+    classData.enrolledCount,
+    classData.studentCount,
+    classData.enrolledStudents,
+  ]
+    .map(toNullableCount)
+    .filter((value) => value !== null)
+  const explicitCount = explicitCounts.length > 0
+    ? Math.max(...explicitCounts)
+    : null
+
+  const capacity = toNullableCount(
+    classData.capacity ?? classData.slots ?? classData.maxStudents,
+  )
+  const remainingSlots = toNullableCount(classData.remainingSlots)
+  const derivedCount = capacity !== null && remainingSlots !== null
+    ? Math.max(0, capacity - remainingSlots)
+    : null
+
+  if (
+    (explicitCount === null || explicitCount === 0) &&
+    derivedCount !== null &&
+    derivedCount > 0
+  ) {
+    return derivedCount
+  }
+  return explicitCount ?? derivedCount
+}
+
 export const getClassEnrollmentIssue = ({
   classData,
   nowMs = Date.now(),
@@ -364,6 +410,22 @@ export const getClassEnrollmentIssue = ({
     return "full"
   }
 
+  const hasFirstSessionStart = (
+    classData.firstSessionStartUtc !== null
+    && classData.firstSessionStartUtc !== undefined
+    && classData.firstSessionStartUtc !== ""
+  )
+  const firstSessionStartMs = hasFirstSessionStart
+    ? new Date(classData.firstSessionStartUtc).getTime()
+    : Number.NaN
+  const hasValidFirstSessionStart = Number.isFinite(firstSessionStartMs)
+  if (
+    classData.hasClassStarted === true ||
+    (hasValidFirstSessionStart && nowMs >= firstSessionStartMs)
+  ) {
+    return "started"
+  }
+
   const hasEnrollmentStart = Boolean(classData.enrollmentStart)
   const enrollmentStartMs = new Date(classData.enrollmentStart || "").getTime()
   if (hasEnrollmentStart && !Number.isFinite(enrollmentStartMs)) {
@@ -382,6 +444,21 @@ export const getClassEnrollmentIssue = ({
     return "closed"
   }
 
+  const hasEnrollmentCutoff = (
+    classData.enrollmentCutoffUtc !== null
+    && classData.enrollmentCutoffUtc !== undefined
+    && classData.enrollmentCutoffUtc !== ""
+  )
+  if (hasEnrollmentCutoff) {
+    const enrollmentCutoffMs = new Date(classData.enrollmentCutoffUtc).getTime()
+    if (!Number.isFinite(enrollmentCutoffMs)) {
+      return "unavailable"
+    }
+    if (nowMs > enrollmentCutoffMs) {
+      return "closed"
+    }
+  }
+
   return null
 }
 
@@ -395,6 +472,8 @@ export const getClassEnrollmentIssueMessage = (issue, studentText = {}) => {
       studentText.upcomingNotice || studentText.enrollmentNotOpen || "This class is upcoming and not open for enrollment yet.",
     full:
       studentText.classFull || "This class is full.",
+    started:
+      studentText.classStartedNotice || "This class has already started and is no longer open for enrollment.",
     not_started:
       studentText.enrollmentClosed || studentText.closed || "Enrollment for this class has closed.",
     closed:
@@ -415,6 +494,8 @@ export const getClassEnrollmentIssueLabel = (issue, studentText = {}) => {
       studentText.upcomingStatus || studentText.upcoming || "Upcoming",
     full:
       studentText.full || "Full",
+    started:
+      studentText.started || studentText.closed || "Started",
     not_started:
       studentText.closed || "Closed",
     closed:

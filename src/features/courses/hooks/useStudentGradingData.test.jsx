@@ -99,6 +99,31 @@ describe("Quiz 902 Upcoming — useStudentGradingData", () => {
     expect(mocks.latestResult.visibleItems.map((i) => i.id)).toEqual([901])
   })
 
+  it("uses continueQuizBtn for an in-progress quiz attempt", () => {
+    mocks.quizzes = [
+      {
+        id: 903,
+        name: "In Progress Quiz",
+        status: "Open",
+        openTime: "2020-01-01T10:00:00Z",
+        closeTime: "2099-06-10T10:00:00Z",
+        timeLimitMinutes: 30,
+        totalQuestions: 5,
+        studentSubmission: { status: "inprogress" },
+      },
+    ]
+
+    act(() => {
+      root.render(<Harness />)
+    })
+
+    const inProgressItem = mocks.latestResult.normalizedItems.find((i) => i.id === 903)
+    expect(inProgressItem.status).toBe("pending")
+    expect(inProgressItem.isActionable).toBe(true)
+    expect(inProgressItem.actionText).toBe(viCourses.grading.continueQuizBtn)
+    expect(inProgressItem.actionText).not.toBe(viCourses.grading.studentTab.startTask)
+  })
+
   it("keeps overdue assignments actionable only when allowLateSubmission is true", () => {
     mocks.assignments = [
       {

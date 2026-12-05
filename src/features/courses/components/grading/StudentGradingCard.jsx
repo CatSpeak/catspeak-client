@@ -136,7 +136,7 @@ const StudentGradingCard = ({
           )}
         </div>
 
-        <div>
+        <div className="pr-12">
           <PillButton
             onClick={isActionDisabled ? undefined : onAction}
             disabled={isActionDisabled}

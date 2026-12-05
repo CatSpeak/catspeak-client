@@ -7,6 +7,8 @@ import StudentCourseDetailPage from "./StudentCourseDetailPage"
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   error: { status: 404 },
+  exploreData: undefined,
+  courseTabProps: null,
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -46,7 +48,7 @@ vi.mock("@/store/api/coursesApi", () => ({
     refetch: vi.fn(),
   }),
   useGetExploreCourseDetailQuery: () => ({
-    currentData: undefined,
+    currentData: mocks.exploreData,
     isLoading: false,
     isFetching: false,
     error: mocks.error,
@@ -78,7 +80,10 @@ vi.mock("./StudentCourseDetailPageElement/TeacherInforCard", () => ({
   default: () => null,
 }))
 vi.mock("./StudentCourseDetailPageElement/CourseTab", () => ({
-  default: () => null,
+  default: (props) => {
+    mocks.courseTabProps = props
+    return null
+  },
 }))
 
 const render = () => {
@@ -94,6 +99,8 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
   beforeEach(() => {
     mocks.navigate.mockClear()
     mocks.error = { status: 404 }
+    mocks.exploreData = undefined
+    mocks.courseTabProps = null
     window.history.replaceState({}, "", "/")
   })
 
@@ -129,5 +136,34 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
     expect(container.textContent).not.toContain(
       "Không tìm thấy thông tin khóa học",
     )
+  })
+
+  it("includes started classes in the closed tab and marks their CTA closed", () => {
+    window.history.replaceState({}, "", "/explore-courses/details/8")
+    mocks.error = undefined
+    mocks.exploreData = {
+      id: 8,
+      title: "Course 8",
+      teacher: { id: 2, name: "Teacher" },
+      classes: [
+        {
+          id: 9,
+          name: "Class 9",
+          status: "OPEN",
+          capacity: 15,
+          remainingSlots: 12,
+          hasClassStarted: true,
+        },
+      ],
+    }
+
+    render()
+
+    const closedTab = mocks.courseTabProps?.courseDetailTabs?.find(
+      (tab) => tab.value === "closed",
+    )
+    expect(closedTab?.label).toContain("(1)")
+    const btn = mocks.courseTabProps?.getClassButton(mocks.exploreData.classes[0])
+    expect(btn).toMatchObject({ key: "started", disabled: true })
   })
 })

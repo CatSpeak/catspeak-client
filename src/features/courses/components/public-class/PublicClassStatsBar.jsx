@@ -2,6 +2,7 @@ import React from "react"
 import { Calendar, Clock, BarChart3, User } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import { getEnrolledClassCount } from "../../utils/courseUtils"
 
 const PublicClassStatsBar = ({ classData }) => {
   const { t } = useLanguage()
@@ -60,13 +61,7 @@ const PublicClassStatsBar = ({ classData }) => {
     scheduleParts.length > 0 ? scheduleParts.join("\n") : defaultScheduleText
 
   const capacity = classData?.capacity ?? classData?.slots ?? 0
-  const enrolled =
-    classData?.enrolledCount ??
-    classData?.studentCount ??
-    classData?.enrolledStudents ??
-    (classData?.remainingSlots != null
-      ? Math.max(0, capacity - classData.remainingSlots)
-      : 0)
+  const enrolled = getEnrolledClassCount(classData) ?? 0
   const spotsTitle = (pc.spotsLeft || "{{enrolled}}/{{capacity}} chỗ")
     .replace("{{enrolled}}", enrolled)
     .replace("{{remaining}}", enrolled)

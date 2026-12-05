@@ -232,3 +232,22 @@ describe("M3B: courseTransforms sessionStatus, Class 108 capacity & ja due text"
     expect(formatTaskDueText({ daysSinceDue: 2 }, { language: "ja" })).toBe("2日超過")
   })
 })
+
+describe("R5-BUG-01: upcoming session enrolled count fallback", () => {
+  it("derives the count from the matched class capacity - remainingSlots when the session omits it", () => {
+    const mapped = mapUpcomingSession(
+      {
+        id: 21,
+        sessionNumber: 1,
+        date: "2026-08-11",
+        startTime: "09:00",
+        endTime: "10:30",
+        class: { id: 21, name: "Class 9", status: "TEACHING", capacity: 15, remainingSlots: 12 },
+      },
+      0,
+      [{ id: 21, title: "Class 9", capacity: 15, remainingSlots: 12 }],
+    )
+
+    expect(mapped.studentCount).toBe(3)
+  })
+})

@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react"
-import { Navigate, Outlet, useParams } from "react-router-dom"
+import { Link, Navigate, Outlet, useParams } from "react-router-dom"
 import { useAuth } from "@/features/auth"
 import { useLazyGetClassDetailQuery, useLazyGetStudentClassDetailQuery } from "@/store/api/coursesApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
+
+const ClassUnavailablePanel = ({ title, description, actionLabel }) => (
+  <div
+    role="status"
+    className="flex flex-col items-start gap-3 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 text-sm text-gray-800 dark:text-gray-200"
+  >
+    <h2 className="text-base font-bold text-[#14171F] dark:text-white">{title}</h2>
+    <p className="max-w-xl leading-relaxed text-gray-600 dark:text-gray-300">{description}</p>
+    <Link
+      to="/workspace/explore-courses"
+      className="rounded-xl bg-cath-red-700 hover:bg-cath-red-800 px-4 py-2 text-xs font-bold text-white transition-colors"
+    >
+      {actionLabel}
+    </Link>
+  </div>
+)
 
 // Keep private screens unmounted until access to this particular class is known.
 // A teacher role or a platform subscription alone does not grant classroom access.
@@ -98,8 +114,21 @@ const ClassroomAccessGuard = ({ children, instructorView = false }) => {
   }
 
   const publicClassPath = `/workspace/explore-courses/class/${encodeURIComponent(requestedClassId)}`
+  const unavailableTitle =
+    labels.courseUnavailableTitle || "This course is no longer available"
+  const unavailableDesc =
+    labels.courseUnavailableDesc ||
+    "The course or classroom may have been removed, or it is no longer accessible. Explore other courses instead."
+  const backToCatalogLabel = labels.backToCatalog || "Back to catalog"
+
   if (error?.status === 404) {
-    return <Navigate to="/workspace/explore-courses" replace />
+    return (
+      <ClassUnavailablePanel
+        title={unavailableTitle}
+        description={unavailableDesc}
+        actionLabel={backToCatalogLabel}
+      />
+    )
   }
   if (error?.status === 401 || error?.status === 403) {
     return <Navigate to={publicClassPath} replace />
@@ -117,6 +146,22 @@ const ClassroomAccessGuard = ({ children, instructorView = false }) => {
   }
 
   if (!isInstructor && (instructorView || classData.isEnrolled !== true)) {
+    const classStatus = String(classData.status || "").trim().toUpperCase()
+    if (classStatus === "FINISHED" || classStatus === "ARCHIVED") {
+      return (
+        <ClassUnavailablePanel
+          title={unavailableTitle}
+          description={
+            classStatus === "ARCHIVED"
+              ? labels.classArchivedNotice ||
+                "This class has been archived. Its classroom is no longer available."
+              : labels.classFinishedNotice ||
+                "This class has finished. Its classroom is no longer available."
+          }
+          actionLabel={backToCatalogLabel}
+        />
+      )
+    }
     return <Navigate to={publicClassPath} replace />
   }
 

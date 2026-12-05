@@ -123,6 +123,27 @@ describe("BUG-08 StudentAssignmentDetailView", () => {
     expect(editor.hasAttribute("data-value")).toBe(false)
   })
 
+  it("shows the closed-state message instead of submit instructions when submission is unavailable", () => {
+    mocks.assignmentResponse = {
+      ...mocks.assignmentResponse,
+      status: "Closed",
+    }
+    mocks.submissionResponse = null
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <StudentAssignmentDetailView assignmentId="10" classId="1" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain(
+      viCourses.grading.studentAssignment.submissionsLockedDescription,
+    )
+    expect(container.textContent).not.toContain(viCourses.grading.noSubmissionYetMsg)
+  })
+
   it("sends KeepExistingFileIndices=-1 when a resubmit removes every existing file", async () => {
     mocks.assignmentResponse = {
       ...mocks.assignmentResponse,

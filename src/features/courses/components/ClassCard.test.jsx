@@ -3,6 +3,8 @@ import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import ClassCard from "./ClassCard"
+import PublicClassSidebarCTA from "./public-class/PublicClassSidebarCTA"
+import StudentCourseDetailClassCard from "../pages/StudentCourseDetailPageElement/ClassCard"
 import { defaultCourseThumbnail } from "../utils/courseUtils"
 
 import viCourses from "@/shared/i18n/locales/vi/courses"
@@ -202,5 +204,116 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     expect(container.textContent).not.toContain("0 học viên")
     expect(container.textContent).toContain("Đã đóng đăng ký")
+  })
+})
+
+describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => {
+  const renderStudentCard = (cls) => {
+    mocks.language = "vi"
+    mocks.t = { courses: viCourses }
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => {
+      root.render(
+        <StudentCourseDetailClassCard
+          cls={cls}
+          c={viCourses}
+          sc={viCourses.student}
+          scd={viCourses.studentCourseDetail}
+          ui={viCourses.workspaceUi}
+          navigate={vi.fn()}
+        />,
+      )
+    })
+    return container
+  }
+
+  it("derives the enrolled seats from capacity - remainingSlots instead of showing 0", () => {
+    const container = renderStudentCard({
+      id: 9,
+      title: "Class 9",
+      capacity: 15,
+      remainingSlots: 12,
+      studentCount: 0,
+      tuitionFee: 1500000,
+    })
+
+    expect(container.textContent).toContain("3 học viên")
+    expect(container.textContent).not.toContain("0 học viên")
+  })
+
+  it("disables the enroll CTA and shows the started notice before checkout", () => {
+    const container = renderStudentCard({
+      id: 10,
+      title: "Started Class",
+      status: "OPEN",
+      capacity: 10,
+      remainingSlots: 5,
+      firstSessionStartUtc: "2026-01-10T10:00:00.000Z",
+      tuitionFee: 1500000,
+    })
+
+    const notice = container.querySelector('[role="status"]')
+    expect(notice?.textContent).toMatch(/started|bắt đầu/i)
+
+    const registerButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Đã đóng đăng ký"),
+    )
+    expect(registerButton).toBeTruthy()
+    expect(registerButton.disabled).toBe(true)
+  })
+
+  it("keeps the class workspace entry for already-enrolled students", () => {
+    const container = renderStudentCard({
+      id: 11,
+      title: "Finished but enrolled",
+      isEnrolled: true,
+      status: "FINISHED",
+      firstSessionStartUtc: "2026-01-10T10:00:00.000Z",
+      capacity: 10,
+      remainingSlots: 5,
+    })
+
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    const enterButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Vào học"),
+    )
+    expect(enterButton).toBeTruthy()
+    expect(enterButton.disabled).toBe(false)
+  })
+
+  it("disables the public-class checkout and shows the started notice", () => {
+    mocks.language = "vi"
+    mocks.t = { courses: viCourses }
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      root.render(
+        <PublicClassSidebarCTA
+          classData={{
+            id: 99,
+            status: "OPEN",
+            capacity: 10,
+            remainingSlots: 5,
+            firstSessionStartUtc: "2026-01-10T10:00:00.000Z",
+            tuitionFee: 1000000,
+          }}
+          isEnrolled={false}
+          onEnroll={vi.fn()}
+        />,
+      )
+    })
+
+    const notice = container.querySelector('[role="status"]')
+    expect(notice?.textContent).toMatch(/started|bắt đầu/i)
+
+    const checkoutButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Đã đóng đăng ký"),
+    )
+    expect(checkoutButton).toBeTruthy()
+    expect(checkoutButton.disabled).toBe(true)
   })
 })

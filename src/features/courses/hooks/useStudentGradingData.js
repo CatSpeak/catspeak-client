@@ -198,7 +198,11 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
 
       if (subStatus) {
         const hasScore = submission?.grade != null;
-        if (subStatus === "returned" || hasScore) {
+        if (subStatus === "inprogress" || subStatus === "in_progress") {
+          status = "pending";
+          statusLabel = filterT.statusPending;
+          actionText = gradingT.continueQuizBtn || gradingT.studentTab.startTask;
+        } else if (subStatus === "returned" || hasScore) {
           status = "returned";
           statusLabel = gradingT.studentTab.statusReturned;
           scoreText = hasScore ? String(submission.grade) : null;

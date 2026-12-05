@@ -11,6 +11,11 @@ import {
 } from "lucide-react"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
 import { copyShareLink } from "@/shared/utils/shareUtils"
+import {
+  getClassEnrollmentIssue,
+  getClassEnrollmentIssueMessage,
+  getEnrolledClassCount,
+} from "../../utils/courseUtils"
 
 const ClassCard = ({
   cls = {},
@@ -49,14 +54,21 @@ const ClassCard = ({
       ? getStartDateBadge(cls.startDate)
       : { day: "", month: "" })
 
-  const enrolledSeats = cls.studentCount ?? cls.enrolledStudents ?? null
-  const totalSlots = cls.slots ?? cls.capacity ?? null
+  const enrolledSeats = getEnrolledClassCount(cls)
+  const totalSlots = cls.capacity ?? cls.slots ?? null
   const remainingSlots =
     cls.remainingSlots != null
       ? Number(cls.remainingSlots)
       : totalSlots != null && enrolledSeats != null
         ? Math.max(0, Number(totalSlots) - Number(enrolledSeats))
         : null
+  const enrollmentIssue = isClassEnrolled
+    ? null
+    : getClassEnrollmentIssue({ classData: cls })
+  const isStartedBlocked = enrollmentIssue === "started"
+  const startedNotice = isStartedBlocked
+    ? getClassEnrollmentIssueMessage("started", scd)
+    : ""
 
   const tuitionLabel =
     cls.tuitionFee == null
@@ -126,9 +138,9 @@ const ClassCard = ({
         }`}
     >
       {/* ─── Accordion Item Header ─── */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-wrap justify-between items-center gap-4">
         {/* Left Side: Start Date Badge + Title + Sub-info */}
-        <div className="flex items-center gap-4 flex-1 min-w-0">
+        <div className="flex items-center gap-4 flex-1 min-w-[min(100%,280px)]">
           {/* Start Date Badge */}
           <div className="bg-cath-red-700/5 dark:bg-rose-950/30 border border-cath-red-700/15 dark:border-rose-900/40 rounded-2xl w-16 h-16 sm:w-20 sm:h-18 flex flex-col items-center justify-center shrink-0 p-1 select-none shadow-sm">
             <span className="text-[10px] sm:text-[11px] font-bold text-cath-red-700 dark:text-[#FF6B6B] tracking-tight leading-none">
@@ -204,11 +216,19 @@ const ClassCard = ({
                 </div>
               )}
             </div>
+            {startedNotice && (
+              <p
+                role="status"
+                className="text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 leading-snug mt-0.5"
+              >
+                {startedNotice}
+              </p>
+            )}
           </div>
         </div>
 
         {/* Right Side: Price, Slots, and Register Button */}
-        <div className="flex items-center gap-4 sm:gap-6 shrink-0 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100 dark:border-[#3F3F3F]">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6 shrink-0 ml-auto w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100 dark:border-[#3F3F3F]">
           {/* Tuition & Slots */}
           <div className="flex flex-col items-start text-left min-w-[120px] sm:min-w-[140px] shrink-0">
             <span className="text-xl sm:text-2xl font-bold text-cath-red-700 dark:text-[#FF6B6B] tracking-tight leading-tight">
@@ -239,21 +259,23 @@ const ClassCard = ({
             ) : (
               <button
                 type="button"
-                disabled={classButton.disabled || enrollingClassId === cls.id}
+                disabled={classButton.disabled || enrollingClassId === cls.id || isStartedBlocked}
                 onClick={(e) => {
                   e.stopPropagation()
                   if (handleClassRegister) {
                     handleClassRegister(cls)
                   }
                 }}
-                className={`w-full h-10 sm:h-11 px-3 sm:px-4 text-xs sm:text-sm font-bold rounded-full transition-all shadow-sm truncate text-center flex items-center justify-center ${classButton.key === "open"
+                className={`w-full h-10 sm:h-11 px-3 sm:px-4 text-xs sm:text-sm font-bold rounded-full transition-all shadow-sm truncate text-center flex items-center justify-center ${classButton.key === "open" && !isStartedBlocked
                     ? "bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white active:scale-95 cursor-pointer"
                     : "bg-gray-100 dark:bg-[#2A2A2A] text-gray-400 dark:text-gray-500 cursor-not-allowed"
                   }`}
               >
                 {enrollingClassId === cls.id
                   ? scd.processing || sc.processing || "Đang xử lý..."
-                  : classButton.label}
+                  : isStartedBlocked
+                    ? scd.enrollmentClosed || c.student?.enrollmentClosed || "Đã đóng đăng ký"
+                    : classButton.label}
               </button>
             )}
           </div>
@@ -280,7 +302,7 @@ const ClassCard = ({
                     "Số người đã đăng ký"}
                 </span>
                 <span className="text-gray-900 dark:text-white font-bold text-base">
-                  {enrolledSeats ?? (totalSlots != null && remainingSlots != null ? Math.max(0, Number(totalSlots) - Number(remainingSlots)) : 0)}/{totalSlots ?? "N/A"}
+                  {enrolledSeats ?? 0}/{totalSlots ?? "N/A"}
                 </span>
               </div>
             </div>

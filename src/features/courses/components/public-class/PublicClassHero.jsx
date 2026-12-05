@@ -175,6 +175,14 @@ const PublicClassHero = ({
               >
                 {pc.enrollmentClosed || "Đã đóng đăng ký"}
               </button>
+            ) : enrollmentIssue === "started" ? (
+              <button
+                type="button"
+                disabled
+                className="h-10 sm:h-11 px-5 sm:px-6 rounded-full bg-slate-800 text-slate-400 font-bold inline-flex items-center justify-center gap-2 text-sm cursor-not-allowed"
+              >
+                {pc.enrollmentClosed || c.studentCourseDetail?.enrollmentClosed || "Đã đóng đăng ký"}
+              </button>
             ) : (
               <button
                 type="button"

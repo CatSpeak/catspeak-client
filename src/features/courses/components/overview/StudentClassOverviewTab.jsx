@@ -19,7 +19,7 @@ import RenderHTML from "@/shared/components/ui/RenderHTML"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
-import { defaultCourseThumbnail, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
+import { defaultCourseThumbnail, getEnrolledClassCount, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 
 const StudentClassOverviewTab = ({
@@ -166,12 +166,7 @@ const StudentClassOverviewTab = ({
       })
     : ""
 
-  const studentCountValue = Number(
-    classData.studentCount ?? classData.enrolledStudents
-  )
-  const studentCount = Number.isFinite(studentCountValue)
-    ? Math.max(0, Math.floor(studentCountValue))
-    : null
+  const studentCount = getEnrolledClassCount(classData)
 
   const showRightColumn = isEnrolled
 

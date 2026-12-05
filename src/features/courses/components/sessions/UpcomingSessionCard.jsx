@@ -6,7 +6,7 @@ import CourseLanguagePill from "../CourseLanguagePill"
 import OverlapAvatar from "@/shared/components/ui/OverlapAvatar"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
+import { getEnrolledClassCount, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { useGetClassDetailQuery } from "@/store/api/coursesApi"
 
 const UpcomingSessionCard = ({
@@ -31,12 +31,7 @@ const UpcomingSessionCard = ({
 
   const mergedClass = classDetail || nextClass
 
-  const studentCountValue = Number(
-    mergedClass?.studentCount ?? mergedClass?.enrolledStudents,
-  )
-  const studentCount = Number.isFinite(studentCountValue)
-    ? Math.max(0, Math.floor(studentCountValue))
-    : null
+  const studentCount = getEnrolledClassCount(mergedClass)
 
   const students = useMemo(() => {
     const list = Array.isArray(mergedClass?.students)

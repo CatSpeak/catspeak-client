@@ -1146,6 +1146,16 @@ export const coursesApi = baseApi.injectEndpoints({
           ? []
           : [{ type: "CourseDetail", id: String(courseId) }]),
       ],
+      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+        try {
+          await queryFulfilled
+          // The Social API is a separate RTK Query slice, so invalidate its
+          // Conversations tag after a successful enrollment checkout.
+          dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
+        } catch {
+          // Checkout errors are surfaced by the mutation consumer.
+        }
+      },
     }),
 
     // 2. Get All Courses
@@ -1361,16 +1371,12 @@ export const coursesApi = baseApi.injectEndpoints({
       ],
       onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
         try {
-          const { data } = await queryFulfilled
-          const createdClass =
-            data?.class ?? data?.data?.class ?? data?.data ?? data
-          const chatGroupId =
-            createdClass?.chatGroupId ?? createdClass?.chat_group_id
-          if (chatGroupId) {
-            // Class chat groups live in the Social API slice, so invalidate
-            // that slice's Conversations tag (baseApi's util cannot reach it).
-            dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
-          }
+          await queryFulfilled
+          // Class chat groups live in the Social API slice, so invalidate
+          // that slice's Conversations tag (baseApi's util cannot reach it).
+          // Checkout responses never include chatGroupId, so this must run
+          // unconditionally after a successful createClass call.
+          dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
         } catch {
           // Checkout/fetch errors are surfaced by the mutation consumer.
         }

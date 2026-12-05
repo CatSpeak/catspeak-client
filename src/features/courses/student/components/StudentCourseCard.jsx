@@ -5,6 +5,7 @@ import {
   formatCurrencyVND,
   getSafeMediaUrl,
   defaultCourseThumbnail,
+  getEnrolledClassCount,
   isClosingSoon,
 } from "../../utils/courseUtils"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
@@ -84,19 +85,9 @@ const StudentCourseCard = ({
     course.remainingSlots != null ? Number(course.remainingSlots) : null
   const isCourseWithoutOpenClasses =
     openClassCount === 0 && (remainingSlots === null || remainingSlots <= 0)
-  const rawStudentCount =
-    course.studentCount != null ? Number(course.studentCount) : null
-  const derivedStudentCount =
-    Number(course.capacity ?? course.slots) > 0 && remainingSlots != null
-      ? Math.max(0, Number(course.capacity ?? course.slots) - remainingSlots)
-      : null
   const studentCount = isCourseWithoutOpenClasses
     ? null
-    : (rawStudentCount == null || rawStudentCount === 0) &&
-        derivedStudentCount != null &&
-        derivedStudentCount > 0
-      ? derivedStudentCount
-      : (rawStudentCount ?? derivedStudentCount)
+    : getEnrolledClassCount(course)
   const minEnrollmentEnd = course.minEnrollmentEnd || course.enrollmentEnd
 
   const [linkCopied, setLinkCopied] = useState(false)

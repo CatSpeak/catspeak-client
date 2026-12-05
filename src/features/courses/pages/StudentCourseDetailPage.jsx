@@ -125,9 +125,9 @@ const StudentCourseDetailPage = () => {
         label: scd.classFull || sc.classFull || "Đã đủ học viên",
         disabled: true,
       }
-    if (issue === "closed")
+    if (issue === "closed" || issue === "started")
       return {
-        key: "closed",
+        key: issue,
         label: scd.enrollmentClosed || sc.enrollmentClosed || "Đã đóng đăng ký",
         disabled: true,
       }
@@ -172,6 +172,7 @@ const StudentCourseDetailPage = () => {
       const issue = getClassEnrollmentIssue({ classData: cls })
       return (
         issue === "closed" ||
+        issue === "started" ||
         ["CLOSED", "ARCHIVED", "COMPLETED", "CANCELLED"].includes(
           cls.status?.toUpperCase(),
         )

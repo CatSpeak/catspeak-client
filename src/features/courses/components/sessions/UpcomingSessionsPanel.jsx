@@ -2,6 +2,7 @@ import React from "react"
 import { Calendar, Clock, Users } from "lucide-react"
 import CourseStatusPill from "../CourseStatusPill"
 import CourseLanguagePill from "../CourseLanguagePill"
+import { getEnrolledClassCount } from "../../utils/courseUtils"
 
 const UpcomingSessionsPanel = ({
   title,
@@ -82,7 +83,7 @@ const UpcomingSessionsPanel = ({
                 <div className="flex items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-400 dark:text-gray-400 font-sans">
                     <Users size={11} />
-                    {item.studentCount ?? "—"}
+                    {getEnrolledClassCount(item) ?? "—"}
                   </span>
                 </div>
 

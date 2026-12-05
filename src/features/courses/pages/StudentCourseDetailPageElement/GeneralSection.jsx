@@ -15,7 +15,7 @@ const GeneralSection = ({
   const [failedThumb, setFailedThumb] = useState(null)
   const imgSrc = failedThumb === safeThumb ? defaultCourseThumbnail : safeThumb
   return (
-    <div className={`p-4 sm:p-6 flex flex-col items-center${className}`}>
+    <div className={`p-4 sm:p-6 flex flex-col items-center ${className}`}>
       <div className="w-full flex flex-col items-center">
         {/* Header: Title & Nút Share */}
         <div className="relative w-full flex items-center justify-center min-h-[44px]">

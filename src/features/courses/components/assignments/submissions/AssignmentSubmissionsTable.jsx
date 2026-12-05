@@ -143,7 +143,7 @@ const AssignmentSubmissionsTable = ({
   }
 
   return (
-    <>
+    <div className="pb-24">
       {/* Mobile Card List View (hidden md:block) */}
       <div className="space-y-3 md:hidden">
         {students.length > 0 ? (
@@ -316,7 +316,7 @@ const AssignmentSubmissionsTable = ({
               </th>
 
               {/* Col 6: Actions */}
-              <th className="py-3 px-3.5 text-center min-w-[76px]">
+              <th className="sticky right-0 z-20 py-3 pl-3.5 pr-12 text-center min-w-[128px] bg-gray-50 dark:bg-[#222222] border-l border-border dark:border-[#3F3F3F] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.18)]">
                 <span>{qg.thAction || qg.actions || "Hành động"}</span>
               </th>
             </tr>
@@ -338,7 +338,7 @@ const AssignmentSubmissionsTable = ({
                 return (
                   <tr
                     key={st.id || idx}
-                    className="hover:bg-gray-50/60 dark:hover:bg-[#222222] transition-colors"
+                    className="group hover:bg-gray-50/60 dark:hover:bg-[#222222] transition-colors"
                   >
                     {/* Col 1: Student info */}
                     <td className="py-3.5 px-3.5 border-r border-border dark:border-[#3F3F3F]">
@@ -404,7 +404,7 @@ const AssignmentSubmissionsTable = ({
                     </td>
 
                     {/* Col 6: Action */}
-                    <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
+                    <td className="sticky right-0 z-10 py-3.5 pl-3.5 pr-12 text-center whitespace-nowrap min-w-[128px] bg-white dark:bg-[#1A1A1A] group-hover:bg-gray-50 dark:group-hover:bg-[#222222] border-l border-border dark:border-[#3F3F3F] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.18)]">
                       <IconButton
                         size="xs"
                         variant="transparent"
@@ -436,7 +436,7 @@ const AssignmentSubmissionsTable = ({
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   )
 }
 

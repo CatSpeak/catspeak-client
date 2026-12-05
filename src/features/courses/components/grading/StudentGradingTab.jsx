@@ -76,7 +76,7 @@ const StudentGradingTab = ({ id: classId }) => {
   const activeFilterCount = (activeTab !== "all" ? 1 : 0) + (activeType !== "all" ? 1 : 0)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-[#1A1A1A] dark:text-white">{gradingT.gradingTitle || "Quản lý bài"}</h2>
         <div className="relative">

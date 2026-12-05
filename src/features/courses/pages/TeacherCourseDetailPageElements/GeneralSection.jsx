@@ -19,6 +19,7 @@ import { copyShareLink } from "@/shared/utils/shareUtils"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
 import {
   defaultCourseThumbnail,
+  getEnrolledClassCount,
   getSafeMediaUrl,
 } from "../../utils/courseUtils"
 import { useDeleteCourseMutation } from "@/store/api/coursesApi"
@@ -140,13 +141,8 @@ const GeneralSection = ({
   // Tính Số học viên của các class bên trong
   const totalStudents = useMemo(() => {
     return classes.reduce((sum, cls) => {
-      const val = Number(
-        cls.studentCount ??
-        cls.enrolledStudents ??
-        cls.enrolledCount ??
-        cls.totalStudents,
-      )
-      return sum + (Number.isFinite(val) && val > 0 ? val : 0)
+      const val = getEnrolledClassCount(cls)
+      return sum + (val != null && val > 0 ? val : 0)
     }, 0)
   }, [classes])
 

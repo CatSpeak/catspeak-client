@@ -4,6 +4,7 @@ import {
   formatCurrencyVND,
   getSafeMediaUrl,
   defaultCourseThumbnail,
+  getEnrolledClassCount,
   isClosingSoon,
 } from "../utils/courseUtils"
 import { getLocalizedLanguageName } from "../data/courseFormOptions"
@@ -59,21 +60,9 @@ const ClassCard = ({
 
   // Counts & Slot Info
   const remainingSlots = cls.remainingSlots
-  const capacityValue = Number(cls.capacity ?? cls.slots)
-  const rawStudentCount = cls.studentCount ?? cls.enrolledStudents
-  const derivedStudentCount =
-    Number.isFinite(capacityValue) && remainingSlots != null
-      ? Math.max(0, capacityValue - Number(remainingSlots))
-      : null
   const isCourseItem = String(cls.type || "").trim().toLowerCase() === "course"
   const hasOpenClasses = !isCourseItem || Number(cls.openClassCount) > 0
-  const studentCount = !hasOpenClasses
-    ? null
-    : (rawStudentCount == null || Number(rawStudentCount) === 0) &&
-        derivedStudentCount != null &&
-        derivedStudentCount > 0
-      ? derivedStudentCount
-      : (rawStudentCount ?? derivedStudentCount)
+  const studentCount = hasOpenClasses ? getEnrolledClassCount(cls) : null
   const minEnrollmentEnd = cls.minEnrollmentEnd || cls.enrollmentEnd
   const scheduleDays = Array.isArray(cls.schedule)
     ? cls.schedule.map((s) => s.dayOfWeek).filter(Boolean)

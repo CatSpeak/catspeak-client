@@ -30,8 +30,17 @@ describe("coursesApi instructor bounded pagination", () => {
     )
   }
 
-  it("invalidates the Social Conversations tag after a class with a chat group is created", async () => {
-    stubCheckoutResponse({ data: { class: { id: 9, chatGroupId: 3 } } })
+  it("invalidates the Social Conversations tag after a successful createClass checkout without chatGroupId", async () => {
+    stubCheckoutResponse({
+      data: {
+        paymentId: 77,
+        checkoutUrl: "https://pay.example/checkout",
+        orderCode: 123456,
+        classId: 9,
+        amount: 500000,
+        status: "Pending",
+      },
+    })
     const invalidateSpy = vi.spyOn(conversationsApi.util, "invalidateTags")
 
     await store
@@ -49,23 +58,24 @@ describe("coursesApi instructor bounded pagination", () => {
     expect(invalidateSpy).toHaveBeenCalledWith(["Conversations"])
   })
 
-  it("does not invalidate conversations when the class has no chat group yet", async () => {
-    stubCheckoutResponse({ data: { checkoutUrl: "https://pay.example/checkout" } })
+  it("invalidates the Social Conversations tag after a successful enrollInCourse checkout", async () => {
+    stubCheckoutResponse({
+      data: {
+        paymentId: 88,
+        checkoutUrl: "https://pay.example/checkout",
+        orderCode: 654321,
+        classId: 12,
+        amount: 300000,
+        status: "Pending",
+      },
+    })
     const invalidateSpy = vi.spyOn(conversationsApi.util, "invalidateTags")
 
     await store
-      .dispatch(
-        coursesApi.endpoints.createClass.initiate({
-          title: "Paid class",
-          courseId: 1,
-          slots: 20,
-          totalSessions: 1,
-          schedule: [{ dayOfWeek: "MON", startTime: "10:00", endTime: "11:00" }],
-        }),
-      )
+      .dispatch(coursesApi.endpoints.enrollInCourse.initiate({ classId: 12 }))
       .unwrap()
 
-    expect(invalidateSpy).not.toHaveBeenCalled()
+    expect(invalidateSpy).toHaveBeenCalledWith(["Conversations"])
   })
 
   it("clamps pageSize to 100 and fetches all pages when fetchAll is true", async () => {

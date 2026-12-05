@@ -11,12 +11,14 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   quizDetail: null,
   studentAttempt: null,
+  studentsResponse: null,
   publishMutate: vi.fn(),
   closeMutate: vi.fn(),
   deleteMutate: vi.fn(),
   gradeEssayMutate: vi.fn(),
   releaseMutate: vi.fn(),
   refetchQuiz: vi.fn(),
+  refetchStudents: vi.fn(),
   refetchAttempt: vi.fn(),
 }))
 
@@ -92,11 +94,11 @@ vi.mock("@/store/api/coursesApi", () => ({
     refetch: mocks.refetchQuiz,
   }),
   useGetTeacherQuizStudentsQuery: () => ({
-    data: { items: [], totalCount: 0 },
+    data: mocks.studentsResponse,
     isLoading: false,
     isFetching: false,
     isError: false,
-    refetch: vi.fn(),
+    refetch: mocks.refetchStudents,
   }),
   useGetTeacherQuizStatsQuery: () => ({
     data: {},
@@ -141,6 +143,7 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
     mocks.gradeEssayMutate.mockReset()
     mocks.releaseMutate.mockReset()
     mocks.refetchQuiz.mockReset()
+    mocks.refetchStudents.mockReset()
     mocks.refetchAttempt.mockReset()
 
     mocks.quizDetail = {
@@ -164,6 +167,7 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
         },
       ],
     }
+    mocks.studentsResponse = { items: [], totalCount: 0 }
 
     container = document.createElement("div")
     document.body.appendChild(container)
@@ -308,10 +312,14 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
     window.confirm = originalConfirm
   })
 
-  it("shows the manual result-release action, opens confirmation, and calls releaseQuizResults with classId/quizId", async () => {
+  it("shows the server-driven manual release action and refetches after releasing", async () => {
     mocks.quizDetail = {
       ...mocks.quizDetail,
       resultReleaseMode: "Manual",
+      submittedCount: 3,
+      releasedCount: 0,
+      pendingReleaseCount: 3,
+      releasableCount: 3,
     }
     mocks.releaseMutate.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({ releasedCount: 3 }),
@@ -349,7 +357,224 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
     expect(mocks.releaseMutate).toHaveBeenCalledWith({ classId: "1", quizId: "10" })
     expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
     expect(mocks.refetchQuiz).toHaveBeenCalled()
+  })
+
+  it("R5-T-01: ignores a second confirm click while the release is in flight and toasts once", async () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+      submittedCount: 1,
+      releasedCount: 0,
+      pendingReleaseCount: 1,
+      releasableCount: 1,
+    }
+    let resolveRelease
+    const pendingRelease = new Promise((resolve) => {
+      resolveRelease = resolve
+    })
+    mocks.releaseMutate.mockReturnValue({
+      unwrap: vi.fn(() => pendingRelease),
+    })
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const releaseButton = findButtonByText(container, "Công bố kết quả")
+    expect(releaseButton).toBeTruthy()
+    act(() => {
+      releaseButton.click()
+    })
+
+    const confirmButton = Array.from(document.querySelectorAll("button"))
+      .filter((button) => button.textContent?.trim() === "Công bố kết quả")
+      .pop()
+    expect(confirmButton).toBeTruthy()
+
+    act(() => {
+      confirmButton.click()
+      confirmButton.click()
+    })
+
+    expect(mocks.releaseMutate).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveRelease({ releasedCount: 1 })
+      await pendingRelease
+    })
+
+    expect(mocks.releaseMutate).toHaveBeenCalledTimes(1)
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
+    expect(mocks.toastError).not.toHaveBeenCalled()
+    expect(mocks.refetchQuiz).toHaveBeenCalledTimes(1)
+  })
+
+  it("R5-T-01: does not convert release success into an error when the skipped students query is refetched", async () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+      submittedCount: 1,
+      releasedCount: 0,
+      pendingReleaseCount: 1,
+      releasableCount: 1,
+    }
+    mocks.releaseMutate.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ releasedCount: 1 }),
+    })
+    mocks.refetchStudents.mockImplementation(() => {
+      throw new Error("skipped query refetch must not run")
+    })
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10/submission/25"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId/submission/:studentId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const releaseButton = findButtonByText(container, "Công bố kết quả")
+    expect(releaseButton).toBeTruthy()
+    act(() => {
+      releaseButton.click()
+    })
+
+    const confirmButton = Array.from(document.querySelectorAll("button"))
+      .filter((button) => button.textContent?.trim() === "Công bố kết quả")
+      .pop()
+    await act(async () => {
+      confirmButton.click()
+    })
+
+    expect(mocks.releaseMutate).toHaveBeenCalledTimes(1)
+    expect(mocks.refetchQuiz).toHaveBeenCalledTimes(1)
+    expect(mocks.refetchStudents).not.toHaveBeenCalled()
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
+    expect(mocks.toastError).not.toHaveBeenCalled()
+  })
+
+  it("R5-T-01: shows partial release counts and the release-more action", () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+      submittedCount: 10,
+      releasedCount: 4,
+      pendingReleaseCount: 6,
+      releasableCount: 3,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain("Đã công bố 4/10")
+    expect(findButtonByText(container, "Công bố thêm (3)")).toBeTruthy()
+  })
+
+  it("R5-T-01: shows all results released from server state after F5 without a release action", () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+      resultsReleased: true,
+      submittedCount: 5,
+      releasedCount: 5,
+      pendingReleaseCount: 0,
+      releasableCount: 0,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
     expect(container.textContent).toContain("Đã công bố kết quả")
+    expect(container.querySelector('button[aria-label="Công bố kết quả"]')).toBeNull()
+  })
+
+  it("R5-T-01: disables the action while essay grading is still pending", () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+      submittedCount: 5,
+      releasedCount: 0,
+      pendingReleaseCount: 5,
+      releasableCount: 0,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const awaitingButton = container.querySelector('button[aria-label="Chờ chấm bài"]')
+    expect(awaitingButton).toBeTruthy()
+    expect(awaitingButton.disabled).toBe(true)
+  })
+
+  it("R5-T-01: hides the release action when no student has submitted", () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+      submittedCount: 0,
+      releasedCount: 0,
+      pendingReleaseCount: 0,
+      releasableCount: 0,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.querySelector('button[aria-label="Công bố kết quả"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="Chờ chấm bài"]')).toBeNull()
   })
 
   it("hides the manual result-release action when the quiz releases results automatically", () => {
@@ -378,6 +603,10 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
     mocks.quizDetail = {
       ...mocks.quizDetail,
       resultReleaseMode: "Manual",
+      submittedCount: 2,
+      releasedCount: 1,
+      pendingReleaseCount: 1,
+      releasableCount: 1,
     }
     mocks.releaseMutate.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({ releasedCount: 1 }),
@@ -396,7 +625,7 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
       )
     })
 
-    const releaseButton = findButtonByText(container, "Công bố kết quả")
+    const releaseButton = findButtonByText(container, "Công bố thêm (1)")
     expect(releaseButton).toBeTruthy()
 
     act(() => {
@@ -413,6 +642,53 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
 
     expect(mocks.releaseMutate).toHaveBeenCalledWith({ classId: "1", quizId: "10" })
     expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it("R5-T-04: right-pads the submissions action column away from the bottom-right FAB", () => {
+    mocks.quizDetail = {
+      ...mocks.quizDetail,
+      resultReleaseMode: "Manual",
+    }
+    mocks.studentsResponse = {
+      items: [
+        {
+          studentId: 25,
+          id: 99,
+          studentName: "Minh Anh",
+          submissionStatus: "Submitted",
+          score: 8,
+          submittedAt: "2026-09-01T10:00:00Z",
+        },
+      ],
+      totalCount: 1,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10?tab=submissions"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const actionsHeader = Array.from(container.querySelectorAll("th"))
+      .find((cell) => cell.textContent?.trim() === viCourses.grading.teacherQuiz.actions)
+    expect(actionsHeader).toBeTruthy()
+    expect(actionsHeader.className).toContain("pl-5")
+    expect(actionsHeader.className).toContain("pr-12")
+    expect(actionsHeader.className).toContain("min-w-[128px]")
+    expect(actionsHeader.className).toContain("whitespace-nowrap")
+
+    const actionCell = container.querySelector("table tbody tr td:last-child")
+    expect(actionCell).toBeTruthy()
+    expect(actionCell.className).toContain("pl-5")
+    expect(actionCell.className).toContain("pr-12")
+    expect(actionCell.className).toContain("min-w-[128px]")
   })
 
   it("BUG-14 quizUtils normalizes SCREAMING_SNAKE_CASE error codes and ja locale", () => {

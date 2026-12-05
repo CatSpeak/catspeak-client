@@ -7,6 +7,8 @@ const CommunityOverviewSection = ({ data }) => {
   const navigate = useNavigate()
   const { language } = useLanguage()
   const isEn = language === "en"
+  const articlesCount = data?.publishedArticles?.count
+  const hasArticlesCount = articlesCount !== null && articlesCount !== undefined
 
   const items = [
     {
@@ -60,8 +62,10 @@ const CommunityOverviewSection = ({ data }) => {
       bg: "bg-emerald-50 dark:bg-emerald-950/40",
       titleVi: "Bài viết chia sẻ",
       titleEn: "Articles Posted",
-      value: data?.publishedArticles?.count || 0,
-      subtext: isEn ? "Community posts" : "Bài viết kinh nghiệm",
+      value: hasArticlesCount ? articlesCount : "—",
+      subtext: hasArticlesCount
+        ? (isEn ? "Community posts" : "Bài viết kinh nghiệm")
+        : null,
       targetUrl: data?.publishedArticles?.targetUrl || "/workspace/profile?tab=home",
     },
   ]

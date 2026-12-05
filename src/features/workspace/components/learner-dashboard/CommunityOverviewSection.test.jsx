@@ -52,4 +52,15 @@ describe("ISS-13: CommunityOverviewSection fallback URLs", () => {
       "/workspace/profile?tab=home",
     ])
   })
+
+  it("hides the new-friends delta and article subtext when the API returns null", () => {
+    const container = render({
+      friends: { count: 4, newFriendsDelta: null, newFriendsDeltaEn: null },
+      publishedArticles: { count: null, targetUrl: "/workspace/profile?tab=home" },
+    })
+
+    expect(container.textContent).not.toContain("+0 bạn mới")
+    expect(container.textContent).not.toContain("Bài viết kinh nghiệm")
+    expect(container.textContent).toContain("—")
+  })
 })
