@@ -250,6 +250,26 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
   const classError = isTeacher ? teacherClassError : studentClassError
   const classData = classResponse?.data || classResponse
 
+  // C9 pre-join: classData.studentCount is the enrolled/seat count, not who is
+  // in the room now. Resolve the numeric room id first so the pre-join screen
+  // can read the live participant count (0 until the room detail arrives)
+  // instead of showing "+3 / 3 đang ở đây" for an empty room.
+  const apiRoomId = isClassRoom
+    ? Number(classData?.roomId) > 0
+      ? Number(classData.roomId)
+      : null
+    : Number(roomId) > 0
+      ? Number(roomId)
+      : null
+
+  const { data: classRoomLiveData } = useGetRoomByIdQuery(apiRoomId, {
+    skip: !isClassRoom || !apiRoomId,
+  })
+  const classRoomLiveCount =
+    classRoomLiveData?.data?.currentParticipantCount ??
+    classRoomLiveData?.currentParticipantCount ??
+    0
+
   // --- Room data (fetched by roomId from URL) ---
   const isRoomQuerySkipped =
     !roomId || !user || isClassRoom || (!isNumericRoomId && isLearningPathRoom)
@@ -273,7 +293,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         privacy: "Public",
         hasPassword: false,
         maxParticipants: classData.slots || 10,
-        currentParticipantCount: classData.studentCount || 0,
+        currentParticipantCount: classRoomLiveCount,
         isClassRoom: true,
         classId: classId,
         creatorId:
@@ -306,6 +326,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
     roomId,
     classId,
     user?.accountId,
+    classRoomLiveCount,
     roomError,
     location.search,
   ])
@@ -321,15 +342,9 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
       ? null
       : roomError
 
-  // Ticket 04: cath-api RoomId used by the waiting/approval endpoints. Class
-  // rooms expose it as classData.roomId (distinct from the URL "class-{id}").
-  const apiRoomId = isClassRoom
-    ? Number(classData?.roomId) > 0
-      ? Number(classData.roomId)
-      : null
-    : Number(roomId) > 0
-      ? Number(roomId)
-      : null
+  // Ticket 04: apiRoomId (resolved above) is the cath-api RoomId used by the
+  // waiting/approval endpoints; class rooms expose it as classData.roomId
+  // (distinct from the URL "class-{id}").
 
   // Ticket 04: pre-join approval gate state, read from the RoomState cache.
   const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
@@ -552,7 +567,8 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         activeSubSessionName,
         egressProfile,
         highQuality,
-        roomState
+        roomState,
+        tokenRoomId
 
       if (isClassRoom) {
         // Fetch LiveKit token using the appropriate endpoint based on user role
@@ -562,6 +578,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         token = tokenRes?.token
         serverUrl = tokenRes?.serverUrl
         sessionId = tokenRes?.sessionId
+        tokenRoomId = tokenRes?.roomId
         activeSubSessionId = tokenRes?.activeSubSessionId
         activeSubSessionName = tokenRes?.activeSubSessionName
         egressProfile = tokenRes?.egressProfile ?? tokenRes?.egress_profile
@@ -610,6 +627,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         token = tokenRes?.participantToken
         serverUrl = tokenRes?.serverUrl
         sessionId = tokenRes?.sessionId
+        tokenRoomId = tokenRes?.roomId
         activeSubSessionId = tokenRes?.activeSubSessionId
         activeSubSessionName = tokenRes?.activeSubSessionName
         egressProfile = tokenRes?.egressProfile
@@ -623,9 +641,19 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         throw new Error("Invalid LiveKit token received from backend")
       }
 
-      if (roomState && apiRoomId) {
+      // Defensive fallback: class detail may omit roomId (older payloads), but
+      // the join/token response still carries the numeric room id.
+      const resolvedApiRoomId =
+        apiRoomId ??
+        (Number(tokenRoomId) > 0 ? Number(tokenRoomId) : null)
+
+      if (roomState && resolvedApiRoomId) {
         dispatch(
-          roomsApi.util.upsertQueryData("getRoomState", apiRoomId, roomState),
+          roomsApi.util.upsertQueryData(
+            "getRoomState",
+            resolvedApiRoomId,
+            roomState,
+          ),
         )
       }
 
@@ -652,7 +680,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
           roomId,
           // Ticket 04: numeric room id for room-governance endpoints / SignalR
           // room group. Class rooms keep "class-{id}" only for navigation/URL.
-          apiRoomId,
+          apiRoomId: resolvedApiRoomId,
           sessionId,
           callPath,
           roomData: room,
@@ -742,7 +770,11 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
           "Failed to connect to video service. Please try again."
       }
 
-      toast.error(errorMsg, { duration: 5000 })
+      // Fixed id keeps a failed JoinRoom retry loop from stacking 50 toasts.
+      toast.error(errorMsg, {
+        id: "class-room-join-error",
+        duration: 5000,
+      })
       setPhase("waiting")
     }
   }

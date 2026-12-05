@@ -46,6 +46,16 @@ export default {
       }
     },
     pricing: {
+    specialOffer: "特别优惠",
+    taxIncluded: "（含增值税）",
+    freeFeaturesHeader: "从基础功能开始：",
+    proFeaturesHeader: "包含所有高级功能：",
+    footerFreeNote: "已有订阅？查看账单支持",
+    footerProNote: "订阅期间无限制，可随时取消。",
+    planFreeHeadline: "试用 CatSpeak",
+    planGoHeadline: "扩展访问",
+    planPlusHeadline: "您的学习助手",
+    planProHeadline: "最强性能",
       title: "订阅计划",
       subtitle: "选择适合您需求的计划。",
       customPaymentTitle: "自定义付款金额",
@@ -149,11 +159,21 @@ export default {
       }
     },
     result: {
+    refundedTitle: "已退款",
+    refundedSubtitle: "您的付款已退还，余额将在几个工作日内更新。",
       cancelling: "正在取消付款...",
       successTitle: "付款成功！",
       successSubtitle: "感谢您的购买。您的计划已成功升级。",
       redirecting: "正在重定向...",
       processing: "正在验证付款状态...",
+      pendingTitle: "付款处理中",
+      pendingSubtitle:
+        "交易已记录，正在等待支付网关确认。请稍后查看账单历史。",
+      cancelledTitle: "付款已取消",
+      cancelledSubtitle: "交易已取消。您可以随时重新付款。",
+      failedTitle: "无法验证付款",
+      failedSubtitle: "未找到交易或付款状态无效。请查看账单历史。",
+      missingOrderCode: "缺少订单号，无法验证付款。",
       returnToBilling: "返回账单",
     },
     checkoutModal: {

@@ -1450,6 +1450,16 @@ export const coursesApi = baseApi.injectEndpoints({
       }),
     }),
 
+    // 13c. Ensure Class Chat Group (teacher owner / enrolled student)
+    ensureClassChatGroup: builder.mutation({
+      query: ({ classId, isTeacher }) => ({
+        url: `${isTeacher ? "/teacher" : "/student"}/classes/${encodePathSegment(
+          classId,
+        )}/ensure-chat-group`,
+        method: "POST",
+      }),
+    }),
+
     // 14. Invite to Class
     inviteToClass: builder.mutation({
       query: ({ classId, accountIds, accountId }) => {
@@ -1640,10 +1650,13 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     // 26. Get Assignment Submissions
+    // search/status/sortBy/sortDir mirror the instructor API contract; undefined values
+    // are dropped by defaultParamsSerializer so legacy callers keep the same URL.
     getAssignmentSubmissions: builder.query({
-      query: ({ classId, assignmentId }) => ({
+      query: ({ classId, assignmentId, search, status, sortBy, sortDir }) => ({
         url: `/teacher/classes/${encodePathSegment(classId)}/assignments/${encodePathSegment(assignmentId)}/submissions`,
         method: "GET",
+        params: { search, status, sortBy, sortDir },
       }),
       providesTags: (result, error, { assignmentId }) => [
         { type: "ClassGrading", id: `submissions-${assignmentId}` },
@@ -3046,6 +3059,7 @@ export const {
   useGetStudentScheduleSessionsQuery,
   useJoinClassRoomMutation,
   useJoinStudentClassRoomMutation,
+  useEnsureClassChatGroupMutation,
   useInviteToClassMutation,
   useGetClassCoHostQuery,
   useLazyGetClassCoHostQuery,

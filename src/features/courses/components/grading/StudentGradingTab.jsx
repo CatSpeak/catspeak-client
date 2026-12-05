@@ -20,6 +20,7 @@ const StudentGradingTab = ({ id: classId }) => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [showFilterModal, setShowFilterModal] = useState(false)
+  const [nowMs] = useState(() => Date.now())
 
   const {
     activeTab,
@@ -74,11 +75,32 @@ const StudentGradingTab = ({ id: classId }) => {
   }
 
   const activeFilterCount = (activeTab !== "all" ? 1 : 0) + (activeType !== "all" ? 1 : 0)
+  const DUE_SOON_WINDOW_MS = 48 * 60 * 60 * 1000
+  const isQuizResultUnreleased = (item) =>
+    item.type === "quiz" &&
+    ["submitted", "late", "graded", "returned"].includes(item.status) &&
+    (item.raw?.resultsReleased === false ||
+      item.raw?.studentSubmission?.resultsReleased === false)
+  const getCardStatusLabel = (item) => {
+    if (isQuizResultUnreleased(item)) {
+      return gradingT.notPublishedLabel || "Chưa công bố"
+    }
+    const remainingMs = item.dueDateMs - nowMs
+    const isDueSoon =
+      item.status === "pending" &&
+      item.dueDateMs > 0 &&
+      remainingMs > 0 &&
+      remainingMs <= DUE_SOON_WINDOW_MS
+    if (isDueSoon) {
+      return gradingT.badgeUpcoming || "SẮP ĐẾN HẠN"
+    }
+    return item.statusLabel
+  }
 
   return (
     <div className="space-y-6 pb-24">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-[#1A1A1A] dark:text-white">{gradingT.gradingTitle || "Quản lý bài"}</h2>
+        <h2 className="text-xl font-bold text-[#1A1A1A] dark:text-white">{gradingT.myGrades || t.courses?.classDetail?.gradingTitle || "Bài tập & Điểm số"}</h2>
         <div className="relative">
           <IconButton
             onClick={() => setShowFilterModal(true)}
@@ -125,7 +147,7 @@ const StudentGradingTab = ({ id: classId }) => {
               type={item.type}
               typeLabel={item.type === "assignment" ? filterT.typeAssignment : filterT.typeQuiz}
               status={item.status}
-              statusLabel={item.statusLabel}
+              statusLabel={getCardStatusLabel(item)}
               title={item.title}
               duration={item.duration}
               questionCount={item.questionCount}

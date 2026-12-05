@@ -12,6 +12,9 @@ import {
   getMemberId,
   getSafeMediaUrl,
   isClosingSoon,
+  resolveStatusTone,
+  resolveEnrollmentState,
+  getEnrollmentStateClasses,
 } from "./courseUtils.js"
 
 const openClass = {
@@ -276,4 +279,36 @@ test("R5-BUG-04: a started class blocks enrollment at the first-session boundary
     }),
     "closed",
   )
+})
+
+test("W2-FE S2: status -> tone map keeps closed/finished statuses neutral", () => {
+  assert.equal(resolveStatusTone("TEACHING"), "success")
+  assert.equal(resolveStatusTone("LIVE"), "danger")
+  assert.equal(resolveStatusTone("NOT_STARTED"), "warning")
+  assert.equal(resolveStatusTone("ARCHIVED"), "neutral")
+  assert.equal(resolveStatusTone("FINISHED"), "neutral")
+  assert.equal(resolveStatusTone(null), "neutral")
+  assert.equal(resolveStatusTone("SOMETHING_NEW"), "neutral")
+})
+
+test("W2-FE S2: enrollment states never label a full or closed class as open", () => {
+  assert.equal(resolveEnrollmentState({ remainingSlots: 8 }), "open")
+  assert.equal(resolveEnrollmentState({ remainingSlots: 2 }), "low")
+  assert.equal(resolveEnrollmentState({ remainingSlots: 0 }), "full")
+  assert.equal(
+    resolveEnrollmentState({ isCourseItem: true, hasOpenClasses: false, remainingSlots: 5 }),
+    "closed",
+  )
+  assert.equal(
+    resolveEnrollmentState({ classStatus: "ARCHIVED", remainingSlots: 5 }),
+    "closed",
+  )
+  assert.equal(
+    resolveEnrollmentState({ classStatus: "FINISHED", remainingSlots: 5 }),
+    "closed",
+  )
+  assert.match(getEnrollmentStateClasses("closed"), /text-gray-600/)
+  assert.match(getEnrollmentStateClasses("full"), /text-rose-700/)
+  assert.doesNotMatch(getEnrollmentStateClasses("full"), /emerald/)
+  assert.doesNotMatch(getEnrollmentStateClasses("closed"), /emerald/)
 })

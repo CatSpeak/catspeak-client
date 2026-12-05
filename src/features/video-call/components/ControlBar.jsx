@@ -276,6 +276,9 @@ const VideoCallControlBar = () => {
             variant={showMoreMenu ? "controlActive" : "control"}
             onClick={() => setShowMoreMenu(!showMoreMenu)}
             title={t?.rooms?.videoCall?.moreOptions || "More options"}
+            aria-label={t?.rooms?.videoCall?.moreOptions || "More options"}
+            aria-haspopup="menu"
+            aria-expanded={showMoreMenu}
           >
             <MoreVertical />
           </IconButton>

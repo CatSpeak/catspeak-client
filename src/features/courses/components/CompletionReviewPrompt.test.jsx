@@ -156,6 +156,51 @@ describe("CompletionReviewPrompt", () => {
     expect(mocks.lastQueryOptions?.refetchOnReconnect).toBe(true)
   })
 
+  it("W1-13: centers the mascot, keeps one primary CTA and pins actions outside the scroll area", () => {
+    act(() => {
+      root.render(<CompletionReviewPrompt />)
+    })
+
+    const mascot = document.querySelector('img[aria-hidden="true"]')
+    expect(mascot.className).toContain("mx-auto")
+    expect(mascot.className).toContain("block")
+
+    const isPrimaryCta = (button) =>
+      Boolean(button?.querySelector("div")?.className.includes("bg-cath-red-700"))
+
+    const classReviewBtn = findButton("Đánh giá lớp học")
+    const teacherReviewBtn = findButton("Đánh giá giảng viên")
+    const shareBtn = findButton("Chia sẻ")
+    expect(classReviewBtn).toBeTruthy()
+    expect(teacherReviewBtn).toBeTruthy()
+    expect(shareBtn).toBeTruthy()
+
+    const primaryButtons = Array.from(document.querySelectorAll("button")).filter(isPrimaryCta)
+    expect(primaryButtons).toHaveLength(1)
+    expect(primaryButtons[0].textContent).toContain("Đánh giá lớp học")
+    expect(isPrimaryCta(shareBtn)).toBe(false)
+
+    expect(classReviewBtn.closest('[class*="overflow-y-auto"]')).toBeNull()
+    const scrollArea = document.querySelector('[class*="overflow-y-auto"]')
+    expect(scrollArea).toBeTruthy()
+    expect(scrollArea.className).toContain("flex-1")
+  })
+
+  it("W1-13: keeps exactly one primary CTA when the class review is already done", () => {
+    mocks.pending = { ...mocks.pending, hasClassReview: true }
+
+    act(() => {
+      root.render(<CompletionReviewPrompt />)
+    })
+
+    const isPrimaryCta = (button) =>
+      Boolean(button?.querySelector("div")?.className.includes("bg-cath-red-700"))
+
+    const primaryButtons = Array.from(document.querySelectorAll("button")).filter(isPrimaryCta)
+    expect(primaryButtons).toHaveLength(1)
+    expect(primaryButtons[0].textContent).toContain("Đánh giá giảng viên")
+  })
+
   it("opens the teacher evaluation modal without a Router provider", () => {
     act(() => {
       root.render(<CompletionReviewPrompt />)
@@ -295,6 +340,23 @@ describe("CompletionReviewPrompt", () => {
     expect(document.body.textContent).toContain("IELTS Academic")
   })
 
+
+  it("C9-ROOM-04: defers the prompt while the learner is inside a live call", () => {
+    mocks.location = { pathname: "/en/meet/class-2" }
+
+    act(() => {
+      root.render(<CompletionReviewPrompt />)
+    })
+    expect(document.body.textContent).not.toContain("IELTS Academic")
+
+    // Leaving the room re-queues the prompt on the next route.
+    act(() => {
+      mocks.location = { pathname: "/workspace/learning" }
+      mocks.locationListeners.forEach((listener) => listener(mocks.location))
+    })
+    expect(document.body.textContent).toContain("IELTS Academic")
+  })
+
   it("sanitizes thumbnailUrl and swaps broken thumbnail image to initial-letter box on error", () => {
     mocks.pending = {
       ...mocks.pending,
@@ -322,5 +384,21 @@ describe("CompletionReviewPrompt", () => {
     })
     expect(document.querySelector('img[alt="IELTS Academic"]')).toBeNull()
     expect(document.querySelector('div[class*="bg-[#5C6AC4]"]')?.textContent).toBe("I")
+  })
+
+  it("C9-ROOM-04: defers the prompt while the learner is inside a live call", () => {
+    mocks.location = { pathname: "/en/meet/class-2" }
+
+    act(() => {
+      root.render(<CompletionReviewPrompt />)
+    })
+    expect(document.body.textContent).not.toContain("IELTS Academic")
+
+    // Leaving the room re-queues the prompt on the next route.
+    act(() => {
+      mocks.location = { pathname: "/workspace/learning" }
+      mocks.locationListeners.forEach((listener) => listener(mocks.location))
+    })
+    expect(document.body.textContent).toContain("IELTS Academic")
   })
 })

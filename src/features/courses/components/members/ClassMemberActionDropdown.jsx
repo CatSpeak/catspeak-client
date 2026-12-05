@@ -304,6 +304,15 @@ const ClassMemberActionDropdown = ({
       return
     }
 
+    if (!targetId) {
+      toast.error(
+        t.courses?.studentCourseDetail?.chatOpenFailed ||
+          t.courses?.classDetail?.chatOpenFailed ||
+          "Không thể mở hộp thoại.",
+      )
+      return
+    }
+
     if (
       !ensureAuth(
         t.courses?.student?.loginToEnroll || "Vui lòng đăng nhập để nhắn tin.",

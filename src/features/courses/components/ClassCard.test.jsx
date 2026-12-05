@@ -317,3 +317,99 @@ describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => 
     expect(checkoutButton.disabled).toBe(true)
   })
 })
+
+
+describe("Wave 2 S2/S8: class status pill, enrollment tone and keyboard access", () => {
+  const renderCard = (cls, props = {}) => {
+    mocks.language = "vi"
+    mocks.t = { courses: viCourses }
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => {
+      root.render(<ClassCard cls={cls} {...props} />)
+    })
+    return container
+  }
+
+  it("renders ARCHIVED as a neutral pill and never as emerald 'Còn chỗ'", () => {
+    const container = renderCard({
+      id: 12,
+      name: "Archived Class",
+      status: "ARCHIVED",
+      capacity: 10,
+      remainingSlots: 5,
+    })
+
+    const pill = [...container.querySelectorAll("span")].find(
+      (node) => node.textContent === viCourses.archivedStatus,
+    )
+    expect(pill).toBeTruthy()
+    expect(pill.className).not.toContain("emerald")
+    expect(pill.className).toContain("gray")
+
+    expect(container.textContent).toContain(viCourses.studentCourseDetail.enrollmentClosed)
+    expect(container.textContent).not.toContain("Còn 5 chỗ")
+
+    const slots = [...container.querySelectorAll("span")].find(
+      (node) => node.textContent === viCourses.studentCourseDetail.enrollmentClosed,
+    )
+    expect(slots.className).not.toContain("emerald")
+    expect(slots.className).toContain("text-gray-600")
+  })
+
+  it("maps FINISHED to a real label instead of 'Không xác định'", () => {
+    const container = renderCard({
+      id: 13,
+      name: "Finished Class",
+      status: "FINISHED",
+      remainingSlots: 3,
+    })
+
+    expect(container.textContent).toContain("Đã kết thúc")
+    expect(container.textContent).not.toContain(viCourses.statusUnknown)
+  })
+
+  it("uses a danger tone for a full class instead of emerald", () => {
+    const container = renderCard({
+      id: 14,
+      name: "Full Class",
+      status: "OPEN",
+      remainingSlots: 0,
+    })
+
+    expect(container.textContent).toContain("Còn 0 chỗ")
+    expect(container.innerHTML).not.toContain("text-emerald-600")
+    expect(container.innerHTML).not.toContain("text-emerald-700")
+  })
+
+  it("exposes the share control with an accessible label and touch-sized target", () => {
+    const container = renderCard(
+      { id: 15, name: "Shareable", status: "OPEN", remainingSlots: 4 },
+      { onShare: vi.fn() },
+    )
+
+    const share = container.querySelector('button[aria-label="Chia sẻ lớp học"]')
+    expect(share).toBeTruthy()
+    expect(share.className).toContain("h-11")
+    expect(share.className).toContain("w-11")
+  })
+
+  it("is keyboard-operable (role, tabindex, Enter)", () => {
+    const onClick = vi.fn()
+    const container = renderCard(
+      { id: 16, name: "Keyboard Class", status: "OPEN", remainingSlots: 4 },
+      { onClick },
+    )
+
+    const card = container.querySelector('[role="button"][tabindex="0"]')
+    expect(card).toBeTruthy()
+
+    act(() => {
+      card.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      )
+    })
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+})

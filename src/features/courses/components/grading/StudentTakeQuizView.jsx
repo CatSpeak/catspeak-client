@@ -213,14 +213,6 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
   const classId = propsClassId || params.classId || params.id || searchParams.get("classId") || searchParams.get("id")
   const quizId = propsQuizId || params.quizId || searchParams.get("quizId")
 
-  const handleBack = () => {
-    if (onBack) {
-      onBack()
-    } else {
-      navigate(-1)
-    }
-  }
-
   const { language, t } = useLanguage()
   const sq = useMemo(() => t?.courses?.grading?.studentQuiz || {}, [t])
 
@@ -281,6 +273,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
   const previousFocusRef = useRef(null)
   const resultFooterRef = useRef(null)
   const examFooterRef = useRef(null)
+
 
   const quizKey = JSON.stringify([classId ?? null, quizId ?? null])
   const activeQuizKeyRef = useRef(quizKey)
@@ -381,6 +374,18 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       activeStartRequestRef.current?.abort?.()
       activeSaveRequestRef.current?.abort?.()
     }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined
+    const handleBeforeUnload = (event) => {
+      if (!attemptActiveRef.current) return undefined
+      event.preventDefault()
+      event.returnValue = ""
+      return ""
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [])
 
   useEffect(() => {
@@ -575,6 +580,45 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
     }
     enqueueAnswerSave(userAnswersRef.current, markedQuestionsRef.current)
   }, [enqueueAnswerSave])
+
+  const flushPendingAutosave = async () => {
+    if (!attemptActiveRef.current) return
+    if (autosaveTimerRef.current) {
+      window.clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
+    try {
+      await enqueueAnswerSave(userAnswersRef.current, markedQuestionsRef.current)
+    } catch {
+      // Best-effort flush; a failed final save must never trap the user.
+    }
+  }
+
+  const handleBack = async () => {
+    if (attemptActiveRef.current) {
+      const confirmLeave =
+        typeof window === "undefined" || typeof window.confirm !== "function"
+          ? true
+          : window.confirm(
+            sq.leaveQuizConfirm ||
+              "Bạn đang làm bài. Rời trang có thể mất câu trả lời chưa lưu. Bạn có chắc chắn muốn rời đi?",
+          )
+      if (!confirmLeave) return
+    }
+    const hasPendingAutosave =
+      Boolean(autosaveTimerRef.current) ||
+      saveStatus === "pending" ||
+      saveStatus === "saving" ||
+      saveStatus === "error"
+    if (hasPendingAutosave && attemptActiveRef.current) {
+      await flushPendingAutosave()
+    }
+    if (onBack) {
+      onBack()
+    } else {
+      navigate(-1)
+    }
+  }
 
   // ─── Submit Quiz Flow ───────────────────────────────────────────────
   const executeSubmit = useCallback(async ({ timedOut = false } = {}) => {
@@ -1030,10 +1074,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
           {/* Details Overview Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-gray-50/70 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] p-4 rounded-2xl">
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+              <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                 {sq.timeLimit}
               </span>
-              <span className="text-sm font-black text-gray-850 dark:text-gray-200 flex items-center gap-1.5">
+              <span className="text-sm font-black text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                 <Clock size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
                 {quiz?.timeLimitMinutes != null
                   ? interpolate(sq.minutes, { count: quiz.timeLimitMinutes })
@@ -1042,10 +1086,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+              <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                 {sq.totalQuestions}
               </span>
-              <span className="text-sm font-black text-gray-850 dark:text-gray-200 flex items-center gap-1.5">
+              <span className="text-sm font-black text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                 <HelpCircle size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
                 {(quiz?.totalQuestions ?? quiz?.totalQuestion ?? quiz?.questionCount ?? quiz?.questionsCount ?? quiz?.questions?.length ?? attemptData?.questions?.length) != null
                   ? interpolate(sq.questionCount, {
@@ -1056,10 +1100,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+              <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                 {sq.remainingAttempts}
               </span>
-              <span className="text-sm font-black text-gray-850 dark:text-gray-200 flex items-center gap-1.5">
+              <span className="text-sm font-black text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                 <RotateCcw size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
                 {quiz?.remainingAttempts != null || quiz?.maxAttempts != null
                   ? interpolate(sq.attemptCount, {
@@ -1070,10 +1114,10 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+              <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                 {sq.maxAttempts}
               </span>
-              <span className="text-sm font-black text-gray-850 dark:text-gray-200 flex items-center gap-1.5">
+              <span className="text-sm font-black text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                 <Layers size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
                 {quiz?.maxAttempts != null
                   ? interpolate(sq.attemptCount, { count: quiz.maxAttempts })
@@ -1350,9 +1394,12 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
         resultStatusLower.includes("chờ") ||
         resultStatusLower.includes("pending") ||
         hasPendingEssay)
+    const rawResultsReleased =
+      resultData?.resultsReleased ?? resultData?.ResultsReleased
+    const isResultNotReleased = rawResultsReleased === false
 
     return (
-      <div className="min-h-screen bg-[#f4f5f7] dark:bg-[#121212] pb-28 sm:pb-32 font-sans text-gray-850 dark:text-gray-200">
+      <div className="min-h-screen bg-[#f4f5f7] dark:bg-[#121212] pb-28 sm:pb-32 font-sans text-gray-800 dark:text-gray-200">
         <div className="max-w-4xl mx-auto p-4 md:p-8 flex flex-col gap-6">
 
           {(quizResultError || hasMalformedResult) && (
@@ -1442,12 +1489,12 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
               <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400 flex-wrap">
                 <span className="flex items-center gap-1.5">
-                  <Calendar size={14} className="text-gray-400 dark:text-gray-500" />
+                  <Calendar size={14} className="text-gray-500 dark:text-gray-400" />
                   <span>{interpolate(sq.submittedAt, { date: submittedDateStr })}</span>
                 </span>
                 <span className="text-gray-300 dark:text-gray-600">•</span>
                 <span className="flex items-center gap-1.5">
-                  <Clock size={14} className="text-gray-400 dark:text-gray-500" />
+                  <Clock size={14} className="text-gray-500 dark:text-gray-400" />
                   <span>{interpolate(sq.timeSpent, { duration: timeSpentFormatted })}</span>
                 </span>
               </div>
@@ -1457,16 +1504,24 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
             <div className="bg-red-50/20 dark:bg-red-950/20 border border-red-100 dark:border-red-900/40 rounded-2xl p-4 flex items-center gap-6 shrink-0 self-stretch sm:self-auto justify-around sm:justify-start">
               {/* Score Display */}
               <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                <span className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                   {isProvisionalScore ? (sq.provisionalScore || "ĐIỂM TẠM TÍNH") : sq.score}
                 </span>
                 <div className="flex items-baseline">
-                  <span className="text-3xl md:text-4xl font-black text-[#990011] dark:text-[#FF6B6B] tracking-tight">
-                    {displayScore ?? "—"}
-                  </span>
-                  {maxDisplayScore != null && (
-                    <span className="text-sm font-bold text-gray-400 dark:text-gray-500 ml-0.5">
-                      /{maxDisplayScore}
+                  {displayScore != null && !isResultNotReleased ? (
+                    <>
+                      <span className="text-3xl md:text-4xl font-black text-[#990011] dark:text-[#FF6B6B] tracking-tight">
+                        {displayScore}
+                      </span>
+                      {maxDisplayScore != null && (
+                        <span className="text-sm font-bold text-gray-500 dark:text-gray-400 ml-0.5">
+                          /{maxDisplayScore}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-sm font-black text-gray-700 dark:text-gray-300">
+                      {sq.resultPendingRelease || sq.pendingGrading || "Chưa công bố kết quả"}
                     </span>
                   )}
                 </div>
@@ -1482,7 +1537,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
               {/* Pass Status Display */}
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                <span className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                   {sq.status}
                 </span>
                 {isPassed === true ? (
@@ -1619,7 +1674,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                   </div>
 
                   {/* Question Content / Prompt */}
-                  <div className="px-5 py-2 text-sm font-bold text-gray-850 dark:text-gray-200 leading-relaxed">
+                  <div className="px-5 py-2 text-sm font-bold text-gray-800 dark:text-gray-200 leading-relaxed">
                     <RenderHTML html={q.content} />
                   </div>
 
@@ -1685,7 +1740,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                           >
                             <div className="flex items-center gap-3">
                               {/* Radio Dot Indicator */}
-                              <div className={`w-4.5 h-4.5 rounded-full border flex items-center justify-center shrink-0 ${circleStyle}`}>
+                              <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${circleStyle}`}>
                                 {isStudentPick && (
                                   <span
                                     className={`w-2 h-2 rounded-full ${!hasAnswerKey
@@ -1819,7 +1874,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
           <button
             type="button"
             onClick={handleBack}
-            className="px-6 py-2.5 bg-white dark:bg-[#222222] border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 font-extrabold text-xs rounded-xl transition-all cursor-pointer active:scale-95"
+            className="min-h-[44px] px-6 py-2.5 bg-white dark:bg-[#222222] border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 font-extrabold text-xs rounded-xl transition-all cursor-pointer active:scale-95"
           >
             {sq.back}
           </button>
@@ -1841,14 +1896,22 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
 
   // ─── STEP 2: EXAM PROGRESSION UI (Full Page, Standalone Route, Custom Layout) ───
   return (
-    <div className="h-dvh bg-[#f8f9fa] dark:bg-[#121212] flex flex-col overflow-hidden font-sans text-gray-850 dark:text-gray-200">
+    <div className="h-dvh bg-[#f8f9fa] dark:bg-[#121212] flex flex-col overflow-hidden font-sans text-gray-800 dark:text-gray-200">
 
       {/* ─── TOP HEADER (Full Width) ─── */}
-      <div className="bg-white dark:bg-[#1A1A1A] border-b border-border dark:border-[#3F3F3F] px-6 py-3.5 flex items-center justify-between shadow-sm shrink-0 select-none">
+      <div className="bg-white dark:bg-[#1A1A1A] border-b border-border dark:border-[#3F3F3F] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 shadow-sm shrink-0 select-none">
 
         {/* Header Left: Title + Online/Status Pill */}
-        <div className="flex items-center gap-4">
-          <h1 className="text-base md:text-xl font-black text-gray-950 dark:text-white tracking-tight truncate max-w-xs sm:max-w-md md:max-w-xl">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label={sq.back}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border dark:border-[#3F3F3F] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <h1 className="min-w-0 flex-1 truncate text-base md:text-xl font-black text-gray-950 dark:text-white tracking-tight max-w-xs sm:max-w-md md:max-w-xl">
             {quiz?.name || sq.quiz}
           </h1>
           <span className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-full text-[10px] font-extrabold tracking-wide">
@@ -1858,19 +1921,28 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
         </div>
 
         {/* Header Right: Auto-Save Status + Timer Pill (Placed on RIGHT side as requested) */}
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           {/* Auto Save timestamp info */}
           <div
-            className={`hidden md:flex items-center gap-1.5 text-xs font-bold ${saveStatus === "error" ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-gray-500"
+            className={`flex items-center gap-1.5 text-xs font-bold ${saveStatus === "error" ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-gray-400"
               }`}
             role="status"
             aria-live="polite"
+            aria-label={
+              saveStatus === "error"
+                ? sq.autosaveFailed
+                : saveStatus === "pending" || saveStatus === "saving"
+                  ? sq.saving
+                  : lastSavedTimeStr
+                    ? interpolate(sq.savedAt, { time: lastSavedTimeStr })
+                    : sq.answersAutosave
+            }
           >
             <CloudCheck
-              size={16}
-              className={saveStatus === "error" ? "text-red-500 dark:text-red-400" : "text-emerald-500 dark:text-emerald-400"}
+              size={20}
+              className={`shrink-0 ${saveStatus === "error" ? "text-red-500 dark:text-red-400" : "text-emerald-500 dark:text-emerald-400"}`}
             />
-            <span>
+            <span className="hidden md:inline">
               {saveStatus === "error"
                 ? sq.autosaveFailed
                 : saveStatus === "pending" || saveStatus === "saving"
@@ -1883,7 +1955,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
               <button
                 type="button"
                 onClick={retryAnswerSave}
-                className="underline underline-offset-2"
+                className="hidden md:inline underline underline-offset-2"
               >
                 {sq.retry}
               </button>
@@ -1891,11 +1963,11 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
           </div>
 
           {/* TIMER BOX (Prominently placed on RIGHT SIDE of header) */}
-          <div className={`px-4 py-2 border rounded-full flex items-center gap-2 font-black tracking-wider text-base md:text-lg shadow-sm transition-all ${isLowTime
-            ? "bg-red-50 dark:bg-red-950/30 text-red-650 dark:text-red-400 border-red-200 dark:border-red-900/40 animate-pulse"
+          <div className={`shrink-0 whitespace-nowrap px-4 py-2 border rounded-full flex items-center gap-2 font-black tracking-wider text-base md:text-lg shadow-sm transition-all ${isLowTime
+            ? "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/40 animate-pulse"
             : "bg-gray-50 dark:bg-[#222222] text-gray-900 dark:text-white border-border dark:border-[#3F3F3F]"
             }`}>
-            <Timer size={20} className={isLowTime ? "text-red-650 dark:text-red-400" : "text-[#990011] dark:text-[#FF6B6B]"} />
+            <Timer size={20} className={isLowTime ? "text-red-700 dark:text-red-300" : "text-[#990011] dark:text-[#FF6B6B]"} />
             <span>{Number.isFinite(timeRemaining) ? formatTimer(timeRemaining) : "--:--"}</span>
           </div>
         </div>
@@ -1927,7 +1999,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
         {/* ─── LEFT COLUMN: Active Question Card ─── */}
         <div className="flex-1 flex flex-col gap-6">
           {questions.length === 0 ? (
-            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-12 text-center text-gray-400 dark:text-gray-500 font-bold shadow-sm">
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-12 text-center text-gray-500 dark:text-gray-400 font-bold shadow-sm">
               {sq.noQuestions}
             </div>
           ) : (
@@ -1953,9 +2025,9 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                   <button
                     type="button"
                     onClick={() => toggleMarkForReview(currentQuestion?.id)}
-                    className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${markedQuestions[currentQuestion?.id]
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${markedQuestions[currentQuestion?.id]
                       ? "border-red-500 bg-red-50 dark:bg-red-950/30 text-red-500 shadow-sm"
-                      : "border-border dark:border-[#3F3F3F] text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50/50 dark:hover:bg-red-950/20"
+                      : "border-border dark:border-[#3F3F3F] text-gray-500 dark:text-gray-400 hover:text-red-500 hover:bg-red-50/50 dark:hover:bg-red-950/20"
                       }`}
                     title={
                       markedQuestions[currentQuestion?.id]
@@ -1974,7 +2046,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
               </div>
 
               {/* Question Content / Prompt */}
-              <div className="text-sm md:text-base font-bold text-gray-850 dark:text-gray-200 leading-relaxed">
+              <div className="text-sm md:text-base font-bold text-gray-800 dark:text-gray-200 leading-relaxed">
                 {currentQuestion?.content ? (
                   <RenderHTML html={currentQuestion.content} />
                 ) : (
@@ -2034,7 +2106,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                               }`}>
                               {isSelected && <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />}
                             </div>
-                            <span className={`text-xs md:text-sm font-bold ${isSelected ? "text-[#990011] dark:text-[#FF6B6B]" : "text-gray-750 dark:text-gray-300"}`}>
+                            <span className={`text-xs md:text-sm font-bold ${isSelected ? "text-[#990011] dark:text-[#FF6B6B]" : "text-gray-700 dark:text-gray-300"}`}>
                               <span className="font-extrabold mr-1.5">{String.fromCharCode(65 + optIdx)}.</span>
                               {opt}
                             </span>
@@ -2070,7 +2142,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                             >
                               {isSelected && <Check size={13} />}
                             </span>
-                            <span className={`text-xs md:text-sm font-bold ${isSelected ? "text-[#990011] dark:text-[#FF6B6B]" : "text-gray-750 dark:text-gray-300"}`}>
+                            <span className={`text-xs md:text-sm font-bold ${isSelected ? "text-[#990011] dark:text-[#FF6B6B]" : "text-gray-700 dark:text-gray-300"}`}>
                               <span className="font-extrabold mr-1.5">{String.fromCharCode(65 + optIdx)}.</span>
                               {opt}
                             </span>
@@ -2104,7 +2176,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                               }`}>
                               {isSelected && <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />}
                             </div>
-                            <span className={`text-xs md:text-sm font-bold ${isSelected ? "text-[#990011] dark:text-[#FF6B6B]" : "text-gray-750 dark:text-gray-300"}`}>
+                            <span className={`text-xs md:text-sm font-bold ${isSelected ? "text-[#990011] dark:text-[#FF6B6B]" : "text-gray-700 dark:text-gray-300"}`}>
                               {opt}
                             </span>
                           </button>
@@ -2143,7 +2215,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                         >
                           {sq.yourEssayAnswer}
                         </label>
-                        <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500">
+                        <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
                           {Number.isFinite(Number(currentQuestion.maxWordCount))
                             && Number(currentQuestion.maxWordCount) > 0
                             ? interpolate(sq.wordCountWithLimit, {
@@ -2195,7 +2267,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
               <h3 className="text-sm font-black text-gray-900 dark:text-white tracking-tight">
                 {sq.questionsList}
               </h3>
-              <span className="text-xs font-extrabold text-gray-400 dark:text-gray-500">
+              <span className="text-xs font-extrabold text-gray-500 dark:text-gray-400">
                 {answeredCount}/{questions.length}
               </span>
             </div>
@@ -2247,7 +2319,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
                       flaggedState: isMarked ? sq.questionFlaggedState : "",
                     })}
                     aria-current={isCurrent ? "step" : undefined}
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs transition-all cursor-pointer active:scale-95 relative ${btnStyle}`}
+                    className={`w-11 h-11 rounded-xl flex items-center justify-center text-xs transition-all cursor-pointer active:scale-95 relative ${btnStyle}`}
                   >
                     <span>{idx + 1}</span>
                     {isMarked && (
@@ -2268,7 +2340,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
       {/* ─── BOTTOM FOOTER NAVIGATION BAR ─── */}
       <div
         ref={examFooterRef}
-        className="bg-white dark:bg-[#1A1A1A] border-t border-border dark:border-[#3F3F3F] px-6 py-3.5 flex items-center justify-between shadow-sm shrink-0 select-none"
+        className="bg-white dark:bg-[#1A1A1A] border-t border-border dark:border-[#3F3F3F] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0 select-none"
       >
 
         {/* Left: Previous Question */}
@@ -2276,19 +2348,19 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
           type="button"
           disabled={currentIndex === 0}
           onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-          className="px-5 py-2.5 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 font-extrabold text-xs rounded-xl flex items-center gap-2 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+          className="px-3 sm:px-5 py-2.5 min-h-[44px] min-w-[44px] border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 font-extrabold text-xs rounded-xl flex items-center gap-2 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
         >
           <ArrowLeft size={16} />
           <span>{sq.previousQuestion}</span>
         </button>
 
         {/* Right: Next Question & Submit Action */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3">
           <button
             type="button"
             disabled={currentIndex === questions.length - 1}
             onClick={() => setCurrentIndex((prev) => Math.min(questions.length - 1, prev + 1))}
-            className="px-5 py-2.5 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 font-extrabold text-xs rounded-xl flex items-center gap-2 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            className="px-3 sm:px-5 py-2.5 min-h-[44px] min-w-[44px] border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 font-extrabold text-xs rounded-xl flex items-center gap-2 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
             <span>{sq.nextQuestion}</span>
             <ArrowRight size={16} />
@@ -2298,7 +2370,7 @@ const StudentTakeQuizView = ({ classId: propsClassId, quizId: propsQuizId, onBac
             type="button"
             disabled={isSubmitting}
             onClick={() => setShowSubmitConfirmModal(true)}
-            className="px-6 py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-extrabold text-xs rounded-xl flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 sm:px-6 py-2.5 min-h-[44px] min-w-[44px] bg-[#990011] hover:bg-[#80000e] text-white font-extrabold text-xs rounded-xl flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Send size={14} />
             <span>{sq.submit}</span>

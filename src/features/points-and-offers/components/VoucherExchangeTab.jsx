@@ -1,5 +1,5 @@
 import React from "react"
-import { Search, SlidersHorizontal, Sparkles } from "lucide-react"
+import { Search, SlidersHorizontal, Sparkles, AlertTriangle, RotateCw } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VoucherCardItem from "./VoucherCardItem"
 
@@ -14,6 +14,8 @@ const VoucherExchangeTab = ({
   onTypeChange,
   onRedeemVoucher,
   isLoading = false,
+  isError = false,
+  onRetry,
 }) => {
   const { t } = useLanguage()
   const pt = t.pointsAndOffers || {}
@@ -33,7 +35,7 @@ const VoucherExchangeTab = ({
   return (
     <div className="space-y-6 pb-10">
       {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#1A1A1A] p-3.5 sm:p-4 rounded-2xl border border-gray-200/90 dark:border-[#3F3F3F] shadow-xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#1A1A1A] p-3.5 sm:p-4 rounded-2xl border border-gray-200/90 dark:border-[#3F3F3F] shadow-sm">
         {/* Search Input */}
         <div className="relative flex-1">
           <Search
@@ -65,7 +67,7 @@ const VoucherExchangeTab = ({
                 onClick={() => onCategoryChange?.(cat.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                   isActive
-                    ? "bg-[#990011] text-white shadow-xs"
+                    ? "bg-[#990011] text-white shadow-sm"
                     : "bg-gray-100 dark:bg-[#272727] text-gray-600 dark:text-neutral-300 hover:bg-gray-200/70 dark:hover:bg-[#333]"
                 }`}
               >
@@ -85,7 +87,7 @@ const VoucherExchangeTab = ({
                 onClick={() => onTypeChange?.(cat.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                   isActive
-                    ? "bg-[#990011] text-white shadow-xs"
+                    ? "bg-[#990011] text-white shadow-sm"
                     : "bg-gray-100 dark:bg-[#272727] text-gray-600 dark:text-neutral-300 hover:bg-gray-200/70 dark:hover:bg-[#333]"
                 }`}
               >
@@ -96,8 +98,28 @@ const VoucherExchangeTab = ({
         </div>
       </div>
 
-      {/* Loading Skeletons */}
-      {isLoading ? (
+      {isError ? (
+        <div className="bg-white dark:bg-[#1A1A1A] border border-rose-200 dark:border-rose-900/40 rounded-2xl p-12 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center text-rose-600 dark:text-rose-400 mx-auto mb-3">
+            <AlertTriangle size={24} />
+          </div>
+          <h4 className="text-base font-bold text-gray-800 dark:text-white mb-1">
+            {ex.error?.loadTitle || "Không thể tải danh sách voucher"}
+          </h4>
+          <p className="text-xs text-gray-500 dark:text-neutral-400 max-w-sm mx-auto mb-5">
+            {ex.error?.loadDesc ||
+              "Đã xảy ra lỗi khi tải danh sách voucher. Vui lòng thử lại."}
+          </p>
+          <button
+            type="button"
+            onClick={() => onRetry?.()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#990011] hover:bg-[#85000f] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer"
+          >
+            <RotateCw size={15} />
+            <span>{pt.modals?.error?.retryBtn || "Thử lại"}</span>
+          </button>
+        </div>
+      ) : isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 animate-pulse">
           {[1, 2, 3, 4].map((i) => (
             <div
@@ -134,7 +156,7 @@ const VoucherExchangeTab = ({
           ))}
         </div>
       ) : (
-        <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-12 text-center shadow-xs">
+        <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-12 text-center shadow-sm">
           <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-[#272727] flex items-center justify-center text-gray-400 dark:text-neutral-400 mx-auto mb-3">
             <Sparkles size={24} />
           </div>

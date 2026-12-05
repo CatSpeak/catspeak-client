@@ -46,6 +46,16 @@ export default {
       },
     },
     pricing: {
+    specialOffer: "特別オファー",
+    taxIncluded: "（VAT込み）",
+    freeFeaturesHeader: "基本機能から始める:",
+    proFeaturesHeader: "すべてのプレミアム機能を含む:",
+    footerFreeNote: "すでに購読中ですか？請求サポートを見る",
+    footerProNote: "購読期間中は無制限。いつでもキャンセル可能。",
+    planFreeHeadline: "CatSpeakを試す",
+    planGoHeadline: "アクセス拡大",
+    planPlusHeadline: "あなたの学習アシスタント",
+    planProHeadline: "最大パワー",
       title: "サブスクリプションプラン",
       subtitle: "ニーズに合ったプランを選択してください。",
       customPaymentTitle: "カスタム支払い金額",
@@ -151,12 +161,25 @@ export default {
       },
     },
     result: {
+    refundedTitle: "返金済み",
+    refundedSubtitle: "お支払いが返金されました。残高は数営業日以内に更新されます。",
       cancelling: "支払いをキャンセル中...",
       successTitle: "支払いが完了しました！",
       successSubtitle:
         "ご購入ありがとうございます。プランが正常にアップグレードされました。",
       redirecting: "リダイレクト中...",
       processing: "支払い状況を確認中...",
+      pendingTitle: "支払いを処理中です",
+      pendingSubtitle:
+        "取引は記録されましたが、決済ゲートウェイの確認待ちです。後ほど支払い履歴をご確認ください。",
+      cancelledTitle: "支払いはキャンセルされました",
+      cancelledSubtitle:
+        "取引はキャンセルされました。いつでも再度お支払いを試すことができます。",
+      failedTitle: "支払いを確認できません",
+      failedSubtitle:
+        "取引が見つからないか、支払い状況が無効です。支払い履歴をご確認ください。",
+      missingOrderCode:
+        "注文コードがないため、支払いを確認できません。",
       returnToBilling: "支払い履歴に戻る",
     },
     checkoutModal: {

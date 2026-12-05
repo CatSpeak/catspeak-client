@@ -97,6 +97,9 @@ export const zh = {
         exploreAction: "探索优惠中心",
       },
       item: {
+        badgeUnused: "未使用",
+        badgeUsed: "已使用",
+        badgeExpired: "已过期",
         copyCode: "复制券码",
         useNow: "立即使用",
         copyTooltip: "复制优惠码",

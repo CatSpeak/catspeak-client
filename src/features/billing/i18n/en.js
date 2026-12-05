@@ -162,11 +162,24 @@ export default {
       }
     },
     result: {
+    refundedTitle: "Refunded",
+    refundedSubtitle: "Your payment has been refunded. The balance will update within a few business days.",
       cancelling: "Cancelling payment...",
       successTitle: "Payment successful!",
       successSubtitle: "Thank you for your purchase. Your plan has been successfully upgraded.",
       redirecting: "Redirecting...",
       processing: "Verifying payment status...",
+      pendingTitle: "Payment pending",
+      pendingSubtitle:
+        "The transaction has been recorded and is awaiting confirmation from the payment gateway. Please check your billing history again later.",
+      cancelledTitle: "Payment cancelled",
+      cancelledSubtitle:
+        "The transaction was cancelled. You can try paying again at any time.",
+      failedTitle: "Unable to verify payment",
+      failedSubtitle:
+        "The transaction could not be found or its status is invalid. Please check your billing history.",
+      missingOrderCode:
+        "The order code is missing, so the payment cannot be verified.",
       returnToBilling: "Return to billing history",
     },
     checkoutModal: {

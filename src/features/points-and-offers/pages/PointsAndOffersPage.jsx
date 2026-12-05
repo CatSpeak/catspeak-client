@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Tabs, { TabContent } from "@/shared/components/ui/navigation/Tabs"
 import {
@@ -73,6 +73,12 @@ const PointsAndOffersPage = () => {
     isFetchingInventory,
     isLoadingHistory,
     isFetchingHistory,
+    isErrorOverview,
+    isErrorTemplates,
+    isErrorInventory,
+    refetchOverview,
+    refetchTemplates,
+    refetchInventory,
   } = usePointsAndOffers()
 
   return (
@@ -93,7 +99,7 @@ const PointsAndOffersPage = () => {
         expiringPoints={userPoints.expiringPoints}
         expiryDate={userPoints.expiryDate}
         onRedeemClick={() => setActiveTab(TAB_KEYS.EXCHANGE)}
-        isLoading={isLoadingOverview || isFetchingOverview}
+        isLoading={isLoadingOverview || isFetchingOverview || isErrorOverview}
       />
 
       {/* Main Tab Navigation Bar */}
@@ -119,6 +125,11 @@ const PointsAndOffersPage = () => {
             redeemableVouchers={redeemablePreviewVouchers}
             onNavigateTab={setActiveTab}
             onRedeemVoucher={handleOpenExchangeModal}
+            isError={isErrorOverview || isErrorTemplates}
+            onRetry={() => {
+              refetchOverview()
+              refetchTemplates()
+            }}
             isLoading={
               isLoadingOverview ||
               isFetchingOverview ||
@@ -139,6 +150,8 @@ const PointsAndOffersPage = () => {
             typeFilter={exchangeTypeFilter}
             onTypeChange={setExchangeTypeFilter}
             onRedeemVoucher={handleOpenExchangeModal}
+            isError={isErrorTemplates}
+            onRetry={refetchTemplates}
             isLoading={isLoadingTemplates || isFetchingTemplates}
           />
         )}
@@ -152,6 +165,8 @@ const PointsAndOffersPage = () => {
             onCopyCode={handleCopyCode}
             onUseNow={handleUseVoucher}
             onGoToExchange={() => setActiveTab(TAB_KEYS.EXCHANGE)}
+            isError={isErrorInventory}
+            onRetry={refetchInventory}
             isLoading={isLoadingInventory || isFetchingInventory}
           />
         )}

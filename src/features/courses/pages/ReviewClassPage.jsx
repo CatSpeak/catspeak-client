@@ -15,8 +15,32 @@ import { getSafeMediaUrl } from "../utils/courseUtils"
 import { getLocalizedLanguageName } from "../data/courseFormOptions"
 import EvaluationSuccessModal from "../components/EvaluationSuccessModal"
 import TeacherEvaluationModal from "../components/TeacherEvaluationModal"
+import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import { parseApiError } from "@/shared/utils/apiError"
 
 const UNKNOWN = "—"
+
+// Exported for unit tests; the component is the only runtime consumer.
+// eslint-disable-next-line react-refresh/only-export-components
+export const resolveRatingLabel = (rv, score) =>
+  rv?.ratingLabel?.[String(score)] || ""
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const resolveReviewErrorMessage = (err, reviewErrors, fallback) => {
+  const { errorCode } = parseApiError(err)
+  switch (errorCode) {
+    case "REVIEW_ALREADY_EXISTS":
+      return reviewErrors?.REVIEW_ALREADY_EXISTS || fallback
+    case "REVIEW_NOT_ELIGIBLE":
+      return reviewErrors?.REVIEW_NOT_ELIGIBLE || fallback
+    case "INVALID_REVIEW_SCORE":
+      return reviewErrors?.INVALID_REVIEW_SCORE || fallback
+    case "REVIEW_COMMENT_TOO_LONG":
+      return reviewErrors?.REVIEW_COMMENT_TOO_LONG || fallback
+    default:
+      return fallback
+  }
+}
 
 const StarRating = ({ value, onChange, size = "sm" }) => {
   const sizes = {
@@ -56,6 +80,8 @@ const ReviewClassPage = () => {
   const { t } = useLanguage()
   const { formatDate } = useTimezone()
   const rv = t?.profile?.review || {}
+  const reviewErrors = rv.errorCodes || {}
+  const { runLocked } = useSubmitLock()
 
   const { data: context, isLoading, isError } = useGetReviewContextQuery(classId)
   const [createReview, { isLoading: isSubmitting }] = useCreateReviewMutation()
@@ -95,10 +121,7 @@ const ReviewClassPage = () => {
   }, [scores])
 
   const overallDisplay = Math.round(overall)
-  const overallLabel =
-    overallDisplay >= 4
-      ? "Rất hài lòng"
-      : rv.ratingLabel?.[String(overallDisplay)] || ""
+  const overallLabel = resolveRatingLabel(rv, overallDisplay)
 
   const formatDisplayDate = (value) => {
     if (!value) return UNKNOWN
@@ -113,24 +136,27 @@ const ReviewClassPage = () => {
       scores.teaching < 1 ||
       scores.materials < 1
     ) {
-      setErrorMessage(rv.requiredRating || "Vui lòng chọn đánh giá cho tất cả các mục")
+      setErrorMessage(rv.requiredRating)
       return
     }
     setErrorMessage("")
-    try {
-      const result = await createReview({
-        classId,
-        body: {
-          contentQualityScore: scores.content,
-          teachingQualityScore: scores.teaching,
-          materialsQualityScore: scores.materials,
-          comment,
-        },
-      }).unwrap()
-      setSuccessData(result || {})
-    } catch {
-      setErrorMessage(rv.submitError || "Không thể gửi đánh giá. Vui lòng thử lại.")
-    }
+    await runLocked(async () => {
+      try {
+        const result = await createReview({
+          classId,
+          body: {
+            contentQualityScore: scores.content,
+            teachingQualityScore: scores.teaching,
+            materialsQualityScore: scores.materials,
+            comment,
+          },
+        }).unwrap()
+        setSuccessData(result || {})
+      } catch (err) {
+        // Keep the form contents so the student can retry.
+        setErrorMessage(resolveReviewErrorMessage(err, reviewErrors, rv.submitError))
+      }
+    })
   }
 
   if (isLoading) {
@@ -144,13 +170,13 @@ const ReviewClassPage = () => {
   if (isError || !context) {
     return (
       <div className="flex flex-1 min-h-[300px] flex-col items-center justify-center gap-4 p-6">
-        <p className="text-gray-500 dark:text-gray-400">{rv.errorLoading || "Đã xảy ra lỗi khi tải thông tin đánh giá."}</p>
+        <p className="text-gray-500 dark:text-gray-400">{rv.errorLoading}</p>
         <button
           type="button"
           onClick={() => navigate("/workspace/profile?tab=completedClass")}
           className="rounded-lg bg-[#990011] dark:bg-[#B20514] px-4 py-2 text-sm font-semibold text-white hover:bg-[#80000e] dark:hover:bg-[#990011]"
         >
-          {rv.goBack || "Về trang cá nhân"}
+          {rv.goBack}
         </button>
       </div>
     )
@@ -165,13 +191,13 @@ const ReviewClassPage = () => {
           <Check size={32} className="text-[#16a34a] dark:text-[#4ade80]" strokeWidth={3} />
         </div>
         <p className="text-lg font-semibold text-gray-800 dark:text-gray-200">
-          {rv.alreadyReviewed || "Bạn đã đánh giá lớp học này"}
+          {rv.alreadyReviewed}
         </p>
         {submittedClassReview && (
           <div className="mt-2 w-full space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-4 text-left dark:border-[#3F3F3F] dark:bg-[#222222]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
-                {rv.overallRating || "Đánh giá tổng quan"}
+                {rv.overallRating}
               </span>
               <span className="flex items-center gap-1 text-sm font-bold text-gray-900 dark:text-white">
                 {Number(submittedClassReview.overallScore).toFixed(1)}/5
@@ -184,7 +210,7 @@ const ReviewClassPage = () => {
               </p>
             ) : (
               <p className="text-xs italic text-gray-400 dark:text-gray-500">
-                {rv.noComment || "Không có nhận xét chi tiết"}
+                {rv.noComment}
               </p>
             )}
           </div>
@@ -195,7 +221,7 @@ const ReviewClassPage = () => {
             onClick={() => navigate("/workspace/profile?tab=completedClass")}
             className="cursor-pointer rounded-xl bg-[#990011] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011]"
           >
-            {rv.goBack || "Về trang cá nhân"}
+            {rv.goBack}
           </button>
           {Boolean(context?.canReviewTeacher) && (
             <button
@@ -203,7 +229,7 @@ const ReviewClassPage = () => {
               onClick={() => setTeacherEvalOpen(true)}
               className="cursor-pointer rounded-xl border border-[#990011] px-4 py-2.5 text-sm font-semibold text-[#990011] hover:bg-[#990011]/5 dark:border-[#FF6B6B] dark:text-[#FF6B6B] dark:hover:bg-red-950/20"
             >
-              {rv.evaluateTeacher || "Đánh giá giảng viên"}
+              {rv.evaluateTeacher}
             </button>
           )}
         </div>
@@ -212,9 +238,9 @@ const ReviewClassPage = () => {
   )
 
   const ratingRows = [
-    { key: "content", label: rv.contentQuality || "Chất lượng nội dung" },
-    { key: "teaching", label: rv.teachingQuality || "Chất lượng giảng dạy của giảng viên" },
-    { key: "materials", label: rv.materialsQuality || "Tài liệu & học liệu" },
+    { key: "content", label: rv.contentQuality },
+    { key: "teaching", label: rv.teachingQuality },
+    { key: "materials", label: rv.materialsQuality },
   ]
 
   const rawThumbnail =
@@ -238,15 +264,15 @@ const ReviewClassPage = () => {
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100 dark:border-[#3F3F3F] -mx-5 sm:-mx-7 px-5 sm:px-7 mb-5">
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-              {rv.title || "Đánh giá khóa học"}
+              {rv.title}
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {rv.subtitle || "Chia sẻ trải nghiệm của bạn để giúp cộng đồng học tập tốt hơn."}
+              {rv.subtitle}
             </p>
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t.close}
             onClick={() => setShowLeaveConfirm(true)}
             className="w-8.5 h-8.5 p-2 rounded-full flex items-center justify-center text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] transition cursor-pointer shrink-0"
           >
@@ -280,7 +306,7 @@ const ReviewClassPage = () => {
                 </h2>
                 {context.className && (
                   <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                    {rv.classTag || "Lớp: "}
+                    {rv.classTag}
                     {context.className}
                   </p>
                 )}
@@ -303,7 +329,7 @@ const ReviewClassPage = () => {
                       {context.teacher?.name || UNKNOWN}
                     </p>
                     <p className="text-[11px] text-gray-400 dark:text-gray-500">
-                      {rv.teacher?.label || "Giảng viên"}
+                      {rv.teacher?.label}
                     </p>
                   </div>
                 </div>
@@ -316,7 +342,7 @@ const ReviewClassPage = () => {
                 <Calendar size={15} className="text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
                 <div>
                   <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 leading-none">
-                    {rv.completedDate || "Hoàn thành ngày"}
+                    {rv.completedDate}
                   </p>
                   <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mt-0.5 leading-tight">
                     {formatDisplayDate(context.completedAtUtc || context.completedAt)}
@@ -328,10 +354,10 @@ const ReviewClassPage = () => {
                 <Clock size={15} className="text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
                 <div>
                   <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 leading-none">
-                    {rv.duration || "Thời lượng"}
+                    {rv.duration}
                   </p>
                   <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mt-0.5 leading-tight">
-                    {context.totalSessions ?? 24} {rv.sessions || "buổi học"}
+                    {context.totalSessions ?? UNKNOWN} {rv.sessions}
                   </p>
                 </div>
               </div>
@@ -346,14 +372,14 @@ const ReviewClassPage = () => {
               1
             </span>
             <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-              {rv.detailRating || "Đánh giá chi tiết"}
+              {rv.detailRating}
             </h3>
           </div>
 
           <div className="space-y-2.5 pl-0 sm:pl-8">
             {ratingRows.map((row) => {
               const score = scores[row.key]
-              const label = rv.ratingLabel?.[String(score)] || ""
+              const label = resolveRatingLabel(rv, score)
               const isPositive = score >= 4
               const isNegative = score > 0 && score <= 2
               return (
@@ -400,7 +426,7 @@ const ReviewClassPage = () => {
               2
             </span>
             <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-              {rv.shareExperience || "Chia sẻ trải nghiệm của bạn"}
+              {rv.shareExperience}
             </h3>
           </div>
 
@@ -409,10 +435,7 @@ const ReviewClassPage = () => {
               <textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value.slice(0, 500))}
-                placeholder={
-                  rv.commentPlaceholder ||
-                  "Bạn thích điều gì ở khóa học này? Điều gì có thể cải thiện?"
-                }
+                placeholder={rv.commentPlaceholder}
                 rows={3}
                 className="w-full resize-none border-none p-0 text-xs sm:text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 bg-transparent outline-none"
               />
@@ -424,7 +447,7 @@ const ReviewClassPage = () => {
             {/* Overall rating */}
             <div className="mt-4">
               <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white mb-2">
-                {rv.overallRating || "Đánh giá tổng quan"}
+                {rv.overallRating}
               </h4>
               <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                 <StarRating value={overall} size="lg" />
@@ -446,7 +469,7 @@ const ReviewClassPage = () => {
         </div>
 
         {errorMessage && (
-          <p className="mt-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 px-3.5 py-2 text-xs sm:text-sm text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50">
+          <p role="alert" className="mt-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 px-3.5 py-2 text-xs sm:text-sm text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50">
             {errorMessage}
           </p>
         )}
@@ -458,16 +481,27 @@ const ReviewClassPage = () => {
             onClick={() => setShowLeaveConfirm(true)}
             className="rounded-xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] transition active:scale-[0.98] cursor-pointer shadow-sm"
           >
-            {rv.back || "Quay lại"}
+            {rv.back}
           </button>
 
           <button
             type="button"
             disabled={isSubmitting}
+            aria-busy={isSubmitting}
             onClick={handleSubmit}
             className="rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] px-6 sm:px-8 py-2.5 text-xs sm:text-sm font-semibold text-white transition active:scale-[0.98] cursor-pointer shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? "..." : rv.submit || "Gửi đánh giá"}
+            {isSubmitting ? (
+              <span className="inline-flex items-center gap-2">
+                <span
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                  aria-hidden="true"
+                />
+                {rv.submitting}
+              </span>
+            ) : (
+              rv.submit
+            )}
           </button>
         </div>
       </div>
@@ -483,7 +517,7 @@ const ReviewClassPage = () => {
       >
         <div className="p-6 text-center">
           <p className="text-base font-semibold text-gray-900 dark:text-white">
-            {rv.leaveTitle || "Bạn có muốn rời khỏi trang?"}
+            {rv.leaveTitle}
           </p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <button
@@ -491,14 +525,14 @@ const ReviewClassPage = () => {
               onClick={() => setShowLeaveConfirm(false)}
               className="rounded-lg border border-gray-300 dark:border-[#3F3F3F] px-5 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 transition hover:bg-gray-50 dark:hover:bg-[#222222]"
             >
-              {rv.stay || "Ở lại"}
+              {rv.stay}
             </button>
             <button
               type="button"
               onClick={confirmLeave}
               className="rounded-lg bg-[#B10A0A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#870003] dark:bg-[#B20514] dark:hover:bg-[#990011]"
             >
-              {rv.leave || "Rời khỏi"}
+              {rv.leave}
             </button>
           </div>
         </div>

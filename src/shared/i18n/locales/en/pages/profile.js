@@ -1,4 +1,20 @@
 export default {
+  review: {
+    submitting: "Sending...",
+    errorCodes: {
+      REVIEW_ALREADY_EXISTS: "You have already reviewed this class.",
+      REVIEW_NOT_ELIGIBLE: "You are not eligible to review this class yet.",
+      INVALID_REVIEW_SCORE: "Invalid rating score.",
+      REVIEW_COMMENT_TOO_LONG: "Your review is too long. Please shorten it.",
+    },
+    popup: {
+      shareText: "I completed the course {courseName} on CatSpeak!",
+      copySuccess: "Course completion certificate link copied!",
+      copyError: "Failed to copy link",
+      defaultCourseName: "Course",
+      defaultStudentName: "Student",
+    },
+  },
   bio: {
     label: "Personal bio",
     placeholder: "Write a short personal bio...",
@@ -457,6 +473,11 @@ export default {
     bankNewAccountNumber: "New account number",
     bankAccountNumber: "Account number",
     bankAccountHolder: "Account holder name",
+    bankAccountHolderPlaceholder: "Enter the account holder name...",
+    bankAccountHolderInvalid: "Account holder name must be 2 to 100 characters",
+    bankUnverifiedWarning: "This account has not been verified automatically by the bank. Please double-check the details before continuing.",
+    bankManualInfo: "New account details (manual entry)",
+    bankConsentManual: "I confirm I have checked the details and take responsibility for an incorrect account holder name. I agree to use this account to receive payments from Cat Speak.",
     bankAccountNumberPlaceholder: "Enter account number...",
     bankSelectPlaceholder: "Select a bank",
     bankSearchPlaceholder: "Search banks...",

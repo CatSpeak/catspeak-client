@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useEffect } from "react"
 import { createPortal } from "react-dom"
-import { useParams, useNavigate } from "react-router-dom"
+import { useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom"
 import { MessageCircle } from "lucide-react"
 import { useSelector, useDispatch } from "react-redux"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -33,6 +33,18 @@ const ChatPage = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { id: routeId } = useParams()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+
+  // C9a-06: when the user opened chat from a class, keep a way back. Accept a
+  // same-origin workspace class path via `?from=` or router state; ignore
+  // anything else so we never navigate to an unexpected target.
+  const rawFrom = searchParams.get("from") || location.state?.from || null
+  const classBackTarget =
+    typeof rawFrom === "string" &&
+    /^\/workspace\/(?:learning|courses)\/class\/\d+$/.test(rawFrom)
+      ? rawFrom
+      : null
   // Wide screen breakpoint: only show 3 inline columns when >= 1440px to prevent crushing ChatArea
   const isWideScreen = useMediaQuery("(min-width: 1440px)")
 
@@ -42,6 +54,10 @@ const ChatPage = () => {
 
   // ── Route & Selection State ─────────────────────────────
   const selectedId = routeId || null
+  // Chat ids are numeric; reject junk route params instead of querying them.
+  const isInvalidRouteId =
+    Boolean(selectedId) && !/^\d+$/.test(String(selectedId))
+  const queryId = isInvalidRouteId ? null : selectedId
 
   // ── UI State ───────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState("")
@@ -68,7 +84,7 @@ const ChatPage = () => {
     resetToLatest,
     optimisticEditMessage,
     optimisticToggleReaction,
-  } = useChatMessages(selectedId)
+  } = useChatMessages(queryId)
 
   const {
     conversations,
@@ -77,7 +93,14 @@ const ChatPage = () => {
     isFetchingConversations,
     isConversationsError,
     refetchConversations,
-  } = useChatConversations(selectedId, accumulatedMessagesCount)
+  } = useChatConversations(queryId, accumulatedMessagesCount)
+
+  const isConversationUnavailable =
+    Boolean(selectedId) &&
+    !isInvalidRouteId &&
+    !activeConversation &&
+    !isLoadingConversations &&
+    !isFetchingConversations
 
   const {
     replyingTo,
@@ -117,7 +140,7 @@ const ChatPage = () => {
   )
 
   const { startTyping, stopTyping, typingUsers } = useMessageSignalR({
-    activeConversationId: selectedId,
+    activeConversationId: queryId,
   })
 
   // Get Friend Status Map from Redux
@@ -127,11 +150,11 @@ const ChatPage = () => {
 
   // ── Sync Active Conversation with Redux ────────────────
   useEffect(() => {
-    dispatch(setActiveChatPageConversation(selectedId || null))
+    dispatch(setActiveChatPageConversation(queryId || null))
     return () => {
       dispatch(setActiveChatPageConversation(null))
     }
-  }, [selectedId, dispatch])
+  }, [queryId, dispatch])
 
   // ── Current User Formatting ────────────────────────────
   const currentUser = useMemo(() => {
@@ -158,11 +181,15 @@ const ChatPage = () => {
   )
 
   const handleBack = useCallback(() => {
-    navigate("/chat")
+    if (classBackTarget) {
+      navigate(classBackTarget)
+    } else {
+      navigate("/chat")
+    }
     setShowInfoPanel(false)
     setInfoPanelView("main")
     handleCancelReply()
-  }, [navigate, handleCancelReply])
+  }, [navigate, handleCancelReply, classBackTarget])
 
   const handleToggleInfo = useCallback(() => {
     setShowInfoPanel((prev) => {
@@ -233,11 +260,22 @@ const ChatPage = () => {
   )
 
   return (
-    <FluentAnimation className="flex lg:gap-4 lg:p-4 h-[calc(100dvh-64px)] overflow-hidden bg-primary2 dark:bg-[#0F0F0F]">
+    <FluentAnimation className="flex lg:gap-4 lg:p-4 h-[calc(100dvh-56px-6rem)] md:h-[calc(100dvh-56px-5rem)] min-h-0 overflow-hidden bg-primary2 dark:bg-[#0F0F0F]">
       {/* ── Sidebar ──────────────────────────────────── */}
       <div
-        className={`${selectedId ? "hidden lg:flex" : "flex"} w-full lg:w-[360px] shrink-0`}
+        className={`${selectedId ? "hidden lg:flex" : "flex"} flex-col w-full lg:w-[360px] shrink-0 min-h-0`}
       >
+        {classBackTarget && (
+          <button
+            type="button"
+            onClick={handleBack}
+            className="mb-2 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#990011] dark:text-red-400 hover:bg-[#990011]/5 dark:hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400"
+          >
+            <span aria-hidden="true">←</span>
+            {t?.chat?.backToClass || "Quay lại lớp"}
+          </button>
+        )}
+        <div className="flex-1 min-h-0">
         <ChatSidebar
           conversations={conversations}
           currentUser={currentUser}
@@ -251,10 +289,32 @@ const ChatPage = () => {
           isError={isConversationsError}
           onRetry={refetchConversations}
         />
+        </div>
       </div>
 
       {/* ── Chat Area ────────────────────────────────── */}
       {selectedId ? (
+        isInvalidRouteId || isConversationUnavailable ? (
+          <EmptyState
+            variant="detailed"
+            className="flex-1"
+            icon={MessageCircle}
+            title={t?.chat?.conversationNotFound || "Conversation not found"}
+            description={
+              t?.chat?.conversationNotFoundDesc ||
+              "This conversation does not exist or you don't have access to it."
+            }
+            action={
+              <button
+                type="button"
+                onClick={handleBack}
+                className="mt-4 px-4 py-2 rounded-full bg-[#990011] text-white text-sm font-semibold hover:bg-[#80000e]"
+              >
+                {t?.chat?.backToChats || "Back to messages"}
+              </button>
+            }
+          />
+        ) : (
         <ChatArea
           conversation={activeConversation}
           conversationId={selectedId}
@@ -265,6 +325,7 @@ const ChatPage = () => {
           onSend={handleSend}
           onSendVoice={handleSendVoice}
           onBack={handleBack}
+          backLabel={classBackTarget ? (t?.chat?.backToClass || "Quay lại lớp") : undefined}
           onToggleInfo={handleToggleInfo}
           onToggleSearch={handleToggleSearch}
           isSearchOpen={showInfoPanel && infoPanelView === "search"}
@@ -302,6 +363,7 @@ const ChatPage = () => {
           onRetryUpload={handleRetryUpload}
           onCancelUpload={handleCancelUpload}
         />
+        )
       ) : (
         <EmptyState
           variant="detailed"
@@ -322,7 +384,11 @@ const ChatPage = () => {
       )}
 
       {/* ── Info Panel (desktop inline on extra-wide screens) ── */}
-      {showInfoPanel && selectedId && isWideScreen && (
+      {showInfoPanel &&
+        selectedId &&
+        !isInvalidRouteId &&
+        !isConversationUnavailable &&
+        isWideScreen && (
         <div className="flex shrink-0 h-full">
           <ChatUserPanel
             conversation={activeConversation}
@@ -341,7 +407,11 @@ const ChatPage = () => {
       {typeof document !== "undefined" &&
         createPortal(
           <AnimatePresence>
-            {showInfoPanel && selectedId && !isWideScreen && (
+            {showInfoPanel &&
+              selectedId &&
+              !isInvalidRouteId &&
+              !isConversationUnavailable &&
+              !isWideScreen && (
               <div className="fixed inset-0 z-[100] flex justify-end">
                 {/* Backdrop */}
                 <Motion.div

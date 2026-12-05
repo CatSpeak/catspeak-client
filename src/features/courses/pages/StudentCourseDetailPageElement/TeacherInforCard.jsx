@@ -75,7 +75,7 @@ const TeacherInforCard = ({
               {teacher.name || scd.instructorUnavailable || "Giảng viên"}
             </h3>
             {teacher.title && (
-              <p className="self-stretch text-center text-[#7B7979] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
+              <p className="self-stretch text-center text-[#6B7280] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
                 {teacher.title}
               </p>
             )}
@@ -91,7 +91,7 @@ const TeacherInforCard = ({
               <Star size={18} className="fill-[#F4AB1B] text-[#F4AB1B]" />
             </div>
             <div className="text-black dark:text-white text-lg font-medium leading-[25.2px] break-words">{ratingValue}</div>
-            <div className="text-[#7B7979] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
+            <div className="text-[#6B7280] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
               {scd.rating || "Đánh giá"}
             </div>
           </div>
@@ -103,7 +103,7 @@ const TeacherInforCard = ({
               <Medal size={18} className="text-[#8C65E1]" />
             </div>
             <div className="text-black dark:text-white text-lg font-medium leading-[25.2px] break-words">{yearsExperience}</div>
-            <div className="text-[#7B7979] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
+            <div className="text-[#6B7280] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
               {scd.yearsExperience || "Năm KN"}
             </div>
           </div>
@@ -114,7 +114,7 @@ const TeacherInforCard = ({
             <BookOpen size={18} className="text-[#1D7DFD]" />
           </div>
           <div className="text-black dark:text-white text-lg font-medium leading-[25.2px] break-words">{taughtCount}</div>
-          <div className="text-[#7B7979] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
+          <div className="text-[#6B7280] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
             {scd.classesCount || "Khóa đã dạy"}
           </div>
         </div>
@@ -137,10 +137,10 @@ const TeacherInforCard = ({
           type="button"
           onClick={goToProfile}
           disabled={!teacherId}
-          className="flex-1 px-3 py-2 bg-[linear-gradient(129deg,#DD2E41_0%,#F7A0AA_100%)] dark:bg-[linear-gradient(129deg,#990011_0%,#DD2E41_100%)] rounded-[20px] flex justify-center items-center gap-2.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+          className="flex-1 px-3 py-2 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] rounded-[20px] flex justify-center items-center gap-2.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
         >
-          <SquareUserRound size={20} className="text-[#F5F5F5]" />
-          <span className="text-[#F5F5F5] text-xs font-normal leading-[16.8px] break-words">
+          <SquareUserRound size={20} className="text-white" />
+          <span className="text-white text-xs font-normal leading-[16.8px] break-words">
             {scd.profileBtn || "Trang cá nhân"}
           </span>
         </button>

@@ -14,6 +14,11 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({ language: mockState.language, t: mockState.t }),
 }))
 
+// Modal uses a portal + scroll lock, which does not render through SSR.
+vi.mock("@/shared/components/ui/Modal", () => ({
+  default: ({ open, children }) => (open ? children : null),
+}))
+
 describe("ExchangeSuccessModal Voucher Prefix Deduplication (M3B)", () => {
   it.each([
     ["vi", "Voucher đổi điểm giảm 50K"],

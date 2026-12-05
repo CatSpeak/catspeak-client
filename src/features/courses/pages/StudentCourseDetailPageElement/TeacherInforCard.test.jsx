@@ -49,4 +49,12 @@ describe("TeacherInforCard i18n and PII", () => {
 
     expect(html).toContain("English teacher")
   })
+
+  it("uses a solid brand profile CTA instead of the low-contrast pink gradient", () => {
+    const html = renderCard({})
+
+    expect(html).not.toContain("linear-gradient(129deg,#DD2E41")
+    expect(html).toContain("bg-[#990011]")
+    expect(html).toContain("text-white")
+  })
 })

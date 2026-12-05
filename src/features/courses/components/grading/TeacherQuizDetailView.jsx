@@ -314,7 +314,7 @@ const StatusBadge = ({ status }) => {
   const lower = String(status || "").toLowerCase()
   if (lower === "published" || lower === "open" || lower === "đang mở") {
     return (
-      <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+      <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
         {qg.statusOpen}
       </span>
@@ -322,14 +322,14 @@ const StatusBadge = ({ status }) => {
   }
   if (lower === "draft" || lower === "bản nháp") {
     return (
-      <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+      <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
         <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
         {qg.statusDraft}
       </span>
     )
   }
   return (
-    <span className="bg-gray-100 dark:bg-[#2A2A2A] text-gray-600 dark:text-gray-400 border border-border dark:border-[#3F3F3F] text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+    <span className="bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border border-border dark:border-[#3F3F3F] text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
       <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
       {qg.statusClosed}
     </span>
@@ -367,7 +367,7 @@ const formatTimeAgo = (dateStr, qg) => {
 const getSubmissionStatus = (student, qg) => {
   const statusRaw = String(student.submissionStatus || student.status || "").toLowerCase()
   if (statusRaw.includes("muộn") || statusRaw.includes("late")) {
-    return { label: qg.submissionLate, style: "bg-[#FDF2F2] dark:bg-pink-950/30 text-[#E02424] dark:text-pink-400 border border-pink-100 dark:border-pink-900/40" }
+    return { label: qg.submissionLate, style: "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/40" }
   }
   if (
     statusRaw.includes("chưa") ||
@@ -375,31 +375,68 @@ const getSubmissionStatus = (student, qg) => {
     statusRaw.includes("unsubmitted") ||
     (student.score == null && !statusRaw.includes("nộp") && !statusRaw.includes("submitted"))
   ) {
-    return { label: qg.submissionNotSubmitted, style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+    return { label: qg.submissionNotSubmitted, style: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40" }
   }
-  return { label: qg.submissionSubmitted, style: "bg-[#ECFDF5] dark:bg-emerald-950/30 text-[#059669] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40" }
+  return { label: qg.submissionSubmitted, style: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40" }
 }
 
-// Grading Status Helper
+// Grading Status Helper — consume the server-authored gradingStatus.
+const GRADING_PILL_STYLES = {
+  neutral:
+    "bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F]",
+  amber:
+    "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40",
+  blue:
+    "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40",
+  emerald:
+    "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40",
+}
+
 const getGradingStatus = (student, qg) => {
-  const gradingRaw = String(student.gradingStatus || student.essayStatus || "").toLowerCase()
-  if (
-    gradingRaw.includes("chưa") ||
-    gradingRaw.includes("ungraded") ||
-    gradingRaw.includes("draft") ||
-    gradingRaw.includes("chờ")
-  ) {
-    return { label: qg.gradingNotGraded, style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+  const gradingRaw = String(student.gradingStatus || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "")
+
+  if (gradingRaw === "notsubmitted") {
+    return {
+      label: qg.submissionNotSubmitted || qg.gradingNotGraded || "Chưa nộp",
+      style: GRADING_PILL_STYLES.neutral,
+    }
   }
-  if (
-    gradingRaw.includes("đã") ||
-    gradingRaw.includes("graded") ||
-    gradingRaw.includes("finalized") ||
-    (student.score !== null && student.score !== undefined && student.score !== "–")
-  ) {
-    return { label: qg.gradingGraded, style: "bg-[#ECFDF5] dark:bg-emerald-950/30 text-[#059669] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40" }
+  if (gradingRaw === "pendingmanualgrading") {
+    return {
+      label: qg.gradingPendingManual || "Chờ chấm tự luận",
+      style: GRADING_PILL_STYLES.amber,
+    }
   }
-  return { label: qg.gradingNotGraded, style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+  if (gradingRaw === "pendingrelease") {
+    return {
+      label: qg.gradingPendingRelease || qg.notPublishedLabel || "Chưa công bố",
+      style: GRADING_PILL_STYLES.blue,
+    }
+  }
+  if (gradingRaw === "graded") {
+    return {
+      label: qg.gradingGraded || "Đã chấm",
+      style: GRADING_PILL_STYLES.emerald,
+    }
+  }
+
+  // Legacy fallback for rows without the server gradingStatus field.
+  const legacyRaw = String(student.essayStatus || "").toLowerCase()
+  if (
+    legacyRaw.includes("chưa") ||
+    legacyRaw.includes("ungraded") ||
+    legacyRaw.includes("draft") ||
+    legacyRaw.includes("chờ")
+  ) {
+    return { label: qg.gradingNotGraded, style: GRADING_PILL_STYLES.amber }
+  }
+  if (legacyRaw.includes("đã") || legacyRaw.includes("graded") || legacyRaw.includes("finalized")) {
+    return { label: qg.gradingGraded, style: GRADING_PILL_STYLES.emerald }
+  }
+  return { label: qg.gradingNotGraded || "Chưa chấm", style: GRADING_PILL_STYLES.amber }
 }
 
 // Custom Audio Player Bar
@@ -578,7 +615,7 @@ const QuizReleaseControl = ({
           onClick={onRequestReleaseResults}
           disabled={isReleasingResults}
           aria-label={releaseLabel}
-          className="border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#222222] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
+          className="border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#222222] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>{releaseLabel}</span>
@@ -654,6 +691,34 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
     setEssayComments({})
     setSelectedQuestionIndex(0)
   }, [studentId, quizId])
+
+  const hasUnsavedGrades =
+    Object.keys(essayScores).length > 0 || Object.keys(essayComments).length > 0
+
+  useEffect(() => {
+    if (!hasUnsavedGrades || typeof window === "undefined") return undefined
+    const handleBeforeUnload = (event) => {
+      event.preventDefault()
+      event.returnValue = ""
+      return ""
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [hasUnsavedGrades])
+
+  const requestClose = () => {
+    if (hasUnsavedGrades) {
+      const confirmClose =
+        typeof window === "undefined" || typeof window.confirm !== "function"
+          ? true
+          : window.confirm(
+            qg.unsavedGradesConfirm ||
+              "Bạn có thay đổi điểm chưa lưu. Rời trang sẽ mất các thay đổi này. Bạn có chắc chắn muốn rời đi?",
+          )
+      if (!confirmClose) return
+    }
+    onClose?.()
+  }
 
   const attemptTitle = quizDetail?.name || quizDetail?.title || qg.quizDetails
 
@@ -971,8 +1036,8 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-xl border border-border dark:border-[#3F3F3F] hover:bg-gray-100 dark:hover:bg-[#2A2A2A] flex items-center justify-center text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
+            onClick={requestClose}
+            className="w-11 h-11 rounded-xl border border-border dark:border-[#3F3F3F] hover:bg-gray-100 dark:hover:bg-[#2A2A2A] flex items-center justify-center text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             title={qg.goBack}
           >
             <ArrowLeft className="w-5 h-5" />
@@ -1048,7 +1113,7 @@ const TeacherStudentGradeView = ({ submission, quizDetail, onClose, classId, qui
 
             {/* Question Prompt */}
             {currentQuestion.content && (
-              <div className="text-sm md:text-base font-bold text-gray-850 dark:text-gray-200 leading-relaxed">
+              <div className="text-sm md:text-base font-bold text-gray-800 dark:text-gray-200 leading-relaxed">
                 <RenderHTML html={currentQuestion.content} />
               </div>
             )}
@@ -1433,7 +1498,7 @@ const QuestionDetailCard = ({ question, index }) => {
       {/* Fill In Blank Correct Answer display */}
       {type === "FillInBlank" && (
         <div className="mt-3 p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-2xl text-xs text-emerald-900 dark:text-emerald-300 font-medium flex items-center gap-2.5 shadow-sm">
-          <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <div>
             <span className="font-extrabold text-emerald-800 dark:text-emerald-200">
               {correctAnswers.length > 0
@@ -1485,6 +1550,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   const [showCloseModal, setShowCloseModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showReleaseModal, setShowReleaseModal] = useState(false)
+  const [showPublishModal, setShowPublishModal] = useState(false)
   const releaseInFlightRef = useRef(false)
 
   // Submissions search, filter & modal state
@@ -1501,6 +1567,17 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
     (submissionStatusFilter !== "all" ? 1 : 0) +
     (gradingStatusFilter !== "all" ? 1 : 0) +
     (scoreFilter !== "all" ? 1 : 0)
+
+  const submissionsServerStatus =
+    submissionStatusFilter !== "all"
+      ? submissionStatusFilter
+      : gradingStatusFilter !== "all"
+        ? gradingStatusFilter
+        : ""
+  const submissionsSortBy =
+    scoreFilter === "desc" || scoreFilter === "asc" ? "score" : ""
+  const submissionsSortDir =
+    scoreFilter === "desc" ? "desc" : scoreFilter === "asc" ? "asc" : ""
 
   const activeSubmission = selectedStudentSubmission || (routeStudentId ? { studentId: routeStudentId, id: routeStudentId } : null)
 
@@ -1540,6 +1617,9 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
       classId,
       quizId,
       search: submissionSearch,
+      status: submissionsServerStatus,
+      sortBy: submissionsSortBy,
+      sortDir: submissionsSortDir,
       page: submissionPage,
       pageSize: SUBMISSIONS_PAGE_SIZE,
     },
@@ -1571,7 +1651,19 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
   const studentsPageData = getStudentsPageFromResponse(studentsResponse, submissionPage)
   const studentsList = studentsPageData.students
 
-  const filteredStudentsList = useMemo(() => {
+  const pendingEssayTotal = useMemo(
+    () =>
+      studentsList.reduce((total, student) => {
+        const count = Number(student?.pendingEssayCount)
+        return total + (Number.isFinite(count) && count > 0 ? count : 0)
+      }, 0),
+    [studentsList],
+  )
+
+  // C8-02 fallback: the query now sends status/sortBy/sortDir to the server,
+  // but the RTK endpoint does not forward those params yet. Keep a client-side
+  // filter/sort over the loaded page so the chips are never silent no-ops.
+  const visibleStudentsList = useMemo(() => {
     let list = [...studentsList]
 
     if (submissionStatusFilter !== "all") {
@@ -1586,6 +1678,12 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
 
     if (gradingStatusFilter !== "all") {
       list = list.filter((st) => {
+        const statusKey = st.gradingStatus || st.grading_status
+        if (statusKey) {
+          if (gradingStatusFilter === "graded") return statusKey === "Graded"
+          if (gradingStatusFilter === "not_graded") return statusKey !== "Graded"
+          return true
+        }
         const grad = getGradingStatus(st, qg)
         if (gradingStatusFilter === "graded") return grad.label === qg.gradingGraded
         if (gradingStatusFilter === "not_graded") return grad.label === qg.gradingNotGraded
@@ -1623,6 +1721,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
 
     return list
   }, [studentsList, submissionStatusFilter, gradingStatusFilter, scoreFilter, qg])
+
 
   if (isQuizLoading) {
     return (
@@ -1752,15 +1851,15 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
 
   const submissionStatusOptions = [
     { label: qg.all || "Tất cả", value: "all" },
-    { label: qg.submissionSubmitted || "Đã nộp", value: "submitted", style: "bg-[#ECFDF5] text-[#059669] border border-emerald-100" },
-    { label: qg.submissionNotSubmitted || "Chưa nộp", value: "not_submitted", style: "bg-[#FFFBEB] text-[#D97706] border border-amber-100" },
-    { label: qg.submissionLate || "Nộp muộn", value: "late", style: "bg-[#FDF2F2] text-[#E02424] border border-pink-100" },
+    { label: qg.submissionSubmitted || "Đã nộp", value: "submitted", style: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40" },
+    { label: qg.submissionNotSubmitted || "Chưa nộp", value: "not_submitted", style: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40" },
+    { label: qg.submissionLate || "Nộp muộn", value: "late", style: "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/40" },
   ]
 
   const gradingStatusOptions = [
     { label: qg.all || "Tất cả", value: "all" },
-    { label: qg.gradingGraded || "Đã chấm", value: "graded", style: "bg-[#ECFDF5] text-[#059669] border border-emerald-100" },
-    { label: qg.gradingNotGraded || "Chưa chấm", value: "not_graded", style: "bg-[#FFFBEB] text-[#D97706] border border-amber-100" },
+    { label: qg.gradingGraded || "Đã chấm", value: "graded", style: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40" },
+    { label: qg.gradingNotGraded || "Chưa chấm", value: "not_graded", style: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40" },
   ]
 
   const scoreOptions = [
@@ -1785,7 +1884,19 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
     : []
 
   const topMissedList = Array.isArray(statsData?.topMissedQuestions)
-    ? statsData.topMissedQuestions
+    ? [...statsData.topMissedQuestions]
+        .filter((question) => {
+          const percent = Number(question?.correctPercent)
+          return !Number.isFinite(percent) || percent < 100
+        })
+        .sort((a, b) => {
+          const aPercent = Number(a?.correctPercent)
+          const bPercent = Number(b?.correctPercent)
+          return (
+            (Number.isFinite(aPercent) ? aPercent : 100) -
+            (Number.isFinite(bPercent) ? bPercent : 100)
+          )
+        })
     : []
 
   const isQuizMutating = isPublishing || isClosing || isDeleting
@@ -1796,9 +1907,16 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
       await publishQuiz({ classId, quizId }).unwrap()
       toast.success(qg.publishSuccess)
       refetchQuiz()
+      return true
     } catch (err) {
       toast.error(getQuizErrorMessage(err, language, qg.publishError))
+      return false
     }
+  }
+
+  const handleConfirmPublish = async () => {
+    const published = await handlePublish()
+    if (published) setShowPublishModal(false)
   }
 
   const handleConfirmClose = async () => {
@@ -1896,7 +2014,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
             <button
               type="button"
               onClick={onEdit}
-              className="border border-[#990011]/30 hover:border-[#990011] text-[#990011] dark:text-[#FF6B6B] bg-white dark:bg-[#222222] hover:bg-red-50/50 dark:hover:bg-red-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-98"
+              className="border border-[#990011]/30 hover:border-[#990011] text-[#990011] dark:text-[#FF6B6B] bg-white dark:bg-[#222222] hover:bg-red-50/50 dark:hover:bg-red-950/20 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-all active:scale-95"
             >
               <Pencil className="w-3.5 h-3.5 text-[#990011] dark:text-[#FF6B6B]" />
               <span>{qg.edit}</span>
@@ -1921,7 +2039,11 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                       disabled={isQuizMutating}
                       onClick={() => {
                         setIsMenuOpen(false)
-                        handlePublish()
+                        if (pendingEssayTotal > 0) {
+                          setShowPublishModal(true)
+                        } else {
+                          handlePublish()
+                        }
                       }}
                       className="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-emerald-600 dark:text-emerald-400 flex items-center gap-2 disabled:opacity-50"
                     >
@@ -2307,8 +2429,8 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
             <>
               {/* MOBILE VIEW: Card List (< md) */}
               <div className="block md:hidden space-y-3">
-                {filteredStudentsList.length > 0 ? (
-                  filteredStudentsList.map((st, idx) => {
+                {visibleStudentsList.length > 0 ? (
+                  visibleStudentsList.map((st, idx) => {
                     const subStatus = getSubmissionStatus(st, qg)
                     const gradStatus = getGradingStatus(st, qg)
                     const hasSubmitted = subStatus.label !== qg.submissionNotSubmitted
@@ -2359,7 +2481,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                             title={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                             aria-label={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                           >
-                            <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-red-400" />
+                            <Eye className="w-4 h-4 text-[#990011] dark:text-red-400" />
                           </IconButton>
                         </div>
 
@@ -2470,8 +2592,8 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 dark:divide-[#2A2A2A] bg-white dark:bg-[#1A1A1A]">
-                    {filteredStudentsList.length > 0 ? (
-                      filteredStudentsList.map((st, idx) => {
+                    {visibleStudentsList.length > 0 ? (
+                      visibleStudentsList.map((st, idx) => {
                         const subStatus = getSubmissionStatus(st, qg)
                         const gradStatus = getGradingStatus(st, qg)
                         const hasSubmitted = subStatus.label !== qg.submissionNotSubmitted
@@ -2547,7 +2669,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                                 title={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                                 aria-label={hasSubmitted ? qg.viewAttempt : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                               >
-                                <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-red-400" />
+                                <Eye className="w-4 h-4 text-[#990011] dark:text-red-400" />
                               </IconButton>
                             </td>
                           </tr>
@@ -2710,7 +2832,7 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
 
                 {/* Recharts Bar Chart */}
                 {distributionList.length > 0 ? (
-                  <div className="h-64 w-full pt-2">
+                  <div className="h-64 w-full pt-2 text-gray-900 dark:text-gray-200 [--quiz-chart-grid:#f0f0f0] dark:[--quiz-chart-grid:#3F3F3F]">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={distributionList}
@@ -2722,19 +2844,18 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
                             <stop offset="100%" stopColor="#d44856" stopOpacity={0.65} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--quiz-chart-grid)" />
                         <XAxis
                           dataKey="range"
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: "#374151", fontSize: 12, fontWeight: 700 }}
+                          tick={{ fill: "currentColor", fontSize: 12, fontWeight: 700 }}
                         />
                         <YAxis
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: "#9ca3af", fontSize: 11 }}
-                          domain={[0, (dataMax) => Math.max(20, dataMax)]}
-                          ticks={[0, 5, 10, 15, 20]}
+                          tick={{ fill: "currentColor", fontSize: 11 }}
+                          domain={[0, "dataMax + 1"]}
                         />
                         <RechartsTooltip content={<CustomChartTooltip />} cursor={{ fill: "rgba(0,0,0,0.02)" }} />
                         <Bar
@@ -2830,6 +2951,28 @@ const TeacherQuizDetailView = ({ classId, quizId, onEdit, onBack }) => {
         cancelText={qg.cancel || "Hủy"}
         confirmVariant="destructive"
         isPending={isDeleting}
+      />
+
+      <ConfirmationModal
+        open={showPublishModal}
+        onClose={() => {
+          if (!isPublishing) setShowPublishModal(false)
+        }}
+        onConfirm={handleConfirmPublish}
+        title={qg.publishConfirmTitle || "Công bố bài kiểm tra?"}
+        message={interpolate(
+          qg.publishPendingEssayConfirmMsg ||
+            "Còn {{count}} câu tự luận chưa chấm. Học viên sẽ thấy đề ngay khi công bố. Bạn có chắc chắn muốn tiếp tục?",
+          { count: pendingEssayTotal },
+        )}
+        confirmText={
+          isPublishing
+            ? qg.publishing || "Đang công bố..."
+            : qg.publishQuiz || "Công bố"
+        }
+        cancelText={qg.cancel || "Hủy"}
+        confirmVariant="primary"
+        isPending={isPublishing}
       />
 
       {releaseResultsModal}

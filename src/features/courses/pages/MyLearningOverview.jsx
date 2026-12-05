@@ -63,7 +63,8 @@ const MyLearningOverview = () => {
 
     return classes.filter((cls) => {
       const status = (cls.status || "").toUpperCase()
-      return status !== "FINISHED"
+      // Finished and archived classes are canonical to the Completed tab only.
+      return status !== "FINISHED" && status !== "ARCHIVED"
     })
   }, [joinedRes])
 
@@ -97,7 +98,7 @@ const MyLearningOverview = () => {
   const isClassesLoading = isJoinedLoading || isCompletedLoading
 
   return (
-    <div className="space-y-4 text-[#2e2e2e] dark:text-gray-100">
+    <div className="space-y-4 pb-24 md:pb-8 text-[#2e2e2e] dark:text-gray-100">
       {joinedClasses.length > 0 && (
         <>
           <PageTitle className="text-[#1A1A1A] dark:text-white">
@@ -316,6 +317,7 @@ const MyLearningOverview = () => {
                     scheduleDays={scheduleDays}
                     scheduleTime={scheduleTime}
                     progress={progress}
+                    status={cls.status}
                     onEnter={() =>
                       navigate(`/workspace/learning/class/${cls.id}`)
                     }

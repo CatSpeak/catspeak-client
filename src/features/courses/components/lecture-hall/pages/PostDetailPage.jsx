@@ -4,6 +4,7 @@ import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import PostContent from "../components/bulletin-board/PostContent"
 import CommentList from "../components/bulletin-board/CommentList"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { toast } from "react-hot-toast"
 import {
   useGetPostDetailQuery,
@@ -69,7 +70,9 @@ const PostDetailPage = () => {
     { skip: !classId || !postId || !isStudent }
   )
 
-  const { data: postDetail, isLoading } = isStudent ? studentDetailQuery : teacherDetailQuery
+  const { data: postDetail, isLoading, isError, refetch } = isStudent
+    ? studentDetailQuery
+    : teacherDetailQuery
 
   const [createTeacherComment] = useCreateCommentInBulletinBoardMutation()
   const [createStudentComment] = useCreateStudentCommentInBulletinBoardMutation()
@@ -119,6 +122,17 @@ const PostDetailPage = () => {
     )
   }
 
+  if (isError) {
+    return (
+      <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-sm text-[#6B7280] dark:text-gray-400">{dict.loadError}</p>
+        <PillButton variant="secondary" onClick={refetch}>
+          {dict.retry}
+        </PillButton>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen space-y-6">
       <Breadcrumb
@@ -129,7 +143,7 @@ const PostDetailPage = () => {
           { label: dict.breadcrumbs.allCourses, onClick: () => navigate(basePath) },
           { label: dict.breadcrumbs.courseDetail, onClick: () => navigate(`${basePath}/details/${classData?.courseId || ''}`) },
           { label: dict.breadcrumbs.classDetail, onClick: () => navigate(`${basePath}/class/${classId}?tab=lecture-hall`) },
-          { label: "Chi tiết bảng tin", onClick: () => navigate(`${basePath}/class/${classId}/bulletin-board/${boardId}`) },
+          { label: dict.breadcrumbs.boardDetail, onClick: () => navigate(`${basePath}/class/${classId}/bulletin-board/${boardId}`) },
           { label: dict.breadcrumbs.postDetail, active: true },
         ]}
       />
@@ -137,7 +151,7 @@ const PostDetailPage = () => {
       {/* ── Page Header ── */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h1 className="text-[24px] sm:text-[32px] md:text-[40px] font-semibold text-[#191C1D] dark:text-white">
-          Chi tiết bài viết
+          {dict.title}
         </h1>
       </div>
 

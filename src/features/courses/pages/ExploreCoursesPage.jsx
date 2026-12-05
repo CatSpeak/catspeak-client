@@ -631,7 +631,7 @@ const ExploreCoursesPage = () => {
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
@@ -714,7 +714,7 @@ const ExploreCoursesPage = () => {
                 className={
                   viewMode === "list"
                     ? "flex flex-col gap-4"
-                    : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+                    : "grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
                 }
               >
                 {teachersList.map((teacher) => (
@@ -731,7 +731,7 @@ const ExploreCoursesPage = () => {
               {/* Pagination & Count Summary (Matching Mockup) */}
               <div className="flex flex-col items-center justify-center gap-4 pt-2">
                 {/* Text: Hiển thị 6 trên 48 giảng viên */}
-                <p className="text-xs text-slate-400 dark:text-gray-500 font-normal text-center">
+                <p className="text-xs text-slate-500 dark:text-gray-400 font-normal text-center">
                   {sc.showingTeachers
                     ? sc.showingTeachers
                       .replace("{{count}}", String(teachersList.length))
@@ -749,7 +749,7 @@ const ExploreCoursesPage = () => {
                       onClick={() => handleTeacherPageChange(1)}
                       disabled={teacherPage === 1}
                       className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === 1
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-500 opacity-35 cursor-not-allowed"
+                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
                           : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                         }`}
                     >
@@ -763,7 +763,7 @@ const ExploreCoursesPage = () => {
                       onClick={() => handleTeacherPageChange(teacherPage - 1)}
                       disabled={teacherPage === 1}
                       className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === 1
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-500 opacity-35 cursor-not-allowed"
+                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
                           : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                         }`}
                     >
@@ -798,7 +798,7 @@ const ExploreCoursesPage = () => {
                       onClick={() => handleTeacherPageChange(teacherPage + 1)}
                       disabled={teacherPage === teacherTotalPages}
                       className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === teacherTotalPages
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-500 opacity-35 cursor-not-allowed"
+                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
                           : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                         }`}
                     >
@@ -812,7 +812,7 @@ const ExploreCoursesPage = () => {
                       onClick={() => handleTeacherPageChange(teacherTotalPages)}
                       disabled={teacherPage === teacherTotalPages}
                       className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === teacherTotalPages
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-500 opacity-35 cursor-not-allowed"
+                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
                           : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                         }`}
                     >
@@ -826,7 +826,7 @@ const ExploreCoursesPage = () => {
         ) : isInitialLoading ? (
           /* Initial / Filter Change Skeleton Loader */
           viewMode === "grid" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 gap-6 auto-rows-fr sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div
                   key={i}
@@ -940,7 +940,7 @@ const ExploreCoursesPage = () => {
               className={
                 viewMode === "list"
                   ? "flex flex-col gap-4"
-                  : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6"
+                  : "grid grid-cols-1 auto-rows-fr items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
               }
             >
               {catalogItems.map((item, idx) => {
@@ -954,7 +954,7 @@ const ExploreCoursesPage = () => {
                     <div
                       ref={isSecondLast ? secondLastItemRef : null}
                       key={`cls-${item.id || idx}`}
-                      className="w-full"
+                      className="h-full w-full"
                     >
                       <ClassCard
                         cls={item}
@@ -973,7 +973,7 @@ const ExploreCoursesPage = () => {
                   <div
                     ref={isSecondLast ? secondLastItemRef : null}
                     key={`crs-${item.id || idx}`}
-                    className="w-full"
+                    className="h-full w-full"
                   >
                     <StudentCourseCard
                       course={item}

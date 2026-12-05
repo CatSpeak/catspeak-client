@@ -497,4 +497,176 @@ describe("BUG-04 & BUG-05 StudentTakeQuizView", () => {
     expect(checkBox.className).toContain("text-white")
     expect(checkBox.className).not.toContain("dark:bg-[#FF6B6B]")
   })
+
+  const renderTakingQuiz = async ({ withBackRoute = false } = {}) => {
+    mocks.quizzes = [
+      {
+        id: 20,
+        name: "Mobile Quiz",
+        status: "Open",
+        recordStatus: "NotStarted",
+        timeLimitMinutes: 30,
+        maxAttempts: 3,
+        remainingAttempts: 3,
+      },
+    ]
+    mocks.startMutate.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({
+        recordId: 77,
+        attemptNumber: 1,
+        startedAt: new Date().toISOString(),
+        timeLimitMinutes: 30,
+        questions: [
+          {
+            id: 1,
+            type: "MultipleChoiceSingle",
+            content: "Pick one",
+            points: 5,
+            options: ["Option A", "Option B"],
+          },
+        ],
+      }),
+    })
+    mocks.saveMutate.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ success: true }),
+    })
+
+    const entries = withBackRoute
+      ? ["/workspace/courses/class/1", "/workspace/courses/class/1/quiz/20/take"]
+      : ["/workspace/courses/class/1/quiz/20/take"]
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+          <Routes>
+            <Route path="/workspace/courses/class/1" element={<div>COURSE_HOME</div>} />
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId/take"
+              element={<StudentTakeQuizView />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const startBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes(viCourses.grading.studentQuiz.startQuiz),
+    )
+    await act(async () => {
+      startBtn.click()
+    })
+  }
+
+  it("W1-09: keeps the quiz header and footer usable on a 390px viewport", async () => {
+    await renderTakingQuiz()
+
+    const title = container.querySelector("h1")
+    expect(title.className).toContain("min-w-0")
+    expect(title.className).toContain("flex-1")
+    expect(title.className).toContain("truncate")
+
+    const timerText = Array.from(container.querySelectorAll("span")).find((span) =>
+      /^\d{2}:\d{2}$/.test(span.textContent || ""),
+    )
+    expect(timerText).toBeTruthy()
+    const timerBox = timerText.closest("div")
+    expect(timerBox.className).toContain("shrink-0")
+    expect(timerBox.className).toContain("whitespace-nowrap")
+
+    const submitBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === viCourses.grading.studentQuiz.submit,
+    )
+    expect(submitBtn).toBeTruthy()
+    expect(submitBtn.className).toContain("min-h-[44px]")
+    expect(submitBtn.parentElement.className).toContain("flex-wrap")
+  })
+
+  it("W1-09: shows a pending-release state instead of a fake score when displayScore is null", () => {
+    mocks.resultsByAttempt = {
+      latest: {
+        id: 20,
+        attemptNumber: 1,
+        displayScore: null,
+        maxDisplayScore: 10,
+        status: "PendingGrading",
+        resultsReleased: false,
+        questions: [],
+      },
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/20/take?step=result"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId/take"
+              element={<StudentTakeQuizView />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain(
+      viCourses.grading.studentQuiz.resultPendingRelease,
+    )
+    expect(container.textContent).not.toMatch(/\b0\s*\/\s*10\b/)
+  })
+
+  it("W1-10: blocks beforeunload while an attempt is active", async () => {
+    await renderTakingQuiz()
+
+    const event = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it("W1-10: does not block beforeunload when no attempt is active", () => {
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/20/take?step=result"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId/take"
+              element={<StudentTakeQuizView />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const event = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it("W1-10: confirms before leaving the active attempt and navigates only when accepted", async () => {
+    const originalConfirm = window.confirm
+    const confirmSpy = vi.fn(() => false)
+    window.confirm = confirmSpy
+
+    try {
+      await renderTakingQuiz({ withBackRoute: true })
+
+      const backBtn = container.querySelector('button[aria-label="Quay lại"]')
+      expect(backBtn).toBeTruthy()
+
+      act(() => {
+        backBtn.click()
+      })
+      expect(confirmSpy).toHaveBeenCalledTimes(1)
+      expect(container.textContent).not.toContain("COURSE_HOME")
+
+      confirmSpy.mockReturnValue(true)
+      act(() => {
+        backBtn.click()
+      })
+      expect(confirmSpy).toHaveBeenCalledTimes(2)
+      expect(container.textContent).toContain("COURSE_HOME")
+    } finally {
+      window.confirm = originalConfirm
+    }
+  })
 })

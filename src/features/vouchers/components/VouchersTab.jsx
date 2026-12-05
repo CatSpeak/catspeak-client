@@ -115,6 +115,8 @@ const VouchersTab = ({
     data: vouchersResponse,
     isLoading,
     isFetching,
+    isError,
+    refetch,
   } = useGetVouchersQuery(queryParams)
 
   const rawList = useMemo(() => {
@@ -258,7 +260,20 @@ const VouchersTab = ({
       </div>
 
       {/* ─── Table Content ─── */}
-      {isLoading ? (
+      {isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-200 bg-white px-6 py-16 text-center dark:border-red-900/50 dark:bg-[#1A1A1A]"
+        >
+          <p className="text-sm font-semibold text-gray-900 dark:text-white">
+            {vt.errors?.loadFailed ||
+              "Không thể tải danh sách voucher. Vui lòng thử lại."}
+          </p>
+          <PillButton onClick={() => refetch?.()}>
+            {vt.retry || "Thử lại"}
+          </PillButton>
+        </div>
+      ) : isLoading ? (
         <VoucherTableSkeleton rows={5} />
       ) : (
         <VoucherTable

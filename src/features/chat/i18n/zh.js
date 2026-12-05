@@ -24,6 +24,13 @@ export default {
     title: "聊天",
     yourMessages: "你的消息",
     selectConversationPrompt: "从侧边栏选择一个对话开始聊天",
+    conversationNotFound: "未找到会话",
+    conversationNotFoundDesc: "该会话不存在或您没有访问权限。",
+    backToChats: "返回消息",
+    backToClass: "返回班级",
+    classChat: {
+      openFailed: "无法打开班级群聊，请重试。",
+    },
     sidebar: {
       all: "全部",
       unread: "未读",

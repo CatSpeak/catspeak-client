@@ -35,6 +35,7 @@ const ChatArea = ({
   onSend,
   onSendVoice,
   onBack,
+  backLabel,
   onToggleInfo,
   friendOnlineStatus,
   isLoading,
@@ -353,6 +354,7 @@ const ChatArea = ({
       <ChatHeader
         conversation={conversation}
         onBack={onBack}
+        backLabel={backLabel}
         onToggleInfo={onToggleInfo}
         onToggleSearch={onToggleSearch}
         onStartCall={startCall}
@@ -381,7 +383,7 @@ const ChatArea = ({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto overflow-x-hidden p-4 min-h-0"
+        className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 min-h-0"
       >
         {isLoading ? (
           <ChatMessagesSkeleton />

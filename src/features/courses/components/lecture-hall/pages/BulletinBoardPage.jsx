@@ -20,7 +20,7 @@ import {
 } from "@/store/api/coursesApi"
 import BulletinBoardTable from "../components/ui/BulletinBoardTable"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
-import { FileText } from "lucide-react"
+import { FileText, MessageSquare, Pin } from "lucide-react"
 
 export default function BulletinBoardPage() {
   const navigate = useNavigate()
@@ -43,9 +43,8 @@ export default function BulletinBoardPage() {
     { classId, boardId },
     { skip: !classId || !boardId || !isRoleResolved || !isStudent },
   )
-  const { data: boardDetailResponse, isLoading: isBoardLoading } = isStudent
-    ? studentBoardQuery
-    : teacherBoardQuery
+  const boardQuery = isStudent ? studentBoardQuery : teacherBoardQuery
+  const { data: boardDetailResponse, isLoading: isBoardLoading } = boardQuery
   const boardDetail = boardDetailResponse?.data || boardDetailResponse || {}
   const title =
     boardDetail?.title ||
@@ -84,13 +83,23 @@ export default function BulletinBoardPage() {
     { skip: !classId || !boardId || !isRoleResolved || !isStudent },
   )
 
-  const { data: apiPosts, isLoading: isPostsLoading } = isStudent
-    ? studentQuery
-    : teacherQuery
+  const {
+    data: apiPosts,
+    isLoading: isPostsLoading,
+    isError: isPostsError,
+    refetch: refetchPosts,
+  } = isStudent ? studentQuery : teacherQuery
   const isLoading =
     !isRoleResolved ||
     isPostsLoading ||
     (isBoardLoading && !boardDetailResponse)
+
+  const isError = isPostsError || Boolean(boardQuery.isError)
+
+  const handleRetry = () => {
+    refetchPosts?.()
+    boardQuery.refetch?.()
+  }
 
   const paginationRaw = apiPosts?.pagination || {}
   const pagination = {
@@ -195,7 +204,7 @@ export default function BulletinBoardPage() {
     <div className="min-h-screen space-y-6">
       <Breadcrumb
         separator=">"
-        className="text-[#7B7979] dark:text-gray-400 text-xs sm:text-sm flex-wrap"
+        className="text-[#6B7280] dark:text-gray-400 text-xs sm:text-sm flex-wrap"
         items={[
           { label: dict.postDetail.breadcrumbs.home, onClick: () => navigate("/workspace") },
           { label: isStudent ? dict.postDetail.breadcrumbs.myLearning : dict.postDetail.breadcrumbs.myCourses, onClick: () => navigate(basePath) },
@@ -222,16 +231,73 @@ export default function BulletinBoardPage() {
       </div>
 
       {/* Table block */}
-      {posts.length > 0 ? (
+      {isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] px-6 py-20 text-center shadow-sm"
+        >
+          <p className="font-medium text-gray-800 dark:text-gray-200">
+            {dict.bulletinBoard.loadFailed ||
+              "Không thể tải bảng tin. Vui lòng thử lại."}
+          </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="rounded-xl bg-cath-red-700 hover:bg-cath-red-800 px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+          >
+            {dict.bulletinBoard.retry || "Thử lại"}
+          </button>
+        </div>
+      ) : posts.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <BulletinBoardTable
-            posts={posts}
-            dict={dict}
-            language={language}
-            isStudent={isStudent}
-            onRowClick={(row) => navigate(`${basePath}/class/${classId}/bulletin-board/posts/${row.id}`, { state: { boardId } })}
-            onAction={(action, rowId) => handleAction(action, rowId)}
-          />
+          <div className="hidden md:block">
+            <BulletinBoardTable
+              posts={posts}
+              dict={dict}
+              language={language}
+              isStudent={isStudent}
+              onRowClick={(row) => navigate(`${basePath}/class/${classId}/bulletin-board/posts/${row.id}`, { state: { boardId } })}
+              onAction={(action, rowId) => handleAction(action, rowId)}
+            />
+          </div>
+          <div className="flex flex-col gap-3 md:hidden">
+            {posts.map((post) => (
+              <button
+                key={post.id}
+                type="button"
+                onClick={() => navigate(`${basePath}/class/${classId}/bulletin-board/posts/${post.id}`, { state: { boardId } })}
+                className="w-full rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 text-left shadow-sm transition-colors hover:bg-gray-50 dark:hover:bg-[#2A2A2A] cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-bold text-sm text-[#191C1D] dark:text-white line-clamp-2">
+                    {post.title}
+                  </span>
+                  {post.isPinned && (
+                    <Pin
+                      size={16}
+                      className="shrink-0 text-[#E2B60A]"
+                      aria-label={dict.bulletinBoard.pinnedPostTooltip || dict.bulletinBoard.pin || "Pinned"}
+                    />
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+                  <span className="font-medium">
+                    {post.author || dict.bulletinBoard.userFallback || "Người dùng"}
+                  </span>
+                  {post.date && (
+                    <span>
+                      {post.date}
+                      {post.time ? ` · ${post.time}` : ""}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <MessageSquare size={13} aria-hidden="true" />
+                    {post.replies > 0 ? post.replies : 0}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
           <TablePagination
             currentPage={currentPage}
             totalPages={pagination.totalPages}

@@ -53,6 +53,11 @@ const ModalContent = ({
       if (!dialogRef.current) return
 
       if (event.key === "Escape") {
+        const openDialogs = Array.from(
+          document.querySelectorAll('[role="dialog"][aria-modal="true"]'),
+        )
+        const topMostDialog = openDialogs[openDialogs.length - 1]
+        if (topMostDialog && topMostDialog !== dialogRef.current) return
         event.preventDefault()
         onCloseRef.current?.()
         return

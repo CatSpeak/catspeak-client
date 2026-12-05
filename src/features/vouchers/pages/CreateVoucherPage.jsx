@@ -16,6 +16,10 @@ import {
 } from "@/store/api/coursesApi"
 import { SCOPE_TYPES } from "../constants/voucherConstants"
 import { useVoucherFormState } from "../hooks/useVoucherFormState"
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard"
 import Step1TeacherForm from "../components/form/Step1TeacherForm"
 import Step2TeacherDeposit from "../components/form/Step2TeacherDeposit"
 import VoucherFormSkeleton from "../components/form/VoucherFormSkeleton"
@@ -89,6 +93,19 @@ const CreateVoucherPage = () => {
     isGeneratingCode,
   } = useVoucherFormState(voucherDetail, id)
 
+  const isVoucherFormHydrated =
+    !isEditing || Boolean(form.title || form.code)
+  const isDirty = useFormDirtyState(form, {
+    ready: isVoucherFormHydrated,
+    resetKey: id || "new-voucher",
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: !isSubmitting && !isSavingDraft && !submittedVoucherData,
+    message:
+      t?.vouchers?.form?.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  })
+
   // Resolve whether this is a Course-level voucher vs a Single-Class voucher
   const courseList = form.courseIds?.length
     ? form.courseIds
@@ -147,7 +164,7 @@ const CreateVoucherPage = () => {
     const items = [
       {
         label: t?.courses?.title || "Khóa học của tôi",
-        onClick: () => navigate("/workspace/courses"),
+        onClick: () => confirmLeave(() => navigate("/workspace/courses")),
       },
     ]
 
@@ -156,19 +173,23 @@ const CreateVoucherPage = () => {
         const cId = matchedClass?.courseId || targetCourseId
         items.push({
           label: resolvedCourseName || "Khóa học",
-          onClick: () => navigate(`/workspace/courses/details/${cId}`),
+          onClick: () => confirmLeave(() => navigate(`/workspace/courses/details/${cId}`)),
         })
       }
       items.push({
         label: resolvedClassName || "Lớp học",
         onClick: () =>
-          navigate(`/workspace/courses/class/${targetClassId}?tab=vouchers`),
+          confirmLeave(() =>
+            navigate(`/workspace/courses/class/${targetClassId}?tab=vouchers`),
+          ),
       })
     } else if (targetCourseId) {
       items.push({
         label: resolvedCourseName || "Khóa học",
         onClick: () =>
-          navigate(`/workspace/courses/details/${targetCourseId}?tab=vouchers`),
+          confirmLeave(() =>
+            navigate(`/workspace/courses/details/${targetCourseId}?tab=vouchers`),
+          ),
       })
     }
 
@@ -186,6 +207,7 @@ const CreateVoucherPage = () => {
     pageTitle,
     t?.courses?.title,
     navigate,
+    confirmLeave,
   ])
 
   // Handle advancing to Step 2 with client-side validation
@@ -210,11 +232,13 @@ const CreateVoucherPage = () => {
       setCurrentStep(1)
       return
     }
-    if (window.history.state && window.history.state.idx > 0) {
-      navigate(-1)
-    } else {
-      navigate("/workspace/courses")
-    }
+    confirmLeave(() => {
+      if (window.history.state && window.history.state.idx > 0) {
+        navigate(-1)
+      } else {
+        navigate("/workspace/courses")
+      }
+    })
   }
 
   if (isEditing && isLoadingDetail) {

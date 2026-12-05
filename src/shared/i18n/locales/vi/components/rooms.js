@@ -831,6 +831,7 @@ export default {
       backBtn: "Quay lại"
     },
     provider: {
+      connectingLongWait: "Đang chuẩn bị phòng học, vui lòng đợi trong giây lát...",
       connecting: "Đang kết nối...",
       reconnecting: "Đang kết nối lại...",
       failedToLoad: "Không thể tải phiên",
@@ -1067,6 +1068,9 @@ export default {
       emptyRoomHint: "Mời thành viên tham gia để bắt đầu trò chuyện.",
     },
     waitingQueue: {
+      requestSent: "Yêu cầu của bạn đã được gửi. Màn hình sẽ tự động mở khi host/co-host duyệt.",
+      roomApprovalRequired: "Phòng đang bật chế độ duyệt. Hãy gõ cửa và chờ host/co-host cho vào.",
+      approvedToast: "Đã được duyệt vào phòng!",
       tab: "Chờ",
       loading: "Đang tải danh sách chờ...",
       empty: "Chưa có ai đang chờ duyệt.",

@@ -97,8 +97,12 @@ const TeachingMaterialPage = () => {
     : "date";
   const actualSortOrder = sortField === "oldest" ? "asc" : sortDir || "desc";
 
-  const { data: regularMaterialsData, isLoading: isRegularLoading } =
-    useGetPersonalMaterialsQuery(
+  const {
+    data: regularMaterialsData,
+    isLoading: isRegularLoading,
+    isError: isRegularError,
+    refetch: refetchRegularMaterials,
+  } = useGetPersonalMaterialsQuery(
       {
         folderId,
         keyword: searchQuery,
@@ -110,8 +114,12 @@ const TeachingMaterialPage = () => {
       { skip: filterMode === "bookmark" && !folderId },
     );
 
-  const { data: bookmarkedMaterialsData, isLoading: isBookmarkLoading } =
-    useGetBookmarkedMaterialsQuery(
+  const {
+    data: bookmarkedMaterialsData,
+    isLoading: isBookmarkLoading,
+    isError: isBookmarkError,
+    refetch: refetchBookmarkedMaterials,
+  } = useGetBookmarkedMaterialsQuery(
       {
         keyword: searchQuery,
         sortBy: actualSortBy,
@@ -128,7 +136,15 @@ const TeachingMaterialPage = () => {
   const isLoading =
     filterMode === "bookmark" && !folderId
       ? isBookmarkLoading
-      : isRegularLoading;
+      : isRegularLoading
+  const isError =
+    filterMode === "bookmark" && !folderId
+      ? isBookmarkError
+      : isRegularError
+  const refetchMaterials =
+    filterMode === "bookmark" && !folderId
+      ? refetchBookmarkedMaterials
+      : refetchRegularMaterials;
 
   const { data: treeData } = useGetFolderTreeQuery();
   const rawFoldersTree = useMemo(
@@ -429,7 +445,23 @@ const TeachingMaterialPage = () => {
         </div>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center py-20 gap-4 text-center"
+        >
+          <p className="text-lg font-medium text-[#5B403E] dark:text-neutral-300">
+            {t.materials.materialsLoadFailed || "Không thể tải tài liệu"}
+          </p>
+          <p className="text-[#5B403E] dark:text-neutral-300">
+            {t.materials.materialsLoadRetry ||
+              "Vui lòng kiểm tra kết nối và thử lại."}
+          </p>
+          <PillButton onClick={() => refetchMaterials?.()}>
+            {t.materials.retry || "Thử lại"}
+          </PillButton>
+        </div>
+      ) : isLoading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4">
           <LoadingSpinner />
           <span className="text-[#5B403E] dark:text-neutral-300">{t.materials.loading}</span>

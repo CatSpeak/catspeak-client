@@ -24,6 +24,14 @@ export default {
     title: "Trò chuyện",
     yourMessages: "Tin nhắn của bạn",
     selectConversationPrompt: "Chọn một cuộc trò chuyện từ thanh bên để bắt đầu nhắn tin",
+    conversationNotFound: "Không tìm thấy cuộc trò chuyện",
+    conversationNotFoundDesc:
+      "Cuộc trò chuyện này không tồn tại hoặc bạn không có quyền truy cập.",
+    backToChats: "Quay lại tin nhắn",
+    backToClass: "Quay lại lớp",
+    classChat: {
+      openFailed: "Không thể mở nhóm chat của lớp. Vui lòng thử lại.",
+    },
     sidebar: {
       all: "Tất cả",
       unread: "Chưa đọc",

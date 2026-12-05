@@ -8,17 +8,17 @@ const VoucherCard = ({ voucher, category, isSelected, canUse, onToggleVoucher, o
   const tc = t.billing.checkoutClass
   const { formatDate } = useTimezone()
   let Icon = CheckCircle2
-  let iconColor = 'text-[#16A34A] dark:text-emerald-400'
-  let bgClass = 'bg-[#F0FDF4] dark:bg-emerald-950/20 border-[#BBF7D0] dark:border-emerald-800/40'
+  let iconColor = 'text-emerald-700 dark:text-emerald-300'
+  let bgClass = 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40'
 
   if (category === 'invalid_class' || category === 'ineligible') {
     Icon = AlertTriangle
-    iconColor = 'text-[#F59F00] dark:text-amber-400'
-    bgClass = 'bg-[#FFF8E6] dark:bg-amber-950/20 border-[#FDE3A7] dark:border-amber-800/40'
+    iconColor = 'text-amber-800 dark:text-amber-300'
+    bgClass = 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/40'
   } else if (category === 'expired' || category === 'out_of_uses') {
     Icon = XCircle
-    iconColor = 'text-[#B20000] dark:text-red-400'
-    bgClass = 'bg-[#FDF0F0] dark:bg-rose-950/20 border-[#F5C2C2] dark:border-rose-900/40 opacity-80'
+    iconColor = 'text-red-700 dark:text-red-300'
+    bgClass = 'bg-red-50 dark:bg-rose-950/20 border-red-200 dark:border-rose-900/40'
   }
 
   return (
@@ -29,7 +29,7 @@ const VoucherCard = ({ voucher, category, isSelected, canUse, onToggleVoucher, o
           <div className='space-y-1'>
             <div className="flex items-center gap-2">
               <span className="font-semibold text-[#0B1C30] dark:text-white">{voucher.code}</span>
-              <span className={`text-xs px-2 py-0.5 rounded-md font-bold ${voucher.sponsorType === 'CatSpeak' ? 'bg-[#F59F00] text-[#684000]' : 'bg-[#AECDF3] text-[#00479C]'}`}>
+              <span className={`text-xs px-2 py-0.5 rounded-md font-bold ${voucher.sponsorType === 'CatSpeak' ? 'bg-amber-400 text-amber-950' : 'bg-blue-200 text-blue-900 dark:bg-blue-900/40 dark:text-blue-200'}`}>
                 {voucher.sponsorType === 'CatSpeak' ? 'CATSPEAK' : tc.sponsorInstructorBadge}
               </span>
             </div>

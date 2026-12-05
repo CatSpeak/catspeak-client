@@ -61,7 +61,7 @@ const RoomHeader = () => {
 
         <div className="flex gap-1.5 sm:gap-2 items-center min-w-0 flex-1">
           <div
-            className="font-bold text-foreground dark:text-white truncate min-w-0 max-w-[160px] sm:max-w-xs"
+            className="font-bold text-foreground dark:text-white min-w-0 flex-1 line-clamp-2 break-words leading-snug sm:flex-none sm:line-clamp-1 sm:max-w-xs"
             title={rawRoomName}
           >
             {rawRoomName}
@@ -86,9 +86,9 @@ const RoomHeader = () => {
           <div
             className={`hidden md:flex items-center justify-center text-xs md:text-sm font-semibold rounded-full py-1.5 px-3.5 h-9 transition-all select-none ${
               effectiveRemaining !== null && effectiveRemaining <= 60
-                ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 shadow-2xs animate-pulse"
+                ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 shadow-sm animate-pulse"
                 : effectiveRemaining !== null && effectiveRemaining <= 300
-                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/90 dark:border-amber-900/40 shadow-2xs"
+                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/90 dark:border-amber-900/40 shadow-sm"
                   : "bg-neutral-100/80 dark:bg-[#272727] text-neutral-600 dark:text-[#AAAAAA] border border-neutral-200/60 dark:border-[#3F3F3F]"
             }`}
           >

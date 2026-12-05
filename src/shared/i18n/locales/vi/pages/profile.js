@@ -1,4 +1,20 @@
 export default {
+  review: {
+    submitting: "Đang gửi...",
+    errorCodes: {
+      REVIEW_ALREADY_EXISTS: "Bạn đã đánh giá lớp học này.",
+      REVIEW_NOT_ELIGIBLE: "Bạn chưa đủ điều kiện để đánh giá lớp học này.",
+      INVALID_REVIEW_SCORE: "Điểm đánh giá không hợp lệ.",
+      REVIEW_COMMENT_TOO_LONG: "Nhận xét quá dài. Vui lòng rút ngắn lại.",
+    },
+    popup: {
+      shareText: "Tôi đã hoàn thành khóa học {courseName} trên CatSpeak!",
+      copySuccess: "Đã sao chép liên kết chứng nhận hoàn thành khóa học!",
+      copyError: "Không thể sao chép liên kết",
+      defaultCourseName: "Khóa học",
+      defaultStudentName: "Học viên",
+    },
+  },
   bio: {
     label: "Giới thiệu cá nhân (Bio)",
     placeholder: "Nhập giới thiệu cá nhân của bạn...",

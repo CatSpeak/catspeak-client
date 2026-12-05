@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   assignmentResponse: null,
   submissionsResponse: null,
   classDetailResponse: null,
+  submissionQueryCalls: [],
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -40,13 +41,16 @@ vi.mock("@/store/api/coursesApi", () => ({
     error: null,
     refetch: vi.fn(),
   }),
-  useGetAssignmentSubmissionsQuery: () => ({
-    currentData: mocks.submissionsResponse,
-    isSuccess: true,
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
+  useGetAssignmentSubmissionsQuery: (args, options) => {
+    mocks.submissionQueryCalls.push({ args, skip: Boolean(options?.skip) })
+    return {
+      currentData: mocks.submissionsResponse,
+      isSuccess: true,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    }
+  },
   useGetClassDetailQuery: () => ({
     data: mocks.classDetailResponse,
     isLoading: false,
@@ -69,6 +73,7 @@ describe("BUG-10 AssignmentSubmissionsView denominator", () => {
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    mocks.submissionQueryCalls = []
     mocks.assignmentResponse = {
       id: 5,
       name: "Homework 1",
@@ -210,5 +215,146 @@ describe("BUG-10 AssignmentSubmissionsView denominator", () => {
     expect(badge.className).toContain("dark:bg-[#B20514]")
     expect(badge.className).toContain("text-white")
     expect(badge.className).not.toContain("dark:bg-[#FF6B6B]")
+  })
+})
+
+describe("W2-Polish-AssignmentSort: server filter/sort forwarding", () => {
+  let container
+  let root
+
+  const renderView = () =>
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AssignmentSubmissionsView assignmentId="5" classId="1" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
+    })
+
+  const flushDebounce = async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350))
+    })
+  }
+
+  const clickElement = (element) => {
+    act(() => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+  }
+
+  const openColumnFilter = (title) => {
+    const trigger = container.querySelector(`button[aria-label="${title}"]`)
+    expect(trigger).toBeTruthy()
+    clickElement(trigger)
+  }
+
+  const clickFilterOption = (label) => {
+    const option = Array.from(document.body.querySelectorAll("button")).find(
+      (btn) => !btn.getAttribute("aria-label") && btn.textContent?.includes(label),
+    )
+    expect(option).toBeTruthy()
+    clickElement(option)
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    mocks.submissionQueryCalls = []
+    mocks.assignmentResponse = {
+      id: 5,
+      name: "Homework 1",
+      status: "Published",
+      maxScore: 100,
+      dueDate: "2099-01-01T00:00:00Z",
+    }
+    mocks.submissionsResponse = {
+      data: [
+        {
+          id: 1001,
+          studentId: 101,
+          studentName: "An Nguyễn",
+          status: "Submitted",
+          submittedAt: "2026-06-01T00:00:00Z",
+          files: null,
+        },
+      ],
+      totalStudents: 3,
+      members: [
+        { accountId: 101, fullName: "An Nguyễn", avatarUrl: null },
+        { accountId: 102, fullName: "Bình Trần", avatarUrl: null },
+        { accountId: 103, fullName: "Chi Lê", avatarUrl: null },
+      ],
+    }
+    mocks.classDetailResponse = null
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it("forwards a debounced search term as the search query param", async () => {
+    renderView()
+    const input = container.querySelector('input[type="text"]')
+    expect(input).toBeTruthy()
+
+    const valueSetter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      "value",
+    ).set
+    act(() => {
+      valueSetter.call(input, "An")
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await flushDebounce()
+
+    expect(mocks.submissionQueryCalls.some((call) => call.args.search === "An")).toBe(true)
+    expect(input.value).toBe("An")
+  })
+
+  it("forwards the submission status filter as the canonical server status", () => {
+    const qg = viCourses.grading.teacherQuiz
+    renderView()
+    openColumnFilter(qg.thSubmissionStatus)
+    clickFilterOption(qg.submissionLate)
+
+    expect(mocks.submissionQueryCalls.some((call) => call.args.status === "Late")).toBe(true)
+  })
+
+  it("forwards the submitted-time sort as sortBy/sortDir", () => {
+    const qg = viCourses.grading.teacherQuiz
+    renderView()
+    openColumnFilter(qg.thSubmittedTime)
+    clickFilterOption(qg.sortTimeNewest)
+
+    expect(
+      mocks.submissionQueryCalls.some(
+        (call) => call.args.sortBy === "submittedAt" && call.args.sortDir === "desc",
+      ),
+    ).toBe(true)
+  })
+
+  it("keeps an unfiltered roster query active while a status filter narrows the table", () => {
+    const qg = viCourses.grading.teacherQuiz
+    renderView()
+    openColumnFilter(qg.thSubmissionStatus)
+    clickFilterOption(qg.submissionLate)
+
+    const filteredIndex = mocks.submissionQueryCalls.findIndex(
+      (call) => call.args.status === "Late",
+    )
+    expect(filteredIndex).toBeGreaterThan(-1)
+
+    const unfilteredIndex = mocks.submissionQueryCalls.findIndex(
+      (call, index) =>
+        index > filteredIndex
+        && !call.skip
+        && call.args.status === undefined
+        && call.args.search === undefined,
+    )
+    expect(unfilteredIndex).toBeGreaterThan(filteredIndex)
   })
 })

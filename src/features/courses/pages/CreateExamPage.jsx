@@ -15,6 +15,10 @@ import {
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useSidebar } from "@/shared/context/SidebarContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard";
 import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset";
 import { toast } from "react-hot-toast";
 import {
@@ -429,7 +433,60 @@ const CreateExamForm = ({ id, classData, language, t }) => {
   const [previewTimeRemaining, setPreviewTimeRemaining] = useState(0);
   const footerRef = useRef(null);
 
-  const populatedQuizIdRef = useRef(null);
+  const populatedQuizIdRef = useRef(null)
+
+  const quizFormSnapshot = useMemo(
+    () => ({
+      title,
+      editorText,
+      openDate,
+      closeDate,
+      questions,
+      duration,
+      maxAttempts,
+      allowLateSubmission,
+      passPercent,
+      shuffleQuestions,
+      shuffleOptions,
+      showAnswers,
+      autoGrading,
+      scoreScale,
+      resultRelease,
+      publishStatus,
+      postToFeed,
+    }),
+    [
+      title,
+      editorText,
+      openDate,
+      closeDate,
+      questions,
+      duration,
+      maxAttempts,
+      allowLateSubmission,
+      passPercent,
+      shuffleQuestions,
+      shuffleOptions,
+      showAnswers,
+      autoGrading,
+      scoreScale,
+      resultRelease,
+      publishStatus,
+      postToFeed,
+    ],
+  )
+  const isQuizFormHydrated =
+    !effectiveQuizId || populatedQuizIdRef.current === effectiveQuizId
+  const isDirty = useFormDirtyState(quizFormSnapshot, {
+    ready: isQuizFormHydrated,
+    resetKey: effectiveQuizId || "new-quiz",
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: viewMode === "edit" && !isSubmitting,
+    message:
+      ce.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  });
   const baselineFormRef = useRef(createInitialQuizForm());
   const previousRouteQuizIdRef = useRef(routeQuizId);
 
@@ -1092,11 +1149,13 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
   // Save/Submit Actions
   const handleCancel = () => {
-    if (effectiveQuizId) {
-      setViewMode("detail");
-    } else {
-      navigate(`/workspace/courses/class/${id}`);
-    }
+    confirmLeave(() => {
+      if (effectiveQuizId) {
+        setViewMode("detail");
+      } else {
+        navigate(`/workspace/courses/class/${id}`);
+      }
+    });
   };
 
   const rememberCreatedQuiz = (newQuizId) => {
@@ -1517,7 +1576,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
           );
           setViewMode("edit");
         }}
-        onBack={() => navigate(`/workspace/courses/class/${id}`)}
+        onBack={() => confirmLeave(() => navigate(`/workspace/courses/class/${id}`))}
       />
     );
   }
@@ -1949,7 +2008,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
         items={[
           {
             label: c.title || "Khóa học của tôi",
-            onClick: () => navigate("/workspace/courses"),
+            onClick: () => confirmLeave(() => navigate("/workspace/courses")),
           },
           ...(classData.courseId
             ? [
@@ -1960,8 +2019,10 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                   t.courses?.student?.courseDetails ||
                   "Khóa học",
                 onClick: () =>
-                  navigate(
-                    `/workspace/courses/details/${encodeURIComponent(String(classData.courseId))}`,
+                  confirmLeave(() =>
+                    navigate(
+                      `/workspace/courses/details/${encodeURIComponent(String(classData.courseId))}`,
+                    ),
                   ),
               },
             ]
@@ -1973,8 +2034,10 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               t.courses?.student?.classDetails ||
               "Lớp học",
             onClick: () =>
-              navigate(
-                `/workspace/courses/class/${encodeURIComponent(String(id))}`,
+              confirmLeave(() =>
+                navigate(
+                  `/workspace/courses/class/${encodeURIComponent(String(id))}`,
+                ),
               ),
           },
           {
@@ -2280,7 +2343,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                     {ce.downloadTemplate || "Tải file mẫu"}
                   </button>
                 </div>
-                <div className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 leading-relaxed">
+                <div className="text-[11px] text-gray-400 dark:text-gray-400 mt-3 leading-relaxed">
                   {ce.supportedFormat ||
                     "Định dạng hỗ trợ: .xlsx | Dung lượng tối đa: 20 MB"}
                   <br />
@@ -2392,7 +2455,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               </select>
               <ChevronDown
                 size={14}
-                className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
+                className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-400 pointer-events-none"
               />
             </div>
             {validationErrors.maxAttempts && (
@@ -2560,7 +2623,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 </select>
                 <ChevronDown
                   size={14}
-                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
+                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-400 pointer-events-none"
                 />
               </div>
             </div>
@@ -2587,7 +2650,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 </select>
                 <ChevronDown
                   size={14}
-                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
+                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-400 pointer-events-none"
                 />
               </div>
             </div>

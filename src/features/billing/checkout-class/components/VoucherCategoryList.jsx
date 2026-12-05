@@ -7,8 +7,8 @@ const VoucherCategoryList = ({ title, vouchers, category, selectedVouchers, onTo
   if (vouchers.length === 0) return null
 
   let headerColor = 'text-[#111827] dark:text-white'
-  if (category === 'invalid_class' || category === 'ineligible') headerColor = 'text-[#F59F00] dark:text-amber-400'
-  if (category === 'expired' || category === 'out_of_uses') headerColor = 'text-[#B20000] dark:text-red-400'
+  if (category === 'invalid_class' || category === 'ineligible') headerColor = 'text-amber-800 dark:text-amber-300'
+  if (category === 'expired' || category === 'out_of_uses') headerColor = 'text-red-700 dark:text-red-300'
 
   return (
     <div className="mb-6">

@@ -10,6 +10,7 @@ import {
   getTeacherSlugOrId,
   getTeacherHeadline,
   formatTeacherPrice,
+  formatRating,
 } from "./teacherUtils.js"
 
 test("getTeacherSlugOrId falls back to accountId when slug is null and id is absent", () => {
@@ -97,4 +98,14 @@ test("formatTeacherPrice accepts a localized free label", () => {
   assert.equal(formatTeacherPrice(0), "Miễn phí")
   assert.equal(formatTeacherPrice(0, "Free"), "Free")
   assert.equal(formatTeacherPrice(900000), "900.000đ")
+})
+
+test("W2-FE C6-03: formatRating never fabricates a 5.0 rating", () => {
+  assert.equal(formatRating(null), "—")
+  assert.equal(formatRating(undefined), "—")
+  assert.equal(formatRating(""), "—")
+  assert.equal(formatRating("not-a-number"), "—")
+  assert.equal(formatRating(0), "0.0")
+  assert.equal(formatRating(4.4321), "4.4")
+  assert.notEqual(formatRating(null), "5.0")
 })

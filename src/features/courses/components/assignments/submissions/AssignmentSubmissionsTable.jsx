@@ -72,24 +72,58 @@ const StudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
 const getSubmissionStatusBadge = (student, qg) => {
   const status = String(student.status || "").toLowerCase()
   if (status.includes("late") || status.includes("muộn")) {
-    return { label: qg.submissionLate || "Nộp muộn", style: "bg-[#FDF2F2] dark:bg-pink-950/30 text-[#E02424] dark:text-pink-400 border border-pink-100 dark:border-pink-900/40" }
+    return { label: qg.submissionLate || "Nộp muộn", style: "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/40" }
   }
   if (status.includes("not") || status.includes("chưa") || status === "not_submitted") {
-    return { label: qg.submissionNotSubmitted || "Chưa nộp", style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+    return { label: qg.submissionNotSubmitted || "Chưa nộp", style: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40" }
   }
-  return { label: qg.submissionSubmitted || "Đã nộp", style: "bg-[#ECFDF5] dark:bg-emerald-950/30 text-[#059669] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40" }
+  return { label: qg.submissionSubmitted || "Đã nộp", style: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40" }
 }
 
+const GRADING_PILL_STYLES = {
+  neutral:
+    "bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F]",
+  amber:
+    "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40",
+  blue:
+    "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40",
+  emerald:
+    "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40",
+}
 const getGradingStatusBadge = (student, qg) => {
-  const status = String(student.status || "").toLowerCase()
-  if (
-    status === "graded" ||
-    status === "returned" ||
-    (student.score !== null && student.score !== undefined && student.score !== "" && student.score !== "–")
-  ) {
-    return { label: qg.gradingGraded || "Đã chấm", style: "bg-[#ECFDF5] dark:bg-emerald-950/30 text-[#059669] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40" }
+  const gradingRaw = String(student.gradingStatus || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "")
+
+  if (gradingRaw === "notsubmitted") {
+    return {
+      label: qg.submissionNotSubmitted || qg.gradingNotGraded || "Chưa nộp",
+      style: GRADING_PILL_STYLES.neutral,
+    }
   }
-  return { label: qg.gradingNotGraded || "Chưa chấm", style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+  if (gradingRaw === "pendingmanualgrading") {
+    return {
+      label: qg.gradingPendingManual || "Chờ chấm tự luận",
+      style: GRADING_PILL_STYLES.amber,
+    }
+  }
+  if (gradingRaw === "pendingrelease") {
+    return {
+      label: qg.gradingPendingRelease || qg.notPublishedLabel || "Chưa công bố",
+      style: GRADING_PILL_STYLES.blue,
+    }
+  }
+  if (gradingRaw === "graded") {
+    return { label: qg.gradingGraded || "Đã chấm", style: GRADING_PILL_STYLES.emerald }
+  }
+
+  // Legacy fallback for rows without the server gradingStatus field.
+  const status = String(student.status || "").toLowerCase()
+  if (status === "graded" || status === "returned") {
+    return { label: qg.gradingGraded || "Đã chấm", style: GRADING_PILL_STYLES.emerald }
+  }
+  return { label: qg.gradingNotGraded || "Chưa chấm", style: GRADING_PILL_STYLES.amber }
 }
 
 const AssignmentSubmissionsTable = ({
@@ -198,7 +232,7 @@ const AssignmentSubmissionsTable = ({
                     title={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                     aria-label={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                   >
-                    <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-[#FF6B6B]" />
+                    <Eye className="w-4 h-4 text-[#990011] dark:text-[#FF6B6B]" />
                   </IconButton>
                 </div>
 
@@ -417,7 +451,7 @@ const AssignmentSubmissionsTable = ({
                         title={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                         aria-label={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                       >
-                        <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-[#FF6B6B]" />
+                        <Eye className="w-4 h-4 text-[#990011] dark:text-[#FF6B6B]" />
                       </IconButton>
                     </td>
                   </tr>

@@ -162,11 +162,24 @@ export default {
       }
     },
     result: {
+    refundedTitle: "Đã hoàn tiền",
+    refundedSubtitle: "Khoản thanh toán đã được hoàn lại về tài khoản của bạn. Số dư sẽ được cập nhật trong vài ngày làm việc.",
       cancelling: "Đang hủy thanh toán...",
       successTitle: "Thanh toán thành công!",
       successSubtitle: "Cảm ơn bạn đã mua hàng. Gói của bạn đã được nâng cấp thành công.",
       redirecting: "Đang chuyển hướng...",
       processing: "Đang xác minh trạng thái thanh toán...",
+      pendingTitle: "Thanh toán đang chờ xử lý",
+      pendingSubtitle:
+        "Giao dịch đã được ghi nhận và đang chờ cổng thanh toán xác nhận. Vui lòng kiểm tra lại lịch sử thanh toán sau.",
+      cancelledTitle: "Thanh toán đã bị hủy",
+      cancelledSubtitle:
+        "Giao dịch đã bị hủy. Bạn có thể thử thanh toán lại bất cứ lúc nào.",
+      failedTitle: "Không thể xác minh thanh toán",
+      failedSubtitle:
+        "Không tìm thấy giao dịch hoặc trạng thái thanh toán không hợp lệ. Vui lòng kiểm tra lại lịch sử thanh toán.",
+      missingOrderCode:
+        "Thiếu mã đơn hàng nên không thể xác minh thanh toán.",
       returnToBilling: "Quay lại lịch sử thanh toán",
     },
     checkoutModal: {

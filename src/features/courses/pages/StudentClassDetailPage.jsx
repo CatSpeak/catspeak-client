@@ -22,6 +22,7 @@ import {
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 import { useRoleOverride } from "../components/RoleSwitcher"
+import useOpenClassChat from "@/features/chat/hooks/useOpenClassChat"
 
 import ClassDetailTabs from "../components/ClassDetailTabs"
 import StudentClassOverviewTab from "../components/overview/StudentClassOverviewTab"
@@ -52,6 +53,7 @@ const StudentClassDetailPage = () => {
   const navigate = useNavigate()
   const { isStudent } = useRoleOverride()
   const { language, t } = useLanguage()
+  const openClassChat = useOpenClassChat()
   const { formatWeeklySchedule } = useTimezone()
   const c = t.courses || {}
   const cd = c.classDetail || {}
@@ -288,13 +290,13 @@ const StudentClassDetailPage = () => {
         <StudentClassOverview
           classData={classData}
           onJoinRoom={() => navigate(`/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`)}
-          onChat={() => {
-            if (classData?.chatGroupId) {
-              navigate(`/chat/${classData.chatGroupId}`)
-            } else {
-              navigate("/chat")
-            }
-          }}
+          onChat={() =>
+            openClassChat({
+              classId: id,
+              chatGroupId: classData?.chatGroupId,
+              isTeacher: false,
+            })
+          }
         />
       ) : (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -351,13 +353,13 @@ const StudentClassDetailPage = () => {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    if (classData?.chatGroupId) {
-                      navigate(`/chat/${classData.chatGroupId}`)
-                    } else {
-                      navigate("/chat")
-                    }
-                  }}
+                  onClick={() =>
+                    openClassChat({
+                      classId: id,
+                      chatGroupId: classData?.chatGroupId,
+                      isTeacher: false,
+                    })
+                  }
                   className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   <MessageSquare size={14} className="fill-[#990011] dark:fill-[#FF6B6B]" />

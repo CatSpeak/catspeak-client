@@ -433,7 +433,12 @@ const ClassMembersTab = ({
 
   const handleStartChat = async (targetAccountId, e) => {
     e?.stopPropagation?.()
-    if (!targetAccountId) return
+    if (!targetAccountId) {
+      toast.error(
+        scd.chatOpenFailed || cd.chatOpenFailed || "Không thể mở hộp thoại.",
+      )
+      return
+    }
 
     if (!isAuthenticated) {
       if (authModalCtx?.openAuthModal) {

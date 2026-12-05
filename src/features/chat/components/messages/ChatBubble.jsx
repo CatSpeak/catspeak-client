@@ -212,9 +212,23 @@ const ChatBubble = ({
   }
 
   const marginTop = isFirstInGroup ? "mt-4" : "mt-1"
-  const avatarSrc = sender?.avatar || sender?.avatarImageUrl
+  const avatarSrc = sender?.avatar || sender?.avatarImageUrl || sender?.avatarUrl
 
-  const readers = Array.isArray(readByUsers) ? readByUsers : []
+  // Normalize read receipts so every renderer gets the same shape: some
+  // realtime payloads only carry `avatarImageUrl`/`avatarUrl`, and an
+  // `accountId` instead of `id`.
+  const readers = (Array.isArray(readByUsers) ? readByUsers : []).map(
+    (reader, index) => ({
+      ...reader,
+      id: reader?.id ?? reader?.accountId ?? index,
+      name: reader?.name || reader?.username || "User",
+      avatar:
+        reader?.avatar ||
+        reader?.avatarImageUrl ||
+        reader?.avatarUrl ||
+        null,
+    }),
+  )
 
   const bubbleNode = (
     <div

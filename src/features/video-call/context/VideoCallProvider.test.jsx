@@ -1,16 +1,26 @@
 // @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   isCallReady: false,
   lkRoom: null,
+  isInCall: true,
+  callInfo: { roomId: "42", sessionId: "s1" },
+  params: { id: "42", lang: "vi" },
+  isTeacher: false,
+  studentClass: { data: null, isLoading: false },
+  teacherClass: { data: null, isLoading: false },
+  joinStudent: vi.fn(),
+  joinTeacher: vi.fn(),
+  actions: [],
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
-  useParams: () => ({ id: "42", lang: "vi" }),
+  useParams: () => state.params,
   useLocation: () => ({ search: "", state: {}, pathname: "/vi/meet/42" }),
   useNavigate: () => () => {},
   Navigate: ({ to }) => <div data-testid="navigate">{to}</div>,
@@ -19,13 +29,13 @@ vi.mock("react-router-dom", async (importOriginal) => ({
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
     selector({
-      videoCall: {
-        isInCall: true,
-        callInfo: { roomId: "42", sessionId: "s1" },
-      },
+      videoCall: { isInCall: state.isInCall, callInfo: state.callInfo },
       auth: { user: { accountId: 7 } },
     }),
-  useDispatch: () => () => {},
+  useDispatch: () => (action) => {
+    state.actions.push(action)
+    return action
+  },
 }))
 
 vi.mock("react-hot-toast", () => ({
@@ -46,7 +56,11 @@ vi.mock("@/store/api/livekitApi", () => ({
 
 vi.mock("@/features/rooms", () => ({
   useGetRoomByIdQuery: () => ({ data: null, isLoading: false }),
-  WaitingScreen: () => <div>waiting-screen</div>,
+  WaitingScreen: ({ onJoin }) => (
+    <button type="button" data-testid="join" onClick={() => onJoin?.()}>
+      join
+    </button>
+  ),
   useMediaPreview: () => ({
     micOn: false,
     cameraOn: false,
@@ -66,14 +80,17 @@ vi.mock("@/store/api/roomsApi", () => ({
 }))
 
 vi.mock("@/store/api/coursesApi", () => ({
-  useGetClassDetailQuery: () => ({ data: null, isLoading: false }),
-  useGetStudentClassDetailQuery: () => ({ data: null, isLoading: false }),
-  useJoinClassRoomMutation: () => [vi.fn()],
-  useJoinStudentClassRoomMutation: () => [vi.fn()],
+  useGetClassDetailQuery: () => state.teacherClass,
+  useGetStudentClassDetailQuery: () => state.studentClass,
+  useJoinClassRoomMutation: () => [state.joinTeacher],
+  useJoinStudentClassRoomMutation: () => [state.joinStudent],
 }))
 
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
-  useRoleOverride: () => ({ isTeacher: false, isRoleResolved: true }),
+  useRoleOverride: () => ({
+    isTeacher: state.isTeacher,
+    isRoleResolved: true,
+  }),
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -94,7 +111,9 @@ vi.mock("@/store/slices/videoCallSlice", () => ({
   enterBreakout: (payload) => ({ type: "enterBreakout", payload }),
 }))
 
-vi.mock("@/shared/utils/audioUnlockUtils", () => ({ unlockAudioContext: vi.fn() }))
+vi.mock("@/shared/utils/audioUnlockUtils", () => ({
+  unlockAudioContext: vi.fn(),
+}))
 
 vi.mock("@/features/video-call/components/SwitchCallModal", () => ({
   default: () => <div>switch-modal</div>,
@@ -139,9 +158,26 @@ vi.mock("./videoCallContext", () => ({
   useGlobalVideoCall: () => ({ isCallReady: state.isCallReady }),
 }))
 
+import { toast } from "react-hot-toast"
 import { VideoCallProvider } from "./VideoCallProvider"
 
+const resetState = () => {
+  state.isCallReady = false
+  state.lkRoom = null
+  state.isInCall = true
+  state.callInfo = { roomId: "42", sessionId: "s1" }
+  state.params = { id: "42", lang: "vi" }
+  state.isTeacher = false
+  state.studentClass = { data: null, isLoading: false }
+  state.teacherClass = { data: null, isLoading: false }
+  state.joinStudent = vi.fn()
+  state.joinTeacher = vi.fn()
+  state.actions = []
+}
+
 describe("ISS-79: VideoCallProvider waits for the lazy call context", () => {
+  beforeEach(resetState)
+
   it("shows the connecting screen and keeps children unmounted before sync", () => {
     state.isCallReady = false
     state.lkRoom = null
@@ -171,5 +207,102 @@ describe("ISS-79: VideoCallProvider waits for the lazy call context", () => {
     expect(html).toContain("call-children")
     expect(html).not.toContain('data-testid="loading"')
     expect(html).not.toContain('data-testid="navigate"')
+  })
+})
+
+describe("W1-06: class room numeric id resolution", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    resetState()
+    state.isCallReady = true
+    state.lkRoom = { name: "lk-room" }
+    state.isInCall = false
+    state.callInfo = null
+    state.params = { id: "class-5", lang: "vi" }
+    state.studentClass = {
+      data: { id: 5, name: "Class Five", title: "Class Five" },
+      isLoading: false,
+    }
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+    vi.clearAllMocks()
+  })
+
+  const joinClassRoom = async () => {
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    const joinButton = container.querySelector('[data-testid="join"]')
+    expect(joinButton).not.toBeNull()
+    await act(async () => {
+      joinButton.click()
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    })
+    return state.actions.find((action) => action.type === "enterCall")
+  }
+
+  it("falls back to the token roomId when class detail omits roomId", async () => {
+    state.joinStudent = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          token: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: "session-1",
+          roomId: 77,
+        }),
+    }))
+
+    const enterAction = await joinClassRoom()
+
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.apiRoomId).toBe(77)
+  })
+
+  it("prefers the class detail roomId when present", async () => {
+    state.studentClass = {
+      data: { id: 5, name: "Class Five", roomId: 55 },
+      isLoading: false,
+    }
+    state.joinStudent = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          token: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: "session-1",
+          roomId: 77,
+        }),
+    }))
+
+    const enterAction = await joinClassRoom()
+
+    expect(enterAction.payload.apiRoomId).toBe(55)
+  })
+
+  it("shows a single deduped toast id when the class join fails", async () => {
+    state.joinStudent = vi.fn(() => ({
+      unwrap: () => Promise.reject({ status: 403 }),
+    }))
+
+    await joinClassRoom()
+
+    expect(toast.error).toHaveBeenCalled()
+    const [, options] = toast.error.mock.calls.at(-1)
+    expect(options).toMatchObject({ id: "class-room-join-error" })
   })
 })

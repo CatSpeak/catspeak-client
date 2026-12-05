@@ -85,10 +85,11 @@ export const formatCourseLanguage = (language, languages) => {
 }
 
 /**
- * BR-EX-GV-04: Format rating 1 chữ số thập phân
+ * BR-EX-GV-04: Format rating 1 chữ số thập phân.
+ * Không bịa điểm: giảng viên chưa có đánh giá trả về "—" (caller tự ẩn sao).
  */
 export const formatRating = (rating) => {
-  if (rating == null || isNaN(Number(rating))) return "5.0"
+  if (rating == null || isNaN(Number(rating))) return "—"
   const val = Number(rating)
   return val.toFixed(1)
 }
@@ -118,8 +119,8 @@ export const formatActiveClassesText = (count) => {
 
 /**
  * BR-EX-GV-08: Màu trạng thái số chỗ còn lại
- * - Còn > 5 chỗ: Xanh lá ("green", #10B981)
- * - Còn 1 - 5 chỗ: Vàng cam ("yellow", #F59E0B)
+ * - Còn > 5 chỗ: Xanh lá ("green", #047857)
+ * - Còn 1 - 5 chỗ: Vàng cam ("yellow", #B45309)
  * - Hết chỗ (0): Đỏ ("red", #DC2626)
  */
 export const getSlotStatusColor = (remainingSlots) => {
@@ -130,7 +131,7 @@ export const getSlotStatusColor = (remainingSlots) => {
       textColor: "text-emerald-700 dark:text-emerald-400",
       bgColor: "bg-emerald-50 dark:bg-emerald-950/40",
       borderColor: "border-emerald-200 dark:border-emerald-800/60",
-      hex: "#10B981",
+      hex: "#047857",
     }
   }
   if (slots >= 1) {
@@ -139,7 +140,7 @@ export const getSlotStatusColor = (remainingSlots) => {
       textColor: "text-amber-700 dark:text-amber-400",
       bgColor: "bg-amber-50 dark:bg-amber-950/40",
       borderColor: "border-amber-200 dark:border-amber-800/60",
-      hex: "#F59E0B",
+      hex: "#B45309",
     }
   }
   return {

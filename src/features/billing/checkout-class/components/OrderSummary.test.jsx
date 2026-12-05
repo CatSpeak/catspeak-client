@@ -192,4 +192,87 @@ describe("OrderSummary modal XSS prevention", () => {
     expect(labelledBy).toBeTruthy()
     expect(document.getElementById(labelledBy)?.textContent).toContain("Remove Voucher")
   })
+
+  it("uses accessible emerald and gray contrast tokens for discounts and labels", async () => {
+    const voucher = {
+      id: 3,
+      code: "CAT20",
+      discountType: "FixedAmount",
+      discountValue: 20000,
+    }
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <OrderSummary
+            unitPrice={200000}
+            learnersCount={1}
+            vouchers={[]}
+            suggestedTags={[]}
+            selectedVouchers={[voucher]}
+            onToggleVoucher={vi.fn()}
+            onRemoveVoucher={vi.fn()}
+            onOpenModal={vi.fn()}
+            onCheckout={vi.fn()}
+            isProcessing={false}
+            isVoucherLoading={false}
+            t={{
+              billing: {
+                checkoutClass: {
+                  orderSummary: "Order Summary",
+                  unitPrice: "Unit Price",
+                  free: "Free",
+                  perPerson: "/person",
+                  learnerCount: "Learners",
+                  subtotal: "Subtotal",
+                  discount: "Discount",
+                  totalPayment: "Total",
+                  youSaved: "Saved {{amount}}",
+                  processing: "Processing",
+                  confirmPayment: "Confirm",
+                  removeVoucherTitle: "Remove Voucher",
+                  cancel: "Cancel",
+                  voucherCode: "Voucher Code",
+                  appliedCount: "{{count}} applied",
+                  sponsorInstructor: "Instructor",
+                  viewAllOffers: "View all offers",
+                  removeVoucherConfirm: "Remove",
+                  noVouchersForClass: "No vouchers available for this class",
+                  selectFromMyVouchers: "Select from my vouchers",
+                  removeVoucherDesc:
+                    "Remove {{code}} saving {{discountAmount}} from {{totalAmount}}?",
+                },
+              },
+            }}
+          />
+        </Provider>,
+      )
+    })
+
+    const classOf = (el) => el?.getAttribute("class") || ""
+
+    const discountRow = Array.from(container.querySelectorAll("div")).find(
+      (el) =>
+        classOf(el).includes("text-emerald-700") &&
+        el.textContent.includes("CAT20"),
+    )
+    expect(discountRow).toBeTruthy()
+    expect(classOf(discountRow)).toContain("dark:text-emerald-300")
+
+    const savedLine = Array.from(container.querySelectorAll("p")).find((el) =>
+      el.textContent.includes("Saved"),
+    )
+    expect(savedLine).toBeTruthy()
+    expect(classOf(savedLine)).toContain("text-emerald-700")
+    expect(classOf(savedLine)).toContain("dark:text-emerald-300")
+
+    const unitPriceLabel = Array.from(container.querySelectorAll("span")).find(
+      (el) => el.textContent === "Unit Price",
+    )
+    expect(unitPriceLabel).toBeTruthy()
+    expect(classOf(unitPriceLabel.parentElement)).toContain("text-gray-600")
+    expect(classOf(unitPriceLabel.parentElement)).toContain("dark:text-gray-300")
+
+    expect(container.innerHTML).not.toMatch(/#00A854|#E8F8F0|#F59F00/i)
+  })
 })

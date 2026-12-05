@@ -30,6 +30,9 @@ const LEGACY_STORAGE_KEY = "catspeak_dismissed_reviews_user"
 // Matches `/review`, `/review-teacher`, `/workspace/learning/class/1/review`,
 // `/workspace/learning/class/1/review-teacher/...` and nested review pages.
 const REVIEW_ROUTE_PATTERN = /\/(?:review|review-teacher)(?:\/|$)/
+// Prompts are deferred while the learner is in a live call: confetti + a modal
+// over the video room is disruptive, so it re-appears after leaving /meet/.
+const MEET_ROUTE_PATTERN = /\/meet(?:\/|$)/
 
 const getInitialPathname = () => (
   typeof window !== "undefined" && typeof window.location?.pathname === "string"
@@ -255,6 +258,7 @@ const CompletionReviewPrompt = () => {
       pendingClassId &&
       !teacherModalOpen &&
       !REVIEW_ROUTE_PATTERN.test(pathname) &&
+      !MEET_ROUTE_PATTERN.test(pathname) &&
       !isDismissedInState &&
       !isAlreadyDismissedInStorage,
   )
@@ -374,11 +378,12 @@ const CompletionReviewPrompt = () => {
       )}
 
       <Modal
+        ariaLabel={popupT.ariaLabel || popupT.title || "Course completion"}
         open={show}
         onClose={close}
         showCloseButton={false}
         fullScreenOnMobile={false}
-        bodyClassName="p-0 !mb-0 min-h-0 overflow-hidden"
+        bodyClassName="p-0 !mb-0 min-h-0 overflow-hidden flex flex-col"
         className="flex h-auto max-h-[90vh] w-full max-w-[460px] flex-col rounded-3xl border border-gray-100 bg-white shadow-2xl dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
       >
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -396,7 +401,7 @@ const CompletionReviewPrompt = () => {
               src={MASCOT_COMPLETION_CERTIFICATE}
               alt=""
               aria-hidden="true"
-              className="h-24 w-auto object-contain sm:h-28"
+              className="mx-auto block h-20 w-auto object-contain sm:h-24"
             />
 
             <h2 className="mt-1 text-lg font-bold leading-snug tracking-tight text-gray-900 dark:text-white sm:text-xl">
@@ -412,8 +417,8 @@ const CompletionReviewPrompt = () => {
             </p>
 
             {/* Course info */}
-            <div className="mt-4 w-full rounded-2xl border border-gray-100 bg-[#f9fafb] p-4 text-left dark:border-[#3F3F3F] dark:bg-[#222222]">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+            <div className="mt-3 w-full rounded-2xl border border-gray-100 bg-[#f9fafb] p-3 text-left dark:border-[#3F3F3F] dark:bg-[#222222]">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-400">
                 {popupT.courseInfo || "Thông tin khóa học"}
               </p>
               <div className="mt-2 flex items-start gap-3">
@@ -450,8 +455,8 @@ const CompletionReviewPrompt = () => {
             </div>
 
             {/* Points banner */}
-            <div className="mt-3 flex w-full items-start gap-2.5 rounded-2xl bg-emerald-50 px-4 py-3 text-left text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300 sm:text-[13px]">
-              <Star size={16} className="mt-0.5 shrink-0 fill-emerald-500 text-emerald-500 dark:fill-emerald-400 dark:text-emerald-400" />
+            <div className="mt-2.5 flex w-full items-start gap-2.5 rounded-2xl bg-emerald-50 px-4 py-2.5 text-left text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200 sm:text-[13px]">
+              <Star size={16} className="mt-0.5 shrink-0 fill-emerald-600 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-400" />
               <span>
                 {popupT.bonusBanner ||
                   "Nhận 50 điểm cho mỗi phần đánh giá khóa học và đánh giá giảng viên (tổng 100 điểm)!"}
@@ -474,7 +479,7 @@ const CompletionReviewPrompt = () => {
                   : popupT.reviewClass || "Đánh giá lớp học"}
               </PillButton>
               <PillButton
-                variant={hasTeacherReview ? "secondary" : "outline"}
+                variant={hasTeacherReview ? "secondary" : hasClassReview ? "primary" : "outline"}
                 onClick={hasTeacherReview ? close : goReviewTeacher}
                 disabled={hasTeacherReview}
                 className="w-full"
@@ -490,7 +495,7 @@ const CompletionReviewPrompt = () => {
                 {popupT.later || "Để sau"}
               </PillButton>
               <PillButton
-                variant="primary"
+                variant="secondary"
                 onClick={handleShare}
                 startIcon={<Share2 size={16} />}
                 className="flex-1"

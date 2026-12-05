@@ -811,6 +811,9 @@ export default {
     refreshClassesFailed: "部分班级数据无法刷新，当前显示的信息可能已过期。"
   },
   createCourse: {
+    unsavedChangesPrompt: "您有未保存的更改。要离开此页面并放弃这些更改吗？",
+    courseNameRequired: "请输入课程名称。",
+    languageRequired: "请选择语言。",
     title: "创建课程",
     updateCourse: "更新课程",
     updateCourseInfo: "更新课程信息",
@@ -843,6 +846,15 @@ export default {
     toastClearSuccess: "已清空表单输入",
   },
   createClass: {
+    unsavedChangesPrompt: "您有未保存的更改。要离开此页面并放弃这些更改吗？",
+    classNameRequired: "请输入班级名称。",
+    languageRequired: "请选择语言。",
+    levelRequired: "请选择级别。",
+    sessionsRequired: "请输入有效的课次数。",
+    capacityRequired: "请输入有效的班级人数。",
+    admissionRequired: "请选择报名时间。",
+    startDateRequired: "请选择开课日期。",
+    daysRequired: "请至少选择一个上课日。",
     creationInvitationNotice: "创建班级后将发送邀请，学员仍需完成班级报名。",
     creationCoHostNotice: "协管员将在创建后收到邀请，并在报名加入后获得所选权限。",
     creationCoHostPermissions: "协管员权限",
@@ -1345,6 +1357,7 @@ export default {
     }
   },
   createAssignment: {
+    unsavedChangesPrompt: "您有未保存的更改。要离开此页面并放弃这些更改吗？",
     pageTitle: "创建作业",
     assignmentName: "作业名称",
     assignmentNamePlaceholder: "输入作业名称 (例如：期中考试)",
@@ -1412,6 +1425,7 @@ export default {
     retry: "重试"
   },
   createExam: {
+    unsavedChangesPrompt: "您有未保存的更改。要离开此页面并放弃这些更改吗？",
     validation: {
       invalidForm: "测试信息无效，请检查后重试。",
       QuizNameRequired: "请输入测试名称。",
@@ -1606,7 +1620,32 @@ export default {
       points: "分",
     },
   },
+  finishedStatus: "已结束",
+  enrollmentClosed: "报名已截止",
+  instructorLabel: "讲师",
+  classroomGuard: {
+    classFinishedTitle: "该班级已结束",
+    classFinishedDesc: "该班级已结束，您无法再访问或报名。",
+    classArchivedBanner: "已归档班级 — 仅供查看",
+    retry: "重试",
+    loadError: "无法加载班级信息，请重试。",
+  },
+  learnerDashboardHeader: {
+    home: "首页",
+    workspace: "工作区",
+    dashboard: "学习仪表盘",
+    title: "学生学习仪表盘",
+    subtitle: "跟踪您的口语流利度、课堂参与平衡和课程进度",
+    refresh: "刷新",
+    refreshDashboard: "刷新数据",
+    teacherWorkspace: "教师工作区",
+    switchToTeacherWorkspace: "切换到教师工作区",
+  },
   grading: {
+    gradingTitle: "作业与成绩",
+    pendingRelease: "尚未发布",
+    quizStatusPassed: "通过",
+    quizStatusFailed: "未通过",
     studentListLoadError: "无法加载作业或测验，请重试。",
     justNow: "刚刚",
     searchPlaceholder: "搜索提交...",
@@ -1894,6 +1933,8 @@ export default {
       pendingShort: "待评分",
       provisionalScore: "暂定分数",
       provisionalScoreNote: "暂未包含待评分的论述题",
+      resultPendingRelease: "成绩尚未公布",
+      leaveQuizConfirm: "你正在作答。离开可能会丢失未保存的答案。确定要离开吗？",
       answerPlaceholder: "请在此输入答案...",
       answersAutosave: "答案会自动保存",
       attemptCount: "{{count}} 次",
@@ -2282,6 +2323,9 @@ export default {
       toastUpdateFailed: "更新布告栏失败",
     },
     postDetail: {
+      title: "帖子详情",
+      loadError: "无法加载该帖子，请重试。",
+      retry: "重试",
       back: "返回",
       noTitle: "无标题",
       anonymous: "匿名",

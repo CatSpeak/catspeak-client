@@ -26,6 +26,10 @@ import Dropdown from "@/shared/components/ui/Dropdown"
 import { getInstructorFormLanguages, getLocalizedLanguageName } from "../data/courseFormOptions"
 import { getSafeMediaUrl } from "../utils/courseUtils"
 import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard"
 
 const CreateCoursePage = () => {
   const { t } = useLanguage()
@@ -60,6 +64,8 @@ const CreateCoursePage = () => {
   const [showClearModal, setShowClearModal] = useState(false)
   const [errors, setErrors] = useState({})
 
+
+
   useEffect(() => () => {
     imageReaderRef.current?.abort()
   }, [])
@@ -93,6 +99,28 @@ const CreateCoursePage = () => {
   const [selectedLanguage, setSelectedLanguage] = useState("")
   const [description, setDescription] = useState("")
 
+  const formSnapshot = useMemo(
+    () => ({
+      courseName,
+      selectedLanguage,
+      description,
+      avatarName: avatar?.name || "",
+      avatarPreview,
+    }),
+    [courseName, selectedLanguage, description, avatar, avatarPreview],
+  )
+  const isFormHydrated =
+    !isEditMode || hydratedCourseKeyRef.current === formInstanceKey
+  const isDirty = useFormDirtyState(formSnapshot, {
+    ready: isFormHydrated,
+    resetKey: formInstanceKey,
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: !isCreating && !isUpdating && !isDeleting,
+    message:
+      cc.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  })
   const labelCourseAction = isEditMode
     ? (cc.updateCourse || "Cập nhật khóa học")
     : (cc.title || c.createCourseTitle || "Tạo khóa học")
@@ -341,7 +369,7 @@ const CreateCoursePage = () => {
       {/* ─── Breadcrumb ─── */}
       <Breadcrumb
         items={[
-          { label: c.title || "Khóa học của tôi", onClick: () => navigate("/workspace/courses") },
+          { label: c.title || "Khóa học của tôi", onClick: () => confirmLeave(() => navigate("/workspace/courses")) },
           { label: labelCourseAction },
         ]}
       />
@@ -350,7 +378,7 @@ const CreateCoursePage = () => {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => confirmLeave(() => navigate(-1))}
           className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-sm flex items-center justify-center"
           title={t.back || t.common?.back || "Quay lại"}
         >
@@ -369,10 +397,10 @@ const CreateCoursePage = () => {
         </h2>
 
         {/* ─── 2-Column Split Layout ─── */}
-        <div className="flex flex-col lg:flex-row gap-8 items-start flex-1">
+        <div className="flex flex-col xl:flex-row gap-8 items-start flex-1">
 
           {/* Left Column: Course Avatar / Thumbnail Card */}
-          <div className="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5">
+          <div className="w-full xl:w-72 shrink-0 flex flex-col gap-2.5">
             <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
               {cc.avatarLabel || c.avatarLabel || "Ảnh đại diện khóa học"}
             </label>
@@ -425,7 +453,7 @@ const CreateCoursePage = () => {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 p-4 text-center">
-                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#2A2A2A] border border-border dark:border-[#3F3F3F] shadow-sm flex items-center justify-center text-gray-400 dark:text-gray-500 group-hover:text-[#990011] dark:group-hover:text-[#FF6B6B] group-hover:scale-105 transition-all">
+                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#2A2A2A] border border-border dark:border-[#3F3F3F] shadow-sm flex items-center justify-center text-gray-400 dark:text-gray-400 group-hover:text-[#990011] dark:group-hover:text-[#FF6B6B] group-hover:scale-105 transition-all">
                     <Upload size={18} />
                   </div>
                   <div className="space-y-0.5">
@@ -450,12 +478,15 @@ const CreateCoursePage = () => {
 
             {/* Course Name */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <label htmlFor="course-name" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 {cc.courseNameLabel || c.courseNameLabel || "Tên khóa học"} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span>
               </label>
               <input
+                id="course-name"
                 type="text"
                 value={courseName}
+                aria-invalid={Boolean(errors.courseName)}
+                aria-describedby={errors.courseName ? "course-name-error" : undefined}
                 onChange={(e) => {
                   setCourseName(e.target.value)
                   clearError("courseName")
@@ -463,11 +494,16 @@ const CreateCoursePage = () => {
                 placeholder={cc.courseNamePlaceholder || c.courseNamePlaceholder || "Nhập tên khóa học..."}
                 className={`w-full h-11 px-4 bg-white dark:bg-[#222222] border ${errors.courseName ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B]"} outline-none rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500`}
               />
+              {errors.courseName && (
+                <p id="course-name-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.courseNameRequired || "Vui lòng nhập tên khóa học."}
+                </p>
+              )}
             </div>
 
             {/* Language */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <label htmlFor="course-language" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 {cc.languageLabel || c.languageLabel || "Ngôn ngữ"} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span>
               </label>
               <Dropdown
@@ -485,18 +521,26 @@ const CreateCoursePage = () => {
                 placement="down"
                 trigger={(isOpen, selectedOption, toggle) => (
                   <button
+                    id="course-language"
                     type="button"
                     onClick={toggle}
+                    aria-invalid={Boolean(errors.selectedLanguage)}
+                    aria-describedby={errors.selectedLanguage ? "course-language-error" : undefined}
                     className={`w-full h-11 px-3.5 rounded-xl flex items-center justify-between gap-2 transition bg-gray-50/50 dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:bg-gray-100/50 dark:hover:bg-[#2A2A2A] cursor-pointer text-sm font-medium ${errors.selectedLanguage ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                       }`}
                   >
-                    <span className={selectedLanguage ? "text-gray-900 dark:text-white font-medium" : "text-gray-400 dark:text-gray-500 font-normal"}>
+                    <span className={selectedLanguage ? "text-gray-900 dark:text-white font-medium" : "text-gray-400 dark:text-gray-400 font-normal"}>
                       {getLocalizedLanguageName(selectedLanguage, t) || (cc.languagePlaceholder || c.languagePlaceholder || "—")}
                     </span>
-                    <ChevronDown size={16} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown size={16} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                 )}
               />
+              {errors.selectedLanguage && (
+                <p id="course-language-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.languageRequired || "Vui lòng chọn ngôn ngữ."}
+                </p>
+              )}
             </div>
 
             {/* Description TinyMCE Editor */}
@@ -528,6 +572,11 @@ const CreateCoursePage = () => {
                   ...getTinyMceThemeInit(isDark),
                 }}
               />
+              {errors.description && (
+                <p id="course-description-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.descriptionTooLong || "Mô tả không được vượt quá 150 từ."}
+                </p>
+              )}
             </div>
 
           </div>

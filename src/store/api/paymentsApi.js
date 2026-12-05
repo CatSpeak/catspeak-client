@@ -42,6 +42,12 @@ export const paymentsApi = baseApi.injectEndpoints({
       // Provide tags so we can invalidate this query after a successful checkout/repay/report
       providesTags: ["PaymentHistory"],
     }),
+    getPaymentResult: builder.query({
+      query: (orderCode) => ({
+        url: "v1/Payments/result",
+        params: { orderCode },
+      }),
+    }),
     reportPaymentIssue: builder.mutation({
       query: (formData) => ({
         url: "v1/Payments/report",
@@ -74,6 +80,7 @@ export const {
   useRepayMutation,
   useCancelPaymentMutation,
   useGetPaymentHistoryQuery,
+  useGetPaymentResultQuery,
   useReportPaymentIssueMutation,
   useLookupLearnerQuery,
   useLazyLookupLearnerQuery,

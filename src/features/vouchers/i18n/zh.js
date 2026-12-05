@@ -110,6 +110,7 @@ export const zh = {
     },
 
     form: {
+    unsavedChangesPrompt: "您有未保存的更改。要离开此页面并放弃这些更改吗？",
       createTitle: "创建促销优惠券",
       editTitle: "编辑促销优惠券",
       basicInfo: "基本信息",

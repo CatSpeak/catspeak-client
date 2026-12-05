@@ -830,6 +830,7 @@ export default {
       backBtn: "戻る",
     },
     provider: {
+      connectingLongWait: "教室を準備しています。しばらくお待ちください...",
       connecting: "セッションを準備しています...",
       reconnecting: "通話に再接続中...",
       failedToLoad: "セッションを読み込めませんでした",
@@ -1065,6 +1066,9 @@ export default {
       forbiddenStopScreen: "画面共有を停止する権限がありません。",
     },
     waitingQueue: {
+      requestSent: "リクエストを送信しました。ホストまたは共同ホストが承認すると自動的に画面が開きます。",
+      roomApprovalRequired: "このルームは承認制です。ノックしてホストまたは共同ホストの許可をお待ちください。",
+      approvedToast: "入室が承認されました！",
       tab: "待機",
       loading: "待機リストを読み込んでいます...",
       empty: "承認待ちのユーザーはいません。",

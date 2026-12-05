@@ -1,10 +1,12 @@
-import React, { useRef } from "react"
+import React, { useEffect, useRef } from "react"
 import { useSidebar } from "@/shared/context/SidebarContext"
 import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset"
 
 /**
  * Shared reusable FloatingActionDock component.
  * Automatically aligns with the dashboard layout and offsets from the desktop sidebar.
+ * While mounted it lifts the global Help "?" FAB (--catspeak-fab-bottom) above
+ * the dock so the two never overlap on mobile or tight layouts.
  *
  * @param {React.ReactNode} children - Direct children inside the dock.
  * @param {React.ReactNode} leftContent - Optional left-aligned content.
@@ -26,10 +28,18 @@ const FloatingActionDock = ({
 
   useStickyFabOffset(dockRef, true)
 
+  useEffect(() => {
+    const root = document.documentElement
+    if (!root) return undefined
+    root.style.setProperty("--catspeak-fab-bottom", "7rem")
+    return () => root.style.removeProperty("--catspeak-fab-bottom")
+  }, [])
+
   return (
     <div
       ref={dockRef}
-      className={`fixed bottom-6 right-0 z-40 px-4 sm:px-6 pointer-events-none transition-all duration-200 left-0 ${sidebarOffset} ${className}`}
+      className={`fixed right-0 z-40 px-4 sm:px-6 pointer-events-none transition-all duration-200 left-0 ${sidebarOffset} ${className}`}
+      style={{ bottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))" }}
       {...props}
     >
       <div

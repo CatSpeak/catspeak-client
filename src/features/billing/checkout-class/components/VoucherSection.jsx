@@ -70,11 +70,11 @@ const VoucherSection = ({
               </div>
               <div>
                 <p className="font-bold text-sm text-[#111827] dark:text-white">{voucher.code}</p>
-                <p className="text-xs text-[#6B7280] dark:text-neutral-400 mt-1">{voucher.title}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">{voucher.title}</p>
                 {voucher.maxDiscountAmount && voucher.discountType?.toLowerCase() === 'percentage' && (
-                  <p className="text-xs text-[#6B7280] dark:text-neutral-400 mt-1">{tc.maxDiscount} {formatCurrency(voucher.maxDiscountAmount)}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">{tc.maxDiscount} {formatCurrency(voucher.maxDiscountAmount)}</p>
                 )}
-                <p className="text-xs text-[#6B7280] dark:text-neutral-400 mt-1">{tc.expiry} {voucher.isNeverExpired ? tc.neverExpires : formatDate(voucher.validTo)}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">{tc.expiry} {voucher.isNeverExpired ? tc.neverExpires : formatDate(voucher.validTo)}</p>
               </div>
             </div>
           )
@@ -103,9 +103,9 @@ const VoucherSection = ({
           <h3 className="font-bold text-[#111827] dark:text-white">{tc.voucherCode}</h3>
           {isLoading && <Loader2 size={16} className="animate-spin text-[#B20000] dark:text-red-400" />}
         </div>
-        <div className="bg-[#E8F8F0] dark:bg-emerald-950/20 border border-[#A7E3C3] dark:border-emerald-800/40 rounded-xl p-4">
+        <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 rounded-xl p-4">
           <div className="flex justify-between items-start mb-4">
-            <div className="flex items-center gap-2 text-[#00A854] dark:text-emerald-400 font-bold mt-0.5">
+            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold mt-0.5">
               <Check size={18} />
               <span>{tc.appliedCount.replace('{{count}}', selectedVouchers.length)}</span>
             </div>
@@ -117,7 +117,7 @@ const VoucherSection = ({
                 // Pass the first selected voucher to be removed
                 onRemoveVoucher(selectedVouchers[0]);
               }}
-              className="text-gray-400 hover:text-[#B20000] dark:hover:text-red-400 transition-colors p-1"
+              className="text-gray-600 hover:text-[#B20000] dark:text-gray-300 dark:hover:text-red-400 transition-colors p-1"
               title={tc.removeVoucherConfirm || tc.removeVoucherTitle || "Remove"}
             >
               <X size={16} />
@@ -129,7 +129,7 @@ const VoucherSection = ({
               <div key={voucher.id} className="flex justify-between items-center text-sm">
                 <div>
                   <span className="font-bold text-[#111827] dark:text-white mr-2">{voucher.code}</span>
-                  <span className="text-[#6B7280] dark:text-neutral-400">({voucher.sponsorType === 'CatSpeak' ? 'CatSpeak' : tc.sponsorInstructor})</span>
+                  <span className="text-gray-600 dark:text-gray-300">({voucher.sponsorType === 'CatSpeak' ? 'CatSpeak' : tc.sponsorInstructor})</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-[#111827] dark:text-white">
@@ -160,7 +160,7 @@ const VoucherSection = ({
                 <button
                   key={voucher.id}
                   onClick={() => handleToggle(voucher)}
-                  className="flex items-center gap-1 px-3 py-1.5 border border-[#A7E3C3] dark:border-emerald-800/40 text-[#00A854] dark:text-emerald-400 bg-[#E8F8F0] dark:bg-emerald-950/30 rounded-full text-xs font-semibold hover:bg-[#d1f0df] dark:hover:bg-emerald-900/40 transition-colors"
+                  className="flex items-center gap-1 px-3 py-1.5 border border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 rounded-full text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
                 >
                   <Tag size={12} />
                   {voucher.code}
@@ -178,14 +178,14 @@ const VoucherSection = ({
                   <span className="flex items-center gap-2 text-[#B20000] dark:text-red-400 font-semibold">
                     <Tag size={16} /> {tc.selectFromMyVouchers}
                   </span>
-                  <ChevronDown size={16} className="text-gray-500 dark:text-neutral-400" />
+                  <ChevronDown size={16} className="text-gray-600 dark:text-gray-300" />
                 </div>
               }
               content={renderDropdownContent}
             />
           ) : (
             <div className="p-4 border border-border dark:border-[#3F3F3F] rounded-xl text-center bg-[#f3f3f3] dark:bg-[#242424]">
-              <p className="text-sm text-[#6B7280] dark:text-neutral-400 mb-2">{tc.noVouchersForClass}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">{tc.noVouchersForClass}</p>
               <button
                 onClick={onOpenModal}
                 className="text-[#B20000] dark:text-red-400 text-sm font-semibold hover:underline"

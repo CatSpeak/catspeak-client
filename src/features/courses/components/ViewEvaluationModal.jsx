@@ -76,14 +76,14 @@ const ViewEvaluationModal = ({
       <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] text-gray-400 dark:text-gray-500">
+            <p className="text-[11px] text-gray-400 dark:text-gray-400">
               {viewT.teacher || "Giảng viên"}
             </p>
             <p className="text-sm font-bold text-gray-900 dark:text-white">
               {displayName}
             </p>
           </div>
-          <span className="text-[11px] text-gray-400 dark:text-gray-500">
+          <span className="text-[11px] text-gray-400 dark:text-gray-400">
             {formatSubmittedDate(teacherReview.createdAt)}
           </span>
         </div>
@@ -117,13 +117,13 @@ const ViewEvaluationModal = ({
             {teacherReview.comment}
           </p>
         ) : (
-          <p className="rounded-xl bg-gray-50 px-3.5 py-3 text-xs italic text-gray-400 dark:bg-[#222222] dark:text-gray-500 sm:text-sm">
+          <p className="rounded-xl bg-gray-50 px-3.5 py-3 text-xs italic text-gray-400 dark:bg-[#222222] dark:text-gray-400 sm:text-sm">
             {viewT.noComment || "Không có nhận xét chi tiết"}
           </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="text-gray-400 dark:text-gray-500">
+          <span className="text-gray-400 dark:text-gray-400">
             {viewT.visibility || "Chế độ hiển thị"}:
           </span>
           {teacherReview.isAnonymous ? (
@@ -174,14 +174,14 @@ const ViewEvaluationModal = ({
       <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] text-gray-400 dark:text-gray-500">
+            <p className="text-[11px] text-gray-400 dark:text-gray-400">
               {viewT.course || "Khóa học"}
             </p>
             <p className="text-sm font-bold text-gray-900 dark:text-white">
               {data?.courseName || courseName || data?.className || "—"}
             </p>
           </div>
-          <span className="text-[11px] text-gray-400 dark:text-gray-500">
+          <span className="text-[11px] text-gray-400 dark:text-gray-400">
             {formatSubmittedDate(classReview.createdAt)}
           </span>
         </div>
@@ -212,7 +212,7 @@ const ViewEvaluationModal = ({
             {classReview.comment}
           </p>
         ) : (
-          <p className="rounded-xl bg-gray-50 px-3.5 py-3 text-xs italic text-gray-400 dark:bg-[#222222] dark:text-gray-500 sm:text-sm">
+          <p className="rounded-xl bg-gray-50 px-3.5 py-3 text-xs italic text-gray-400 dark:bg-[#222222] dark:text-gray-400 sm:text-sm">
             {viewT.noComment || "Không có nhận xét chi tiết"}
           </p>
         )}
@@ -226,6 +226,7 @@ const ViewEvaluationModal = ({
       onClose={onClose}
       showCloseButton={false}
       fullScreenOnMobile={false}
+      ariaLabel={title || viewT.title || "Chi tiết đánh giá"}
       className="max-h-[90vh] w-full max-w-xl rounded-3xl border border-gray-100 bg-white dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
       bodyClassName="p-0 !mb-0 overflow-y-auto"
     >

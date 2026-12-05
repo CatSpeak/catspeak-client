@@ -117,6 +117,7 @@ export const vi = {
 
     // Form Step 1 & 2
     form: {
+    unsavedChangesPrompt: "Bạn có thay đổi chưa lưu. Rời khỏi trang và bỏ các thay đổi này?",
       createTitle: "Tạo voucher ưu đãi",
       editTitle: "Chỉnh sửa voucher ưu đãi",
       basicInfo: "Thông tin cơ bản",

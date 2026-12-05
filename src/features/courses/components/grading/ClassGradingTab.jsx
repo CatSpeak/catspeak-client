@@ -158,7 +158,7 @@ const StudentAssignmentRow = ({ assignment, classId, cd, cg, onSelect }) => {
       onClick={() => onSelect(assignment.id)}
       className="group hover:bg-amber-50/30 dark:hover:bg-amber-950/20 transition-colors cursor-pointer"
     >
-      <td className="p-4 pl-6 font-extrabold text-gray-850 dark:text-gray-100">
+      <td className="p-4 pl-6 font-extrabold text-gray-800 dark:text-gray-100">
         <div className="flex items-center gap-2.5">
           <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0">
             {cg.badgeAssignment}
@@ -184,7 +184,7 @@ const StudentAssignmentRow = ({ assignment, classId, cd, cg, onSelect }) => {
         ) : (
           <>
             {displayStatus === "not_submitted" && (
-              <span className="bg-red-50 dark:bg-red-950/30 text-red-655 dark:text-red-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-red-100 dark:border-red-900/40 uppercase tracking-wider">
+              <span className="bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-red-100 dark:border-red-900/40 uppercase tracking-wider">
                 {cd.statusNotSubmitted}
               </span>
             )}
@@ -196,7 +196,7 @@ const StudentAssignmentRow = ({ assignment, classId, cd, cg, onSelect }) => {
               </span>
             )}
             {displayStatus === "returned" && (
-              <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-emerald-100 dark:border-emerald-900/40 uppercase tracking-wider">
+              <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-emerald-100 dark:border-emerald-900/40 uppercase tracking-wider">
                 {cg.filterReturned}
               </span>
             )}
@@ -207,7 +207,7 @@ const StudentAssignmentRow = ({ assignment, classId, cd, cg, onSelect }) => {
         {isLoading && !hasEmbeddedSubmission ? (
           "—"
         ) : isReleased && gradeLabel !== "—" ? (
-          <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 px-2.5 py-1 rounded-lg inline-block">
+          <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 px-2.5 py-1 rounded-lg inline-block">
             {gradeLabel}
           </span>
         ) : (
@@ -254,7 +254,7 @@ const StudentQuizRow = ({ quiz, cg, onSelect }) => {
       onClick={() => onSelect && onSelect(quiz.id)}
       className="group hover:bg-red-50/30 dark:hover:bg-red-950/20 transition-colors cursor-pointer"
     >
-      <td className="p-4 pl-6 font-extrabold text-gray-850 dark:text-gray-100">
+      <td className="p-4 pl-6 font-extrabold text-gray-800 dark:text-gray-100">
         <div className="flex items-center gap-2.5">
           <span className="bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] border border-red-200 dark:border-red-900/40 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0 flex items-center gap-1">
             <Timer size={10} />
@@ -275,7 +275,7 @@ const StudentQuizRow = ({ quiz, cg, onSelect }) => {
       <td className="p-4 text-gray-500 dark:text-gray-400 font-semibold">{closeTimeFormatted}</td>
       <td className="p-4 flex items-center gap-2">
         {recordStatus === "submitted" ? (
-          <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-emerald-100 dark:border-emerald-900/40 uppercase tracking-wider">
+          <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-emerald-100 dark:border-emerald-900/40 uppercase tracking-wider">
             {cg.quizStatusSubmitted}
           </span>
         ) : recordStatus === "inprogress" ? (
@@ -284,7 +284,7 @@ const StudentQuizRow = ({ quiz, cg, onSelect }) => {
             {cg.quizStatusInProgress}
           </span>
         ) : hasKnownRecordStatus ? (
-          <span className="bg-red-50 dark:bg-red-950/30 text-red-655 dark:text-red-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-red-100 dark:border-red-900/40 uppercase tracking-wider">
+          <span className="bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-gray-200 dark:border-[#3F3F3F] uppercase tracking-wider">
             {cg.quizStatusToDo}
           </span>
         ) : (
@@ -417,7 +417,7 @@ const StudentAssignmentCard = ({ assignment, classId, cd, cg, onSelect, nowMs })
               <>
                 {displayStatus === "not_submitted" && (
                   <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full border uppercase tracking-wider ${isExpired
-                    ? "bg-red-50 dark:bg-red-950/30 text-red-655 dark:text-red-400 border-red-200 dark:border-red-900/40"
+                    ? "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/40"
                     : "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/40"
                     }`}>
                     {isExpired
@@ -433,7 +433,7 @@ const StudentAssignmentCard = ({ assignment, classId, cd, cg, onSelect, nowMs })
                   </span>
                 )}
                 {displayStatus === "returned" && (
-                  <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                  <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
                     {cg.filterReturned}
                   </span>
                 )}
@@ -470,10 +470,10 @@ const StudentAssignmentCard = ({ assignment, classId, cd, cg, onSelect, nowMs })
         {gradeLabel && (
           <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40 rounded-xl p-2.5 mb-3 flex items-center justify-between text-xs">
             <span className="font-extrabold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-              <Award size={14} className="text-emerald-600" />
+              <Award size={14} className="text-emerald-700 dark:text-emerald-300" />
               {cg.scoreLabel}
             </span>
-            <span className="font-black text-emerald-700 dark:text-emerald-400 text-sm bg-white dark:bg-[#222222] px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/40 shadow-sm">
+            <span className="font-black text-emerald-800 dark:text-emerald-300 text-sm bg-white dark:bg-[#222222] px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/40 shadow-sm">
               {gradeLabel}
             </span>
           </div>
@@ -556,7 +556,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
 
           <div className="flex items-center gap-1.5">
             {recordStatus === "submitted" ? (
-              <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
+              <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
                 {cg.quizStatusSubmitted}
               </span>
             ) : recordStatus === "inprogress" ? (
@@ -565,7 +565,7 @@ const StudentQuizCard = ({ quiz, cg, onSelect }) => {
                 {cg.quizStatusInProgress}
               </span>
             ) : (
-              <span className="bg-red-50 dark:bg-red-950/30 text-red-655 dark:text-red-400 border border-red-200 dark:border-red-900/40 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
+              <span className="bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F] text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
                 {cg.quizStatusToDo}
               </span>
             )}
@@ -775,26 +775,26 @@ const QuizCard = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]">
+    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex h-full flex-col justify-between min-h-[300px]">
       <div>
         {/* Header Row: Badges & 3-dot Menu */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             {/* 1. Main Publish Status Badge */}
             {isDraft && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7B7979] dark:bg-[#4B5563] text-white">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-600 dark:bg-gray-500 text-white">
                 <Pencil size={9} />
                 <span>{cg.badgeDraft || "NHÁP"}</span>
               </span>
             )}
             {isPublished && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7B7979] dark:bg-[#4B5563] text-white">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-600 dark:bg-gray-500 text-white">
                 <Check size={10} strokeWidth={2.5} />
                 <span>{cg.badgePublished || "ĐÃ ĐĂNG"}</span>
               </span>
             )}
             {isClosed && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7B7979] dark:bg-[#4B5563] text-white">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-600 dark:bg-gray-500 text-white">
                 <X size={10} strokeWidth={2.5} />
                 <span>{cg.badgeClosed || "ĐÃ ĐÓNG"}</span>
               </span>
@@ -804,19 +804,19 @@ const QuizCard = ({
             {!isDraft && !isClosed && (
               <>
                 {isExpired ? (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#ffebee] dark:bg-red-950/40 text-[#d32f2f] dark:text-red-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300">
                     {cg.badgeExpired || "HẾT HẠN"}
                   </span>
                 ) : isDueSoon ? (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#fef3c7] dark:bg-amber-950/40 text-[#d97706] dark:text-amber-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
                     {cg.badgeUpcoming || "SẮP ĐẾN HẠN"}
                   </span>
                 ) : isUpcomingOpen ? (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#e0f2fe] dark:bg-sky-950/40 text-[#0369a1] dark:text-sky-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
                     {cg.badgeUpcomingOpen || "SẮP MỞ"}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#e8f5e9] dark:bg-emerald-950/40 text-[#2e7d32] dark:text-emerald-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
                     {cg.badgeOpen || "ĐANG MỞ"}
                   </span>
                 )}
@@ -860,7 +860,7 @@ const QuizCard = ({
         </h4>
 
         {/* Subtitle */}
-        <p className="text-xs text-gray-400 dark:text-gray-500 font-medium mb-3">{subtitle}</p>
+        <p className="text-xs text-gray-400 dark:text-gray-400 font-medium mb-3">{subtitle}</p>
 
         {/* Date & Time Row (for Non-Draft) */}
         {!isDraft && dateStr && (
@@ -902,7 +902,7 @@ const QuizCard = ({
           <button
             type="button"
             onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quiz.id)}/edit`)}
-            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             <span>{cg.btnContinueEditing || "Tiếp tục chỉnh sửa"}</span>
             <Pencil size={13} />
@@ -911,7 +911,7 @@ const QuizCard = ({
           <button
             type="button"
             onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/quiz/${encodeURIComponent(quiz.id)}`)}
-            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             <span>{cg.btnViewSubmissions || "Xem bài nộp"}</span>
             <ArrowRight size={14} />
@@ -1005,26 +1005,26 @@ const TeacherAssignmentCard = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]">
+    <div className="bg-white dark:bg-[#1A1A1A] border border-gray-100/90 dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex h-full flex-col justify-between min-h-[300px]">
       <div>
         {/* Header Row: Badges & 3-dot Menu */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             {/* 1. Main Publish Status Badge */}
             {isDraft && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7B7979] dark:bg-[#4B5563] text-white">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-600 dark:bg-gray-500 text-white">
                 <Pencil size={9} />
                 <span>{cg.badgeDraft || "NHÁP"}</span>
               </span>
             )}
             {isPublished && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7B7979] dark:bg-[#4B5563] text-white">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-600 dark:bg-gray-500 text-white">
                 <Check size={10} strokeWidth={2.5} />
                 <span>{cg.badgePublished || "ĐÃ ĐĂNG"}</span>
               </span>
             )}
             {isClosed && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7B7979] dark:bg-[#4B5563] text-white">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-600 dark:bg-gray-500 text-white">
                 <X size={10} strokeWidth={2.5} />
                 <span>{cg.badgeClosed || "ĐÃ ĐÓNG"}</span>
               </span>
@@ -1034,15 +1034,15 @@ const TeacherAssignmentCard = ({
             {!isDraft && !isClosed && (
               <>
                 {isExpired ? (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#ffebee] dark:bg-red-950/40 text-[#d32f2f] dark:text-red-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300">
                     {cg.badgeExpired || "HẾT HẠN"}
                   </span>
                 ) : isDueSoon ? (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#fef3c7] dark:bg-amber-950/40 text-[#d97706] dark:text-amber-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
                     {cg.badgeUpcoming || "SẮP ĐẾN HẠN"}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#e8f5e9] dark:bg-emerald-950/40 text-[#2e7d32] dark:text-emerald-400">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
                     {cg.badgeOpen || "ĐANG MỞ"}
                   </span>
                 )}
@@ -1086,7 +1086,7 @@ const TeacherAssignmentCard = ({
         </h4>
 
         {/* Subtitle */}
-        <p className="text-xs text-gray-400 dark:text-gray-500 font-medium mb-3">{subtitle}</p>
+        <p className="text-xs text-gray-400 dark:text-gray-400 font-medium mb-3">{subtitle}</p>
 
         {/* Date & Time Row (for Non-Draft) */}
         {!isDraft && dateStr && (
@@ -1128,7 +1128,7 @@ const TeacherAssignmentCard = ({
           <button
             type="button"
             onClick={() => navigate(`/workspace/courses/class/${encodeURIComponent(classId)}/assignment/${encodeURIComponent(assignment.id)}`)}
-            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] hover:bg-rose-50/40 dark:hover:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             <span>{cg.btnContinueEditing || "Tiếp tục chỉnh sửa"}</span>
             <Pencil size={13} />
@@ -1137,7 +1137,7 @@ const TeacherAssignmentCard = ({
           <button
             type="button"
             onClick={() => onViewSubmissions(assignment.id)}
-            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
+            className="w-full py-2.5 bg-[#990011] hover:bg-[#80000e] text-white font-bold text-xs rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             <span>{cg.btnViewSubmissions || "Xem bài nộp"}</span>
             <ArrowRight size={14} />
@@ -1621,7 +1621,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
 
           {/* Card 3: Completed */}
           <div className="bg-white dark:bg-[#1A1A1A] border border-border/80 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 hover:shadow transition-shadow">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200 dark:border-emerald-900/40">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 border border-emerald-200 dark:border-emerald-900/40">
               <CheckCircle2 size={20} />
             </div>
             <div>
@@ -1814,7 +1814,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
           </div>
         ) : viewMode === "grid" ? (
           /* Grid View Layout */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 auto-rows-fr items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3">
             {visibleStudentItems.map((item) => (
               item.type === "assignment" ? (
                 <StudentAssignmentCard
@@ -1915,7 +1915,7 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between w-full">
 
         {/* Left: Content Type Tabs (All | Assignments | Quizzes) */}
-        <div className="flex items-center gap-1 bg-gray-150/70 dark:bg-[#222222] p-1 rounded-xl w-full md:w-auto shrink-0">
+        <div className="flex items-center gap-1 bg-gray-100/70 dark:bg-[#222222] p-1 rounded-xl w-full md:w-auto shrink-0">
           <button
             type="button"
             onClick={() => selectContentType("all")}
@@ -2012,13 +2012,13 @@ const ClassGradingTab = ({ id: classId, isStudent }) => {
 
       {/* ─── Grid of Assignment & Quiz Cards ─── */}
       {hasNoItems ? (
-        <div className="text-center py-16 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm text-xs text-gray-400 dark:text-gray-500 font-bold">
+        <div className="text-center py-16 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm text-xs text-gray-400 dark:text-gray-400 font-bold">
           {hasVisibleListError
             ? listErrorMessage
             : cg.noDataLabel}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 auto-rows-fr items-stretch gap-6 md:grid-cols-2 lg:grid-cols-3">
           {visibleTeacherItems.map((item) => (
             item.type === "quiz" ? (
               <QuizCard

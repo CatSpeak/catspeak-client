@@ -113,6 +113,7 @@ export const en = {
     },
 
     form: {
+    unsavedChangesPrompt: "You have unsaved changes. Leave this page and discard them?",
       createTitle: "Create voucher",
       editTitle: "Edit voucher",
       basicInfo: "Basic information",

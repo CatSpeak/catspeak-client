@@ -4,7 +4,7 @@ import LearnerSection from "../checkout-class/components/LearnerSection";
 import OrderSummary from "../checkout-class/components/OrderSummary";
 import VoucherModal from "../checkout-class/components/VoucherModal";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RotateCw } from "lucide-react";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
 import { Breadcrumb } from "@/shared/components/ui/navigation";
 import { useGetVouchersForClassQuery } from "@/store/api/voucherApi";
@@ -152,6 +152,7 @@ const CheckoutClassPage = () => {
     data: voucherData,
     isLoading: isLoadingVouchers,
     isFetching: isFetchingVouchers,
+    isError: isVouchersError,
     refetch: refetchVouchers,
   } = useGetVouchersForClassQuery(
     {
@@ -439,7 +440,40 @@ const CheckoutClassPage = () => {
           </div>
 
           {/* Right Column */}
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-1 space-y-4">
+            {isVouchersError && (
+              <div
+                role="alert"
+                className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl p-4"
+              >
+                <div className="flex items-start gap-3">
+                  <AlertTriangle
+                    size={18}
+                    className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5"
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm font-bold text-rose-800 dark:text-rose-200">
+                      {tc.voucherLoadErrorTitle || "Không thể tải voucher"}
+                    </p>
+                    <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
+                      {tc.voucherLoadErrorDesc ||
+                        "Đã xảy ra lỗi khi tải danh sách voucher. Vui lòng thử lại để xem ưu đãi áp dụng."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => refetchVouchers()}
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+                    >
+                      <RotateCw size={14} />
+                      <span>{tc.retry || "Thử lại"}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {/* While the voucher request is failing, keep the summary in its
+                loading state instead of a fake "no vouchers" message; the
+                error banner above offers an explicit retry. */}
             <OrderSummary
               courseName={classData.courseName}
               classCode={classData.classCode}
@@ -456,7 +490,9 @@ const CheckoutClassPage = () => {
               onOpenModal={() => setIsVoucherModalOpen(true)}
               onCheckout={handleCheckout}
               isProcessing={isCheckoutLoading}
-              isVoucherLoading={isLoadingVouchers || isFetchingVouchers}
+              isVoucherLoading={
+                isLoadingVouchers || isFetchingVouchers || isVouchersError
+              }
               t={t}
             />
           </div>
@@ -464,7 +500,7 @@ const CheckoutClassPage = () => {
       </div>
 
       <VoucherModal
-        isOpen={isVoucherModalOpen}
+        isOpen={isVoucherModalOpen && !isVouchersError}
         onClose={() => setIsVoucherModalOpen(false)}
         voucherData={resolvedVoucherData}
         selectedVouchers={selectedVouchers}

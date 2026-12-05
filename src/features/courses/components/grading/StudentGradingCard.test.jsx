@@ -51,3 +51,39 @@ describe("StudentGradingCard overdue action", () => {
     expect(html).toContain('<div class="pr-12">')
   })
 })
+
+describe("W2-FE S8: submitted badge contrast", () => {
+  it("uses a WCAG-safe emerald instead of #34CE56 on #DAFFEB", () => {
+    const html = renderToStaticMarkup(
+      <StudentGradingCard
+        {...baseProps}
+        status="submitted"
+        statusLabel="Đã nộp"
+        isActionable
+        onAction={vi.fn()}
+      />,
+    )
+
+    expect(html).toContain("text-emerald-800")
+    expect(html).not.toContain("#34CE56")
+    expect(html).not.toContain("#DAFFEB")
+  })
+})
+
+describe("W2-FE S8: submitted badge uses a WCAG-safe emerald", () => {
+  it("no longer paints #34CE56 on #DAFFEB", () => {
+    const html = renderToStaticMarkup(
+      <StudentGradingCard
+        {...baseProps}
+        status="submitted"
+        statusLabel="Đã nộp"
+        isActionable
+        onAction={vi.fn()}
+      />,
+    )
+
+    expect(html).toContain("text-emerald-800")
+    expect(html).not.toContain("#34CE56")
+    expect(html).not.toContain("#DAFFEB")
+  })
+})

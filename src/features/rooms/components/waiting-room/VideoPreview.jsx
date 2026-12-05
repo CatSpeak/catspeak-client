@@ -163,10 +163,9 @@ const VideoPreview = ({
   // keeps the original card frame (border + surface).
   return (
     <div className="relative w-full max-w-[440px] lg:max-w-none flex flex-col items-center flex-1 min-h-0 rounded-none border-0 bg-transparent md:flex-none md:rounded-2xl md:border md:border-neutral-800 dark:md:border-[#3F3F3F] md:bg-neutral-900">
-      {/* Mobile portrait: the box is height-driven (flex-1) and its width
-          follows the 3/4 ratio, so the camera image is never squashed.
-          Desktop/tablet keeps the original width-driven 16:9 box. */}
-      <div className="relative flex-1 min-h-0 min-w-0 w-auto max-w-full aspect-[3/4] overflow-hidden rounded-2xl border border-neutral-800 dark:border-[#3F3F3F] bg-neutral-900 md:flex-none md:w-full md:aspect-video md:max-h-none md:border-0 md:bg-transparent">
+      {/* C9b-04: keep a 16:9 camera preview on mobile too (the old 3:4
+          portrait box swallowed most of a 390px viewport). */}
+      <div className="relative w-full aspect-video overflow-hidden rounded-2xl border border-neutral-800 dark:border-[#3F3F3F] bg-neutral-900 md:max-h-none md:border-0 md:bg-transparent">
         {showIphoneDiag && (
           <IphoneDiagOverlay videoRef={videoRef} localStream={localStream} />
         )}

@@ -9,6 +9,8 @@ import {
   Ticket,
   GraduationCap,
   Sparkles,
+  AlertTriangle,
+  RotateCw,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VoucherCardItem from "./VoucherCardItem"
@@ -21,6 +23,8 @@ const PointsOverviewTab = ({
   onNavigateTab,
   onRedeemVoucher,
   isLoading = false,
+  isError = false,
+  onRetry,
 }) => {
   const { t } = useLanguage()
   const pt = t.pointsAndOffers || {}
@@ -37,7 +41,7 @@ const PointsOverviewTab = ({
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-xs flex items-center gap-4"
+              className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-sm flex items-center gap-4"
             >
               <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-[#272727] shrink-0" />
               <div className="space-y-2 flex-1">
@@ -55,7 +59,7 @@ const PointsOverviewTab = ({
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 flex flex-col items-center justify-between h-44 shadow-xs"
+                className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 flex flex-col items-center justify-between h-44 shadow-sm"
               >
                 <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-[#272727] mb-3" />
                 <div className="h-4 bg-gray-200 dark:bg-[#272727] rounded w-28 mb-1.5" />
@@ -69,7 +73,7 @@ const PointsOverviewTab = ({
         {/* Recent Activities Section Skeleton */}
         <div>
           <div className="h-5 bg-gray-200 dark:bg-[#272727] rounded w-36 mb-3" />
-          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-4 divide-y divide-gray-100 dark:divide-[#272727] shadow-xs">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-4 divide-y divide-gray-100 dark:divide-[#272727] shadow-sm">
             {[1, 2, 3].map((i) => (
               <div key={i} className="py-3 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -83,6 +87,33 @@ const PointsOverviewTab = ({
               </div>
             ))}
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className="pb-10">
+        <div className="bg-white dark:bg-[#1A1A1A] border border-rose-200 dark:border-rose-900/40 rounded-2xl p-8 sm:p-12 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center text-rose-600 dark:text-rose-400 mx-auto mb-3">
+            <AlertTriangle size={24} />
+          </div>
+          <h4 className="text-base font-bold text-gray-800 dark:text-white mb-1">
+            {ov.error?.loadTitle || "Không thể tải dữ liệu điểm thưởng"}
+          </h4>
+          <p className="text-xs text-gray-500 dark:text-neutral-400 max-w-sm mx-auto mb-5">
+            {ov.error?.loadDesc ||
+              "Đã xảy ra lỗi khi tải thông tin điểm thưởng. Vui lòng thử lại."}
+          </p>
+          <button
+            type="button"
+            onClick={() => onRetry?.()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#990011] hover:bg-[#85000f] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer"
+          >
+            <RotateCw size={15} />
+            <span>{pt.modals?.error?.retryBtn || "Thử lại"}</span>
+          </button>
         </div>
       </div>
     )
@@ -138,7 +169,7 @@ const PointsOverviewTab = ({
       {/* 3 Summary Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Tổng điểm đã tích lũy */}
-        <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-xs flex items-center gap-4">
+        <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center text-amber-500 shrink-0">
             <Star size={24} className="fill-amber-400 text-amber-500" />
           </div>
@@ -153,7 +184,7 @@ const PointsOverviewTab = ({
         </div>
 
         {/* Card 2: Đã đổi */}
-        <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-xs flex items-center gap-4">
+        <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/30 flex items-center justify-center text-rose-500 shrink-0">
             <ArrowLeftRight size={22} />
           </div>
@@ -169,8 +200,8 @@ const PointsOverviewTab = ({
 
         {/* Card 3: Sắp hết hạn */}
         {userPoints.expiringSoon > 0 && (
-          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-xs flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center text-amber-600 shrink-0">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-sm flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
               <Clock size={22} />
             </div>
             <div>
@@ -178,7 +209,7 @@ const PointsOverviewTab = ({
                 {ov.stats?.expiringSoon || "Sắp hết hạn"}
               </span>
               <div className="flex items-baseline mt-0.5">
-                <span className="text-xl font-bold text-amber-600">
+                <span className="text-xl font-bold text-amber-700 dark:text-amber-400">
                   {(userPoints.expiringSoon ?? 0).toLocaleString("vi-VN")} {ov.stats?.pointsUnit || "điểm"}
                 </span>
               </div>
@@ -217,7 +248,7 @@ const PointsOverviewTab = ({
             return (
               <div
                 key={method.id}
-                className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 sm:p-6 text-center shadow-xs flex flex-col items-center justify-between"
+                className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 sm:p-6 text-center shadow-sm flex flex-col items-center justify-between"
               >
                 <div className="flex flex-col items-center">
                   <div
@@ -259,7 +290,7 @@ const PointsOverviewTab = ({
         </div>
 
         {recentActivities.length > 0 ? (
-          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl divide-y divide-gray-100 dark:divide-[#272727] shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl divide-y divide-gray-100 dark:divide-[#272727] shadow-sm overflow-hidden">
             {recentActivities.map((act) => {
               const isSpend =
                 act.type === "spend" ||
@@ -276,8 +307,8 @@ const PointsOverviewTab = ({
                     <div
                       className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                         isSpend
-                          ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400"
-                          : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+                          ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                          : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
                       }`}
                     >
                       {isSpend ? (
@@ -300,7 +331,7 @@ const PointsOverviewTab = ({
 
                   <div
                     className={`text-sm font-bold flex items-center gap-1 shrink-0 ${
-                      isSpend ? "text-[#990011] dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"
+                      isSpend ? "text-[#990011] dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"
                     }`}
                   >
                     <span>{act.points > 0 ? `+${act.points}` : act.points}</span>
@@ -318,7 +349,7 @@ const PointsOverviewTab = ({
             })}
           </div>
         ) : (
-          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 text-center shadow-xs">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 text-center shadow-sm">
             <p className="text-xs text-gray-400">
               {ov.recentActivities?.empty || "Chưa có hoạt động điểm nào gần đây."}
             </p>
@@ -362,7 +393,7 @@ const PointsOverviewTab = ({
             ))}
           </div>
         ) : (
-          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 text-center shadow-xs">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 text-center shadow-sm">
             <p className="text-xs text-gray-400">
               {ov.readyToRedeem?.empty || "Chưa có voucher phù hợp với số điểm hiện có. Hãy tích thêm điểm nhé!"}
             </p>

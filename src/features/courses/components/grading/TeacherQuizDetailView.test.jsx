@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   quizDetail: null,
   studentAttempt: null,
   studentsResponse: null,
+  studentsQueryArgs: null,
   publishMutate: vi.fn(),
   closeMutate: vi.fn(),
   deleteMutate: vi.fn(),
@@ -93,13 +94,16 @@ vi.mock("@/store/api/coursesApi", () => ({
     isError: false,
     refetch: mocks.refetchQuiz,
   }),
-  useGetTeacherQuizStudentsQuery: () => ({
-    data: mocks.studentsResponse,
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    refetch: mocks.refetchStudents,
-  }),
+  useGetTeacherQuizStudentsQuery: (args) => {
+    mocks.studentsQueryArgs = args
+    return {
+      data: mocks.studentsResponse,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch: mocks.refetchStudents,
+    }
+  },
   useGetTeacherQuizStatsQuery: () => ({
     data: {},
     isLoading: false,
@@ -734,5 +738,83 @@ describe("BUG-03 & BUG-14 TeacherQuizDetailView", () => {
       expect(jaMsg).not.toBe(enMsg)
       expect(zhMsg).not.toBe(enMsg)
     }
+  })
+
+  it("C8-01: maps server gradingStatus instead of inferring from score", () => {
+    mocks.quizDetail = { ...mocks.quizDetail, resultReleaseMode: "Manual" }
+    mocks.studentsResponse = {
+      items: [
+        {
+          studentId: 25,
+          id: 99,
+          studentName: "Pending Essay",
+          submissionStatus: "Submitted",
+          score: 8,
+          gradingStatus: "PendingManualGrading",
+        },
+        {
+          studentId: 26,
+          id: 98,
+          studentName: "Pending Release",
+          submissionStatus: "Submitted",
+          score: 9,
+          gradingStatus: "PendingRelease",
+        },
+        {
+          studentId: 27,
+          id: 97,
+          studentName: "No Submission",
+          submissionStatus: "NotSubmitted",
+          gradingStatus: "NotSubmitted",
+        },
+      ],
+      totalCount: 3,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10?tab=submissions"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const pendingEssayRow = Array.from(container.querySelectorAll("tr")).find((row) =>
+      row.textContent?.includes("Pending Essay"),
+    )
+    expect(pendingEssayRow?.textContent).toContain("Chờ chấm tự luận")
+    expect(pendingEssayRow?.textContent).not.toContain(viCourses.grading.teacherQuiz.gradingGraded)
+    expect(container.textContent).toContain("Chưa công bố")
+  })
+
+  it("C8-02: sends status, sortBy and sortDir to the students server query", () => {
+    mocks.quizDetail = { ...mocks.quizDetail, resultReleaseMode: "Manual" }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/courses/class/1/quiz/10?tab=submissions"]}>
+          <Routes>
+            <Route
+              path="/workspace/courses/class/:classId/quiz/:quizId"
+              element={<TeacherQuizDetailView classId="1" quizId="10" onBack={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    expect(mocks.studentsQueryArgs).toMatchObject({
+      search: "",
+      status: "",
+      sortBy: "",
+      sortDir: "",
+      page: 1,
+      pageSize: 20,
+    })
   })
 })

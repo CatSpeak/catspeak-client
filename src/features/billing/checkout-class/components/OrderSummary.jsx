@@ -42,7 +42,7 @@ const OrderSummary = ({
       </div>
 
       <div className="space-y-4 text-sm">
-        <div className="flex justify-between text-[#6B7280] dark:text-neutral-400">
+        <div className="flex justify-between text-gray-600 dark:text-gray-300">
           <span>{tc.unitPrice}</span>
           <span className="text-[#111827] dark:text-white">
             {unitPrice === 0
@@ -50,7 +50,7 @@ const OrderSummary = ({
               : `${formatCurrency(unitPrice)} ${tc.perPerson}`}
           </span>
         </div>
-        <div className="flex justify-between text-[#6B7280] dark:text-neutral-400">
+        <div className="flex justify-between text-gray-600 dark:text-gray-300">
           <span>{tc.learnerCount}</span>
           <span className="text-[#111827] dark:text-white">{learnersCount}</span>
         </div>
@@ -65,14 +65,14 @@ const OrderSummary = ({
         </div>
 
         {discountDetails.map((voucher) => (
-          <div key={voucher.id} className="flex justify-between text-[#00A854] dark:text-emerald-400">
+          <div key={voucher.id} className="flex justify-between text-emerald-700 dark:text-emerald-300">
             <div className="flex flex-col">
               <span>
                 {tc.discount} ({voucher.code})
               </span>
               {voucher.maxDiscountAmount &&
                 voucher.discountType?.toLowerCase() === "percentage" && (
-                  <span className="text-xs opacity-80">
+                  <span className="text-xs">
                     {tc.maxDiscount} {formatCurrency(voucher.maxDiscountAmount)}
                   </span>
                 )}
@@ -116,7 +116,7 @@ const OrderSummary = ({
           </span>
         </div>
         {totalDiscount > 0 && (
-          <p className="text-right text-sm text-[#00A854] dark:text-emerald-400">
+          <p className="text-right text-sm text-emerald-700 dark:text-emerald-300">
             {tc.youSaved.replace("{{amount}}", formatCurrency(totalDiscount))}
           </p>
         )}

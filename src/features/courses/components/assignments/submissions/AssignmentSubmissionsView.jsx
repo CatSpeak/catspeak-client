@@ -5,6 +5,7 @@ import { toast } from "react-hot-toast"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import useDebounce from "@/shared/hooks/useDebounce"
 import {
   useBulkReturnSubmissionsMutation,
   useCloseAssignmentMutation,
@@ -40,6 +41,27 @@ const SUBMISSION_STATUSES = new Set([
   "submitted",
 ])
 const ASSIGNMENT_STATUSES = new Set(["closed", "draft", "published"])
+
+// Server filter contract for GET /teacher/classes/{classId}/assignments/{assignmentId}/submissions.
+// Values without a server equivalent (not_submitted, scored, unscored) stay client-side.
+const SERVER_STATUS_BY_FILTER = {
+  submitted: "Submitted",
+  late: "Late",
+}
+
+const SERVER_SORT_BY_FILTER = {
+  newest: "submittedAt",
+  oldest: "submittedAt",
+  desc: "score",
+  asc: "score",
+}
+
+const SERVER_SORT_DIR_BY_FILTER = {
+  newest: "desc",
+  oldest: "asc",
+  desc: "desc",
+  asc: "asc",
+}
 
 const isRecord = (value) => (
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -162,6 +184,11 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
   const [studentSearch, setStudentSearch] = useState("")
   const [activeFilter, setActiveFilter] = useState("all")
   const [currentPage, setCurrentPage] = useState(1)
+  const [submissionSearch, setSubmissionSearch] = useState("")
+  const [submissionStatusFilter, setSubmissionStatusFilter] = useState("all")
+  const [submittedTimeFilter, setSubmittedTimeFilter] = useState("all")
+  const [scoreFilter, setScoreFilter] = useState("all")
+  const debouncedSubmissionSearch = useDebounce(submissionSearch, 300)
   const toggleInFlightRef = useRef(false)
   const gradeInFlightRef = useRef(false)
   const bulkReturnInFlightRef = useRef(false)
@@ -184,16 +211,41 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
     classId,
     assignmentId,
   }, { skip: !classId || !assignmentId })
+  const serverSortFilter = SERVER_SORT_BY_FILTER[submittedTimeFilter]
+    ? submittedTimeFilter
+    : (SERVER_SORT_BY_FILTER[scoreFilter] ? scoreFilter : null)
+  const submissionQueryArgs = useMemo(() => ({
+    classId,
+    assignmentId,
+    search: debouncedSubmissionSearch.trim() || undefined,
+    status: SERVER_STATUS_BY_FILTER[submissionStatusFilter] || undefined,
+    sortBy: serverSortFilter ? SERVER_SORT_BY_FILTER[serverSortFilter] : undefined,
+    sortDir: serverSortFilter ? SERVER_SORT_DIR_BY_FILTER[serverSortFilter] : undefined,
+  }), [
+    assignmentId,
+    classId,
+    debouncedSubmissionSearch,
+    serverSortFilter,
+    submissionStatusFilter,
+  ])
+  const hasRemoteSubmissionFilters = Boolean(
+    submissionQueryArgs.search || submissionQueryArgs.status
+  )
   const {
     currentData: submissionsResponse,
     isSuccess: isSubmissionsSuccess,
     isLoading: isSubmissionsLoading,
     error: submissionsError,
     refetch: refetchSubmissions,
-  } = useGetAssignmentSubmissionsQuery({
-    classId,
-    assignmentId,
-  }, { skip: !classId || !assignmentId })
+  } = useGetAssignmentSubmissionsQuery(submissionQueryArgs, {
+    skip: !classId || !assignmentId,
+  })
+  // The filtered response only carries matching submissions, so the roster keeps an
+  // unfiltered read (skipped until a search/status filter is actually applied).
+  const { currentData: unfilteredSubmissionsResponse } = useGetAssignmentSubmissionsQuery(
+    { classId, assignmentId },
+    { skip: !classId || !assignmentId || !hasRemoteSubmissionFilters }
+  )
   const { data: classDetailResponse } = useGetClassDetailQuery(classId, {
     skip: !classId,
   })
@@ -308,17 +360,56 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
     language,
     submissions,
   ])
+  const unfilteredSubmissions = hasRemoteSubmissionFilters
+    ? getSubmissionsFromResponse(unfilteredSubmissionsResponse)
+    : null
+  // The roster (enrolled members + every submission) stays unfiltered so a server-side
+  // search/status filter cannot mislabel rows whose submission was filtered out.
+  const rosterStudents = useMemo(() => {
+    if (!unfilteredSubmissions) return students
+    return buildSubmissionStudentList({
+      members: assignmentMembers,
+      submissions: unfilteredSubmissions.filter(isValidSubmissionRecord),
+      language,
+      formatDateTime,
+      fallbackName: gradingTranslations.studentLabel,
+    })
+  }, [
+    assignmentMembers,
+    formatDateTime,
+    gradingTranslations.studentLabel,
+    language,
+    students,
+    unfilteredSubmissions,
+  ])
+  // The server response still decides which students are listed, and in which order.
+  const listedStudents = useMemo(() => {
+    if (!hasRemoteSubmissionFilters) return rosterStudents
+    const rosterById = new Map(
+      rosterStudents.map((student) => [String(student.id), student])
+    )
+    const seenStudentIds = new Set()
+    return (rawSubmissions || [])
+      .map((submission) => rosterById.get(String(submission?.studentId)))
+      .filter((student) => {
+        if (!student) return false
+        const studentId = String(student.id)
+        if (seenStudentIds.has(studentId)) return false
+        seenStudentIds.add(studentId)
+        return true
+      })
+  }, [hasRemoteSubmissionFilters, rawSubmissions, rosterStudents])
   const activeStudent = useMemo(() => {
     if (activeSubmissionId) {
-      const found = students.find((student) => String(student.submissionId) === String(activeSubmissionId))
+      const found = rosterStudents.find((student) => String(student.submissionId) === String(activeSubmissionId))
       if (found) return found
     }
     if (activeStudentId) {
-      const found = students.find((student) => String(student.id) === String(activeStudentId))
+      const found = rosterStudents.find((student) => String(student.id) === String(activeStudentId))
       if (found) return found
     }
     return null
-  }, [students, activeSubmissionId, activeStudentId])
+  }, [rosterStudents, activeSubmissionId, activeStudentId])
 
   useEffect(() => {
     componentActiveRef.current = true
@@ -772,11 +863,20 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
       assignmentDueLabel={assignmentDueLabel}
       assignmentMaxScore={assignmentMaxScore}
       classId={classId}
-      students={students}
+      students={listedStudents}
       totalStudents={resolvedTotalStudents}
       studentSearch={studentSearch}
       activeFilter={activeFilter}
       currentPage={currentPage}
+      statsStudents={rosterStudents}
+      submissionSearch={submissionSearch}
+      onSubmissionSearchChange={setSubmissionSearch}
+      submissionStatusFilter={submissionStatusFilter}
+      onSubmissionStatusChange={setSubmissionStatusFilter}
+      submittedTimeFilter={submittedTimeFilter}
+      onSubmittedTimeChange={setSubmittedTimeFilter}
+      scoreFilter={scoreFilter}
+      onScoreChange={setScoreFilter}
       onBack={onBack}
       onToggleSubmissionsLock={handleToggleSubmissionsLock}
       onDownloadGradeSheet={handleDownloadGradeSheet}
@@ -787,7 +887,7 @@ const AssignmentSubmissionsContent = ({ assignment, assignmentId: assignmentIdPr
       isDownloadingGradeSheet={isDownloading}
       isBulkReturning={isBulkReturning}
       onSelectStudent={(studentArg) => {
-        const student = typeof studentArg === "object" ? studentArg : students.find(s => String(s.id) === String(studentArg))
+        const student = typeof studentArg === "object" ? studentArg : rosterStudents.find(s => String(s.id) === String(studentArg))
         if (student?.submissionId) {
           setSearchParams((currentParams) => getGradingSearchParams(
             currentParams,

@@ -5,6 +5,7 @@ import {
   formatTaskDueText,
   mapClassTableRow,
   mapTeacherClassSummary,
+  mapTeacherCourseSummary,
   mapUpcomingSession,
   normalizeCourseStatusKey,
   toApiStatusFilter,
@@ -42,6 +43,16 @@ describe("BUG-07: course status normalization and filtering", () => {
     expect(filterByStatus(items, "upcoming").map((i) => i.id)).toEqual([2])
     expect(filterByStatus(items, "archived").map((i) => i.id)).toEqual([4])
     expect(filterByStatus(items, "all").map((i) => i.id)).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe("C8: course/class summaries keep a missing status null", () => {
+  it("never fabricates TEACHING when the API omits the status", () => {
+    const course = mapTeacherCourseSummary({ id: 1, title: "No status" }, 0, {})
+    const cls = mapTeacherClassSummary({ id: 2, title: "No status" }, 0, {})
+
+    expect(course.status).toBeNull()
+    expect(cls.status).toBeNull()
   })
 })
 

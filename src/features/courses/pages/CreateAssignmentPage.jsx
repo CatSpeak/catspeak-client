@@ -36,6 +36,10 @@ import {
 } from "lucide-react"
 
 import { useAssignmentFormReducer } from "../hooks/useAssignmentFormReducer"
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard"
 import { useMemo } from "react"
 
 const isRecord = (value) => (
@@ -129,6 +133,54 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
     postToFeed,
   } = state
 
+  const formSnapshot = useMemo(
+    () => ({
+      title,
+      editorText,
+      dueDate,
+      dueTime,
+      allowLateSubmission,
+      submissionTypeFile,
+      submissionTypeText,
+      allowedFileTypes,
+      maxFiles,
+      enableGrading,
+      gradeScale,
+      resultRelease,
+      publishStatus,
+      postToFeed,
+      attachedFiles: attachedFiles.map(
+        (item) => item?.file?.name || item?.name || item?.id || "",
+      ),
+      existingAttachments: existingAttachments.length,
+    }),
+    [
+      title,
+      editorText,
+      dueDate,
+      dueTime,
+      allowLateSubmission,
+      submissionTypeFile,
+      submissionTypeText,
+      allowedFileTypes,
+      maxFiles,
+      enableGrading,
+      gradeScale,
+      resultRelease,
+      publishStatus,
+      postToFeed,
+      attachedFiles,
+      existingAttachments,
+    ],
+  )
+  const isDirty = useFormDirtyState(formSnapshot, { ready: true })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: !isSaving,
+    message:
+      ca.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  })
+
   const handleDrop = (e) => handleDropHook(e, ca)
   const handleFileSelect = (e) => handleFileSelectHook(e, ca)
 
@@ -172,7 +224,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
 
   // Handle Action Buttons
   const handleCancel = () => {
-    navigate(`/workspace/courses/class/${id}`)
+    confirmLeave(() => navigate(`/workspace/courses/class/${id}`))
   }
 
   const saveAssignment = async (status) => {
@@ -260,18 +312,18 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
       {/* ─── Breadcrumbs ─── */}
       <Breadcrumb
         items={[
-          { label: c.title || "Khóa học của tôi", onClick: () => navigate("/workspace/courses") },
+          { label: c.title || "Khóa học của tôi", onClick: () => confirmLeave(() => navigate("/workspace/courses")) },
           ...(classData.courseId
             ? [
               {
                 label: classData.courseName || classData.courseTitle || "Khóa học",
-                onClick: () => navigate(`/workspace/courses/details/${encodeURIComponent(String(classData.courseId))}`),
+                onClick: () => confirmLeave(() => navigate(`/workspace/courses/details/${encodeURIComponent(String(classData.courseId))}`)),
               },
             ]
             : []),
           {
             label: classData.name || classData.title || c.student?.classDetails || "Lớp học",
-            onClick: () => navigate(`/workspace/courses/class/${encodeURIComponent(String(id))}`),
+            onClick: () => confirmLeave(() => navigate(`/workspace/courses/class/${encodeURIComponent(String(id))}`)),
           },
           {
             label: assignmentId
@@ -339,7 +391,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center text-sm font-bold text-gray-800 dark:text-gray-200">
                 <span>{ca.attachmentsLabel || "Tài liệu đính kèm"}</span>
-                <span className="text-xs text-gray-400 dark:text-gray-500 font-medium">{ca.maxFilesNote || "Tối đa 5 files"}</span>
+                <span className="text-xs text-gray-400 dark:text-gray-400 font-medium">{ca.maxFilesNote || "Tối đa 5 files"}</span>
               </div>
 
               {/* Drag drop zone */}
@@ -367,7 +419,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                 </div>
                 <div
                   id="assignment-attachment-limits"
-                  className="text-xs text-gray-400 dark:text-gray-500 font-medium"
+                  className="text-xs text-gray-400 dark:text-gray-400 font-medium"
                 >
                   {ca.dropzoneSubText || "Hỗ trợ PDF, DOCX, XLSX, PPTX, JPG, PNG (Max 50MB/file)"}
                 </div>
@@ -403,7 +455,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                               {name}
                             </span>
                             {Number.isFinite(numericSize) && numericSize > 0 && (
-                              <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold">
+                              <span className="text-[10px] text-gray-400 dark:text-gray-400 font-semibold">
                                 {formatFileSize(numericSize)}
                               </span>
                             )}
@@ -412,7 +464,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                         <button
                           type="button"
                           onClick={() => removeExistingAttachment(idx)}
-                          className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-all"
+                          className="p-1.5 text-gray-400 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-all"
                           title={ca.deleteFile || "Delete file"}
                         >
                           <Trash2 size={16} />
@@ -435,7 +487,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                           <span className="text-xs font-bold text-gray-800 dark:text-gray-200 leading-tight truncate max-w-[200px] md:max-w-md">
                             {file.name}
                           </span>
-                          <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold">
+                          <span className="text-[10px] text-gray-400 dark:text-gray-400 font-semibold">
                             {file.size}
                           </span>
                         </div>
@@ -443,7 +495,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                       <button
                         type="button"
                         onClick={() => removeFile(file.id)}
-                        className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-all"
+                        className="p-1.5 text-gray-400 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-all"
                         title={ca.deleteFile || "Delete file"}
                       >
                         <Trash2 size={16} />
@@ -490,8 +542,8 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
             {/* 5. Cho phép nộp muộn */}
             <div className="bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-2xl p-4 flex justify-between items-center shadow-sm">
               <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-extrabold text-gray-850 dark:text-white">{ca.allowLateSubmission || "Cho phép nộp muộn"}</span>
-                <span className="text-[11px] text-gray-400 dark:text-gray-500 font-semibold">
+                <span className="text-sm font-extrabold text-gray-800 dark:text-white">{ca.allowLateSubmission || "Cho phép nộp muộn"}</span>
+                <span className="text-[11px] text-gray-400 dark:text-gray-400 font-semibold">
                   {ca.allowLateSubmissionSub || "Học sinh có thể nộp bài sau hạn chót"}
                 </span>
               </div>
@@ -726,7 +778,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                       <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />
                     )}
                   </button>
-                  <span className="text-xs font-semibold text-gray-750 dark:text-gray-200">
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                     {ca.publishNow || "Đăng ngay"}
                   </span>
                 </div>
@@ -753,7 +805,7 @@ const CreateAssignmentForm = ({ id, assignmentId, classData, initialAssignment, 
                       <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />
                     )}
                   </button>
-                  <span className="text-xs font-semibold text-gray-750 dark:text-gray-200">
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                     {ca.saveDraft || "Lưu nháp"}
                   </span>
                 </div>

@@ -87,3 +87,28 @@ describe("StudentCourseCard i18n (M3B)", () => {
     expect(html).toContain("Đã đóng đăng ký")
   })
 })
+
+describe("W2-FE S2/S8: closed enrollment is never emerald", () => {
+  it("renders 'Đã đóng đăng ký' in the neutral tone and keeps the card full-height", () => {
+    mockState.language = "vi"
+    mockState.t = { courses: viCourses, common: {} }
+
+    const html = renderToStaticMarkup(
+      <StudentCourseCard
+        course={{
+          id: 21,
+          type: "Course",
+          name: "Closed course",
+          openClassCount: 0,
+          remainingSlots: 0,
+          language: "ENGLISH",
+        }}
+      />,
+    )
+
+    expect(html).toContain("Đã đóng đăng ký")
+    expect(html).not.toContain("text-emerald-600")
+    expect(html).toContain("h-full")
+    expect(html).toContain('role="button"')
+  })
+})

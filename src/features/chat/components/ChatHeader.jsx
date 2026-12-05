@@ -15,6 +15,7 @@ import { getProfilePath } from "@/shared/utils/navigation"
 const ChatHeader = ({
   conversation,
   onBack,
+  backLabel,
   onToggleInfo,
   onToggleSearch,
   onStartCall,
@@ -60,18 +61,31 @@ const ChatHeader = ({
       : formatRelative(lastSeenTime)
 
   return (
-    <div className="flex items-center justify-between px-4 h-[72px] border-b border-border dark:border-[#3F3F3F] shrink-0">
-      <div className="flex items-center gap-4 min-w-0">
-        {/* Back button — visible on mobile only */}
-        <IconButton
-          onClick={onBack}
-          size="sm"
-          variant="ghost"
-          className="flex lg:hidden"
-          aria-label="Back to conversations"
-        >
-          <ArrowLeft />
-        </IconButton>
+    <div className="flex items-center justify-between gap-1 px-2 h-[72px] border-b border-border dark:border-[#3F3F3F] shrink-0 sm:gap-2 sm:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+        {/* Back button — visible on mobile/tablet below lg */}
+        {backLabel ? (
+          <button
+            type="button"
+            onClick={onBack}
+            title={backLabel}
+            aria-label={backLabel}
+            className="flex lg:hidden shrink-0 items-center gap-1 rounded-full px-2 py-1.5 min-h-[36px] text-xs font-semibold text-[#990011] dark:text-red-400 hover:bg-[#990011]/5 dark:hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline whitespace-nowrap">{backLabel}</span>
+          </button>
+        ) : (
+          <IconButton
+            onClick={onBack}
+            size="sm"
+            variant="ghost"
+            className="flex lg:hidden"
+            aria-label="Back to conversations"
+          >
+            <ArrowLeft />
+          </IconButton>
+        )}
 
         {/* Avatar */}
         {isGroup ? (
@@ -96,29 +110,37 @@ const ChatHeader = ({
         )}
 
         {/* Name + status */}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {!isGroup && friendId ? (
             <h2
               onClick={handleProfileClick}
+              title={name}
               className="font-semibold text-gray-900 dark:text-white truncate hover:underline hover:text-primary dark:hover:text-red-400 transition-colors cursor-pointer"
             >
               {name}
             </h2>
           ) : (
-            <h2 className="font-semibold text-gray-900 dark:text-white truncate">{name}</h2>
+            <h2 className="font-semibold text-gray-900 dark:text-white truncate" title={name}>
+              {name}
+            </h2>
           )}
-          {statusText && <p className="text-sm text-[#606060] dark:text-[#AAAAAA]">{statusText}</p>}
+          {statusText && (
+            <p className="truncate text-sm text-[#606060] dark:text-[#AAAAAA]">
+              {statusText}
+            </p>
+          )}
         </div>
       </div>
 
       {/* Action buttons */}
-      <div className="flex items-center">
+      <div className="flex shrink-0 items-center gap-0 sm:gap-1">
         {/* Voice Call button */}
         {onStartCall && (
           <IconButton
             onClick={() => onStartCall("audio")}
             size="sm"
             variant="ghost"
+            className="hidden xs:inline-flex"
             aria-label={t?.chat?.call?.voiceCall || "Voice call"}
             title={t?.chat?.call?.voiceCall || "Voice call"}
           >
@@ -132,6 +154,7 @@ const ChatHeader = ({
             onClick={() => onStartCall("video")}
             size="sm"
             variant="ghost"
+            className="hidden xs:inline-flex"
             aria-label={t?.chat?.call?.videoCall || "Video call"}
             title={t?.chat?.call?.videoCall || "Video call"}
           >

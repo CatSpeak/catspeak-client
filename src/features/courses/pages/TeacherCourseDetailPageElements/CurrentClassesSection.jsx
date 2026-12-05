@@ -60,7 +60,7 @@ const CurrentClassesSection = ({
 
       {/* Class Cards List */}
       {classes.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 auto-rows-fr items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {classes.map((cls) => {
             const classKey = cls.id || cls._id
             return (
@@ -83,7 +83,7 @@ const CurrentClassesSection = ({
         </div>
       ) : (
         /* Empty state card */
-        <div className="text-center py-8 px-4 text-gray-400 dark:text-gray-400 text-xs font-medium bg-gray-50/50 dark:bg-[#222222] border border-dashed border-gray-200 dark:border-[#3F3F3F] rounded-2xl flex flex-col items-center justify-center gap-3">
+        <div className="text-center py-8 px-4 text-gray-500 dark:text-gray-300 text-xs font-medium bg-gray-50/50 dark:bg-[#222222] border border-dashed border-gray-200 dark:border-[#3F3F3F] rounded-2xl flex flex-col items-center justify-center gap-3">
           <div className="w-10 h-10 rounded-full bg-white dark:bg-[#1A1A1A] shadow-sm border border-gray-100 dark:border-[#333333] flex items-center justify-center text-gray-400">
             <Pencil size={18} className="stroke-[1.8]" />
           </div>
@@ -91,7 +91,7 @@ const CurrentClassesSection = ({
             <h4 className="font-bold text-sm text-gray-700 dark:text-gray-200">
               {cd.noClassesYet || "No classes created yet"}
             </h4>
-            <p className="text-xs text-gray-400 font-medium max-w-[260px] leading-relaxed">
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium max-w-[260px] leading-relaxed">
               {cd.startByAdding ||
                 "Start by adding your first class to this course."}
             </p>

@@ -9,6 +9,7 @@ import React, {
 import { useGameSignaling } from "../hooks/useGameSignaling";
 import { useAuth } from "@/features/auth";
 import { useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
   useLocalParticipant,
   useParticipants,
@@ -72,6 +73,16 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
   const { user } = useAuth();
   const { id: roomId } = useParams();
   const { t } = useLanguage();
+
+  // GameHub expects the numeric cath-api room id. Class rooms use
+  // "class-{id}" in the URL, so prefer the apiRoomId carried by videoCall.
+  const apiRoomId = useSelector((state) => state.videoCall?.callInfo?.apiRoomId);
+  const gameRoomId =
+    Number(apiRoomId) > 0
+      ? Number(apiRoomId)
+      : Number(roomId) > 0
+        ? Number(roomId)
+        : null;
 
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants();
@@ -328,14 +339,24 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       resetGameStates();
     },
     GAME_ERROR: (payload) => {
+      // Membership is checked by the hub; a spectator/observer failing this
+      // check is not actionable and must not spam the in-call UI.
+      if (payload.code === "FORBIDDEN") {
+        setGameState("idle");
+        resetGameStates();
+        return;
+      }
       if (payload.code === "GAME_DISABLED") {
         toast.error(
           payload.message ||
             t.rooms?.game?.crackIt?.gameDisabledByHost ||
             "The host turned the game off.",
+          { id: "game-error" },
         );
       } else {
-        toast.error(payload.message || "An error occurred.");
+        toast.error(payload.message || "An error occurred.", {
+          id: "game-error",
+        });
       }
       setGameState("idle");
       resetGameStates();
@@ -613,16 +634,18 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     },
   });
 
+  // C9-ROOM-01: single source of truth for GameHub room membership. Join on
+  // connect (numeric apiRoomId preferred over the URL slug) and leave on
+  // teardown/room change so the hub never keeps a stale member or keeps
+  // LongPolling after the call ended. `send` already swallows invoke errors.
   useEffect(() => {
-    const targetRoom = roomId || "general";
-    if (connection.isConnected) {
-      connection.send("JoinRoom", targetRoom);
-      return () => {
-        connection.send("LeaveRoom", targetRoom);
-      };
-    }
+    if (!connection.isConnected || !gameRoomId) return undefined;
+    connection.send("JoinRoom", gameRoomId);
+    return () => {
+      connection.send("LeaveRoom", gameRoomId);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connection.isConnected, roomId]);
+  }, [connection.isConnected, gameRoomId]);
 
   // Picture IT Audio Ducking
   const previousVolumesRef = useRef(new Map());
@@ -737,11 +760,11 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
 
       const playerCount = players.length;
 
-      if (connection.isConnected && roomId) {
-        connection.send("JoinRoom", roomId || "general");
+      if (connection.isConnected && gameRoomId) {
+        connection.send("JoinRoom", gameRoomId);
         if (type === "picture-it" || type === "picture_it") {
           connection.send("StartPictureItGame", {
-            RoomId: roomId || "general",
+            RoomId: gameRoomId,
             Language: language || roomLanguage,
             Level: level,
             Players: players,
@@ -751,7 +774,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
             game_type: "crack_it",
             level,
             language: language || roomLanguage,
-            roomId: roomId || "general",
+            roomId: gameRoomId,
             player_count: playerCount,
           });
         }
@@ -765,7 +788,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     [
       connection,
       roomLanguage,
-      roomId,
+      gameRoomId,
       participants,
       currentUserId,
       resetGameStates,
@@ -796,12 +819,6 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     return () => window.removeEventListener("hostStartGame", handleHostStart);
   }, [startGame, gameState]);
 
-  // Auto-join room in SignalR GameHub when connected
-  useEffect(() => {
-    if (connection.isConnected && roomId) {
-      connection.send("JoinRoom", roomId);
-    }
-  }, [connection, roomId]);
 
   const effectiveIsSpectator = React.useMemo(() => {
     if (isSpectator) return true;
@@ -836,7 +853,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
           user?.fullName ||
           user?.username ||
           "Anonymous",
-        roomId: roomId || "general",
+        roomId: gameRoomId,
       };
       connection.send("SubmitCrackItAnswer", payload);
     },
@@ -845,7 +862,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       currentUserId,
       localParticipantName,
       user,
-      roomId,
+      gameRoomId,
       effectiveIsSpectator,
     ],
   );
@@ -854,33 +871,35 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
   // Mic được share từ room state — không tự bật/tắt mic trong game.
   const startPictureItDescribe = useCallback(() => {
     if (effectiveIsSpectator) return;
-    connection.send("PictureItDescribeStart", roomId || "general");
-  }, [connection, roomId, effectiveIsSpectator]);
+    connection.send("PictureItDescribeStart", gameRoomId);
+  }, [connection, gameRoomId, effectiveIsSpectator]);
 
   const endPictureItDescribe = useCallback(() => {
     if (effectiveIsSpectator) return;
-    connection.send("PictureItDescribeEnd", roomId || "general");
-  }, [connection, roomId, effectiveIsSpectator]);
+    connection.send("PictureItDescribeEnd", gameRoomId);
+  }, [connection, gameRoomId, effectiveIsSpectator]);
 
   const submitPictureItFlag = useCallback(() => {
     if (effectiveIsSpectator) return;
-    connection.send("PictureItSubmitFlag", roomId || "general");
-  }, [connection, roomId, effectiveIsSpectator]);
+    connection.send("PictureItSubmitFlag", gameRoomId);
+  }, [connection, gameRoomId, effectiveIsSpectator]);
 
   const submitPictureItRating = useCallback(
     (score) => {
       if (effectiveIsSpectator) return;
-      connection.send("PictureItSubmitRating", roomId || "general", score);
+      connection.send("PictureItSubmitRating", gameRoomId, score);
       setPictureItState((prev) => ({ ...prev, myRatingSubmitted: true }));
     },
-    [connection, roomId, effectiveIsSpectator],
+    [connection, gameRoomId, effectiveIsSpectator],
   );
 
   // General Exit
   const exitGame = useCallback(() => {
     if (!effectiveIsSpectator) {
       // Người chơi bấm thoát -> Gửi PlayerLeaveGame lên BE, đánh dấu leftPlayers & chuyển sang Spectator mode (xem tiếp)
-      connection.send("PlayerLeaveGame", roomId || "general");
+      if (connection.isConnected && gameRoomId) {
+        connection.send("PlayerLeaveGame", gameRoomId);
+      }
       if (currentUserId != null) {
         setLeftPlayers((prev) => new Set(prev).add(currentUserId.toString()));
       }
@@ -897,7 +916,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     }
   }, [
     connection,
-    roomId,
+    gameRoomId,
     effectiveIsSpectator,
     currentUserId,
     resetGameStates,

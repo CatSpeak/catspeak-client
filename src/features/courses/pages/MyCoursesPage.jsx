@@ -209,35 +209,43 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
   )
 
   const courseList = useMemo(
-    () => coursesRaw.map((course, index) => mapTeacherCourseSummary(
-      course,
-      index,
-      {
-        classCount: c.classCount,
-        noClasses: c.noClasses || "Chưa có lớp",
-        studentsCount: c.studentsCount,
-        free: c.free || "Miễn phí",
-        tba: c.workspaceUi?.tba,
-      },
-      formatDate,
-    )),
+    () => coursesRaw.map((course, index) => ({
+      // mapTeacherCourseSummary defaults a null status to TEACHING; keep the
+      // real API value so the status pill never fabricates "Đang dạy".
+      ...mapTeacherCourseSummary(
+        course,
+        index,
+        {
+          classCount: c.classCount,
+          noClasses: c.noClasses || "Chưa có lớp",
+          studentsCount: c.studentsCount,
+          free: c.free || "Miễn phí",
+          tba: c.workspaceUi?.tba,
+        },
+        formatDate,
+      ),
+      status: course.status || "",
+    })),
     [coursesRaw, c.classCount, c.noClasses, c.studentsCount, c.free, c.workspaceUi?.tba, formatDate],
   )
 
   const classList = useMemo(
-    () => classesRaw.map((cls, index) => mapTeacherClassSummary(
-      cls,
-      index,
-      {
-        notAvailable: c.workspaceUi?.notAvailable,
-        studentsRatio: c.allClasses?.studentsRatio,
-        studentsCount: c.studentsCount,
-        tba: c.workspaceUi?.tba,
-      },
-      formatDate,
-      formatScheduleTime,
-      formatScheduleDays,
-    )),
+    () => classesRaw.map((cls, index) => ({
+      ...mapTeacherClassSummary(
+        cls,
+        index,
+        {
+          notAvailable: c.workspaceUi?.notAvailable,
+          studentsRatio: c.allClasses?.studentsRatio,
+          studentsCount: c.studentsCount,
+          tba: c.workspaceUi?.tba,
+        },
+        formatDate,
+        formatScheduleTime,
+        formatScheduleDays,
+      ),
+      status: cls.status || "",
+    })),
     [
       classesRaw,
       c.allClasses?.studentsRatio,
@@ -447,7 +455,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
                   <button
                     type="button"
                     onClick={() => navigate(isCoursesTab ? "/workspace/courses/create" : "/workspace/classes/create-class")}
-                    className="h-9 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white font-semibold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
+                    className="h-9 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white font-semibold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer"
                   >
                     <Plus size={15} />
                     <span>
@@ -458,7 +466,7 @@ const MyCoursesPage = ({ initialTab = "courses" }) => {
               }
             />
           ) : (
-            <div className={viewMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" : "flex flex-col gap-4"}>
+            <div className={viewMode === "grid" ? "grid grid-cols-1 gap-6 auto-rows-fr sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "flex flex-col gap-4"}>
               {filteredDisplayList.map((item) => (
                 <CourseManagementCard
                   key={item.id}

@@ -1,8 +1,39 @@
 /**
- * Định dạng số tiền sang chuẩn VND
+ * Locale used for currency/date formatting, mapped from the active interface
+ * language (vi / en / ja / zh).
  */
-export const formatCurrency = (amount) => {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount)
+const FORMAT_LOCALES = {
+  vi: 'vi-VN',
+  en: 'en-US',
+  ja: 'ja-JP',
+  zh: 'zh-CN',
+}
+
+/**
+ * Resolves the Intl locale for the given interface language, falling back to
+ * the persisted language and then to the document language.
+ */
+export const resolveFormattingLocale = (language) => {
+  if (language && FORMAT_LOCALES[language]) return FORMAT_LOCALES[language]
+  try {
+    const saved = localStorage.getItem('interfaceLanguage')
+    if (saved && FORMAT_LOCALES[saved]) return FORMAT_LOCALES[saved]
+  } catch {
+    // Storage can be unavailable (private mode); fall through to <html lang>.
+  }
+  const documentLanguage =
+    typeof document !== 'undefined' ? document.documentElement.lang : ''
+  return FORMAT_LOCALES[documentLanguage] || FORMAT_LOCALES.vi
+}
+
+/**
+ * Định dạng số tiền sang chuẩn VND theo ngôn ngữ giao diện hiện tại.
+ */
+export const formatCurrency = (amount, language) => {
+  return new Intl.NumberFormat(resolveFormattingLocale(language), {
+    style: 'currency',
+    currency: 'VND',
+  }).format(amount)
 }
 
 /**
@@ -58,7 +89,7 @@ import { VOUCHER_INELIGIBLE_REASON } from './billingErrorCodes'
  * @param {object} [context] - `{ orderAmount, category }`
  */
 export const translateIneligibleReason = (voucher, tc, context = {}) => {
-  const { orderAmount, category } = context
+  const { orderAmount, category, language } = context
   const code = typeof voucher === 'object' && voucher !== null
     ? voucher.ineligibleReasonCode
     : undefined
@@ -83,8 +114,8 @@ export const translateIneligibleReason = (voucher, tc, context = {}) => {
         return tc.ineligible
       }
       return (tc.reasonMinOrder || tc.ineligible)
-        .replace('{{minAmount}}', formatCurrency(minAmount))
-        .replace('{{currentAmount}}', formatCurrency(orderAmount))
+        .replace('{{minAmount}}', formatCurrency(minAmount, language))
+        .replace('{{currentAmount}}', formatCurrency(orderAmount, language))
     }
     default:
       break

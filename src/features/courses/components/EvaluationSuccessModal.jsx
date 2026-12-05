@@ -60,6 +60,7 @@ const EvaluationSuccessModal = ({
       onClose={onClose}
       showCloseButton={false}
       fullScreenOnMobile={false}
+      ariaLabel={successT.title || "Đánh giá thành công"}
       bodyClassName="p-0 !mb-0"
       className="max-w-[440px] w-full rounded-3xl border border-gray-100 dark:border-[#3F3F3F] shadow-2xl overflow-hidden bg-white dark:bg-[#1A1A1A]"
     >
@@ -68,7 +69,7 @@ const EvaluationSuccessModal = ({
           type="button"
           aria-label={successT.close || "Đóng"}
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-[#2A2A2A] dark:hover:text-gray-300"
+          className="absolute right-4 top-4 rounded-full p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-[#2A2A2A] dark:hover:text-gray-300"
         >
           <X size={18} />
         </button>

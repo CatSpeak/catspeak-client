@@ -1,6 +1,30 @@
 import React, { useState } from 'react';
 import { useLanguage } from "@/shared/context/LanguageContext";
 
+const BADGE_BASE =
+  'px-2.5 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap';
+
+// Distinct tones per quiz state: neutral = not started, sky = scheduled,
+// blue = submitted, emerald = passed, rose = failed/expired, amber = in progress.
+const TONE_CLASSES = {
+  neutral:
+    'bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#3F3F3F]',
+  sky: 'bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/40',
+  blue: 'bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900/40',
+  success:
+    'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/40',
+  warning:
+    'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/40',
+  danger:
+    'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/40',
+};
+
+const Badge = ({ tone = 'neutral', children }) => (
+  <span className={`${BADGE_BASE} ${TONE_CLASSES[tone] || TONE_CLASSES.neutral}`}>
+    {children}
+  </span>
+);
+
 const QuizStatusBadge = ({ quiz, isCompleted, closeTime }) => {
   const [nowMs] = useState(() => Date.now());
   const { t } = useLanguage();
@@ -14,20 +38,24 @@ const QuizStatusBadge = ({ quiz, isCompleted, closeTime }) => {
   const isDone = recordStatus === "completed" || recordStatus === "submitted" || recordStatus === "graded" || isCompleted;
   const isInProgress = recordStatus === "inprogress";
 
+  if (recordStatus === "passed") {
+    return <Badge tone="success">{cg.quizStatusPassed || "Đạt"}</Badge>;
+  }
+
+  if (recordStatus === "failed") {
+    return <Badge tone="danger">{cg.quizStatusFailed || "Không đạt"}</Badge>;
+  }
+
   if (isDone) {
-    return (
-      <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900/40 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
-        {cg.quizStatusSubmitted || "Đã làm"}
-      </span>
-    );
+    return <Badge tone="blue">{cg.quizStatusSubmitted || "Đã nộp"}</Badge>;
   }
 
   if (isInProgress) {
     return (
-      <span className="bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900/40 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap flex items-center gap-1">
-        <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
+      <Badge tone="warning">
+        <span className="mr-1 inline-block w-1.5 h-1.5 align-middle rounded-full bg-amber-500 animate-pulse" />
         {cg.quizStatusInProgress || "Đang làm"}
-      </span>
+      </Badge>
     );
   }
 
@@ -37,11 +65,7 @@ const QuizStatusBadge = ({ quiz, isCompleted, closeTime }) => {
   const isExpired = quizStatusLower === "closed" || (closeTimeMs > 0 && closeTimeMs < nowMs);
 
   if (isExpired) {
-    return (
-      <span className="bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 px-2.5 py-1 rounded-full border border-red-200 dark:border-red-900/40 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
-        {cg.badgeExpired || "Hết hạn"}
-      </span>
-    );
+    return <Badge tone="danger">{cg.badgeExpired || "Hết hạn"}</Badge>;
   }
 
   const isUpcoming =
@@ -49,18 +73,10 @@ const QuizStatusBadge = ({ quiz, isCompleted, closeTime }) => {
     (Number.isFinite(openTimeMs) && openTimeMs > 0 && openTimeMs > nowMs);
 
   if (isUpcoming) {
-    return (
-      <span className="bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 px-2.5 py-1 rounded-full border border-sky-200 dark:border-sky-900/40 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
-        {cg.badgeUpcomingOpen || "Sắp mở"}
-      </span>
-    );
+    return <Badge tone="sky">{cg.badgeUpcomingOpen || "Sắp mở"}</Badge>;
   }
 
-  return (
-    <span className="bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 px-2.5 py-1 rounded-full border border-red-200 dark:border-red-900/40 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
-      {cg.quizStatusToDo || "Chưa làm"}
-    </span>
-  );
+  return <Badge tone="neutral">{cg.quizStatusToDo || "Chưa làm"}</Badge>;
 };
 
 export default QuizStatusBadge;

@@ -72,6 +72,15 @@ const AssignmentSubmissionsList = ({
   isDownloadingGradeSheet,
   isBulkReturning,
   onSelectStudent,
+  statsStudents,
+  submissionSearch = "",
+  onSubmissionSearchChange,
+  submissionStatusFilter = "all",
+  onSubmissionStatusChange,
+  submittedTimeFilter = "all",
+  onSubmittedTimeChange,
+  scoreFilter = "all",
+  onScoreChange,
 }) => {
   const { t } = useLanguage()
   const navigate = useNavigate()
@@ -84,11 +93,7 @@ const AssignmentSubmissionsList = ({
 
   const [showMoreMenu, setShowMoreMenu] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [submissionSearch, setSubmissionSearch] = useState("")
-  const [submissionStatusFilter, setSubmissionStatusFilter] = useState("all")
-  const [submittedTimeFilter, setSubmittedTimeFilter] = useState("all")
   const [gradingStatusFilter, setGradingStatusFilter] = useState("all")
-  const [scoreFilter, setScoreFilter] = useState("all")
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false)
   const [openColumnFilter, setOpenColumnFilter] = useState(null)
   const [page, setPage] = useState(1)
@@ -104,8 +109,8 @@ const AssignmentSubmissionsList = ({
   }, [showMoreMenu])
 
   const stats = useMemo(
-    () => getSubmissionStats(students, totalStudents),
-    [students, totalStudents],
+    () => getSubmissionStats(statsStudents || students, totalStudents),
+    [statsStudents, students, totalStudents],
   )
 
   const submissionStatusOptions = [
@@ -475,7 +480,7 @@ const AssignmentSubmissionsList = ({
                 type="text"
                 value={submissionSearch}
                 onChange={(e) => {
-                  setSubmissionSearch(e.target.value)
+                  onSubmissionSearchChange?.(e.target.value)
                   setPage(1)
                 }}
                 placeholder={qg.searchPlaceholder || gradingTranslations.searchStudentsPlaceholder || "Tìm kiếm học viên..."}
@@ -511,12 +516,12 @@ const AssignmentSubmissionsList = ({
           qg={qg}
           submissionStatusFilter={submissionStatusFilter}
           onSelectSubmissionStatus={(val) => {
-            setSubmissionStatusFilter(val)
+            onSubmissionStatusChange?.(val)
             setPage(1)
           }}
           submittedTimeFilter={submittedTimeFilter}
           onSelectSubmittedTime={(val) => {
-            setSubmittedTimeFilter(val)
+            onSubmittedTimeChange?.(val)
             setPage(1)
           }}
           gradingStatusFilter={gradingStatusFilter}
@@ -526,7 +531,7 @@ const AssignmentSubmissionsList = ({
           }}
           scoreFilter={scoreFilter}
           onSelectScore={(val) => {
-            setScoreFilter(val)
+            onScoreChange?.(val)
             setPage(1)
           }}
           submissionStatusOptions={submissionStatusOptions}
@@ -579,7 +584,7 @@ const AssignmentSubmissionsList = ({
         onClose={() => setIsMobileFilterOpen(false)}
         submissionStatusFilter={submissionStatusFilter}
         onSelectSubmissionStatus={(val) => {
-          setSubmissionStatusFilter(val)
+          onSubmissionStatusChange?.(val)
           setPage(1)
         }}
         gradingStatusFilter={gradingStatusFilter}
@@ -589,16 +594,16 @@ const AssignmentSubmissionsList = ({
         }}
         scoreFilter={scoreFilter}
         onSelectScore={(val) => {
-          setScoreFilter(val)
+          onScoreChange?.(val)
           setPage(1)
         }}
         submissionStatusOptions={submissionStatusOptions}
         gradingStatusOptions={gradingStatusOptions}
         scoreOptions={scoreOptions}
         onReset={() => {
-          setSubmissionStatusFilter("all")
+          onSubmissionStatusChange?.("all")
           setGradingStatusFilter("all")
-          setScoreFilter("all")
+          onScoreChange?.("all")
           setPage(1)
         }}
         qg={qg}

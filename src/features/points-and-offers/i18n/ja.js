@@ -97,6 +97,9 @@ export const ja = {
         exploreAction: "特典を探す",
       },
       item: {
+        badgeUnused: "未使用",
+        badgeUsed: "使用済み",
+        badgeExpired: "期限切れ",
         copyCode: "コードをコピー",
         useNow: "今すぐ使う",
         copyTooltip: "コードをコピー",

@@ -151,4 +151,59 @@ describe("AssignmentDetailView submission lock", () => {
 
     act(() => root.unmount())
   })
+
+  it("W1-11: shows grade / maxScore and only the teacher comment in the feedback panel", () => {
+    const root = renderView(container, {
+      id: 10,
+      name: "Essay",
+      status: "Published",
+      allowLateSubmission: false,
+      allowFileSubmission: true,
+      allowTextSubmission: false,
+      maxFiles: 1,
+      allowedFileTypes: ["pdf"],
+      maxScore: 100,
+      studentSubmission: {
+        id: 5,
+        status: "Graded",
+        grade: 90,
+        comment: "Nhận xét của giảng viên",
+        contentText: "Bài làm của học viên",
+        files: "[]",
+        submittedAt: "2026-01-01T00:00:00Z",
+      },
+    })
+
+    expect(container.textContent).toMatch(/90\s*\/\s*100/)
+    expect(container.textContent).toContain("Nhận xét của giảng viên")
+    expect(container.textContent).not.toContain("Bài làm của học viên")
+
+    act(() => root.unmount())
+  })
+
+  it("W1-11: shows an ungraded placeholder instead of 0 when no grade exists", () => {
+    const root = renderView(container, {
+      id: 10,
+      name: "Essay",
+      status: "Published",
+      allowLateSubmission: false,
+      allowFileSubmission: true,
+      allowTextSubmission: false,
+      maxFiles: 1,
+      allowedFileTypes: ["pdf"],
+      maxScore: 100,
+      studentSubmission: {
+        id: 5,
+        status: "Graded",
+        files: "[]",
+        submittedAt: "2026-01-01T00:00:00Z",
+      },
+    })
+
+    expect(container.textContent).toContain("—")
+    expect(container.textContent).not.toMatch(/\b0\s*\/\s*100\b/)
+    expect(container.textContent).not.toContain("Bài làm của học viên")
+
+    act(() => root.unmount())
+  })
 })

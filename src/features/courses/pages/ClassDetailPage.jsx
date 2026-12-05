@@ -32,6 +32,7 @@ import CreatePostTypeModal from "../components/CreatePostTypeModal"
 import { useAuth } from "@/features/auth"
 import { useRoleOverride } from "../components/RoleSwitcher"
 import { normalizeCoHost } from "@/features/co-host/constants"
+import useOpenClassChat from "@/features/chat/hooks/useOpenClassChat"
 
 const ClassLectureHallPage = lazy(
   () => import("../components/lecture-hall/pages/ClassLectureHallPage"),
@@ -70,6 +71,7 @@ const ClassDetailPage = () => {
   const { id } = useParams()
   const navigate = useNavigate()
   const { language, t } = useLanguage()
+  const openClassChat = useOpenClassChat()
   const { formatWeeklySchedule } = useTimezone()
   const c = t.courses || {}
   const cd = c.classDetail || {}
@@ -312,13 +314,13 @@ const ClassDetailPage = () => {
               {/* Trò chuyện button */}
               <button
                 type="button"
-                onClick={() => {
-                  if (classData?.chatGroupId) {
-                    navigate(`/chat/${classData.chatGroupId}`)
-                  } else {
-                    navigate("/chat")
-                  }
-                }}
+                onClick={() =>
+                  openClassChat({
+                    classId: id,
+                    chatGroupId: classData?.chatGroupId,
+                    isTeacher: true,
+                  })
+                }
                 className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
               >
                 <span>{c.student?.chat || "Chat"}</span>

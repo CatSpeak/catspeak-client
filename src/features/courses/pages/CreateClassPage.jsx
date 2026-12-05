@@ -58,6 +58,10 @@ import ClassScheduleCalendarPreview from "../components/ClassScheduleCalendarPre
 import ClassCreationOptions from "../components/ClassCreationOptions"
 import { normalizeClassCreationParticipants } from "../utils/classCreationParticipants"
 import { classTimeToIso, normalizeClassInvitees, assertExistingScheduleSupport, parseCalendarDate, RECURRENCE_DAYS } from "../utils/classRecurrence"
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard"
 
 const DAYS_OF_WEEK = [
   { key: "monday", label: "Mon", code: "T2", fullName: "Monday" },
@@ -260,6 +264,72 @@ const CreateClassPage = () => {
   } = state
   const { userTimeZone, toIsoInZone } = useTimezone()
 
+  const classFormSnapshot = useMemo(
+    () => ({
+      courseId,
+      className,
+      selectedLanguage,
+      level,
+      admissionStart,
+      admissionStartHours,
+      admissionEnd,
+      admissionEndHours,
+      startDate,
+      startDateHours,
+      retentionDays,
+      sessions,
+      recurrence,
+      capacity,
+      description,
+      fee,
+      requireMinAttendance,
+      minAttendanceRate,
+      lateAttendancePolicy,
+      includeLateAttendance,
+      thumbnail: thumbnailFile?.name || thumbnailPreview || "",
+      checkedDays,
+      timeSlots,
+    }),
+    [
+      courseId,
+      className,
+      selectedLanguage,
+      level,
+      admissionStart,
+      admissionStartHours,
+      admissionEnd,
+      admissionEndHours,
+      startDate,
+      startDateHours,
+      retentionDays,
+      sessions,
+      recurrence,
+      capacity,
+      description,
+      fee,
+      requireMinAttendance,
+      minAttendanceRate,
+      lateAttendancePolicy,
+      includeLateAttendance,
+      thumbnailFile,
+      thumbnailPreview,
+      checkedDays,
+      timeSlots,
+    ],
+  )
+  const isFormHydrated =
+    (!isEditMode && !isRecoverMode) || Boolean(className && startDate)
+  const isDirty = useFormDirtyState(classFormSnapshot, {
+    ready: isFormHydrated,
+    resetKey: formInstanceKey,
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: !isCreating && !isUpdating && !isDeleting && !showDeleteModal,
+    message:
+      cc.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  })
+
   const startDateWeekdayMismatch = useMemo(() => {
     if (isEditMode || !startDate) return false
     const hasCheckedDay = Object.values(checkedDays || {}).some(Boolean)
@@ -383,7 +453,7 @@ const CreateClassPage = () => {
         </div>
         <table className="w-full text-left text-[11px] border-collapse">
           <thead>
-            <tr className="border-b border-gray-100 dark:border-[#3F3F3F] text-gray-400 dark:text-gray-500 font-semibold">
+            <tr className="border-b border-gray-100 dark:border-[#3F3F3F] text-gray-400 dark:text-gray-400 font-semibold">
               <th className="py-1 pr-2">{cc.classOpeningFeeTierHeader || "Quy mô lớp"}</th>
               <th className="py-1 px-2 text-right">{cc.classOpeningFeeHeader || "Phí mở lớp"}</th>
               <th className="py-1 pl-2 text-right">{cc.commissionRateHeader || "Hoa hồng"}</th>
@@ -804,7 +874,7 @@ const CreateClassPage = () => {
       {/* ─── Breadcrumb ─── */}
       <Breadcrumb
         items={[
-          { label: c.title || "Khóa học của tôi", onClick: isFormBusy ? undefined : () => navigate("/workspace/courses") },
+          { label: c.title || "Khóa học của tôi", onClick: isFormBusy ? undefined : () => confirmLeave(() => navigate("/workspace/courses")) },
           { label: pageTitle },
         ]}
       />
@@ -813,7 +883,7 @@ const CreateClassPage = () => {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => confirmLeave(() => navigate(-1))}
           disabled={isFormBusy}
           className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-sm flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
           title={t.back || t.common?.back || "Quay lại"}
@@ -837,14 +907,14 @@ const CreateClassPage = () => {
         </h2>
 
         {/* Form Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 flex-1">
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 flex-1">
 
           {/* LEFT COLUMN: Main input fields (Span 3 of 5) */}
-          <div className="lg:col-span-3 flex flex-col gap-5">
+          <div className="xl:col-span-3 flex flex-col gap-5">
 
             {/* Course Selector */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <label htmlFor="class-course" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 {cc.belongsToCourseOptional || cc.belongsToCourse || "Belongs to Course (Optional)"}
               </label>
               <Dropdown
@@ -856,16 +926,19 @@ const CreateClassPage = () => {
                 dropdownClassName="w-full"
                 trigger={(isOpen, selectedOption, toggle) => (
                   <button
+                    id="class-course"
                     type="button"
                     onClick={toggle}
+                    aria-invalid={Boolean(errors.courseId)}
+                    aria-describedby={errors.courseId ? "class-course-error" : undefined}
                     disabled={isEditMode || isRecoverMode || !!initialCourseId}
                     className={`w-full h-11 px-4 rounded-xl flex items-center justify-between gap-2 transition bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B] cursor-pointer text-sm font-semibold disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A] ${errors.courseId ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                       }`}
                   >
-                    <span className={courseId ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-500 font-normal truncate"}>
+                    <span className={courseId ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-400 font-normal truncate"}>
                       {selectedOption?.label || (courseId ? lockedCourseTitle : (cc.noCourseOption || cc.selectCourseOption || "-- Standalone Class (No Course) --"))}
                     </span>
-                    <ChevronDown size={14} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown size={14} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                 )}
               />
@@ -873,10 +946,13 @@ const CreateClassPage = () => {
 
             {/* Class Name */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.className} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+              <label htmlFor="class-name" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.className} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
               <input
+                id="class-name"
                 type="text"
                 value={className}
+                aria-invalid={Boolean(errors.className)}
+                aria-describedby={errors.className ? "class-name-error" : undefined}
                 onChange={(e) => {
                   setField("className", e.target.value)
                   clearError("className")
@@ -885,12 +961,17 @@ const CreateClassPage = () => {
                 placeholder={cc.placeholderClassName || "Enter class name"}
                 className={`w-full h-11 px-4 bg-white dark:bg-[#222222] border ${errors.className ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B]"} outline-none rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500 disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A]`}
               />
+              {errors.className && (
+                <p id="class-name-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.classNameRequired || cc.toastEnterClassName || "Vui lòng nhập tên lớp học."}
+                </p>
+              )}
             </div>
 
             {/* Language & Level Select Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.language} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-language" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.language} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <Dropdown
                   options={languageOptions}
                   value={selectedLanguage}
@@ -904,23 +985,31 @@ const CreateClassPage = () => {
                   dropdownClassName="w-full"
                   trigger={(isOpen, selectedOption, toggle) => (
                     <button
+                      id="class-language"
                       type="button"
                       onClick={toggle}
+                      aria-invalid={Boolean(errors.selectedLanguage)}
+                      aria-describedby={errors.selectedLanguage ? "class-language-error" : undefined}
                       disabled={isRecoverMode || !!initialCourseId || !!courseId}
                       className={`w-full h-11 px-4 rounded-xl flex items-center justify-between gap-2 transition bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B] cursor-pointer text-sm font-semibold disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A] ${errors.selectedLanguage ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                         }`}
                     >
-                      <span className={selectedLanguage ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-500 font-normal truncate"}>
+                      <span className={selectedLanguage ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-400 font-normal truncate"}>
                         {selectedOption?.label || (selectedLanguage ? getLocalizedLanguageName(selectedLanguage, t) : (c.languagePlaceholder || cc.languagePlaceholder || "—"))}
                       </span>
-                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                     </button>
                   )}
                 />
+                {errors.selectedLanguage && (
+                  <p id="class-language-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.languageRequired || cc.toastSelectLanguage || "Vui lòng chọn ngôn ngữ."}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.level} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-level" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.level} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <Dropdown
                   options={levelOptions}
                   value={level}
@@ -933,19 +1022,27 @@ const CreateClassPage = () => {
                   dropdownClassName="w-full"
                   trigger={(isOpen, selectedOption, toggle) => (
                     <button
+                      id="class-level"
                       type="button"
                       onClick={toggle}
+                      aria-invalid={Boolean(errors.level)}
+                      aria-describedby={errors.level ? "class-level-error" : undefined}
                       disabled={!selectedLanguage || isRecoverMode || isLevelDisabled}
                       className={`w-full h-11 px-4 rounded-xl flex items-center justify-between gap-2 transition bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B] cursor-pointer text-sm font-semibold disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A] ${errors.level ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                         }`}
                     >
-                      <span className={level ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-500 font-normal truncate"}>
+                      <span className={level ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-400 font-normal truncate"}>
                         {selectedOption?.label || level || (c.levelPlaceholder || "Eg. A1, B2...")}
                       </span>
-                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                     </button>
                   )}
                 />
+                {errors.level && (
+                  <p id="class-level-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.levelRequired || cc.toastSelectLevel || "Vui lòng chọn trình độ."}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -953,7 +1050,7 @@ const CreateClassPage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Number of Sessions */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.numberOfSessions} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-sessions" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.numberOfSessions} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <div className={`flex items-center bg-white dark:bg-[#222222] border ${errors.sessions ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus-within:border-[#990011] dark:focus-within:border-[#FF6B6B]"} rounded-xl overflow-hidden h-11 transition-all`}>
                   <button
                     type="button"
@@ -964,7 +1061,10 @@ const CreateClassPage = () => {
                     <Minus size={14} />
                   </button>
                   <input
+                    id="class-sessions"
                     type="number"
+                    aria-invalid={Boolean(errors.sessions)}
+                    aria-describedby={errors.sessions ? "class-sessions-error" : undefined}
                     value={recurrence.endCondition === "until" ? effectiveSessions : sessions}
                     disabled={recurrence.endCondition === "until"}
                     onChange={(e) => {
@@ -982,11 +1082,16 @@ const CreateClassPage = () => {
                     <Plus size={14} />
                   </button>
                 </div>
+                {errors.sessions && (
+                  <p id="class-sessions-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.sessionsRequired || cc.toastEnterSessions || "Vui lòng nhập số buổi hợp lệ."}
+                  </p>
+                )}
               </div>
 
               {/* Capacity */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.capacity} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-capacity" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.capacity} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <div className={`flex items-center bg-white dark:bg-[#222222] border ${errors.capacity ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus-within:border-[#990011] dark:focus-within:border-[#FF6B6B]"} rounded-xl overflow-hidden h-11 transition-all`}>
                   <button
                     type="button"
@@ -996,7 +1101,10 @@ const CreateClassPage = () => {
                     <Minus size={14} />
                   </button>
                   <input
+                    id="class-capacity"
                     type="number"
+                    aria-invalid={Boolean(errors.capacity)}
+                    aria-describedby={errors.capacity ? "class-capacity-error" : undefined}
                     value={capacity}
                     onChange={(e) => {
                       setField("capacity", Math.max(1, parseInt(e.target.value, 10) || 1))
@@ -1012,6 +1120,11 @@ const CreateClassPage = () => {
                     <Plus size={14} />
                   </button>
                 </div>
+                {errors.capacity && (
+                  <p id="class-capacity-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.capacityRequired || cc.toastEnterCapacity || "Vui lòng nhập sĩ số hợp lệ."}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1162,7 +1275,7 @@ const CreateClassPage = () => {
                     className="w-full"
                   />
                 </div>
-                <span className="text-gray-400 dark:text-gray-500 font-bold select-none text-base shrink-0 px-0.5">—</span>
+                <span className="text-gray-400 dark:text-gray-400 font-bold select-none text-base shrink-0 px-0.5">—</span>
                 <div className="flex-1 min-w-0">
                   <DateTimePicker
                     dateValue={admissionEnd}
@@ -1178,6 +1291,11 @@ const CreateClassPage = () => {
                   />
                 </div>
               </div>
+              {(errors.admissionStart || errors.admissionEnd) && (
+                <p id="class-admission-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.admissionRequired || cc.toastAdmissionAndStart || "Vui lòng chọn thời gian tuyển sinh."}
+                </p>
+              )}
             </div>
 
             {/* Row 2: Thời gian bắt đầu & Thời gian lưu trữ lớp sau kết thúc */}
@@ -1200,6 +1318,11 @@ const CreateClassPage = () => {
                   error={Boolean(errors.startDate || startDateWeekdayMismatch)}
                   className="w-full"
                 />
+                {errors.startDate && !startDateWeekdayMismatch && !errors.startDateMismatch && (
+                  <p id="class-start-date-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.startDateRequired || cc.toastAdmissionAndStart || "Vui lòng chọn ngày bắt đầu lớp học."}
+                  </p>
+                )}
                 {(startDateWeekdayMismatch || errors.startDateMismatch) && (
                   <p
                     role="alert"
@@ -1310,7 +1433,7 @@ const CreateClassPage = () => {
                         className={`flex flex-col gap-1.5 sm:gap-2 py-2 cursor-pointer select-none transition-all rounded-lg ${isChecked ? "bg-[#990011] dark:bg-[#B20514] text-white" : "bg-transparent hover:bg-white dark:hover:bg-[#2A2A2A]"
                           }`}
                       >
-                        <span className={`text-[10px] font-black uppercase tracking-wider ${isChecked ? "text-white" : "text-gray-400 dark:text-gray-500"}`}>
+                        <span className={`text-[10px] font-black uppercase tracking-wider ${isChecked ? "text-white" : "text-gray-400 dark:text-gray-400"}`}>
                           {cc.days?.[day.key]?.short || cc.days?.[day.key]?.code || day.label}
                         </span>
                         <div className="flex justify-center">
@@ -1374,11 +1497,16 @@ const CreateClassPage = () => {
                   })}
                 </div>
               </div>
+              {errors.checkedDays && (
+                <p id="class-days-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.daysRequired || cc.toastSelectSchedule || "Vui lòng chọn ít nhất một ngày dạy."}
+                </p>
+              )}
             </div>
           </div>
 
           {/* RIGHT COLUMN: Description, Fees & Invite (Span 2 of 5) */}
-          <div className="lg:col-span-2 flex flex-col gap-5">
+          <div className="xl:col-span-2 flex flex-col gap-5">
 
             {/* Class Thumbnail */}
             <div className="flex flex-col gap-2">
@@ -1418,10 +1546,10 @@ const CreateClassPage = () => {
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-[#2A2A2A] flex items-center justify-center text-gray-400 dark:text-gray-500 group-hover:scale-105 transition-transform">
+                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-[#2A2A2A] flex items-center justify-center text-gray-400 dark:text-gray-400 group-hover:scale-105 transition-transform">
                       <Upload size={20} />
                     </div>
-                    <div className="text-xs text-gray-400 dark:text-gray-500 font-semibold space-y-1">
+                    <div className="text-xs text-gray-400 dark:text-gray-400 font-semibold space-y-1">
                       <p>{c.avatarDesc1 || "Supports PNG, JPEG, and WebP."}</p>
                       <p>{c.avatarDesc2 || "File size must be under 5MB"}</p>
                     </div>
@@ -1468,7 +1596,7 @@ const CreateClassPage = () => {
                     placeholder="850.000"
                     className={`w-full h-11 pl-4 pr-12 bg-white dark:bg-[#222222] border rounded-xl outline-none text-sm font-extrabold text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500 ${feeNum < minFee ? "border-[#e11d48]" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B]"}`}
                   />
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 font-extrabold text-xs">VND</span>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-400 font-extrabold text-xs">VND</span>
                 </div>
               </div>
 
@@ -1481,7 +1609,7 @@ const CreateClassPage = () => {
                     disabled
                     className="w-full h-11 pl-4 pr-12 bg-primaryBg/40 dark:bg-[#2A2A2A] border border-transparent rounded-xl text-sm font-extrabold text-gray-500 dark:text-gray-400 cursor-not-allowed"
                   />
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-450 dark:text-gray-500 font-extrabold text-xs">VND</span>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-extrabold text-xs">VND</span>
                 </div>
               </div>
             </div>
@@ -1541,7 +1669,7 @@ const CreateClassPage = () => {
               />
               <div className="flex flex-col gap-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest leading-none">
+                  <span className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-widest leading-none">
                     {cc.classOpeningFee || "CLASS OPENING FEE"}
                   </span>
                   <InfoTooltip
@@ -1588,7 +1716,7 @@ const CreateClassPage = () => {
               )}
               <button
                 type="button"
-                onClick={() => navigate("/workspace/classes/all-classes")}
+                onClick={() => confirmLeave(() => navigate("/workspace/classes/all-classes"))}
                 disabled={isFormBusy}
                 className="flex-1 sm:flex-initial h-11 px-6 border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-[#FF6B6B]/10 font-bold text-xs rounded-full transition-all active:scale-95 flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >

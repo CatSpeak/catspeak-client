@@ -852,6 +852,7 @@ export default {
       backBtn: "Back",
     },
     provider: {
+      connectingLongWait: "Preparing your classroom, please wait a moment...",
       connecting: "Getting your session ready...",
       reconnecting: "Reconnecting to call...",
       failedToLoad: "Failed to load session",
@@ -1089,6 +1090,9 @@ export default {
       emptyRoomHint: "Invite members to start the conversation.",
     },
     waitingQueue: {
+      requestSent: "Your request has been sent. The screen will open automatically once a host or co-host approves it.",
+      roomApprovalRequired: "This room requires approval. Knock and wait for a host or co-host to let you in.",
+      approvedToast: "You've been approved to join!",
       tab: "Waiting",
       loading: "Loading waiting list...",
       empty: "Nobody is waiting for approval.",

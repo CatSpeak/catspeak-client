@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useSelector } from "react-redux"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -69,6 +69,7 @@ export const usePointsAndOffers = () => {
   const pt = useMemo(() => t.pointsAndOffers || {}, [t])
   const ts = useMemo(() => pt.toasts || {}, [pt])
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const currentUser = useSelector(selectCurrentUser)
 
   // Tab state synced with search param `?tab=...`
@@ -114,6 +115,7 @@ export const usePointsAndOffers = () => {
     data: overviewData,
     isLoading: isLoadingOverviewQuery,
     isFetching: isFetchingOverview,
+    isError: isErrorOverview,
     refetch: refetchOverview,
   } = useGetPointsOverviewQuery()
 
@@ -135,6 +137,7 @@ export const usePointsAndOffers = () => {
     data: templatesData = EMPTY_ARRAY,
     isLoading: isLoadingTemplatesQuery,
     isFetching: isFetchingTemplates,
+    isError: isErrorTemplates,
     refetch: refetchTemplates,
   } = useGetVoucherTemplatesQuery(
     {
@@ -154,6 +157,7 @@ export const usePointsAndOffers = () => {
     data: inventoryData = EMPTY_ARRAY,
     isLoading: isLoadingInventoryQuery,
     isFetching: isFetchingInventory,
+    isError: isErrorInventory,
     refetch: refetchInventory,
   } = useGetVoucherInventoryQuery(
     { status: inventoryStatusParam },
@@ -501,12 +505,23 @@ export const usePointsAndOffers = () => {
     handleCloseModal()
   }, [handleCloseModal, setActiveTab])
 
-  const handleUseVoucher = useCallback((voucher) => {
-    const msg = ts.appliedVoucherInfo
-      ? ts.appliedVoucherInfo.replace("{{code}}", voucher.code)
-      : `Đã chọn mã ${voucher.code}. Bạn có thể áp dụng mã này khi thanh toán khóa học!`
-    toast.success(msg)
-  }, [ts])
+  const handleUseVoucher = useCallback(
+    (voucher) => {
+      const code = voucher?.code
+      if (code && navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(code)
+      }
+      const copiedMsg = ts.copySuccess
+        ? ts.copySuccess.replace("{{code}}", code)
+        : `Đã sao chép mã ${code} vào bộ nhớ tạm!`
+      const guidance =
+        ts.useVoucherGuide ||
+        "Bạn sẽ được chuyển đến danh sách khóa học — chọn khóa học và áp dụng mã khi thanh toán."
+      toast.success(`${copiedMsg} ${guidance}`)
+      navigate("/workspace/explore-courses")
+    },
+    [navigate, ts],
+  )
 
   return {
     // Navigation / Tabs
@@ -527,10 +542,13 @@ export const usePointsAndOffers = () => {
     // Loading states (combines initial loading and active fetching)
     isLoadingOverview: isLoadingOverviewQuery,
     isFetchingOverview,
+    isErrorOverview,
     isLoadingTemplates: isLoadingTemplatesQuery,
     isFetchingTemplates,
+    isErrorTemplates,
     isLoadingInventory: isLoadingInventoryQuery,
     isFetchingInventory,
+    isErrorInventory,
     isLoadingHistory: isLoadingHistoryQuery,
     isFetchingHistory,
 

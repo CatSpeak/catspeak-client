@@ -131,8 +131,11 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   const safeSubmissionFileUrl = getSafeMediaUrl(submissionFileUrl)
   const submissionFileName = parsedFiles?.[0]?.FileName || "Bai_lam.docx"
   const submittedAt = apiSubmission?.submittedAt
-  const score = apiSubmission?.score ?? "0"
-  const feedback = apiSubmission?.contentText || sa.noFeedback || "Chưa có nhận xét"
+  const grade = apiSubmission?.grade ?? apiSubmission?.score ?? null
+  const maxScore =
+    apiAssignment?.maxScore ?? apiSubmission?.maxScore ?? 100
+  const feedback =
+    apiSubmission?.comment ?? apiSubmission?.teacherComment ?? null
 
   const rawStatus = apiSubmission?.status || "pending"
   const normalizedStatus = typeof rawStatus === 'string' ? rawStatus.toLowerCase() : "pending"
@@ -397,14 +400,16 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
 
                 <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-center">
                   <div className="bg-[#faf0f1] dark:bg-red-950/30 rounded-2xl p-4 min-w-[100px] flex flex-col items-center justify-center shrink-0 border border-transparent dark:border-red-900/40">
-                    <span className="text-3xl font-bold text-[#c8402e] dark:text-[#FF6B6B]">{score}</span>
-                    <span className="text-sm font-medium text-[#c8402e]/50 dark:text-[#FF6B6B]/50">/ 10</span>
+                    <span className="text-3xl font-bold text-[#c8402e] dark:text-[#FF6B6B]">{grade != null ? grade : "—"}</span>
+                    {grade != null && (
+                      <span className="text-sm font-medium text-[#c8402e]/50 dark:text-[#FF6B6B]/50"> / {maxScore}</span>
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-semibold text-[#7B7979] dark:text-gray-400 uppercase tracking-wider">{t.courses?.grading?.generalFeedback || "Nhận xét của giảng viên"}</span>
                     <p className="text-sm text-[#1A1C1C] dark:text-gray-200">
-                      {feedback}
+                      {feedback || sa.noFeedback || "Chưa có nhận xét."}
                     </p>
                   </div>
                 </div>

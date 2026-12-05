@@ -7,6 +7,7 @@ import VouchersTab from "./VouchersTab"
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   queryArgs: [],
+  error: false,
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -33,6 +34,8 @@ vi.mock("../api/vouchersApi", () => ({
       data: { data: [] },
       isLoading: false,
       isFetching: false,
+      isError: mocks.error,
+      refetch: vi.fn(),
     }
   },
 }))
@@ -85,6 +88,16 @@ describe("ISS-22: VouchersTab all-instructor scope", () => {
       classId: undefined,
       courseId: undefined,
     })
+  })
+
+  it("shows a retry state instead of the empty table copy when the vouchers API fails", () => {
+    mocks.error = true
+    const container = render()
+
+    expect(container.textContent).toContain("Không thể tải danh sách voucher")
+    expect(container.textContent).toContain("Thử lại")
+    expect(container.querySelector('[data-testid="table"]')).toBeNull()
+    mocks.error = false
   })
 
   it("creates a voucher directly at /workspace/vouchers/create without a warning modal", () => {

@@ -97,6 +97,9 @@ export const vi = {
         exploreAction: "Khám phá kho ưu đãi",
       },
       item: {
+        badgeUnused: "Chưa dùng",
+        badgeUsed: "Đã dùng",
+        badgeExpired: "Hết hạn",
         copyCode: "Sao chép mã",
         useNow: "Dùng ngay",
         copyTooltip: "Sao chép mã",

@@ -121,7 +121,7 @@ const PillButton = ({
       onClick={onClick}
       disabled={isActuallyDisabled}
       className={cn(
-        "group/pill relative outline-none flex items-center justify-center",
+        "group/pill relative outline-none flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#990011] dark:focus-visible:ring-[#FF6B6B] focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#1A1A1A]",
         wrapperHeight,
         fullWidth && "w-full",
         isActuallyDisabled ? "cursor-not-allowed" : "cursor-pointer",

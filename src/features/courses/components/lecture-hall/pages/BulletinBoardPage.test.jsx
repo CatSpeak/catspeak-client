@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   studentBoardSkipped: [],
   teacherPostsSkipped: [],
   studentPostsSkipped: [],
+  postsError: false,
   boardDetail: { id: 8, title: "Thông báo tuần 1" },
   posts: [
     {
@@ -61,11 +62,21 @@ vi.mock("@/store/api/coursesApi", () => ({
   }),
   useGetListPostsInBulletinBoardQuery: (_arg, opts) => {
     mocks.teacherPostsSkipped.push(Boolean(opts?.skip))
-    return { data: opts?.skip ? undefined : { data: mocks.posts }, isLoading: false }
+    return {
+      data: opts?.skip ? undefined : { data: mocks.posts },
+      isLoading: false,
+      isError: mocks.postsError,
+      refetch: vi.fn(),
+    }
   },
   useGetStudentListPostsInBulletinBoardQuery: (_arg, opts) => {
     mocks.studentPostsSkipped.push(Boolean(opts?.skip))
-    return { data: opts?.skip ? undefined : { data: mocks.posts }, isLoading: false }
+    return {
+      data: opts?.skip ? undefined : { data: mocks.posts },
+      isLoading: false,
+      isError: mocks.postsError,
+      refetch: vi.fn(),
+    }
   },
   useUpdatePostInBulletinBoardMutation: () => [vi.fn(), { isLoading: false }],
   useDeletePostInBulletinBoardMutation: () => [vi.fn(), { isLoading: false }],
@@ -86,6 +97,19 @@ describe("BUG-13 BulletinBoardPage", () => {
     mocks.studentBoardSkipped = []
     mocks.teacherPostsSkipped = []
     mocks.studentPostsSkipped = []
+    mocks.postsError = false
+    mocks.posts = [
+      {
+        id: 101,
+        title: "Lịch kiểm tra giữa kỳ",
+        accountName: "Cô Lan",
+        createdAt: "2026-06-01T10:00:00Z",
+        replyCount: 2,
+        isPinned: true,
+        isVisibleToStudents: true,
+        allowReply: true,
+      },
+    ]
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
@@ -119,6 +143,54 @@ describe("BUG-13 BulletinBoardPage", () => {
     expect(container.textContent).toContain("Lịch kiểm tra giữa kỳ")
     expect(container.textContent).not.toContain("Thêm bài viết")
     expect(container.textContent).not.toContain("Hành động")
+  })
+
+  it("renders a mobile card list instead of the 790px-wide table on small screens", () => {
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/learning/class/42/bulletin-board/8"]}>
+          <Routes>
+            <Route
+              path="/workspace/learning/class/:id/bulletin-board/:boardId"
+              element={<BulletinBoardPage />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    const mobileCard = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Lịch kiểm tra giữa kỳ"),
+    )
+    expect(mobileCard).toBeTruthy()
+    expect(mobileCard.parentElement.className).toContain("md:hidden")
+
+    const desktopTable = container.querySelector("table")
+    expect(desktopTable.closest(".hidden")).toBeTruthy()
+  })
+
+  it("shows a retry state and never the empty copy when the posts API fails", () => {
+    mocks.postsError = true
+    mocks.posts = []
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/learning/class/42/bulletin-board/8"]}>
+          <Routes>
+            <Route
+              path="/workspace/learning/class/:id/bulletin-board/:boardId"
+              element={<BulletinBoardPage />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain("Không thể tải bảng tin")
+    expect(container.textContent).toContain("Thử lại")
+    expect(container.textContent).not.toContain(
+      viCourses.lectureHall.bulletinBoard.noPosts,
+    )
   })
 
   it("uses teacher queries and shows teacher actions when teacher accesses /workspace/courses/...", () => {

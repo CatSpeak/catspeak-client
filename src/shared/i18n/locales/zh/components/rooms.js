@@ -805,6 +805,7 @@ export default {
       backBtn: "返回",
     },
     provider: {
+      connectingLongWait: "正在准备教室，请稍候...",
       connecting: "正在连接...",
       reconnecting: "正在重新连接通话...",
       failedToLoad: "无法加载会话",
@@ -1035,6 +1036,9 @@ export default {
       forbiddenStopScreen: "您没有停止屏幕共享的权限。",
     },
     waitingQueue: {
+      requestSent: "您的请求已发送。主持人或联合主持人批准后将自动打开。",
+      roomApprovalRequired: "该房间需要审批。请敲门并等待主持人或联合主持人允许您进入。",
+      approvedToast: "您已获准加入！",
       tab: "等候",
       loading: "正在加载等候列表...",
       empty: "暂无等待审批的用户。",

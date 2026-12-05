@@ -239,7 +239,10 @@ const StudentCourseDetailPage = () => {
       return
     }
     const teacherId = teacher.accountId || teacher.id
-    if (!teacherId) return
+    if (!teacherId) {
+      toast.error(scd.chatOpenFailed || "Không thể mở hộp thoại.")
+      return
+    }
     try {
       const conversation = await createPrivateConversation(teacherId).unwrap()
       const convId =

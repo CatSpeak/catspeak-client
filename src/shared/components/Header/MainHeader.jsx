@@ -52,7 +52,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
     >
       <div className="flex w-full h-full items-center justify-between gap-2 px-1">
         {/* Left Section: Mobile Menu + Community Switcher + Online count */}
-        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {showSidebar && (
             <IconButton
               onClick={handleDrawerToggle}

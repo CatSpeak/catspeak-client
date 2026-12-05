@@ -48,7 +48,8 @@ describe("MainHeader P1 responsive and theme transition", () => {
     expect(html).toContain('data-testid="language"')
     expect(html).toContain('data-testid="theme"')
     expect(html).toContain("hidden md:block")
-    expect(html).toContain("min-w-0 flex-1 overflow-hidden")
+    expect(html).toContain("min-w-0 flex-1")
+    expect(html).not.toContain("min-w-0 flex-1 overflow-hidden")
     expect(html).toContain("shrink-0")
   })
 

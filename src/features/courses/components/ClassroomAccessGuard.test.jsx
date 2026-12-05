@@ -180,26 +180,36 @@ describe("BUG-01 ClassroomAccessGuard", () => {
   })
 
   it.each([
-    ["FINISHED", /finished/i],
-    ["ARCHIVED", /archived/i],
+    ["FINISHED", /Lớp học đã kết thúc/],
+    ["ARCHIVED", /Lớp đã lưu trữ/],
   ])(
-    "shows a %s class notice for learners instead of a broken public redirect",
+    "shows a dedicated %s class notice for learners, even when enrolled",
     (status, pattern) => {
-      mocks.studentQuery = {
-        currentData: { id: 42, isEnrolled: false, status },
-        originalArgs: "42",
-        isLoading: false,
-        isFetching: false,
-        isUninitialized: false,
-        error: undefined,
-        refetch: vi.fn(),
+      for (const isEnrolled of [false, true]) {
+        mocks.studentQuery = {
+          currentData: { id: 42, isEnrolled, status },
+          originalArgs: "42",
+          isLoading: false,
+          isFetching: false,
+          isUninitialized: false,
+          error: undefined,
+          refetch: vi.fn(),
+        }
+
+        renderRouter("/workspace/learning/class/42")
+
+        expect(container.textContent).toMatch(pattern)
+        expect(container.textContent).toContain("Back to catalog")
+        expect(container.querySelector('[data-testid="private-child"]')).toBeNull()
+
+        if (status === "ARCHIVED") {
+          const joinButton = [...container.querySelectorAll("button")].find(
+            (button) => button.textContent === "Vào phòng",
+          )
+          expect(joinButton).toBeTruthy()
+          expect(joinButton.disabled).toBe(true)
+        }
       }
-
-      renderRouter("/workspace/learning/class/42")
-
-      expect(container.textContent).toMatch(pattern)
-      expect(container.textContent).toContain("Back to catalog")
-      expect(container.querySelector('[data-testid="private-child"]')).toBeNull()
     },
   )
 })

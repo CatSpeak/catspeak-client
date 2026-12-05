@@ -15,6 +15,8 @@ import {
   getClassEnrollmentIssue,
   getClassEnrollmentIssueMessage,
   getEnrolledClassCount,
+  getEnrollmentStateClasses,
+  resolveEnrollmentState,
 } from "../../utils/courseUtils"
 
 const ClassCard = ({
@@ -97,6 +99,21 @@ const ClassCard = ({
     .replace("{{remaining}}", String(remainingSlots ?? 0))
     .replace("{{total}}", String(totalSlots ?? 0))
 
+  const remainingToneClass = getEnrollmentStateClasses(
+    resolveEnrollmentState({
+      remainingSlots,
+      classStatus: cls.status,
+    }),
+  )
+
+  const handleCardKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return
+    if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+      event.preventDefault()
+      handleExpandToggle(event)
+    }
+  }
+
   const handleShareClick = async (event) => {
     event.stopPropagation()
     try {
@@ -129,8 +146,11 @@ const ClassCard = ({
   return (
     <div
       onClick={handleExpandToggle}
+      role="button"
+      tabIndex={0}
+      onKeyDown={handleCardKeyDown}
       aria-expanded={isExpanded}
-      className={`cursor-pointer bg-white dark:bg-[#1A1A1A] border rounded-2xl sm:rounded-3xl p-2 sm:p-3 transition-all duration-200 ${isClassEnrolled
+      className={`cursor-pointer bg-white dark:bg-[#1A1A1A] border rounded-2xl sm:rounded-3xl p-2 sm:p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700 focus-visible:ring-offset-2 dark:focus-visible:ring-[#FF6B6B] dark:focus-visible:ring-offset-[#1A1A1A] ${isClassEnrolled
           ? "border-green-300 dark:border-green-700/60 ring-2 ring-green-50/60 dark:ring-green-950/30 shadow-sm"
           : isExpanded
             ? "border-cath-red-700/30 dark:border-rose-500/40 shadow-md ring-2 ring-red-50/40 dark:ring-rose-950/20"
@@ -142,14 +162,14 @@ const ClassCard = ({
         {/* Left Side: Start Date Badge + Title + Sub-info */}
         <div className="flex items-center gap-4 flex-1 min-w-[min(100%,280px)]">
           {/* Start Date Badge */}
-          <div className="bg-cath-red-700/5 dark:bg-rose-950/30 border border-cath-red-700/15 dark:border-rose-900/40 rounded-2xl w-16 h-16 sm:w-20 sm:h-18 flex flex-col items-center justify-center shrink-0 p-1 select-none shadow-sm">
+          <div className="bg-cath-red-700/5 dark:bg-rose-950/30 border border-cath-red-700/15 dark:border-rose-900/40 rounded-2xl w-16 h-16 sm:w-20 sm:h-20 flex flex-col items-center justify-center shrink-0 p-1 select-none shadow-sm">
             <span className="text-[10px] sm:text-[11px] font-bold text-cath-red-700 dark:text-[#FF6B6B] tracking-tight leading-none">
               {scd.startDateBadge || "Bắt đầu"}
             </span>
             <span className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-tight">
               {startBadge.day}
             </span>
-            <span className="text-[10px] sm:text-xs font-semibold text-amber-500 dark:text-amber-400 capitalize leading-none text-center truncate max-w-full px-0.5">
+            <span className="text-[10px] sm:text-xs font-semibold text-amber-700 dark:text-amber-300 capitalize leading-none text-center truncate max-w-full px-0.5">
               {startBadge.month}
             </span>
           </div>
@@ -157,7 +177,8 @@ const ClassCard = ({
           {/* Main Info */}
           <div className="flex-1 flex flex-col gap-1 min-w-0">
             <h3 className="font-bold text-lg sm:text-xl text-gray-950 dark:text-white leading-snug flex flex-wrap items-center gap-2">
-              <span
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation()
                   const classPath = isClassEnrolled
@@ -165,14 +186,15 @@ const ClassCard = ({
                     : `/explore-courses/class/${encodeURIComponent(String(cls.id))}`
                   navigate(classPath)
                 }}
-                className="hover:text-cath-red-700 dark:hover:text-[#FF6B6B]"
+                className="rounded text-left hover:text-cath-red-700 dark:hover:text-[#FF6B6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700"
               >
                 {cls.title || cls.name}
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={handleShareClick}
-                className="p-1 text-gray-400 dark:text-gray-400 hover:text-cath-red-700 dark:hover:text-[#FF6B6B] transition-colors inline-flex items-center justify-center cursor-pointer"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-2 text-gray-500 transition-colors hover:text-cath-red-700 dark:text-gray-400 dark:hover:text-[#FF6B6B] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700"
+                aria-label={c.classDetail?.shareClass || c.student?.shareClass || "Share"}
                 title={c.classDetail?.shareClass || c.student?.shareClass || "Share"}
               >
                 {linkCopied ? <Check size={16} /> : <Share2 size={16} />}
@@ -190,7 +212,7 @@ const ClassCard = ({
             {/* Sub-row: Clock + Users + Level */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400">
               <div className="flex items-center gap-1.5">
-                <Users size={15} className="text-amber-500 shrink-0" />
+                <Users size={15} className="text-amber-700 dark:text-amber-300 shrink-0" />
                 <span>
                   {enrolledSeats ?? 0}{" "}
                   {scd.studentsUnit || c.student?.studentsText || "học viên"}
@@ -198,7 +220,7 @@ const ClassCard = ({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <GraduationCap size={15} className="text-amber-500 shrink-0" />
+                <GraduationCap size={15} className="text-amber-700 dark:text-amber-300 shrink-0" />
                 <span>{levelsText}</span>
               </div>
 
@@ -206,7 +228,7 @@ const ClassCard = ({
                 <div className="flex items-center gap-1.5">
                   <Star
                     size={14}
-                    className="text-amber-500 fill-amber-400 shrink-0"
+                    className="text-amber-700 fill-amber-400 shrink-0"
                   />
                   <span>
                     {cls.rating != null
@@ -234,7 +256,7 @@ const ClassCard = ({
             <span className="text-xl sm:text-2xl font-bold text-cath-red-700 dark:text-[#FF6B6B] tracking-tight leading-tight">
               {tuitionLabel}
             </span>
-            <span className="text-xs sm:text-sm font-medium text-amber-500 dark:text-amber-400">
+            <span className={`text-xs sm:text-sm font-medium ${remainingToneClass}`}>
               {remainingSlotsString}
             </span>
           </div>
@@ -268,7 +290,7 @@ const ClassCard = ({
                 }}
                 className={`w-full h-10 sm:h-11 px-3 sm:px-4 text-xs sm:text-sm font-bold rounded-full transition-all shadow-sm truncate text-center flex items-center justify-center ${classButton.key === "open" && !isStartedBlocked
                     ? "bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white active:scale-95 cursor-pointer"
-                    : "bg-gray-100 dark:bg-[#2A2A2A] text-gray-400 dark:text-gray-500 cursor-not-allowed"
+                    : "bg-gray-100 dark:bg-[#2A2A2A] text-gray-500 dark:text-gray-400 cursor-not-allowed"
                   }`}
               >
                 {enrollingClassId === cls.id
@@ -294,7 +316,7 @@ const ClassCard = ({
             <div className="bg-white dark:bg-[#222222] rounded-2xl p-3.5 border border-gray-200 dark:border-[#333333] flex items-start gap-3 shadow-sm">
               <Users size={20} className="text-cath-red-700 dark:text-[#FF6B6B] shrink-0 mt-0.5" />
               <div className="flex flex-col gap-0.5">
-                <span className="text-gray-400 dark:text-gray-400 font-medium text-xs">
+                <span className="text-gray-600 dark:text-gray-300 font-medium text-xs">
                   {scd.registeredStudentsLabel ||
                     scd.remainingSlotsLabel ||
                     c.student?.registeredStudents ||
@@ -314,7 +336,7 @@ const ClassCard = ({
                 className="text-amber-500 shrink-0 mt-0.5"
               />
               <div className="flex flex-col gap-0.5">
-                <span className="text-gray-400 dark:text-gray-400 font-medium text-xs">
+                <span className="text-gray-600 dark:text-gray-300 font-medium text-xs">
                   {scd.levelLabel || c.student?.levelLabel || "Trình độ"}
                 </span>
                 <span className="text-gray-900 dark:text-white font-bold text-base">
@@ -330,7 +352,7 @@ const ClassCard = ({
                 className="text-emerald-500 shrink-0 mt-0.5"
               />
               <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-gray-400 dark:text-gray-400 font-medium text-xs">
+                <span className="text-gray-600 dark:text-gray-300 font-medium text-xs">
                   {scd.enrollmentPeriod ||
                     c.student?.enrollmentPeriod ||
                     "Thời gian đăng ký"}
@@ -345,7 +367,7 @@ const ClassCard = ({
             <div className="bg-white dark:bg-[#222222] rounded-2xl p-3.5 border border-gray-200 dark:border-[#333333] flex items-start gap-3 shadow-sm">
               <Video size={20} className="text-blue-500 shrink-0 mt-0.5" />
               <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-gray-400 dark:text-gray-400 font-medium text-xs">
+                <span className="text-gray-600 dark:text-gray-300 font-medium text-xs">
                   {scd.learningMethod ||
                     c.student?.virtualClassroom ||
                     "Hình thức học"}

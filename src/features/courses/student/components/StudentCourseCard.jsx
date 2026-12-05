@@ -7,6 +7,8 @@ import {
   defaultCourseThumbnail,
   getEnrolledClassCount,
   isClosingSoon,
+  resolveEnrollmentState,
+  getEnrollmentStateClasses,
 } from "../../utils/courseUtils"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -113,19 +115,41 @@ const StudentCourseCard = ({
 
   const slotsText =
     isCourseWithoutOpenClasses
-      ? (c.enrollmentClosed || sc.enrollmentClosed || "Đã đóng đăng ký")
+      ? (c.enrollmentClosed ||
+        c.studentCourseDetail?.enrollmentClosed ||
+        sc.enrollmentClosed ||
+        "Đã đóng đăng ký")
       : remainingSlots != null
         ? (slotsTemplate
           ? slotsTemplate.replace("{{count}}", remainingSlots)
           : `Còn ${remainingSlots} chỗ`)
         : sc.slotsAvailable || c.slotsAvailable || "Còn chỗ"
 
+  const enrollmentClasses = getEnrollmentStateClasses(
+    resolveEnrollmentState({
+      remainingSlots,
+      isCourseItem: true,
+      hasOpenClasses: !isCourseWithoutOpenClasses,
+    }),
+  )
+
+  const handleCardKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return
+    if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+      event.preventDefault()
+      onViewDetails?.()
+    }
+  }
+
   // --- List View Mode ---
   if (viewMode === "list") {
     return (
       <div
         onClick={onViewDetails}
-        className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-[#b20a1c]/30 dark:hover:border-[#FF6B6B]/40 p-3.5 sm:p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 hover:shadow-lg transition-all duration-300 cursor-pointer group"
+        role="button"
+        tabIndex={0}
+        onKeyDown={handleCardKeyDown}
+        className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-[#b20a1c]/30 dark:hover:border-[#FF6B6B]/40 p-3.5 sm:p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 hover:shadow-lg transition-all duration-300 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FF6B6B] dark:focus-visible:ring-offset-[#1A1A1A]"
       >
         <div className="flex items-center gap-4 sm:gap-5 flex-1 min-w-0">
           {/* Thumbnail */}
@@ -159,8 +183,9 @@ const StudentCourseCard = ({
                     console.error("Share failed", e)
                   }
                 }}
-                className="absolute top-1.5 right-1.5 z-10 h-6 w-6 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/60 backdrop-blur-sm text-white transition-all duration-200 opacity-0 group-hover:opacity-100 active:scale-90 cursor-pointer"
+                className="absolute top-1.5 right-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all duration-200 hover:bg-black/60 active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:h-8 lg:w-8 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                 title={sc.shareCourse || c.courseDetail?.shareCourse || "Share"}
+                aria-label={sc.shareCourse || c.courseDetail?.shareCourse || "Share"}
               >
                 {linkCopied ? <Check size={10} /> : <Share2 size={10} />}
               </button>
@@ -241,18 +266,18 @@ const StudentCourseCard = ({
         {/* Right Stats, Slots & Action Button */}
         <div className="flex items-center gap-6 justify-between md:justify-end w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-slate-200 dark:border-[#333333] shrink-0">
           <div className="flex flex-col items-center justify-center text-center">
-            <span className="text-[10px] font-bold text-slate-400 dark:text-gray-400 leading-none mb-1">
+            <span className="text-[10px] font-bold text-slate-500 dark:text-gray-400 leading-none mb-1">
               {sc.tuition || "Học phí"}
             </span>
-            <span className="text-base font-black text-[#b20a1c] dark:text-[#FF6B6B] leading-none mb-1">
+            <span className="mb-1 text-base font-black leading-tight text-[#b20a1c] line-clamp-2 break-words dark:text-[#FF6B6B]">
               {priceText}
             </span>
             {closingSoon ? (
-              <span className="text-amber-600 dark:text-amber-400 font-bold text-xs shrink-0">
+              <span className="text-amber-700 dark:text-amber-300 font-bold text-xs shrink-0">
                 {sc.closingSoon || c.closingSoon || "Sắp đóng tuyển sinh"}
               </span>
             ) : (
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs shrink-0">
+              <span className={`font-bold text-xs shrink-0 ${enrollmentClasses}`}>
                 {slotsText}
               </span>
             )}
@@ -278,7 +303,10 @@ const StudentCourseCard = ({
   return (
     <div
       onClick={onViewDetails}
-      className="relative bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-[#b20a1c]/30 dark:hover:border-[#FF6B6B]/40 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 cursor-pointer flex flex-col justify-between group overflow-visible"
+      role="button"
+      tabIndex={0}
+      onKeyDown={handleCardKeyDown}
+      className="relative h-full bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] hover:border-[#b20a1c]/30 dark:hover:border-[#FF6B6B]/40 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 cursor-pointer flex flex-col justify-between group overflow-visible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FF6B6B] dark:focus-visible:ring-offset-[#1A1A1A]"
     >
       {/* Thumbnail Area (-25% height: h-36 instead of h-48) */}
       <div className="relative h-36 w-full bg-slate-100 dark:bg-[#2A2A2A] flex items-center justify-center shrink-0 rounded-t-3xl overflow-visible border-b border-slate-100 dark:border-[#333333]">
@@ -323,8 +351,9 @@ const StudentCourseCard = ({
                 console.error("Share failed", e)
               }
             }}
-            className="absolute top-3 right-3 z-10 h-8 w-8 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/60 backdrop-blur-sm text-white transition-all duration-200 opacity-0 group-hover:opacity-100 active:scale-90 cursor-pointer"
+            className="absolute top-3 right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all duration-200 hover:bg-black/60 active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:h-9 lg:w-9 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
             title={sc.shareCourse || c.courseDetail?.shareCourse || "Share"}
+            aria-label={sc.shareCourse || c.courseDetail?.shareCourse || "Share"}
           >
             {linkCopied ? <Check size={14} /> : <Share2 size={14} />}
           </button>
@@ -415,22 +444,22 @@ const StudentCourseCard = ({
         </div>
 
         {/* Footer: Học phí (Left) + Còn {remainingSlots} chỗ / Sắp đóng tuyển sinh (Right) */}
-        <div className="pt-2.5 border-t border-slate-200 dark:border-[#333333] flex items-center justify-between gap-3">
-          <div className="flex flex-col">
-            <span className="text-slate-400 dark:text-gray-400 text-[10px] leading-none mb-1 font-bold">
+        <div className="mt-auto pt-2.5 border-t border-slate-200 dark:border-[#333333] flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col">
+            <span className="text-slate-500 dark:text-gray-400 text-[10px] leading-none mb-1 font-bold">
               {sc.tuition || "Học phí"}
             </span>
-            <span className="text-[#b20a1c] dark:text-[#FF6B6B] font-black text-sm sm:text-base leading-none">
+            <span className="text-[#b20a1c] dark:text-[#FF6B6B] font-black text-sm sm:text-base leading-tight line-clamp-2 break-words">
               {priceText}
             </span>
           </div>
 
           {closingSoon ? (
-            <span className="text-amber-600 dark:text-amber-400 font-bold text-xs shrink-0">
+            <span className="text-amber-700 dark:text-amber-300 font-bold text-xs shrink-0">
               {sc.closingSoon || c.closingSoon || "Sắp đóng tuyển sinh"}
             </span>
           ) : (
-            <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs shrink-0">
+            <span className={`font-bold text-xs shrink-0 ${enrollmentClasses}`}>
               {slotsText}
             </span>
           )}

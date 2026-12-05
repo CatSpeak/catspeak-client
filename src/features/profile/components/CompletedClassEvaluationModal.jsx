@@ -89,6 +89,10 @@ const CompletedClassEvaluationModal = ({
         onClose={onClose}
         showCloseButton={false}
         fullScreenOnMobile={false}
+        ariaLabel={(detailT.title || "Chúc mừng bạn đã hoàn thành {name}!").replace(
+          "{name}",
+          className,
+        )}
         className="max-h-[92vh] w-full max-w-2xl rounded-3xl border border-gray-100 bg-white dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
         bodyClassName="p-0 !mb-0 overflow-y-auto"
       >
@@ -126,7 +130,7 @@ const CompletedClassEvaluationModal = ({
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
                 {detailT.completedDate || "Ngày hoàn thành"}
               </p>
-              <span className="mt-0.5 inline-flex rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-gray-700 shadow-xs dark:bg-[#2A2A2A] dark:text-gray-200">
+              <span className="mt-0.5 inline-flex rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-gray-700 shadow-sm dark:bg-[#2A2A2A] dark:text-gray-200">
                 {formatCompletedDate(completedAt)}
               </span>
             </div>

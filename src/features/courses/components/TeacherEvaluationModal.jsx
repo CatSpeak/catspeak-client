@@ -209,6 +209,10 @@ const TeacherEvaluationModal = ({
         onClose={requestClose}
         showCloseButton={false}
         fullScreenOnMobile={false}
+        ariaLabel={(teacherT.title || "Đánh giá giảng viên {teacherName}").replace(
+          "{teacherName}",
+          displayTeacherName,
+        )}
         className="max-h-[92vh] w-full max-w-2xl rounded-3xl border border-gray-100 bg-white dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
         bodyClassName="p-0 !mb-0 overflow-y-auto"
       >
@@ -217,7 +221,7 @@ const TeacherEvaluationModal = ({
             type="button"
             aria-label={teacherT.close || "Đóng"}
             onClick={requestClose}
-            className="absolute right-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-[#2A2A2A] dark:hover:text-gray-300"
+            className="absolute right-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-[#2A2A2A] dark:hover:text-gray-300"
           >
             <X size={17} />
           </button>
@@ -333,7 +337,7 @@ const TeacherEvaluationModal = ({
               className="mb-1.5 block text-xs font-semibold text-gray-800 dark:text-gray-200 sm:text-sm"
             >
               {teacherT.commentLabel || "Chia sẻ trải nghiệm của bạn"}{" "}
-              <span className="font-normal text-gray-400 dark:text-gray-500">
+              <span className="font-normal text-gray-400 dark:text-gray-400">
                 {teacherT.optional || "(không bắt buộc)"}
               </span>
             </label>
@@ -352,7 +356,7 @@ const TeacherEvaluationModal = ({
                 }
                 className="w-full resize-none border-none bg-transparent p-0 text-xs text-gray-700 outline-none placeholder:text-gray-400 dark:text-gray-100 dark:placeholder:text-gray-500 sm:text-sm"
               />
-              <div className="mt-1 select-none text-right text-[11px] text-gray-400 dark:text-gray-500">
+              <div className="mt-1 select-none text-right text-[11px] text-gray-400 dark:text-gray-400">
                 {comment.length}/{MAX_COMMENT_LENGTH}
               </div>
             </div>

@@ -97,6 +97,9 @@ export const en = {
         exploreAction: "Explore offers",
       },
       item: {
+        badgeUnused: "Unused",
+        badgeUsed: "Used",
+        badgeExpired: "Expired",
         copyCode: "Copy code",
         useNow: "Use now",
         copyTooltip: "Copy code",

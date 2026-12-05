@@ -7,8 +7,18 @@ import TeachingMaterialPage from "./TeachingMaterialPage"
 import materialsVi from "../i18n/vi"
 
 const api = vi.hoisted(() => ({
-  personalMaterials: vi.fn(() => ({ data: [], isLoading: false })),
-  bookmarkedMaterials: vi.fn(() => ({ data: [], isLoading: false })),
+  personalMaterials: vi.fn(() => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })),
+  bookmarkedMaterials: vi.fn(() => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })),
   recordDownload: vi.fn(() => [vi.fn()]),
   folderTree: vi.fn(() => ({ data: [] })),
   bookmarkFolder: vi.fn(() => [vi.fn()]),
@@ -181,6 +191,24 @@ describe("ISS-19/ISS-20: TeachingMaterialPage header actions and folder fetch", 
     expect(createButton.innerHTML).toContain("dark:text-[#FF7A8A]")
     expect(createButton.innerHTML).not.toContain("color:#6E0009")
     expect(createButton.innerHTML).not.toContain("border-color:#6E0009")
+  })
+})
+
+describe("C8-05: TeachingMaterialPage distinguishes API errors from an empty folder", () => {
+  it("renders a retry state and never the empty-folder copy when loading fails", () => {
+    api.personalMaterials.mockReturnValueOnce({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: vi.fn(),
+    })
+
+    const html = renderPage()
+
+    expect(html).toContain("Không thể tải tài liệu")
+    expect(html).toContain("Thử lại")
+    expect(html).not.toContain("Thư mục trống")
+    expect(html).not.toContain("Tải lên tài liệu đầu tiên")
   })
 })
 

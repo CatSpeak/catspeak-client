@@ -58,6 +58,7 @@ vi.mock("@/store/api/coursesApi", () => ({
   useAssignClassCoHostMutation: () => [vi.fn(), { isLoading: false }],
   useUpdateClassCoHostMutation: () => [vi.fn(), { isLoading: false }],
   useRevokeClassCoHostMutation: () => [vi.fn(), { isLoading: false }],
+  useEnsureClassChatGroupMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 let root = null
