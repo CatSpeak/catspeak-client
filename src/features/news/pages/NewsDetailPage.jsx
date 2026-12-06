@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react"
+import React, { useState, useRef, useEffect, useCallback } from "react"
 import { useParams, useNavigate, Link } from "react-router-dom"
 import NewsDetailActionBar from "../components/NewsDetailActionBar"
 import {
@@ -6,11 +6,10 @@ import {
   useGetPostBySlugQuery,
   useGetSharedPostQuery,
   useGetPostReactionsQuery,
-  useSharePostMutation,
 } from "@/store/api/social/postsApi"
 import usePostReaction from "@/shared/hooks/usePostReaction"
+import useSharePost from "@/shared/hooks/useSharePost"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
 import PostContent from "../components/PostContent"
 import CommentsSection from "../components/CommentsSection"
 import NewsArticleHeader from "../components/NewsArticleHeader"
@@ -19,8 +18,6 @@ import RelatedNewsSection from "../components/RelatedNewsSection"
 import NewsDetailSkeleton from "../components/NewsDetailSkeleton"
 import { getImageUrl, getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
-import { useAuthModal } from "@/shared/context/AuthModalContext"
-import { useAuth } from "@/features/auth"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
 import {
@@ -32,8 +29,6 @@ import { ArrowLeft, Download } from "lucide-react"
 
 const NewsDetailPage = () => {
   const { lang: paramLang, slug } = useParams()
-  const { isAuthenticated } = useAuth()
-  const { openAuthModal } = useAuthModal()
 
   const navigate = useNavigate()
   const { t, language } = useLanguage()
@@ -41,6 +36,7 @@ const NewsDetailPage = () => {
   const commentsRef = useRef(null)
 
   const [trySharedFallback, setTrySharedFallback] = useState(false)
+  const [unavailableSidebarPostId, setUnavailableSidebarPostId] = useState(null)
 
   const isNumeric = !isNaN(Number(slug))
   const isSharedTokenInitially =
@@ -52,21 +48,18 @@ const NewsDetailPage = () => {
     data: slugData,
     isLoading: slugLoading,
     error: slugError,
-    refetch: refetchSlug,
   } = useGetPostBySlugQuery(slug, { skip: !isSlug })
 
   const {
     data: normalData,
     isLoading: normalLoading,
     error: normalError,
-    refetch: refetchNormal,
   } = useGetPostByIdQuery(slug, { skip: !isNumeric })
 
   const {
     data: sharedData,
     isLoading: sharedLoading,
     error: sharedError,
-    refetch: refetchShared,
   } = useGetSharedPostQuery(slug, { skip: !isSharedToken })
 
   useEffect(() => {
@@ -98,14 +91,31 @@ const NewsDetailPage = () => {
       : slugError
   const newsItem = data?.data ?? data ?? null
   const postId = newsItem?.postId
+  const currentDetailPostId = newsItem?.postId || newsItem?.id
+  const hasRelatedSidebar =
+    !currentDetailPostId || unavailableSidebarPostId !== currentDetailPostId
+
+  const handleRelatedAvailabilityChange = useCallback(
+    (available) => {
+      setUnavailableSidebarPostId((prev) => {
+        const next = available ? null : currentDetailPostId
+        return prev === next ? prev : next
+      })
+    },
+    [currentDetailPostId],
+  )
   const { data: postReactions } = useGetPostReactionsQuery(postId, {
     skip: !postId,
   })
   const { handleReact } = usePostReaction(newsItem)
 
-  const [sharePost] = useSharePostMutation()
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false)
-  const [shareUrl, setShareUrl] = useState("")
+  const {
+    shareUrl,
+    sharePreview,
+    isShareModalOpen,
+    setIsShareModalOpen,
+    handleShare: triggerShare,
+  } = useSharePost()
   const [previewDoc, setPreviewDoc] = useState(null)
 
   // H5: attachment paths may be relative (`/api/post/...`, `/uploads/...`).
@@ -130,59 +140,8 @@ const NewsDetailPage = () => {
     link.remove()
   }
 
-  const handleShare = async () => {
-    if (!newsItem?.postId) return
-    try {
-      const result = await sharePost(newsItem.postId).unwrap()
-      let url =
-        (typeof result === "string" ? result : result?.shareLink) ||
-        window.location.href
-
-      if (url && !url.startsWith("http")) {
-        url = url.startsWith("/") ? url : `/${url}`
-        url = `${window.location.origin}${url}`
-      }
-
-      const finalShareUrl = url
-        ? getShareUrlWithVersion(url)
-        : window.location.href
-
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: newsItem.title || "CatSpeak",
-            text: newsItem.excerpt || newsItem.title || "",
-            url: finalShareUrl,
-          })
-        } catch (err) {
-          if (err.name === "NotAllowedError") {
-            setShareUrl(finalShareUrl)
-            setIsShareModalOpen(true)
-          } else if (err.name !== "AbortError") {
-            console.error("Share failed", err)
-          }
-        }
-      } else {
-        setShareUrl(finalShareUrl)
-        setIsShareModalOpen(true)
-      }
-    } catch (e) {
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: newsItem?.title || "CatSpeak",
-            text: newsItem?.excerpt || newsItem?.title || "",
-            url: window.location.href,
-          })
-        } catch (err) {
-          if (err.name !== "AbortError") {
-            console.error("Share failed", err)
-          }
-        }
-      } else {
-        console.error("Share failed", e)
-      }
-    }
+  const handleShare = (e) => {
+    triggerShare(e, newsItem)
   }
 
   if (isLoading) {
@@ -221,7 +180,11 @@ const NewsDetailPage = () => {
 
   return (
     <div className="min-h-screen w-full bg-primaryBg">
-      <div className="mx-auto w-full max-w-7xl p-4">
+      <div
+        className={`mx-auto w-full p-4 transition-[max-width] duration-200 ${
+          hasRelatedSidebar ? "max-w-7xl" : "max-w-3xl"
+        }`}
+      >
         {/* ── Back Navigation Link ── */}
         <div className="mb-2 relative z-10">
           <Link
@@ -239,7 +202,13 @@ const NewsDetailPage = () => {
         </div>
 
         {/* ── Main Layout: Article (Left) & Related News (Right) ── */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div
+          className={
+            hasRelatedSidebar
+              ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]"
+              : "grid grid-cols-1 items-start gap-4"
+          }
+        >
           {/* ── Left Column: Main Article & Comments ── */}
           <div className="min-w-0">
             <article aria-labelledby="news-article-title" className="min-w-0">
@@ -261,7 +230,7 @@ const NewsDetailPage = () => {
                 <PostContent
                   html={newsItem.content}
                   contentUrl={newsItem.contentUrl || newsItem.ContentUrl}
-                  className="[&>div:first-child>:first-child]:!mt-0 [&_img]:!rounded-none [&_img]:!shadow-none [&_figure]:max-w-full [&_iframe]:max-w-full [&_video]:max-w-full [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
+                  className="[&>div:first-child>:first-child]:!mt-0 [&_img]:!shadow-none [&_figure]:max-w-full [&_iframe]:max-w-full [&_video]:max-w-full [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
                 />
 
                 {documentMedia.length > 0 && (
@@ -335,10 +304,18 @@ const NewsDetailPage = () => {
           </div>
 
           {/* ── Right Column: Related News (Sticky Sidebar) ── */}
-          <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+          <aside
+            className={
+              hasRelatedSidebar
+                ? "min-w-0 lg:sticky lg:top-20 lg:self-start"
+                : "hidden"
+            }
+          >
             <RelatedNewsSection
+              key={newsItem.postId || newsItem.id}
               currentPostId={newsItem.postId || newsItem.id}
               postType={isGlobalNews ? "2" : "1"}
+              onAvailabilityChange={handleRelatedAvailabilityChange}
             />
           </aside>
         </div>
@@ -349,6 +326,7 @@ const NewsDetailPage = () => {
         open={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         shareUrl={shareUrl}
+        preview={sharePreview}
       />
 
       {/* ── Document Preview Modal ──────────────────────────────── */}

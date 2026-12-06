@@ -10,7 +10,7 @@ import {
  * @property {number} topicId
  * @property {string} title
  * @property {string} slug
- * @property {0|1|2|3} languageCommunity - 0: All, 1: English, 2: Chinese, 3: Japanese
+ * @property {0|1|2|3|4} languageCommunity - 0: All, 1: English, 2: Chinese, 3: Japanese, 4: Vietnamese
  */
 
 export const postsApi = socialApi.injectEndpoints({
@@ -35,6 +35,13 @@ export const postsApi = socialApi.injectEndpoints({
         searchKeyword,
         sortBy,
         topicIds,
+        languageCommunity,
+        fromDate,
+        toDate,
+        hasComments,
+        hasMedia,
+        mediaTypes,
+        pinPostId,
       } = {}) => ({
         url: "/Post",
         params: {
@@ -50,6 +57,13 @@ export const postsApi = socialApi.injectEndpoints({
               : topicIds !== undefined && topicIds !== null && topicIds !== ""
                 ? [topicIds]
                 : undefined,
+          languageCommunity,
+          fromDate,
+          toDate,
+          hasComments,
+          hasMedia,
+          mediaTypes,
+          pinPostId,
         },
       }),
       providesTags: ["Post"],
@@ -57,7 +71,16 @@ export const postsApi = socialApi.injectEndpoints({
         const topicKey = Array.isArray(queryArgs?.topicIds)
           ? queryArgs.topicIds.slice().sort().join(",")
           : queryArgs?.topicIds || ""
-        return `${endpointName}_${queryArgs?.postType || "all"}_${queryArgs?.searchKeyword || ""}_${queryArgs?.sortBy || "createDate"}_${topicKey}`
+        const langKey =
+          queryArgs?.languageCommunity !== undefined &&
+          queryArgs?.languageCommunity !== null
+            ? queryArgs.languageCommunity
+            : "all"
+        const mediaTypesKey = Array.isArray(queryArgs?.mediaTypes)
+          ? queryArgs.mediaTypes.join(",")
+          : queryArgs?.mediaTypes || ""
+        const filterKey = `${queryArgs?.fromDate || ""}_${queryArgs?.toDate || ""}_${queryArgs?.hasComments ?? ""}_${queryArgs?.hasMedia ?? ""}_${mediaTypesKey}_${queryArgs?.pinPostId ?? ""}`
+        return `${endpointName}_${langKey}_${queryArgs?.postType || "all"}_${queryArgs?.searchKeyword || ""}_${queryArgs?.sortBy || "createDate"}_${topicKey}_${filterKey}`
       },
       transformResponse: (response, meta, arg) => {
         const items = Array.isArray(response?.data)
@@ -100,7 +123,22 @@ export const postsApi = socialApi.injectEndpoints({
         currentCache.hasMore = items.length >= (arg?.pageSize || 10)
       },
       forceRefetch({ currentArg, previousArg }) {
-        return currentArg?.page !== previousArg?.page
+        return (
+          currentArg?.page !== previousArg?.page ||
+          currentArg?.postType !== previousArg?.postType ||
+          currentArg?.languageCommunity !== previousArg?.languageCommunity ||
+          currentArg?.searchKeyword !== previousArg?.searchKeyword ||
+          currentArg?.sortBy !== previousArg?.sortBy ||
+          currentArg?.fromDate !== previousArg?.fromDate ||
+          currentArg?.toDate !== previousArg?.toDate ||
+          currentArg?.hasComments !== previousArg?.hasComments ||
+          currentArg?.hasMedia !== previousArg?.hasMedia ||
+          currentArg?.pinPostId !== previousArg?.pinPostId ||
+          JSON.stringify(currentArg?.mediaTypes) !==
+            JSON.stringify(previousArg?.mediaTypes) ||
+          JSON.stringify(currentArg?.topicIds) !==
+            JSON.stringify(previousArg?.topicIds)
+        )
       },
     }),
     getLandingPosts: builder.query({
@@ -365,6 +403,8 @@ export const {
   useGetLandingPostsQuery,
   useGetPostByIdQuery,
   useGetPostBySlugQuery,
+  useLazyGetPostByIdQuery,
+  useLazyGetPostBySlugQuery,
   useGetSharedPostQuery,
   useGetPostReactionsQuery,
   useLazyGetPostReactionsQuery,

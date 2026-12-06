@@ -91,6 +91,10 @@ export default {
     },
     home: {
       whatOnYourMind: "What's on your mind?",
+      guestCtaTitle: "Share what's on your mind",
+      guestCtaSubtitle: "Sign in to post with the CatSpeak community.",
+      guestCtaButton: "Write post",
+      guestCtaAria: "Sign in to share a post",
       photo: "Photo",
       video: "Video",
       document: "Document",
@@ -360,6 +364,35 @@ export default {
         video: "Video",
         document: "Document",
         contentRequired: "Post content cannot be empty.",
+        emptyContentError: "Post content cannot be empty.",
+        fileCountLimit: "Maximum {max} attachments allowed per post.",
+        fileTypeNotAllowed:
+          "File extension of '{fileName}' is not allowed. Allowed extensions are: {allowed}.",
+        fileSizeLimit:
+          "File '{fileName}' exceeds the maximum allowed size of {maxSize}MB.",
+        totalFileSizeLimit:
+          "Total attachment size exceeds the limit of {maxSize}MB.",
+        emptyFileRejected: "Empty files cannot be attached.",
+        communityLabel: "Community",
+        communityRequired: "Please select a community.",
+        createSuccess: "Post created successfully.",
+        createSuccessWithCommunity:
+          "Post created successfully in {community}.",
+        createSuccessCommunity:
+          "Post created successfully in {community}!",
+        createFailed: "Could not create the post. Please try again.",
+        submitError: "Could not create the post. Please try again.",
+        selectCommunity: "Select community",
+        fileLimitHint: "Max 25MB per file",
+        privacyLabel: "Privacy",
+        scopeHint: "Visible in the {community} community · {privacy}",
+        attachmentsQuota: "{count} / {max} files • {size} / {total} MB",
+        loadingEditor: "Opening the editor...",
+        discardTitle: "Discard draft?",
+        discardMessage:
+          "You have unsaved changes. If you close now, this draft will be lost.",
+        discardConfirm: "Discard draft",
+        discardCancel: "Keep editing",
         privacy: {
           public: "Public",
           friendsOnly: "Friends",

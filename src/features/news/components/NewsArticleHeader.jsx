@@ -3,7 +3,7 @@ import Carousel from "@/shared/components/ui/Carousel"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getImageUrl } from "@/shared/utils/imageUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
-import { getTranslatedTimeAgo } from "../utils/newsUtils"
+import { getTranslatedTimeAgo, formatTopicTag, getCommunityLanguageId } from "../utils/newsUtils"
 import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const NewsArticleHeader = ({ newsItem }) => {
@@ -11,6 +11,7 @@ const NewsArticleHeader = ({ newsItem }) => {
   const { lang: paramLang } = useParams()
   const { language, t } = useLanguage()
   const currentLang = paramLang || language || "vi"
+  const currentCommunityId = getCommunityLanguageId(currentLang)
 
   const handleTopicClick = (e, topic) => {
     e.preventDefault()
@@ -28,6 +29,12 @@ const NewsArticleHeader = ({ newsItem }) => {
     newsItem.createDate,
     t.news?.newsCard?.timeAgo,
   )
+
+  const communityTopics = (newsItem.topics || []).filter((topic) => {
+    const topicLang = topic?.languageCommunity ?? topic?.LanguageCommunity
+    if (topicLang === undefined || topicLang === null) return true
+    return getCommunityLanguageId(topicLang) === currentCommunityId
+  })
 
   return (
     <header className="min-w-0 text-left">
@@ -62,12 +69,13 @@ const NewsArticleHeader = ({ newsItem }) => {
           autoPlay={false}
         />
       )}
-      {newsItem.topics?.length > 0 && (
+      {communityTopics.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {newsItem.topics.map((topic, index) => {
+          {communityTopics.map((topic, index) => {
             const id = topic.topicId ?? topic.TopicId ?? topic.id ?? index
             const title = topic.title || topic.Title || topic.slug || ""
-            if (!title) return null
+            const tag = formatTopicTag(title)
+            if (!tag) return null
 
             return (
               <Badge
@@ -80,10 +88,10 @@ const NewsArticleHeader = ({ newsItem }) => {
                     handleTopicClick(e, topic)
                   }
                 }}
-                className="!cursor-pointer transition-opacity hover:opacity-80 select-none"
-                title={`#${title}`}
+                className="!cursor-pointer !shadow-none !bg-cath-red-900/10 !text-cath-red-800 !border !border-cath-red-900/15 transition-colors hover:!bg-cath-red-900/15 hover:!text-cath-red-900 dark:!bg-cath-red-950/20 dark:!text-red-300 dark:!border-red-900/40 dark:hover:!bg-cath-red-950/30 select-none"
+                title={tag}
               >
-                #{title}
+                {tag}
               </Badge>
             )
           })}

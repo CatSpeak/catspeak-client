@@ -41,6 +41,8 @@ export const socialApi = createApi({
     "Post",
     "PostReactions",
     "Topic",
+    "Trending",
+    "RecentSearch",
     "PostComment",
     "PostMedia",
     "Conversations",

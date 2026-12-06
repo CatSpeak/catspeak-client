@@ -38,6 +38,8 @@ export default defineConfig({
       "src/features/landing/**/*.test.{js,jsx}",
       "src/features/settings/**/*.test.{js,jsx}",
       "src/features/news/components/**/*.test.{js,jsx}",
+      "src/features/news/utils/newsUtils.test.js",
+      "src/features/news/utils/contentHighlighter.test.js",
       "src/features/video-call/**/*.test.{js,jsx}",
       "src/features/chat-assistant/**/*.test.{js,jsx}",
       "src/features/placement-test/**/*.test.{js,jsx}",

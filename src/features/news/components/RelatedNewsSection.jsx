@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
+import { motion as Motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetPostsQuery } from "@/store/api/social/postsApi"
 import Skeleton from "@/shared/components/ui/indicators/Skeleton"
@@ -8,7 +8,11 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { RotateCcw, ChevronDown } from "lucide-react"
 import { M3_MOTION } from "@/shared/constants/motion"
 import RelatedNewsCard from "./RelatedNewsCard"
-import { getCommunityName } from "../utils/newsUtils"
+import {
+  getCommunityLanguageId,
+  isEmptyGhostPost,
+  isPostInCommunity,
+} from "../utils/newsUtils"
 
 const INITIAL_LIMIT = 4
 const MAX_LIMIT = 8
@@ -17,12 +21,13 @@ const RelatedNewsSection = ({
   currentPostId,
   postType = "1",
   className = "",
+  onAvailabilityChange = null,
 }) => {
   const { lang } = useParams()
   const { t, language } = useLanguage()
   const labels = t.news?.newsDetail
   const currentLang = lang || language || "vi"
-  const currentCommunity = getCommunityName(currentLang).toLowerCase()
+  const currentCommunityId = getCommunityLanguageId(currentLang)
   const prefersReducedMotion = useReducedMotion()
   const [isExpanded, setIsExpanded] = useState(false)
 
@@ -30,6 +35,7 @@ const RelatedNewsSection = ({
     page: 1,
     pageSize: 12,
     postType,
+    languageCommunity: currentCommunityId,
   })
 
   const relatedPosts = useMemo(() => {
@@ -41,18 +47,10 @@ const RelatedNewsSection = ({
     return posts.filter((post) => {
       if (String(post.postId ?? post.id) === String(currentPostId)) return false
       if (post.privacy && post.privacy !== "Public") return false
-
-      // Filter out empty ghost posts (no text and no media)
-      const hasText = Boolean(
-        post.title?.trim() || post.excerpt?.trim() || post.content?.trim(),
-      )
-      const hasMedia = Array.isArray(post.media) && post.media.length > 0
-      if (!hasText && !hasMedia) return false
-
-      const community = (post.languageCommunity || "All").toLowerCase()
-      return community === "all" || community === currentCommunity
+      if (isEmptyGhostPost(post)) return false
+      return isPostInCommunity(post, currentCommunityId)
     })
-  }, [data, currentPostId, currentCommunity])
+  }, [data, currentPostId, currentCommunityId])
 
   const initialPosts = useMemo(
     () => relatedPosts.slice(0, INITIAL_LIMIT),
@@ -63,6 +61,10 @@ const RelatedNewsSection = ({
     [relatedPosts],
   )
   const hasMore = relatedPosts.length > INITIAL_LIMIT
+
+  useEffect(() => {
+    onAvailabilityChange?.(isLoading || Boolean(error) || relatedPosts.length > 0)
+  }, [isLoading, error, relatedPosts.length, onAvailabilityChange])
 
   if (!isLoading && !error && relatedPosts.length === 0) return null
 
@@ -122,7 +124,7 @@ const RelatedNewsSection = ({
 
           <AnimatePresence initial={false}>
             {isExpanded && extraPosts.length > 0 && (
-              <motion.div
+              <Motion.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{
                   height: "auto",
@@ -157,7 +159,7 @@ const RelatedNewsSection = ({
                     </li>
                   ))}
                 </ul>
-              </motion.div>
+              </Motion.div>
             )}
           </AnimatePresence>
 
@@ -170,7 +172,7 @@ const RelatedNewsSection = ({
                 onClick={() => setIsExpanded((prev) => !prev)}
                 aria-expanded={isExpanded}
                 endIcon={
-                  <motion.span
+                  <Motion.span
                     animate={{ rotate: isExpanded ? 180 : 0 }}
                     transition={
                       prefersReducedMotion
@@ -180,7 +182,7 @@ const RelatedNewsSection = ({
                     className="inline-flex items-center justify-center shrink-0"
                   >
                     <ChevronDown size={20} aria-hidden="true" />
-                  </motion.span>
+                  </Motion.span>
                 }
               >
                 {isExpanded

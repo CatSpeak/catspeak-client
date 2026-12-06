@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo } from "react"
 import { Download, Play, Image as ImageIcon } from "lucide-react"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
@@ -25,7 +25,7 @@ const VisualMediaItem = ({
   overlayCount = 0,
   isPublicPost = false,
 }) => {
-  const [hasError, setHasError] = useState(false)
+  const [failedUrl, setFailedUrl] = useState(null)
   const { t } = useLanguage()
   const isVideo = media.mediaType === "Video"
   // ISS-68 / CS-07: Public posts load directly through <img>/<video>; every
@@ -35,10 +35,7 @@ const VisualMediaItem = ({
     needsAuth ? media.mediaUrl : null,
   )
   const resolvedUrl = needsAuth ? authenticatedUrl : getImageUrl(media.mediaUrl)
-
-  useEffect(() => {
-    setHasError(false)
-  }, [resolvedUrl])
+  const hasError = failedUrl === resolvedUrl
 
   // Single video player with inline controls
   if (isVideo && isSingle) {
@@ -95,7 +92,7 @@ const VisualMediaItem = ({
           src={resolvedUrl}
           alt={media.fileName || "Post media"}
           loading="lazy"
-          onError={() => setHasError(true)}
+          onError={() => setFailedUrl(resolvedUrl)}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       )}
@@ -137,35 +134,9 @@ const SingleVisualMediaItem = ({
   )
   const resolvedUrl = needsAuth ? authenticatedUrl : getImageUrl(rawUrl)
 
-  useEffect(() => {
-    setHasError(false)
-    if (!resolvedUrl || isVideo) return
-    let active = true
-    const img = new Image()
-    img.src = resolvedUrl
-
-    const handleSuccess = () => {
-      if (active && img.naturalWidth && img.naturalHeight) {
-        setDimensions({
-          width: img.naturalWidth,
-          height: img.naturalHeight,
-        })
-      }
-    }
-
-    if (img.complete && img.naturalWidth && img.naturalHeight) {
-      handleSuccess()
-    } else {
-      img.onload = handleSuccess
-      img.onerror = () => {
-        if (active) setHasError(true)
-      }
-    }
-
-    return () => {
-      active = false
-    }
-  }, [resolvedUrl, isVideo])
+  // NOTE: intentionally no eager `new Image()` preload here. Preloading every
+  // single-image post defeats `loading="lazy"` for cards below the fold. The
+  // rendered <img> below reports its natural size through onLoad instead.
 
   // Single video player with inline controls (giữ nguyên hành vi video)
   if (isVideo) {
@@ -243,8 +214,9 @@ const SingleVisualMediaItem = ({
             src={resolvedUrl}
             alt={media.fileName || "Post media"}
             loading="lazy"
+            decoding="async"
             onLoad={(e) => {
-              const { naturalWidth, naturalHeight } = e.target
+              const { naturalWidth, naturalHeight } = e.currentTarget
               if (naturalWidth && naturalHeight) {
                 setDimensions({ width: naturalWidth, height: naturalHeight })
               }
@@ -258,8 +230,9 @@ const SingleVisualMediaItem = ({
           src={resolvedUrl}
           alt={media.fileName || "Post media"}
           loading="lazy"
+          decoding="async"
           onLoad={(e) => {
-            const { naturalWidth, naturalHeight } = e.target
+            const { naturalWidth, naturalHeight } = e.currentTarget
             if (naturalWidth && naturalHeight) {
               setDimensions({ width: naturalWidth, height: naturalHeight })
             }

@@ -14,6 +14,13 @@ export default {
   newNotificationTitle: "新しい通知",
   newNotificationBody: "閲覧できる新しい通知があります。",
   searchPlaceholder: "ルームを検索",
+  searchPostsPlaceholder: "投稿や#ハッシュタグを検索...",
+  searchSuggestions: "検索候補",
+  searchGlobalNews: '世界のニュースで「{{keyword}}」を検索',
+  pressEnterToSearch:
+    'Enterを押して世界のニュースで「{{keyword}}」を検索',
+  searchingSuggestions: "検索候補を読み込み中...",
+  trendingBadge: "トレンド",
   recentSearches: "最近の検索",
   clearAll: "すべて削除",
   resultsFound: "{{count}} 件の結果が見つかりました",

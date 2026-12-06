@@ -92,6 +92,10 @@ export default {
     },
     home: {
       whatOnYourMind: "Bạn đang nghĩ gì?",
+      guestCtaTitle: "Chia sẻ điều bạn đang nghĩ",
+      guestCtaSubtitle: "Đăng nhập để đăng bài cùng cộng đồng CatSpeak.",
+      guestCtaButton: "Viết bài",
+      guestCtaAria: "Đăng nhập để chia sẻ bài viết",
       photo: "Ảnh",
       video: "Video",
       document: "Tài liệu",
@@ -364,6 +368,35 @@ export default {
         video: "Video",
         document: "Tài liệu",
         contentRequired: "Nội dung bài viết không được để trống.",
+        emptyContentError: "Nội dung bài viết không được để trống.",
+        fileCountLimit: "Tối đa {max} tệp đính kèm cho mỗi bài viết.",
+        fileTypeNotAllowed:
+          "Định dạng tệp '{fileName}' không được hỗ trợ. Các định dạng được phép: {allowed}.",
+        fileSizeLimit:
+          "Tệp '{fileName}' vượt quá dung lượng tối đa {maxSize}MB.",
+        totalFileSizeLimit:
+          "Tổng dung lượng tệp vượt quá giới hạn {maxSize}MB.",
+        emptyFileRejected: "Không thể đính kèm tệp rỗng.",
+        communityLabel: "Cộng đồng",
+        communityRequired: "Vui lòng chọn cộng đồng.",
+        createSuccess: "Đăng bài viết thành công.",
+        createSuccessWithCommunity:
+          "Đăng bài viết thành công lên cộng đồng {community}.",
+        createSuccessCommunity:
+          "Đăng bài thành công tới cộng đồng {community}!",
+        createFailed: "Không thể đăng bài viết. Vui lòng thử lại.",
+        submitError: "Không thể đăng bài viết. Vui lòng thử lại.",
+        selectCommunity: "Chọn cộng đồng",
+        fileLimitHint: "Tối đa 25MB/tệp",
+        privacyLabel: "Quyền riêng tư",
+        scopeHint: "Hiển thị trong cộng đồng {community} · {privacy}",
+        attachmentsQuota: "{count} / {max} tệp • {size} / {total} MB",
+        loadingEditor: "Đang mở trình soạn thảo...",
+        discardTitle: "Bỏ bản nháp?",
+        discardMessage:
+          "Bạn có thay đổi chưa được lưu. Nếu đóng bây giờ, bản nháp sẽ bị mất.",
+        discardConfirm: "Bỏ bản nháp",
+        discardCancel: "Tiếp tục chỉnh sửa",
         privacy: {
           public: "Công khai",
           friendsOnly: "Bạn bè",

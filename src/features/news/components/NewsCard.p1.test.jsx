@@ -25,7 +25,7 @@ vi.mock("@/shared/hooks/usePostReaction", () => ({
 }))
 
 vi.mock("@/store/api/social/postsApi", () => ({
-  useSharePostMutation: () => [vi.fn()],
+  useSharePostMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@/shared/hooks/useTimezone", () => ({

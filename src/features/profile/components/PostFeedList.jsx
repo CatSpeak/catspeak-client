@@ -5,6 +5,7 @@ import EmptyState from "@/shared/components/ui/indicators/EmptyState"
 import ErrorMessage from "@/shared/components/ui/indicators/ErrorMessage"
 import ProfilePostCard from "./ProfilePostCard"
 import ProfilePostCardSkeleton from "./ProfilePostCardSkeleton"
+import { isEmptyGhostPost } from "@/features/news/utils/newsUtils"
 
 const PostFeedList = ({
   posts = [],
@@ -20,9 +21,13 @@ const PostFeedList = ({
   isOwnProfile = false,
   lastPostRef = null,
   className = "",
+  searchKeyword = "",
+  onHashtagClick = null,
 }) => {
+  const visiblePosts = posts.filter((post) => !isEmptyGhostPost(post))
+
   // Initial Loading State
-  if (isLoading && posts.length === 0) {
+  if (isLoading && visiblePosts.length === 0) {
     return (
       <div className={className}>
         {Array.from({ length: skeletonCount }).map((_, i) => (
@@ -33,7 +38,7 @@ const PostFeedList = ({
   }
 
   // Error State
-  if (error && posts.length === 0) {
+  if (error && visiblePosts.length === 0) {
     return (
       <div className={className}>
         <ErrorMessage message={errorMessage || "Không thể tải bài viết."} />
@@ -42,7 +47,7 @@ const PostFeedList = ({
   }
 
   // Empty State
-  if (!isLoading && posts.length === 0) {
+  if (!isLoading && visiblePosts.length === 0) {
     if (emptyVariant === "page") {
       return (
         <div className="flex-1 flex flex-col items-center justify-center w-full my-auto">
@@ -75,11 +80,16 @@ const PostFeedList = ({
   // Posts Feed List
   return (
     <div className={className}>
-      {posts.map((post, index) => {
-        const isLast = index === posts.length - 1
+      {visiblePosts.map((post, index) => {
+        const isLast = index === visiblePosts.length - 1
         return (
           <div key={post.postId || index} ref={isLast ? lastPostRef : null}>
-            <ProfilePostCard post={post} isOwnProfile={isOwnProfile} />
+            <ProfilePostCard
+              post={post}
+              isOwnProfile={isOwnProfile}
+              searchKeyword={searchKeyword}
+              onHashtagClick={onHashtagClick}
+            />
           </div>
         )
       })}

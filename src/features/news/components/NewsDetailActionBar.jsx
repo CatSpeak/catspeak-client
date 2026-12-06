@@ -1,31 +1,17 @@
 import React, { useState, useRef, useEffect } from "react"
-import { MessageSquare, ThumbsUp } from "lucide-react"
+import { Forward, MessageSquare, ThumbsUp } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import ReactionsPopover from "@/shared/components/ui/ReactionsPopover"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { ReactionBadge, NEWS_REACTIONS } from "./ReactionBadge"
 import ReactionStackedBadges from "./ReactionStackedBadges"
+import ShareModal from "./ShareModal"
+import useSharePost from "@/shared/hooks/useSharePost"
 import {
   normalizeReactions,
   getTotalReactionsCount,
 } from "../utils/reactionUtils"
 import { useGetPostReactionsQuery } from "@/store/api/social/postsApi"
-
-const ShareIcon = ({ size = 20, className = "" }) => (
-  <svg
-    viewBox="0 0 24 24"
-    width={size}
-    height={size}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <path d="M14 9V5L21 12L14 19V14.9C9 14.9 5.5 16.5 3 20C4 15 7 10 14 9Z" />
-  </svg>
-)
 
 const NewsDetailActionBar = ({
   newsItem,
@@ -38,6 +24,14 @@ const NewsDetailActionBar = ({
   const [showReactions, setShowReactions] = useState(false)
   const holdTimer = useRef(null)
   const closeTimer = useRef(null)
+
+  const {
+    shareUrl,
+    sharePreview,
+    isShareModalOpen,
+    setIsShareModalOpen,
+    handleShare: internalShare,
+  } = useSharePost()
 
   const postId = newsItem?.postId
   const { data: fetchedReactions } = useGetPostReactionsQuery(postId, {
@@ -110,19 +104,7 @@ const NewsDetailActionBar = ({
       return
     }
 
-    if (navigator.share) {
-      navigator
-        .share({
-          title: newsItem?.title || "CatSpeak",
-          text: newsItem?.excerpt || newsItem?.title || "",
-          url: window.location.href,
-        })
-        .catch((err) => {
-          if (err?.name !== "AbortError") {
-            console.error("Error sharing:", err)
-          }
-        })
-    }
+    internalShare(e, newsItem)
   }
 
   return (
@@ -198,11 +180,20 @@ const NewsDetailActionBar = ({
           className="w-full"
           onClick={onShareClick}
           aria-label={t.news?.newsDetail?.share || "Chia sẻ"}
-          startIcon={<ShareIcon size={20} />}
+          startIcon={<Forward size={20} />}
         >
           {shareCount}
         </PillButton>
       </div>
+
+      {!handleShare && (
+        <ShareModal
+          open={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          shareUrl={shareUrl}
+          preview={sharePreview}
+        />
+      )}
     </div>
   )
 }

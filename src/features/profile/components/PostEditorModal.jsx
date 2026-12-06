@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react"
+import React, { useState, useRef, useEffect, useMemo } from "react"
 import { Editor } from "@tinymce/tinymce-react"
 import {
   Image,
@@ -15,31 +15,104 @@ import Dropdown from "@/shared/components/ui/Dropdown"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
 import Modal from "@/shared/components/ui/Modal"
+import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
+import Avatar from "@/shared/components/ui/Avatar"
 import PostEditorPreviews from "./PostEditorPreviews"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTheme } from "@/shared/context/ThemeContext"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getTinyMceThemeInit } from "@/shared/utils/tinymceTheme"
 import { toast } from "react-hot-toast"
+import { China, Japan, UK, VietNam } from "@/shared/assets/icons/flags"
+import { getCommunityName } from "@/features/news/utils/newsUtils"
+import {
+  MAX_POST_FILES,
+  MAX_POST_FILE_SIZE_MB,
+  MAX_POST_TOTAL_SIZE_BYTES,
+  validatePostFiles,
+} from "@/features/profile/utils/postFileValidation"
+
+const COMMUNITY_VALUES = ["English", "Chinese", "Japanese", "Vietnamese"]
+
+const COMMUNITY_BY_ID = {
+  1: "English",
+  2: "Chinese",
+  3: "Japanese",
+  4: "Vietnamese",
+}
+
+const COMMUNITY_FLAGS = {
+  English: UK,
+  Chinese: China,
+  Japanese: Japan,
+  Vietnamese: VietNam,
+}
+
+const normalizeCommunity = (value) => {
+  if (value === null || value === undefined) return null
+  if (typeof value === "number") return COMMUNITY_BY_ID[value] || null
+
+  const raw = String(value).trim()
+  if (!raw || raw.toLowerCase() === "all") return null
+  if (/^\d+$/.test(raw)) return COMMUNITY_BY_ID[Number(raw)] || null
+
+  const canonical = getCommunityName(raw)
+  return COMMUNITY_VALUES.includes(canonical) ? canonical : null
+}
+
+const resolveInitialCommunity = (initial) => {
+  const localLang =
+    typeof localStorage !== "undefined"
+      ? localStorage.getItem("communityLanguage")
+      : null
+
+  for (const candidate of [initial, localLang, "en"]) {
+    const normalized = normalizeCommunity(candidate)
+    if (normalized) return normalized
+  }
+
+  return "English"
+}
+
+// Keep the hint aligned with the enforced per-file limit even if a locale
+// string is stale (e.g. an older "25MB" value).
+const resolveFileLimitHint = (hint) =>
+  (hint || `Tối đa ${MAX_POST_FILE_SIZE_MB}MB/tệp`).replace(
+    /\d+(?:[.,]\d+)?/,
+    String(MAX_POST_FILE_SIZE_MB),
+  )
 
 const getFileType = (file) => {
   if (file && file.type) {
     if (file.type.startsWith("image/")) return "Image"
     if (file.type.startsWith("video/")) return "Video"
   }
+  // Keep the extension fallbacks aligned with `postFileValidation.js`
+  // (`.rar` and other unsupported extensions never reach this point).
   if (file && file.name) {
     const ext = file.name.split(".").pop().toLowerCase()
-    if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"].includes(ext))
-      return "Image"
-    if (
-      ["mp4", "webm", "ogg", "mov", "avi", "mkv", "3gp", "flv", "wmv"].includes(
-        ext,
-      )
-    )
-      return "Video"
+    if (["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) return "Image"
+    if (["mp4", "mov", "webm"].includes(ext)) return "Video"
   }
   return "File"
 }
+
+// Normalize rich HTML into comparable plain text (used for dirty-draft
+// detection and for the "content required" validation).
+const normalizeContentText = (html) =>
+  String(html || "")
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&#160;/g, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
 
 const PostEditorModal = ({
   isOpen,
@@ -57,6 +130,7 @@ const PostEditorModal = ({
 }) => {
   const { t } = useLanguage()
   const { isDark, resolvedTheme } = useTheme()
+  const { user } = useAuth()
 
   const PRIVACY_OPTIONS = [
     {
@@ -75,6 +149,32 @@ const PostEditorModal = ({
       icon: <Lock />,
     },
   ]
+
+  const COMMUNITY_OPTIONS = useMemo(
+    () =>
+      COMMUNITY_VALUES.map((value) => ({
+        value,
+        label:
+          value === "English"
+            ? t.header?.countries?.english || "English"
+            : value === "Chinese"
+              ? t.header?.countries?.china || "Trung Quốc"
+              : value === "Japanese"
+                ? t.header?.countries?.japan || "Nhật Bản"
+                : t.header?.countries?.vietnam || "Việt Nam",
+        icon: (
+          <span className="flex h-4 w-4 shrink-0 overflow-hidden rounded-full border border-border">
+            <img
+              src={COMMUNITY_FLAGS[value]}
+              alt=""
+              className="block h-full w-full object-cover"
+            />
+          </span>
+        ),
+      })),
+    [t],
+  )
+
   const [title, setTitle] = useState(initialTitle)
   const [content, setContent] = useState(initialContent)
   const [privacy, setPrivacy] = useState(initialPrivacy)
@@ -82,14 +182,10 @@ const PostEditorModal = ({
   const [removedMediaIds, setRemovedMediaIds] = useState([])
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState("")
-  const [languageCommunity] = useState(() => {
-    if (isEditMode) return initialLanguageCommunity
-    const localLang = localStorage.getItem("communityLanguage")
-    if (localLang === "zh") return "Chinese"
-    if (localLang === "en") return "English"
-    if (localLang === "ja") return "Japanese"
-    return "All"
-  })
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false)
+  const [languageCommunity, setLanguageCommunity] = useState(() =>
+    resolveInitialCommunity(initialLanguageCommunity),
+  )
   const [files, setFiles] = useState([])
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
@@ -111,30 +207,134 @@ const PostEditorModal = ({
     }
   }, [])
 
-  // Sync state ONLY when the modal transitions to open to avoid flickering / constant recreation of object URLs
+  const existingMediasBytes = useMemo(
+    () =>
+      (existingMedias || []).reduce(
+        (total, media) =>
+          total + Number(media?.fileSize ?? media?.FileSize ?? 0),
+        0,
+      ),
+    [existingMedias],
+  )
+
+  const addedFilesBytes = useMemo(
+    () => files.reduce((total, item) => total + (item.file?.size || 0), 0),
+    [files],
+  )
+
+  const totalAttachmentBytes = existingMediasBytes + addedFilesBytes
+  const attachmentQuotaText = useMemo(() => {
+    const template =
+      t.profile?.post?.editor?.attachmentsQuota ||
+      "{count} / {max} tệp • {size} / {total} MB"
+    const sizeMb = (totalAttachmentBytes / (1024 * 1024)).toFixed(1)
+    return template
+      .replace("{count}", String(files.length + existingMedias.length))
+      .replace("{max}", String(MAX_POST_FILES))
+      .replace("{size}", sizeMb)
+      .replace(
+        "{total}",
+        String(Math.round(MAX_POST_TOTAL_SIZE_BYTES / (1024 * 1024))),
+      )
+  }, [
+    files.length,
+    existingMedias.length,
+    totalAttachmentBytes,
+    t.profile?.post?.editor?.attachmentsQuota,
+  ])
+
+  const authorName =
+    user?.fullName ||
+    user?.nickname ||
+    user?.username ||
+    user?.email?.split("@")[0] ||
+    t.profile?.post?.editor?.authorFallback ||
+    "CatSpeak"
+  const authorAvatarUrl = user?.avatarImageUrl || user?.avatarUrl || ""
+  const selectedCommunityLabel =
+    COMMUNITY_OPTIONS.find((option) => option.value === languageCommunity)
+      ?.label || languageCommunity
+  const selectedPrivacyLabel =
+    PRIVACY_OPTIONS.find((option) => option.value === privacy)?.label || privacy
+  const scopeHint = (
+    t.profile?.post?.editor?.scopeHint ||
+    "Hiển thị trong cộng đồng {community} · {privacy}"
+  )
+    .replace("{community}", selectedCommunityLabel)
+    .replace("{privacy}", selectedPrivacyLabel)
+
+  // Any user-initiated edit that would be lost when the modal closes.
+  const hasUnsavedChanges = useMemo(() => {
+    if (!isOpen) return false
+    if (title !== initialTitle) return true
+    if (normalizeContentText(content) !== normalizeContentText(initialContent))
+      return true
+    if (files.length > 0) return true
+    if (removedMediaIds.length > 0) return true
+    if (privacy !== initialPrivacy) return true
+    if (
+      languageCommunity !== resolveInitialCommunity(initialLanguageCommunity)
+    )
+      return true
+    return false
+  }, [
+    isOpen,
+    title,
+    initialTitle,
+    content,
+    initialContent,
+    files.length,
+    removedMediaIds.length,
+    privacy,
+    initialPrivacy,
+    languageCommunity,
+    initialLanguageCommunity,
+  ])
+
+  // Sync state when the modal transitions to open to avoid flickering /
+  // constant recreation of object URLs. Community is reset here as well so the
+  // selector never keeps a stale (or "All") value between drafts.
   useEffect(() => {
     if (isOpen) {
       setTitle(initialTitle)
       setContent(initialContent)
       setPrivacy(initialPrivacy)
+      setLanguageCommunity(resolveInitialCommunity(initialLanguageCommunity))
       setExistingMedias(initialMedias)
       setRemovedMediaIds([])
       setErrors({})
       setSubmitError("")
+      setIsDiscardOpen(false)
 
       if (initialFiles && initialFiles.length > 0) {
-        const mapped = initialFiles.map((file) => {
-          const type = getFileType(file)
-          return {
-            file,
-            type,
-            previewUrl:
-              type === "Image" || type === "Video"
-                ? URL.createObjectURL(file)
-                : null,
-          }
-        })
-        setFiles(mapped)
+        const initialExistingBytes = (initialMedias || []).reduce(
+          (total, media) =>
+            total + Number(media?.fileSize ?? media?.FileSize ?? 0),
+          0,
+        )
+        const validation = validatePostFiles(
+          initialFiles,
+          (initialMedias || []).length,
+          initialExistingBytes,
+          t,
+        )
+        if (!validation.isValid) {
+          toast.error(validation.error)
+          setFiles([])
+        } else {
+          const mapped = initialFiles.map((file) => {
+            const type = getFileType(file)
+            return {
+              file,
+              type,
+              previewUrl:
+                type === "Image" || type === "Video"
+                  ? URL.createObjectURL(file)
+                  : null,
+            }
+          })
+          setFiles(mapped)
+        }
       } else {
         setFiles([])
       }
@@ -159,36 +359,43 @@ const PostEditorModal = ({
   }
 
   const handleFileChange = (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const incomingFiles = Array.from(e.target.files)
-      const totalCount = files.length + existingMedias.length + incomingFiles.length
-      if (totalCount > 5) {
-        toast.error("Tối đa 5 tệp đính kèm cho mỗi bài viết.")
-        return
-      }
+    const incomingFiles = e.target.files
+      ? Array.from(e.target.files)
+      : []
 
-      for (const file of incomingFiles) {
-        if (file.size > 50 * 1024 * 1024) {
-          toast.error(`Tệp ${file.name} vượt quá giới hạn 50MB.`)
-          return
-        }
-      }
+    // Reset immediately so selecting the same file again still fires onChange.
+    e.target.value = ""
 
-      const newFiles = incomingFiles.map((file) => {
-        const type = getFileType(file)
-        return {
-          file,
-          type,
-          previewUrl:
-            type === "Image" || type === "Video"
-              ? URL.createObjectURL(file)
-              : null,
-        }
-      })
-      setFiles((prev) => [...prev, ...newFiles])
-      if (errors.Content || errors.content) {
-        setErrors((prev) => ({ ...prev, Content: null, content: null }))
+    if (incomingFiles.length === 0) return
+
+    const currentCount = files.length + existingMedias.length
+    const currentTotalBytes = addedFilesBytes + existingMediasBytes
+    const validation = validatePostFiles(
+      incomingFiles,
+      currentCount,
+      currentTotalBytes,
+      t,
+    )
+
+    if (!validation.isValid) {
+      toast.error(validation.error)
+      return
+    }
+
+    const newFiles = incomingFiles.map((file) => {
+      const type = getFileType(file)
+      return {
+        file,
+        type,
+        previewUrl:
+          type === "Image" || type === "Video"
+            ? URL.createObjectURL(file)
+            : null,
       }
+    })
+    setFiles((prev) => [...prev, ...newFiles])
+    if (errors.Content || errors.content) {
+      setErrors((prev) => ({ ...prev, Content: null, content: null }))
     }
   }
 
@@ -207,10 +414,7 @@ const PostEditorModal = ({
     setRemovedMediaIds((prev) => [...prev, mediaId])
   }
 
-  const handleCancelClick = () => {
-    if (isSubmitting) return
-
-    // Clean up object URLs
+  const releaseDraft = () => {
     files.forEach((item) => {
       if (item.previewUrl) {
         URL.revokeObjectURL(item.previewUrl)
@@ -219,6 +423,24 @@ const PostEditorModal = ({
     setFiles([])
     setErrors({})
     setSubmitError("")
+  }
+
+  const handleCancelClick = () => {
+    if (isSubmitting) return
+
+    // Never silently throw away a draft: ask before discarding.
+    if (hasUnsavedChanges) {
+      setIsDiscardOpen(true)
+      return
+    }
+
+    releaseDraft()
+    onClose()
+  }
+
+  const handleConfirmDiscard = () => {
+    setIsDiscardOpen(false)
+    releaseDraft()
     onClose()
   }
 
@@ -226,20 +448,30 @@ const PostEditorModal = ({
     setSubmitError("")
     const validationErrors = {}
 
-    // Check if content is empty (stripping HTML tags and spaces)
-    const strippedContent = content
-      .replace(/<[^>]*>/g, "")
-      .replace(/&nbsp;/g, " ")
-      .trim()
+    // Strip HTML tags and common entities before checking for real text.
+    const plainText = normalizeContentText(content)
 
-    if (!strippedContent) {
+    const hasMedia = files.length + existingMedias.length > 0
+
+    // A post must contain either real text or at least one attachment. Title +
+    // media is allowed; a completely empty draft is not.
+    if (!plainText && !hasMedia) {
       validationErrors.Content =
         t.profile?.post?.editor?.contentRequired ||
         "Nội dung bài viết không được để trống."
     }
 
+    if (!COMMUNITY_VALUES.includes(languageCommunity)) {
+      validationErrors.LanguageCommunity =
+        t.profile?.post?.editor?.communityRequired ||
+        "Vui lòng chọn cộng đồng nơi hiển thị bài viết."
+    }
+
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
+      if (validationErrors.LanguageCommunity && !validationErrors.Content) {
+        setSubmitError(validationErrors.LanguageCommunity)
+      }
       return
     }
 
@@ -299,12 +531,12 @@ const PostEditorModal = ({
   }
 
   const renderFooter = () => (
-    <div className="flex items-center justify-between w-full flex-wrap gap-2">
-      <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center justify-between w-full gap-2">
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0">
         <input
           type="file"
           multiple
-          accept="image/*"
+          accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
           className="hidden"
           ref={imageInputRef}
           onChange={handleFileChange}
@@ -312,16 +544,20 @@ const PostEditorModal = ({
         <PillButton
           onClick={() => imageInputRef.current?.click()}
           variant="secondary-no-outline"
-          innerClassName="text-[#15803d] dark:text-emerald-400"
+          aria-label={t.profile?.post?.editor?.photo || "Ảnh"}
+          title={t.profile?.post?.editor?.photo || "Ảnh"}
+          innerClassName="px-2.5 sm:px-4 gap-0 sm:gap-2 text-[#15803d] dark:text-emerald-400"
           startIcon={<Image className="w-5 h-5 text-[#15803d] dark:text-emerald-400" />}
         >
-          {t.profile?.post?.editor?.photo || "Ảnh"}
+          <span className="hidden sm:inline">
+            {t.profile?.post?.editor?.photo || "Ảnh"}
+          </span>
         </PillButton>
 
         <input
           type="file"
           multiple
-          accept="video/*"
+          accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
           className="hidden"
           ref={videoInputRef}
           onChange={handleFileChange}
@@ -329,16 +565,20 @@ const PostEditorModal = ({
         <PillButton
           onClick={() => videoInputRef.current?.click()}
           variant="secondary-no-outline"
-          innerClassName="text-[#be123c] dark:text-rose-400"
+          aria-label={t.profile?.post?.editor?.video || "Video"}
+          title={t.profile?.post?.editor?.video || "Video"}
+          innerClassName="px-2.5 sm:px-4 gap-0 sm:gap-2 text-[#be123c] dark:text-rose-400"
           startIcon={<Video className="w-5 h-5 text-[#be123c] dark:text-rose-400" />}
         >
-          {t.profile?.post?.editor?.video || "Video"}
+          <span className="hidden sm:inline">
+            {t.profile?.post?.editor?.video || "Video"}
+          </span>
         </PillButton>
 
         <input
           type="file"
           multiple
-          accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.rar,.txt,.csv"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
           className="hidden"
           ref={documentInputRef}
           onChange={handleFileChange}
@@ -346,15 +586,30 @@ const PostEditorModal = ({
         <PillButton
           onClick={() => documentInputRef.current?.click()}
           variant="secondary-no-outline"
-          innerClassName="text-[#1d4ed8] dark:text-blue-400"
+          aria-label={t.profile?.post?.editor?.document || "Tài liệu"}
+          title={t.profile?.post?.editor?.document || "Tài liệu"}
+          innerClassName="px-2.5 sm:px-4 gap-0 sm:gap-2 text-[#1d4ed8] dark:text-blue-400"
           startIcon={<FileText className="w-5 h-5 text-[#1d4ed8] dark:text-blue-400" />}
         >
-          {t.profile?.post?.editor?.document || "Tài liệu"}
+          <span className="hidden sm:inline">
+            {t.profile?.post?.editor?.document || "Tài liệu"}
+          </span>
         </PillButton>
       </div>
 
-      <div className="flex items-center gap-2">
-        <PillButton onClick={handleSubmit} variant="primary">
+      <div className="flex items-center gap-2 shrink-0">
+        <PillButton
+          onClick={handleCancelClick}
+          variant="secondary"
+          disabled={isSubmitting}
+        >
+          {t.profile?.post?.editor?.cancel || "Hủy"}
+        </PillButton>
+        <PillButton
+          onClick={handleSubmit}
+          variant="primary"
+          disabled={isSubmitting}
+        >
           {isEditMode
             ? t.profile?.post?.editor?.saveChanges || "Lưu thay đổi"
             : t.profile?.post?.editor?.post || "Đăng"}
@@ -402,31 +657,96 @@ const PostEditorModal = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between">
-          <Dropdown
-            options={PRIVACY_OPTIONS}
-            value={privacy}
-            onChange={(val) => setPrivacy(val)}
-            dropdownClassName="w-max max-w-[300px]"
-            trigger={(isOpen, selectedOption, toggleOpen) => (
-              <PillButton
-                type="button"
-                onClick={toggleOpen}
-                variant="secondary"
-                startIcon={selectedOption?.icon}
-                endIcon={
-                  <ChevronDown
-                    className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-                  />
-                }
-              >
-                {selectedOption
-                  ? selectedOption.label
-                  : t.profile?.post?.editor?.selectPrivacy ||
-                    "Chọn quyền riêng tư"}
-              </PillButton>
-            )}
+        {/* Author header + audience scope hint */}
+        <div className="flex items-center gap-3">
+          <Avatar
+            size={40}
+            src={authorAvatarUrl}
+            name={authorName}
+            clickable={false}
           />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-foreground dark:text-white">
+              {authorName}
+            </p>
+            <p className="truncate text-xs text-secondary dark:text-[#AAAAAA]">
+              {scopeHint}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[11px] text-[#14171F] dark:text-neutral-300">
+              {t.profile?.post?.editor?.privacyLabel || "Quyền riêng tư"}
+            </span>
+            <Dropdown
+              options={PRIVACY_OPTIONS}
+              value={privacy}
+              onChange={(val) => setPrivacy(val)}
+              dropdownClassName="w-max max-w-[300px]"
+              trigger={(isOpen, selectedOption, toggleOpen) => (
+                <PillButton
+                  type="button"
+                  onClick={toggleOpen}
+                  variant="secondary"
+                  startIcon={selectedOption?.icon}
+                  endIcon={
+                    <ChevronDown
+                      className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  }
+                >
+                  {selectedOption
+                    ? selectedOption.label
+                    : t.profile?.post?.editor?.selectPrivacy ||
+                      "Chọn quyền riêng tư"}
+                </PillButton>
+              )}
+            />
+          </div>
+
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[11px] text-[#14171F] dark:text-neutral-300">
+              {t.profile?.post?.editor?.communityLabel || "Cộng đồng"}
+              <span className="text-red-500 ml-0.5">*</span>
+            </span>
+            <Dropdown
+              options={COMMUNITY_OPTIONS}
+              value={languageCommunity}
+              onChange={(val) => {
+                setLanguageCommunity(val)
+                if (errors.LanguageCommunity) {
+                  setErrors((prev) => ({ ...prev, LanguageCommunity: null }))
+                }
+                if (submitError) setSubmitError("")
+              }}
+              dropdownClassName="w-max max-w-[300px]"
+              trigger={(isOpen, selectedOption, toggleOpen) => (
+                <PillButton
+                  type="button"
+                  onClick={toggleOpen}
+                  variant="secondary"
+                  startIcon={selectedOption?.icon}
+                  endIcon={
+                    <ChevronDown
+                      className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  }
+                >
+                  {selectedOption
+                    ? selectedOption.label
+                    : t.profile?.post?.editor?.selectCommunity ||
+                      "Chọn cộng đồng"}
+                </PillButton>
+              )}
+            />
+            {(errors.LanguageCommunity || errors.languageCommunity) && (
+              <span className="text-xs text-red-500 px-1 animate-shake">
+                {errors.LanguageCommunity || errors.languageCommunity}
+              </span>
+            )}
+          </div>
         </div>
 
         <TextInput
@@ -459,7 +779,7 @@ const PostEditorModal = ({
               value={content}
               onEditorChange={handleEditorChange}
               init={{
-                height: 150,
+                height: 240,
                 menubar: false,
                 statusbar: false,
                 plugins: ["autolink", "lists", "link", "charmap", "emoticons"],
@@ -483,24 +803,45 @@ const PostEditorModal = ({
           )}
         </div>
 
-        {(files.length > 0 || existingMedias.length > 0) && (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs">
-                {t.profile?.post?.editor?.attachmentsLabel || "Tệp đính kèm"} ({files.length + existingMedias.length}/5)
+        <div className="flex flex-col gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-xs font-medium text-[#14171F] dark:text-neutral-200">
+              {t.profile?.post?.editor?.attachmentsLabel || "Tệp đính kèm"}
+            </span>
+            <div className="flex flex-col items-end gap-0.5 text-right">
+              <span className="text-[11px] tabular-nums text-secondary dark:text-[#AAAAAA]">
+                {attachmentQuotaText}
               </span>
-              <span className="text-[11px] text-gray-400">
-                Tối đa 50MB/tệp
+              <span className="text-[11px] text-gray-400 dark:text-neutral-500">
+                {resolveFileLimitHint(t.profile?.post?.editor?.fileLimitHint)}
               </span>
             </div>
-            <PostEditorPreviews
-              files={files}
-              existingMedias={existingMedias}
-              removeFile={removeFile}
-              removeExistingMedia={removeExistingMedia}
-            />
           </div>
-        )}
+          <PostEditorPreviews
+            files={files}
+            existingMedias={existingMedias}
+            removeFile={removeFile}
+            removeExistingMedia={removeExistingMedia}
+          />
+        </div>
+
+        <ConfirmationModal
+          open={isDiscardOpen}
+          onClose={() => setIsDiscardOpen(false)}
+          onConfirm={handleConfirmDiscard}
+          title={t.profile?.post?.editor?.discardTitle || "Bỏ bản nháp?"}
+          message={
+            t.profile?.post?.editor?.discardMessage ||
+            "Bạn có thay đổi chưa được lưu. Nếu đóng bây giờ, bản nháp sẽ bị mất."
+          }
+          cancelText={
+            t.profile?.post?.editor?.discardCancel || "Tiếp tục chỉnh sửa"
+          }
+          confirmText={
+            t.profile?.post?.editor?.discardConfirm || "Bỏ bản nháp"
+          }
+          confirmVariant="destructive"
+        />
       </div>
     </Modal>
   )

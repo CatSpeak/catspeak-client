@@ -1,18 +1,9 @@
 import React, { useEffect, useState, useRef } from "react"
-import {
-  useGetUserTimelinePostsQuery,
-  useCreatePostMutation,
-} from "../../../store/api/social/profilePostsApi"
-import PostEditorModal from "./PostEditorModal"
-import ProfilePostCard from "./ProfilePostCard"
+import { useGetUserTimelinePostsQuery } from "../../../store/api/social/profilePostsApi"
+import CreatePostBox from "./CreatePostBox"
 import PostFeedList from "./PostFeedList"
 import ProfileSidebar from "./ProfileSidebar"
-import FluentCard from "@/shared/components/ui/FluentCard"
-import { EmptyState } from "@/shared/components/ui/indicators"
-import { Newspaper, Image, Video, FileText } from "lucide-react"
-import Avatar from "@/shared/components/ui/Avatar"
-import { useAuth } from "@/features/auth/hooks/useAuth"
-import { useGetUserProfileQuery } from "@/store/api/userApi"
+import { Newspaper } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 const ProfileHomeTab = ({
@@ -20,19 +11,7 @@ const ProfileHomeTab = ({
   isOwnProfile,
   onNavigateToFriends,
 }) => {
-  const { user, isAuthenticated } = useAuth()
   const { t } = useLanguage()
-  const { data: profileResponse } = useGetUserProfileQuery(undefined, {
-    skip: !isAuthenticated || !isOwnProfile,
-  })
-  const currentUser = profileResponse?.data ?? profileResponse ?? user
-
-  const [isEditorOpen, setIsEditorOpen] = useState(false)
-  const [initialFiles, setInitialFiles] = useState([])
-
-  const triggerImageRef = useRef(null)
-  const triggerVideoRef = useRef(null)
-  const triggerFileRef = useRef(null)
 
   const [page, setPage] = useState(1)
   const [pageTarget, setPageTarget] = useState(targetAccountId)
@@ -54,8 +33,6 @@ const ProfileHomeTab = ({
       { accountId: targetAccountId, page, pageSize: 10 },
       { skip: !targetAccountId },
     )
-
-  const [createPost, { isLoading: isCreating }] = useCreatePostMutation()
 
   const timelinePosts = postsData?.data || []
   // pageSize=10; the API cache records whether the last fetched batch was full.
@@ -85,29 +62,10 @@ const ProfileHomeTab = ({
     timelinePosts.length,
   ])
 
-  const handleCreatePost = async (formData) => {
-    await createPost(formData).unwrap()
-    setIsEditorOpen(false)
-  }
-
-  const handleTriggerFileChange = (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const selected = Array.from(e.target.files)
-      setInitialFiles(selected)
-      setIsEditorOpen(true)
-      // Reset input value so the same file can be selected again later
-      e.target.value = ""
-    }
-  }
-
-  const handleOpenEditorEmpty = () => {
-    setInitialFiles([])
-    setIsEditorOpen(true)
-  }
-
-  const handleCloseEditor = () => {
-    setIsEditorOpen(false)
-    setInitialFiles([])
+  const handlePostCreated = () => {
+    // The create mutation invalidates the timeline cache; if the user was on a
+    // deeper page, jump back to the first page so the new post is visible.
+    if (page !== 1) setPage(1)
   }
 
   return (
@@ -116,97 +74,7 @@ const ProfileHomeTab = ({
       <div
         className={`space-y-2 ${isOwnProfile ? "lg:col-span-2" : "lg:col-span-3"}`}
       >
-        {isOwnProfile && (
-          <>
-            <FluentCard padding="p-0" className="flex flex-col overflow-hidden">
-              <div className="flex items-center gap-4 p-4">
-                <Avatar
-                  size={40}
-                  src={currentUser?.avatarImageUrl || currentUser?.avatarUrl}
-                  name={currentUser?.nickname || currentUser?.username || "U"}
-                />
-
-                <button
-                  onClick={handleOpenEditorEmpty}
-                  className="flex-1 h-10 pl-5 text-left text-gray-500 dark:text-neutral-400 bg-transparent border border-border dark:border-[#3F3F3F] hover:border-cath-red-700 dark:hover:border-red-400 rounded-full outline-none cursor-pointer text-sm transition-colors"
-                >
-                  {t.profile?.home?.whatOnYourMind || "Bạn đang nghĩ gì?"}
-                </button>
-              </div>
-
-              <div className="h-px bg-[#e5e5e5] dark:bg-[#3F3F3F]" />
-
-              <div className="flex items-center w-full">
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  className="hidden"
-                  ref={triggerImageRef}
-                  onChange={handleTriggerFileChange}
-                />
-                <button
-                  type="button"
-                  onClick={() => triggerImageRef.current?.click()}
-                  className="flex-1 flex items-center justify-center gap-2 h-12 px-4 text-sm text-[#15803d] dark:text-emerald-400 hover:bg-primaryBg dark:hover:bg-[#272727] active:bg-green-100 dark:active:bg-[#333333] transition-colors duration-200 outline-none cursor-pointer"
-                >
-                  <Image size={20} className="text-[#15803d] dark:text-emerald-400" />
-                  <span>{t.profile?.home?.photo || "Ảnh"}</span>
-                </button>
-
-                <input
-                  type="file"
-                  multiple
-                  accept="video/*"
-                  className="hidden"
-                  ref={triggerVideoRef}
-                  onChange={handleTriggerFileChange}
-                />
-                <button
-                  type="button"
-                  onClick={() => triggerVideoRef.current?.click()}
-                  className="flex-1 flex items-center justify-center gap-2 h-12 px-4 text-sm font-medium text-[#be123c] dark:text-rose-400 hover:bg-primaryBg dark:hover:bg-[#272727] active:bg-rose-100 dark:active:bg-[#333333] transition-colors duration-200 outline-none cursor-pointer"
-                >
-                  <Video size={20} className="text-[#be123c] dark:text-rose-400" />
-                  <span>
-                    {t.profile?.home?.video ||
-                      t.profile?.post?.editor?.video ||
-                      "Video"}
-                  </span>
-                </button>
-
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.rar,.txt,.csv"
-                  className="hidden"
-                  ref={triggerFileRef}
-                  onChange={handleTriggerFileChange}
-                />
-                <button
-                  type="button"
-                  onClick={() => triggerFileRef.current?.click()}
-                  className="flex-1 flex items-center justify-center gap-2 h-12 px-4 text-sm font-medium text-[#1d4ed8] dark:text-blue-400 hover:bg-primaryBg dark:hover:bg-[#272727] active:bg-blue-100 dark:active:bg-[#333333] transition-colors duration-200 outline-none cursor-pointer"
-                >
-                  <FileText size={20} className="text-[#1d4ed8] dark:text-blue-400" />
-                  <span>
-                    {t.profile?.home?.document ||
-                      t.profile?.post?.editor?.document ||
-                      "Tài liệu"}
-                  </span>
-                </button>
-              </div>
-            </FluentCard>
-
-            <PostEditorModal
-              isOpen={isEditorOpen}
-              onClose={handleCloseEditor}
-              initialFiles={initialFiles}
-              onSubmit={handleCreatePost}
-              isSubmitting={isCreating}
-            />
-          </>
-        )}
+        {isOwnProfile && <CreatePostBox onPostCreated={handlePostCreated} />}
 
         {/* News Block */}
         {isPostsError && timelinePosts.length === 0 ? (

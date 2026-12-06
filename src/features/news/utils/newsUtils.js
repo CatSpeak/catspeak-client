@@ -57,17 +57,30 @@ export const getPreviewText = (html) => {
 }
 
 export const getCommunityName = (code) => {
-  if (!code) return "English"
-  const c = code.toLowerCase()
-  if (c === "zh" || c === "cn" || c === "china" || c === "chinese")
+  if (code === undefined || code === null || code === "") return "English"
+  const c = String(code).trim().toLowerCase()
+  if (c === "2" || c === "zh" || c === "cn" || c === "china" || c === "chinese")
     return "Chinese"
-  if (c === "en" || c === "eng" || c === "uk" || c === "english")
-    return "English"
-  if (c === "vi" || c === "vn" || c === "vietnam" || c === "vietnamese")
-    return "Vietnamese"
-  if (c === "ja" || c === "jp" || c === "japan" || c === "japanese")
+  if (
+    c === "3" ||
+    c === "ja" ||
+    c === "jp" ||
+    c === "japan" ||
+    c === "japanese"
+  )
     return "Japanese"
-  return code
+  if (
+    c === "4" ||
+    c === "vi" ||
+    c === "vn" ||
+    c === "vietnam" ||
+    c === "vietnamese"
+  )
+    return "Vietnamese"
+  if (c === "1" || c === "en" || c === "eng" || c === "uk" || c === "english")
+    return "English"
+  if (c === "0" || c === "all") return "All"
+  return String(code)
 }
 
 /**
@@ -91,13 +104,132 @@ export const COMMUNITY_LANGUAGE_IDS = {
  */
 export const getCommunityLanguageId = (codeOrName) => {
   if (typeof codeOrName === "number") return codeOrName
-  if (!codeOrName) return 1
+  if (codeOrName === undefined || codeOrName === null || codeOrName === "")
+    return 1
   const c = String(codeOrName).trim().toLowerCase()
-  if (c === "zh" || c === "cn" || c === "china" || c === "chinese") return 2
-  if (c === "ja" || c === "jp" || c === "japan" || c === "japanese") return 3
-  if (c === "vi" || c === "vn" || c === "vietnam" || c === "vietnamese") return 4
-  if (c === "en" || c === "eng" || c === "uk" || c === "english") return 1
-  if (c === "all") return 0
+  if (c === "0" || c === "all") return 0
+  if (c === "2" || c === "zh" || c === "cn" || c === "china" || c === "chinese")
+    return 2
+  if (c === "3" || c === "ja" || c === "jp" || c === "japan" || c === "japanese")
+    return 3
+  if (
+    c === "4" ||
+    c === "vi" ||
+    c === "vn" ||
+    c === "vietnam" ||
+    c === "vietnamese"
+  )
+    return 4
+  if (c === "1" || c === "en" || c === "eng" || c === "uk" || c === "english")
+    return 1
   return 1
+}
+
+/**
+ * Maps community name, language code, or numeric ID to a localized label.
+ * Falls back to the canonical English name when no translation is available.
+ *
+ * @param {string|number} [community]
+ * @param {Object} [t] - Translation dictionary from useLanguage()
+ * @returns {string}
+ */
+export const getLocalizedCommunityName = (community, t) => {
+  const canonical = getCommunityName(community)
+  const countries = t?.header?.countries || {}
+  if (canonical === "English") return countries.english || "English"
+  if (canonical === "Chinese") return countries.china || "Chinese"
+  if (canonical === "Japanese") return countries.japan || "Japanese"
+  if (canonical === "Vietnamese") return countries.vietnam || "Vietnamese"
+  return canonical
+}
+
+const STRICT_COMMUNITY_IDS = Object.freeze({
+  english: 1,
+  en: 1,
+  eng: 1,
+  uk: 1,
+  chinese: 2,
+  zh: 2,
+  cn: 2,
+  china: 2,
+  japanese: 3,
+  ja: 3,
+  jp: 3,
+  japan: 3,
+  vietnamese: 4,
+  vi: 4,
+  vn: 4,
+  vietnam: 4,
+})
+
+/**
+ * Resolves a community value to a strict enum ID (1..4) or null.
+ * Missing values, "All", and 0 intentionally resolve to null so callers
+ * never treat an unassigned post/topic as belonging to a real community.
+ *
+ * @param {string|number} [value]
+ * @returns {number|null}
+ */
+const toStrictCommunityId = (value) => {
+  if (value === undefined || value === null) return null
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 1 && value <= 4 ? value : null
+  }
+  const c = String(value).trim().toLowerCase()
+  if (!c || c === "all" || c === "0") return null
+  if (/^[1-4]$/.test(c)) return Number(c)
+  return STRICT_COMMUNITY_IDS[c] ?? null
+}
+
+/**
+ * STRICT community membership check.
+ * Returns true ONLY when `post.languageCommunity` matches the requested
+ * community exactly. Missing, "All", or 0 community values return false so
+ * unassigned posts never leak into a specific community feed.
+ *
+ * @param {Object} post
+ * @param {string|number} communityId - 1..4 or "English"/"Chinese"/...
+ * @returns {boolean}
+ */
+export const isPostInCommunity = (post, communityId) => {
+  if (!post) return false
+  const targetId = toStrictCommunityId(communityId)
+  if (!targetId) return false
+  const raw = post.languageCommunity ?? post.LanguageCommunity
+  return toStrictCommunityId(raw) === targetId
+}
+
+/**
+ * Normalizes a topic title into a single-leading-hash display tag.
+ * "##生活" -> "#生活", "生活" -> "#生活", "" -> "".
+ *
+ * @param {string} [title]
+ * @returns {string}
+ */
+export const formatTopicTag = (title) => {
+  const cleaned = String(title ?? "").trim().replace(/^#+/, "")
+  return cleaned ? `#${cleaned}` : ""
+}
+
+/**
+ * Detects "ghost" posts that have no renderable payload.
+ * A post is empty only when it has no real title, excerpt, content,
+ * content URL, and no media.
+ *
+ * @param {Object} post
+ * @returns {boolean}
+ */
+export const isEmptyGhostPost = (post) => {
+  if (!post) return true
+  const title = typeof post.title === "string" ? post.title.trim() : ""
+  const hasTitle = title !== "" && title !== "Untitled"
+  const hasExcerpt =
+    typeof post.excerpt === "string" && post.excerpt.trim() !== ""
+  const hasContent =
+    typeof post.content === "string" && post.content.trim() !== ""
+  const hasContentUrl =
+    typeof post.contentUrl === "string" && post.contentUrl.trim() !== ""
+  const hasMedia = Array.isArray(post.media) && post.media.length > 0
+  return !hasTitle && !hasExcerpt && !hasContent && !hasContentUrl && !hasMedia
 }
 

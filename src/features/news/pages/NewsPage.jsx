@@ -17,12 +17,51 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import ErrorMessage from "@/shared/components/ui/indicators/ErrorMessage"
 import EmptyState from "@/shared/components/ui/indicators/EmptyState"
 import useColumnCount from "@/shared/hooks/useColumnCount"
-import { getCommunityName, getCommunityLanguageId } from "../utils/newsUtils"
+import {
+  getCommunityName,
+  getCommunityLanguageId,
+  isEmptyGhostPost,
+  isPostInCommunity,
+} from "../utils/newsUtils"
 import {
   NEWS_SORT_OPTIONS,
   applyNewsFilter,
   parseNewsFilter,
 } from "../utils/newsFilters"
+
+/**
+ * Search box is isolated so each keystroke only re-renders the input,
+ * not the entire masonry grid below it.
+ */
+const NewsSearchBox = React.memo(function NewsSearchBox({
+  value: externalValue = "",
+  onCommit,
+  placeholder,
+}) {
+  const [input, setInput] = useState(externalValue)
+  const [prevExternalValue, setPrevExternalValue] = useState(externalValue)
+
+  // Keep the typed value authoritative while editing, but resync when the URL
+  // keyword changes externally (back/forward/share links).
+  if (externalValue !== prevExternalValue) {
+    setPrevExternalValue(externalValue)
+    setInput(externalValue)
+  }
+
+  return (
+    <SearchInput
+      value={input}
+      onChange={setInput}
+      onSearch={() => onCommit(input)}
+      onClear={() => {
+        setInput("")
+        onCommit("")
+      }}
+      onBlur={() => onCommit(input)}
+      placeholder={placeholder}
+    />
+  )
+})
 
 const NewsPage = ({ postType = "1" }) => {
   const { lang } = useParams()
@@ -66,11 +105,10 @@ const NewsPage = ({ postType = "1" }) => {
       raw
         .filter((topic) => {
           const topicLang = topic.languageCommunity ?? topic.LanguageCommunity
-          return (
-            topicLang === undefined ||
-            topicLang === 0 ||
-            topicLang === currentCommunityId
-          )
+          // Missing language info is the only case we cannot verify; everything
+          // else must resolve to this exact community (rejecting 0/All).
+          if (topicLang === undefined || topicLang === null) return true
+          return getCommunityLanguageId(topicLang) === currentCommunityId
         })
         .map((t) => t.topicId ?? t.TopicId ?? t.id),
     )
@@ -100,13 +138,14 @@ const NewsPage = ({ postType = "1" }) => {
     setPage(1)
   }
 
-  const pageSize = 26
+  const pageSize = 12
 
   const queryArgs = useMemo(
     () => ({
       page,
       pageSize,
       postType,
+      languageCommunity: currentCommunityId,
       searchKeyword: filters.searchKeyword || undefined,
       sortBy: filters.sortBy,
       topicIds:
@@ -118,6 +157,7 @@ const NewsPage = ({ postType = "1" }) => {
       page,
       pageSize,
       postType,
+      currentCommunityId,
       filters.searchKeyword,
       filters.sortBy,
       filters.topicIds,
@@ -132,17 +172,8 @@ const NewsPage = ({ postType = "1" }) => {
     refetchOnFocus: false,
   })
 
-  // Search input is local state (for snappy typing); URL only updates when the
-  // user commits the keyword (Enter key or leaving the field).
-  const [searchInput, setSearchInput] = useState(filters.searchKeyword)
-  const [prevKeyword, setPrevKeyword] = useState(filters.searchKeyword)
-
-  // Sync the input when the URL keyword changes externally (back/forward/share links),
-  // while keeping the typed value authoritative while the user is editing.
-  if (filters.searchKeyword !== prevKeyword) {
-    setPrevKeyword(filters.searchKeyword)
-    setSearchInput(filters.searchKeyword)
-  }
+  // Search input is local state inside NewsSearchBox (for snappy typing); the
+  // URL is only updated when the user commits the keyword (Enter or blur).
 
   // Update URL filters only when actual values have changed
   const updateUrlFilters = useCallback(
@@ -200,11 +231,14 @@ const NewsPage = ({ postType = "1" }) => {
   }, [validTopicIdSet, filters.topicIds, updateUrlFilters])
 
   // Commit a keyword to the URL. No-op when the value already matches the current filter.
-  const commitSearch = (keyword = searchInput) => {
-    const trimmed = (keyword || "").trim()
-    if (trimmed === filters.searchKeyword) return
-    updateUrlFilters({ searchKeyword: trimmed })
-  }
+  const commitSearch = useCallback(
+    (keyword) => {
+      const trimmed = (keyword || "").trim()
+      if (trimmed === filters.searchKeyword) return
+      updateUrlFilters({ searchKeyword: trimmed })
+    },
+    [filters.searchKeyword, updateUrlFilters],
+  )
 
   // Whenever the URL filters change, scroll to top only if scrolled down, and reset Redux page.
   const isFirstRender = useRef(true)
@@ -222,22 +256,22 @@ const NewsPage = ({ postType = "1" }) => {
     }
   }, [filterKey, dispatch])
 
-  // Public posts filtered by current language community or "All"
+  // Public posts strictly scoped to the current language community.
+  // No "All"/0 leakage: unassigned posts never appear in a specific community.
   const publicPosts = useMemo(() => {
     const rawList = Array.isArray(data?.data)
       ? data.data
       : Array.isArray(data)
         ? data
         : []
-    const targetCommunity = currentCommunity.toLowerCase()
 
-    return rawList.filter((post) => {
-      if (post.privacy !== "Public") return false
-
-      const postCommunity = (post.languageCommunity || "All").toLowerCase()
-      return postCommunity === "all" || postCommunity === targetCommunity
-    })
-  }, [data, currentCommunity])
+    return rawList.filter(
+      (post) =>
+        post.privacy === "Public" &&
+        isPostInCommunity(post, currentCommunityId) &&
+        !isEmptyGhostPost(post),
+    )
+  }, [data, currentCommunityId])
 
   const columnsCount = useColumnCount()
 
@@ -292,19 +326,6 @@ const NewsPage = ({ postType = "1" }) => {
     updateUrlFilters({ topicIds }, navOptions)
   }
 
-  const handleSearchChange = (value) => {
-    setSearchInput(value)
-  }
-
-  const handleSearchBlur = () => {
-    commitSearch()
-  }
-
-  const handleClearSearch = () => {
-    setSearchInput("")
-    commitSearch("")
-  }
-
   const sortOptions = useMemo(() => {
     const labelMap = {
       createDate: t.news?.filters?.newest || "Newest",
@@ -324,15 +345,12 @@ const NewsPage = ({ postType = "1" }) => {
 
   const filterBar = (
     <div className="flex flex-col w-full gap-4">
-      <div className="flex flex-col w-full gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-row w-full items-center gap-2 md:justify-between md:gap-4">
         {/* Search box */}
-        <div className="w-full md:max-w-[360px]">
-          <SearchInput
-            value={searchInput}
-            onChange={handleSearchChange}
-            onSearch={commitSearch}
-            onClear={handleClearSearch}
-            onBlur={handleSearchBlur}
+        <div className="min-w-0 flex-1 md:max-w-[360px]">
+          <NewsSearchBox
+            value={filters.searchKeyword}
+            onCommit={commitSearch}
             placeholder={
               t.news?.filters?.searchPlaceholder || "Search articles..."
             }
@@ -340,7 +358,7 @@ const NewsPage = ({ postType = "1" }) => {
         </div>
 
         {/* Sort Dropdown */}
-        <div className="flex items-center justify-end w-full md:w-auto">
+        <div className="flex shrink-0 items-center justify-end">
           <Dropdown
             options={sortOptions}
             value={filters.sortBy}
@@ -373,6 +391,8 @@ const NewsPage = ({ postType = "1" }) => {
         languageCommunity={currentCommunityId}
         selectedTopicIds={filters.topicIds}
         onTopicChange={handleTopicChange}
+        topicsData={topicsData}
+        isLoading={isTopicsLoading}
       />
     </div>
   )
@@ -390,9 +410,9 @@ const NewsPage = ({ postType = "1" }) => {
   }, [columnsCount])
 
   const renderSkeletons = () => (
-    <div className="flex flex-row w-full gap-2 items-start">
+    <div className="flex flex-row w-full gap-3 md:gap-4 items-start">
       {skeletonCols.map((col, colIndex) => (
-        <div key={colIndex} className="flex flex-col flex-1 gap-2 min-w-0">
+        <div key={colIndex} className="flex flex-col flex-1 gap-3 md:gap-4 min-w-0">
           {col.map((itemIndex) => (
             <NewsCardSkeleton key={itemIndex} index={itemIndex} />
           ))}
@@ -448,11 +468,11 @@ const NewsPage = ({ postType = "1" }) => {
       ) : (
         /* ── 4. Content Masonry Grid ── */
         <>
-          <div className="flex flex-row w-full gap-2 items-start">
+          <div className="flex flex-row w-full gap-3 md:gap-4 items-start">
             {columns.map((col, colIndex) => (
               <div
                 key={colIndex}
-                className="flex flex-col flex-1 gap-2 min-w-0"
+                className="flex flex-col flex-1 gap-3 md:gap-4 min-w-0"
               >
                 {col.map((post) => {
                   const isSecondLast = post.postId === secondLastPostId

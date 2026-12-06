@@ -86,6 +86,10 @@ export default {
     },
     home: {
       whatOnYourMind: "気になっていることは？",
+      guestCtaTitle: "今考えていることをシェアしましょう",
+      guestCtaSubtitle: "サインインしてCatSpeakコミュニティに投稿しましょう。",
+      guestCtaButton: "投稿する",
+      guestCtaAria: "サインインして投稿を共有",
       photo: "写真",
       noPosts: "投稿はまだありません。",
     },
@@ -328,6 +332,9 @@ export default {
     post: {
       editor: {
         titleLabel: "投稿タイトル",
+        titlePlaceholder: "投稿タイトルを入力...",
+        contentLabel: "投稿内容",
+        attachmentsLabel: "添付ファイル",
         editTitle: "投稿を編集",
         createTitle: "投稿を作成",
         placeholder: "気になっていることは？",
@@ -335,11 +342,44 @@ export default {
         cancel: "キャンセル",
         post: "投稿",
         saveChanges: "変更を保存",
+        savingChanges: "変更を保存中...",
+        uploadingPost: "投稿中...",
         processing: "処理中...",
         selectPrivacy: "プライバシーを選択",
         photo: "写真",
         video: "動画",
         document: "資料",
+        contentRequired: "投稿内容を空にすることはできません。",
+        emptyContentError: "投稿内容を空にすることはできません。",
+        fileCountLimit: "1件の投稿に添付できるファイルは最大{max}件です。",
+        fileTypeNotAllowed:
+          "ファイル「{fileName}」の形式はサポートされていません。許可されている形式: {allowed}。",
+        fileSizeLimit:
+          "ファイル「{fileName}」が最大サイズ{maxSize}MBを超えています。",
+        totalFileSizeLimit:
+          "添付ファイルの合計サイズが上限{maxSize}MBを超えています。",
+        emptyFileRejected: "空のファイルは添付できません。",
+        communityLabel: "コミュニティ",
+        communityRequired: "コミュニティを選択してください。",
+        createSuccess: "投稿を作成しました。",
+        createSuccessWithCommunity:
+          "{community}に投稿を作成しました。",
+        createSuccessCommunity: "{community}への投稿が完了しました！",
+        createFailed:
+          "投稿を作成できませんでした。もう一度お試しください。",
+        submitError:
+          "投稿を作成できませんでした。もう一度お試しください。",
+        selectCommunity: "コミュニティを選択",
+        fileLimitHint: "1ファイル最大25MB",
+        privacyLabel: "公開範囲",
+        scopeHint: "{community}コミュニティに表示 · {privacy}",
+        attachmentsQuota: "{count} / {max} ファイル • {size} / {total} MB",
+        loadingEditor: "エディターを開いています...",
+        discardTitle: "下書きを破棄しますか？",
+        discardMessage:
+          "保存されていない変更があります。閉じると下書きは失われます。",
+        discardConfirm: "下書きを破棄",
+        discardCancel: "編集を続ける",
         privacy: {
           public: "公開",
           friendsOnly: "友達のみ",

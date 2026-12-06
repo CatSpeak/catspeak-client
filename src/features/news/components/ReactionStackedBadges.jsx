@@ -1,8 +1,5 @@
 import React, { useState } from "react";
-import {
-  ReactionBadge,
-  REACTION_CONFIG,
-} from "./FacebookReactionBadge";
+import { REACTION_CONFIG } from "./ReactionBadge";
 import ReactionsListModal from "./ReactionsListModal";
 import {
   normalizeReactions,
@@ -10,28 +7,60 @@ import {
 } from "../utils/reactionUtils";
 import { useGetPostReactionsQuery } from "@/store/api/social/postsApi";
 
+const REACTION_KEYS = ["like", "love", "haha"];
+
+/**
+ * PostDto serializes ReactionType as a string enum ("Like"/"Love"/"Haha"),
+ * but numeric values (1/2/3) are supported as a fallback. 0 is treated as
+ * Like for zero-based payloads.
+ */
+const normalizeReactionKey = (type) => {
+  if (typeof type === "number") {
+    if (type === 0 || type === 1) return "like";
+    if (type === 2) return "love";
+    if (type === 3) return "haha";
+    return null;
+  }
+  const raw = String(type ?? "").trim().toLowerCase();
+  if (!raw) return null;
+  if (raw === "0" || raw === "1" || raw === "like") return "like";
+  if (raw === "2" || raw === "love") return "love";
+  if (raw === "3" || raw === "haha") return "haha";
+  return null;
+};
+
 const ReactionStackedBadges = ({
   postId,
   reactions: propReactions,
+  topReactionTypes = [],
   totalReactions = 0,
   className = "",
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
 
+  // The full reactor list is only needed inside the modal. Keeping this query
+  // skipped while the modal is closed avoids an N+1 HTTP storm on feed scroll.
   const { data: fetchedReactions } = useGetPostReactionsQuery(postId, {
-    skip: !postId || Boolean(propReactions),
+    skip: !modalOpen || !postId || Boolean(propReactions),
   });
 
-  const rawReactions = propReactions || fetchedReactions;
-  const normalized = normalizeReactions(rawReactions);
+  const normalized = normalizeReactions(propReactions || fetchedReactions);
   const total = getTotalReactionsCount(normalized, totalReactions);
 
-  // Determine which reaction badges to display
-  let activeKeys = ["like", "love", "haha"].filter(
+  // Prefer the full reaction buckets when available (detail payload).
+  let activeKeys = REACTION_KEYS.filter(
     (key) => normalized[key] && normalized[key].length > 0,
   );
 
-  // If backend provided totalReactions > 0 but reaction list was not populated
+  // Feed cards only carry `topReactionTypes`; derive badges from it without
+  // issuing per-card /reactions requests.
+  if (activeKeys.length === 0 && Array.isArray(topReactionTypes)) {
+    activeKeys = [
+      ...new Set(topReactionTypes.map(normalizeReactionKey).filter(Boolean)),
+    ];
+  }
+
+  // If the backend reported reactions but no type breakdown, show a Like badge.
   if (activeKeys.length === 0 && total > 0) {
     activeKeys = ["like"];
   }

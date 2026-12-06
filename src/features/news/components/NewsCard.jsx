@@ -1,11 +1,9 @@
 import React, { useState, useMemo, useRef } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { COLORS } from "@/shared/constants/constants"
-import { Share, MessageSquare } from "lucide-react"
-import { useSharePostMutation } from "@/store/api/social/postsApi"
+import { Forward, MessageSquare, Newspaper } from "lucide-react"
+import useSharePost from "@/shared/hooks/useSharePost"
 import usePostReaction from "@/shared/hooks/usePostReaction"
-import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
 import ShareModal from "./ShareModal"
 import Carousel from "@/shared/components/ui/Carousel"
 import { getImageUrl } from "@/shared/utils/imageUtils"
@@ -18,6 +16,7 @@ import {
   normalizeReactions,
   getTotalReactionsCount,
 } from "../utils/reactionUtils"
+import { formatTopicTag, getCommunityLanguageId } from "../utils/newsUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import { formatCountUnit } from "@/shared/utils/pluralize"
 
@@ -40,9 +39,14 @@ const NewsCard = ({ news }) => {
 
   /* ── API mutations & hooks ───────────────────────────────────────── */
   const { handleReact } = usePostReaction(news)
-  const [sharePost] = useSharePostMutation()
-  const [shareUrl, setShareUrl] = useState("")
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+  const {
+    shareUrl,
+    sharePreview,
+    isShareModalOpen,
+    setIsShareModalOpen,
+    handleShare,
+    isSharing,
+  } = useSharePost()
 
   /* ── Local state ───────────────────────────────────────────────── */
   const [showReactions, setShowReactions] = useState(false)
@@ -51,21 +55,6 @@ const NewsCard = ({ news }) => {
 
   /* ── Derived ───────────────────────────────────────────────────── */
   const hasMedia = news.media && news.media.length > 0
-
-  const fallbackColor = useMemo(() => {
-    const seed =
-      news.postId ||
-      (news.title
-        ? news.title
-            .split("")
-            .reduce((acc, char) => acc + char.charCodeAt(0), 0)
-        : 0)
-    const index =
-      typeof seed === "number"
-        ? seed % COLORS.length
-        : seed.length % COLORS.length
-    return COLORS[index].value
-  }, [news.postId, news.title])
 
   const totalReactions = useMemo(() => {
     const norm = normalizeReactions(news.reactions)
@@ -87,68 +76,28 @@ const NewsCard = ({ news }) => {
 
   const formattedTime = news.createDate ? formatTimeAgo(news.createDate) : ""
 
+  const currentCommunityId = getCommunityLanguageId(currentLang)
+
+  const communityTopics = useMemo(() => {
+    const topics = Array.isArray(news.topics) ? news.topics : []
+    return topics.filter((topic) => {
+      const topicLang = topic?.languageCommunity ?? topic?.LanguageCommunity
+      if (topicLang === undefined || topicLang === null) return true
+      return getCommunityLanguageId(topicLang) === currentCommunityId
+    })
+  }, [news.topics, currentCommunityId])
+
+  const fallbackCategoryLabel = useMemo(() => {
+    const first = communityTopics[0]
+    const raw = first?.title || first?.Title || first?.slug || ""
+    return String(raw).trim().replace(/^#+/, "")
+  }, [communityTopics])
+
   /* ── Handlers ──────────────────────────────────────────────────── */
   const articlePath = `/${currentLang}/cat-speak/news/${news.slug || news.postId}`
 
   const handleCardClick = () => {
     navigate(articlePath)
-  }
-
-  const handleShare = async (e) => {
-    e?.preventDefault?.()
-    e?.stopPropagation?.()
-    const postId = news?.postId || news?.id
-    if (!postId) return
-
-    try {
-      const result = await sharePost(postId).unwrap()
-      let url =
-        (typeof result === "string" ? result : result?.shareLink) ||
-        `${window.location.origin}/${currentLang}/cat-speak/news/${news.slug || postId}`
-
-      if (url && !url.startsWith("http")) {
-        url = url.startsWith("/") ? url : `/${url}`
-        url = `${window.location.origin}${url}`
-      }
-
-      const finalShareUrl = getShareUrlWithVersion(url)
-
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: news.title || "CatSpeak",
-            text: news.excerpt || news.title || "",
-            url: finalShareUrl,
-          })
-        } catch (err) {
-          if (err.name === "NotAllowedError") {
-            setShareUrl(finalShareUrl)
-            setIsShareModalOpen(true)
-          } else if (err.name !== "AbortError") {
-            console.error("Share failed", err)
-          }
-        }
-      } else {
-        setShareUrl(finalShareUrl)
-        setIsShareModalOpen(true)
-      }
-    } catch (err) {
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: news.title || "CatSpeak",
-            text: news.excerpt || news.title || "",
-            url: `${window.location.origin}/${currentLang}/cat-speak/news/${news.slug || postId}`,
-          })
-        } catch (shareErr) {
-          if (shareErr.name !== "AbortError") {
-            console.error("Share failed", shareErr)
-          }
-        }
-      } else {
-        console.error("Share failed", err)
-      }
-    }
   }
 
   const handleTouchStart = () => {
@@ -193,24 +142,42 @@ const NewsCard = ({ news }) => {
         {hasMedia ? (
           <div className="w-full h-full rounded-t-xl rounded-b-none overflow-hidden">
             <div className="w-full h-full transition-[filter] duration-150 ease-out group-hover:brightness-[0.96] dark:group-hover:brightness-[1.08]">
-              <Carousel
-                images={carouselImages}
-                autoPlay
-                interval={5000}
-                className="w-full rounded-t-xl rounded-b-none aspect-video"
-                objectFit="contain"
-                showIndicators={false}
-              />
+              {carouselImages.length === 1 ? (
+                <img
+                  src={carouselImages[0].url}
+                  alt={carouselImages[0].alt || news.title || ""}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <Carousel
+                  images={carouselImages}
+                  autoPlay
+                  interval={5000}
+                  className="w-full rounded-t-xl rounded-b-none aspect-video"
+                  objectFit="contain"
+                  showIndicators={false}
+                />
+              )}
             </div>
           </div>
         ) : (
           <div className="w-full h-full rounded-t-xl overflow-hidden">
-            <div
-              className="w-full h-full flex items-center justify-center p-6 min-h-0 transition-[filter] duration-150 ease-out group-hover:brightness-[0.96] dark:group-hover:brightness-[1.08]"
-              style={{ backgroundColor: fallbackColor }}
-            >
-              <span className="text-white/30 font-bold text-3xl select-none text-center">
-                {news.title?.substring(0, 20)}
+            <div className="relative w-full h-full flex flex-col items-center justify-center gap-2.5 p-6 text-center bg-gradient-to-br from-cath-red-900/[0.07] via-white to-rose-50 dark:from-cath-red-950/25 dark:via-[#1F1F1F] dark:to-[#151515] transition-[filter] duration-150 ease-out group-hover:brightness-[0.98] dark:group-hover:brightness-[1.05]">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-cath-red-900/10 blur-2xl dark:bg-cath-red-1000/15"
+              />
+              <span className="relative inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-cath-red-900/15 bg-white/80 text-cath-red-800 shadow-xs dark:border-red-900/40 dark:bg-white/5 dark:text-red-300">
+                <Newspaper size={20} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <span className="relative inline-flex max-w-[85%] items-center rounded-full border border-cath-red-900/15 bg-white/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-cath-red-800 dark:border-red-900/40 dark:bg-white/5 dark:text-red-300">
+                <span className="truncate">
+                  {fallbackCategoryLabel ||
+                    newsCard?.categoryFallback ||
+                    "CatSpeak News"}
+                </span>
               </span>
             </div>
           </div>
@@ -219,15 +186,16 @@ const NewsCard = ({ news }) => {
 
       {/* ── Content ──────────────────────────────────────────────── */}
       <div className="flex flex-col p-4 flex-1">
-        {news.topics && news.topics.length > 0 && (
+        {communityTopics.length > 0 && (
           <div
             className="flex flex-wrap items-center gap-1.5 mb-2"
             onClick={(e) => e.stopPropagation()}
           >
-            {news.topics.slice(0, 2).map((topic, index) => {
+            {communityTopics.slice(0, 2).map((topic, index) => {
               const id = topic.topicId ?? topic.TopicId ?? topic.id ?? index
               const title = topic.title || topic.Title || topic.slug || ""
-              if (!title) return null
+              const tag = formatTopicTag(title)
+              if (!tag) return null
 
               return (
                 <Badge
@@ -240,10 +208,10 @@ const NewsCard = ({ news }) => {
                       handleTopicClick(e, topic)
                     }
                   }}
-                  className="!cursor-pointer transition-opacity hover:opacity-80 select-none"
-                  title={`#${title}`}
+                  className="!cursor-pointer !shadow-none !bg-cath-red-900/10 !text-cath-red-800 !border !border-cath-red-900/15 transition-colors hover:!bg-cath-red-900/15 hover:!text-cath-red-900 dark:!bg-cath-red-950/20 dark:!text-red-300 dark:!border-red-900/40 dark:hover:!bg-cath-red-950/30 select-none"
+                  title={tag}
                 >
-                  #{title}
+                  {tag}
                 </Badge>
               )
             })}
@@ -285,7 +253,7 @@ const NewsCard = ({ news }) => {
 
       {/* ── Action bar ────────────────────────────────────────────── */}
       <div
-        className="grid grid-cols-3 border-t border-border dark:border-[#3F3F3F] rounded-b-xl overflow-visible bg-white dark:bg-[#1A1A1A] transition-colors duration-200"
+        className="grid grid-cols-3 border-t border-border dark:border-[#3F3F3F] rounded-b-xl overflow-visible transition-colors duration-200"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         onMouseEnter={() => setIsActionHovered(true)}
@@ -348,11 +316,12 @@ const NewsCard = ({ news }) => {
 
         {/* Share */}
         <button
-          onClick={handleShare}
+          onClick={(e) => handleShare(e, news)}
           className="w-full h-12 flex items-center justify-center gap-2 transition-colors hover:bg-neutral-100 dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] rounded-br-xl cursor-pointer"
           aria-label={newsCard?.share || "Share"}
+          aria-busy={isSharing || undefined}
         >
-          <Share size={20} className="text-secondary dark:text-[#AAAAAA]" />
+          <Forward size={20} className="text-secondary dark:text-[#AAAAAA]" />
           <span className="text-sm text-secondary dark:text-[#AAAAAA]">
             {totalShares}
           </span>
@@ -368,10 +337,13 @@ const NewsCard = ({ news }) => {
           open={isShareModalOpen}
           onClose={() => setIsShareModalOpen(false)}
           shareUrl={shareUrl}
+          preview={sharePreview}
         />
       </div>
     </div>
   )
 }
 
-export default NewsCard
+NewsCard.displayName = "NewsCard"
+
+export default React.memo(NewsCard)

@@ -3,7 +3,11 @@ import { ChevronDown } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useGetTopicsQuery } from "@/store/api/social/postsApi";
-import { getCommunityName, getCommunityLanguageId } from "../utils/newsUtils";
+import {
+  formatTopicTag,
+  getCommunityName,
+  getCommunityLanguageId,
+} from "../utils/newsUtils";
 import ChipFilter from "@/shared/components/ChipFilter";
 
 
@@ -12,6 +16,8 @@ const TopicFilter = ({
   onTopicChange,
   onPendingChange,
   languageCommunity: propLanguageCommunity,
+  topicsData: propTopicsData,
+  isLoading: propIsLoading,
   className = "",
 }) => {
   const { lang } = useParams();
@@ -32,26 +38,39 @@ const TopicFilter = ({
     return getCommunityLanguageId(lang || currentCommunity);
   }, [propLanguageCommunity, lang, currentCommunity]);
 
-  // 1. Fetch topics for current community language
-  const { data: topicsData, isLoading } = useGetTopicsQuery({
-    languageCommunity: resolvedLanguageCommunity,
-    page: 1,
-    pageSize: 100,
-  });
+  // 1. Topics are provided by the parent (NewsPage) when rendered together so
+  // there is only one subscription. Standalone usage falls back to self-fetch.
+  const hasProvidedTopics =
+    propIsLoading !== undefined || propTopicsData !== undefined;
+  const { data: fetchedTopicsData, isLoading: fetchedIsLoading } =
+    useGetTopicsQuery(
+      {
+        languageCommunity: resolvedLanguageCommunity,
+        page: 1,
+        pageSize: 100,
+      },
+      { skip: hasProvidedTopics },
+    );
+
+  const topicsData = hasProvidedTopics ? propTopicsData : fetchedTopicsData;
+  const isLoading = hasProvidedTopics
+    ? Boolean(propIsLoading)
+    : fetchedIsLoading;
 
   const topics = useMemo(() => {
     const raw = topicsData?.data ?? topicsData ?? [];
     const list = Array.isArray(raw) ? raw : [];
-    if (resolvedLanguageCommunity === undefined || resolvedLanguageCommunity === null) {
+    if (
+      resolvedLanguageCommunity === undefined ||
+      resolvedLanguageCommunity === null
+    ) {
       return list;
     }
     return list.filter((topic) => {
       const topicLang = topic.languageCommunity ?? topic.LanguageCommunity;
-      return (
-        topicLang === undefined ||
-        topicLang === 0 ||
-        topicLang === resolvedLanguageCommunity
-      );
+      // Strict: only this community. 0/All never leaks into a specific feed.
+      if (topicLang === undefined || topicLang === null) return true;
+      return getCommunityLanguageId(topicLang) === resolvedLanguageCommunity;
     });
   }, [topicsData, resolvedLanguageCommunity]);
 
@@ -241,9 +260,9 @@ const TopicFilter = ({
           return (
             <span
               key={idx}
-              className="inline-flex items-center h-8 px-4 rounded-lg text-sm font-medium border whitespace-nowrap"
+              className="inline-flex items-center h-8 px-4 rounded-full text-sm font-medium border whitespace-nowrap"
             >
-              #{title}
+              {formatTopicTag(title)}
             </span>
           );
         })}
@@ -265,10 +284,11 @@ const TopicFilter = ({
           items={visibleTopics.map((topic) => {
             const id = topic.topicId ?? topic.TopicId ?? topic.id;
             const title = topic.title || topic.Title || topic.slug || "";
-            return { key: id, label: `#${title}` };
+            return { key: id, label: formatTopicTag(title) };
           })}
           value={localSelectedIds}
           onChange={handleToggleTopic}
+          buttonClassName="!rounded-full"
           className="flex items-center gap-2 flex-nowrap shrink-0"
         />
 
@@ -278,7 +298,7 @@ const TopicFilter = ({
             <button
               type="button"
               onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-sm font-medium transition-colors shadow-none select-none cursor-pointer whitespace-nowrap ${
+              className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-full text-sm font-medium transition-colors shadow-none select-none cursor-pointer whitespace-nowrap ${
                 hiddenSelectedCount > 0
                   ? "bg-primary text-white border border-primary hover:bg-primary/90 dark:bg-primary dark:text-white dark:border-primary"
                   : "bg-white dark:bg-[#1A1A1A] text-slate-700 dark:text-neutral-200 border border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-50 dark:hover:bg-[#272727] hover:border-slate-300 dark:hover:border-[#555]"
@@ -311,13 +331,13 @@ const TopicFilter = ({
                       key={id}
                       type="button"
                       onClick={() => handleToggleTopic(id)}
-                      className={`h-7 inline-flex items-center px-2.5 rounded-lg text-xs font-medium transition-colors shadow-none select-none cursor-pointer whitespace-nowrap ${
+                      className={`h-7 inline-flex items-center px-2.5 rounded-full text-xs font-medium transition-colors shadow-none select-none cursor-pointer whitespace-nowrap ${
                         isSelected
                           ? "bg-primary text-white border border-primary hover:bg-primary/90 dark:bg-primary dark:text-white dark:border-primary"
                           : "bg-white dark:bg-[#1A1A1A] text-slate-700 dark:text-neutral-200 border border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-50 dark:hover:bg-[#272727] hover:border-slate-300 dark:hover:border-[#555]"
                       }`}
                     >
-                      #{title}
+                      {formatTopicTag(title)}
                     </button>
                   );
                 })}

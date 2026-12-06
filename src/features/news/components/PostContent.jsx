@@ -1,35 +1,55 @@
 import { useState, useEffect, useMemo } from "react"
 import { sanitizeHtml } from "@/shared/utils/sanitizeHtml"
+import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 import Skeleton from "@/shared/components/ui/indicators/Skeleton"
 import { CmsCarousel } from "./CmsCarousel"
 import { parseContentSegments } from "../utils/parseContentSegments"
 import { CONTENT_CLASSES } from "../constants/contentClasses"
 import { normalizeContent } from "../utils/contentNormalizer"
+import { processContentHtml } from "../utils/contentHighlighter"
 
-const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
+const PostContent = ({
+  html,
+  contentUrl,
+  className = "",
+  fallback = null,
+  searchKeyword = "",
+  onHashtagClick = null,
+}) => {
   const [fetchedData, setFetchedData] = useState({ url: null, html: "" })
 
+  // H5: normalize stored paths (relative `/api/...`, MinIO keys, ...) through
+  // getImageUrl, then enforce a safe http(s)/same-origin-relative URL before it
+  // can ever reach `fetch()`.
+  const safeContentUrl = useMemo(() => {
+    if (!contentUrl) return null
+    return getSafeHttpUrlOrRelative(getImageUrl(contentUrl))
+  }, [contentUrl])
+
   useEffect(() => {
-    if (html || !contentUrl) return
+    if (html || !safeContentUrl) return
 
     let isSubscribed = true
     const controller = new AbortController()
 
-    fetch(contentUrl, { signal: controller.signal })
+    fetch(safeContentUrl, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
         return res.text()
       })
       .then((text) => {
         if (isSubscribed) {
-          setFetchedData({ url: contentUrl, html: text })
+          setFetchedData({ url: safeContentUrl, html: text })
         }
       })
       .catch((err) => {
         if (err.name !== "AbortError") {
           console.error("Error loading HTML from MinIO:", err)
           if (isSubscribed) {
-            setFetchedData({ url: contentUrl, html: "" })
+            // Mark the URL as resolved so the skeleton stops, but keep `html`
+            // empty so the caller-provided `fallback` (excerpt) stays visible.
+            setFetchedData({ url: safeContentUrl, html: "" })
           }
         }
       })
@@ -38,17 +58,26 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
       isSubscribed = false
       controller.abort()
     }
-  }, [html, contentUrl])
+  }, [html, safeContentUrl])
 
+  const fetchedHtml =
+    fetchedData.url === safeContentUrl && fetchedData.html
+      ? fetchedData.html
+      : null
   const isLoading =
-    !html && Boolean(contentUrl) && fetchedData.url !== contentUrl
-  const displayHtml =
-    html || (fetchedData.url === contentUrl ? fetchedData.html : fallback || "")
+    !html && Boolean(safeContentUrl) && fetchedData.url !== safeContentUrl
+  const displayHtml = html || fetchedHtml || fallback || ""
 
   const segments = useMemo(() => {
     if (!displayHtml) return []
     const normalizedHtml = normalizeContent(displayHtml)
-    const sanitized = sanitizeHtml(normalizedHtml, {
+    // Hashtag/keyword enrichment must happen BEFORE sanitization so DOMPurify
+    // always sanitizes the final HTML that is rendered.
+    const enrichedHtml =
+      searchKeyword || onHashtagClick
+        ? processContentHtml(normalizedHtml, searchKeyword || "")
+        : normalizedHtml
+    const sanitized = sanitizeHtml(enrichedHtml, {
       extraTags: [
         "mark",
         "sub",
@@ -58,6 +87,7 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
         "s",
         "u",
         "strike",
+        "span",
       ],
       extraAttrs: [
         "style",
@@ -72,10 +102,24 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
         "rel",
         "colspan",
         "rowspan",
+        "data-hashtag",
+        "role",
+        "tabindex",
       ],
     })
     return parseContentSegments(sanitized)
-  }, [displayHtml])
+  }, [displayHtml, searchKeyword, onHashtagClick])
+
+  const handleContentClick = (event) => {
+    if (!onHashtagClick) return
+    const hashtagEl = event.target?.closest?.(
+      ".hashtag-token[data-hashtag]",
+    )
+    if (!hashtagEl) return
+    event.preventDefault()
+    event.stopPropagation()
+    onHashtagClick(hashtagEl.getAttribute("data-hashtag"))
+  }
 
   if (isLoading && !displayHtml) {
     return (
@@ -88,7 +132,10 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
   }
 
   return (
-    <div className={`${CONTENT_CLASSES} ${className}`}>
+    <div
+      className={`${CONTENT_CLASSES} ${className}`}
+      onClick={onHashtagClick ? handleContentClick : undefined}
+    >
       {segments.map((seg, i) =>
         seg.type === "carousel" && seg.images ? (
           <CmsCarousel key={`carousel-${i}`} images={seg.images} />

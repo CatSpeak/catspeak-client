@@ -57,6 +57,8 @@ const Carousel = ({
   useScrollLock(isFullscreen)
 
   useEffect(() => {
+    // Reset failed-load tracking whenever the slide set changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFailedIndices(new Set())
   }, [slides])
 
@@ -206,8 +208,10 @@ const Carousel = ({
               })
             ) : (
               <>
-                {/* Only contained images expose space that needs a background. */}
-                {(isFullscreen || objectFit === "contain") &&
+                {/* Only contained images expose space that needs a background.
+                    Skip the duplicate blur layer for single-slide cards. */}
+                {(isFullscreen ||
+                  (totalSlides > 1 && objectFit === "contain")) &&
                   slides[currentIndex]?.url &&
                   !failedIndices.has(currentIndex) && (
                     <div
@@ -230,6 +234,8 @@ const Carousel = ({
                     <img
                       src={slides[currentIndex].url}
                       alt={slides[currentIndex].alt || `Slide ${currentIndex}`}
+                      loading="lazy"
+                      decoding="async"
                       onError={() =>
                         setFailedIndices((prev) => {
                           const next = new Set(prev)

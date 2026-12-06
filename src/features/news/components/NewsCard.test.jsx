@@ -35,7 +35,7 @@ vi.mock("@/shared/hooks/usePostReaction", () => ({
 }))
 
 vi.mock("@/store/api/social/postsApi", () => ({
-  useSharePostMutation: () => [vi.fn()],
+  useSharePostMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@/shared/hooks/useTimezone", () => ({
@@ -129,5 +129,46 @@ describe("ISS-68: NewsCard semantic article links", () => {
       root.unmount()
     })
     container.remove()
+  })
+})
+
+describe("NewsCard editorial surfaces", () => {
+  const renderContainer = (overrides = {}) => {
+    const container = document.createElement("div")
+    container.innerHTML = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/zh/cat-speak/news"]}>
+        <NewsCard news={{ ...news, ...overrides }} />
+      </MemoryRouter>,
+    )
+    return container
+  }
+
+  it("renders a minimalist editorial fallback cover without repeating the headline", () => {
+    const container = renderContainer({ media: [] })
+    const fallback = container.querySelector(".aspect-video")
+
+    expect(fallback.textContent).not.toContain("Hello World")
+    expect(fallback.textContent).toContain("travel")
+    expect(container.querySelector("h3").textContent).toContain("Hello World")
+    expect(fallback.innerHTML).not.toContain("text-white/30")
+    expect(fallback.innerHTML).not.toContain("background-color")
+    expect(fallback.className).toContain("bg-neutral-100")
+  })
+
+  it("keeps the action bar on the inherited card surface", () => {
+    const container = renderContainer()
+    const actionBar = container.querySelector(".grid-cols-3")
+
+    expect(actionBar).toBeTruthy()
+    expect(actionBar.className).toContain("border-t")
+    expect(actionBar.className).not.toContain("bg-white")
+  })
+
+  it("uses the shared Forward share icon for cross-feed consistency", () => {
+    const container = renderContainer()
+    const shareButton = container.querySelector('button[aria-label="Share"]')
+
+    expect(shareButton).toBeTruthy()
+    expect(shareButton.innerHTML).toContain("lucide-forward")
   })
 })

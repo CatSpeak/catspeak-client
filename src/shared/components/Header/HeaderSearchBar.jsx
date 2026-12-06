@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   History,
+  Hash,
   X,
 } from "lucide-react"
 import { AnimatePresence, motion as Motion } from "framer-motion"
@@ -21,6 +22,8 @@ import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
 import useDebounce from "@/shared/hooks/useDebounce"
 import { useGetRoomsQuery } from "@/store/api/roomsApi"
+import { useLazyGetSearchSuggestionsQuery } from "@/store/api/social/searchApi"
+import { getCommunityLanguageId } from "@/features/news/utils/newsUtils"
 
 const RECENT_SEARCHES_KEY = "catspeak_recent_searches"
 
@@ -32,6 +35,114 @@ const getStoredSearches = () => {
     void err
     return []
   }
+}
+
+const GlobalNewsSuggestions = ({
+  query,
+  languageCommunity,
+  t,
+  searchValue,
+  onSelectKeyword,
+}) => {
+  const [fetchSuggestions, { data, isFetching }] =
+    useLazyGetSearchSuggestionsQuery()
+
+  useEffect(() => {
+    const prefix = query.trim()
+    if (!prefix) return
+    fetchSuggestions({ prefix, languageCommunity })
+  }, [query, languageCommunity, fetchSuggestions])
+
+  const suggestions = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.data)
+      ? data.data
+      : []
+
+  if (isFetching && suggestions.length === 0) {
+    return (
+      <LoadingSpinner
+        size="sm"
+        className="flex flex-col items-center justify-center py-8 text-sm text-gray-500 dark:text-[#AAAAAA]"
+        text={t.header?.searchingSuggestions || "Đang tìm kiếm gợi ý..."}
+      />
+    )
+  }
+
+  if (suggestions.length === 0) {
+    return (
+      <div className="py-6 px-4 text-center">
+        <p className="text-sm text-gray-700 dark:text-gray-200">
+          {(
+            t.header?.pressEnterToSearch ||
+            'Nhấn Enter để tìm "{{keyword}}" trên bản tin thế giới'
+          ).replace("{{keyword}}", query)}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <div className="pl-4 pr-4 h-[44px] flex items-center text-xs font-semibold text-secondary dark:text-[#AAAAAA] border-b border-border dark:border-[#3F3F3F]">
+        <span>
+          {t.header?.searchSuggestions || "Gợi ý tìm kiếm"} (
+          {suggestions.length})
+        </span>
+      </div>
+      {suggestions.map((item, index) => {
+        const keyword =
+          typeof item === "string" ? item : item?.keyword
+        if (!keyword) return null
+        const isHashtag =
+          item?.isHashtag || String(keyword).startsWith("#")
+        return (
+          <div
+            key={`${keyword}-${index}`}
+            className="flex items-center justify-between pl-4 pr-4 h-[48px] hover:bg-[#F2F2F2] dark:hover:bg-[#272727] transition-colors cursor-pointer group"
+            onClick={() => onSelectKeyword(keyword)}
+          >
+            <div className="flex items-center gap-3 flex-1 min-w-0 mr-2">
+              {isHashtag ? (
+                <Hash className="w-4 h-4 text-cath-red-700 shrink-0" />
+              ) : item?.source === "history" ? (
+                <History className="w-4 h-4 text-secondary dark:text-[#AAAAAA] shrink-0" />
+              ) : (
+                <Search className="w-4 h-4 text-secondary dark:text-[#AAAAAA] shrink-0" />
+              )}
+              <span className="text-sm dark:text-gray-200 truncate group-hover:text-cath-red-700 dark:group-hover:text-white transition-colors">
+                {keyword}
+              </span>
+            </div>
+            {item?.source === "trending" && (
+              <span className="text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded-sm">
+                {t.header?.trendingBadge ||
+                  t.news?.trendLabel ||
+                  "Xu hướng"}
+              </span>
+            )}
+          </div>
+        )
+      })}
+      <div className="border-t border-border dark:border-[#3F3F3F]">
+        <div
+          className="flex items-center justify-between pl-4 pr-4 h-[48px] hover:bg-[#F2F2F2] dark:hover:bg-[#272727] transition-colors cursor-pointer group text-cath-red-700 dark:text-white font-medium text-sm"
+          onClick={() => onSelectKeyword(searchValue)}
+        >
+          <div className="flex items-center gap-3 flex-1 min-w-0 mr-2">
+            <Search className="w-4 h-4 shrink-0 text-cath-red-700 dark:text-white" />
+            <span className="truncate">
+              {(
+                t.header?.searchGlobalNews ||
+                'Tìm kiếm "{{keyword}}" trên bản tin thế giới'
+              ).replace("{{keyword}}", searchValue)}
+            </span>
+          </div>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </div>
+      </div>
+    </div>
+  )
 }
 
 const HeaderSearchBar = () => {
@@ -59,6 +170,11 @@ const HeaderSearchBar = () => {
   const debouncedSearch = useDebounce(searchValue, 250)
   const isQueryActive = debouncedSearch.trim().length > 0
 
+  const isGlobalNews = /\/cat-speak\/global-news(\/|$)/.test(
+    location.pathname,
+  )
+  const currentCommunityId = getCommunityLanguageId(lang || language || "en")
+
   // Live rooms query
   const { data: searchResults, isFetching } = useGetRoomsQuery(
     {
@@ -67,7 +183,7 @@ const HeaderSearchBar = () => {
       pageSize: 5,
     },
     {
-      skip: !isExpanded || !isQueryActive,
+      skip: !isExpanded || !isQueryActive || isGlobalNews,
     },
   )
 
@@ -96,7 +212,9 @@ const HeaderSearchBar = () => {
     ? "Tìm từ vựng…"
     : isLearningPath
       ? "Tìm chủ đề..."
-      : t.header?.searchPlaceholder || "Tìm kiếm phòng"
+      : isGlobalNews
+        ? t.header?.searchPostsPlaceholder || "Tìm kiếm bài viết, #hashtag..."
+        : t.header?.searchPlaceholder || "Tìm kiếm phòng"
 
   // Escape key listener to close overlay
   useEffect(() => {
@@ -156,6 +274,13 @@ const HeaderSearchBar = () => {
 
     if (isVocabulary) {
       const base = `/${lang || "vi"}/ai-tutor/vocabulary-notebook/decks`
+      navigate(trimmed ? `${base}?search=${encodeURIComponent(trimmed)}` : base)
+      setIsExpanded(false)
+      return
+    }
+
+    if (isGlobalNews) {
+      const base = `/${lang || "en"}/cat-speak/global-news`
       navigate(trimmed ? `${base}?search=${encodeURIComponent(trimmed)}` : base)
       setIsExpanded(false)
       return
@@ -279,6 +404,18 @@ const HeaderSearchBar = () => {
                     >
                       {/* Case 1: Active query with live search results */}
                       {isQueryActive ? (
+                        isGlobalNews ? (
+                          <GlobalNewsSuggestions
+                            query={debouncedSearch}
+                            languageCommunity={currentCommunityId}
+                            t={t}
+                            searchValue={searchValue}
+                            onSelectKeyword={(keyword) => {
+                              setSearchValue(keyword)
+                              handleSearch(keyword)
+                            }}
+                          />
+                        ) : (
                         <div className="flex flex-col overflow-y-auto">
                           {isFetching && matchingRooms.length === 0 ? (
                             <LoadingSpinner
@@ -368,6 +505,7 @@ const HeaderSearchBar = () => {
                             </div>
                           )}
                         </div>
+                        )
                       ) : (
                         /* Case 2: Empty query - Recent Searches */
                         recentSearches.length > 0 && (
