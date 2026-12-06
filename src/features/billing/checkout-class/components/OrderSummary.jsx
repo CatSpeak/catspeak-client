@@ -17,6 +17,8 @@ const OrderSummary = ({
   selectedVouchers,
   onToggleVoucher,
   onRemoveVoucher,
+  onApplyCode,
+  isApplyingCode,
   onOpenModal,
   onCheckout,
   isProcessing,
@@ -99,6 +101,8 @@ const OrderSummary = ({
             selectedVouchers={selectedVouchers}
             onToggleVoucher={onToggleVoucher}
             onRemoveVoucher={setVoucherToRemove}
+            onApplyCode={onApplyCode}
+            isApplyingCode={isApplyingCode}
             onOpenModal={onOpenModal}
             isLoading={isVoucherLoading}
             t={t}

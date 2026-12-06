@@ -316,6 +316,32 @@ export default {
       categoryExpired: "Hết hạn",
       categoryExhausted: "Hết lượt",
       voucherCountSuffix: "mã",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "Nhập mã giảm giá",
+      manualCodePlaceholder: "VD: GV-ABC123, CAT-XXXXXX",
+      applyCode: "Áp dụng",
+      applyingCode: "Đang kiểm tra...",
+      manualCodeHint:
+        "Bạn có thể nhập mã voucher thường hoặc mã đổi điểm CAT-XXXXXX.",
+      manualCodeEmpty: "Vui lòng nhập mã giảm giá.",
+      manualCodeApplied: "Đã áp dụng mã {{code}}.",
+      manualCodeDuplicate: "Mã {{code}} đã được áp dụng.",
+      maxVouchersReached: "Chỉ áp dụng tối đa 2 voucher cho mỗi đơn hàng.",
+      notCombinableHint: "Mã này không thể dùng chung với voucher khác.",
+      pointVoucherBadge: "Voucher đổi điểm",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "Mã này chưa đến thời gian sử dụng",
+      reasonNotCombinable: "Mã này không thể kết hợp với voucher khác",
+      reasonPointRedemptionRequired:
+        "Bạn cần đổi điểm để nhận mã này trước khi sử dụng",
+      reasonPointAlreadyUsed: "Mã đổi điểm này đã được sử dụng",
+      reasonInternalCourseOnly:
+        "Mã này chỉ áp dụng cho lớp thuộc khóa học nội bộ",
+      reasonSpecificInstructorOnly:
+        "Mã này chỉ áp dụng cho một giảng viên cụ thể",
+      reasonNotApplicableForClass: "Mã này không áp dụng cho lớp học này",
     },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "Đã xảy ra lỗi máy chủ nội bộ. Vui lòng thử lại.",

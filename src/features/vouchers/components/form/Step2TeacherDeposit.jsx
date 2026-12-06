@@ -19,6 +19,7 @@ import { DISCOUNT_TYPES } from "../../constants/voucherConstants"
 
 const Step2TeacherDeposit = ({
   voucherId,
+  voucherStatus,
   form = {},
   estimatedDeposit = 0,
   onConfirmSuccess,
@@ -41,7 +42,7 @@ const Step2TeacherDeposit = ({
     })
 
   // 2. Mutation to submit deposit confirmation (PendingDeposit -> PendingApproval)
-  const [, { isLoading: isSubmittingDeposit }] =
+  const [submitVoucherDeposit, { isLoading: isSubmittingDeposit }] =
     useSubmitVoucherDepositMutation()
 
   const depositInfo = depositInfoData?.data || depositInfoData || {}
@@ -80,24 +81,34 @@ const Step2TeacherDeposit = ({
     setTimeout(() => setCopiedField(null), 2000)
   }
 
+  // A voucher that already exists in PendingDeposit must NOT be PUT-ed again
+  // (only Draft/Rejected are updatable); it only needs submit-deposit.
+  const isAlreadyPendingDeposit =
+    voucherStatus === "PendingDeposit" || voucherStatus === 6
+
   const handleConfirmDeposit = async () => {
     let targetVoucherId = voucherId
     setIsConfirming(true)
 
     try {
-      // Save or create voucher with isDraft: false (creates directly in PendingApproval status)
-      if (saveVoucher) {
+      if (targetVoucherId && !isAlreadyPendingDeposit && saveVoucher) {
+        // Save the in-progress draft/rejected form before depositing.
         const savedId = await saveVoucher(false)
-        if (savedId) {
-          targetVoucherId = savedId
-        } else {
-          return
-        }
-      }
-
-      if (!targetVoucherId && onConfirmAndCreate) {
+        if (!savedId) return
+        targetVoucherId = savedId
+      } else if (!targetVoucherId && saveVoucher) {
+        // POST /vouchers with isDraft:false creates a PendingDeposit voucher.
+        const savedId = await saveVoucher(false)
+        if (!savedId) return
+        targetVoucherId = savedId
+      } else if (!targetVoucherId && onConfirmAndCreate) {
         await onConfirmAndCreate()
         return
+      }
+
+      // Transition PendingDeposit -> PendingApproval.
+      if (targetVoucherId) {
+        await submitVoucherDeposit(targetVoucherId).unwrap()
       }
 
       toast.success(

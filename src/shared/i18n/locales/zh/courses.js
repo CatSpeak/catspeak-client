@@ -878,6 +878,12 @@ export default {
     voucher: "班级优惠券",
     noVoucher: "不选择优惠券",
     retryVouchers: "无法加载优惠券。重试。",
+    voucherStatusActive: "生效中",
+    voucherStatusPendingApproval: "待审批",
+    voucherStatusPendingDeposit: "待支付保证金",
+    voucherStatusDraft: "草稿",
+    voucherDepositReminder:
+      "在您完成保证金支付并审核通过之前，此优惠券不会对学生显示。",
     toastVoucherUnavailable: "此优惠券已不可用。请选择您自己的班级优惠券草稿，或不选择优惠券。",
     selectStudents: "选择学生",
     coHost: "共同主持人",
@@ -923,6 +929,7 @@ export default {
     levelNotAllowed: "所选级别超出了您注册的授课级别。",
     toastCreateSuccess: "成功创建班级！",
     commissionNote: "系统将从每位学生的注册费用中扣除 {{commission}}% 的平台佣金 ({{amount}} VND)。",
+    commissionPolicyLink: "查看详细条款",
     minTuitionFeeNote: "此班级配置的最低学费为 {{minFee}} VNĐ。请重新调整！",
     placeholderClassName: "例如：IELTS 高级班",
     placeholderDescription: "班级详情、学习目标...",
@@ -2685,6 +2692,72 @@ export default {
     faq4A: "完成至少 80% 课程出勤并提交全部作业/期中与期末测验后，您将获得 CatSpeak 数字化结业证书。",
     faq5Q: "报名与退款政策如何？",
     faq5A: "CatSpeak 承诺前 7 天内如感觉课程不符合需求，支持调班或 100% 全额退款。"
+  },
+  commissionPolicy: {
+    brand: "CatSpeak",
+    title: "佣金与开班费政策",
+    effectiveNotice: "适用于 2026 年 12 月 1 日（含）之后创建或编辑的所有班级。",
+    back: "返回",
+    download: "下载政策文件",
+    downloadHint: "将打开打印对话框，可直接保存为 A4 PDF。",
+    loading: "正在加载政策...",
+    errorTitle: "无法加载政策",
+    errorDesc: "加载佣金政策数据时出错，请重试。",
+    retry: "重试",
+    notFoundTitle: "页面未找到",
+    notFoundDesc: "佣金政策数据不可用或已被移除。",
+    backHome: "返回首页",
+    tiersTitle: "按班级规模划分的佣金表",
+    tiersIntro:
+      "开班费在创建班级时一次性收取。佣金比例会从每一次成功报名中扣除。",
+    colSlots: "班级规模（名额）",
+    colOpeningFee: "开班费",
+    colCommission: "佣金比例",
+    colExample: "示例学费 1,000,000 VND（教师实收）",
+    unlimited: "不限",
+    free: "免费",
+    minimumTuitionTitle: "最低学费",
+    minimumTuitionDesc:
+      "班级最低学费等于基础费用加上每节课费用乘以课时数。",
+    baseFeeLabel: "基础费用",
+    perSessionFeeLabel: "每节课费用",
+    minimumFormula: "最低学费 = {{baseFee}} + ({{perSessionFee}} × 课时数)",
+    sections: {
+      scope: {
+        title: "适用范围与扣费时间",
+        body: [
+          "佣金按每次成功报名实际收取的学费计算，不按开班费计算。",
+          "扣费在学员完成支付时记录，而不是在学员开始报名时记录。",
+          "开班费在创建班级时一次性收取，班级审核通过并公开展示后不予退还。",
+        ],
+      },
+      vouchers: {
+        title: "与优惠券的交互规则",
+        body: [
+          "教师发放的优惠券会减少学员支付金额，佣金按使用优惠券后的剩余金额计算。",
+          "CatSpeak 优惠券（含积分兑换券）由平台单独结算，不改变教师佣金比例。",
+          "每个订单最多使用两张优惠券，并需遵守每张优惠券的叠加规则。",
+        ],
+      },
+      refunds: {
+        title: "退款与对账",
+        body: [
+          "当某次报名全额退款时，对应佣金将退还给教师。",
+          "部分退款按实际退款金额比例对账，而不是按原始标价。",
+          "佣金与开班费对账单按结算周期核对，并显示在教师收益页面。",
+        ],
+      },
+      tierChange: {
+        title: "编辑班级时的费率档位变更",
+        body: [
+          "费率档位由创建班级时的班级容量决定。",
+          "如果增加容量并跨越档位边界，开班费和佣金比例将按新档位重新适用。",
+          "在编辑班级前已支付的报名仍保留原先记录的佣金比例。",
+        ],
+      },
+    },
+    footerNote:
+      "CatSpeak 可能更新本政策；适用费率以创建班级时显示的费用为准。",
   }
 }
 

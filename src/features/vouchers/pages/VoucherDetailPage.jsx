@@ -12,6 +12,11 @@ import {
   useStopVoucherMutation,
 } from "../api/vouchersApi"
 import VoucherStatusBadge from "../components/VoucherStatusBadge"
+import VoucherScopeCell from "../components/VoucherScopeCell"
+import {
+  canEditVoucher,
+  canManageVoucher,
+} from "../utils/voucherTargets"
 import VoucherConfigCard from "../components/detail/VoucherConfigCard"
 import VoucherStatsCard from "../components/detail/VoucherStatsCard"
 import VoucherRefundCard from "../components/detail/VoucherRefundCard"
@@ -86,10 +91,8 @@ const VoucherDetailPage = () => {
   }
 
   const isActive = voucher?.status === "Active" || voucher?.status === 2
-  const isDraft =
-    voucher?.status === "Draft" ||
-    voucher?.status === 1 ||
-    voucher?.status === "BẢN NHÁP"
+  const canManage = canManageVoucher(voucher)
+  const canEdit = canEditVoucher(voucher)
 
   if (isLoadingVoucher) {
     return <VoucherDetailSkeleton />
@@ -137,7 +140,7 @@ const VoucherDetailPage = () => {
         {/* Actions on Header */}
         <div className="flex items-center justify-end gap-2">
           {/* Active: Dừng sớm (BR-VC-GV-23) */}
-          {isActive && (
+          {canManage && isActive && (
             <PillButton
               type="button"
               variant="secondary"
@@ -148,8 +151,8 @@ const VoucherDetailPage = () => {
             </PillButton>
           )}
 
-          {/* Draft: Chỉnh sửa */}
-          {isDraft && (
+          {/* Draft / Rejected (chưa dùng): Chỉnh sửa */}
+          {canEdit && (
             <PillButton
               type="button"
               variant="secondary"
@@ -161,6 +164,14 @@ const VoucherDetailPage = () => {
             </PillButton>
           )}
         </div>
+      </div>
+
+      {/* Phạm vi / Khóa học áp dụng */}
+      <div className="rounded-2xl border border-border bg-white px-4 py-3 dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-secondary dark:text-neutral-400">
+          {t?.vouchers?.table?.scopeTargets || "Phạm vi / Khóa học"}
+        </span>
+        <VoucherScopeCell voucher={voucher} />
       </div>
 
       {/* Top 2-Column Grid: Config & Deposit (Left) vs Stats & Refund (Right) */}

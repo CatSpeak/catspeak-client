@@ -21,6 +21,8 @@ import {
   Trash2,
   ArrowLeft,
   Check,
+  ExternalLink,
+  AlertCircle,
 } from "lucide-react"
 
 import {
@@ -63,6 +65,33 @@ import {
   useUnsavedChangesGuard,
 } from "@/shared/hooks/useUnsavedChangesGuard"
 
+export const CommissionNotice = ({ language = "vi", message, linkLabel }) => {
+  const href = `/${language}/commission-policy`
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/80 dark:border-[#FF6B6B]/30 bg-rose-50/60 dark:bg-[#FF6B6B]/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-2.5 min-w-0">
+        <AlertCircle
+          size={16}
+          className="text-[#990011] dark:text-[#FF6B6B] shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        <p className="text-xs sm:text-[13px] font-semibold leading-relaxed text-gray-700 dark:text-neutral-200">
+          {message}
+        </p>
+      </div>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex shrink-0 items-center gap-1 text-xs sm:text-[13px] font-semibold text-[#990011] dark:text-[#FF6B6B] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 rounded-md sm:ml-4"
+      >
+        <span>{linkLabel}</span>
+        <ExternalLink size={14} aria-hidden="true" />
+      </a>
+    </div>
+  )
+}
+
 const DAYS_OF_WEEK = [
   { key: "monday", label: "Mon", code: "T2", fullName: "Monday" },
   { key: "tuesday", label: "Tue", code: "T3", fullName: "Tuesday" },
@@ -74,7 +103,7 @@ const DAYS_OF_WEEK = [
 ]
 
 const CreateClassPage = () => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { isDark, resolvedTheme } = useTheme()
   const c = t.courses || {}
   const navigate = useNavigate()
@@ -1615,10 +1644,11 @@ const CreateClassPage = () => {
             </div>
 
             {/* Platform Fee info message */}
-            <div className="flex gap-2 text-[10px] text-gray-400 dark:text-gray-400 font-bold items-start bg-gray-50/40 dark:bg-[#222222] p-2.5 rounded-xl border border-border dark:border-[#3F3F3F]">
-              <Info size={13} className="text-[#990011] dark:text-[#FF6B6B] flex-shrink-0 mt-0.5" />
-              <span>{labelCommissionNote}</span>
-            </div>
+            <CommissionNotice
+              language={language}
+              message={labelCommissionNote}
+              linkLabel={cc.commissionPolicyLink || "Xem chi tiết điều kiện"}
+            />
 
             {/* Minimum Tuition Fee warning message */}
             {feeNum < minFee && (

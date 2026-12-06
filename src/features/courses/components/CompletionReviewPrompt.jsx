@@ -360,6 +360,10 @@ const CompletionReviewPrompt = () => {
     })
   }
 
+  const resolvedTitle = (
+    popupT.title || "Chúc mừng {studentName} đã hoàn thành khóa học!"
+  ).replace("{studentName}", displayName)
+
   return (
     <>
       <LocationPathnameSync onChange={setPathname} />
@@ -378,7 +382,10 @@ const CompletionReviewPrompt = () => {
       )}
 
       <Modal
-        ariaLabel={popupT.ariaLabel || popupT.title || "Course completion"}
+        ariaLabel={(popupT.ariaLabel || resolvedTitle).replace(
+          "{studentName}",
+          displayName,
+        )}
         open={show}
         onClose={close}
         showCloseButton={false}
@@ -405,10 +412,7 @@ const CompletionReviewPrompt = () => {
             />
 
             <h2 className="mt-1 text-lg font-bold leading-snug tracking-tight text-gray-900 dark:text-white sm:text-xl">
-              {(popupT.title || "Chúc mừng {studentName} đã hoàn thành khóa học!").replace(
-                "{studentName}",
-                displayName,
-              )}
+              {resolvedTitle}
             </h2>
 
             <p className="mx-auto mt-2 max-w-[340px] text-xs leading-relaxed text-gray-500 dark:text-gray-400 sm:text-[13px]">

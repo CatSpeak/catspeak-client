@@ -906,6 +906,12 @@ export default {
     voucher: "Voucher lớp học",
     noVoucher: "Không chọn voucher",
     retryVouchers: "Không thể tải voucher. Thử lại.",
+    voucherStatusActive: "Đang hoạt động",
+    voucherStatusPendingApproval: "Chờ duyệt",
+    voucherStatusPendingDeposit: "Chờ đặt cọc",
+    voucherStatusDraft: "Nháp",
+    voucherDepositReminder:
+      "Voucher này chưa hiển thị với học viên cho đến khi bạn hoàn tất đặt cọc và voucher được duyệt.",
     toastVoucherUnavailable: "Voucher này không còn khả dụng. Hãy chọn voucher lớp học ở trạng thái Bản nháp của bạn hoặc không chọn voucher.",
     selectStudents: "Chọn học viên",
     coHost: "Đồng chủ trì",
@@ -954,6 +960,7 @@ export default {
     toastCreateSuccess: "Lớp học đã được tạo thành công!",
     commissionNote:
       "Phí hoa hồng hệ thống {{commission}}% ({{amount}} VND) sẽ được khấu trừ từ mỗi lượt đăng ký của học viên.",
+    commissionPolicyLink: "Xem chi tiết điều kiện",
     minTuitionFeeNote:
       "Mức học phí tối thiểu cho cấu hình lớp học này là {{minFee}} VNĐ. Vui lòng điều chỉnh lại!",
     placeholderClassName: "Ví dụ: IELTS Nâng Cao",
@@ -2827,5 +2834,74 @@ export default {
     faq5Q: "Chính sách đăng ký & hoàn tiền như thế nào?",
     faq5A:
       "CatSpeak cam kết hỗ trợ đổi lớp hoặc hoàn tiền 100% trong vòng 7 ngày đầu tiên nếu bạn cảm thấy lớp học không phù hợp với nhu cầu.",
+  },
+  commissionPolicy: {
+    brand: "CatSpeak",
+    title: "Chính sách phí hoa hồng & phí mở lớp",
+    effectiveNotice:
+      "Áp dụng cho mọi lớp học được tạo hoặc chỉnh sửa từ ngày 01/12/2026.",
+    back: "Quay lại",
+    download: "Tải tài liệu chính sách",
+    downloadHint: "Tài liệu mở hộp thoại in để bạn lưu thành PDF khổ A4.",
+    loading: "Đang tải chính sách...",
+    errorTitle: "Không thể tải chính sách",
+    errorDesc:
+      "Đã xảy ra lỗi khi tải dữ liệu chính sách hoa hồng. Vui lòng thử lại.",
+    retry: "Thử lại",
+    notFoundTitle: "Trang không tìm thấy",
+    notFoundDesc:
+      "Dữ liệu chính sách hoa hồng hiện không khả dụng hoặc đã bị gỡ bỏ.",
+    backHome: "Về trang chủ",
+    tiersTitle: "Bảng hoa hồng theo quy mô lớp",
+    tiersIntro:
+      "Phí mở lớp được thu một lần khi tạo lớp. Tỷ lệ hoa hồng được khấu trừ trên mỗi lượt đăng ký thành công.",
+    colSlots: "Quy mô lớp (slots)",
+    colOpeningFee: "Phí mở lớp",
+    colCommission: "Tỷ lệ hoa hồng",
+    colExample: "Ví dụ học phí 1.000.000đ (Thực nhận GV)",
+    unlimited: "Không giới hạn",
+    free: "Miễn phí",
+    minimumTuitionTitle: "Học phí tối thiểu",
+    minimumTuitionDesc:
+      "Học phí tối thiểu của một lớp được tính từ phí cơ bản cộng phí theo số buổi học.",
+    baseFeeLabel: "Phí cơ bản",
+    perSessionFeeLabel: "Phí mỗi buổi học",
+    minimumFormula: "Học phí tối thiểu = {{baseFee}} + ({{perSessionFee}} × số buổi)",
+    sections: {
+      scope: {
+        title: "Phạm vi & thời điểm khấu trừ",
+        body: [
+          "Hoa hồng được tính trên giá trị học phí thực thu của từng lượt đăng ký thành công, không tính trên phí mở lớp.",
+          "Khoản khấu trừ được ghi nhận tại thời điểm thanh toán của học viên hoàn tất, không phải khi học viên bắt đầu đăng ký.",
+          "Phí mở lớp được thu một lần khi tạo lớp và không hoàn lại sau khi lớp đã được duyệt hiển thị.",
+        ],
+      },
+      vouchers: {
+        title: "Quy định tương tác với Voucher",
+        body: [
+          "Voucher do giảng viên phát hành làm giảm số tiền học viên trả; hoa hồng được tính trên số tiền còn lại sau khi trừ voucher.",
+          "Voucher CatSpeak (bao gồm voucher đổi điểm) được đối soát riêng với nền tảng, không làm thay đổi tỷ lệ hoa hồng của giảng viên.",
+          "Chỉ áp dụng tối đa hai voucher cho mỗi đơn hàng và tuân thủ điều kiện dùng chung của từng voucher.",
+        ],
+      },
+      refunds: {
+        title: "Hoàn tiền & đối soát thanh toán",
+        body: [
+          "Khi một lượt đăng ký được hoàn tiền toàn phần, khoản hoa hồng tương ứng cũng được hoàn lại cho giảng viên.",
+          "Hoàn tiền một phần được đối soát theo tỷ lệ số tiền thực hoàn, không dựa trên giá niêm yết ban đầu.",
+          "Sao kê hoa hồng và phí mở lớp được đối chiếu theo chu kỳ thanh toán và hiển thị trong trang Thu nhập của giảng viên.",
+        ],
+      },
+      tierChange: {
+        title: "Lưu ý thay đổi bậc phí khi sửa lớp",
+        body: [
+          "Bậc phí được xác định theo sĩ số của lớp tại thời điểm tạo lớp.",
+          "Nếu bạn tăng sĩ số vượt qua một bậc phí, phí mở lớp và tỷ lệ hoa hồng của lớp sẽ được áp dụng lại theo bậc mới.",
+          "Các lượt đăng ký đã thanh toán trước khi sửa lớp giữ nguyên mức hoa hồng đã ghi nhận.",
+        ],
+      },
+    },
+    footerNote:
+      "CatSpeak có thể cập nhật chính sách này; mức phí áp dụng là mức hiển thị tại thời điểm tạo lớp.",
   },
 }

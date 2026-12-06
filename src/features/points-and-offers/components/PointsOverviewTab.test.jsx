@@ -37,3 +37,50 @@ describe("PointsOverviewTab error state", () => {
     expect(html).not.toContain("Không thể tải dữ liệu điểm thưởng")
   })
 })
+
+describe("PointsOverviewTab expiring points", () => {
+  it("renders the expiring alert from userPoints.expiringPoints", () => {
+    const html = renderToStaticMarkup(
+      <PointsOverviewTab
+        {...baseProps}
+        userPoints={{
+          availablePoints: 100,
+          expiringPoints: 140,
+          expiringBefore: "31/12/2026",
+          totalAccumulated: 300,
+          totalRedeemed: 200,
+        }}
+      />,
+    )
+
+    expect(html).toContain(
+      translations.vi.pointsAndOffers.overview.stats.expiringSoon,
+    )
+    expect(html).toContain("140")
+    expect(html).toContain("31/12/2026")
+  })
+
+  it("shows a points-needed badge for previews the learner cannot redeem yet", () => {
+    const html = renderToStaticMarkup(
+      <PointsOverviewTab
+        {...baseProps}
+        userPoints={{ availablePoints: 0, totalAccumulated: 0, totalRedeemed: 0 }}
+        redeemableVouchers={[
+          {
+            id: "preview-1",
+            title: "Premium voucher",
+            pointsRequired: 500,
+            stock: 3,
+            isRedeemable: true,
+            badge: "Giảm 50k",
+            expiryDate: "Hạn 30 ngày",
+          },
+        ]}
+      />,
+    )
+
+    expect(html).toContain("Premium voucher")
+    expect(html).toContain("Cần thêm 500 điểm")
+    expect(html).toContain("disabled")
+  })
+})

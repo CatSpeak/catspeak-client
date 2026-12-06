@@ -148,6 +148,23 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: instructorSecure,
         },
+        // Student/vault voucher routes belong to the core API, so they must be
+        // matched before the broad instructor `/api/vouchers` rule below.
+        "/api/vouchers/templates": {
+          target: coreOrigin,
+          changeOrigin: true,
+          secure: coreSecure,
+        },
+        "/api/vouchers/inventory": {
+          target: coreOrigin,
+          changeOrigin: true,
+          secure: coreSecure,
+        },
+        "/api/vouchers/redeem": {
+          target: coreOrigin,
+          changeOrigin: true,
+          secure: coreSecure,
+        },
         "/api/vouchers": {
           target: instructorOrigin,
           changeOrigin: true,
@@ -157,6 +174,11 @@ export default defineConfig(({ mode }) => {
           target: coreOrigin,
           changeOrigin: true,
           secure: coreSecure,
+        },
+        "/api/commission-tiers": {
+          target: instructorOrigin,
+          changeOrigin: true,
+          secure: instructorSecure,
         },
         "/api/social": {
           target: socialOrigin,

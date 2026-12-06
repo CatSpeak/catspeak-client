@@ -310,6 +310,28 @@ export default {
       categoryExpired: "已过期",
       categoryExhausted: "已用完",
       voucherCountSuffix: "个",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "输入优惠码",
+      manualCodePlaceholder: "如 GV-ABC123 / CAT-XXXXXX",
+      applyCode: "应用",
+      applyingCode: "验证中...",
+      manualCodeHint: "可输入普通优惠码或 CAT-XXXXXX 积分兑换码。",
+      manualCodeEmpty: "请输入优惠码。",
+      manualCodeApplied: "优惠码 {{code}} 已应用。",
+      manualCodeDuplicate: "优惠码 {{code}} 已应用。",
+      maxVouchersReached: "每个订单最多可使用 2 张优惠券。",
+      notCombinableHint: "此优惠码不能与其他优惠券叠加使用。",
+      pointVoucherBadge: "积分优惠券",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "此优惠码尚未开始使用",
+      reasonNotCombinable: "此优惠码不能与其他优惠券叠加使用",
+      reasonPointRedemptionRequired: "请先兑换积分获取此优惠码",
+      reasonPointAlreadyUsed: "此积分优惠券已被使用",
+      reasonInternalCourseOnly: "此优惠码仅适用于内部课程班级",
+      reasonSpecificInstructorOnly: "此优惠码仅适用于指定讲师",
+      reasonNotApplicableForClass: "此优惠码不适用于此班级",
     },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "发生内部服务器错误，请重试。",

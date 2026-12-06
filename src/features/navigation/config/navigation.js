@@ -155,6 +155,12 @@ export const navSections = [
             path: "/workspace/points-and-offers",
             icon: Gift,
           },
+          {
+            key: "vouchers",
+            path: "/workspace/vouchers",
+            icon: Ticket,
+            roles: ["Teacher"],
+          },
         ],
       },
     ],
@@ -221,6 +227,7 @@ export const TEACHER_ONLY_TABS = [
   "schedule",
   "teachingTasks",
   "manageMaterials",
+  "vouchers",
 ]
 
 export const isNavItemVisible = (
@@ -252,6 +259,9 @@ export const isNavItemVisible = (
   if (isHorizontal && item.showOnHorizontalBar === false) return false
   if (item.isPrivate && !isAuthenticated) return false
   if (item.roles && activeRole && !item.roles.includes(activeRole)) return false
+  // Teacher-only items stay hidden unless the current user is a Teacher.
+  if (Array.isArray(item.roles) && item.roles.includes("Teacher") && isTeacher !== true)
+    return false
   if (TEACHER_ONLY_TABS.includes(item.key)) {
     if (isStudent) return false
     if (isTeacher === false) return false
@@ -416,6 +426,12 @@ export const navLinks = [
             key: "pointsAndOffers",
             path: "/workspace/points-and-offers",
             icon: Gift,
+          },
+          {
+            key: "vouchers",
+            path: "/workspace/vouchers",
+            icon: Ticket,
+            roles: ["Teacher"],
           },
         ],
       },

@@ -542,6 +542,7 @@ const baseQueryWithReauth = createReauthBaseQuery(
         lowerUrl.startsWith("personal-materials") ||
         lowerUrl.startsWith("/media/") ||
         lowerUrl.startsWith("media/") ||
+        cleanUrl.startsWith("commission-tiers") ||
         lowerUrl.startsWith("/vouchers") ||
         lowerUrl.startsWith("vouchers"))
 

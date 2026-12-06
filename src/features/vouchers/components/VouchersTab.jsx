@@ -2,7 +2,10 @@ import React, { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { useGetVouchersQuery } from "../api/vouchersApi"
-import { useGetCourseDetailQuery } from "@/store/api/coursesApi"
+import {
+  useGetCommissionTiersQuery,
+  useGetCourseDetailQuery,
+} from "@/store/api/coursesApi"
 import VoucherTable from "./VoucherTable"
 import VoucherTableSkeleton from "./VoucherTableSkeleton"
 import VoucherUsagesModal from "./VoucherUsagesModal"
@@ -16,25 +19,24 @@ import { SearchInput } from "@/shared/components/ui/inputs"
 import Dropdown from "@/shared/components/ui/Dropdown"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
+const formatPercent = (value) => {
+  if (!Number.isFinite(value)) return ""
+  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}
+
+const formatCommissionRate = (range) => {
+  if (!range) return "10%"
+  if (range.min === range.max) return `${formatPercent(range.min)}%`
+  return `${formatPercent(range.min)}%–${formatPercent(range.max)}%`
+}
+
 /**
- * VouchersTab - Tab "Ưu đãi" for Class Detail and Course Detail pages (Requirement 2.1).
- * Displays list of vouchers applied to this class/course with revenue warning banner and direct creation.
- *
- * @param {string} scope - "class" | "course" (optional, auto-inferred from props)
- * @param {string|number} classId - ID of the class (when scope === "class")
- * @param {string|number} courseId - ID of the course (when scope === "course")
- * @param {string|number} targetId - Generic ID if passed alongside scope
- * @param {string} title - Section title (default: "Ưu đãi lớp học" or "Ưu đãi khóa học")
+ * VouchersTab - Tab "Ưu đãi" for Class Detail and Course Detail pages.
+ * With scope="all" it becomes the teacher's centralized voucher manager.
  */
-const VouchersTab = ({
-  scope = "class",
-  classId,
-  courseId,
-  targetId,
-  title,
-}) => {
+const VouchersTab = ({ scope = "class", classId, courseId, targetId }) => {
   const { t } = useLanguage()
-  const vt = t.vouchers || {}
+  const vt = useMemo(() => t.vouchers || {}, [t])
   const navigate = useNavigate()
   const [selectedVoucherForUsages, setSelectedVoucherForUsages] = useState(null)
   const [showSingleClassNoticeModal, setShowSingleClassNoticeModal] =
@@ -44,6 +46,8 @@ const VouchersTab = ({
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [discountTypeFilter, setDiscountTypeFilter] = useState("all")
+  const [validityFilter, setValidityFilter] = useState("all")
+  const [scopeFilter, setScopeFilter] = useState("all")
 
   const statusOptions = useMemo(
     () => [
@@ -73,6 +77,62 @@ const VouchersTab = ({
     [vt],
   )
 
+  const validityOptions = useMemo(
+    () => [
+      {
+        value: "all",
+        label: vt.validityOptions?.all || "Tất cả thời gian",
+      },
+      {
+        value: "upcoming",
+        label: vt.validityOptions?.upcoming || "Sắp diễn ra",
+      },
+      { value: "active", label: vt.validityOptions?.active || "Đang hiệu lực" },
+      { value: "expired", label: vt.validityOptions?.expired || "Đã hết hạn" },
+      {
+        value: "never_expired",
+        label: vt.validityOptions?.never_expired || "Không giới hạn",
+      },
+    ],
+    [vt],
+  )
+
+  const scopeOptions = useMemo(
+    () => [
+      { value: "all", label: vt.scopeFilterOptions?.all || "Tất cả phạm vi" },
+      {
+        value: "All",
+        label: vt.scopeFilterOptions?.All || "Tất cả khóa học của tôi",
+      },
+      {
+        value: "SpecificCourses",
+        label: vt.scopeFilterOptions?.SpecificCourses || "Khóa học cụ thể",
+      },
+      {
+        value: "SpecificClasses",
+        label: vt.scopeFilterOptions?.SpecificClasses || "Lớp học cụ thể",
+      },
+    ],
+    [vt],
+  )
+
+  // Dynamic platform commission rate for the revenue warning banner.
+  const { data: commissionTiersRaw } = useGetCommissionTiersQuery()
+  const commissionRange = useMemo(() => {
+    const list = Array.isArray(commissionTiersRaw?.data)
+      ? commissionTiersRaw.data
+      : Array.isArray(commissionTiersRaw)
+        ? commissionTiersRaw
+        : []
+    const percents = list
+      .map((tier) => Number(tier?.commissionPercent))
+      .filter((value) => Number.isFinite(value) && value >= 0)
+      .map((value) => (value <= 1 ? value * 100 : value))
+    if (percents.length === 0) return null
+    return { min: Math.min(...percents), max: Math.max(...percents) }
+  }, [commissionTiersRaw])
+  const commissionLabel = formatCommissionRate(commissionRange)
+
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(search)
@@ -86,30 +146,27 @@ const VouchersTab = ({
     classId || (effectiveScope === "class" ? targetId : null)
   const effectiveCourseId =
     courseId || (effectiveScope === "course" ? targetId : null)
+  const isCentralList = effectiveScope === "all"
 
-  // Helper to extract IDs as strings from array of objects or IDs
-  const getEntityIds = (list) => {
-    if (!Array.isArray(list)) return []
-    return list
-      .map((item) => {
-        if (item === null || item === undefined) return null
-        if (typeof item === "object") return String(item.id ?? item._id ?? "")
-        return String(item)
-      })
-      .filter(Boolean)
-  }
-
-  // Query params with courseId / classId filter from backend
+  // Query params with courseId / classId filter from backend.
+  // Course/class tabs include CatSpeak + inherited vouchers so parents and
+  // children all show in one clean list.
   const queryParams = useMemo(() => {
     const isClassScope = Boolean(effectiveClassId)
+    const isDetailScope = Boolean(effectiveClassId || effectiveCourseId)
     return {
       page: 1,
       pageSize: 100,
-      sponsorType: "Instructor",
+      sponsorType: isDetailScope ? "all" : "Instructor",
+      includeInherited: isDetailScope ? true : undefined,
+      validity: validityFilter !== "all" ? validityFilter : undefined,
       classId: isClassScope ? Number(effectiveClassId) : undefined,
-      courseId: !isClassScope && effectiveCourseId ? Number(effectiveCourseId) : undefined,
+      courseId:
+        !isClassScope && effectiveCourseId
+          ? Number(effectiveCourseId)
+          : undefined,
     }
-  }, [effectiveCourseId, effectiveClassId])
+  }, [effectiveCourseId, effectiveClassId, validityFilter])
 
   const {
     data: vouchersResponse,
@@ -126,7 +183,8 @@ const VouchersTab = ({
     return []
   }, [vouchersResponse])
 
-  // Instant in-memory client-side filter (Search, Status, DiscountType)
+  // Instant in-memory client-side filter (Search, Status, DiscountType,
+  // Validity, Scope) so results update without an extra network round-trip.
   const vouchersList = useMemo(() => {
     return rawList.filter((v) => {
       // 1. Search keyword filter
@@ -157,21 +215,21 @@ const VouchersTab = ({
         }
       }
 
+      // 4. Validity filter is applied server-side via the `validity` query param.
+
+      // 5. Scope filter (central /workspace/vouchers list only)
+      if (scopeFilter !== "all") {
+        const scopeValue = String(v.scopeType ?? "").toLowerCase()
+        if (scopeValue !== String(scopeFilter).toLowerCase()) return false
+      }
+
       return true
     })
-  }, [
-    rawList,
-    debouncedSearch,
-    statusFilter,
-    discountTypeFilter,
-  ])
+  }, [rawList, debouncedSearch, statusFilter, discountTypeFilter, scopeFilter])
 
-  const { data: courseDetailData } = useGetCourseDetailQuery(
-    effectiveCourseId,
-    {
-      skip: !effectiveCourseId,
-    },
-  )
+  const { data: courseDetailData } = useGetCourseDetailQuery(effectiveCourseId, {
+    skip: !effectiveCourseId,
+  })
   const courseClasses = useMemo(() => {
     const raw = courseDetailData?.data || courseDetailData
     return raw?.classes || []
@@ -184,6 +242,12 @@ const VouchersTab = ({
 
   // Handle navigate to Create Voucher with class/course pre-selected
   const handleCreateVoucher = () => {
+    // Centralized manager: no class/course context to pre-select.
+    if (isCentralList) {
+      navigate("/workspace/vouchers/create")
+      return
+    }
+
     if (
       effectiveScope === "course" ||
       (!effectiveClassId && effectiveCourseId)
@@ -212,13 +276,15 @@ const VouchersTab = ({
     navigate(`/workspace/vouchers/create${query ? `?${query}` : ""}`)
   }
 
+  const bannerTemplate =
+    vt.tabBannerRate ||
+    "Voucher do bạn tạo sẽ được trừ vào doanh thu của bạn. Nền tảng vẫn thu {{rate}} trên học phí gốc."
+  const bannerText = bannerTemplate.replace("{{rate}}", commissionLabel)
+
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
       {/* ─── Revenue Warning Alert Banner (BR-VC-GV-17 & Wireframe 1) ─── */}
-      <Banner variant="info">
-        {vt.tabBanner ||
-          "Voucher do bạn tạo sẽ được trừ vào doanh thu của bạn. Nền tảng vẫn thu 10% trên học phí gốc."}
-      </Banner>
+      <Banner variant="info">{bannerText}</Banner>
 
       {/* ─── Actions & Filters Bar ─── */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -252,6 +318,32 @@ const VouchersTab = ({
               dropdownClassName="min-w-[160px]"
             />
           </div>
+
+          <div className="w-full sm:w-auto">
+            <Dropdown
+              ariaLabel={vt.validityFilter || "Thời gian hiệu lực"}
+              options={validityOptions}
+              value={validityFilter}
+              onChange={setValidityFilter}
+              placeholder={vt.validityFilter || "Thời gian hiệu lực"}
+              triggerClassName="w-full sm:!min-w-[140px] text-xs"
+              dropdownClassName="min-w-[170px]"
+            />
+          </div>
+
+          {isCentralList && (
+            <div className="w-full sm:w-auto">
+              <Dropdown
+                ariaLabel={vt.scopeFilter || "Phạm vi"}
+                options={scopeOptions}
+                value={scopeFilter}
+                onChange={setScopeFilter}
+                placeholder={vt.scopeFilter || "Phạm vi"}
+                triggerClassName="w-full sm:!min-w-[150px] text-xs"
+                dropdownClassName="min-w-[180px]"
+              />
+            </div>
+          )}
         </div>
 
         <PillButton onClick={handleCreateVoucher} startIcon={<Plus />}>
@@ -279,6 +371,7 @@ const VouchersTab = ({
         <VoucherTable
           vouchers={vouchersList}
           isLoading={isLoading || isFetching}
+          onRefresh={refetch}
           onViewDetails={(v) => navigate(`/workspace/vouchers/${v.id}`)}
           onViewUsages={(v) => setSelectedVoucherForUsages(v)}
           onEditDraft={(v) => navigate(`/workspace/vouchers/edit/${v.id}`)}

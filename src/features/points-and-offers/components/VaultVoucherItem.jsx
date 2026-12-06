@@ -1,5 +1,5 @@
 import React from "react"
-import { Copy } from "lucide-react"
+import { Copy, Clock, CalendarDays } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 const VaultVoucherItem = ({
@@ -14,6 +14,12 @@ const VaultVoucherItem = ({
   const isUnused = voucher.status === "unused"
   const isUsed = voucher.status === "used"
   const isExpired = voucher.status === "expired"
+  const statusLabel = isUsed
+    ? viItem.badgeUsed || "Đã dùng"
+    : isExpired
+      ? viItem.badgeExpired || "Hết hạn"
+      : voucher.badge || viItem.badgeUnused || "Chưa dùng"
+  const usedAt = voucher.usedDate || voucher.redeemedAt || voucher.expiryDate
 
   const description =
     voucher.description ||
@@ -53,21 +59,17 @@ const VaultVoucherItem = ({
               {voucher.title || voucher.name}
             </h4>
 
-            {isUnused && (
-              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 px-2 py-0.5 rounded-full">
-                {voucher.badge || viItem.badgeUnused || "Chưa dùng"}
-              </span>
-            )}
-            {isUsed && (
-              <span className="text-[11px] font-semibold text-gray-500 dark:text-neutral-400 bg-gray-100 dark:bg-[#272727] border border-gray-200 dark:border-[#3F3F3F] px-2 py-0.5 rounded-full">
-                {viItem.badgeUsed || "Đã dùng"}
-              </span>
-            )}
-            {isExpired && (
-              <span className="text-[11px] font-semibold text-rose-500 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 px-2 py-0.5 rounded-full">
-                {viItem.badgeExpired || "Hết hạn"}
-              </span>
-            )}
+            <span
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                isUnused
+                  ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/40"
+                  : isUsed
+                    ? "text-gray-500 dark:text-neutral-400 bg-gray-100 dark:bg-[#272727] border-gray-200 dark:border-[#3F3F3F]"
+                    : "text-rose-500 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/40"
+              }`}
+            >
+              {statusLabel}
+            </span>
           </div>
 
           <p className="text-xs text-gray-500 dark:text-neutral-400 mb-3 leading-relaxed">
@@ -88,25 +90,25 @@ const VaultVoucherItem = ({
             </button>
           </div>
 
-          <div className="text-gray-400 dark:text-neutral-400 text-[11px]">
+          <div className="flex items-center gap-1 text-gray-400 dark:text-neutral-400 text-[11px]">
             {isUsed ? (
-              <span>
-                {viItem.usedDate
-                  ? viItem.usedDate.replace(
-                      "{{date}}",
-                      voucher.usedDate || voucher.expiryDate,
-                    )
-                  : `Thời gian sử dụng: ${voucher.usedDate || voucher.expiryDate}`}
-              </span>
+              <>
+                <Clock size={12} aria-hidden="true" />
+                <span>
+                  {viItem.usedDate
+                    ? viItem.usedDate.replace("{{date}}", usedAt)
+                    : `Thời gian sử dụng: ${usedAt}`}
+                </span>
+              </>
             ) : (
-              <span>
-                {viItem.expiryDate
-                  ? viItem.expiryDate.replace(
-                      "{{date}}",
-                      voucher.expiryDate,
-                    )
-                  : `HSD: ${voucher.expiryDate}`}
-              </span>
+              <>
+                <CalendarDays size={12} aria-hidden="true" />
+                <span>
+                  {viItem.expiryDate
+                    ? viItem.expiryDate.replace("{{date}}", voucher.expiryDate)
+                    : `HSD: ${voucher.expiryDate}`}
+                </span>
+              </>
             )}
           </div>
         </div>

@@ -66,7 +66,7 @@ export default {
     myCalendar: "Lịch của tôi",
     schedule: "Lịch giảng dạy",
     teachingTasks: "Việc giảng dạy",
-    vouchers: "Ưu đãi & Voucher",
+    vouchers: "Quản lý voucher",
     myLearning: "Góc học tập",
     manageMaterials: "Quản lý tài liệu",
     exploreCourses: "Khám phá khóa học",

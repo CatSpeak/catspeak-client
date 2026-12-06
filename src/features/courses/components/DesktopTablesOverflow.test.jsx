@@ -44,6 +44,8 @@ vi.mock("@/store/api/userApi", () => ({
 
 vi.mock("@/features/vouchers/api/vouchersApi", () => ({
   useStopVoucherMutation: () => [vi.fn(), { isLoading: false }],
+  useDeleteVoucherMutation: () => [vi.fn(), { isLoading: false }],
+  useUpdateVoucherTargetsMutation: () => [vi.fn(), { isLoading: false }],
   useGetVoucherDepositInfoQuery: () => ({ data: null, isLoading: false }),
 }))
 

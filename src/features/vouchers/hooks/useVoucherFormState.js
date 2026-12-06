@@ -123,7 +123,10 @@ export const useVoucherFormState = (initialData = null, voucherId = null) => {
           ? classListFromClasses
           : fallbackClassIds
 
-      const isCourse = scope === SCOPE_TYPES.SPECIFIC_COURSES
+      const isAll = scope === SCOPE_TYPES.ALL || scope === 1
+      const isCourse =
+        !isAll &&
+        (scope === SCOPE_TYPES.SPECIFIC_COURSES || scope === 2)
 
       setForm({
         code: initialData.code || "",
@@ -136,11 +139,13 @@ export const useVoucherFormState = (initialData = null, voucherId = null) => {
         maxDiscountAmount: initialData.maxDiscountAmount || "",
         minOrderAmount: initialData.minOrderAmount || 0,
         minLearners: initialData.minLearners || 1,
-        scopeType: isCourse
-          ? SCOPE_TYPES.SPECIFIC_COURSES
-          : SCOPE_TYPES.SPECIFIC_CLASSES,
+        scopeType: isAll
+          ? SCOPE_TYPES.ALL
+          : isCourse
+            ? SCOPE_TYPES.SPECIFIC_COURSES
+            : SCOPE_TYPES.SPECIFIC_CLASSES,
         courseIds: isCourse ? courseList : [],
-        classIds: isCourse ? [] : classList,
+        classIds: isCourse || isAll ? [] : classList,
         lowestTuition: initialData.lowestTuition || 0,
         validFrom: initialData.validFrom
           ? initialData.validFrom.split("T")[0]
@@ -161,12 +166,20 @@ export const useVoucherFormState = (initialData = null, voucherId = null) => {
   const handleChange = (field, value) => {
     setForm((prev) => {
       const next = { ...prev, [field]: value }
-      if (field === "scopeType" && value === SCOPE_TYPES.SPECIFIC_COURSES) {
-        next.discountType = DISCOUNT_TYPES.FIXED_AMOUNT
+      if (field === "scopeType") {
+        if (value === SCOPE_TYPES.SPECIFIC_COURSES) {
+          next.discountType = DISCOUNT_TYPES.FIXED_AMOUNT
+        } else if (value === SCOPE_TYPES.SPECIFIC_CLASSES) {
+          next.discountType = DISCOUNT_TYPES.PERCENTAGE
+        }
       }
-      // If course scope, auto calculate totalUsageLimit from maxBudget and discountValue
+      // Course/All budgets derive totalUsageLimit from maxBudget and discountValue
       const isCourse = next.scopeType === SCOPE_TYPES.SPECIFIC_COURSES
-      if (isCourse) {
+      const isAll = next.scopeType === SCOPE_TYPES.ALL
+      const usesBudget =
+        isCourse ||
+        (isAll && next.discountType !== DISCOUNT_TYPES.PERCENTAGE)
+      if (usesBudget) {
         const budget = Number(next.maxBudget) || 0
         const discount = Number(next.discountValue) || 0
         if (budget > 0 && discount > 0) {
@@ -294,10 +307,14 @@ export const useVoucherFormState = (initialData = null, voucherId = null) => {
     isNotCombineOther: Boolean(form.isNotCombineOther),
     isUnlimitedUsage: false,
     totalUsageLimit:
-      form.scopeType === SCOPE_TYPES.SPECIFIC_COURSES
+      form.scopeType === SCOPE_TYPES.SPECIFIC_COURSES ||
+      (form.scopeType === SCOPE_TYPES.ALL &&
+        form.discountType !== DISCOUNT_TYPES.PERCENTAGE)
         ? Number(form.discountValue) > 0 && Number(form.maxBudget) > 0
           ? Math.floor(Number(form.maxBudget) / Number(form.discountValue))
-          : 1
+          : form.totalUsageLimit
+            ? Number(form.totalUsageLimit)
+            : 1
         : form.totalUsageLimit
           ? Number(form.totalUsageLimit)
           : 1,

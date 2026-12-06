@@ -6,6 +6,28 @@ export const ja = {
     "searchPlaceholder": "バウチャーコードまたはタイトルで検索...",
     "allDiscountTypes": "すべての割引タイプ",
     "allStatuses": "すべてのステータス",
+    "validityFilter": "有効期間",
+    "validityOptions": {
+      "all": "すべての期間",
+      "upcoming": "開始前",
+      "active": "有効中",
+      "expired": "期限切れ",
+      "never_expired": "期限なし"
+    },
+    "scopeFilter": "適用範囲",
+    "scopeFilterOptions": {
+      "all": "すべての範囲",
+      "All": "すべてのマイコース",
+      "SpecificCourses": "特定のコース",
+      "SpecificClasses": "特定のクラス"
+    },
+    "allMyCourses": "すべてのマイコース",
+    "noLinkedTargets": "未リンク",
+    "catSpeakReadOnly": "CatSpeak（閲覧のみ）",
+    "sponsor": {
+      "catSpeak": "CatSpeak",
+      "instructor": "講師"
+    },
     "percentDiscount": "パーセント（%）",
     "fixedDiscount": "固定金額（VND）",
     "emptyTitle": "バウチャーが見つかりません",
@@ -16,9 +38,10 @@ export const ja = {
     "loadingList": "プロモーション一覧を読み込み中...",
     "notFound": "バウチャーが見つかりません",
     "notFoundDesc": "このバウチャーは存在しないか、表示する権限がありません。",
-    "editDraftOnly": "このバウチャーは送信済みまたは有効なため編集できません。下書き状態のバウチャーのみ編集できます。",
+    "editDraftOnly": "このバウチャーは送信済みまたは有効なため編集できません。下書きまたは却下状態のバウチャーのみ編集できます。",
+    "editUsedBlocked": "このバウチャーは既に利用されているため編集できません。利用実績のないバウチャーのみ編集できます。",
     "cannotEdit": "バウチャーを編集できません",
-    "tabBanner": "作成したバウチャーはあなたの収益から差し引かれます。プラットフォームは元の受講料の10%を徴収します。",
+    "tabBannerRate": "作成したバウチャーはあなたの収益から差し引かれます。プラットフォームは元の受講料の{{rate}}を徴収します。",
     "createVoucher": "新しいバウチャーを作成",
     "stats": {
       "total": "総バウチャー数",
@@ -48,6 +71,9 @@ export const ja = {
       "to": "〜",
       "neverExpired": "期限なし",
       "scope": "対象範囲:",
+      "scopeTargets": "対象範囲 / コース",
+      "scopeCourse": "コース",
+      "scopeClass": "クラス",
       "percent": "パーセント（%）",
       "fixed": "固定金額（₫）"
     },
@@ -89,7 +115,9 @@ export const ja = {
       "viewRejectionReason": "却下理由を見る",
       "stopEarly": "早期停止",
       "cancelRequest": "リクエストをキャンセル",
-      "deleteDraft": "下書きを削除"
+      "deleteDraft": "下書きを削除",
+      "linkTargets": "コースをリンク",
+      "delete": "削除"
     },
     "stepper": {
       "step1": "情報",
@@ -108,6 +136,16 @@ export const ja = {
       "descPlaceholder": "生徒向けの条件やメッセージ",
       "scopeConditions": "適用条件",
       "scopeLabel": "適用範囲",
+      "scopeAllDesc": "現在所有しているすべてのコースとクラスに適用されます。",
+      "scopeCoursesDesc": "選択したコースに適用されます。",
+      "scopeClasses": "特定のクラス",
+      "scopeClassesDesc": "選択したクラスに適用されます。",
+      "searchCourses": "コースを検索...",
+      "noCoursesFound": "一致するコースが見つかりません。",
+      "noClassesFound": "一致するクラスが見つかりません。",
+      "scopeNoSelectionCourse": "少なくとも1つのコースを選択するか、「すべてのマイコース」を選択してください。",
+      "scopeNoSelectionClass": "少なくとも1つのクラスを選択するか、「すべてのマイコース」を選択してください。",
+      "platformFeeRate": "プラットフォーム手数料（元価格の{{rate}}）:",
       "scopeClass": "クラスに適用",
       "scopeCourse": "コースに適用",
       "scopeClassDesc": "現在のクラスに登録する生徒のみに適用されます。",
@@ -238,7 +276,19 @@ export const ja = {
       "cancelRequestMsg": "バウチャー「{{code}}」の預託リクエストをキャンセルしますか？",
       "cancelConfirm": "キャンセルを確定",
       "cancelSuccess": "バウチャー申請をキャンセルしました！",
-      "deleteDraftConfirm": "下書きを削除"
+      "deleteDraftConfirm": "下書きを削除",
+      "linkTargetsTitle": "コース / クラスをリンク",
+      "linkTargetsDesc": "このバウチャーの新しい適用範囲を選択してください。未使用の下書きまたは却下状態のバウチャーのみ再リンクできます。",
+      "linkTargetsSave": "範囲を保存",
+      "linkTargetsSuccess": "バウチャーの適用範囲を更新しました！",
+      "linkTargetsError": "バウチャーの適用範囲を更新できませんでした。もう一度お試しください。",
+      "loadError": "リストを読み込めませんでした。",
+      "deleteTitle": "バウチャーを削除",
+      "deleteDesc": "バウチャー「{{code}}」を削除しますか？削除したバウチャーは復元できません。",
+      "deleteConfirm": "バウチャーを削除",
+      "deleteSuccess": "バウチャーを削除しました！",
+      "deleteError": "バウチャーの削除中にエラーが発生しました。もう一度お試しください。",
+      "deleteStale": "このバウチャーは変更または削除されました。リストを更新しました。"
     },
     "detail": {
       "title": "バウチャーの詳細",

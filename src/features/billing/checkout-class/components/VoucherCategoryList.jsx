@@ -1,6 +1,7 @@
 import React from 'react'
 import { AlertTriangle, XCircle } from 'lucide-react'
 import VoucherCard from './VoucherCard'
+import { isVoucherCombinableWithSelection } from '../../utils/checkoutUtils'
 
 const VoucherCategoryList = ({ title, vouchers, category, selectedVouchers, onToggleVoucher, orderAmount, t }) => {
   const tc = t.billing.checkoutClass
@@ -19,7 +20,11 @@ const VoucherCategoryList = ({ title, vouchers, category, selectedVouchers, onTo
       <div className='space-y-4'>
         {vouchers.map(voucher => {
           const isSelected = selectedVouchers.some(v => v.id === voucher.id)
-          const canUse = category === 'valid' && !isSelected && selectedVouchers.length < 2
+          const canUse =
+            category === 'valid' &&
+            !isSelected &&
+            selectedVouchers.length < 2 &&
+            isVoucherCombinableWithSelection(voucher, selectedVouchers)
 
           return (
             <VoucherCard

@@ -7,6 +7,28 @@ export const vi = {
     searchPlaceholder: "Tìm theo mã voucher hoặc tiêu đề...",
     allDiscountTypes: "Tất cả loại",
     allStatuses: "Tất cả trạng thái",
+    validityFilter: "Thời gian hiệu lực",
+    validityOptions: {
+      all: "Tất cả thời gian",
+      upcoming: "Sắp diễn ra",
+      active: "Đang hiệu lực",
+      expired: "Đã hết hạn",
+      never_expired: "Không giới hạn",
+    },
+    scopeFilter: "Phạm vi",
+    scopeFilterOptions: {
+      all: "Tất cả phạm vi",
+      All: "Tất cả khóa học của tôi",
+      SpecificCourses: "Khóa học cụ thể",
+      SpecificClasses: "Lớp học cụ thể",
+    },
+    allMyCourses: "Tất cả khóa học của tôi",
+    noLinkedTargets: "Chưa liên kết",
+    catSpeakReadOnly: "CatSpeak (Chỉ xem)",
+    sponsor: {
+      catSpeak: "CatSpeak",
+      instructor: "Giáo viên",
+    },
     percentDiscount: "Giảm theo %",
     fixedDiscount: "Giảm số tiền cố định",
     emptyTitle: "Chưa có voucher nào",
@@ -18,10 +40,12 @@ export const vi = {
     notFound: "Không tìm thấy thông tin voucher",
     notFoundDesc: "Voucher không tồn tại hoặc bạn không có quyền truy cập.",
     editDraftOnly:
-      "Voucher này đã được gửi hoặc đang hoạt động nên không thể chỉnh sửa. Bạn chỉ có thể chỉnh sửa voucher ở trạng thái Bản nháp.",
+      "Voucher này đã được gửi hoặc đang hoạt động nên không thể chỉnh sửa. Bạn chỉ có thể chỉnh sửa voucher ở trạng thái Bản nháp hoặc Bị từ chối.",
+    editUsedBlocked:
+      "Voucher này đã được sử dụng nên không thể chỉnh sửa. Bạn chỉ có thể chỉnh sửa voucher chưa có lượt sử dụng nào.",
     cannotEdit: "Không thể chỉnh sửa voucher",
-    tabBanner:
-      "Voucher do bạn tạo sẽ được trừ vào doanh thu của bạn. Nền tảng vẫn thu 10% trên học phí gốc.",
+    tabBannerRate:
+      "Voucher do bạn tạo sẽ được trừ vào doanh thu của bạn. Nền tảng vẫn thu {{rate}} trên học phí gốc.",
     createVoucher: "Tạo voucher mới",
 
     // KPI Cards
@@ -57,6 +81,9 @@ export const vi = {
       to: "Đến",
       neverExpired: "Không giới hạn",
       scope: "Phạm vi:",
+      scopeTargets: "Phạm vi / Khóa học",
+      scopeCourse: "Khóa học",
+      scopeClass: "Lớp học",
       percent: "Phần trăm (%)",
       fixed: "Số tiền cố định (₫)",
     },
@@ -107,6 +134,8 @@ export const vi = {
       stopEarly: "Dừng sớm",
       cancelRequest: "Hủy yêu cầu",
       deleteDraft: "Xóa bản nháp",
+      linkTargets: "Liên kết khóa học",
+      delete: "Xóa",
     },
 
     // Step Stepper
@@ -130,6 +159,19 @@ export const vi = {
       descPlaceholder: "Mô tả cho voucher này",
       scopeConditions: "Điều kiện áp dụng",
       scopeLabel: "Phạm vi áp dụng",
+      scopeAllDesc:
+        "Voucher sẽ áp dụng cho tất cả khóa học và lớp học hiện có của bạn.",
+      scopeCoursesDesc: "Áp dụng cho các khóa học được chọn.",
+      scopeClasses: "Lớp học cụ thể",
+      scopeClassesDesc: "Áp dụng cho các lớp học được chọn.",
+      searchCourses: "Tìm kiếm khóa học...",
+      noCoursesFound: "Không tìm thấy khóa học phù hợp.",
+      noClassesFound: "Không tìm thấy lớp học phù hợp.",
+      scopeNoSelectionCourse:
+        "Vui lòng chọn ít nhất 1 khóa học hoặc chọn \"Tất cả khóa học của tôi\".",
+      scopeNoSelectionClass:
+        "Vui lòng chọn ít nhất 1 lớp học hoặc chọn \"Tất cả khóa học của tôi\".",
+      platformFeeRate: "Phí nền tảng ({{rate}} gốc):",
       scopeClass: "Áp dụng theo lớp học",
       scopeCourse: "Áp dụng theo khóa học",
       scopeClassDesc:
@@ -143,7 +185,7 @@ export const vi = {
       scopeSelectCoursePlaceholder: "-- Chọn khóa học --",
       scopeNoClasses: "Bạn chưa có lớp học nào để áp dụng.",
       scopeNoCourses: "Bạn chưa có khóa học nào để áp dụng.",
-      scopeAll: "Tất cả khóa/lớp của tôi",
+      scopeAll: "Tất cả khóa học & lớp học",
       scopeCourses: "Khóa học cụ thể",
       scopeInCourse: "Phạm vi áp dụng trong khóa",
       allClassesInCourse: "Toàn bộ lớp trong khóa",
@@ -272,6 +314,22 @@ export const vi = {
       cancelConfirm: "Xác nhận hủy",
       cancelSuccess: "Đã hủy yêu cầu voucher thành công!",
       deleteDraftConfirm: "Xóa bản nháp",
+      linkTargetsTitle: "Liên kết khóa học / lớp học",
+      linkTargetsDesc:
+        "Chọn phạm vi áp dụng mới cho voucher. Chỉ voucher ở trạng thái Bản nháp hoặc Bị từ chối và chưa sử dụng mới có thể đổi phạm vi.",
+      linkTargetsSave: "Lưu phạm vi",
+      linkTargetsSuccess: "Đã cập nhật phạm vi áp dụng cho voucher!",
+      linkTargetsError:
+        "Không thể cập nhật phạm vi voucher. Vui lòng thử lại.",
+      loadError: "Không thể tải danh sách.",
+      deleteTitle: "Xóa voucher",
+      deleteDesc:
+        'Bạn có chắc chắn muốn xóa voucher "{{code}}"? Voucher đã xóa sẽ không thể khôi phục.',
+      deleteConfirm: "Xóa voucher",
+      deleteSuccess: "Đã xóa voucher thành công!",
+      deleteError: "Có lỗi xảy ra khi xóa voucher. Vui lòng thử lại.",
+      deleteStale:
+        "Voucher này vừa được thay đổi hoặc đã bị xóa. Danh sách đã được làm mới.",
     },
 
     // Detail Page

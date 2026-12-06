@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
 import { Breadcrumb } from "@/shared/components/ui/navigation";
-import { useGetVouchersForClassQuery } from "@/store/api/voucherApi";
+import { useGetVouchersForClassQuery, useLookupVoucherForClassMutation } from "@/store/api/voucherApi";
 import { useGetExploreClassDetailQuery } from "@/store/api/coursesApi";
 import {
   useCheckoutMutation,
@@ -25,7 +25,7 @@ import {
   getClassEnrollmentIssue,
   getClassEnrollmentIssueMessage,
 } from "@/features/courses/utils/courseUtils";
-import { calculateVoucherDiscountsSequential } from "../utils/checkoutUtils";
+import { calculateVoucherDiscountsSequential, isVoucherCombinableWithSelection, translateIneligibleReason } from "../utils/checkoutUtils";
 import { getLocalizedLanguageName } from "@/features/courses/data/courseFormOptions";
 import { BILLING_ERROR_CODE, VOUCHER_CODE_PREFIX } from "../utils/billingErrorCodes";
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock";
@@ -42,7 +42,7 @@ const EMPTY_VOUCHER_DATA = {
 const CheckoutClassPage = () => {
   const { id: classId } = useParams();
   const { formatWeeklySchedule, formatDate } = useTimezone();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const tc = t.billing.checkoutClass;
   const pc = t.courses?.publicClassDetail;
   const navigate = useNavigate();
@@ -148,6 +148,7 @@ const CheckoutClassPage = () => {
   }, [classDetail, isLoadingClass, navigate, classId, pc]);
 
   // Fetch vouchers from API
+  const discountedOrderAmount = (classData.unitPrice || 0) * learners.length;
   const {
     data: voucherData,
     isLoading: isLoadingVouchers,
@@ -158,6 +159,7 @@ const CheckoutClassPage = () => {
     {
       classId,
       learnersCount: learners.length,
+      orderAmount: discountedOrderAmount,
     },
     { skip: !classId },
   );
@@ -167,6 +169,8 @@ const CheckoutClassPage = () => {
 
   // Subtotal for voucher reason formatting (guarded: classData may be empty while loading)
   const modalOrderAmount = (classData.unitPrice || 0) * learners.length;
+  const [lookupVoucherForClass, { isLoading: isApplyingVoucher }] =
+    useLookupVoucherForClassMutation();
 
   useEffect(() => {
     if (
@@ -270,10 +274,81 @@ const CheckoutClassPage = () => {
   const handleToggleVoucher = (voucher) => {
     if (selectedVouchers.find((v) => v.id === voucher.id)) {
       setSelectedVouchers(selectedVouchers.filter((v) => v.id !== voucher.id));
-    } else {
-      if (selectedVouchers.length < 2) {
-        setSelectedVouchers([...selectedVouchers, voucher]);
+      return;
+    }
+    if (selectedVouchers.length >= 2) {
+      toast.error(tc.maxVouchersReached);
+      return;
+    }
+    if (!isVoucherCombinableWithSelection(voucher, selectedVouchers)) {
+      toast.error(tc.notCombinableHint);
+      return;
+    }
+    setSelectedVouchers([...selectedVouchers, voucher]);
+  };
+
+  // Manual code entry: validates standard voucher codes and CAT-XXXXXX
+  // point-redemption codes through the instructor lookup endpoint.
+  const handleApplyCode = async (rawCode) => {
+    const code = String(rawCode || "").trim();
+    if (!code) return { success: false, message: tc.manualCodeEmpty };
+    if (selectedVouchers.some((v) => v.code?.toUpperCase() === code.toUpperCase())) {
+      return {
+        success: false,
+        message: tc.manualCodeDuplicate.replace("{{code}}", code),
+      };
+    }
+    if (selectedVouchers.length >= 2) {
+      return { success: false, message: tc.maxVouchersReached };
+    }
+
+    try {
+      const result = await lookupVoucherForClass({
+        classId,
+        code,
+        learnersCount: learners.length,
+        orderAmount: modalOrderAmount,
+      }).unwrap();
+
+      if (!result?.eligible || !result.voucher) {
+        const reasonCode = result?.errorCode || result?.ineligibleReasonCode;
+        return {
+          success: false,
+          message: reasonCode
+            ? translateIneligibleReason(reasonCode, tc, {
+                orderAmount: modalOrderAmount,
+                language,
+              })
+            : result?.ineligibleReason || tc.ineligible,
+        };
       }
+
+      const voucher = result.voucher;
+      if (selectedVouchers.some((v) => v.id === voucher.id)) {
+        return {
+          success: false,
+          message: tc.manualCodeDuplicate.replace("{{code}}", code),
+        };
+      }
+      if (!isVoucherCombinableWithSelection(voucher, selectedVouchers)) {
+        return { success: false, message: tc.notCombinableHint };
+      }
+
+      setSelectedVouchers((prev) => [...prev, voucher]);
+      toast.success(tc.manualCodeApplied.replace("{{code}}", code));
+      return { success: true, voucher };
+    } catch (error) {
+      const payload = error?.data?.data || error?.data || {};
+      const reasonCode = payload.errorCode || payload.ineligibleReasonCode;
+      return {
+        success: false,
+        message: reasonCode
+          ? translateIneligibleReason(reasonCode, tc, {
+              orderAmount: modalOrderAmount,
+              language,
+            })
+          : payload.message || tc.ineligible,
+      };
     }
   };
 
@@ -405,7 +480,9 @@ const CheckoutClassPage = () => {
 
   return (
     <div className="min-h-screen bg-primaryBg dark:bg-[#0F0F0F]">
-      <div className={`${isWorkspace ? "" : "p-4 md:p-6"} space-y-6`}>
+      <div
+        className={`${isWorkspace ? "pb-24" : "max-w-7xl mx-auto p-4 md:p-6 pb-28"} space-y-6`}
+      >
         <Breadcrumb
           className="flex-wrap"
           items={[
@@ -487,6 +564,8 @@ const CheckoutClassPage = () => {
               onRemoveVoucher={(id) =>
                 setSelectedVouchers(selectedVouchers.filter((v) => v.id !== id))
               }
+              onApplyCode={handleApplyCode}
+              isApplyingCode={isApplyingVoucher}
               onOpenModal={() => setIsVoucherModalOpen(true)}
               onCheckout={handleCheckout}
               isProcessing={isCheckoutLoading}
@@ -505,6 +584,8 @@ const CheckoutClassPage = () => {
         voucherData={resolvedVoucherData}
         selectedVouchers={selectedVouchers}
         onToggleVoucher={handleToggleVoucher}
+        onApplyCode={handleApplyCode}
+        isApplyingCode={isApplyingVoucher}
         orderAmount={modalOrderAmount}
         t={t}
       />

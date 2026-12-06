@@ -18,22 +18,28 @@ const VoucherTableSkeleton = ({ rows = 5 }) => {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50/80 dark:bg-[#242424] border-b border-border dark:border-[#3F3F3F] text-sm font-semibold">
+              <th className="p-4 w-[10%]">
+                <Skeleton className="h-4 w-24 rounded" />
+              </th>
+              <th className="p-4 w-[14%]">
+                <Skeleton className="h-4 w-20 rounded" />
+              </th>
+              <th className="p-4 w-[9%]">
+                <Skeleton className="h-4 w-16 rounded" />
+              </th>
+              <th className="p-4 w-[10%]">
+                <Skeleton className="h-4 w-20 rounded" />
+              </th>
               <th className="p-4 w-[16%]">
                 <Skeleton className="h-4 w-24 rounded" />
               </th>
               <th className="p-4 w-[14%]">
                 <Skeleton className="h-4 w-20 rounded" />
               </th>
-              <th className="p-4 w-[18%]">
-                <Skeleton className="h-4 w-16 rounded" />
+              <th className="p-4 w-[8%]">
+                <Skeleton className="h-4 w-12 rounded" />
               </th>
-              <th className="p-4 w-[20%]">
-                <Skeleton className="h-4 w-24 rounded" />
-              </th>
-              <th className="p-4 w-[12%]">
-                <Skeleton className="h-4 w-16 rounded" />
-              </th>
-              <th className="p-4 w-[10%]">
+              <th className="p-4 w-[13%]">
                 <Skeleton className="h-4 w-20 rounded" />
               </th>
               <th className="p-4 w-[10%]">
@@ -44,36 +50,41 @@ const VoucherTableSkeleton = ({ rows = 5 }) => {
           <tbody className="bg-white dark:bg-[#1A1A1A] divide-y divide-border dark:divide-[#3F3F3F]">
             {Array.from({ length: rows }).map((_, idx) => (
               <tr key={idx} className="border-b border-border dark:border-[#3F3F3F] last:border-0">
-                {/* Code & Title */}
-                <td className="px-4 py-3.5 w-[16%]">
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-5 w-24 rounded-md" />
-                    <Skeleton className="h-3 w-32 rounded" />
-                  </div>
+                {/* Code */}
+                <td className="px-4 py-3.5 w-[10%]">
+                  <Skeleton className="h-5 w-24 rounded-md" />
+                </td>
+                {/* Title */}
+                <td className="px-4 py-3.5 w-[14%]">
+                  <Skeleton className="h-4 w-28 rounded" />
                 </td>
                 {/* Type */}
-                <td className="px-4 py-3.5 w-[14%]">
+                <td className="px-4 py-3.5 w-[9%]">
                   <Skeleton className="h-4 w-20 rounded" />
                 </td>
                 {/* Value */}
-                <td className="px-4 py-3.5 w-[18%]">
+                <td className="px-4 py-3.5 w-[10%]">
                   <Skeleton className="h-5 w-20 rounded" />
                 </td>
+                {/* Scope chips */}
+                <td className="px-4 py-3.5 w-[16%]">
+                  <div className="flex flex-wrap gap-1">
+                    <Skeleton className="h-4 w-20 rounded-full" />
+                    <Skeleton className="h-4 w-14 rounded-full" />
+                  </div>
+                </td>
                 {/* Validity */}
-                <td className="px-4 py-3.5 w-[20%]">
+                <td className="px-4 py-3.5 w-[14%]">
                   <div className="space-y-1">
                     <Skeleton className="h-4 w-28 rounded" />
                   </div>
                 </td>
                 {/* Usage */}
-                <td className="px-4 py-3.5 w-[12%]">
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-3.5 w-16 rounded" />
-                    <Skeleton className="h-1.5 w-20 rounded-full" />
-                  </div>
+                <td className="px-4 py-3.5 w-[8%]">
+                  <Skeleton className="h-3.5 w-12 rounded" />
                 </td>
                 {/* Status */}
-                <td className="px-4 py-3.5 w-[10%]">
+                <td className="px-4 py-3.5 w-[13%]">
                   <Skeleton className="h-6 w-20 rounded-full" />
                 </td>
                 {/* Actions */}

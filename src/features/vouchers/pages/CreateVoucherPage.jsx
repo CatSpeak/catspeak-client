@@ -70,11 +70,16 @@ const CreateVoucherPage = () => {
   const teacherCourses = coursesData?.data || []
   const teacherClasses = classesData?.data || []
 
-  // Check if voucher status allows editing
+  // Draft and Rejected (while unused) can be edited and resubmitted.
   const isDraftStatus =
     !isEditing ||
     voucherDetail?.status === "Draft" ||
-    voucherDetail?.status === 1
+    voucherDetail?.status === 1 ||
+    ((voucherDetail?.status === "Rejected" ||
+      voucherDetail?.status === 8) &&
+      Number(voucherDetail?.usedCount || 0) === 0)
+  const isReadOnlyDueToUsage =
+    isEditing && Number(voucherDetail?.usedCount || 0) > 0
 
   // Use custom form state hook
   const {
@@ -263,9 +268,14 @@ const CreateVoucherPage = () => {
     )
   }
 
-  // Prevent editing non-draft vouchers (BR-VC-18)
+  // Prevent editing non-draft/rejected or already-used vouchers (BR-VC-18)
   if (isEditing && !isDraftStatus) {
-    return <CannotEditVoucher voucher={voucherDetail} />
+    return (
+      <CannotEditVoucher
+        voucher={voucherDetail}
+        reason={isReadOnlyDueToUsage ? "used" : "status"}
+      />
+    )
   }
 
   // If submitted from Step 2, show Pending Deposit screen
@@ -335,6 +345,7 @@ const CreateVoucherPage = () => {
         ) : (
           <Step2TeacherDeposit
             voucherId={currentVoucherId || id}
+            voucherStatus={voucherDetail?.status}
             form={form}
             estimatedDeposit={estimatedDeposit}
             isSubmitting={isSubmitting}

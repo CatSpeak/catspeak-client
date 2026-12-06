@@ -322,6 +322,31 @@ export default {
       categoryExpired: "期限切れ",
       categoryExhausted: "使用回数切れ",
       voucherCountSuffix: "件",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "割引コードを入力",
+      manualCodePlaceholder: "例: GV-ABC123 / CAT-XXXXXX",
+      applyCode: "適用",
+      applyingCode: "確認中...",
+      manualCodeHint:
+        "通常のバウチャーコードまたは CAT-XXXXXX のポイント交換コードを入力できます。",
+      manualCodeEmpty: "割引コードを入力してください。",
+      manualCodeApplied: "コード {{code}} を適用しました。",
+      manualCodeDuplicate: "コード {{code}} はすでに適用されています。",
+      maxVouchersReached: "1回の注文で適用できるバウチャーは最大2枚です。",
+      notCombinableHint: "このコードは他のバウチャーと併用できません。",
+      pointVoucherBadge: "ポイントバウチャー",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "このコードはまだ利用開始前です",
+      reasonNotCombinable: "このコードは他のバウチャーと併用できません",
+      reasonPointRedemptionRequired:
+        "このコードを使うには先にポイントを交換してください",
+      reasonPointAlreadyUsed: "このポイントバウチャーはすでに使用されています",
+      reasonInternalCourseOnly:
+        "このコードは内部コースのクラスにのみ適用されます",
+      reasonSpecificInstructorOnly: "このコードは特定の講師にのみ適用されます",
+      reasonNotApplicableForClass: "このコードはこのクラスには適用されません",
     },
     errorCodes: {
       // Generic fallback

@@ -199,7 +199,7 @@ const PointsOverviewTab = ({
         </div>
 
         {/* Card 3: Sắp hết hạn */}
-        {userPoints.expiringSoon > 0 && (
+        {userPoints.expiringPoints > 0 && (
           <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-5 shadow-sm flex items-center gap-4">
             <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
               <Clock size={22} />
@@ -210,7 +210,7 @@ const PointsOverviewTab = ({
               </span>
               <div className="flex items-baseline mt-0.5">
                 <span className="text-xl font-bold text-amber-700 dark:text-amber-400">
-                  {(userPoints.expiringSoon ?? 0).toLocaleString("vi-VN")} {ov.stats?.pointsUnit || "điểm"}
+                  {(userPoints.expiringPoints ?? 0).toLocaleString("vi-VN")} {ov.stats?.pointsUnit || "điểm"}
                 </span>
               </div>
               {userPoints.expiringBefore && (
@@ -382,15 +382,22 @@ const PointsOverviewTab = ({
 
         {redeemableVouchers.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {redeemableVouchers.map((voucher) => (
-              <VoucherCardItem
-                key={voucher.id}
-                voucher={voucher}
-                userPoints={userPoints.availablePoints ?? 0}
-                onRedeem={onRedeemVoucher}
-                compact
-              />
-            ))}
+            {redeemableVouchers.map((voucher) => {
+              const lacksPoints =
+                (userPoints.availablePoints ?? 0) < (voucher.pointsRequired ?? 0)
+              const previewVoucher = lacksPoints
+                ? { ...voucher, isRedeemable: false }
+                : voucher
+              return (
+                <VoucherCardItem
+                  key={voucher.id}
+                  voucher={previewVoucher}
+                  userPoints={userPoints.availablePoints ?? 0}
+                  onRedeem={onRedeemVoucher}
+                  compact
+                />
+              )
+            })}
           </div>
         ) : (
           <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-6 text-center shadow-sm">

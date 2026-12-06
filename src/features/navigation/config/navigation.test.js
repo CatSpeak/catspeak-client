@@ -123,6 +123,63 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
   })
 })
 
+describe("BA-TASK-02: teacher voucher sidebar entry", () => {
+  const workspaceGeneralSection = getWorkspaceGroup(
+    workspaceSection.groups,
+    "general",
+  )
+  const workspaceGeneralNav = getWorkspaceGroup(
+    workspaceNavLink.groups,
+    "general",
+  )
+  const voucherItems = [
+    workspaceGeneralSection.items.find((item) => item.key === "vouchers"),
+    workspaceGeneralNav.items.find((item) => item.key === "vouchers"),
+  ]
+
+  it("sits at the bottom of the general group in navSections and navLinks", () => {
+    for (const general of [workspaceGeneralSection, workspaceGeneralNav]) {
+      const lastItem = general.items[general.items.length - 1]
+      const previousItem = general.items[general.items.length - 2]
+
+      expect(lastItem).toMatchObject({
+        key: "vouchers",
+        path: "/workspace/vouchers",
+        roles: ["Teacher"],
+      })
+      expect(previousItem.key).toBe("pointsAndOffers")
+    }
+  })
+
+  it("is visible for Teachers only (never Students or guests)", () => {
+    for (const item of voucherItems) {
+      expect(
+        isNavItemVisible(item, {
+          isAuthenticated: true,
+          activeRole: "Teacher",
+          isTeacher: true,
+          isStudent: false,
+        }),
+      ).toBe(true)
+      expect(
+        isNavItemVisible(item, {
+          isAuthenticated: true,
+          activeRole: "Student",
+          isTeacher: false,
+          isStudent: true,
+        }),
+      ).toBe(false)
+      expect(
+        isNavItemVisible(item, {
+          isAuthenticated: false,
+          isTeacher: false,
+          isStudent: false,
+        }),
+      ).toBe(false)
+    }
+  })
+})
+
 const mainSection = navSections.find((section) => section.key === "main")
 const resourcesSectionItem = mainSection.items.find(
   (item) => item.key === "learningResources",

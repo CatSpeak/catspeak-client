@@ -25,6 +25,16 @@ export const VOUCHER_INELIGIBLE_REASON = Object.freeze({
   newUserOnly: "VOUCHER_NEW_USER_ONLY",
   minLearners: "VOUCHER_MIN_LEARNERS",
   minOrderAmount: "VOUCHER_MIN_ORDER_AMOUNT",
+  notStartedYet: "VOUCHER_NOT_STARTED_YET",
+  notCombinable: "VOUCHER_NOT_COMBINABLE",
+  pointRedemptionRequired: "POINT_VOUCHER_REDEMPTION_REQUIRED",
+  pointAlreadyUsed: "POINT_VOUCHER_ALREADY_USED",
+  internalCourseOnly: "INTERNAL_COURSE_ONLY",
+  specificInstructorOnly: "SPECIFIC_INSTRUCTOR_ONLY",
+  notApplicableForClass: "NOT_APPLICABLE_FOR_CLASS",
+  // The lookup endpoint answers with `MIN_ORDER_AMOUNT_NOT_MET` while the
+  // class voucher list uses `VOUCHER_MIN_ORDER_AMOUNT`. Accept both.
+  minOrderAmountLookup: "MIN_ORDER_AMOUNT_NOT_MET",
 })
 
 /**

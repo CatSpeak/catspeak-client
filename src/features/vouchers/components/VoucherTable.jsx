@@ -8,6 +8,8 @@ import {
   Ban,
   QrCode,
   AlertCircle,
+  Link2,
+  Trash2,
 } from "lucide-react"
 import { toast } from "react-hot-toast"
 import DataTable from "@/shared/components/ui/DataTable"
@@ -16,12 +18,21 @@ import MenuItem, { MenuList } from "@/shared/components/ui/MenuItem"
 import { IconButton } from "@/shared/components/ui/buttons"
 import VoucherStatusBadge from "./VoucherStatusBadge"
 import VoucherCard from "./VoucherCard"
+import VoucherScopeCell from "./VoucherScopeCell"
 import StopVoucherModal from "./detail/StopVoucherModal"
 import TransferInfoModal from "./detail/TransferInfoModal"
 import RejectionReasonModal from "./detail/RejectionReasonModal"
+import LinkVoucherTargetsModal from "./LinkVoucherTargetsModal"
+import DeleteVoucherModal from "./DeleteVoucherModal"
 import { useStopVoucherMutation } from "../api/vouchersApi"
 import { formatCurrency } from "../utils/voucherTransforms"
 import { DISCOUNT_TYPES } from "../constants/voucherConstants"
+import {
+  canDeleteVoucher,
+  canEditVoucher,
+  canLinkVoucherTargets,
+  canManageVoucher,
+} from "../utils/voucherTargets"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 
@@ -29,6 +40,7 @@ const VoucherTable = ({
   vouchers = [],
   onViewDetails,
   onEditDraft,
+  onRefresh,
   className = "",
 }) => {
   const navigate = useNavigate()
@@ -42,6 +54,9 @@ const VoucherTable = ({
     useState(null)
   const [selectedVoucherForRejection, setSelectedVoucherForRejection] =
     useState(null)
+  const [selectedVoucherForLink, setSelectedVoucherForLink] = useState(null)
+  const [selectedVoucherForDelete, setSelectedVoucherForDelete] =
+    useState(null)
 
   // API Mutations
   const [stopVoucherMutation, { isLoading: isStopping }] =
@@ -52,6 +67,14 @@ const VoucherTable = ({
       onViewDetails(voucher)
     } else {
       navigate(`/workspace/vouchers/${voucher.id}`)
+    }
+  }
+
+  const handleEdit = (voucher) => {
+    if (onEditDraft) {
+      onEditDraft(voucher)
+    } else {
+      navigate(`/workspace/vouchers/edit/${voucher.id}`)
     }
   }
 
@@ -80,14 +103,14 @@ const VoucherTable = ({
     {
       key: "code",
       label: vt.table?.code || "Mã voucher",
-      headerClassName: "w-[12%] whitespace-nowrap",
-      className: "w-[12%] font-bold whitespace-nowrap",
+      headerClassName: "!px-3 !py-3 whitespace-nowrap",
+      className: "!px-3 !py-3 font-bold whitespace-nowrap",
     },
     {
       key: "title",
       label: vt.table?.title || "Tên voucher",
-      headerClassName: "w-[16%]",
-      className: "w-[16%]",
+      headerClassName: "!px-3 !py-3 max-w-[170px]",
+      className: "!px-3 !py-3 max-w-[170px]",
       render: (voucher) => (
         <span className="line-clamp-1" title={voucher.title || "-"}>
           {voucher.title || "-"}
@@ -97,8 +120,8 @@ const VoucherTable = ({
     {
       key: "discountType",
       label: vt.table?.discountType || "Loại giảm",
-      headerClassName: "w-[10%] whitespace-nowrap",
-      className: "w-[10%] whitespace-nowrap",
+      headerClassName: "!px-3 !py-3 whitespace-nowrap",
+      className: "!px-3 !py-3 whitespace-nowrap",
       render: (voucher) => {
         const isPercent =
           voucher.discountType === DISCOUNT_TYPES.PERCENTAGE ||
@@ -113,8 +136,9 @@ const VoucherTable = ({
     {
       key: "discount",
       label: vt.table?.discount || "Mức giảm",
-      headerClassName: "w-[12%] whitespace-nowrap",
-      className: "w-[12%] font-bold text-cath-red-700 dark:text-red-400 whitespace-nowrap",
+      headerClassName: "!px-3 !py-3 whitespace-nowrap",
+      className:
+        "!px-3 !py-3 font-bold text-cath-red-700 dark:text-red-400 whitespace-nowrap",
       render: (voucher) => {
         const isPercent =
           voucher.discountType === DISCOUNT_TYPES.PERCENTAGE ||
@@ -127,10 +151,17 @@ const VoucherTable = ({
       },
     },
     {
+      key: "scope",
+      label: vt.table?.scopeTargets || "Phạm vi / Khóa học",
+      headerClassName: "!px-3 !py-3 max-w-[180px]",
+      className: "!px-3 !py-3 max-w-[180px]",
+      render: (voucher) => <VoucherScopeCell voucher={voucher} />,
+    },
+    {
       key: "validity",
       label: vt.table?.validity || "Hiệu lực",
-      headerClassName: "w-[16%]",
-      className: "w-[16%]",
+      headerClassName: "!px-3 !py-3 whitespace-nowrap",
+      className: "!px-3 !py-3 whitespace-nowrap",
       render: (voucher) => {
         if (voucher.isNeverExpired) {
           return <span>{vt.table?.neverExpired || "Không giới hạn"}</span>
@@ -139,7 +170,12 @@ const VoucherTable = ({
         const to = voucher.validTo ? formatDate(voucher.validTo) : null
 
         if (from && to) {
-          return `${from} - ${to}`
+          return (
+            <div className="text-xs leading-tight whitespace-nowrap">
+              <div>{from}</div>
+              <div className="text-secondary dark:text-neutral-400">– {to}</div>
+            </div>
+          )
         }
         if (from) {
           return `${vt.table?.from || "Từ"} ${from}`
@@ -153,8 +189,8 @@ const VoucherTable = ({
     {
       key: "usage",
       label: vt.table?.usage || "Đã dùng",
-      headerClassName: "w-[9%] whitespace-nowrap",
-      className: "w-[9%] whitespace-nowrap",
+      headerClassName: "!px-3 !py-3 whitespace-nowrap",
+      className: "!px-3 !py-3 whitespace-nowrap",
       render: (voucher) => {
         const used = voucher.usedCount || 0
         const limit = voucher.totalUsageLimit || 0
@@ -164,15 +200,17 @@ const VoucherTable = ({
     {
       key: "status",
       label: vt.table?.status || "Trạng thái",
-      headerClassName: "w-[16%] min-w-[140px] whitespace-nowrap",
-      className: "w-[16%] min-w-[140px] whitespace-nowrap",
+      headerClassName: "!px-3 !py-3 min-w-[140px] whitespace-nowrap",
+      className: "!px-3 !py-3 min-w-[140px] whitespace-nowrap",
       render: (voucher) => <VoucherStatusBadge status={voucher.status} />,
     },
     {
       key: "actions",
       label: <span className="sr-only">{vt.table?.actions || "Thao tác"}</span>,
-      headerClassName: "w-[9%] text-right",
-      className: "w-[9%] whitespace-nowrap text-right",
+      headerClassName:
+        "!px-2.5 !py-3 text-right sticky right-0 bg-slate-50 dark:bg-[#202020]",
+      className:
+        "!px-2.5 !py-3 whitespace-nowrap text-right sticky right-0 bg-white dark:bg-[#1A1A1A] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]",
       render: (voucher) => {
         const status = voucher.status
         const isActive =
@@ -183,7 +221,10 @@ const VoucherTable = ({
           status === 6 ||
           status === 7
         const isRejected = status === "Rejected" || status === 8
-        const isDraft = status === "Draft" || status === 1
+        const canManage = canManageVoucher(voucher)
+        const canEdit = canEditVoucher(voucher)
+        const canLink = canLinkVoucherTargets(voucher)
+        const canDelete = canDeleteVoucher(voucher)
 
         return (
           <div
@@ -203,8 +244,18 @@ const VoucherTable = ({
               }
               content={(close) => (
                 <MenuList>
-                  {/* 1. Trạng thái Hoạt động: Dừng sớm */}
-                  {isActive && (
+                  {/* Xem chi tiết (always safe) */}
+                  <MenuItem
+                    label={vt.actions?.viewDetails || "Xem chi tiết"}
+                    icon={<Eye />}
+                    onClick={() => {
+                      close()
+                      handleViewDetails(voucher)
+                    }}
+                  />
+
+                  {/* Trạng thái Hoạt động: Dừng sớm */}
+                  {canManage && isActive && (
                     <MenuItem
                       label={vt.actions?.stopEarly || "Dừng sớm"}
                       icon={<Ban />}
@@ -216,7 +267,7 @@ const VoucherTable = ({
                     />
                   )}
 
-                  {/* 2. Trạng thái Chờ nạp cọc / Chờ duyệt: Xem thông tin chuyển khoản (BR-VC-GV-21) */}
+                  {/* Chờ nạp cọc / Chờ duyệt: Xem thông tin chuyển khoản */}
                   {isPendingDeposit && (
                     <MenuItem
                       label={
@@ -231,7 +282,7 @@ const VoucherTable = ({
                     />
                   )}
 
-                  {/* 3. Trạng thái Bị từ chối: Xem lý do từ chối */}
+                  {/* Bị từ chối: Xem lý do từ chối */}
                   {isRejected && (
                     <MenuItem
                       label={
@@ -245,36 +296,42 @@ const VoucherTable = ({
                     />
                   )}
 
-                  {/* 4. Trạng thái Bản nháp: Chỉnh sửa */}
-                  {isDraft && (
+                  {/* Draft / Rejected (chưa dùng): Chỉnh sửa */}
+                  {canEdit && (
                     <MenuItem
                       label={vt.actions?.edit || "Chỉnh sửa"}
                       icon={<Edit3 />}
                       onClick={() => {
                         close()
-                        if (onEditDraft) {
-                          onEditDraft(voucher)
-                        } else {
-                          navigate(`/workspace/vouchers/edit/${voucher.id}`)
-                        }
+                        handleEdit(voucher)
                       }}
                     />
                   )}
 
-                  {/* 5. Trạng thái Hết lượt / Hết hạn / Đã dừng / Vô hiệu hóa: Xem chi tiết */}
-                  {!isActive &&
-                    !isPendingDeposit &&
-                    !isRejected &&
-                    !isDraft && (
-                      <MenuItem
-                        label={vt.actions?.viewDetails || "Xem chi tiết"}
-                        icon={<Eye />}
-                        onClick={() => {
-                          close()
-                          handleViewDetails(voucher)
-                        }}
-                      />
-                    )}
+                  {/* Draft / Rejected (chưa dùng): Liên kết khóa học */}
+                  {canLink && (
+                    <MenuItem
+                      label={vt.actions?.linkTargets || "Liên kết khóa học"}
+                      icon={<Link2 />}
+                      onClick={() => {
+                        close()
+                        setSelectedVoucherForLink(voucher)
+                      }}
+                    />
+                  )}
+
+                  {/* Voucher chưa dùng: Xóa */}
+                  {canDelete && (
+                    <MenuItem
+                      label={vt.actions?.delete || "Xóa"}
+                      icon={<Trash2 />}
+                      className="text-rose-600 dark:text-rose-400"
+                      onClick={() => {
+                        close()
+                        setSelectedVoucherForDelete(voucher)
+                      }}
+                    />
+                  )}
                 </MenuList>
               )}
             />
@@ -297,13 +354,17 @@ const VoucherTable = ({
           vt.emptySubtitle ||
           "Bạn chưa tạo mã voucher nào phù hợp với bộ lọc hiện tại."
         }
-        emptyIcon={<Ticket className="w-8 h-8 text-cath-red-600 dark:text-red-400" />}
+        emptyIcon={
+          <Ticket className="w-8 h-8 text-cath-red-600 dark:text-red-400" />
+        }
         className={className}
         renderMobileCard={(voucher) => (
           <VoucherCard
             voucher={voucher}
             onViewDetails={handleViewDetails}
-            onEditDraft={onEditDraft}
+            onEditDraft={handleEdit}
+            onLinkTargets={() => setSelectedVoucherForLink(voucher)}
+            onDelete={() => setSelectedVoucherForDelete(voucher)}
             onOpenTransfer={() => setSelectedVoucherForTransfer(voucher)}
             onOpenRejection={() => setSelectedVoucherForRejection(voucher)}
             onOpenStop={() => setSelectedVoucherForStop(voucher)}
@@ -333,6 +394,23 @@ const VoucherTable = ({
         open={Boolean(selectedVoucherForRejection)}
         onClose={() => setSelectedVoucherForRejection(null)}
         voucher={selectedVoucherForRejection || {}}
+      />
+
+      {/* 4. Modal Liên kết khóa học / lớp học */}
+      {selectedVoucherForLink && (
+        <LinkVoucherTargetsModal
+          open
+          onClose={() => setSelectedVoucherForLink(null)}
+          voucher={selectedVoucherForLink}
+        />
+      )}
+
+      {/* 5. Modal Xóa voucher */}
+      <DeleteVoucherModal
+        open={Boolean(selectedVoucherForDelete)}
+        onClose={() => setSelectedVoucherForDelete(null)}
+        voucher={selectedVoucherForDelete || {}}
+        onStale={onRefresh}
       />
     </>
   )

@@ -172,6 +172,7 @@ export const validateInstructorVoucherForm = (
     }
 
     // 5. Scope Type (BR-VC-GV-06 & BR-VC-GV-08)
+    const isAllScope = values.scopeType === SCOPE_TYPES.ALL
     const isCourseScope = values.scopeType === SCOPE_TYPES.SPECIFIC_COURSES
 
     if (isCourseScope) {
@@ -199,6 +200,20 @@ export const validateInstructorVoucherForm = (
           errT.selectAtLeastOneCourse ||
           "Vui lòng chọn ít nhất 1 khóa học áp dụng"
       }
+    } else if (isAllScope) {
+      // All-scope vouchers need either a max budget (fixed amount) or a
+      // concrete total usage limit so the deposit can be calculated.
+      const maxBudget = Number(values.maxBudget)
+      const totalLimit = Number(values.totalUsageLimit)
+      if (
+        !isPercentage &&
+        !(maxBudget > 0) &&
+        !(totalLimit >= 1 && Number.isInteger(totalLimit))
+      ) {
+        errors.totalUsageLimit =
+          errT.allScopeBudgetOrLimitRequired ||
+          "Voucher áp dụng cho tất cả khóa học cần Ngân sách tối đa hoặc Tổng lượt sử dụng hợp lệ"
+      }
     } else {
       if (!Array.isArray(values.classIds) || values.classIds.length === 0) {
         errors.classIds =
@@ -216,6 +231,31 @@ export const validateInstructorVoucherForm = (
           errors.totalUsageLimit =
             errT.budgetTooLowForUsage ||
             "Ngân sách tối đa phải đủ chi trả cho ít nhất 1 lượt sử dụng"
+        }
+      }
+    } else if (isAllScope) {
+      const totalLimit = Number(values.totalUsageLimit)
+      if (isPercentage) {
+        if (
+          isNaN(totalLimit) ||
+          totalLimit <= 0 ||
+          !Number.isInteger(totalLimit)
+        ) {
+          errors.totalUsageLimit =
+            errT.totalUsageLimitRequired ||
+            "Giáo viên bắt buộc nhập Tổng lượt sử dụng cụ thể (> 0) để tính tiền cọc"
+        }
+      } else if (!errors.totalUsageLimit) {
+        const maxBudget = Number(values.maxBudget)
+        if (
+          !(maxBudget > 0) &&
+          (isNaN(totalLimit) ||
+            totalLimit <= 0 ||
+            !Number.isInteger(totalLimit))
+        ) {
+          errors.totalUsageLimit =
+            errT.allScopeBudgetOrLimitRequired ||
+            "Voucher áp dụng cho tất cả khóa học cần Ngân sách tối đa hoặc Tổng lượt sử dụng hợp lệ"
         }
       }
     } else {

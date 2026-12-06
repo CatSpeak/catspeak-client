@@ -316,6 +316,32 @@ export default {
       categoryExpired: "Expired",
       categoryExhausted: "Out of uses",
       voucherCountSuffix: "code(s)",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "Enter a discount code",
+      manualCodePlaceholder: "e.g. GV-ABC123, CAT-XXXXXX",
+      applyCode: "Apply",
+      applyingCode: "Checking...",
+      manualCodeHint:
+        "You can enter a standard voucher code or a CAT-XXXXXX point-redemption code.",
+      manualCodeEmpty: "Please enter a discount code.",
+      manualCodeApplied: "Code {{code}} applied.",
+      manualCodeDuplicate: "Code {{code}} is already applied.",
+      maxVouchersReached: "You can apply at most 2 vouchers per order.",
+      notCombinableHint: "This code cannot be combined with another voucher.",
+      pointVoucherBadge: "Point voucher",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "This code is not active yet",
+      reasonNotCombinable: "This code cannot be combined with another voucher",
+      reasonPointRedemptionRequired:
+        "Redeem points for this code before using it",
+      reasonPointAlreadyUsed: "This point voucher has already been used",
+      reasonInternalCourseOnly:
+        "This code only applies to classes in an internal course",
+      reasonSpecificInstructorOnly:
+        "This code only applies to a specific instructor",
+      reasonNotApplicableForClass: "This code does not apply to this class",
     },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "An internal server error occurred. Please try again.",

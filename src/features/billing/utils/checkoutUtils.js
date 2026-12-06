@@ -74,6 +74,20 @@ export const calculateVoucherDiscountsSequential = (vouchers = [], subtotal = 0)
   return { details, totalDiscount }
 }
 
+/**
+ * Whether a voucher can be added next to the current selection.
+ * A voucher flagged `isNotCombineOther` cannot share the order with any other
+ * voucher, and vice versa.
+ */
+export const isVoucherCombinableWithSelection = (voucher, selectedVouchers = []) => {
+  if (!voucher) return false
+  if (selectedVouchers.some((item) => item.id === voucher.id)) return true
+  const others = selectedVouchers.filter((item) => item.id !== voucher.id)
+  if (others.length === 0) return true
+  if (voucher.isNotCombineOther) return false
+  return !others.some((item) => item.isNotCombineOther)
+}
+
 import { VOUCHER_INELIGIBLE_REASON } from './billingErrorCodes'
 
 /**
@@ -90,9 +104,11 @@ import { VOUCHER_INELIGIBLE_REASON } from './billingErrorCodes'
  */
 export const translateIneligibleReason = (voucher, tc, context = {}) => {
   const { orderAmount, category, language } = context
-  const code = typeof voucher === 'object' && voucher !== null
-    ? voucher.ineligibleReasonCode
-    : undefined
+  const code = typeof voucher === 'string'
+    ? voucher
+    : typeof voucher === 'object' && voucher !== null
+      ? voucher.ineligibleReasonCode
+      : undefined
 
   switch (code) {
     case VOUCHER_INELIGIBLE_REASON.expired:
@@ -103,12 +119,27 @@ export const translateIneligibleReason = (voucher, tc, context = {}) => {
       return tc.reasonPerUserLimit || tc.categoryExhausted || tc.ineligible
     case VOUCHER_INELIGIBLE_REASON.newUserOnly:
       return tc.reasonNewUserOnly || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.notStartedYet:
+      return tc.reasonNotStartedYet || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.notCombinable:
+      return tc.reasonNotCombinable || tc.notCombinableHint || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.pointRedemptionRequired:
+      return tc.reasonPointRedemptionRequired || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.pointAlreadyUsed:
+      return tc.reasonPointAlreadyUsed || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.internalCourseOnly:
+      return tc.reasonInternalCourseOnly || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.specificInstructorOnly:
+      return tc.reasonSpecificInstructorOnly || tc.ineligible
+    case VOUCHER_INELIGIBLE_REASON.notApplicableForClass:
+      return tc.reasonNotApplicableForClass || tc.categoryInvalidClass || tc.ineligible
     case VOUCHER_INELIGIBLE_REASON.minLearners: {
       const count = voucher?.minLearners
       if (count === undefined || count === null) return tc.ineligible
       return (tc.reasonMinLearners || tc.ineligible).replace('{{count}}', String(count))
     }
-    case VOUCHER_INELIGIBLE_REASON.minOrderAmount: {
+    case VOUCHER_INELIGIBLE_REASON.minOrderAmount:
+    case VOUCHER_INELIGIBLE_REASON.minOrderAmountLookup: {
       const minAmount = voucher?.minOrderAmount
       if (minAmount === undefined || minAmount === null || orderAmount === undefined || orderAmount === null) {
         return tc.ineligible

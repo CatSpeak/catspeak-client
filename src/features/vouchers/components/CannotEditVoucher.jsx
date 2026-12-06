@@ -6,10 +6,7 @@ import { PillButton } from "@/shared/components/ui/buttons"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import TransferInfoModal from "./detail/TransferInfoModal"
 
-const CannotEditVoucher = ({
-  voucher,
-  onBack,
-}) => {
+const CannotEditVoucher = ({ voucher, onBack, reason = "status" }) => {
   const { t } = useLanguage()
   const navigate = useNavigate()
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false)
@@ -45,8 +42,11 @@ const CannotEditVoucher = ({
         {/* Explanation */}
         <div className="max-w-sm text-sm text-secondary">
           <p>
-            {t?.vouchers?.editDraftOnly ||
-              "Voucher này đã được gửi hoặc đang hoạt động nên không thể chỉnh sửa. Bạn chỉ có thể chỉnh sửa voucher ở trạng thái Bản nháp."}
+            {reason === "used"
+              ? t?.vouchers?.editUsedBlocked ||
+                "Voucher này đã được sử dụng nên không thể chỉnh sửa. Bạn chỉ có thể chỉnh sửa voucher chưa có lượt sử dụng nào."
+              : t?.vouchers?.editDraftOnly ||
+                "Voucher này đã được gửi hoặc đang hoạt động nên không thể chỉnh sửa. Bạn chỉ có thể chỉnh sửa voucher ở trạng thái Bản nháp hoặc Bị từ chối."}
           </p>
         </div>
 

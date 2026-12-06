@@ -914,6 +914,12 @@ export default {
     voucher: "クラスのクーポン",
     noVoucher: "クーポンなし",
     retryVouchers: "クーポンを読み込めませんでした。再試行。",
+    voucherStatusActive: "稼働中",
+    voucherStatusPendingApproval: "承認待ち",
+    voucherStatusPendingDeposit: "入金待ち",
+    voucherStatusDraft: "下書き",
+    voucherDepositReminder:
+      "入金を完了して承認されるまで、このクーポンは受講者に表示されません。",
     toastVoucherUnavailable: "このクーポンは利用できません。自分のクラス用クーポンの下書きを選択するか、クーポンなしを選んでください。",
     selectStudents: "受講者を選択",
     coHost: "共同ホスト",
@@ -960,6 +966,7 @@ export default {
     toastCreateSuccess: "クラスを作成しました！",
     commissionNote:
       "各生徒の登録から{{commission}}%（VND {{amount}}）のプラットフォーム手数料が差し引かれます。",
+    commissionPolicyLink: "詳細条件を見る",
     minTuitionFeeNote:
       "このクラス構成の最低受講料は{{minFee}} VNDです。調整してください！",
     placeholderClassName: "例: IELTSアドバンスト",
@@ -2815,5 +2822,76 @@ export default {
     faq5Q: "登録と返金のポリシーは？",
     faq5A:
       "CatSpeakは、最初の7日以内であればクラスの振替または100%返金を保証します（クラスがニーズに合わないと感じた場合）。",
+  },
+  commissionPolicy: {
+    brand: "CatSpeak",
+    title: "手数料・クラス開設費ポリシー",
+    effectiveNotice:
+      "2026年12月1日以降に作成または編集されたすべてのクラスに適用されます。",
+    back: "戻る",
+    download: "ポリシー資料をダウンロード",
+    downloadHint:
+      "印刷ダイアログが開き、A4のPDFとして保存できます。",
+    loading: "ポリシーを読み込み中...",
+    errorTitle: "ポリシーを読み込めません",
+    errorDesc:
+      "手数料ポリシーの読み込み中にエラーが発生しました。もう一度お試しください。",
+    retry: "再試行",
+    notFoundTitle: "ページが見つかりません",
+    notFoundDesc:
+      "手数料ポリシーのデータが利用できないか、削除されています。",
+    backHome: "ホームに戻る",
+    tiersTitle: "クラス規模別の手数料表",
+    tiersIntro:
+      "開設費はクラス作成時に一度だけ発生します。手数料率は登録が成立するたびに差し引かれます。",
+    colSlots: "クラス規模（枠）",
+    colOpeningFee: "開設費",
+    colCommission: "手数料率",
+    colExample: "例: 受講料1,000,000 VND（講師受取額）",
+    unlimited: "上限なし",
+    free: "無料",
+    minimumTuitionTitle: "最低受講料",
+    minimumTuitionDesc:
+      "クラスの最低受講料は、基本料金にセッション単価×セッション数を加えた金額です。",
+    baseFeeLabel: "基本料金",
+    perSessionFeeLabel: "1セッション単価",
+    minimumFormula:
+      "最低受講料 = {{baseFee}} + ({{perSessionFee}} × セッション数)",
+    sections: {
+      scope: {
+        title: "適用範囲と差し引きのタイミング",
+        body: [
+          "手数料は登録が成立した各回の実際の受講料に対して計算され、クラス開設費には計算されません。",
+          "差し引きは受講者が支払いを完了した時点で記録され、登録を開始した時点ではありません。",
+          "開設費はクラス作成時に一度だけ発生し、クラスが公開承認された後は返金されません。",
+        ],
+      },
+      vouchers: {
+        title: "バウチャーとの関係",
+        body: [
+          "講師が発行したバウチャーは受講者の支払額を減らし、手数料はバウチャー適用後の残額に対して計算されます。",
+          "CatSpeakのバウチャー（ポイント交換バウチャーを含む）はプラットフォームと別途精算され、講師の手数料率は変わりません。",
+          "1回の注文に適用できるバウチャーは最大2枚で、各バウチャーの併用条件に従う必要があります。",
+        ],
+      },
+      refunds: {
+        title: "返金と支払いの照合",
+        body: [
+          "登録が全額返金された場合、対応する手数料も講師に返還されます。",
+          "一部返金の場合、元の定価ではなく実際に返金された金額に応じて照合されます。",
+          "手数料と開設費の明細は支払いサイクルごとに照合され、講師の収益ページに表示されます。",
+        ],
+      },
+      tierChange: {
+        title: "クラス編集時の料金区分変更",
+        body: [
+          "料金区分はクラス作成時の定員によって決まります。",
+          "定員を増やして区分の境界を超えると、開設費と手数料率が新しい区分で再適用されます。",
+          "クラス編集前に支払われた登録は、記録済みの手数料率のまま保持されます。",
+        ],
+      },
+    },
+    footerNote:
+      "CatSpeakはこのポリシーを更新する場合があります。適用される料金はクラス作成時に表示された金額です。",
   },
 }

@@ -108,6 +108,7 @@ import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
 import UserPagesLayout from "@/features/user/layouts/UserPagesLayout"
 // Language routing components
 import LanguageLayout from "./LanguageLayout"
+import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
 import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
@@ -181,6 +182,9 @@ const ReelsPage = lazy(() => import("@/features/reels/ReelsPage"))
 const ChatPage = lazy(() => import("@/features/chat/pages/ChatPage"))
 const HelpCenterPage = lazy(
   () => import("@/features/help/pages/HelpCenterPage"),
+)
+const CommissionPolicyPage = lazy(
+  () => import("@/features/policy/pages/CommissionPolicyPage"),
 )
 const ReelDetailPage = lazy(
   () => import("@/features/reels/pages/ReelDetailPage"),
@@ -934,6 +938,32 @@ const routesConfig = [
             <PolicyPage />
           </LazyRoute>
         ),
+      },
+      // Public commission policy: accessible both logged-in and logged-out
+      // without leaving the class creation form (opens in a new tab).
+      {
+        path: "/commission-policy",
+        element: <CommissionPolicyRedirect />,
+      },
+      {
+        path: "/:lang/commission-policy",
+        element: <LanguageLayout />,
+        children: [
+          {
+            element: <MainLayout />,
+            children: [
+              {
+                index: true,
+                element: (
+                  <LazyRoute>
+                    <CommissionPolicyPage />
+                  </LazyRoute>
+                ),
+              },
+              { path: "*", element: <PageNotFound /> },
+            ],
+          },
+        ],
       },
       {
         element: (

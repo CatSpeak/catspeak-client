@@ -7,6 +7,28 @@ export const en = {
     searchPlaceholder: "Search by voucher code or title...",
     allDiscountTypes: "All discount types",
     allStatuses: "All statuses",
+    validityFilter: "Validity period",
+    validityOptions: {
+      all: "All periods",
+      upcoming: "Upcoming",
+      active: "Active",
+      expired: "Expired",
+      never_expired: "No expiration",
+    },
+    scopeFilter: "Scope",
+    scopeFilterOptions: {
+      all: "All scopes",
+      All: "All my courses",
+      SpecificCourses: "Specific courses",
+      SpecificClasses: "Specific classes",
+    },
+    allMyCourses: "All my courses",
+    noLinkedTargets: "Not linked",
+    catSpeakReadOnly: "CatSpeak (View only)",
+    sponsor: {
+      catSpeak: "CatSpeak",
+      instructor: "Teacher",
+    },
     percentDiscount: "Percentage (%)",
     fixedDiscount: "Fixed amount (VND)",
     emptyTitle: "No vouchers found",
@@ -20,10 +42,12 @@ export const en = {
     notFoundDesc:
       "The voucher does not exist or you do not have permission to view it.",
     editDraftOnly:
-      "This voucher has already been submitted or is active and cannot be edited. You can only edit vouchers in Draft status.",
+      "This voucher has already been submitted or is active and cannot be edited. You can only edit vouchers in Draft or Rejected status.",
+    editUsedBlocked:
+      "This voucher has already been used and cannot be edited. You can only edit vouchers with no usage yet.",
     cannotEdit: "Cannot edit voucher",
-    tabBanner:
-      "Vouchers you create will be deducted from your revenue. The platform still collects 10% of the original tuition fee.",
+    tabBannerRate:
+      "Vouchers you create will be deducted from your revenue. The platform still collects {{rate}} of the original tuition fee.",
     createVoucher: "Create new voucher",
 
     stats: {
@@ -56,6 +80,9 @@ export const en = {
       to: "Until",
       neverExpired: "No expiration",
       scope: "Scope:",
+      scopeTargets: "Scope / Courses",
+      scopeCourse: "Courses",
+      scopeClass: "Classes",
       percent: "Percentage (%)",
       fixed: "Fixed amount (₫)",
     },
@@ -105,6 +132,8 @@ export const en = {
       stopEarly: "Stop early",
       cancelRequest: "Cancel request",
       deleteDraft: "Delete draft",
+      linkTargets: "Link courses",
+      delete: "Delete",
     },
 
     stepper: {
@@ -126,6 +155,19 @@ export const en = {
       descPlaceholder: "Description for this voucher",
       scopeConditions: "Applicable conditions",
       scopeLabel: "Application scope",
+      scopeAllDesc:
+        "The voucher applies to every course and class you currently own.",
+      scopeCoursesDesc: "Applies to the selected courses.",
+      scopeClasses: "Specific classes",
+      scopeClassesDesc: "Applies to the selected classes.",
+      searchCourses: "Search courses...",
+      noCoursesFound: "No matching courses found.",
+      noClassesFound: "No matching classes found.",
+      scopeNoSelectionCourse:
+        "Select at least 1 course or choose \"All my courses\".",
+      scopeNoSelectionClass:
+        "Select at least 1 class or choose \"All my courses\".",
+      platformFeeRate: "Platform fee ({{rate}} of original):",
       scopeClass: "Apply to classes",
       scopeCourse: "Apply to courses",
       scopeClassDesc:
@@ -279,6 +321,21 @@ export const en = {
       cancelConfirm: "Confirm cancel",
       cancelSuccess: "Voucher request cancelled successfully!",
       deleteDraftConfirm: "Delete draft",
+      linkTargetsTitle: "Link courses / classes",
+      linkTargetsDesc:
+        "Choose a new application scope for this voucher. Only unused Draft or Rejected vouchers can be re-linked.",
+      linkTargetsSave: "Save scope",
+      linkTargetsSuccess: "Voucher scope updated!",
+      linkTargetsError: "Could not update the voucher scope. Please try again.",
+      loadError: "Could not load the list.",
+      deleteTitle: "Delete voucher",
+      deleteDesc:
+        'Are you sure you want to delete voucher "{{code}}"? A deleted voucher cannot be restored.',
+      deleteConfirm: "Delete voucher",
+      deleteSuccess: "Voucher deleted successfully!",
+      deleteError: "Something went wrong while deleting the voucher. Please try again.",
+      deleteStale:
+        "This voucher was just changed or already deleted. The list has been refreshed.",
     },
 
     detail: {

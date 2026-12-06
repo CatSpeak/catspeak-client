@@ -187,6 +187,8 @@ export const usePointsAndOffers = () => {
     return {
       availablePoints: overviewData?.balance ?? 0,
       expiringPoints: overviewData?.expiringSoon ?? 0,
+      expiringBefore:
+        overviewData?.expiringBefore ?? overviewData?.expiringSoonDate ?? null,
       expiryDate: "trong 30 ngày tới",
       totalAccumulated: overviewData?.totalEarned ?? 0,
       totalRedeemed: overviewData?.totalRedeemed ?? 0,
@@ -269,8 +271,10 @@ export const usePointsAndOffers = () => {
   }, [formattedTemplates, exchangeSearchQuery, exchangeCategoryFilter, exchangeTypeFilter])
 
   const redeemablePreviewVouchers = useMemo(() => {
+    // Preview is a discovery surface: show redeemable templates even when the
+    // learner does not have enough points yet (the card shows "need N points").
     return formattedTemplates
-      .filter((v) => v.isRedeemable)
+      .filter((v) => v.stock > 0)
       .slice(0, 2)
   }, [formattedTemplates])
 

@@ -1181,6 +1181,30 @@ export const coursesApi = baseApi.injectEndpoints({
       providesTags: ["CommissionTiers"],
     }),
 
+    // Public policy data: live commission tiers + minimum tuition config.
+    // Anonymous on the instructor API, used by /:lang/commission-policy.
+    getPublicCommissionTiers: builder.query({
+      query: () => ({
+        url: "/commission-tiers/public",
+        method: "GET",
+        extraOptions: { skipAuthHeader: true },
+      }),
+      transformResponse: (response) => {
+        const data = response?.data ?? response
+        const record =
+          data && typeof data === "object" && !Array.isArray(data) ? data : {}
+        return {
+          tiers: Array.isArray(record.tiers) ? record.tiers : [],
+          tuitionFeeConfig:
+            record.tuitionFeeConfig &&
+            typeof record.tuitionFeeConfig === "object"
+              ? record.tuitionFeeConfig
+              : null,
+        }
+      },
+      providesTags: ["CommissionTiers"],
+    }),
+
     getTuitionFeeConfig: builder.query({
       query: () => ({
         url: "/teacher/classes/tuition-fee-config",
@@ -3021,6 +3045,7 @@ export const {
   useEnrollInCourseMutation,
   useGetAllCoursesQuery,
   useGetCommissionTiersQuery,
+  useGetPublicCommissionTiersQuery,
   useGetTuitionFeeConfigQuery,
   useGetAllClassesQuery,
   useLazyGetAllClassesQuery,

@@ -6,6 +6,28 @@ export const zh = {
     searchPlaceholder: "按优惠码或标题搜索...",
     allDiscountTypes: "所有类型",
     allStatuses: "所有状态",
+    validityFilter: "有效期",
+    validityOptions: {
+      all: "全部时间",
+      upcoming: "即将开始",
+      active: "生效中",
+      expired: "已过期",
+      never_expired: "无限制",
+    },
+    scopeFilter: "适用范围",
+    scopeFilterOptions: {
+      all: "全部范围",
+      All: "我的所有课程",
+      SpecificCourses: "指定课程",
+      SpecificClasses: "指定班级",
+    },
+    allMyCourses: "我的所有课程",
+    noLinkedTargets: "未关联",
+    catSpeakReadOnly: "CatSpeak（仅查看）",
+    sponsor: {
+      catSpeak: "CatSpeak",
+      instructor: "教师",
+    },
     percentDiscount: "按百分比折扣 (%)",
     fixedDiscount: "固定金额折扣",
     emptyTitle: "暂无优惠券",
@@ -17,10 +39,12 @@ export const zh = {
     notFound: "未找到优惠券信息",
     notFoundDesc: "优惠券不存在或您无权访问。",
     editDraftOnly:
-      "此优惠券已提交或处于活动状态，无法编辑。您只能编辑草稿状态的优惠券。",
+      "此优惠券已提交或处于活动状态，无法编辑。您只能编辑草稿或已拒绝状态的优惠券。",
+    editUsedBlocked:
+      "此优惠券已被使用，无法编辑。您只能编辑尚未产生使用记录的优惠券。",
     cannotEdit: "无法编辑优惠券",
-    tabBanner:
-      "您创建的优惠券金额将从您的收入中扣除。平台仍将收取原始学费的10%。",
+    tabBannerRate:
+      "您创建的优惠券金额将从您的收入中扣除。平台仍将收取原始学费的{{rate}}。",
     createVoucher: "创建新优惠券",
 
     stats: {
@@ -53,6 +77,9 @@ export const zh = {
       to: "至",
       neverExpired: "无限制",
       scope: "适用范围:",
+      scopeTargets: "范围 / 课程",
+      scopeCourse: "课程",
+      scopeClass: "班级",
       percent: "百分比 (%)",
       fixed: "固定金额 (₫)",
     },
@@ -102,6 +129,8 @@ export const zh = {
       stopEarly: "提前停止",
       cancelRequest: "取消申请",
       deleteDraft: "删除草稿",
+      linkTargets: "关联课程",
+      delete: "删除",
     },
 
     stepper: {
@@ -123,6 +152,16 @@ export const zh = {
       descPlaceholder: "此优惠券的说明",
       scopeConditions: "适用条件",
       scopeLabel: "适用范围",
+      scopeAllDesc: "优惠券将适用于您当前所有的课程和班级。",
+      scopeCoursesDesc: "适用于所选课程。",
+      scopeClasses: "指定班级",
+      scopeClassesDesc: "适用于所选班级。",
+      searchCourses: "搜索课程...",
+      noCoursesFound: "未找到匹配的课程。",
+      noClassesFound: "未找到匹配的班级。",
+      scopeNoSelectionCourse: "请至少选择1门课程，或选择“我的所有课程”。",
+      scopeNoSelectionClass: "请至少选择1个班级，或选择“我的所有课程”。",
+      platformFeeRate: "平台费用（原价的{{rate}}）:",
       scopeClass: "按班级适用",
       scopeCourse: "按课程适用",
       scopeClassDesc: "优惠券仅适用于报名当前班级的学员。",
@@ -265,6 +304,19 @@ export const zh = {
       cancelConfirm: "确认取消",
       cancelSuccess: "优惠券申请已成功取消！",
       deleteDraftConfirm: "删除草稿",
+      linkTargetsTitle: "关联课程 / 班级",
+      linkTargetsDesc:
+        "为此优惠券选择新的适用范围。仅未使用的草稿或已拒绝优惠券可以重新关联。",
+      linkTargetsSave: "保存范围",
+      linkTargetsSuccess: "优惠券适用范围已更新！",
+      linkTargetsError: "无法更新优惠券适用范围，请重试。",
+      loadError: "无法加载列表。",
+      deleteTitle: "删除优惠券",
+      deleteDesc: "确定要删除优惠券“{{code}}”吗？删除后无法恢复。",
+      deleteConfirm: "删除优惠券",
+      deleteSuccess: "优惠券已删除！",
+      deleteError: "删除优惠券时出错，请重试。",
+      deleteStale: "该优惠券刚刚被修改或已删除，列表已刷新。",
     },
 
     detail: {

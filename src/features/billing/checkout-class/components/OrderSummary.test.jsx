@@ -179,7 +179,7 @@ describe("OrderSummary modal XSS prevention", () => {
     expect(confirmBtn.getAttribute("fullwidth")).toBeNull()
 
     const removeTrigger = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.getAttribute("title") === "Remove",
+      (b) => (b.getAttribute("title") || "").startsWith("Remove"),
     )
     expect(removeTrigger).toBeTruthy()
     await act(async () => {

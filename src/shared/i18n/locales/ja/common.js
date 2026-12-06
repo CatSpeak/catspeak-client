@@ -66,7 +66,7 @@ export default {
     myCalendar: "マイカレンダー",
     schedule: "スケジュール",
     teachingTasks: "授業タスク",
-    vouchers: "バウチャー＆割引",
+    vouchers: "クーポン管理",
     myLearning: "マイ学習",
     manageMaterials: "教材の管理",
     exploreCourses: "コースを探索",

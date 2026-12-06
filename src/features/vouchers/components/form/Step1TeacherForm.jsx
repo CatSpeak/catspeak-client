@@ -1,5 +1,6 @@
 import React, { useMemo } from "react"
 import { useSearchParams } from "react-router-dom"
+import { useGetCommissionTiersQuery } from "@/store/api/coursesApi"
 import { DISCOUNT_TYPES, SCOPE_TYPES } from "../../constants/voucherConstants"
 import {
   BasicInfoSection,
@@ -25,6 +26,7 @@ const Step1TeacherForm = ({
   isDraft = false,
 }) => {
   const [searchParams] = useSearchParams()
+  const { data: commissionTiersRaw } = useGetCommissionTiersQuery()
   const classIdParam = searchParams.get("classId")
   const classNameParam = searchParams.get("className")
   const courseIdParam = searchParams.get("courseId")
@@ -79,6 +81,22 @@ const Step1TeacherForm = ({
   }, [teacherClasses, form.classIds, classIdParam, classNameParam])
 
   const isPercent = form.discountType === DISCOUNT_TYPES.PERCENTAGE
+
+  // Dynamic platform commission range (fractions in 0..1 from the backend).
+  const commissionRange = useMemo(() => {
+    const list = Array.isArray(commissionTiersRaw?.data)
+      ? commissionTiersRaw.data
+      : Array.isArray(commissionTiersRaw)
+        ? commissionTiersRaw
+        : []
+    const percents = list
+      .map((tier) => Number(tier?.commissionPercent))
+      .filter((value) => Number.isFinite(value) && value >= 0)
+      .map((value) => (value <= 1 ? value * 100 : value))
+    if (percents.length === 0) return { min: 10, max: 10 }
+    return { min: Math.min(...percents), max: Math.max(...percents) }
+  }, [commissionTiersRaw])
+  const commissionPercent = commissionRange.max
 
   // Determine lowest tuition for fixed discount cap validation
   const { lowestTuition, lowestTuitionClassName } = useMemo(() => {
@@ -136,7 +154,9 @@ const Step1TeacherForm = ({
       sampleOriginalTuition,
     )
   }
-  const platformFee = Math.round(sampleOriginalTuition * 0.1) // 10% on original price (BR-VC-GV-17)
+  const platformFee = Math.round(
+    sampleOriginalTuition * (commissionPercent / 100),
+  ) // Commission on the original price (BR-VC-GV-17)
   const teacherReceives = Math.max(
     0,
     sampleOriginalTuition - discountAmountForOne - platformFee,
@@ -202,7 +222,7 @@ const Step1TeacherForm = ({
           isCourseScope={isCourseScope}
         />
 
-        {!isCourseScope && (
+        {form.scopeType === SCOPE_TYPES.SPECIFIC_CLASSES && (
           <EstimateBox
             form={form}
             sampleOriginalTuition={sampleOriginalTuition}
@@ -210,6 +230,7 @@ const Step1TeacherForm = ({
             platformFee={platformFee}
             teacherReceives={teacherReceives}
             isPercent={isPercent}
+            commissionRange={commissionRange}
           />
         )}
       </div>

@@ -2,9 +2,15 @@ import React, { useState } from "react"
 import { Copy, Check } from "lucide-react"
 import { toast } from "react-hot-toast"
 import VoucherStatusBadge from "./VoucherStatusBadge"
-import Divider from "@/shared/components/ui/Divider"
+import VoucherScopeCell from "./VoucherScopeCell"
 import { PillButton, IconButton } from "@/shared/components/ui/buttons"
 import { formatDiscountBadgeText } from "../utils/voucherTransforms"
+import {
+  canDeleteVoucher,
+  canEditVoucher,
+  canLinkVoucherTargets,
+  canManageVoucher,
+} from "../utils/voucherTargets"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 
@@ -12,6 +18,8 @@ const VoucherCard = ({
   voucher = {},
   onViewDetails,
   onEditDraft,
+  onLinkTargets,
+  onDelete,
   onOpenTransfer,
   onOpenRejection,
   onOpenStop,
@@ -41,7 +49,11 @@ const VoucherCard = ({
     status === 6 ||
     status === 7
   const isRejected = status === "Rejected" || status === 8
-  const isDraft = status === "Draft" || status === 1
+
+  const canManage = canManageVoucher(voucher)
+  const canEdit = canEditVoucher(voucher)
+  const canLink = canLinkVoucherTargets(voucher)
+  const canDelete = canDeleteVoucher(voucher)
 
   // Format validity matching VoucherTable
   const renderValidity = () => {
@@ -64,10 +76,12 @@ const VoucherCard = ({
   }
 
   const hasActions =
-    (isActive && onOpenStop) ||
+    (canManage && isActive && onOpenStop) ||
     (isPendingDeposit && onOpenTransfer) ||
     (isRejected && onOpenRejection) ||
-    (isDraft && onEditDraft)
+    (canEdit && onEditDraft) ||
+    (canLink && onLinkTargets) ||
+    (canDelete && onDelete)
 
   return (
     <div
@@ -76,15 +90,21 @@ const VoucherCard = ({
     >
       {/* Header: Code & Status Badge */}
       <div className="h-[56px] px-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-gray-900 dark:text-white">{voucher.code || "-"}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-bold text-gray-900 dark:text-white truncate">
+            {voucher.code || "-"}
+          </span>
           <IconButton
             size="sm"
             variant="ghost"
             onClick={handleCopy}
             title={vt.actions?.copy || "Sao chép"}
           >
-            {copied ? <Check className="text-emerald-600 dark:text-emerald-400" /> : <Copy className="dark:text-neutral-300" />}
+            {copied ? (
+              <Check className="text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy className="dark:text-neutral-300" />
+            )}
           </IconButton>
         </div>
 
@@ -98,7 +118,9 @@ const VoucherCard = ({
           <span className="text-secondary dark:text-neutral-400 shrink-0">
             {vt.table?.title || "Tên voucher"}
           </span>
-          <span className="text-right truncate text-gray-800 dark:text-neutral-200">{voucher.title}</span>
+          <span className="text-right truncate text-gray-800 dark:text-neutral-200">
+            {voucher.title}
+          </span>
         </div>
 
         {/* Mức giảm */}
@@ -116,7 +138,9 @@ const VoucherCard = ({
           <span className="text-secondary dark:text-neutral-400 shrink-0">
             {vt.table?.validity || "Hiệu lực"}
           </span>
-          <span className="text-right truncate text-gray-800 dark:text-neutral-200">{renderValidity()}</span>
+          <span className="text-right truncate text-gray-800 dark:text-neutral-200">
+            {renderValidity()}
+          </span>
         </div>
 
         {/* Đã dùng */}
@@ -130,14 +154,22 @@ const VoucherCard = ({
         </div>
       </div>
 
+      {/* Phạm vi / Khóa học */}
+      <div className="px-4 pt-2 flex flex-col gap-1.5">
+        <span className="text-secondary dark:text-neutral-400">
+          {vt.table?.scopeTargets || "Phạm vi / Khóa học"}
+        </span>
+        <VoucherScopeCell voucher={voucher} />
+      </div>
+
       {/* Footer Actions */}
       {hasActions && (
         <div
-          className="p-4 flex items-center justify-end gap-2"
+          className="p-4 flex flex-wrap items-center justify-end gap-2"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Active: Dừng sớm */}
-          {isActive && onOpenStop && (
+          {canManage && isActive && onOpenStop && (
             <PillButton
               type="button"
               variant="secondary"
@@ -179,8 +211,8 @@ const VoucherCard = ({
             </PillButton>
           )}
 
-          {/* Bản nháp: Chỉnh sửa */}
-          {isDraft && onEditDraft && (
+          {/* Draft / Rejected: Chỉnh sửa */}
+          {canEdit && onEditDraft && (
             <PillButton
               type="button"
               variant="secondary"
@@ -190,6 +222,35 @@ const VoucherCard = ({
               }}
             >
               {vt.actions?.edit || "Chỉnh sửa"}
+            </PillButton>
+          )}
+
+          {/* Draft / Rejected: Liên kết khóa học */}
+          {canLink && onLinkTargets && (
+            <PillButton
+              type="button"
+              variant="secondary"
+              onClick={(e) => {
+                e.stopPropagation()
+                onLinkTargets(voucher)
+              }}
+            >
+              {vt.actions?.linkTargets || "Liên kết"}
+            </PillButton>
+          )}
+
+          {/* Chưa dùng: Xóa */}
+          {canDelete && onDelete && (
+            <PillButton
+              type="button"
+              variant="secondary"
+              innerClassName="text-red-600 dark:text-red-400"
+              onClick={(e) => {
+                e.stopPropagation()
+                onDelete(voucher)
+              }}
+            >
+              {vt.actions?.delete || "Xóa"}
             </PillButton>
           )}
         </div>

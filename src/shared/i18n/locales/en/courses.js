@@ -905,6 +905,12 @@ export default {
     voucher: "Class voucher",
     noVoucher: "No voucher",
     retryVouchers: "Vouchers could not be loaded. Try again.",
+    voucherStatusActive: "Active",
+    voucherStatusPendingApproval: "Pending approval",
+    voucherStatusPendingDeposit: "Pending deposit",
+    voucherStatusDraft: "Draft",
+    voucherDepositReminder:
+      "This voucher stays hidden from learners until you complete the deposit and it is approved.",
     toastVoucherUnavailable: "This voucher is no longer available. Select one of your draft class vouchers or choose no voucher.",
     selectStudents: "Select students",
     coHost: "Co-host",
@@ -953,6 +959,7 @@ export default {
     toastCreateSuccess: "Class created successfully!",
     commissionNote:
       "An platform commission of {{commission}}% (VND {{amount}}) will be deducted from each student registration.",
+    commissionPolicyLink: "View detailed terms",
     minTuitionFeeNote:
       "The minimum tuition fee for this class configuration is {{minFee}} VND. Please adjust it!",
     placeholderClassName: "E.g., IELTS Advanced",
@@ -2813,5 +2820,76 @@ export default {
     faq5Q: "What is the registration and refund policy?",
     faq5A:
       "CatSpeak guarantees class transfer or 100% refund within the first 7 days if you feel the class does not meet your needs.",
+  },
+  commissionPolicy: {
+    brand: "CatSpeak",
+    title: "Commission & class opening fee policy",
+    effectiveNotice:
+      "Applies to every class created or edited on or after 01 Dec 2026.",
+    back: "Back",
+    download: "Download policy document",
+    downloadHint:
+      "Opens the print dialog so you can save a clean A4 PDF.",
+    loading: "Loading policy...",
+    errorTitle: "Unable to load the policy",
+    errorDesc:
+      "Something went wrong while loading the commission policy data. Please try again.",
+    retry: "Retry",
+    notFoundTitle: "Page not found",
+    notFoundDesc:
+      "The commission policy data is unavailable or has been removed.",
+    backHome: "Back to home",
+    tiersTitle: "Commission tiers by class size",
+    tiersIntro:
+      "The opening fee is charged once when the class is created. The commission rate is deducted from every successful enrollment.",
+    colSlots: "Class size (slots)",
+    colOpeningFee: "Opening fee",
+    colCommission: "Commission rate",
+    colExample: "Example tuition 1,000,000 VND (teacher receives)",
+    unlimited: "Unlimited",
+    free: "Free",
+    minimumTuitionTitle: "Minimum tuition",
+    minimumTuitionDesc:
+      "The minimum tuition for a class is the base fee plus the per-session fee multiplied by the number of sessions.",
+    baseFeeLabel: "Base fee",
+    perSessionFeeLabel: "Per-session fee",
+    minimumFormula:
+      "Minimum tuition = {{baseFee}} + ({{perSessionFee}} × sessions)",
+    sections: {
+      scope: {
+        title: "Scope & deduction timing",
+        body: [
+          "Commission is calculated on the tuition actually collected for each successful enrollment, not on the class opening fee.",
+          "The deduction is recorded when the learner completes payment, not when they start or reserve enrollment.",
+          "The opening fee is charged once at class creation and is not refunded after the class has been approved for visibility.",
+        ],
+      },
+      vouchers: {
+        title: "Voucher interaction rules",
+        body: [
+          "Instructor vouchers reduce the amount the learner pays; commission is calculated on the remaining amount after the voucher.",
+          "CatSpeak vouchers (including point-redemption vouchers) are settled separately with the platform and do not change the instructor commission rate.",
+          "At most two vouchers can be applied per order, and each voucher's combinability rules must be respected.",
+        ],
+      },
+      refunds: {
+        title: "Refunds & payment reconciliation",
+        body: [
+          "When an enrollment is fully refunded, the corresponding commission is returned to the instructor.",
+          "Partial refunds are reconciled in proportion to the amount actually refunded rather than the original list price.",
+          "Commission and opening-fee statements are reconciled each payout cycle and shown on the instructor Earnings page.",
+        ],
+      },
+      tierChange: {
+        title: "Fee tier changes when editing a class",
+        body: [
+          "The fee tier is determined by the class capacity at the time the class is created.",
+          "If you increase capacity beyond a tier boundary, the opening fee and commission rate are reapplied at the new tier.",
+          "Enrollments paid before the class was edited keep the commission rate originally recorded.",
+        ],
+      },
+    },
+    footerNote:
+      "CatSpeak may update this policy; the fees that apply are those displayed when the class is created.",
   },
 }

@@ -66,7 +66,7 @@ export default {
     myCalendar: "My Calendar",
     schedule: "Schedule",
     teachingTasks: "Teaching Tasks",
-    vouchers: "Vouchers & Discounts",
+    vouchers: "Manage Vouchers",
     myLearning: "My Learning",
     manageMaterials: "Manage Materials",
     exploreCourses: "Explore Courses",
