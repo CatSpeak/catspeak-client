@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { useSelector } from "react-redux"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
+import { useAuth } from "@/features/auth"
 import { selectCurrentUser } from "@/store/slices/authSlice"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import {
@@ -71,6 +73,8 @@ export const usePointsAndOffers = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const currentUser = useSelector(selectCurrentUser)
+  const { isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
 
   // Tab state synced with search param `?tab=...`
   const activeTab = searchParams.get("tab") || TAB_KEYS.OVERVIEW
@@ -117,7 +121,7 @@ export const usePointsAndOffers = () => {
     isFetching: isFetchingOverview,
     isError: isErrorOverview,
     refetch: refetchOverview,
-  } = useGetPointsOverviewQuery()
+  } = useGetPointsOverviewQuery(undefined, { skip: !isAuthenticated })
 
   const {
     data: historyData = EMPTY_ARRAY,
@@ -130,7 +134,7 @@ export const usePointsAndOffers = () => {
       pageSize: historyPageSize,
       type: historyFilter !== "all" ? historyFilter : undefined,
     },
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true, skip: !isAuthenticated },
   )
 
   const {
@@ -161,7 +165,7 @@ export const usePointsAndOffers = () => {
     refetch: refetchInventory,
   } = useGetVoucherInventoryQuery(
     { status: inventoryStatusParam },
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true, skip: !isAuthenticated },
   )
 
   // Update vault count for active sub-tab upon fetch
@@ -354,6 +358,10 @@ export const usePointsAndOffers = () => {
   // ─── User Actions & Flow ───────────────────────────────────────────
   const handleOpenExchangeModal = useCallback(
     (voucher) => {
+      if (!isAuthenticated) {
+        openAuthModal("login", "/workspace/points-and-offers")
+        return
+      }
       if (voucher.isRedeemable === false && voucher.notRedeemableReason) {
         toast.error(voucher.notRedeemableReason)
         return
@@ -375,7 +383,7 @@ export const usePointsAndOffers = () => {
       setTechnicalErrorCode(null)
       setModalStep(MODAL_STEPS.CONFIRM)
     },
-    [overviewData?.balance, ts],
+    [overviewData?.balance, ts, isAuthenticated, openAuthModal],
   )
 
   const handleCloseModal = useCallback(() => {
@@ -532,6 +540,8 @@ export const usePointsAndOffers = () => {
     activeTab,
     setActiveTab,
     TAB_KEYS,
+    isAuthenticated,
+    openAuthModal,
 
     // Domain Data
     userPoints,

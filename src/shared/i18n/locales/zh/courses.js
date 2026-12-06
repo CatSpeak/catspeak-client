@@ -490,8 +490,11 @@ export default {
     // Tabs & Overview
     tabOverview: "总览",
     tabAllClasses: "现有班级 ({{count}})",
+    tabOpenClasses: "开放报名中 ({{count}})",
     tabUpcomingClasses: "尚未开放报名 ({{count}})",
     tabClosedClasses: "已截止报名 ({{count}})",
+    noOpenClasses: "暂无开放报名的班级",
+    noOpenClassesDesc: "请稍后再来或浏览其他课程班。",
     noUpcomingClasses: "暂无即将开放报名的班级",
     noUpcomingClassesDesc: "请稍后再来或查看其他开放班级。",
     noClosedClasses: "暂无已截止报名的班级",
@@ -510,7 +513,7 @@ export default {
     messageTeacher: "私信讲师",
     rating: "评分",
     totalReviews: "评价数",
-    classesCount: "班级",
+    classesCount: "已授课程班",
     defaultBio: "充满热情且拥有多年语言教学和学员技能培养经验的资深讲师。",
 
     // Class Item & Buttons
@@ -2639,6 +2642,11 @@ export default {
     notFoundTitle: "未找到班级信息",
     notFoundDesc: "班级可能已删除或链接无效。请返回探索课程列表以了解更多。",
     exploreOtherBtn: "探索其他班级",
+    alreadyEnrolledInCourse: "已报名该课程",
+    loadErrorTitle: "无法加载班级信息",
+    loadErrorDesc: "加载数据时出错，请重试。",
+    retry: "重试",
+    backToCatalog: "返回课程目录",
     overviewTitle: "班级详细介绍",
     defaultDescription: "本班级提供高度互动的学习环境，结合核心理论与贴近实际工作场景的口语沟通实操。",
     tuitionFeeFull: "打包全包学费",

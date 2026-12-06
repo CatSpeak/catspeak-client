@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom"
 import {
   Compass,
   RefreshCw,
@@ -8,6 +8,8 @@ import {
   ArrowUpDown,
   Filter,
   Users,
+  Languages,
+  X,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -29,10 +31,85 @@ import CourseTabs from "../components/CourseTabs"
 import ExploreCoursesFilterModal from "../components/ExploreCoursesFilterModal"
 import { resolveItemLayout } from "../utils/catalogLayout"
 import { getExploreTeachersTotal } from "../utils/teacherUtils"
+import { formatCurrencyVND } from "../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 
-const PAGE_SIZE = 24
+const PAGE_SIZE = 12
 const TAB_TYPES = ["all", "courses", "classes", "teachers"]
+
+const PaginationControls = ({ currentPage, totalPages, onChange }) => {
+  if (totalPages <= 1) return null
+
+  const navButtonClass = (disabled) =>
+    `w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${
+      disabled
+        ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
+        : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+    }`
+
+  return (
+    <div className="flex items-center justify-center gap-3 pb-4 select-none flex-wrap">
+      <button
+        type="button"
+        aria-label="First page"
+        onClick={() => onChange(1)}
+        disabled={currentPage === 1}
+        className={navButtonClass(currentPage === 1)}
+      >
+        <ChevronsLeft size={16} />
+      </button>
+
+      <button
+        type="button"
+        aria-label="Previous page"
+        onClick={() => onChange(currentPage - 1)}
+        disabled={currentPage === 1}
+        className={navButtonClass(currentPage === 1)}
+      >
+        <ChevronLeft size={16} />
+      </button>
+
+      {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+        const isActive = page === currentPage
+        return (
+          <button
+            key={page}
+            type="button"
+            aria-current={isActive ? "page" : undefined}
+            onClick={() => onChange(page)}
+            className={`w-[38px] h-[38px] rounded-full font-semibold text-sm flex items-center justify-center transition-all cursor-pointer ${
+              isActive
+                ? "bg-[#990011] text-white shadow-sm"
+                : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30"
+            }`}
+          >
+            {String(page).padStart(2, "0")}
+          </button>
+        )
+      })}
+
+      <button
+        type="button"
+        aria-label="Next page"
+        onClick={() => onChange(currentPage + 1)}
+        disabled={currentPage === totalPages}
+        className={navButtonClass(currentPage === totalPages)}
+      >
+        <ChevronRight size={16} />
+      </button>
+
+      <button
+        type="button"
+        aria-label="Last page"
+        onClick={() => onChange(totalPages)}
+        disabled={currentPage === totalPages}
+        className={navButtonClass(currentPage === totalPages)}
+      >
+        <ChevronsRight size={16} />
+      </button>
+    </div>
+  )
+}
 
 const normalizeExploreLanguage = (value) => {
   const code = String(value || "").trim().toLowerCase()
@@ -46,7 +123,9 @@ const normalizeExploreLanguage = (value) => {
 const ExploreCoursesPage = () => {
   const { t, language } = useLanguage()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const isWorkspace = pathname.startsWith("/workspace")
   const c = t.courses || {}
   const sc = c.student || {}
   const dict = t.nav || {}
@@ -90,13 +169,16 @@ const ExploreCoursesPage = () => {
   // Explore Teachers API Query
   const apiLanguage = selectedLanguage !== "all" ? selectedLanguage : undefined
 
-  const exploreTeachersQuery = useGetExploreTeachersQuery({
-    page: teacherPage,
-    pageSize: 6,
-    search: appliedSearchQuery || undefined,
-    language: apiLanguage,
-    sort: teacherSort !== "default" ? teacherSort : undefined,
-  })
+  const exploreTeachersQuery = useGetExploreTeachersQuery(
+    {
+      page: teacherPage,
+      pageSize: 6,
+      search: appliedSearchQuery || undefined,
+      language: apiLanguage,
+      sort: teacherSort !== "default" ? teacherSort : undefined,
+    },
+    { skip: contentType !== "teachers" },
+  )
 
   const isTeachersLoading = exploreTeachersQuery.isLoading
   const isTeachersFetching = exploreTeachersQuery.isFetching
@@ -119,11 +201,6 @@ const ExploreCoursesPage = () => {
     ),
   )
 
-  // Infinite Scroll State
-  const [catalogItems, setCatalogItems] = useState([])
-  const [hasMore, setHasMore] = useState(true)
-  const secondLastItemRef = useRef(null)
-
   const sortOptions = [
     { value: "default", label: sc.sortDefault || "Mới nhất" },
     { value: "price_asc", label: sc.sortPriceAsc || "Giá thấp đến cao" },
@@ -138,6 +215,14 @@ const ExploreCoursesPage = () => {
     { value: "rating", label: sc.sortRating || "Đánh giá cao nhất" },
     { value: "students", label: sc.sortStudents || "Nhiều học viên nhất" },
     { value: "newest", label: sc.sortNewest || "Mới tham gia" },
+  ]
+
+  const languageFilterOptions = [
+    { value: "all", label: sc.allLanguages || "Tất cả ngôn ngữ" },
+    { value: "english", label: sc.languages?.English || "English" },
+    { value: "chinese", label: sc.languages?.Chinese || "Chinese" },
+    { value: "japanese", label: sc.languages?.Japanese || "Japanese" },
+    { value: "vietnamese", label: sc.languages?.Vietnamese || "Vietnamese" },
   ]
 
   const enrollmentStatusOptions = [
@@ -171,7 +256,7 @@ const ExploreCoursesPage = () => {
   const exploreCatalogQuery = useGetExploreCoursesQuery(
     {
       page: currentPage,
-      limit: PAGE_SIZE,
+      pageSize: PAGE_SIZE,
       search: appliedSearchQuery || undefined,
       type: contentType !== "all" && contentType !== "teachers" ? contentType : undefined,
       enrollmentStatus: selectedStatus !== "all" ? selectedStatus : undefined,
@@ -195,85 +280,31 @@ const ExploreCoursesPage = () => {
     error?.data?.errorCode === "INVALID_PRICE_RANGE" ||
     error?.data?.message === "INVALID_PRICE_RANGE"
 
-  // Reset pagination when any filter changes
-  useEffect(() => {
-    setCurrentPage(1)
-    setCatalogItems([])
-    setHasMore(true)
-  }, [
-    appliedSearchQuery,
-    contentType,
-    selectedStatus,
-    sortOrder,
-    minPriceInput,
-    maxPriceInput,
-    selectedLanguage,
-  ])
+  // Numbered pagination reads one page at a time from the API envelope.
+  const catalogItems = useMemo(() => {
+    const raw =
+      exploreCatalogQuery.data?.data ||
+      exploreCatalogQuery.data?.items ||
+      exploreCatalogQuery.data?.courses
+    return Array.isArray(raw) ? raw : []
+  }, [exploreCatalogQuery.data])
 
-  // Accumulate items for Infinite Scroll
-  useEffect(() => {
-    if (contentType === "teachers") return
-    if (!exploreCatalogQuery.data) return
-
-    const incoming =
-      exploreCatalogQuery.data.items ||
-      exploreCatalogQuery.data.data ||
-      exploreCatalogQuery.data.courses ||
-      []
-
-    const pagination = exploreCatalogQuery.data.pagination || {}
-    const totalCount =
-      pagination.total ??
-      exploreCatalogQuery.data.total ??
-      exploreCatalogQuery.data.count
-
-    if (currentPage === 1) {
-      setCatalogItems(incoming)
-    } else {
-      setCatalogItems((prev) => {
-        const existingIds = new Set(prev.map((i) => i.id || i._id))
-        const newUnique = incoming.filter(
-          (item) => !existingIds.has(item.id || item._id),
-        )
-        return [...prev, ...newUnique]
-      })
-    }
-
-    if (totalCount != null) {
-      const accumulatedCount =
-        currentPage === 1 ? incoming.length : catalogItems.length + incoming.length
-      setHasMore(accumulatedCount < totalCount)
-    } else {
-      setHasMore(incoming.length === PAGE_SIZE)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exploreCatalogQuery.data, currentPage, contentType])
-
-  // Infinite Scroll Observer on the 2nd to last item
-  useEffect(() => {
-    if (contentType === "teachers") return
-    if (!hasMore || isFetching) return
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && hasMore && !isFetching) {
-          setCurrentPage((prev) => prev + 1)
-        }
-      },
-      { root: null, rootMargin: "200px", threshold: 0.1 },
-    )
-
-    const currentEl = secondLastItemRef.current
-    if (currentEl) {
-      observer.observe(currentEl)
-    }
-
-    return () => {
-      if (currentEl) {
-        observer.unobserve(currentEl)
-      }
-    }
-  }, [catalogItems, hasMore, isFetching, contentType])
+  const catalogPagination = exploreCatalogQuery.data?.pagination || {}
+  const totalCatalogItems = Math.max(
+    0,
+    Number(
+      catalogPagination.totalItems ??
+      exploreCatalogQuery.data?.total ??
+      exploreCatalogQuery.data?.count ??
+      catalogItems.length,
+    ) || 0,
+  )
+  const catalogTotalPages = Math.max(
+    1,
+    Number(catalogPagination.totalPages) ||
+    Math.ceil(totalCatalogItems / PAGE_SIZE) ||
+    1,
+  )
 
   const handleSearchSubmit = (val) => {
     setAppliedSearchQuery((val || "").trim())
@@ -310,8 +341,6 @@ const ExploreCoursesPage = () => {
     )
   }
 
-  const isWorkspace = window.location.pathname.startsWith("/workspace")
-
   const handleOpenCourseDetail = (course) => {
     if (!course?.id) return
     const courseId = encodeURIComponent(String(course.id))
@@ -328,19 +357,57 @@ const ExploreCoursesPage = () => {
     if (cls.isEnrolled) {
       navigate(`/workspace/learning/class/${classId}`)
     } else {
-      navigate(`/explore-courses/class/${classId}`)
+      navigate(
+        `${isWorkspace ? "/workspace" : ""}/explore-courses/class/${classId}`,
+      )
+    }
+  }
+
+  const handleSelectLanguage = (value) => {
+    const normalized = normalizeExploreLanguage(value)
+    setSelectedLanguage(normalized)
+    setCurrentPage(1)
+    setTeacherPage(1)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (normalized === "all") next.delete("language")
+        else next.set("language", normalized)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const handleClearPriceFilter = () => {
+    setMinPriceInput("")
+    setMaxPriceInput("")
+    setCurrentPage(1)
+  }
+
+  const handleCatalogPageChange = (newPage) => {
+    const validPage = Math.max(1, Math.min(catalogTotalPages, newPage))
+    if (validPage === currentPage) return
+    setCurrentPage(validPage)
+    if (catalogSectionRef.current?.scrollIntoView) {
+      catalogSectionRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      })
+    } else if (typeof window !== "undefined" && window.scrollTo) {
+      window.scrollTo({ top: 0, behavior: "smooth" })
     }
   }
 
   const handleTeacherPageChange = (newPage) => {
     const validPage = Math.max(1, Math.min(teacherTotalPages, newPage))
     setTeacherPage(validPage)
-    if (catalogSectionRef.current) {
+    if (catalogSectionRef.current?.scrollIntoView) {
       catalogSectionRef.current.scrollIntoView({
         behavior: "smooth",
         block: "start",
       })
-    } else {
+    } else if (typeof window !== "undefined" && window.scrollTo) {
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
   }
@@ -403,6 +470,28 @@ const ExploreCoursesPage = () => {
   }
 
   const hasPriceFilter = minPriceInput !== "" || maxPriceInput !== ""
+  const selectedLanguageLabel =
+    languageFilterOptions.find((option) => option.value === selectedLanguage)
+      ?.label || selectedLanguage
+  const priceChipText = [minPriceInput, maxPriceInput]
+    .filter((value) => value !== "")
+    .map((value) => formatCurrencyVND(Number(value)))
+    .join(" - ")
+  const activeFilterChips = []
+  if (selectedLanguage !== "all") {
+    activeFilterChips.push({
+      key: "language",
+      label: `${sc.languagePrefix || "Ngôn ngữ:"} ${selectedLanguageLabel}`,
+      onRemove: () => handleSelectLanguage("all"),
+    })
+  }
+  if (hasPriceFilter) {
+    activeFilterChips.push({
+      key: "price",
+      label: `${sc.pricePrefix || "Giá:"} ${priceChipText}`,
+      onRemove: handleClearPriceFilter,
+    })
+  }
   const hasActiveModalFilters =
     hasPriceFilter || selectedStatus !== "all" || selectedLanguage !== "all"
   const hasActiveFilters =
@@ -513,7 +602,30 @@ const ExploreCoursesPage = () => {
 
           {/* Right Controls */}
           {contentType === "teachers" ? (
-            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 flex-wrap">
+              {/* Language Filter (keeps ?language= visible on the teachers tab) */}
+              <CourseSelectFilter
+                value={selectedLanguage}
+                onChange={handleSelectLanguage}
+                options={languageFilterOptions}
+                icon={Languages}
+                variant="ghost"
+              />
+
+              {selectedLanguage !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectLanguage("all")}
+                  aria-label={sc.clearFilters || "Xóa bộ lọc"}
+                  className="h-8 px-3 rounded-full bg-[#FFF0F2] dark:bg-rose-950/40 text-[#b20a1c] dark:text-[#FF6B6B] text-xs font-bold flex items-center gap-1.5 border border-rose-200/60 dark:border-rose-900/50 cursor-pointer hover:opacity-85 transition-all"
+                >
+                  <span className="truncate max-w-[140px]">
+                    {selectedLanguageLabel}
+                  </span>
+                  <X size={12} />
+                </button>
+              )}
+
               {/* Teacher Sort Filter */}
               <CourseSelectFilter
                 value={teacherSort}
@@ -530,11 +642,11 @@ const ExploreCoursesPage = () => {
               <ViewModeToggle
                 value={viewMode}
                 onChange={setViewMode}
-                className="hidden sm:flex"
+                className="flex shrink-0"
               />
             </div>
           ) : (
-            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 flex-wrap">
               {/* Filter Modal Trigger Button (< sm only) */}
               <button
                 type="button"
@@ -564,7 +676,7 @@ const ExploreCoursesPage = () => {
               <ViewModeToggle
                 value={viewMode}
                 onChange={setViewMode}
-                className="hidden sm:flex"
+                className="flex shrink-0"
               />
             </div>
           )}
@@ -595,6 +707,27 @@ const ExploreCoursesPage = () => {
                 </button>
               )
             })}
+          </div>
+        )}
+
+        {/* Row 3: Active modal-filter summary chips (language, price range) */}
+        {contentType !== "teachers" && activeFilterChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-slate-700 dark:text-gray-300 mr-1">
+              {sc.activeFiltersLabel || "Bộ lọc đang áp dụng:"}
+            </span>
+            {activeFilterChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.onRemove}
+                className="h-8 px-3 rounded-full bg-[#FFF0F2] dark:bg-rose-950/40 text-[#b20a1c] dark:text-[#FF6B6B] text-xs font-bold flex items-center gap-1.5 border border-rose-200/60 dark:border-rose-900/50 cursor-pointer hover:opacity-85 transition-all"
+                title={`${chip.label} — ${sc.clear || "Xóa"}`}
+              >
+                <span className="truncate max-w-[200px]">{chip.label}</span>
+                <X size={12} />
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -739,87 +872,12 @@ const ExploreCoursesPage = () => {
                     : `Hiển thị ${teachersList.length} trên ${totalTeachers} giảng viên`}
                 </p>
 
-                {/* Pagination controls */}
-                {teacherTotalPages > 1 && (
-                  <div className="flex items-center justify-center gap-3 pb-4 select-none flex-wrap">
-                    {/* First Page << */}
-                    <button
-                      type="button"
-                      aria-label="First page"
-                      onClick={() => handleTeacherPageChange(1)}
-                      disabled={teacherPage === 1}
-                      className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === 1
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
-                          : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                        }`}
-                    >
-                      <ChevronsLeft size={16} />
-                    </button>
+                <PaginationControls
+                  currentPage={teacherPage}
+                  totalPages={teacherTotalPages}
+                  onChange={handleTeacherPageChange}
+                />
 
-                    {/* Prev Page < */}
-                    <button
-                      type="button"
-                      aria-label="Previous page"
-                      onClick={() => handleTeacherPageChange(teacherPage - 1)}
-                      disabled={teacherPage === 1}
-                      className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === 1
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
-                          : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                        }`}
-                    >
-                      <ChevronLeft size={16} />
-                    </button>
-
-                    {/* Number buttons (e.g. 01, 02, 03) */}
-                    {Array.from(
-                      { length: teacherTotalPages },
-                      (_, i) => i + 1,
-                    ).map((p) => {
-                      const isActive = p === teacherPage
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => handleTeacherPageChange(p)}
-                          className={`w-[38px] h-[38px] rounded-full font-semibold text-sm flex items-center justify-center transition-all cursor-pointer ${isActive
-                              ? "bg-[#990011] text-white shadow-sm"
-                              : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30"
-                            }`}
-                        >
-                          {String(p).padStart(2, "0")}
-                        </button>
-                      )
-                    })}
-
-                    {/* Next Page > */}
-                    <button
-                      type="button"
-                      aria-label="Next page"
-                      onClick={() => handleTeacherPageChange(teacherPage + 1)}
-                      disabled={teacherPage === teacherTotalPages}
-                      className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === teacherTotalPages
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
-                          : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                        }`}
-                    >
-                      <ChevronRight size={16} />
-                    </button>
-
-                    {/* Last Page >> */}
-                    <button
-                      type="button"
-                      aria-label="Last page"
-                      onClick={() => handleTeacherPageChange(teacherTotalPages)}
-                      disabled={teacherPage === teacherTotalPages}
-                      className={`w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all ${teacherPage === teacherTotalPages
-                          ? "bg-[#7B7979] dark:bg-[#333333] text-[#E2E2E2] dark:text-gray-400 opacity-35 cursor-not-allowed"
-                          : "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                        }`}
-                    >
-                      <ChevronsRight size={16} />
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           )
@@ -944,15 +1002,10 @@ const ExploreCoursesPage = () => {
               }
             >
               {catalogItems.map((item, idx) => {
-                const isSecondLast =
-                  idx === Math.max(0, catalogItems.length - 2) ||
-                  (catalogItems.length === 1 && idx === 0)
-
                 if (item.isClassItem) {
                   const classLayout = resolveItemLayout(item, viewMode)
                   return (
                     <div
-                      ref={isSecondLast ? secondLastItemRef : null}
                       key={`cls-${item.id || idx}`}
                       className="h-full w-full"
                     >
@@ -971,7 +1024,6 @@ const ExploreCoursesPage = () => {
 
                 return (
                   <div
-                    ref={isSecondLast ? secondLastItemRef : null}
                     key={`crs-${item.id || idx}`}
                     className="h-full w-full"
                   >
@@ -990,12 +1042,21 @@ const ExploreCoursesPage = () => {
               })}
             </div>
 
-            {/* Infinite Scroll Bottom Spinner */}
-            {isFetching && currentPage > 1 && (
-              <div className="flex justify-center py-6">
-                <div className="w-8 h-8 border-2 border-[#b20a1c] border-t-transparent rounded-full animate-spin" />
-              </div>
-            )}
+            {/* Numbered Pagination */}
+            <div className="flex flex-col items-center justify-center gap-2 pt-2">
+              <p className="text-xs text-slate-500 dark:text-gray-400 font-normal text-center">
+                {c.showingResults
+                  ? c.showingResults
+                    .replace("{{count}}", String(catalogItems.length))
+                    .replace("{{total}}", String(totalCatalogItems))
+                  : `Hiển thị ${catalogItems.length} trên tổng số ${totalCatalogItems} kết quả`}
+              </p>
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={catalogTotalPages}
+                onChange={handleCatalogPageChange}
+              />
+            </div>
           </div>
         )}
       </div>

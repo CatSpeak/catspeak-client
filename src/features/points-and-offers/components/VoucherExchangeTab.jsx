@@ -16,6 +16,7 @@ const VoucherExchangeTab = ({
   isLoading = false,
   isError = false,
   onRetry,
+  isAuthenticated = true,
 }) => {
   const { t } = useLanguage()
   const pt = t.pointsAndOffers || {}
@@ -149,8 +150,16 @@ const VoucherExchangeTab = ({
           {vouchers.map((voucher) => (
             <VoucherCardItem
               key={voucher.id}
-              voucher={voucher}
-              userPoints={userPoints}
+              voucher={
+                isAuthenticated === false
+                  ? { ...voucher, isRedeemable: true }
+                  : voucher
+              }
+              userPoints={
+                isAuthenticated === false
+                  ? Math.max(voucher.pointsRequired ?? 0, userPoints)
+                  : userPoints
+              }
               onRedeem={onRedeemVoucher}
             />
           ))}

@@ -116,28 +116,26 @@ const MyCalendarPage = () => {
 
   return (
     <div className="w-full space-y-4">
-      <div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <PageTitle>{t.nav?.myCalendar || "Lịch của tôi"}</PageTitle>
-      </div>
 
-      <div className="flex flex-wrap gap-4">
         {isTeacher && (
-          <PillButton
-            variant="primary"
-            startIcon={<CalendarClock className="w-4 h-4" />}
-            onClick={() => navigate("/workspace/classes")}
-          >
-            {t.calendar?.changeTeachingSchedule || "Thay đổi lịch dạy"}
-          </PillButton>
-        )}
-        {isTeacher && (
-          <PillButton
-            variant="outline"
-            endIcon={<Plus className="w-4 h-4" />}
-            onClick={() => navigate("/workspace/events/create")}
-          >
-            {t.calendar?.createEvent || "Tạo sự kiện"}
-          </PillButton>
+          <div className="flex flex-wrap items-center gap-3">
+            <PillButton
+              variant="primary"
+              startIcon={<CalendarClock className="w-4 h-4" />}
+              onClick={() => navigate("/workspace/classes")}
+            >
+              {t.calendar?.changeTeachingSchedule || "Thay đổi lịch dạy"}
+            </PillButton>
+            <PillButton
+              variant="outline"
+              endIcon={<Plus className="w-4 h-4" />}
+              onClick={() => navigate("/workspace/events/create")}
+            >
+              {t.calendar?.createEvent || "Tạo sự kiện"}
+            </PillButton>
+          </div>
         )}
       </div>
 
@@ -191,7 +189,7 @@ const MyCalendarPage = () => {
 
           {isTeacher && effectiveTab === "event" && <EventTab />}
 
-          {isTeacher && activeTab === "teaching-schedule" && (
+          {isTeacher && effectiveTab === "teaching-schedule" && (
             <TeachingScheduleTab
               currentDate={currentDate}
               onPrev={handlePrev}

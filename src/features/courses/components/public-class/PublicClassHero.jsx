@@ -8,10 +8,12 @@ import {
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
+import { getTeacherSlugOrId } from "../../utils/teacherUtils"
 
 const PublicClassHero = ({
   classData,
   isEnrolled,
+  enrolledInCourse,
   isEnrolling,
   isUpcoming,
   enrollmentIssue,
@@ -31,6 +33,7 @@ const PublicClassHero = ({
     teacher.title ||
     c.defaultInstructor ||
     "CatSpeak Instructor"
+  const teacherSlugOrId = getTeacherSlugOrId(teacher)
   const teacherAvatar = getSafeMediaUrl(
     teacher.avatar || teacher.avatarImageUrl,
   )
@@ -112,9 +115,13 @@ const PublicClassHero = ({
           <div
             className="group cursor-pointer inline-flex items-center gap-3 pt-1 w-fit transition-all duration-200"
             onClick={() => {
-              const teacherId = teacher.accountId || teacher.id
-              if (teacherId) {
-                navigate(`/workspace/profile/${encodeURIComponent(String(teacherId))}`)
+              if (teacherSlugOrId) {
+                const basePath = window.location.pathname.startsWith("/workspace")
+                  ? "/workspace"
+                  : ""
+                navigate(
+                  `${basePath}/explore/teachers/${encodeURIComponent(String(teacherSlugOrId))}`,
+                )
               }
             }}
           >
@@ -150,6 +157,14 @@ const PublicClassHero = ({
                 className="h-10 sm:h-11 px-5 sm:px-6 rounded-full bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#b20a1c] dark:hover:bg-[#c9182b] text-white font-bold shadow-lg shadow-[#b20a1c]/40 transition-all transform hover:-translate-y-0.5 inline-flex items-center justify-center gap-2 text-sm cursor-pointer"
               >
                 {c.enterClass || pc.enterClass || "Vào Lớp Học"}
+              </button>
+            ) : enrolledInCourse ? (
+              <button
+                type="button"
+                disabled
+                className="h-10 sm:h-11 px-5 sm:px-6 rounded-full bg-slate-800 text-slate-400 font-bold inline-flex items-center justify-center gap-2 text-sm cursor-not-allowed"
+              >
+                {pc.alreadyEnrolledInCourse || "Đã đăng ký khóa này"}
               </button>
             ) : isUpcoming ? (
               <button

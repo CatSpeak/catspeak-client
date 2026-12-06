@@ -216,7 +216,7 @@ export default {
   eventTypePlaceholder: "Online or offline?",
   eventDescOptional: "Event description (optional)",
   descMaxChars: "Content must not exceed 150 words",
-  imageUploadHint: "Supports png, jpeg and svg formats.",
+  imageUploadHint: "Supports png, jpeg and webp formats.",
   imageUploadSize: "Size under 10MB",
   randomEventTitle: "Event Name",
   from: "From",
@@ -294,5 +294,13 @@ export default {
   viewMode: "View mode",
   monthView: "Month",
   weekView: "Week",
+  fetchError: "Failed to load event.",
+  workspaceFilterAll: "All",
+  workspaceSearchEvents: "Search events...",
+  workspaceNoResults: "No events match your filters.",
+  workspaceViewDetails: "View details",
+  mapTitle: "Map",
+  mapUnavailable: "Unable to load the map.",
+  onlineEventNoMap: "This is an online event, so no map is shown.",
 };
 

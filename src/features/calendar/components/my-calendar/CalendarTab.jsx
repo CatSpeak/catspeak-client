@@ -15,6 +15,7 @@ import DatePicker from "@/shared/components/ui/inputs/DatePicker"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { getEventTypeOptions } from "@/features/calendar/data/calendarConstants"
+import { formatCalendarMonthTitle } from "@/features/calendar/utils/calendarLocaleFormat"
 import useFilterModal from "@/features/calendar/hooks/useFilterModal"
 
 const CalendarTab = ({
@@ -43,12 +44,7 @@ const CalendarTab = ({
 
   const monthNum = currentDate.format("M")
   const yearNum = currentDate.format("YYYY")
-  let localizedMonth = `Tháng ${monthNum} ${yearNum}`
-  if (language === "en") {
-    localizedMonth = `${currentDate.locale("en").format("MMMM")} ${yearNum}`
-  } else if (language === "zh") {
-    localizedMonth = `${yearNum}年 ${monthNum}月`
-  }
+  const localizedMonth = formatCalendarMonthTitle(currentDate, language, t.calendar || {})
 
   const LEGEND = getEventTypeOptions(t, isTeacher)
 

@@ -16,6 +16,8 @@ vi.mock("@/shared/hooks/useSubmitLock", () => ({
   useSubmitLock: () => ({ runLocked: (fn) => fn() }),
 }))
 
+const authState = vi.hoisted(() => ({ isAuthenticated: true }))
+
 const apiFlags = vi.hoisted(() => ({
   overviewError: false,
   templatesError: false,
@@ -25,40 +27,63 @@ const apiFlags = vi.hoisted(() => ({
   inventoryRefetch: vi.fn(),
 }))
 
+const queryOptions = vi.hoisted(() => ({
+  overview: null,
+  history: null,
+  templates: null,
+  inventory: null,
+}))
+
+vi.mock("@/features/auth", () => ({
+  useAuth: () => authState,
+}))
+
 vi.mock("../api/pointApi", () => ({
-  useGetPointsOverviewQuery: () => ({
-    data: {
-      balance: 100,
-      expiringSoon: 0,
-      totalEarned: 100,
-      totalRedeemed: 0,
-      recentActivities: [],
-    },
-    isLoading: false,
-    isFetching: false,
-    isError: apiFlags.overviewError,
-    refetch: apiFlags.overviewRefetch,
-  }),
-  useGetPointsHistoryQuery: () => ({
-    data: [],
-    isLoading: false,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
-  useGetVoucherTemplatesQuery: () => ({
-    data: [],
-    isLoading: false,
-    isFetching: false,
-    isError: apiFlags.templatesError,
-    refetch: apiFlags.templatesRefetch,
-  }),
-  useGetVoucherInventoryQuery: () => ({
-    data: [],
-    isLoading: false,
-    isFetching: false,
-    isError: apiFlags.inventoryError,
-    refetch: apiFlags.inventoryRefetch,
-  }),
+  useGetPointsOverviewQuery: (_arg, options) => {
+    queryOptions.overview = options
+    return {
+      data: {
+        balance: 100,
+        expiringSoon: 0,
+        totalEarned: 100,
+        totalRedeemed: 0,
+        recentActivities: [],
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: apiFlags.overviewError,
+      refetch: apiFlags.overviewRefetch,
+    }
+  },
+  useGetPointsHistoryQuery: (_arg, options) => {
+    queryOptions.history = options
+    return {
+      data: [],
+      isLoading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }
+  },
+  useGetVoucherTemplatesQuery: (_arg, options) => {
+    queryOptions.templates = options
+    return {
+      data: [],
+      isLoading: false,
+      isFetching: false,
+      isError: apiFlags.templatesError,
+      refetch: apiFlags.templatesRefetch,
+    }
+  },
+  useGetVoucherInventoryQuery: (_arg, options) => {
+    queryOptions.inventory = options
+    return {
+      data: [],
+      isLoading: false,
+      isFetching: false,
+      isError: apiFlags.inventoryError,
+      refetch: apiFlags.inventoryRefetch,
+    }
+  },
   useRedeemVoucherMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
@@ -126,6 +151,7 @@ describe("usePointsAndOffers.handleGoToVault", () => {
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    authState.isAuthenticated = true
     apiFlags.overviewError = false
     apiFlags.templatesError = false
     apiFlags.inventoryError = false
@@ -173,6 +199,7 @@ describe("usePointsAndOffers error surfacing and voucher use", () => {
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    authState.isAuthenticated = true
     apiFlags.overviewError = false
     apiFlags.templatesError = false
     apiFlags.inventoryError = false
@@ -205,6 +232,16 @@ describe("usePointsAndOffers error surfacing and voucher use", () => {
     expect(readProbe("err-overview")).toBe("true")
     expect(readProbe("err-templates")).toBe("true")
     expect(readProbe("err-inventory")).toBe("true")
+  })
+
+  it("[BUG-10] skips private point queries for guests but loads voucher templates", () => {
+    authState.isAuthenticated = false
+    renderProbe()
+
+    expect(queryOptions.overview?.skip).toBe(true)
+    expect(queryOptions.history?.skip).toBe(true)
+    expect(queryOptions.inventory?.skip).toBe(true)
+    expect(queryOptions.templates?.skip).toBeFalsy()
   })
 
   it("copies the voucher code and navigates to explore-courses on use", async () => {

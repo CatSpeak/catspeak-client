@@ -117,31 +117,37 @@ const CourseTab = ({
           </div>
         )}
 
-        {/* ─── Tabs 2, 3, 4: Danh sách lớp học (Tất cả / Chưa mở / Đã đóng) ─── */}
+        {/* ─── Tabs 2, 3, 4: Danh sách lớp học (Đang mở / Chưa mở / Đã đóng) ─── */}
         {activeTab !== "overview" && (
           <div className="flex flex-col gap-4">
             {displayedClasses.length === 0 ? (
               <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-gray-200 dark:border-[#3F3F3F] p-10 text-center text-gray-400 font-medium flex flex-col items-center justify-center shadow-sm">
                 <span className="text-gray-800 dark:text-gray-200 text-base font-bold mb-1">
-                  {activeTab === "upcoming"
-                    ? scd.noUpcomingClasses ||
-                    "Chưa có lớp học nào sắp mở đăng ký"
-                    : activeTab === "closed"
-                      ? scd.noClosedClasses ||
-                      "Không có lớp học nào đã đóng đăng ký"
-                      : scd.noClasses ||
-                      c.student?.noClassesTitle ||
-                      "Chưa có lớp học nào"}
+                  {activeTab === "open"
+                    ? scd.noOpenClasses ||
+                    "Không có lớp học nào đang mở đăng ký"
+                    : activeTab === "upcoming"
+                      ? scd.noUpcomingClasses ||
+                      "Chưa có lớp học nào sắp mở đăng ký"
+                      : activeTab === "closed"
+                        ? scd.noClosedClasses ||
+                        "Không có lớp học nào đã đóng đăng ký"
+                        : scd.noClasses ||
+                        c.student?.noClassesTitle ||
+                        "Chưa có lớp học nào"}
                 </span>
                 <span className="text-sm text-gray-500 dark:text-gray-400 max-w-sm">
-                  {activeTab === "upcoming"
-                    ? scd.noUpcomingClassesDesc ||
-                    "Vui lòng quay lại sau hoặc xem các lớp học đang mở khác."
-                    : activeTab === "all"
-                      ? scd.noClassesDesc ||
-                      c.student?.noClassesDesc ||
-                      "Các lớp học mới sẽ được cập nhật sớm. Vui lòng quay lại sau."
-                      : ""}
+                  {activeTab === "open"
+                    ? scd.noOpenClassesDesc ||
+                    "Vui lòng quay lại sau hoặc xem các khóa học khác."
+                    : activeTab === "upcoming"
+                      ? scd.noUpcomingClassesDesc ||
+                      "Vui lòng quay lại sau hoặc xem các lớp học đang mở khác."
+                      : activeTab === "closed"
+                        ? scd.noClassesDesc ||
+                        c.student?.noClassesDesc ||
+                        "Các lớp học mới sẽ được cập nhật sớm. Vui lòng quay lại sau."
+                        : ""}
                 </span>
               </div>
             ) : (

@@ -73,6 +73,11 @@ describe("R1-1: MyCalendarPage tab guard does not destroy Teacher tab state", ()
     expect(resolveEffectiveTab(false, "event")).toBe("calendar")
     expect(resolveEffectiveTab(null, "event")).toBe("calendar")
     expect(resolveEffectiveTab(null, "calendar")).toBe("calendar")
+    expect(resolveEffectiveTab(true, "teaching-schedule")).toBe(
+      "teaching-schedule",
+    )
+    expect(resolveEffectiveTab(false, "teaching-schedule")).toBe("calendar")
+    expect(resolveEffectiveTab(null, "teaching-schedule")).toBe("calendar")
   })
 
   it("Student never renders EventTab (activeTab from state is ignored)", () => {

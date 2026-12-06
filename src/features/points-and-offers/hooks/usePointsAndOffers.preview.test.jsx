@@ -10,6 +10,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 
 vi.mock("react-redux", () => ({
   useSelector: () => ({ id: 1 }),
+  useDispatch: () => vi.fn(),
 }))
 
 vi.mock("@/shared/hooks/useSubmitLock", () => ({

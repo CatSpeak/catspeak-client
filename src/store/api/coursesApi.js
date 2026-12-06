@@ -843,7 +843,6 @@ export const coursesApi = baseApi.injectEndpoints({
               ? String(params.enrollmentStatus).toLowerCase()
               : undefined,
         },
-        extraOptions: { skipAuthHeader: true },
       }),
       transformResponse: (response) =>
         transformPaginatedResponse(response, transformExploreItem),
@@ -985,7 +984,6 @@ export const coursesApi = baseApi.injectEndpoints({
       query: (id) => ({
         url: `/explore/courses/${encodePathSegment(id)}`,
         method: "GET",
-        extraOptions: { skipAuthHeader: true },
       }),
       transformResponse: (response) => {
         const data = response?.data ?? response
@@ -1025,7 +1023,6 @@ export const coursesApi = baseApi.injectEndpoints({
       query: (id) => ({
         url: `/explore/classes/${encodePathSegment(id)}`,
         method: "GET",
-        extraOptions: { skipAuthHeader: true },
       }),
       transformResponse: (response) => {
         const data = response?.data ?? response
@@ -1187,7 +1184,6 @@ export const coursesApi = baseApi.injectEndpoints({
       query: () => ({
         url: "/commission-tiers/public",
         method: "GET",
-        extraOptions: { skipAuthHeader: true },
       }),
       transformResponse: (response) => {
         const data = response?.data ?? response

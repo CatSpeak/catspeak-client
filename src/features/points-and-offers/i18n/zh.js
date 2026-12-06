@@ -19,6 +19,16 @@ export const zh = {
       redeemNow: "立即兑换优惠券",
     },
 
+    // Guest CTA
+    guest: {
+      ctaTitle: "登录以赚取积分并兑换特惠",
+      ctaDescription:
+        "创建 CatSpeak 账号，通过学习与课程评价赚取积分，并兑换超值学费优惠券。",
+      login: "登录",
+      register: "立即注册",
+      offersTitle: "当前优惠",
+    },
+
     // Overview Tab
     overview: {
       stats: {

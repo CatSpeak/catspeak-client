@@ -14,6 +14,7 @@ import DatePicker from '@/shared/components/ui/inputs/DatePicker'
 import SearchInput from '@/shared/components/ui/inputs/SearchInput'
 import Popover from '@/shared/components/ui/Popover'
 import MenuItem from '@/shared/components/ui/MenuItem'
+import { formatCalendarMonthTitle } from '@/features/calendar/utils/calendarLocaleFormat'
 
 const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
   const { t, language } = useLanguage()
@@ -154,13 +155,7 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
 
   const monthNum = currentDate.format('M')
   const yearNum = currentDate.format('YYYY')
-
-  let localizedMonth = `Tháng ${monthNum} ${yearNum}`
-  if (language === 'en') {
-    localizedMonth = `${currentDate.locale('en').format('MMMM')} ${yearNum}`
-  } else if (language === 'zh') {
-    localizedMonth = `${yearNum}年 ${monthNum}月`
-  }
+  const localizedMonth = formatCalendarMonthTitle(currentDate, language, t.calendar || {})
 
   if (isLoading) return <LoadingSpinner className="py-20 flex justify-center w-full" />
 

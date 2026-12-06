@@ -8,6 +8,11 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const mediaState = vi.hoisted(() => ({ isMobile: false }))
 const mediaQuery = vi.hoisted(() => vi.fn())
 const setIsDesktopExpanded = vi.hoisted(() => vi.fn())
+const roleState = vi.hoisted(() => ({
+  isTeacherProfile: true,
+  isTeacher: false,
+  isStudent: true,
+}))
 
 vi.mock("@/shared/hooks/useMediaQuery", () => ({
   useMediaQuery: (query) => {
@@ -40,6 +45,7 @@ const t = {
     themeLight: "Sáng",
     themeDark: "Tối",
     themeSystem: "Hệ thống",
+    becomeInstructor: "Đăng ký giảng viên",
   },
   header: {
     profile: "Hồ sơ",
@@ -82,9 +88,7 @@ vi.mock("@/store/api/userApi", () => ({
 
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
   useRoleOverride: () => ({
-    isTeacherProfile: true,
-    isTeacher: false,
-    isStudent: true,
+    ...roleState,
     switchRole: vi.fn(),
     isSwitching: false,
   }),
@@ -194,6 +198,9 @@ describe("ISS-33: ProfileDropdown md breakpoint (768px)", () => {
   })
 
   it("swallows the dismissing click on the sidebar dock so it cannot toggle the sidebar", () => {
+    roleState.isTeacherProfile = true
+    roleState.isTeacher = false
+    roleState.isStudent = true
     mediaState.isMobile = false
     const dock = document.createElement("aside")
     dock.setAttribute("data-tour", "main-sidebar")
@@ -227,5 +234,58 @@ describe("ISS-33: ProfileDropdown md breakpoint (768px)", () => {
     )
     expect(dockClick).not.toHaveBeenCalled()
     expect(setIsDesktopExpanded).not.toHaveBeenCalled()
+  })
+})
+
+describe("[BA-BUG-12] instructor registration entry", () => {
+  beforeEach(() => {
+    mediaState.isMobile = false
+    roleState.isTeacherProfile = false
+    roleState.isTeacher = false
+    roleState.isStudent = true
+  })
+
+  afterEach(() => {
+    roleState.isTeacherProfile = true
+    roleState.isTeacher = false
+    roleState.isStudent = true
+    document.body.innerHTML = ""
+  })
+
+  it("shows the root shortcut and Settings -> Teacher Profile for students", () => {
+    const container = render()
+    clickAvatar(container)
+
+    expect(document.body.textContent).toContain("Đăng ký giảng viên")
+
+    const settingsTrigger = [...document.querySelectorAll("button")].find(
+      (button) => button.getAttribute("title") === "Cài đặt",
+    )
+    act(() => {
+      settingsTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(document.body.textContent).toContain("Hồ sơ giáo viên")
+    expect(document.body.textContent).toContain("Thông tin tài khoản")
+  })
+
+  it("hides Account Info from teachers but keeps Teacher Profile", () => {
+    roleState.isTeacherProfile = true
+    roleState.isTeacher = true
+    roleState.isStudent = false
+    const container = render()
+    clickAvatar(container)
+
+    expect(document.body.textContent).not.toContain("Đăng ký giảng viên")
+
+    const settingsTrigger = [...document.querySelectorAll("button")].find(
+      (button) => button.getAttribute("title") === "Cài đặt",
+    )
+    act(() => {
+      settingsTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(document.body.textContent).toContain("Hồ sơ giáo viên")
+    expect(document.body.textContent).not.toContain("Thông tin tài khoản")
   })
 })

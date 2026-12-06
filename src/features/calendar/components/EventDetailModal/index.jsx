@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner";
 import Modal from "@/shared/components/ui/Modal";
@@ -11,19 +11,25 @@ import EventDetailHeader from "./EventDetailHeader";
 import EventDetailBody from "./EventDetailBody";
 import EventDetailFooter from "./EventDetailFooter";
 import { useLanguage } from "@/shared/context/LanguageContext";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-const EventDetailModal = ({ event, onClose }) => {
+const EventDetailModal = ({ event, onClose, onEventReady }) => {
   const { t } = useLanguage();
   const cal = t.calendar || {};
   const navigate = useNavigate();
-  const { lang } = useParams();
-  const [overrideEvent, setOverrideEvent] = useState(null);
+  const readyKeyRef = useRef(null);
 
-  // Reset override if the base event changes
-  useEffect(() => {
-    setOverrideEvent(null);
-  }, [event]);
+  const baseEventKey = `${event?.eventId ?? event?.id ?? ""}|${event?.occurrenceId ?? ""}|${event?.token ?? ""}`;
+  const [overrideState, setOverrideState] = useState({
+    baseKey: null,
+    value: null,
+  });
+  // Derive instead of resetting in an effect: when the base event changes the
+  // stale occurrence override no longer applies.
+  const overrideEvent =
+    overrideState.baseKey === baseEventKey ? overrideState.value : null;
+  const setOverrideEvent = (value) =>
+    setOverrideState({ baseKey: baseEventKey, value });
 
   const currentEvent = overrideEvent || event;
 
@@ -72,8 +78,6 @@ const EventDetailModal = ({ event, onClose }) => {
     isFetchingOccurrence ||
     isFetchingShared;
 
-  if (!event) return null;
-
   let ev;
   if (occurrenceId) {
     ev = {
@@ -104,6 +108,17 @@ const EventDetailModal = ({ event, onClose }) => {
   if (sharedData?.shareLink) {
     ev.shareLink = sharedData.shareLink;
   }
+
+  useEffect(() => {
+    if (!event || isLoading || !ev) return;
+    const key = ev.occurrenceId ?? ev.eventId ?? ev.id;
+    if (key == null || readyKeyRef.current === key) return;
+    readyKeyRef.current = key;
+    onEventReady?.(ev);
+  }, [event, isLoading, ev, onEventReady]);
+
+  if (!event) return null;
+
   // const headerColor = ev.color || "#B91264"
 
 

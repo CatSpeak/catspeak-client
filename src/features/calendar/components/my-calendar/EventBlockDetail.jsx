@@ -8,8 +8,9 @@ import { useLanguage } from '@/shared/context/LanguageContext'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useTimezone } from '@/shared/hooks/useTimezone'
 import { getClassLanguageCode, getCommunityLang } from '@/shared/utils/navigation'
-import { getAddressHref } from '@/shared/utils/locationLink'
+import { getAddressHref, buildAddressQuery, googleMapsSearchUrl } from '@/shared/utils/locationLink'
 import SharePopover from '../EventDetailModal/SharePopover'
+import MapView from '../Mapview'
 import { getIsCreator } from '../../utils/eventPermissions'
 import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 
@@ -102,7 +103,7 @@ const EventBlockDetail = ({ event, open, onClose }) => {
               {statusLabel}
             </PillButton>
             <SharePopover
-              eventId={event.id || event._id}
+              eventId={event.eventId || event.occurrenceId}
               occurrenceId={event.occurrenceId}
               visibilityScope={event.visibilityScope}
               isCreator={getIsCreator(user, event)}
@@ -130,6 +131,24 @@ const EventBlockDetail = ({ event, open, onClose }) => {
           </div>
         )
     }
+  }
+
+  const renderLocationMap = (event) => {
+    if (event.isOnline || !(event.location || event.cityName)) return null
+
+    return (
+      <div className="flex flex-col gap-2">
+        <MapView compact dayEvents={[event]} selectedEvent={event} />
+        <a
+          href={googleMapsSearchUrl(buildAddressQuery(event))}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="self-start text-sm font-medium text-[#990011] dark:text-red-400 hover:underline"
+        >
+          {t.calendar?.openMaps || 'Mở Google Maps'}
+        </a>
+      </div>
+    )
   }
 
   return (
@@ -210,6 +229,9 @@ const EventBlockDetail = ({ event, open, onClose }) => {
 
         {/* Thumbnail */}
         {renderImage(event)}
+
+        {/* Offline map */}
+        {renderLocationMap(event)}
       </div>
 
       {/* Footer */}

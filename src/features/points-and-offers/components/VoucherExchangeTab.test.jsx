@@ -22,3 +22,31 @@ describe("VoucherExchangeTab error state", () => {
     )
   })
 })
+
+describe("[BUG-10] VoucherExchangeTab guest catalogue", () => {
+  it("keeps real vouchers redeemable so guests can open the login modal", () => {
+    const html = renderToStaticMarkup(
+      <VoucherExchangeTab
+        vouchers={[
+          {
+            id: "guest-voucher",
+            title: "Guest voucher",
+            pointsRequired: 100,
+            stock: 5,
+            isRedeemable: false,
+          },
+        ]}
+        isAuthenticated={false}
+      />,
+    )
+
+    expect(html).toContain("Guest voucher")
+    expect(html).toContain(translations.vi.pointsAndOffers.cards.redeemNow)
+    expect(html).not.toContain(
+      translations.vi.pointsAndOffers.cards.needMorePoints.replace(
+        "{{points}}",
+        "100",
+      ),
+    )
+  })
+})

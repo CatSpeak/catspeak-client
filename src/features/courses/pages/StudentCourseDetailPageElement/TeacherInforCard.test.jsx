@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import TeacherInforCard from "./TeacherInforCard"
 
 vi.mock("@/features/landing/utils/instructorUtils", () => ({
@@ -28,6 +29,59 @@ const renderCard = (teacher) =>
       navigate={vi.fn()}
     />,
   )
+
+let mountedRoot = null
+
+afterEach(() => {
+  if (mountedRoot) {
+    act(() => mountedRoot.unmount())
+    mountedRoot = null
+  }
+  document.body.innerHTML = ""
+})
+
+const clickProfile = (pathname) => {
+  window.history.replaceState({}, "", pathname)
+  const navigate = vi.fn()
+  const container = document.createElement("div")
+  document.body.appendChild(container)
+  mountedRoot = createRoot(container)
+  act(() => {
+    mountedRoot.render(
+      <TeacherInforCard
+        teacher={{ id: 77, name: "Guest Teacher", totalReviews: 5, rating: 4.9 }}
+        classes={[]}
+        rawCourse={{ language: "english" }}
+        scd={scd}
+        handleContactTeacher={vi.fn()}
+        navigate={navigate}
+      />,
+    )
+  })
+
+  const profileButton = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent.includes("Profile"),
+  )
+  act(() => {
+    profileButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+  })
+
+  return navigate
+}
+
+describe("TASK-187: guest teacher profile navigation", () => {
+  it("opens the public teacher profile outside the workspace", () => {
+    const navigate = clickProfile("/explore-courses/details/8")
+
+    expect(navigate).toHaveBeenCalledWith("/explore/teachers/77")
+  })
+
+  it("preserves the /workspace prefix inside the workspace", () => {
+    const navigate = clickProfile("/workspace/explore-courses/details/8")
+
+    expect(navigate).toHaveBeenCalledWith("/workspace/explore/teachers/77")
+  })
+})
 
 describe("TeacherInforCard i18n and PII", () => {
   it("renders the localized experience label", () => {

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from "react"
+import React, { useState, useRef, useMemo, useEffect } from "react"
 import { ChevronDown } from "lucide-react"
 import { AnimatePresence, motion as Motion } from "framer-motion"
 import { dropdownVariants } from "@/shared/constants/motion"
@@ -20,6 +20,15 @@ const CommunitySwitcher = () => {
   const dropdownRef = useRef(null)
 
   useClickOutside(dropdownRef, () => setIsOpen(false))
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setIsOpen(false)
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [isOpen])
 
   const supportedCodes = useMemo(() => LANGUAGE_CONFIG.map((c) => c.code), [])
 
@@ -54,10 +63,8 @@ const CommunitySwitcher = () => {
       location.pathname.startsWith(`/${currentCommunity}/`)
 
     if (isInsideEcosystem) {
-      window.location.href = getSwitchCommunityPath(
-        location.pathname,
-        currentCommunity,
-        newCode,
+      window.location.assign(
+        getSwitchCommunityPath(location.pathname, currentCommunity, newCode),
       )
     } else {
       window.location.reload()
@@ -69,6 +76,8 @@ const CommunitySwitcher = () => {
       <button
         type="button"
         onClick={() => setIsOpen((p) => !p)}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
         className="flex items-center gap-2 px-4 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer focus:outline-none"
       >
         <span className="text-cath-red-700 dark:text-white text-sm font-semibold">
@@ -87,7 +96,8 @@ const CommunitySwitcher = () => {
             initial="initial"
             animate="animate"
             exit="exit"
-            className="absolute top-full left-0 mt-2 min-w-[220px] z-50 origin-top-left rounded-xl border border-border dark:border-[#3F3F3F] shadow-xl bg-white dark:bg-[#1A1A1A] overflow-hidden"
+            role="listbox"
+            className="absolute top-full left-0 mt-2 min-w-[220px] z-[60] origin-top-left rounded-xl border border-border dark:border-[#3F3F3F] shadow-xl bg-white dark:bg-[#1A1A1A] overflow-hidden"
           >
             <div className="flex flex-col gap-1 p-1">
               {LANGUAGE_CONFIG.map((config) => {

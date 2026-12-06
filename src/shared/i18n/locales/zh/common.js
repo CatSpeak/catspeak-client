@@ -41,6 +41,49 @@ export default {
       ja: "日语",
     },
   },
+  workspaceGuest: {
+    login: "登录",
+    register: "注册",
+    hint: "登录以使用 CatSpeak 的完整功能。",
+    default: {
+      title: "登录后继续",
+      description:
+        "此功能需要 CatSpeak 账号。请登录或创建新账号后继续。",
+    },
+    profile: {
+      title: "您的工作区正在等待",
+      description:
+        "登录后即可查看个人资料、跟踪学习进度并管理您的账号。",
+    },
+    learning: {
+      title: "继续您的学习旅程",
+      description: "登录后即可查看您的课程、班级和作业。",
+    },
+    vocabulary: {
+      title: "个人生词本",
+      description: "登录后即可保存并复习您自己的词汇。",
+    },
+    myCalendar: {
+      title: "您的日历",
+      description: "登录后即可查看课程、活动和即将到来的预约。",
+    },
+    rooms: {
+      title: "您的学习房间",
+      description: "登录后即可加入并管理您的学习房间。",
+    },
+    recordings: {
+      title: "课程录像",
+      description: "登录后即可回看已录制的课程。",
+    },
+    reels: {
+      title: "个人 Reels",
+      description: "登录后即可查看并管理您的 Reels。",
+    },
+    points: {
+      title: "积分与特惠",
+      description: "登录后即可赚取积分并兑换精彩优惠。",
+    },
+  },
   nav: {
     home: "首页",
     rooms: "房间",
@@ -91,6 +134,7 @@ export default {
     recordings: "录像",
     myRooms: "我的房间",
     pointsAndOffers: "积分与特惠",
+    becomeInstructor: "申请成为教师",
     back: "返回",
     accountInfo: "账户信息",
     systemConfig: "系统设置",

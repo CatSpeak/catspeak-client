@@ -506,8 +506,11 @@ export default {
     // Tabs & Overview
     tabOverview: "概要",
     tabAllClasses: "利用可能なクラス（{{count}}）",
+    tabOpenClasses: "受付中（{{count}}）",
     tabUpcomingClasses: "開催予定（{{count}}）",
     tabClosedClasses: "受付終了（{{count}}）",
+    noOpenClasses: "現在受付中のクラスはありません",
+    noOpenClassesDesc: "しばらくしてから再度ご確認ください。",
     noUpcomingClasses: "受付中のクラスはまだありません",
     noUpcomingClassesDesc:
       "後でもう一度確認するか、他の受付中のクラスをご覧ください。",
@@ -527,7 +530,7 @@ export default {
     messageTeacher: "講師にメッセージ",
     rating: "評価",
     totalReviews: "レビュー",
-    classesCount: "クラス",
+    classesCount: "担当クラス",
     defaultBio:
       "言語教育と生徒スキル開発に長年の経験を持つ献身的な講師。",
 
@@ -2762,6 +2765,11 @@ export default {
     notFoundDesc:
       "クラスが削除されたか、URLが無効な可能性があります。コースの探索に戻ってください。",
     exploreOtherBtn: "他のクラスを探索",
+    alreadyEnrolledInCourse: "このコースに登録済みです",
+    loadErrorTitle: "クラス情報を読み込めません",
+    loadErrorDesc: "データの読み込み中にエラーが発生しました。もう一度お試しください。",
+    retry: "再試行",
+    backToCatalog: "カタログに戻る",
     overviewTitle: "クラス詳細の概要",
     defaultDescription:
       "このクラスは、コア理論と実践的なコミュニケーション活動を組み合わせた、インタラクティブな学習環境を提供します。",

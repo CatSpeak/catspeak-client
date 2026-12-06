@@ -4,4 +4,6 @@
  * `state.activeTab === "event"` request intact until the role resolves.
  */
 export const resolveEffectiveTab = (isTeacher, activeTab) =>
-  !isTeacher && activeTab === "event" ? "calendar" : activeTab
+  !isTeacher && (activeTab === "event" || activeTab === "teaching-schedule")
+    ? "calendar"
+    : activeTab

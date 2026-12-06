@@ -79,6 +79,8 @@ const PointsAndOffersPage = () => {
     refetchOverview,
     refetchTemplates,
     refetchInventory,
+    isAuthenticated,
+    openAuthModal,
   } = usePointsAndOffers()
 
   return (
@@ -122,10 +124,14 @@ const PointsAndOffersPage = () => {
             userPoints={userPoints}
             earningMethods={earningMethods}
             pointHistory={recentActivities}
-            redeemableVouchers={redeemablePreviewVouchers}
+            redeemableVouchers={
+              isAuthenticated === false ? vouchers : redeemablePreviewVouchers
+            }
             onNavigateTab={setActiveTab}
             onRedeemVoucher={handleOpenExchangeModal}
             isError={isErrorOverview || isErrorTemplates}
+            isAuthenticated={isAuthenticated}
+            openAuthModal={openAuthModal}
             onRetry={() => {
               refetchOverview()
               refetchTemplates()
@@ -153,6 +159,7 @@ const PointsAndOffersPage = () => {
             isError={isErrorTemplates}
             onRetry={refetchTemplates}
             isLoading={isLoadingTemplates || isFetchingTemplates}
+            isAuthenticated={isAuthenticated}
           />
         )}
 
@@ -168,6 +175,7 @@ const PointsAndOffersPage = () => {
             isError={isErrorInventory}
             onRetry={refetchInventory}
             isLoading={isLoadingInventory || isFetchingInventory}
+            isAuthenticated={isAuthenticated}
           />
         )}
 
@@ -180,6 +188,7 @@ const PointsAndOffersPage = () => {
             onPageChange={setHistoryPage}
             historyPageSize={historyPageSize}
             isLoading={isLoadingHistory || isFetchingHistory}
+            isAuthenticated={isAuthenticated}
           />
         )}
       </TabContent>

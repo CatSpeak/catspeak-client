@@ -19,6 +19,16 @@ export const ja = {
       redeemNow: "今すぐバウチャーを交換",
     },
 
+    // Guest CTA
+    guest: {
+      ctaTitle: "ログインしてポイントを貯めて特典と交換",
+      ctaDescription:
+        "CatSpeak アカウントを作成すると、学習やコース評価でポイントを貯め、お得な学費バウチャーと交換できます。",
+      login: "ログイン",
+      register: "今すぐ登録",
+      offersTitle: "利用可能な特典",
+    },
+
     // Overview Tab
     overview: {
       stats: {

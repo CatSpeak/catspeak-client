@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import {
   Trash2,
@@ -89,6 +89,23 @@ const CreateEventPage = () => {
   const [mobileTab, setMobileTab] = useState("create"); // "create" | "draft"
   const [draftSaved, setDraftSaved] = useState(false);
   const [showDeleteDraftConfirm, setShowDeleteDraftConfirm] = useState(null); // draft id
+  const [selectedCoords, setSelectedCoords] = useState(null);
+  const [selectedPlaceNames, setSelectedPlaceNames] = useState({
+    cityName: "",
+    countryName: "",
+  });
+  const [locationNames, setLocationNames] = useState({
+    cityName: "",
+    countryName: "",
+  });
+
+  const handleLocationNamesChange = useCallback(({ cityName = "", countryName = "" }) => {
+    setLocationNames((prev) =>
+      prev.cityName === cityName && prev.countryName === countryName
+        ? prev
+        : { cityName, countryName },
+    );
+  }, []);
 
   const handleSaveDraft = async () => {
     try {
@@ -298,6 +315,76 @@ const CreateEventPage = () => {
   const previewEnd = form.endTime
     ? formatTime(form.endTime)
     : "hh/mm";
+
+  // Debounce the location so the preview map does not geocode on every keystroke.
+  const [debouncedLocation, setDebouncedLocation] = useState(
+    (editEvent?.location || "").trim(),
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedLocation((form.eventLocation || "").trim());
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [form.eventLocation]);
+
+  const previewLocation = debouncedLocation;
+  const previewIsOnline = form.isOnline === true;
+  const previewCityName =
+    selectedPlaceNames.cityName || locationNames.cityName;
+  const previewCountryName =
+    selectedPlaceNames.countryName || locationNames.countryName;
+  const previewLat = selectedCoords?.lat ?? null;
+  const previewLng = selectedCoords?.lng ?? null;
+
+  const previewEvents = useMemo(() => {
+    if (!previewLocation || previewIsOnline) return [];
+    return [
+      {
+        id: "preview",
+        location: previewLocation,
+        cityName: previewCityName,
+        countryName: previewCountryName,
+        lat: previewLat,
+        lng: previewLng,
+        isOnline: false,
+      },
+    ];
+  }, [
+    previewLocation,
+    previewIsOnline,
+    previewCityName,
+    previewCountryName,
+    previewLat,
+    previewLng,
+  ]);
+
+  const handleLocationChange = (value) => {
+    form.setEventLocation(value);
+    setSelectedCoords(null);
+    setSelectedPlaceNames({ cityName: "", countryName: "" });
+    if (form.errors?.eventLocation) {
+      form.setErrors((prev) => ({ ...prev, eventLocation: undefined }));
+    }
+  };
+
+  const handleSelectPlace = ({
+    lat,
+    lon,
+    address,
+    cityName,
+    countryName,
+  } = {}) => {
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      setSelectedCoords({ lat, lon });
+    } else {
+      setSelectedCoords(null);
+    }
+    setSelectedPlaceNames({
+      cityName: cityName || "",
+      countryName: countryName || "",
+    });
+    if (address) form.setEventLocation(address);
+  };
 
   return (
     <div className=" min-h-screen bg-primaryBg dark:bg-[#0F0F0F]">
@@ -631,14 +718,9 @@ const CreateEventPage = () => {
                   form.setErrors((prev) => ({ ...prev, cityId: undefined }));
               }}
               eventLocation={form.eventLocation}
-              onLocationChange={(val) => {
-                form.setEventLocation(val);
-                if (form.errors?.eventLocation)
-                  form.setErrors((prev) => ({
-                    ...prev,
-                    eventLocation: undefined,
-                  }));
-              }}
+              onLocationChange={handleLocationChange}
+              onSelectPlace={handleSelectPlace}
+              onLocationNamesChange={handleLocationNamesChange}
               // description={form.description}
               // onDescriptionChange={form.setDescription}
               maxParticipants={form.maxParticipants}
@@ -898,28 +980,25 @@ const CreateEventPage = () => {
 
             {/* Map section */}
             <div className="mt-4">
-              <h2 className=" text-lg font-bold text-black dark:text-white mb-4">Bản đồ</h2>
-              <div className=" relative z-0 ">
-                <MapView
-                  dayEvents={
-                    form.eventLocation && !form.isOnline
-                      ? [
-                          {
-                            id: "preview",
-                            title: previewTitle || "Sự kiện được đánh dấu",
-                            location: form.eventLocation,
-                            isOnline: false,
-                          },
-                        ]
-                      : []
-                  }
-                  selectedEvent={
-                    form.eventLocation && !form.isOnline
-                      ? { id: "preview" }
-                      : null
-                  }
-                />
-              </div>
+              <h2 className=" text-lg font-bold text-black dark:text-white mb-4">
+                {cal.mapTitle || "Bản đồ"}
+              </h2>
+              {form.isOnline === true ? (
+                <div className="rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 text-sm text-gray-500 dark:text-neutral-400">
+                  {cal.onlineEventNoMap ||
+                    "This is an online event, so no map is shown."}
+                </div>
+              ) : (
+                <div className=" relative z-0 ">
+                  <MapView
+                    dayEvents={previewEvents}
+                    selectedEvent={
+                      previewEvents.length ? { id: "preview" } : null
+                    }
+                    visible={mobileTab === "create"}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

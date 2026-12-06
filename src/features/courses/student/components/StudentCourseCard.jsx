@@ -16,10 +16,8 @@ import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const StudentCourseCard = ({
   course,
-  isEnrolled,
   viewMode = "grid",
   onViewDetails,
-  onJoin,
   onShare,
   t: propsT,
   index,
@@ -47,11 +45,13 @@ const StudentCourseCard = ({
   const [avatarError, setAvatarError] = useState(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setThumbSrc(thumbnailUrl || defaultCourseThumbnail)
     setThumbError(false)
   }, [thumbnailUrl])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAvatarError(false)
   }, [teacherAvatar])
 
@@ -106,7 +106,7 @@ const StudentCourseCard = ({
     ? `${course.duration} ${c.hoursUnit || "giờ"}`
     : null
 
-  const closingSoon = isClosingSoon(minEnrollmentEnd, Date.now(), 1)
+  const closingSoon = isClosingSoon(minEnrollmentEnd)
 
   const slotsTemplate =
     Number(remainingSlots) === 1 && language === "en"

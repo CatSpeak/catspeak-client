@@ -14,12 +14,18 @@ import {
 } from "@/store/api/eventsApi"
 import ErrorMessage from "@/shared/components/ui/indicators/ErrorMessage"
 import TablePagination from "@/features/courses/components/shared/TablePagination"
+import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 
 import RegistrationsModal from "../workspace-events/RegistrationsModal"
 import EventFetcher from "../workspace-events/EventFetcher"
 import WorkspaceEventCard from "../workspace-events/WorkspaceEventCard"
+import StatCard from "../workspace-events/StatCard"
+import EventDetailModal from "../EventDetailModal/index"
 import { EmptyState } from "@/shared/components/ui/indicators"
 import { PillButton } from "@/shared/components/ui/buttons"
+import { getEventId } from "../../utils/eventPermissions"
+
+const STATUS_FILTERS = ["all", "upcoming", "past"]
 
 const EventTab = () => {
   const { t } = useLanguage()
@@ -33,7 +39,10 @@ const EventTab = () => {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [registrationsTarget, setRegistrationsTarget] = useState(null) // { occurrenceId, title }
   const [editFetch, setEditFetch] = useState(null)
+  const [detailTarget, setDetailTarget] = useState(null)
   const [currentPage, setCurrentPage] = useState(1)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
   const pageSize = 10
 
   const { data, isLoading, error } = useGetMyEventsQuery(undefined, {
@@ -43,11 +52,58 @@ const EventTab = () => {
 
   const events = useMemo(() => data?.occurrences || [], [data])
 
+  // KPI stats — same derivation as WorkspaceEventsPage
+  const stats = useMemo(() => {
+    const now = new Date()
+    return {
+      total: events.length,
+      upcoming: events.filter(
+        (e) => e.startTime && new Date(e.startTime) >= now,
+      ).length,
+      past: events.filter(
+        (e) => e.startTime && new Date(e.startTime) < now,
+      ).length,
+    }
+  }, [events])
+
+  // Search + status filtering
+  const filteredEvents = useMemo(() => {
+    const now = new Date()
+    const query = searchQuery.trim().toLowerCase()
+
+    return events.filter((event) => {
+      if (statusFilter !== "all") {
+        if (!event.startTime) return false
+        const isPast = new Date(event.startTime) < now
+        if (statusFilter === "past" && !isPast) return false
+        if (statusFilter === "upcoming" && isPast) return false
+      }
+
+      if (!query) return true
+      return [event.title, event.location, event.cityName, event.countryName]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query))
+    })
+  }, [events, searchQuery, statusFilter])
+
   // Pagination logic
-  const totalPages = Math.max(1, Math.ceil(events.length / pageSize))
+  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / pageSize))
   const paginatedEvents = useMemo(() => {
-    return events.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  }, [events, currentPage, pageSize])
+    return filteredEvents.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    )
+  }, [filteredEvents, currentPage, pageSize])
+
+  const handleSearchChange = useCallback((value) => {
+    setSearchQuery(value)
+    setCurrentPage(1)
+  }, [])
+
+  const handleStatusChange = useCallback((value) => {
+    setStatusFilter(value)
+    setCurrentPage(1)
+  }, [])
 
   // Handlers
   const handleEditClick = useCallback((eventId, title) => {
@@ -68,7 +124,7 @@ const EventTab = () => {
     (err) => {
       setEditFetch(null)
       toast.error(
-        err?.data?.message || cal.deleteError || "Failed to load event.",
+        err?.data?.message || cal.fetchError || "Failed to load event.",
       )
     },
     [cal],
@@ -100,14 +156,79 @@ const EventTab = () => {
     setRegistrationsTarget({ occurrenceId, title })
   }, [])
 
+  const handleOpenDetail = useCallback((event) => {
+    setDetailTarget({
+      eventId: getEventId(event),
+      occurrenceId: event.isRecurringGroup
+        ? undefined
+        : event.occurrenceId ?? undefined,
+    })
+  }, [])
+
   const handleCreateEvent = useCallback(() => {
     navigate(`/workspace/events/create`, {
       state: { from: window.location.pathname },
     })
   }, [navigate])
 
+  const statusLabels = {
+    all: cal.workspaceFilterAll || "All",
+    upcoming: cal.workspaceUpcoming || "Upcoming",
+    past: cal.workspacePast || "Past",
+  }
+
   return (
     <div className="w-full bg-white dark:bg-[#1A1A1A] rounded-xl border border-border dark:border-[#3F3F3F] p-4 flex flex-col gap-4 text-gray-800 dark:text-gray-200">
+      {/* KPI stats */}
+      {!isLoading && !error && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <StatCard
+            label={cal.workspaceTotalEvents || "Total Events"}
+            value={stats.total}
+          />
+          <StatCard
+            label={cal.workspaceUpcoming || "Upcoming"}
+            value={stats.upcoming}
+          />
+          <StatCard label={cal.workspacePast || "Past"} value={stats.past} />
+        </div>
+      )}
+
+      {/* Search + status filter */}
+      {!isLoading && !error && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <SearchInput
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onClear={() => handleSearchChange("")}
+            placeholder={cal.workspaceSearchEvents || "Search events..."}
+            className="w-full sm:max-w-xs !h-11"
+            inputClassName="!text-sm"
+            buttonClassName="!w-8 !h-8"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            {STATUS_FILTERS.map((filter) => {
+              const active = statusFilter === filter
+              return (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => handleStatusChange(filter)}
+                  aria-pressed={active}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                    active
+                      ? "bg-[#990011] text-white border-transparent dark:bg-red-600"
+                      : "bg-white dark:bg-[#272727] text-gray-600 dark:text-neutral-300 border-border dark:border-[#3F3F3F] hover:bg-gray-50 dark:hover:bg-[#3D3D3D]"
+                  }`}
+                >
+                  {statusLabels[filter]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Content */}
       <div>
         {isLoading ? (
@@ -132,7 +253,9 @@ const EventTab = () => {
         ) : error ? (
           <ErrorMessage
             message={
-              error?.data?.message || "Failed to load events. Please try again."
+              error?.data?.message ||
+              cal.fetchError ||
+              "Failed to load events. Please try again."
             }
           />
         ) : events.length === 0 ? (
@@ -157,13 +280,18 @@ const EventTab = () => {
               </PillButton>
             }
           />
+        ) : filteredEvents.length === 0 ? (
+          <EmptyState
+            message={cal.workspaceNoResults || "No events match your filters."}
+            variant="simple"
+          />
         ) : (
           /* Event grid */
           <div className="flex flex-col gap-2">
             <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
-              {events.length === 1
+              {filteredEvents.length === 1
                 ? `1 ${cal.event || "sự kiện"}`
-                : `${events.length} ${cal.event || "sự kiện"}`}
+                : `${filteredEvents.length} ${cal.event || "sự kiện"}`}
             </p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {paginatedEvents.map((event, idx) => (
@@ -171,6 +299,7 @@ const EventTab = () => {
                   key={event.recurringEventId ?? event.id ?? idx}
                   event={event}
                   cal={cal}
+                  onOpenDetail={handleOpenDetail}
                   onEditClick={handleEditClick}
                   onDeleteClick={handleDeleteClick}
                   onViewRegistrations={handleViewRegistrations}
@@ -181,7 +310,7 @@ const EventTab = () => {
               <TablePagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                totalCount={events.length}
+                totalCount={filteredEvents.length}
                 limit={pageSize}
                 onPageChange={setCurrentPage}
                 t={t}
@@ -197,6 +326,14 @@ const EventTab = () => {
           eventId={editFetch.eventId}
           onReady={handleFetchReady}
           onError={handleFetchError}
+        />
+      )}
+
+      {/* Event detail modal */}
+      {detailTarget && (
+        <EventDetailModal
+          event={detailTarget}
+          onClose={() => setDetailTarget(null)}
         />
       )}
 

@@ -374,23 +374,23 @@ const ProfileDropdown = () => {
               isFirst: false,
               isLast: false,
             })}
-            {renderItem({
-              key: "accountInfo",
-              icon: <User />,
-              label: t.nav?.accountInfo || "Thông tin tài khoản",
-              onClick: handleAccountClick,
-              isFirst: false,
-              isLast: !isTeacherProfile && false,
-            })}
-            {isTeacherProfile &&
+            {!isTeacher &&
               renderItem({
-                key: "instructor",
-                icon: <GraduationCap />,
-                label: t.nav?.instructor || "Hồ sơ giáo viên",
-                onClick: handleInstructorClick,
+                key: "accountInfo",
+                icon: <User />,
+                label: t.nav?.accountInfo || "Thông tin tài khoản",
+                onClick: handleAccountClick,
                 isFirst: false,
                 isLast: false,
               })}
+            {renderItem({
+              key: "instructor",
+              icon: <GraduationCap />,
+              label: t.nav?.instructor || "Hồ sơ giáo viên",
+              onClick: handleInstructorClick,
+              isFirst: false,
+              isLast: false,
+            })}
             {renderItem({
               key: "billing",
               icon: <CreditCard />,
@@ -574,6 +574,19 @@ const ProfileDropdown = () => {
                 hasSubmenu: true,
                 rightText: currentRoleOption?.label,
                 onClick: () => openView("role"),
+                isFirst: false,
+                isLast: false,
+              })}
+
+            {!isTeacherProfile &&
+              renderItem({
+                key: "becomeInstructor",
+                icon: <GraduationCap />,
+                label: t.nav?.becomeInstructor || "Đăng ký giảng viên",
+                rightContent: (
+                  <ChevronRightIcon className="w-4 h-4 text-gray-400 dark:text-[#AAAAAA]" />
+                ),
+                onClick: handleInstructorClick,
                 isFirst: false,
                 isLast: false,
               })}

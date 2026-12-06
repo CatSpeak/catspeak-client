@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { Star, Users, GraduationCap, ArrowRight, Check } from "lucide-react"
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import {
@@ -19,6 +19,8 @@ const TeacherCard = ({
   viewMode = "grid",
 }) => {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const isWorkspace = pathname.startsWith("/workspace")
   const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
 
   if (!teacher) return null
@@ -45,7 +47,8 @@ const TeacherCard = ({
     if (onViewProfile) {
       onViewProfile(teacher)
     } else if (slugOrId) {
-      navigate(`/explore/teachers/${encodeURIComponent(slugOrId)}`)
+      const basePath = isWorkspace ? "/workspace" : ""
+      navigate(`${basePath}/explore/teachers/${encodeURIComponent(slugOrId)}`)
     }
   }
 

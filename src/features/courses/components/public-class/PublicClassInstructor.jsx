@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react"
+import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { BadgeCheck, Briefcase } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getSafeMediaUrl } from "../../utils/courseUtils"
+import { getTeacherSlugOrId } from "../../utils/teacherUtils"
 import { parseLanguages, getExperienceBadgeText } from "@/features/landing/utils/instructorUtils"
 
 const PublicClassInstructor = ({ classData }) => {
@@ -19,6 +20,7 @@ const PublicClassInstructor = ({ classData }) => {
     c.defaultInstructor ||
     "CatSpeak Instructor"
   const teacherTitle = teacher.title || ""
+  const teacherSlugOrId = getTeacherSlugOrId(teacher)
   const teacherAvatar = getSafeMediaUrl(
     teacher.avatar || teacher.avatarImageUrl || teacher.avatarUrl,
   )
@@ -29,10 +31,13 @@ const PublicClassInstructor = ({ classData }) => {
     teacher.description ||
     pc.defaultTeacherBio ||
     "Giảng viên giàu kinh nghiệm huấn luyện giao tiếp phản xạ ngôn ngữ chuẩn quốc tế. Hơn 8 năm kinh nghiệm giảng dạy cho các doanh nghiệp và học viên trên toàn quốc."
-  const experienceBadge = useMemo(() => {
-    const langs = parseLanguages(teacher.teachLanguages ?? teacher.languagesTeach ?? teacher.languages)
-    return getExperienceBadgeText(langs, t, language || "vi")
-  }, [teacher.teachLanguages, teacher.languagesTeach, teacher.languages, t, language])
+  const experienceBadge = getExperienceBadgeText(
+    parseLanguages(
+      teacher.teachLanguages ?? teacher.languagesTeach ?? teacher.languages,
+    ),
+    t,
+    language || "vi",
+  )
 
   return (
     <div id="instructor" className="scroll-mt-24">
@@ -45,9 +50,13 @@ const PublicClassInstructor = ({ classData }) => {
         <div
           className="group cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6 w-fit transition-all duration-200"
           onClick={() => {
-            const teacherId = teacher.accountId || teacher.id
-            if (teacherId) {
-              navigate(`/workspace/profile/${encodeURIComponent(String(teacherId))}`)
+            if (teacherSlugOrId) {
+              const basePath = window.location.pathname.startsWith("/workspace")
+                ? "/workspace"
+                : ""
+              navigate(
+                `${basePath}/explore/teachers/${encodeURIComponent(String(teacherSlugOrId))}`,
+              )
             }
           }}
         >

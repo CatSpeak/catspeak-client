@@ -41,6 +41,49 @@ export default {
       ja: "日本語",
     },
   },
+  workspaceGuest: {
+    login: "ログイン",
+    register: "新規登録",
+    hint: "ログインすると CatSpeak のすべての機能を利用できます。",
+    default: {
+      title: "ログインして続行",
+      description:
+        "この機能には CatSpeak アカウントが必要です。ログインするか新規登録してください。",
+    },
+    profile: {
+      title: "ワークスペースが待っています",
+      description:
+        "ログインするとプロフィールの確認、学習進捗の管理、アカウント設定ができます。",
+    },
+    learning: {
+      title: "学習を続けましょう",
+      description: "ログインするとコース、クラス、課題を確認できます。",
+    },
+    vocabulary: {
+      title: "マイ単語帳",
+      description: "ログインすると自分の単語を保存して復習できます。",
+    },
+    myCalendar: {
+      title: "あなたのカレンダー",
+      description: "ログインするとクラス、イベント、今後の予定を確認できます。",
+    },
+    rooms: {
+      title: "あなたの学習ルーム",
+      description: "ログインすると学習ルームに参加して管理できます。",
+    },
+    recordings: {
+      title: "レッスン録画",
+      description: "ログインすると録画したレッスンを視聴できます。",
+    },
+    reels: {
+      title: "マイ Reels",
+      description: "ログインすると自分の Reels を閲覧・管理できます。",
+    },
+    points: {
+      title: "ポイントと特典",
+      description: "ログインするとポイントを貯めてお得な特典と交換できます。",
+    },
+  },
   nav: {
     home: "ホーム",
     rooms: "ルーム",
@@ -91,6 +134,7 @@ export default {
     recordings: "録画",
     myRooms: "マイルーム",
     pointsAndOffers: "ポイントと特典",
+    becomeInstructor: "講師に登録",
     back: "戻る",
     accountInfo: "アカウント情報",
     systemConfig: "システム設定",

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
-import { MemoryRouter } from "react-router-dom"
-import { describe, expect, it } from "vitest"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
+import { afterEach, describe, expect, it } from "vitest"
 import TeacherCard from "./TeacherCard"
 
 const teacher = {
@@ -62,6 +63,71 @@ const renderCard = (viewMode, props = {}) => {
   container.innerHTML = html
   return container.firstElementChild
 }
+
+const LocationProbe = () => {
+  const location = useLocation()
+  return <span data-testid="location">{location.pathname}</span>
+}
+
+let mountedRoot = null
+
+const mountTeacherCard = (initialPath) => {
+  const container = document.createElement("div")
+  document.body.appendChild(container)
+  mountedRoot = createRoot(container)
+  act(() => {
+    mountedRoot.render(
+      <MemoryRouter initialEntries={[initialPath]}>
+        <Routes>
+          <Route
+            path="*"
+            element={<TeacherCard teacher={teacher} t={t} viewMode="grid" />}
+          />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+  })
+  return container
+}
+
+afterEach(() => {
+  if (mountedRoot) {
+    act(() => mountedRoot.unmount())
+    mountedRoot = null
+  }
+  document.body.innerHTML = ""
+})
+
+describe("TASK-187: workspace-aware teacher navigation", () => {
+  it("preserves the /workspace prefix for teacher profiles", () => {
+    const container = mountTeacherCard("/workspace/explore-courses")
+
+    act(() => {
+      container
+        .querySelector(".group")
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(container.querySelector('[data-testid="location"]').textContent).toBe(
+      "/workspace/explore/teachers/1",
+    )
+  })
+
+  it("uses the public teacher path outside the workspace", () => {
+    const container = mountTeacherCard("/explore-courses")
+
+    act(() => {
+      container
+        .querySelector(".group")
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(container.querySelector('[data-testid="location"]').textContent).toBe(
+      "/explore/teachers/1",
+    )
+  })
+})
 
 describe("ISS-47: TeacherCard layout modes", () => {
   it("renders a horizontal row for list mode", () => {

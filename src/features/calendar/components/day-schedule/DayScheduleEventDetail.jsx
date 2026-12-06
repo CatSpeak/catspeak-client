@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Clock, MapPin, Globe, ChevronLeft, Tag, ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal";
@@ -15,8 +15,9 @@ import useScrollLock from "@/shared/hooks/useScrollLock";
 import useMediaQuery from "@/shared/hooks/useMediaQuery";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getIsCreator, getEventId } from "../../utils/eventPermissions";
-import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink";
+import { isGoogleMapsUrl, isUrl, buildAddressQuery, googleMapsSearchUrl } from "@/shared/utils/locationLink";
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
+import MapView from "../Mapview";
 
 const DayScheduleEventDetail = ({
   selectedEvent,
@@ -32,8 +33,8 @@ const DayScheduleEventDetail = ({
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   useScrollLock(!isDesktop);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
-  const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null);
+  const [expandedDescriptionKey, setExpandedDescriptionKey] = useState(null);
   const ev = fullEvent || selectedEvent || {};
 
   const safeThumbnailUrl = getSafeMediaUrl(ev.thumbnailUrl);
@@ -41,10 +42,7 @@ const DayScheduleEventDetail = ({
     Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
 
   const eventKey = ev.occurrenceId ?? ev.eventId ?? ev.id;
-
-  useEffect(() => {
-    setIsDescExpanded(false);
-  }, [eventKey]);
+  const isDescExpanded = expandedDescriptionKey === eventKey;
 
   const startTime = ev.startTime
     ? formatEventDateTimeLocalized(ev.startTime, userTimeZone, language)
@@ -142,7 +140,9 @@ const DayScheduleEventDetail = ({
           {isDescriptionLong && (
             <button
               type="button"
-              onClick={() => setIsDescExpanded((prev) => !prev)}
+              onClick={() =>
+                setExpandedDescriptionKey(isDescExpanded ? null : eventKey)
+              }
               className="self-start mb-8 text-sm font-semibold text-[#990011] dark:text-red-400 hover:underline"
             >
               {isDescExpanded
@@ -205,6 +205,21 @@ const DayScheduleEventDetail = ({
               )}
             </div>
           </div>
+
+          {/* Offline map */}
+          {!ev.isOnline && (ev.location || ev.cityName) && (
+            <div className="flex flex-col gap-2">
+              <MapView compact dayEvents={[ev]} selectedEvent={ev} />
+              <a
+                href={googleMapsSearchUrl(buildAddressQuery(ev))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start text-sm font-semibold text-[#990011] dark:text-red-400 hover:underline"
+              >
+                {cal.openMaps || "Mở Google Maps"}
+              </a>
+            </div>
+          )}
 
           {/* Thumbnail */}
           <div className="mt-auto w-full rounded-[24px] overflow-hidden bg-neutral-100 dark:bg-[#272727] flex-shrink-0">

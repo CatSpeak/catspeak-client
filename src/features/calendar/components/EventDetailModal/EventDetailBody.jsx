@@ -1,34 +1,28 @@
 import React, { useState } from "react"
 import {
-  formatLocation,
   FREQUENCY_LABEL,
 } from "../../utils/eventFormatters"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useCancelEventOccurrenceMutation } from "@/store/api/eventsApi"
 import { Trash2, ChevronRight, ExternalLink } from "lucide-react"
-import { useAuth } from "@/features/auth/hooks/useAuth"
 import Modal from "@/shared/components/ui/Modal"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { TIMEZONE_IDS, getTimezoneOffset } from "@/shared/constants/timezones"
-import { isGoogleMapsUrl, isUrl } from "@/shared/utils/locationLink"
+import { isGoogleMapsUrl, isUrl, buildAddressQuery, googleMapsSearchUrl } from "@/shared/utils/locationLink"
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import { formatEventDateTimeLocalized } from "../../utils/calendarLocaleFormat"
 import LocationLink from "../LocationLink"
 import CommunityBadge from "../CommunityBadge"
 import EventCreatorRow from "../EventCreatorRow"
+import MapView from "../Mapview"
 
 const EventDetailBody = ({
   ev,
-  event,
-  // headerColor,
-  isLoading,
   onSelectOccurrence,
 }) => {
   const { t, language } = useLanguage()
   const { formatDate, userTimeZone } = useTimezone()
-  const { user, isAdmin } = useAuth()
-  const localeStr = language === "vi" ? "vi-VN" : "en-US"
   const [cancelOccurrence, { isLoading: isCancelling }] =
     useCancelEventOccurrenceMutation()
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
@@ -37,14 +31,6 @@ const EventDetailBody = ({
   const safeThumbnailUrl = getSafeMediaUrl(ev?.thumbnailUrl)
   const thumbnailError =
     Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl
-
-  const isCreator = Boolean(
-    user &&
-    ev &&
-    ((user.id != null && ev.creatorId != null && user.id === ev.creatorId) ||
-      (user.username != null && ev.creatorName != null && user.username === ev.creatorName) ||
-      (user.fullName != null && ev.creatorName != null && user.fullName === ev.creatorName)),
-  )
 
   const handleDeleteOccurrence = async () => {
     if (!confirmDeleteId) return
@@ -204,6 +190,23 @@ const EventDetailBody = ({
             })()}
           </div>
         )}
+
+        {/* Offline map */}
+        {!ev.isRecurringGroup &&
+          !ev.isOnline &&
+          (ev.location || ev.cityName) && (
+            <div className="flex flex-col gap-2">
+              <MapView compact dayEvents={[ev]} selectedEvent={ev} />
+              <a
+                href={googleMapsSearchUrl(buildAddressQuery(ev))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start text-sm font-semibold text-[#990011] dark:text-red-400 hover:underline"
+              >
+                {t.calendar?.openMaps || "Mở Google Maps"}
+              </a>
+            </div>
+          )}
 
         {/* Description */}
         {!ev.isRecurringGroup && ev.description && (

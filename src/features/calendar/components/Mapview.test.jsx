@@ -15,7 +15,11 @@ vi.mock("react-leaflet", () => ({
   },
   Marker: ({ children }) => <div data-testid="marker">{children}</div>,
   Popup: ({ children }) => <div data-testid="popup">{children}</div>,
-  useMap: () => ({ flyTo: vi.fn() }),
+  useMap: () => ({
+    flyTo: vi.fn(),
+    invalidateSize: vi.fn(),
+    getContainer: () => null,
+  }),
 }))
 
 vi.mock("leaflet/dist/leaflet.css", () => ({}))
@@ -35,8 +39,9 @@ vi.mock("./MapControl", () => ({
   default: () => <div data-testid="map-control" />,
 }))
 
+const geocodeMock = vi.hoisted(() => vi.fn(async () => null))
 vi.mock("@/shared/utils/geocode", () => ({
-  geocodeAddress: vi.fn(async () => null),
+  geocodeAddress: geocodeMock,
 }))
 
 let mockIsDark = false
@@ -48,7 +53,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({ t: { calendar: {} } }),
 }))
 
-import MapView, { getMapTileConfig } from "./Mapview"
+import MapView, { getMapTileConfig, OSM_TILE_URL } from "./Mapview"
 
 const mount = (element) => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -66,11 +71,18 @@ const unmount = ({ container, root }) => {
   container.remove()
 }
 
-describe("MapView Geoapify tile configuration", () => {
+const fireTileError = () => {
+  act(() => {
+    capturedTileLayerProps.eventHandlers.tileerror()
+  })
+}
+
+describe("MapView tile configuration and fallback", () => {
   beforeEach(() => {
     capturedTileLayerProps = null
     tileLayerRenderCount = 0
     mockIsDark = false
+    geocodeMock.mockClear()
     vi.unstubAllEnvs()
   })
 
@@ -78,6 +90,7 @@ describe("MapView Geoapify tile configuration", () => {
     const light = getMapTileConfig({ isDark: false, apiKey: "test-geo-key" })
     const dark = getMapTileConfig({ isDark: true, apiKey: "test-geo-key" })
 
+    expect(light.provider).toBe("geoapify")
     expect(light.url).toBe(
       "https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}{r}.png?apiKey=test-geo-key",
     )
@@ -88,15 +101,17 @@ describe("MapView Geoapify tile configuration", () => {
     expect(light.attribution).toContain("geoapify.com")
   })
 
-  it("omits tile URL when apiKey is empty so Leaflet never requests apiKey=undefined", () => {
+  it("falls back to OpenStreetMap tiles when apiKey is empty so no apiKey=undefined request is made", () => {
     const empty = getMapTileConfig({ isDark: false, apiKey: "" })
     const whitespace = getMapTileConfig({ isDark: true, apiKey: "   " })
 
-    expect(empty.url).toBeNull()
-    expect(whitespace.url).toBeNull()
+    expect(empty.provider).toBe("osm")
+    expect(empty.url).toBe(OSM_TILE_URL)
+    expect(whitespace.url).toBe(OSM_TILE_URL)
+    expect(empty.attribution).toContain("openstreetmap.org")
   })
 
-  it("renders TileLayer with Geoapify URL when VITE_GEOAPIFY_API_KEY is configured", () => {
+  it("renders a Geoapify TileLayer when VITE_GEOAPIFY_API_KEY is configured", () => {
     vi.stubEnv("VITE_GEOAPIFY_API_KEY", "key-123")
     mockIsDark = true
 
@@ -110,12 +125,73 @@ describe("MapView Geoapify tile configuration", () => {
     unmount(mounted)
   })
 
-  it("skips TileLayer safely when VITE_GEOAPIFY_API_KEY is unset", () => {
+  it("renders OpenStreetMap TileLayer when VITE_GEOAPIFY_API_KEY is unset", () => {
     vi.stubEnv("VITE_GEOAPIFY_API_KEY", "")
 
     const mounted = mount(<MapView dayEvents={[]} />)
-    expect(tileLayerRenderCount).toBe(0)
-    expect(capturedTileLayerProps).toBeNull()
+    expect(tileLayerRenderCount).toBeGreaterThan(0)
+    expect(capturedTileLayerProps.url).toBe(OSM_TILE_URL)
+    expect(capturedTileLayerProps.attribution).toContain("openstreetmap.org")
+    unmount(mounted)
+  })
+
+  it("automatically falls back from Geoapify to OpenStreetMap on tileerror", () => {
+    vi.stubEnv("VITE_GEOAPIFY_API_KEY", "key-123")
+
+    const mounted = mount(<MapView dayEvents={[]} />)
+    expect(capturedTileLayerProps.url).toContain("geoapify.com")
+
+    fireTileError()
+
+    expect(capturedTileLayerProps.url).toBe(OSM_TILE_URL)
+    unmount(mounted)
+  })
+
+  it("shows a graceful fallback overlay with a Google Maps link when OSM also fails", () => {
+    vi.stubEnv("VITE_GEOAPIFY_API_KEY", "key-123")
+
+    const mounted = mount(
+      <MapView
+        dayEvents={[]}
+        focusLocation={{
+          id: "focus",
+          lat: 10.77,
+          lng: 106.7,
+          title: "Offline event",
+          address: "Hanoi",
+        }}
+      />,
+    )
+
+    fireTileError() // Geoapify → OSM
+    fireTileError() // OSM → overlay
+
+    expect(mounted.container.textContent).toContain("Unable to load the map.")
+    const link = mounted.container.querySelector("a[href^='https://www.google.com/maps/search/']")
+    expect(link).not.toBeNull()
+    unmount(mounted)
+  })
+
+  it("uses direct ev.lat/ev.lng coordinates without calling the geocoder", async () => {
+    vi.stubEnv("VITE_GEOAPIFY_API_KEY", "")
+
+    const mounted = mount(
+      <MapView
+        dayEvents={[
+          {
+            id: "ev-1",
+            title: "Pinned event",
+            lat: "10.77",
+            lng: "106.7",
+            location: "Hanoi",
+          },
+        ]}
+      />,
+    )
+
+    await act(async () => {})
+
+    expect(geocodeMock).not.toHaveBeenCalled()
     unmount(mounted)
   })
 })

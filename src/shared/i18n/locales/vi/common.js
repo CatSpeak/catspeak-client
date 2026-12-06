@@ -41,6 +41,50 @@ export default {
       ja: "Tiếng Nhật",
     },
   },
+  workspaceGuest: {
+    login: "Đăng nhập",
+    register: "Đăng ký",
+    hint: "Đăng nhập để tiếp tục sử dụng đầy đủ tính năng của CatSpeak.",
+    default: {
+      title: "Đăng nhập để tiếp tục",
+      description:
+        "Tính năng này cần tài khoản CatSpeak. Đăng nhập hoặc tạo tài khoản mới để tiếp tục.",
+    },
+    profile: {
+      title: "Nhà của Bạn đang chờ",
+      description:
+        "Đăng nhập để xem hồ sơ, theo dõi tiến độ học tập và quản lý tài khoản của bạn.",
+    },
+    learning: {
+      title: "Tiếp tục hành trình học tập",
+      description:
+        "Đăng nhập để xem khóa học, lớp học và bài tập của bạn.",
+    },
+    vocabulary: {
+      title: "Sổ từ vựng cá nhân",
+      description: "Đăng nhập để lưu và ôn tập từ vựng của riêng bạn.",
+    },
+    myCalendar: {
+      title: "Lịch của bạn",
+      description: "Đăng nhập để xem lịch học, sự kiện và buổi hẹn sắp tới.",
+    },
+    rooms: {
+      title: "Phòng học của bạn",
+      description: "Đăng nhập để tham gia và quản lý các phòng học của bạn.",
+    },
+    recordings: {
+      title: "Bản ghi bài học",
+      description: "Đăng nhập để xem lại các buổi học đã ghi âm.",
+    },
+    reels: {
+      title: "Reels cá nhân",
+      description: "Đăng nhập để xem và quản lý reels của bạn.",
+    },
+    points: {
+      title: "Điểm thưởng & ưu đãi",
+      description: "Đăng nhập để tích điểm và đổi những ưu đãi hấp dẫn.",
+    },
+  },
   nav: {
     home: "Trang chủ",
     rooms: "Phòng",
@@ -91,6 +135,7 @@ export default {
     recordings: "Bản ghi hình",
     myRooms: "Phòng của tôi",
     pointsAndOffers: "Điểm thưởng & Ưu đãi",
+    becomeInstructor: "Đăng ký giảng viên",
     back: "Quay lại",
     accountInfo: "Thông tin tài khoản",
     systemConfig: "Thiết lập hệ thống",

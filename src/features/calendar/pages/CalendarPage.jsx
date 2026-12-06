@@ -148,6 +148,45 @@ const CalendarPage = () => {
     setSelectedEvent(ev)
   }, [])
 
+  // Shared/direct URL (?eventId= / ?occurrenceId=) opens the detail modal; this
+  // also pins + focuses the offline event on the map without closing the modal.
+  const focusUrlEventOnMap = useCallback(async (ev) => {
+    if (!ev || ev.isOnline) return
+
+    const id = ev.occurrenceId ?? ev.eventId ?? ev.id
+    const address = buildAddressQuery(ev)
+
+    const directLat = ev.lat != null && ev.lat !== "" ? Number(ev.lat) : NaN
+    const directLngSource = ev.lng ?? ev.lon
+    const directLng =
+      directLngSource != null && directLngSource !== ""
+        ? Number(directLngSource)
+        : NaN
+
+    let coords =
+      Number.isFinite(directLat) && Number.isFinite(directLng)
+        ? { lat: directLat, lng: directLng }
+        : null
+
+    if (!coords && address) {
+      try {
+        coords = await geocodeAddress(address)
+      } catch (error) {
+        console.error("Geocode failed:", error)
+      }
+    }
+
+    if (!coords) return
+
+    setMapFocusLocation({
+      id,
+      lat: coords.lat,
+      lng: coords.lng,
+      title: ev.title,
+      address,
+    })
+  }, [])
+
   const basePath = lang ? `/${lang}/cat-speak/calendar` : "/cat-speak/calendar"
 
   const handleNextMonth = () => {
@@ -470,6 +509,7 @@ const CalendarPage = () => {
               token: tokenFromUrl || undefined,
             }}
             onClose={closeDetail}
+            onEventReady={focusUrlEventOnMap}
           />
         )}
       </div>

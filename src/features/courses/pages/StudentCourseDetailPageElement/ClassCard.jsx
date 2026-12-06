@@ -43,6 +43,9 @@ const ClassCard = ({
   onShare,
 }) => {
   const [linkCopied, setLinkCopied] = useState(false)
+  const isWorkspace =
+    typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/workspace")
 
   const isClassEnrolled = Boolean(cls.isEnrolled)
   const classButton =
@@ -183,7 +186,7 @@ const ClassCard = ({
                   e.stopPropagation()
                   const classPath = isClassEnrolled
                     ? `/workspace/learning/class/${encodeURIComponent(String(cls.id))}`
-                    : `/explore-courses/class/${encodeURIComponent(String(cls.id))}`
+                    : `${isWorkspace ? "/workspace" : ""}/explore-courses/class/${encodeURIComponent(String(cls.id))}`
                   navigate(classPath)
                 }}
                 className="rounded text-left hover:text-cath-red-700 dark:hover:text-[#FF6B6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700"

@@ -41,6 +41,49 @@ export default {
       ja: "Japanese",
     },
   },
+  workspaceGuest: {
+    login: "Log in",
+    register: "Sign up",
+    hint: "Log in to unlock the full CatSpeak experience.",
+    default: {
+      title: "Log in to continue",
+      description:
+        "This feature needs a CatSpeak account. Log in or create a new account to continue.",
+    },
+    profile: {
+      title: "Your workspace is waiting",
+      description:
+        "Log in to view your profile, track your learning progress and manage your account.",
+    },
+    learning: {
+      title: "Continue your learning journey",
+      description: "Log in to see your courses, classes and assignments.",
+    },
+    vocabulary: {
+      title: "Your personal vocabulary notebook",
+      description: "Log in to save and review your own vocabulary.",
+    },
+    myCalendar: {
+      title: "Your calendar",
+      description: "Log in to see your classes, events and upcoming sessions.",
+    },
+    rooms: {
+      title: "Your study rooms",
+      description: "Log in to join and manage your study rooms.",
+    },
+    recordings: {
+      title: "Lesson recordings",
+      description: "Log in to rewatch your recorded lessons.",
+    },
+    reels: {
+      title: "Your personal reels",
+      description: "Log in to view and manage your reels.",
+    },
+    points: {
+      title: "Points & offers",
+      description: "Log in to earn points and redeem exciting offers.",
+    },
+  },
   nav: {
     home: "Home",
     rooms: "Rooms",
@@ -91,6 +134,7 @@ export default {
     recordings: "Recordings",
     myRooms: "My Rooms",
     pointsAndOffers: "Points & Offers",
+    becomeInstructor: "Become an Instructor",
     back: "Back",
     accountInfo: "Account Info",
     systemConfig: "System Configuration",

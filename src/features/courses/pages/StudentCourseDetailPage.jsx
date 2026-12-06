@@ -20,7 +20,6 @@ import {
 } from "../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
-import { AlertTriangle } from "lucide-react"
 import useRoleOverride from "../components/RoleSwitcher"
 
 import GeneralSection from "./StudentCourseDetailPageElement/GeneralSection"
@@ -74,7 +73,6 @@ const StudentCourseDetailPage = () => {
   // State
   const [expandedClassIds, setExpandedClassIds] = useState({})
   const [linkCopied, setLinkCopied] = useState(false)
-  const [conflictClasses, setConflictClasses] = useState(null)
   const [enrollingClassId, setEnrollingClassId] = useState(null)
   const [activeTab, setActiveTab] = useState("overview")
 
@@ -180,17 +178,26 @@ const StudentCourseDetailPage = () => {
     })
   }, [classes])
 
+  const openClasses = useMemo(() => {
+    const upcomingIds = new Set(upcomingClasses.map((cls) => cls.id))
+    const closedIds = new Set(closedClasses.map((cls) => cls.id))
+    return classes.filter(
+      (cls) => !upcomingIds.has(cls.id) && !closedIds.has(cls.id),
+    )
+  }, [classes, upcomingClasses, closedClasses])
+
   const displayedClasses = useMemo(() => {
+    if (activeTab === "open") return openClasses
     if (activeTab === "upcoming") return upcomingClasses
     if (activeTab === "closed") return closedClasses
-    return classes
-  }, [activeTab, classes, upcomingClasses, closedClasses])
+    return []
+  }, [activeTab, openClasses, upcomingClasses, closedClasses])
 
   const courseDetailTabs = useMemo(() => [
     { value: "overview", label: scd.tabOverview || "Tổng quan" },
     {
-      value: "all",
-      label: (scd.tabAllClasses || "Các lớp học hiện có ({{count}})").replace("{{count}}", String(classes.length)),
+      value: "open",
+      label: (scd.tabOpenClasses || "Đang mở đăng ký ({{count}})").replace("{{count}}", String(openClasses.length)),
     },
     {
       value: "upcoming",
@@ -200,7 +207,7 @@ const StudentCourseDetailPage = () => {
       value: "closed",
       label: (scd.tabClosedClasses || "Đã đóng đăng ký ({{count}})").replace("{{count}}", String(closedClasses.length)),
     },
-  ], [scd, classes.length, upcomingClasses.length, closedClasses.length])
+  ], [scd, openClasses.length, upcomingClasses.length, closedClasses.length])
 
   const { data: profileResponse } = useGetUserProfileQuery(undefined, {
     skip: !isWorkspace,
@@ -439,60 +446,6 @@ const StudentCourseDetailPage = () => {
           className="order-3 md:order-none md:col-span-8 md:col-start-1 md:row-start-2"
         />
       </section>
-
-      {/* ─── Schedule Conflict Dialog ─── */}
-      {conflictClasses && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            className="w-full max-w-md bg-white dark:bg-[#1A1A1A] rounded-3xl p-6 shadow-2xl flex flex-col gap-4 border border-border dark:border-[#3F3F3F]"
-          >
-            <div className="flex items-center gap-2.5">
-              <AlertTriangle size={22} className="text-amber-500 shrink-0" />
-              <h2 className="text-lg font-black text-gray-950 dark:text-white">
-                {scd.scheduleConflictTitle || "Lịch học bị trùng"}
-              </h2>
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
-              {scd.scheduleConflictDesc ||
-                "Lịch học của lớp này trùng với lớp bạn đang học:"}
-            </p>
-            {(conflictClasses.names || []).length > 0 && (
-              <ul className="flex flex-col gap-1.5">
-                {conflictClasses.names.map((name) => (
-                  <li
-                    key={name}
-                    className="text-sm font-bold text-[#990011] dark:text-[#FF6B6B] bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40 rounded-xl px-3 py-2"
-                  >
-                    {name}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setConflictClasses(null)}
-                className="h-10 px-4 rounded-full border border-border dark:border-[#3F3F3F] text-gray-700 dark:text-gray-200 text-sm font-black hover:bg-gray-50 dark:hover:bg-[#2A2A2A] cursor-pointer"
-              >
-                {scd.cancel || "Hủy"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = conflictClasses
-                  setConflictClasses(null)
-                  doEnroll(target.classId)
-                }}
-                className="h-10 px-4 rounded-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-sm font-black cursor-pointer"
-              >
-                {scd.confirmEnroll || "Vẫn đăng ký"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

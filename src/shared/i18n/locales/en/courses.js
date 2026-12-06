@@ -507,8 +507,12 @@ export default {
     // Tabs & Overview
     tabOverview: "Overview",
     tabAllClasses: "Available Classes ({{count}})",
+    tabOpenClasses: "Open for Registration ({{count}})",
     tabUpcomingClasses: "Upcoming ({{count}})",
     tabClosedClasses: "Closed ({{count}})",
+    noOpenClasses: "No classes are open for registration",
+    noOpenClassesDesc:
+      "Please check back later or explore other class options.",
     noUpcomingClasses: "No upcoming classes open for registration yet",
     noUpcomingClassesDesc:
       "Please check back later or explore other open classes.",
@@ -528,7 +532,7 @@ export default {
     messageTeacher: "Message Instructor",
     rating: "Rating",
     totalReviews: "Reviews",
-    classesCount: "Classes",
+    classesCount: "Classes taught",
     defaultBio:
       "Dedicated instructor with years of experience in language teaching and student skill development.",
 
@@ -2760,6 +2764,11 @@ export default {
     notFoundDesc:
       "The class may have been deleted or the URL is invalid. Please return to explore courses.",
     exploreOtherBtn: "Explore Other Classes",
+    alreadyEnrolledInCourse: "Already enrolled in this course",
+    loadErrorTitle: "Unable to load class details",
+    loadErrorDesc: "Something went wrong while loading the data. Please try again.",
+    retry: "Try again",
+    backToCatalog: "Back to catalog",
     overviewTitle: "Detailed Class Overview",
     defaultDescription:
       "This class offers a highly interactive learning environment, combining core theory with practical communication activities tailored for real-world scenarios.",

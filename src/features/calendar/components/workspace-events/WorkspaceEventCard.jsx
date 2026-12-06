@@ -1,9 +1,10 @@
 import React, { memo, useCallback, useState } from "react";
-import { Clock, MapPin, Pencil, Trash2, Users, Calendar as CalendarIcon } from "lucide-react";
+import { Clock, MapPin, Pencil, Trash2, Users, Calendar as CalendarIcon, Eye } from "lucide-react";
 import dayjs from "dayjs";
 import { useTimezone } from "@/shared/hooks/useTimezone";
 import { formatLocation } from "../../utils/eventFormatters";
 import CommunityBadge from "../CommunityBadge";
+import LocationLink from "../LocationLink";
 import SharePopover from "../EventDetailModal/SharePopover";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getIsCreator, getWorkspaceOccurrenceId } from "../../utils/eventPermissions";
@@ -12,6 +13,7 @@ import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
 const WorkspaceEventCard = memo(function WorkspaceEventCard({
   event,
   cal,
+  onOpenDetail,
   onEditClick,
   onDeleteClick,
   onViewRegistrations,
@@ -40,10 +42,23 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
   const shareOccurrenceId = isRecurring
     ? occIdForReg
     : getWorkspaceOccurrenceId(event);
-  const location =
-    (isRecurring
-      ? event.subOccurrences?.[0]?.location
-      : (event.isOnline ? "Online" : formatLocation(event.location, event.cityName, event.countryName) || event.location)) || null;
+  const locationEvent = isRecurring
+    ? event.subOccurrences?.[0]
+    : event;
+  const isOnline = Boolean(locationEvent?.isOnline ?? event.isOnline);
+  const locationText = isOnline
+    ? null
+    : formatLocation(
+        locationEvent?.location,
+        locationEvent?.cityName,
+        locationEvent?.countryName,
+      ) ||
+      locationEvent?.location ||
+      null;
+  const registeredCount =
+    event.registeredCount ?? event.currentParticipants ?? 0;
+  const maxParticipants = event.maxParticipants;
+  const ticketPrice = Number(event.ticketPrice) || 0;
 
   // times
   const startDateStr = event.startTime
@@ -103,26 +118,39 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
         {/* Info */}
         <div className="flex flex-col flex-1 min-w-0">
           {/* Title */}
-          <span className="text-base font-semibold text-black dark:text-white truncate">
+          <button
+            type="button"
+            onClick={() => onOpenDetail?.(event)}
+            className="text-base font-semibold text-black dark:text-white truncate text-left hover:underline"
+          >
             {event.title || cal?.noTitle || "No title"}
-          </span>
+          </button>
 
           {/* Badges */}
-          {(isPast || isRecurring || event.languageCommunity) && (
-            <div className="flex items-center gap-2 flex-wrap mt-1">
-              {isPast && (
-                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-100 dark:bg-[#272727] text-gray-400 dark:text-neutral-400 shrink-0">
-                  {cal?.workspacePast || "Past"}
-                </span>
-              )}
-              {isRecurring && (
-                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-500 dark:text-blue-400 shrink-0">
-                  {cal?.recurring || "Recurring"}
-                </span>
-              )}
-              <CommunityBadge languageCommunity={event.languageCommunity} />
-            </div>
-          )}
+          <div className="flex items-center gap-2 flex-wrap mt-1">
+            <span
+              className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                isOnline
+                  ? "bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400"
+                  : "bg-gray-100 dark:bg-[#272727] text-gray-500 dark:text-neutral-400"
+              }`}
+            >
+              {isOnline
+                ? cal?.online || "Online"
+                : cal?.offline || "Offline"}
+            </span>
+            {isPast && (
+              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-100 dark:bg-[#272727] text-gray-400 dark:text-neutral-400 shrink-0">
+                {cal?.workspacePast || "Past"}
+              </span>
+            )}
+            {isRecurring && (
+              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-500 dark:text-blue-400 shrink-0">
+                {cal?.recurring || "Recurring"}
+              </span>
+            )}
+            <CommunityBadge languageCommunity={event.languageCommunity} />
+          </div>
 
           {/* Start → End time */}
           {(startDateStr || endDateStr) && (
@@ -138,8 +166,29 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
           {/* Location */}
           <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-500 dark:text-neutral-400 mt-0.5">
             <MapPin size={13} className="shrink-0" />
-            <span className={`truncate ${location ? "" : "text-gray-400 dark:text-neutral-500 italic"}`}>
-              {location || cal?.location || "Location"}
+            {isOnline ? (
+              <span className="truncate">{cal?.online || "Online"}</span>
+            ) : locationText ? (
+              <LocationLink
+                ev={locationEvent || event}
+                className="truncate text-left text-[#990011] dark:text-red-400 hover:underline"
+              >
+                {locationText}
+              </LocationLink>
+            ) : (
+              <span className="truncate text-gray-400 dark:text-neutral-500 italic">
+                {cal?.location || "Location"}
+              </span>
+            )}
+          </div>
+
+          {/* Price */}
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-500 dark:text-neutral-400 mt-0.5">
+            <span className="shrink-0 font-semibold">₫</span>
+            <span className="truncate">
+              {ticketPrice > 0
+                ? `${ticketPrice.toLocaleString()}đ`
+                : cal?.free || "Free"}
             </span>
           </div>
 
@@ -158,6 +207,23 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
 
       {/* Action buttons row */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-4 pt-3 border-t border-border dark:border-[#3F3F3F]">
+        {/* View details */}
+        {onOpenDetail && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDetail(event);
+            }}
+            className="flex flex-1 py-2 sm:py-2.5 px-4 items-center justify-center gap-1.5 rounded-xl bg-primaryBg dark:bg-[#272727] hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:text-blue-600 dark:hover:text-blue-400 text-gray-700 dark:text-neutral-200 transition-colors text-xs font-medium"
+            title={cal?.workspaceViewDetails || "View details"}
+          >
+            <Eye size={14} className="shrink-0" />
+            <span className="truncate">
+              {cal?.workspaceViewDetails || "View details"}
+            </span>
+          </button>
+        )}
+
         {/* View registrations */}
         {occIdForReg && (
           <button
@@ -166,7 +232,12 @@ const WorkspaceEventCard = memo(function WorkspaceEventCard({
             title={cal?.workspaceViewRegistrations || "View registrations"}
           >
             <Users size={14} className="shrink-0" />
-            <span className="truncate">{event.registeredCount || 0} {cal?.workspaceRegistrants || "Đã đăng ký"}</span>
+            <span className="truncate">
+              {maxParticipants
+                ? `${registeredCount}/${maxParticipants}`
+                : `${registeredCount}`}{" "}
+              {cal?.workspaceRegistrants || "Đã đăng ký"}
+            </span>
           </button>
         )}
 

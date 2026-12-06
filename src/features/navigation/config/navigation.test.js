@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   dockNavGroups,
+  getActiveDockSection,
   isNavItemVisible,
   navLinks,
   navSections,
@@ -212,5 +213,74 @@ describe("ISS-34: /resources is visible to guests", () => {
 
     expect(workspaceNavLink.requiresAuth).toBe(true)
     expect(workspaceNavLink.isPrivate).toBeUndefined()
+  })
+})
+
+describe("[BUG-10] workspace navigation for guests", () => {
+  const workspaceGeneral = getWorkspaceGroup(workspaceSection.groups, "general")
+  const learnerItemKeys = [
+    "profile",
+    "myLearning",
+    "vocabularyNotebook",
+    "myCalendar",
+    "myRooms",
+    "recordings",
+    "workspaceReels",
+    "pointsAndOffers",
+  ]
+
+  it("shows every learner workspace item to guests", () => {
+    for (const key of learnerItemKeys) {
+      const item = workspaceGeneral.items.find((entry) => entry.key === key)
+
+      expect(item, key).toBeTruthy()
+      expect(
+        isNavItemVisible(item, {
+          isAuthenticated: false,
+          activeRole: null,
+          isTeacher: false,
+          isStudent: false,
+          currentLang: "vi",
+        }),
+      ).toBe(true)
+    }
+  })
+
+  it("hides role-scoped entries while the active role is unresolved", () => {
+    const dashboard = workspaceGeneral.items.find(
+      (item) => item.key === "dashboard",
+    )
+
+    expect(
+      isNavItemVisible(dashboard, {
+        isAuthenticated: false,
+        activeRole: null,
+        isTeacher: false,
+        isStudent: false,
+      }),
+    ).toBe(false)
+    expect(
+      isNavItemVisible(
+        { key: "vouchers", path: "/workspace/vouchers", roles: ["Teacher"] },
+        { isAuthenticated: false, activeRole: null },
+      ),
+    ).toBe(false)
+  })
+
+  it("keeps the workspace dock entry pointing at /workspace/profile flow", () => {
+    const workspaceDockItem = dockNavGroups
+      .flatMap((group) => group.items)
+      .find((item) => item.key === "workspace")
+    const profileItem = workspaceGeneral.items.find(
+      (item) => item.key === "profile",
+    )
+
+    expect(workspaceDockItem.path).toBe("/workspace")
+    expect(profileItem.path).toBe("/workspace/profile")
+  })
+
+  it("strips the /ja language prefix when resolving the active dock section", () => {
+    expect(getActiveDockSection("/ja/workspace/profile")).toBe("workspace")
+    expect(getActiveDockSection("/ja")).toBe("community")
   })
 })

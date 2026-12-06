@@ -38,6 +38,23 @@ describe("PointsOverviewTab error state", () => {
   })
 })
 
+describe("[BUG-10] PointsOverviewTab guest state", () => {
+  it("renders the guest CTA and never the overview error", () => {
+    const html = renderToStaticMarkup(
+      <PointsOverviewTab
+        {...baseProps}
+        isAuthenticated={false}
+        isError
+        openAuthModal={vi.fn()}
+      />,
+    )
+
+    expect(html).toContain("Đăng nhập để tích điểm")
+    expect(html).toContain(translations.vi.pointsAndOffers.guest.login)
+    expect(html).not.toContain("Không thể tải dữ liệu điểm thưởng")
+  })
+})
+
 describe("PointsOverviewTab expiring points", () => {
   it("renders the expiring alert from userPoints.expiringPoints", () => {
     const html = renderToStaticMarkup(

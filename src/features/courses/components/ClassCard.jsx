@@ -17,13 +17,10 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
 
 const ClassCard = ({
   cls,
-  isStudent = true,
   isClassEnrolled,
   isLocked,
   onClick,
-  onEnroll,
   onShare,
-  progressLabel,
   viewMode = "grid",
 }) => {
   const { t, language } = useLanguage()
@@ -44,11 +41,13 @@ const ClassCard = ({
   const [avatarError, setAvatarError] = useState(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setThumbSrc(thumbnailUrl || defaultCourseThumbnail)
     setThumbError(false)
   }, [thumbnailUrl])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAvatarError(false)
   }, [teacherAvatar])
 
@@ -101,7 +100,7 @@ const ClassCard = ({
     ? `${cls.totalSessions} ${c.sessionsUnit || "buổi học"}`
     : null
 
-  const closingSoon = isClosingSoon(minEnrollmentEnd, Date.now(), 1)
+  const closingSoon = isClosingSoon(minEnrollmentEnd)
 
   const normalizedStatus = String(cls.status || "").trim().toUpperCase()
   const isArchived = normalizedStatus === "ARCHIVED"

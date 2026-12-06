@@ -8,19 +8,23 @@ import ExploreCoursesPage from "./ExploreCoursesPage"
 const mocks = vi.hoisted(() => ({
   catalogCalls: [],
   teacherCalls: [],
+  teacherSkips: [],
   teacherCardProps: [],
   modalProps: [],
   searchParams: new URLSearchParams(),
   setSearchParams: vi.fn(),
   catalogError: null,
   catalogItems: [],
+  catalogPagination: {},
   teachers: [],
   refetchCatalog: vi.fn(),
+  pathname: "/",
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: mocks.pathname }),
   useSearchParams: () => [mocks.searchParams, mocks.setSearchParams],
 }))
 
@@ -32,7 +36,9 @@ vi.mock("@/store/api/coursesApi", () => ({
   useGetExploreCoursesQuery: (...args) => {
     mocks.catalogCalls.push(args[0])
     return {
-      data: mocks.catalogError ? null : { items: mocks.catalogItems },
+      data: mocks.catalogError
+        ? null
+        : { data: mocks.catalogItems, pagination: mocks.catalogPagination },
       isLoading: false,
       isFetching: false,
       error: mocks.catalogError,
@@ -44,6 +50,7 @@ vi.mock("@/store/api/coursesApi", () => ({
 vi.mock("@/store/api/exploreTeachersApi", () => ({
   useGetExploreTeachersQuery: (...args) => {
     mocks.teacherCalls.push(args[0])
+    mocks.teacherSkips.push(args[1])
     return {
       data: { data: mocks.teachers, pagination: {} },
       isLoading: false,
@@ -149,14 +156,17 @@ const clickByText = (container, text) => {
 beforeEach(() => {
   mocks.catalogCalls = []
   mocks.teacherCalls = []
+  mocks.teacherSkips = []
   mocks.teacherCardProps = []
   mocks.modalProps = []
   mocks.searchParams = new URLSearchParams()
   mocks.setSearchParams.mockClear()
   mocks.catalogError = null
   mocks.catalogItems = []
+  mocks.catalogPagination = {}
   mocks.teachers = []
   mocks.refetchCatalog.mockClear()
+  mocks.pathname = "/"
   localStorage.removeItem("communityLanguage")
   vi.stubGlobal("IntersectionObserver", MockIntersectionObserver)
 })
@@ -264,5 +274,54 @@ describe("ISS-49: invalid price range alert", () => {
     expect(html).toContain('aria-pressed="false"')
     expect(html).toContain("focus-visible:ring-2")
     expect(html).not.toContain("shadow-2xs")
+  })
+})
+
+describe("TASK-187: numbered catalog pagination", () => {
+  it("requests 12 items per page and pages forward through the catalog", () => {
+    mocks.catalogItems = [{ id: 1, name: "Course 1" }]
+    mocks.catalogPagination = {
+      page: 1,
+      pageSize: 12,
+      totalItems: 30,
+      totalPages: 3,
+    }
+
+    const container = mount()
+
+    expect(mocks.catalogCalls[0].pageSize).toBe(12)
+    expect(mocks.catalogCalls[0].page).toBe(1)
+    expect(mocks.catalogCalls[0].limit).toBeUndefined()
+
+    clickByText(container, "02")
+
+    expect(mocks.catalogCalls.at(-1).page).toBe(2)
+    expect(mocks.catalogCalls.at(-1).pageSize).toBe(12)
+  })
+
+  it("skips the teachers query unless the teachers tab is active", () => {
+    renderToStaticMarkup(<ExploreCoursesPage />)
+    expect(mocks.teacherSkips[0]).toEqual({ skip: true })
+
+    mocks.searchParams = new URLSearchParams("type=teachers")
+    mocks.teachers = [{ id: 1, name: "Teacher One" }]
+    renderToStaticMarkup(<ExploreCoursesPage />)
+
+    expect(mocks.teacherSkips.at(-1)).toEqual({ skip: false })
+  })
+})
+
+describe("TASK-187: active filter chips", () => {
+  it("shows a removable language chip and clears ?language= on click", () => {
+    mocks.searchParams = new URLSearchParams("language=en")
+
+    const container = mount()
+
+    expect(mocks.catalogCalls[0].language).toBe("english")
+
+    clickByText(container, "Ngôn ngữ: English")
+
+    expect(mocks.setSearchParams).toHaveBeenCalled()
+    expect(mocks.catalogCalls.at(-1).language).toBeUndefined()
   })
 })

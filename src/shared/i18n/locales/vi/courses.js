@@ -508,8 +508,12 @@ export default {
     // Tabs & Overview
     tabOverview: "Tổng quan",
     tabAllClasses: "Các lớp học hiện có ({{count}})",
+    tabOpenClasses: "Đang mở đăng ký ({{count}})",
     tabUpcomingClasses: "Chưa mở đăng ký ({{count}})",
     tabClosedClasses: "Đã đóng đăng ký ({{count}})",
+    noOpenClasses: "Không có lớp học nào đang mở đăng ký",
+    noOpenClassesDesc:
+      "Vui lòng quay lại sau hoặc xem các khóa học khác.",
     noUpcomingClasses: "Chưa có lớp học nào sắp mở đăng ký",
     noUpcomingClassesDesc:
       "Vui lòng quay lại sau hoặc xem các lớp học đang mở khác.",
@@ -530,7 +534,7 @@ export default {
     messageTeacher: "Nhắn tin với giảng viên",
     rating: "Đánh giá",
     totalReviews: "Lượt đánh giá",
-    classesCount: "Lớp học",
+    classesCount: "Lớp đã dạy",
     defaultBio:
       "Giảng viên tâm huyết với nhiều năm kinh nghiệm giảng dạy ngôn ngữ và phát triển kỹ năng cho học viên.",
 
@@ -2774,6 +2778,11 @@ export default {
     notFoundDesc:
       "Lớp học có thể đã bị xóa hoặc đường dẫn không hợp lệ. Vui lòng quay lại danh sách lớp học để khám phá thêm.",
     exploreOtherBtn: "Khám Phá Các Lớp Học Khác",
+    alreadyEnrolledInCourse: "Đã đăng ký khóa này",
+    loadErrorTitle: "Không thể tải thông tin lớp học",
+    loadErrorDesc: "Đã xảy ra lỗi khi tải dữ liệu. Vui lòng thử lại.",
+    retry: "Thử lại",
+    backToCatalog: "Quay lại danh mục",
     overviewTitle: "Về lớp học",
     defaultDescription:
       "Lớp học mang đến môi trường học tập tương tác cao, kết hợp giữa lý thuyết nền tảng và các hoạt động thực hành giao tiếp sát với thực tế công việc.",

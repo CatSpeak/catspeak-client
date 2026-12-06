@@ -6,6 +6,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 const PublicClassSidebarCTA = ({
   classData,
   isEnrolled,
+  enrolledInCourse,
   isEnrolling,
   isUpcoming,
   onEnroll,
@@ -84,6 +85,14 @@ const PublicClassSidebarCTA = ({
               className="w-full bg-[#b20a1c] hover:bg-[#960817] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm shadow-md transition-all active:scale-[0.98] cursor-pointer"
             >
               <Check size={16} /> {c.enterClass || pc.enterClass || "Vào Lớp Học"}
+            </button>
+          ) : enrolledInCourse ? (
+            <button
+              type="button"
+              disabled
+              className="w-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-400 dark:text-gray-500 font-bold py-3.5 px-4 rounded-full flex items-center justify-center gap-2 text-sm cursor-not-allowed"
+            >
+              {pc.alreadyEnrolledInCourse || "Đã đăng ký khóa này"}
             </button>
           ) : isUpcoming ? (
             <button

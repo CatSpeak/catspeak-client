@@ -1,6 +1,7 @@
 import React from "react"
 import { Ticket, ArrowRight, AlertTriangle, RotateCw } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import WorkspaceGuestPrompt from "@/features/navigation/components/WorkspaceGuestPrompt"
 import VaultVoucherItem from "./VaultVoucherItem"
 
 const VoucherVaultTab = ({
@@ -14,10 +15,15 @@ const VoucherVaultTab = ({
   isLoading = false,
   isError = false,
   onRetry,
+  isAuthenticated = true,
 }) => {
   const { t } = useLanguage()
   const pt = t.pointsAndOffers || {}
   const vt = pt.vault || {}
+
+  if (isAuthenticated === false) {
+    return <WorkspaceGuestPrompt feature="points" />
+  }
 
   return (
     <div className="space-y-6 pb-10">

@@ -258,6 +258,8 @@ export const isNavItemVisible = (
     return false
   if (isHorizontal && item.showOnHorizontalBar === false) return false
   if (item.isPrivate && !isAuthenticated) return false
+  // Guest/unresolved role: role-scoped items stay hidden (fail-closed).
+  if (item.roles && !activeRole) return false
   if (item.roles && activeRole && !item.roles.includes(activeRole)) return false
   // Teacher-only items stay hidden unless the current user is a Teacher.
   if (Array.isArray(item.roles) && item.roles.includes("Teacher") && isTeacher !== true)
@@ -271,7 +273,7 @@ export const isNavItemVisible = (
 
 export const getActiveDockSection = (pathname) => {
   if (!pathname) return "community"
-  const cleanPath = pathname.replace(/^\/(?:zh|en|vi)(?=\/|$)/, "")
+  const cleanPath = pathname.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
   if (cleanPath.startsWith("/pricing")) {
     return "pricing"
   }

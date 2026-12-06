@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react"
 import { SquareUserRound, Mail, Star, Medal, BookOpen } from "lucide-react"
 import { parseLanguages, getLanguageExperienceList } from "@/features/landing/utils/instructorUtils"
 import { getSafeMediaUrl } from "../../utils/courseUtils"
+import { getTeacherSlugOrId } from "../../utils/teacherUtils"
 
 const statBoxClass =
   "flex-1 min-w-0 px-2 py-2 bg-white dark:bg-[#222222] shadow-[0px_1px_4px_rgba(12,12,13,0.05),0px_1px_4px_rgba(12,12,13,0.10)] border border-transparent dark:border-[#333333] rounded-xl flex flex-col justify-center items-center gap-1.5"
@@ -21,9 +22,16 @@ const TeacherInforCard = ({
   const avatarError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
 
   const teacherId = teacher.accountId || teacher.id
+  const teacherSlugOrId = getTeacherSlugOrId(teacher)
+  const isWorkspace =
+    typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/workspace")
   const goToProfile = () => {
-    if (teacherId) {
-      navigate(`/workspace/profile/${encodeURIComponent(String(teacherId))}`)
+    if (teacherSlugOrId) {
+      const basePath = isWorkspace ? "/workspace" : ""
+      navigate(
+        `${basePath}/explore/teachers/${encodeURIComponent(String(teacherSlugOrId))}`,
+      )
     }
   }
 
@@ -115,7 +123,7 @@ const TeacherInforCard = ({
           </div>
           <div className="text-black dark:text-white text-lg font-medium leading-[25.2px] break-words">{taughtCount}</div>
           <div className="text-[#6B7280] dark:text-gray-400 text-xs font-normal leading-[16.8px] break-words">
-            {scd.classesCount || "Khóa đã dạy"}
+            {scd.classesCount || "Lớp đã dạy"}
           </div>
         </div>
       </div>

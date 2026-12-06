@@ -29,10 +29,9 @@ const useCalendarEvents = ({ currentDate, selectedDate, activeFilters }) => {
     { skip: !isTeacher }
   )
   const { data: studentScheduleSessions, isLoading: isLoadingStudent } = useGetStudentScheduleSessionsQuery({ from: fromDate, to: toDate })
-  const { data: myEvents, isLoading: isLoadingMyEvent } = useGetMyEventsQuery(
-    { startDate: fromDate, endDate: toDate },
-    { skip: !isTeacher }
-  )
+  const { data: myEvents, isLoading: isLoadingMyEvent } = useGetMyEventsQuery(undefined, {
+    skip: !isTeacher
+  })
   const { data: registeredEvents, isLoading: isLoadingRegis } = useGetRegisteredEventsQuery({
     startDate: fromDate,
     endDate: toDate
