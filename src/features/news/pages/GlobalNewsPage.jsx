@@ -526,7 +526,7 @@ const GlobalNewsPage = () => {
       <aside
         data-testid="global-news-sidebar"
         aria-label={t.news?.sidebarAriaLabel || "Xu hướng và gợi ý"}
-        className="hidden lg:flex flex-col gap-4 shrink-0 sticky top-[72px] max-h-[calc(100dvh-72px)] overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-subtle pr-1 pb-16 w-full"
+        className="hidden lg:flex flex-col gap-4 shrink-0 sticky top-[72px] max-h-[calc(100dvh-72px)] overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-hidden pb-16 w-full"
       >
         <CurrentTrendingWidget languageCommunity={currentCommunityId} />
         <RecommendationSidebarWidget languageCommunity={currentCommunityId} />
