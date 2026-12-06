@@ -71,16 +71,43 @@ const hasValidId = (value) => (
   && String(value).trim().length > 0
 )
 
+const normalizeFileTypeToken = (type) => {
+  const token = String(type ?? "").trim().toLowerCase()
+  if (!token) return null
+  // Wildcards: "*" (anything) and MIME family patterns like "image/*".
+  if (token === "*" || token === "*/*") return "*"
+  if (/^[a-z0-9.+-]+\/\*$/.test(token)) return token
+  // Full MIME type, e.g. "application/pdf".
+  if (/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(token)) return token
+  // Dot extension ("pdf" / ".pdf") kept in dot form for `accept`.
+  const extension = token.startsWith(".") ? token : `.${token}`
+  return /^\.[a-z0-9]+$/.test(extension) ? extension : null
+}
+
 const getAllowedFileTypes = (value) => {
   const values = Array.isArray(value)
     ? value
     : (typeof value === "string" ? value.split(",") : [])
 
-  return [...new Set(values
-    .map((type) => String(type).trim().toLowerCase())
-    .filter(Boolean)
-    .map((type) => type.startsWith(".") ? type : `.${type}`)
-    .filter((type) => /^\.[a-z0-9]+$/.test(type)))]
+  return [...new Set(values.map(normalizeFileTypeToken).filter(Boolean))]
+}
+
+const isFileTypeAllowed = (file, allowedFileTypes) => {
+  if (!Array.isArray(allowedFileTypes) || allowedFileTypes.length === 0) {
+    return true
+  }
+  if (allowedFileTypes.includes("*")) return true
+
+  const extension = getFileExtension(file?.name || "")
+  if (extension && allowedFileTypes.includes(extension)) return true
+
+  const mime = String(file?.type || "").toLowerCase()
+  if (!mime) return false
+  return allowedFileTypes.some((token) => {
+    if (!token.includes("/")) return false
+    if (token.endsWith("/*")) return mime.startsWith(token.slice(0, -1))
+    return mime === token
+  })
 }
 
 const getFileExtension = (fileName) => {
@@ -91,9 +118,12 @@ const getFileExtension = (fileName) => {
 
 const getValidMaxFiles = (value) => {
   const maxFiles = Number(value)
-  return Number.isInteger(maxFiles) && maxFiles >= 1 && maxFiles <= 5
-    ? maxFiles
-    : null
+  if (!Number.isFinite(maxFiles)) return null
+  // Legacy rows stored 0 before the backend enforced [Range(1, 20)]; fall back
+  // to the historic default of 5 instead of blocking the whole detail view.
+  if (maxFiles === 0) return 5
+  if (!Number.isInteger(maxFiles) || maxFiles < 0) return null
+  return Math.min(maxFiles, 20)
 }
 
 const hasMeaningfulText = (html) => (
@@ -286,13 +316,13 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   const hasInvalidSubmissionConfiguration = Boolean(
     assignment
     && (
-      (!allowsTextSubmission && !allowsFileSubmission)
-      || (allowsFileSubmission && maxFiles === null)
+      (allowsFileSubmission && maxFiles === null)
       || (allowsFileSubmission && hasInvalidAllowedFileTypes)
       || !ASSIGNMENT_STATUSES.has(assignmentStatus)
       || typeof assignment.allowLateSubmission !== "boolean"
     )
   )
+  const hasSubmissionChannel = allowsTextSubmission || allowsFileSubmission
 
   useEffect(() => {
     const timerId = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -329,6 +359,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   const isClosed = assignmentStatus === "closed"
 
   const allowSubmission = useMemo(() => {
+    if (!hasSubmissionChannel) return false
     if (!isPublishedAssignment || hasInvalidDueDate || hasInvalidSubmissionConfiguration) return false
     if (isExpired && !allowsLateSubmission) return false
     return true
@@ -336,6 +367,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
     allowsLateSubmission,
     hasInvalidDueDate,
     hasInvalidSubmissionConfiguration,
+    hasSubmissionChannel,
     isExpired,
     isPublishedAssignment,
   ])
@@ -400,12 +432,18 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
       const allowedList =
         allowedFileTypes.length > 0
           ? allowedFileTypes
-          : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS
+          : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS.map((ext) => `.${ext}`)
       const check = validateUploadFile(file, {
-        allowedExtensions: allowedList,
         maxBytes: MAX_FILE_SIZE_BYTES,
       })
       if (!check.valid && check.reason === "type") {
+        toast.error(interpolate(sa.fileFormatNotAllowed, {
+          extension: extension || sa.noFileExtension,
+          formats: allowedList.join(", "),
+        }))
+        return
+      }
+      if (!isFileTypeAllowed(file, allowedList)) {
         toast.error(interpolate(sa.fileFormatNotAllowed, {
           extension: extension || sa.noFileExtension,
           formats: allowedList.join(", "),
@@ -1015,11 +1053,14 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                 {sa.submissionsClosedHeading}
               </h3>
               <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 leading-relaxed">
-                {isClosed
-                  ? sa.submissionsLockedDescription
-                  : !isPublishedAssignment
-                    ? sa.assignmentUnavailableDescription
-                    : sa.deadlinePassedDescription}
+                {!hasSubmissionChannel
+                  ? sa.readOnlyDescription ||
+                    "Bài tập này chỉ cho phép xem đề bài và tệp đính kèm."
+                  : isClosed
+                    ? sa.submissionsLockedDescription
+                    : !isPublishedAssignment
+                      ? sa.assignmentUnavailableDescription
+                      : sa.deadlinePassedDescription}
               </p>
             </div>
           )}
@@ -1150,11 +1191,14 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                   </span>
                   <p className="text-[11px] font-medium text-gray-400 leading-relaxed">
                     {!allowSubmission
-                      ? (isClosed
-                        ? sa.submissionsLockedDescription
-                        : !isPublishedAssignment
-                          ? sa.assignmentUnavailableDescription
-                          : sa.deadlinePassedDescription)
+                      ? (!hasSubmissionChannel
+                        ? sa.readOnlyDescription ||
+                          "Bài tập này chỉ cho phép xem đề bài và tệp đính kèm."
+                        : isClosed
+                          ? sa.submissionsLockedDescription
+                          : !isPublishedAssignment
+                            ? sa.assignmentUnavailableDescription
+                            : sa.deadlinePassedDescription)
                       : cg.noSubmissionYetMsg}
                   </p>
                 </div>

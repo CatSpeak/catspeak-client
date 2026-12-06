@@ -15,6 +15,7 @@ import SearchInput from '@/shared/components/ui/inputs/SearchInput'
 import Popover from '@/shared/components/ui/Popover'
 import MenuItem from '@/shared/components/ui/MenuItem'
 import { formatCalendarMonthTitle } from '@/features/calendar/utils/calendarLocaleFormat'
+import ClassSessionDetailModal from '@/features/courses/components/calendar/ClassSessionDetailModal'
 
 const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
   const { t, language } = useLanguage()
@@ -28,7 +29,21 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
   const [filterDate, setFilterDate] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
+  const [activeSession, setActiveSession] = useState(null)
   const pageSize = 10
+
+  const openSession = (row) => {
+    if (!row) return
+    setActiveSession({
+      id: row.id,
+      classId: row.class?.id,
+      className: row.class?.name || row.class?.title,
+      date: row.date,
+      startTime: row.rawStartTime || row.startTime,
+      endTime: row.rawEndTime || row.endTime,
+      isCancelled: row.isCancelled === true,
+    })
+  }
 
   // Safely extract the array of sessions from the response
   const rawSessions = Array.isArray(sessionsResponse?.data)
@@ -74,7 +89,20 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
     {
       key: 'class',
       label: t.courses?.class || 'Lớp học',
-      render: (row) => <span className="font-medium text-gray-900 dark:text-white">{row.class?.name || t.calendar?.noClassName || 'Không có tên lớp'}</span>
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => openSession(row)}
+          className={`text-left font-medium hover:underline ${row.isCancelled ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-white'}`}
+        >
+          {row.class?.name || t.calendar?.noClassName || 'Không có tên lớp'}
+          {row.isCancelled ? (
+            <span className="ml-2 inline-flex items-center rounded-full bg-red-100 dark:bg-red-950/50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300 no-underline">
+              {t.courses?.classSession?.cancelledBadge || 'Đã hủy'}
+            </span>
+          ) : null}
+        </button>
+      )
     },
     {
       key: 'sessionNumber',
@@ -126,6 +154,15 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
               <div className="flex flex-col min-w-[200px] p-1 bg-white dark:bg-[#1A1A1A] rounded-xl shadow-lg border border-border dark:border-[#3F3F3F]">
                 <MenuItem
                   onClick={() => {
+                    openSession(row)
+                    close && close()
+                  }}
+                  icon={<Calendar className="w-4 h-4 text-gray-400" />}
+                >
+                  {t.courses?.classSession?.viewDetail || 'Xem chi tiết buổi'}
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
                     navigate(`/workspace/courses/class/${row.class?.id}`)
                     close && close()
                   }}
@@ -174,6 +211,11 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
             className="font-semibold text-[#1A1C1C] dark:text-white hover:text-[#990011] dark:hover:text-red-400 hover:underline line-clamp-2 mt-1 truncate"
           >
             {row.class?.name || t.calendar?.noClassName || 'Không có tên lớp'}
+            {row.isCancelled ? (
+              <span className="ml-2 inline-flex items-center rounded-full bg-red-100 dark:bg-red-950/50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300 no-underline">
+                {t.courses?.classSession?.cancelledBadge || 'Đã hủy'}
+              </span>
+            ) : null}
           </Link>
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs font-medium bg-[#990011]/10 dark:bg-red-950/40 text-[#990011] dark:text-red-400 px-2 py-1 rounded-full whitespace-nowrap">
@@ -188,6 +230,15 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
                 }
                 content={(close) => (
                   <div className="flex flex-col min-w-[200px] p-1 bg-white dark:bg-[#1A1A1A] rounded-xl shadow-lg border border-border dark:border-[#3F3F3F]">
+                    <MenuItem
+                      onClick={() => {
+                        openSession(row)
+                        close && close()
+                      }}
+                      icon={<Calendar className="w-4 h-4 text-gray-400" />}
+                    >
+                      {t.courses?.classSession?.viewDetail || 'Xem chi tiết buổi'}
+                    </MenuItem>
                     <MenuItem
                       onClick={() => {
                         navigate(`/workspace/courses/class/${row.class?.id}`)
@@ -310,6 +361,13 @@ const TeachingScheduleTab = ({ currentDate = dayjs(), onPrev, onNext }) => {
           />
         )}
       </div>
+
+      <ClassSessionDetailModal
+        open={Boolean(activeSession)}
+        onClose={() => setActiveSession(null)}
+        classId={activeSession?.classId}
+        session={activeSession}
+      />
     </div>
   )
 }

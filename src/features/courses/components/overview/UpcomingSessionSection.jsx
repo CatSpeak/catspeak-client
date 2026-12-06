@@ -13,6 +13,7 @@ import { getClassLanguageCode } from "@/shared/utils/navigation"
 const UpcomingSessionSection = ({
   classData = {},
   onJoinRoom: propOnJoinRoom,
+  onManageSession,
   cd: propCd,
   upcomingSessionLabel: propUpcomingSessionLabel,
   className = "",
@@ -155,6 +156,16 @@ const UpcomingSessionSection = ({
             <h4 className="font-bold text-base text-gray-950 dark:text-white leading-snug line-clamp-2">
               {classData?.title || ui.untitledClass || "Untitled class"}
             </h4>
+
+            {onManageSession ? (
+              <button
+                type="button"
+                onClick={onManageSession}
+                className="self-start text-xs font-bold text-[#990011] dark:text-[#FF6B6B] hover:underline"
+              >
+                {t.courses?.classSession?.manageSession || "Quản lý buổi học"}
+              </button>
+            ) : null}
 
             <div className="flex flex-col gap-2 border-b border-gray-55 dark:border-[#333333] pb-4 text-xs font-semibold text-gray-500 dark:text-gray-400">
               <div className="flex items-center gap-2">

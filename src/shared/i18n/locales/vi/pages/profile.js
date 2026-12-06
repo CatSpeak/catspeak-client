@@ -1,4 +1,35 @@
 export default {
+  completedClass: {
+    title: "Lớp học đã hoàn thành",
+    learningTitle: "Lớp đã học xong",
+    teachingTitle: "Lớp đã dạy xong",
+    untitledClass: "Lớp học chưa có tên",
+    course: "Khóa học",
+    completedOn: "Ngày hoàn thành",
+    standaloneClass: "Lớp học độc lập",
+    share: "Chia sẻ",
+    reviewNow: "Đánh giá ngay",
+    reviewProgress: "Đánh giá (1/2)",
+    viewReviews: "Xem đánh giá",
+    displayed: "Hiển thị",
+    hidden: "Đã ẩn",
+    progress: "Tiến độ",
+    sessionsCount: "{{count}} buổi",
+    studentsCount: "{{count}} học viên",
+    viewTeacher: "Xem giảng viên",
+    searchPlaceholder: "Tìm lớp học đã hoàn thành...",
+    noClassesFound: "Không tìm thấy lớp học phù hợp",
+    noClassesFoundDesc: "Thử điều chỉnh từ khoá tìm kiếm của bạn.",
+    noClassesTitle: "Chưa có lớp học đã hoàn thành",
+    noClassesDesc: "Bạn chưa hoàn thành bất kỳ lớp học nào.",
+    visitorLearningEmptyTitle: "Chưa có lớp học nào được chia sẻ",
+    visitorLearningEmptyDesc:
+      "Người dùng này chưa chia sẻ lớp học đã hoàn thành nào.",
+    errorLoading:
+      "Đã xảy ra lỗi khi tải danh sách lớp học đã hoàn thành.",
+    retry: "Thử lại",
+    clearFilters: "Xóa tìm kiếm",
+  },
   review: {
     submitting: "Đang gửi...",
     errorCodes: {
@@ -44,6 +75,7 @@ export default {
   },
   teacherProfile: {
     verifiedBadge: "Giáo viên được xác minh bởi CatSpeak",
+    defaultTeacherName: "Giảng viên",
     settingsButton: "Cài đặt hồ sơ GV",
     studiedAt: "Học tại",
     fromCountry: "Từ",

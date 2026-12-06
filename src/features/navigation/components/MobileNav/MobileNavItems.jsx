@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react"
 import { Settings, ChevronRight, ChevronLeft, Globe, Users } from "lucide-react"
-import { motion, useReducedMotion } from "framer-motion"
+import { motion as Motion, useReducedMotion } from "framer-motion"
 import { M3_MOTION } from "@/shared/constants/motion"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import DesktopNavItem from "../DesktopNav/DesktopNavItem"
@@ -8,14 +8,23 @@ import {
   navLinks,
   footerLinks,
   isNavItemVisible,
+  isNavGroupVisible,
 } from "../../config/navigation"
 import { useActiveLink } from "../../hooks/useActiveLink"
+import { useSidebarBadges } from "../../hooks/useSidebarBadges"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useAuth } from "@/features/auth"
 import ListItem from "@/shared/components/ui/ListItem"
+import SidebarAccountCard from "../SidebarAccountCard"
 import MobileCommunitySwitcher, {
   MobileCommunityContent,
 } from "./MobileCommunitySwitcher"
+
+const formatPoints = (value) => {
+  const numericValue = Number(value)
+  if (!Number.isFinite(numericValue)) return null
+  return numericValue.toLocaleString("en-US")
+}
 
 const NavIcon = ({ img, icon: Icon, color, size = 24 }) => {
   const [imgError, setImgError] = useState(false)
@@ -64,6 +73,26 @@ const MobileNavItems = ({
   const [displayedDrilldownItem, setDisplayedDrilldownItem] = useState(null)
   const { user } = useAuth()
   const userId = user?.accountId || user?.id || ""
+  const badges = useSidebarBadges({ isAuthenticated, isTeacher })
+
+  const resolveItemBadge = (item) => {
+    if (!isAuthenticated || !item?.badge) return null
+    const value = badges[item.badge]
+    if (value === null || value === undefined) return null
+    if (item.badgeFormat === "points") {
+      const formatted = formatPoints(value)
+      return formatted ? `${formatted} ${t.nav?.pointsUnit || "xu"}` : null
+    }
+    return String(value)
+  }
+
+  const resolveItemIndicator = (item) =>
+    Boolean(isAuthenticated && item?.indicator && badges[item.indicator])
+
+  const getGroupLabel = (group) => {
+    if (!group?.labelKey) return null
+    return t.nav?.groups?.[group.labelKey] || group.defaultLabel || null
+  }
 
   useEffect(() => {
     if (activeDrilldownItem) {
@@ -123,12 +152,7 @@ const MobileNavItems = ({
 
     if (item.groups) {
       return item.groups
-        .filter((group) => {
-          if (group.roles && group.roles.includes("Teacher") && !isTeacher) {
-            return false
-          }
-          return true
-        })
+        .filter((group) => isNavGroupVisible(group, { isTeacher }))
         .map((group) => ({
           ...group,
           items: group.items.filter(isSubVisible),
@@ -148,7 +172,7 @@ const MobileNavItems = ({
       {/* Initial menu page (Community Switcher, Nav Links, Footers).   */}
       {/* Slides left (-25%) with parallax depth when a subpage opens.  */}
       {/* ============================================================ */}
-      <motion.div
+      <Motion.div
         initial={false}
         animate={{
           x: hasDrilldown ? "-25%" : "0%",
@@ -261,14 +285,14 @@ const MobileNavItems = ({
             )
           })}
         </div>
-      </motion.div>
+      </Motion.div>
 
       {/* ============================================================ */}
       {/* DRAWER PAGE 2: DRILLDOWN / SUBPAGE VIEW                      */}
       {/* Submenu page (Cat Speak, Community, Settings, AI Tutor, etc.)*/}
       {/* Slides in from right (100% -> 0%) when item is opened.       */}
       {/* ============================================================ */}
-      <motion.div
+      <Motion.div
         initial={false}
         animate={{
           x: hasDrilldown ? "0%" : "100%",
@@ -322,39 +346,56 @@ const MobileNavItems = ({
               }}
             />
           ) : (
-            getVisibleGroupsForDrilldown(currentDrilldownItem).map(
-              (group, groupIdx) => (
-                <React.Fragment key={group.key}>
-                  {groupIdx > 0 && (
-                    <div className="my-1 mx-3 h-px bg-border dark:bg-[#3F3F3F] shrink-0" />
-                  )}
-                  {group.items.map((sub) => {
-                    const subLabel = t.nav?.[sub.key] || sub.key || sub.label
-                    const SubIconComponent = sub.icon || Globe
-                    let subPath = sub.path
-                    if (sub.key === "profile" && userId) {
-                      subPath = `/workspace/profile/${userId}`
-                    }
-
-                    return (
-                      <div key={sub.key} className="w-full">
-                        <DesktopNavItem
-                          to={resolvePath(subPath)}
-                          icon={SubIconComponent}
-                          label={subLabel}
-                          color={sub.color}
-                          img={sub.img}
-                          onClick={() => setIsMobileOpen?.(false)}
-                        />
+            <>
+              {currentDrilldownItem?.key === "workspace" && (
+                <SidebarAccountCard />
+              )}
+              {getVisibleGroupsForDrilldown(currentDrilldownItem).map(
+                (group, groupIdx) => (
+                  <React.Fragment key={group.key}>
+                    {groupIdx > 0 && !group.labelKey && (
+                      <div className="my-1 mx-3 h-px bg-border dark:bg-[#3F3F3F] shrink-0" />
+                    )}
+                    {group.labelKey && (
+                      <div
+                        data-testid="mobile-nav-group-header"
+                        data-group-key={group.key}
+                        className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-gray-400 select-none dark:text-neutral-500"
+                      >
+                        {getGroupLabel(group)}
                       </div>
-                    )
-                  })}
-                </React.Fragment>
-              ),
-            )
+                    )}
+                    {group.items.map((sub) => {
+                      const subLabel = t.nav?.[sub.key] || sub.key || sub.label
+                      const SubIconComponent = sub.icon || Globe
+                      let subPath = sub.path
+                      if (sub.key === "profile" && userId) {
+                        subPath = `/workspace/profile/${userId}`
+                      }
+
+                      return (
+                        <div key={sub.key} className="w-full">
+                          <DesktopNavItem
+                            to={resolvePath(subPath)}
+                            icon={SubIconComponent}
+                            label={subLabel}
+                            color={sub.color}
+                            img={sub.img}
+                            onClick={() => setIsMobileOpen?.(false)}
+                            badge={resolveItemBadge(sub)}
+                            indicator={resolveItemIndicator(sub)}
+                            indicatorLabel={subLabel}
+                          />
+                        </div>
+                      )
+                    })}
+                  </React.Fragment>
+                ),
+              )}
+            </>
           )}
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   )
 }

@@ -39,6 +39,7 @@ export default {
     japan: "日本",
   },
   switchRole: "角色",
+  roleLoading: "正在加载角色...",
   studentRole: "学生",
   teacherRole: "教师",
   noPermissionTeacher: "您没有权限切换到教师角色！",

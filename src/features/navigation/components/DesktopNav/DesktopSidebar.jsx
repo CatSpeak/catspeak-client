@@ -15,14 +15,23 @@ import {
   dockNavGroups,
   getActiveDockSection,
   isNavItemVisible,
+  isNavGroupVisible,
 } from "../../config/navigation"
 import { Settings } from "lucide-react"
 import DesktopNavItem from "./DesktopNavItem"
+import SidebarAccountCard from "../SidebarAccountCard"
+import { useSidebarBadges } from "../../hooks/useSidebarBadges"
 import ListItem from "@/shared/components/ui/ListItem"
 
 const normalizePath = (path) => {
   if (!path) return path
   return path.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
+}
+
+const formatPoints = (value) => {
+  const numericValue = Number(value)
+  if (!Number.isFinite(numericValue)) return null
+  return numericValue.toLocaleString("en-US")
 }
 
 const DockButton = ({ to, onClick, icon: Icon, label, isActive }) => (
@@ -68,6 +77,26 @@ const DesktopSidebar = () => {
     lastSublinks,
     setLastSublink,
   } = useSidebar()
+  const badges = useSidebarBadges({ isAuthenticated, isTeacher })
+
+  const resolveItemBadge = (item) => {
+    if (!isAuthenticated || !item?.badge) return null
+    const value = badges[item.badge]
+    if (value === null || value === undefined) return null
+    if (item.badgeFormat === "points") {
+      const formatted = formatPoints(value)
+      return formatted ? `${formatted} ${t.nav?.pointsUnit || "xu"}` : null
+    }
+    return String(value)
+  }
+
+  const resolveItemIndicator = (item) =>
+    Boolean(isAuthenticated && item?.indicator && badges[item.indicator])
+
+  const getGroupLabel = (group) => {
+    if (!group?.labelKey) return null
+    return t.nav?.groups?.[group.labelKey] || group.defaultLabel || null
+  }
 
   const activeDockSection = getActiveDockSection(pathname)
 
@@ -154,12 +183,7 @@ const DesktopSidebar = () => {
 
       if (sectionData.groups) {
         return sectionData.groups
-          .filter((group) => {
-            if (group.roles && group.roles.includes("Teacher") && !isTeacher) {
-              return false
-            }
-            return true
-          })
+          .filter((group) => isNavGroupVisible(group, { isTeacher }))
           .map((group) => ({
             ...group,
             items: group.items.filter(isSubVisible),
@@ -316,11 +340,21 @@ const DesktopSidebar = () => {
 
               {/* Content Sub-Links: Stable, instant list without stagger flicker or duplicate-key collisions */}
               <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
+                {currentSectionKey === "workspace" && <SidebarAccountCard />}
                 {getVisibleGroupsForSection(currentSectionKey).map(
                   (group, groupIdx) => (
                     <React.Fragment key={`${currentSectionKey}-${group.key}`}>
-                      {groupIdx > 0 && (
+                      {groupIdx > 0 && !group.labelKey && (
                         <div className="my-1 mx-2 h-px bg-border dark:bg-darkBorder shrink-0" />
+                      )}
+                      {group.labelKey && (
+                        <div
+                          data-testid="sidebar-group-header"
+                          data-group-key={group.key}
+                          className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-gray-400 select-none dark:text-neutral-500"
+                        >
+                          {getGroupLabel(group)}
+                        </div>
                       )}
                       {group.items.map((item) => {
                         const label =
@@ -339,6 +373,9 @@ const DesktopSidebar = () => {
                             img={item.img}
                             isDocked={false}
                             sectionId={currentSectionKey}
+                            badge={resolveItemBadge(item)}
+                            indicator={resolveItemIndicator(item)}
+                            indicatorLabel={label}
                           />
                         )
                       })}

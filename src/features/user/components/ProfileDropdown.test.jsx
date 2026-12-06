@@ -12,7 +12,10 @@ const roleState = vi.hoisted(() => ({
   isTeacherProfile: true,
   isTeacher: false,
   isStudent: true,
+  hasTeacherAccount: undefined,
+  isRoleLoading: false,
 }))
+const themeState = vi.hoisted(() => ({ theme: "light" }))
 
 vi.mock("@/shared/hooks/useMediaQuery", () => ({
   useMediaQuery: (query) => {
@@ -46,6 +49,7 @@ const t = {
     themeDark: "Tối",
     themeSystem: "Hệ thống",
     becomeInstructor: "Đăng ký giảng viên",
+    roleLoading: "Đang tải vai trò...",
   },
   header: {
     profile: "Hồ sơ",
@@ -69,7 +73,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 }))
 
 vi.mock("@/shared/context/ThemeContext", () => ({
-  useTheme: () => ({ theme: "light", setTheme: vi.fn() }),
+  useTheme: () => ({ theme: themeState.theme, setTheme: vi.fn() }),
 }))
 
 vi.mock("@/shared/context/SidebarContext", () => ({
@@ -249,6 +253,9 @@ describe("[BA-BUG-12] instructor registration entry", () => {
     roleState.isTeacherProfile = true
     roleState.isTeacher = false
     roleState.isStudent = true
+    roleState.hasTeacherAccount = undefined
+    roleState.isRoleLoading = false
+    themeState.theme = "light"
     document.body.innerHTML = ""
   })
 
@@ -287,5 +294,50 @@ describe("[BA-BUG-12] instructor registration entry", () => {
 
     expect(document.body.textContent).toContain("Hồ sơ giáo viên")
     expect(document.body.textContent).not.toContain("Thông tin tài khoản")
+  })
+})
+
+describe("[BA-BUG-08] role loading guard and teacher account display", () => {
+  beforeEach(() => {
+    mediaState.isMobile = false
+    roleState.isTeacherProfile = false
+    roleState.isTeacher = false
+    roleState.isStudent = true
+    roleState.hasTeacherAccount = false
+    roleState.isRoleLoading = false
+    themeState.theme = "light"
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("shows a loading row instead of the instructor CTA while the role resolves", () => {
+    roleState.isRoleLoading = true
+    const container = render()
+    clickAvatar(container)
+
+    expect(document.body.textContent).toContain("Đang tải vai trò...")
+    expect(document.body.textContent).not.toContain("Đăng ký giảng viên")
+  })
+
+  it("shows the role entry with the active role when hasTeacherAccount is true", () => {
+    roleState.hasTeacherAccount = true
+    roleState.isTeacher = true
+    roleState.isStudent = false
+    const container = render()
+    clickAvatar(container)
+
+    expect(document.body.textContent).toContain("Vai trò")
+    expect(document.body.textContent).toContain("Giảng viên")
+    expect(document.body.textContent).not.toContain("Đăng ký giảng viên")
+  })
+
+  it("[TASK-194] uses the SunMoon icon for the system theme root item", () => {
+    themeState.theme = "system"
+    const container = render()
+    clickAvatar(container)
+
+    expect(document.body.innerHTML).toContain("lucide-sun-moon")
   })
 })

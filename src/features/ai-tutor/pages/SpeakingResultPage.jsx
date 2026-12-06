@@ -8,7 +8,12 @@ const TERMINAL = new Set(["completed", "abandoned"])
 const MAX_POLL_DURATION_MS = 60000
 
 const SpeakingResultPage = () => {
-  const { sessionId, lang = "vi" } = useParams()
+  const { sessionId, lang: routeLang } = useParams()
+  const lang =
+    routeLang ||
+    (typeof localStorage !== "undefined" &&
+      localStorage.getItem("communityLanguage")) ||
+    "zh"
   const navigate = useNavigate()
   const { setSessionCredentials } = useOutletContext()
   const [pollTimedOut, setPollTimedOut] = useState(false)

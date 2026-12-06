@@ -17,7 +17,12 @@ const isChunkError = (error) =>
 const FlashcardRouteError = () => {
   const error = useRouteError()
   const navigate = useNavigate()
-  const { lang = "vi" } = useParams()
+  const { lang: routeLang } = useParams()
+  const lang =
+    routeLang ||
+    (typeof localStorage !== "undefined" &&
+      localStorage.getItem("communityLanguage")) ||
+    "zh"
   const offline = (typeof navigator !== "undefined" && navigator.onLine === false) || isChunkError(error)
 
   return (

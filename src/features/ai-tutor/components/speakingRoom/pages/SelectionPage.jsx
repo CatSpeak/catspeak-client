@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react"
+import React, { useCallback, useState, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/features/auth"
 import { toast } from "@/shared/utils/toastBridge"
@@ -7,6 +7,7 @@ import { formatCountUnit } from "@/shared/utils/pluralize"
 import {
   SpeakingRoomHeader,
   SpeakingRoomQuotaBanner,
+  SpeakingRoomPaywallBanner,
   SpeakingRoomSearchBar,
   SpeakingRoomFilterTabs,
   TopicList,
@@ -146,7 +147,13 @@ const getLocalizedTopicTitle = (topic, language) => {
   return topic.title_zh
 }
 
-const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConflict, isStarting = false }) => {
+const SelectionPage = ({
+  onStartSpeaking,
+  onQuotaExceeded,
+  onActiveSessionConflict,
+  isStarting = false,
+  hidePaywallBanner = false,
+}) => {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
   const roomText = t?.aiTutor?.speakingRoom || {}
@@ -259,6 +266,18 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
     }
   }, [quotaData, quotaText.freePlan, quotaText.proPlan])
 
+  // BUG-14: free plan with no remaining sessions must show an upgrade prompt
+  // instead of a misleading "0/2 sessions today" meter.
+  const isPaywalled = useMemo(
+    () =>
+      Boolean(
+        !quotaData?.is_premium &&
+          (quotaData?.max_sessions === 0 ||
+            quotaData?.can_start_session === false),
+      ),
+    [quotaData],
+  )
+
   // BUG-SS-02 (E-SS-002): Free đã dùng hết buổi trong ngày thì không cho vào
   // phòng, kể cả khi máy chủ đang bật cờ bỏ qua hạn mức để thử nghiệm.
   const isQuotaExceeded = useMemo(() => {
@@ -299,24 +318,35 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
     }
   }
 
-  const countBadgeFor = (count) => {
-    const plural = sectionText.countBadge || "{{count}} chủ đề"
-    const singular = sectionText.countBadgeSingular || plural
-    return fillTemplate(formatCountUnit(count, singular, plural, language), {
-      count,
-    })
-  }
+  const countBadgeFor = useCallback(
+    (count) => {
+      const plural = sectionText.countBadge || "{{count}} chủ đề"
+      const singular = sectionText.countBadgeSingular || plural
+      return fillTemplate(formatCountUnit(count, singular, plural, language), {
+        count,
+      })
+    },
+    [language, sectionText.countBadge, sectionText.countBadgeSingular],
+  )
 
-  const recommendedBadgeFor = (count) => {
-    const plural =
-      sectionText.recommendedBadge ||
-      "{{count}} chủ đề đề xuất (HSK {{level}})"
-    const singular = sectionText.recommendedBadgeSingular || plural
-    return fillTemplate(formatCountUnit(count, singular, plural, language), {
-      count,
-      level: currentHskNumber,
-    })
-  }
+  const recommendedBadgeFor = useCallback(
+    (count) => {
+      const plural =
+        sectionText.recommendedBadge ||
+        "{{count}} chủ đề đề xuất (HSK {{level}})"
+      const singular = sectionText.recommendedBadgeSingular || plural
+      return fillTemplate(formatCountUnit(count, singular, plural, language), {
+        count,
+        level: currentHskNumber,
+      })
+    },
+    [
+      currentHskNumber,
+      language,
+      sectionText.recommendedBadge,
+      sectionText.recommendedBadgeSingular,
+    ],
+  )
 
   // Filter topics and group into structured sections
   const filteredSections = useMemo(() => {
@@ -428,19 +458,16 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
     searchQuery,
     selectedFilter,
     currentHskNumber,
-    language,
     sectionText.searchResults,
     sectionText.searchBadge,
     sectionText.recommended,
-    sectionText.recommendedBadge,
-    sectionText.recommendedBadgeSingular,
     sectionText.standard,
     sectionText.advanced,
     sectionText.tabRecommended,
     sectionText.others,
     sectionText.fallback,
-    sectionText.countBadge,
-    sectionText.countBadgeSingular,
+    countBadgeFor,
+    recommendedBadgeFor,
   ])
 
   return (
@@ -452,8 +479,14 @@ const SelectionPage = ({ onStartSpeaking, onQuotaExceeded, onActiveSessionConfli
         levelOptions={USER_LEVEL.options}
       />
 
-      {/* 2. Quota & Usage Banner */}
-      <SpeakingRoomQuotaBanner quota={quota} />
+      {/* 2. Quota & Usage Banner / Paywall prompt */}
+      {isPaywalled ? (
+        hidePaywallBanner ? null : (
+          <SpeakingRoomPaywallBanner onUpgrade={() => navigate("/pricing")} />
+        )
+      ) : (
+        <SpeakingRoomQuotaBanner quota={quota} />
+      )}
 
       {hasActiveSession && (
         <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/20 p-4 text-sm text-amber-900 dark:text-amber-200">

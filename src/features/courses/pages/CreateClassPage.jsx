@@ -372,6 +372,37 @@ const CreateClassPage = () => {
     }
   }, [isEditMode, startDate, checkedDays])
 
+  const invalidTimeSlotDays = useMemo(() => {
+    if (isEditMode) return []
+    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+    return Object.keys(checkedDays || {})
+      .filter((dayKey) => checkedDays[dayKey])
+      .filter((dayKey) => {
+        const slot = timeSlots?.[dayKey]
+        if (!slot?.start || !slot?.end) return false
+        return (
+          !timePattern.test(slot.start) ||
+          !timePattern.test(slot.end) ||
+          slot.start >= slot.end
+        )
+      })
+  }, [checkedDays, timeSlots, isEditMode])
+
+  const recurrenceEndDateInvalid = useMemo(() => {
+    if (
+      recurrence.endCondition !== "until" ||
+      !recurrence.endDate ||
+      !startDate
+    ) {
+      return false
+    }
+    try {
+      return parseCalendarDate(recurrence.endDate) < parseCalendarDate(startDate)
+    } catch {
+      return true
+    }
+  }, [recurrence.endCondition, recurrence.endDate, startDate])
+
   const isLevelDisabled = useMemo(() => {
     if (!isEditMode || !editingClassData) return false
 
@@ -541,6 +572,8 @@ const CreateClassPage = () => {
 
     const checkedDaysList = Object.keys(checkedDays).filter(k => checkedDays[k])
     if (checkedDaysList.length === 0) newErrors.checkedDays = true
+    if (recurrenceEndDateInvalid) newErrors.recurrenceEndDate = true
+    if (invalidTimeSlotDays.length > 0) newErrors.scheduleTime = true
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
@@ -551,6 +584,8 @@ const CreateClassPage = () => {
       else if (newErrors.sessions) toast.error(cc.toastEnterSessions || "Please enter valid number of sessions!")
       else if (newErrors.capacity) toast.error(cc.toastEnterCapacity || "Please enter valid class capacity!")
       else if (newErrors.checkedDays) toast.error(cc.toastSelectSchedule || "Please select at least one teaching day!")
+      else if (newErrors.recurrenceEndDate) toast.error(cc.recurrenceEndDateInvalid || "Recurrence end date must be on or after the start date!")
+      else if (newErrors.scheduleTime) toast.error(cc.toastInvalidScheduleTime || "Each class must end after it starts.")
       return
     }
 
@@ -712,6 +747,20 @@ const CreateClassPage = () => {
         includeLateAttendance: lateAttendancePolicy === "CountLate" || includeLateAttendance,
         thumbnailUrl: thumbnailFile || thumbnailPreview || "",
         timezone: activeTz,
+        recurrenceFrequency: recurrence.frequency,
+        recurrenceInterval:
+          recurrence.frequency === "single"
+            ? 1
+            : Number(recurrence.interval) || 1,
+        recurrenceEndType:
+          recurrence.frequency === "single"
+            ? "count"
+            : recurrence.endCondition,
+        recurrenceEndDate:
+          recurrence.frequency !== "single" &&
+          recurrence.endCondition === "until"
+            ? recurrence.endDate
+            : null,
         cancelUrl: (
           window.location.origin
           + window.location.pathname
@@ -1084,7 +1133,7 @@ const CreateClassPage = () => {
                   <button
                     type="button"
                     onClick={() => setField("sessions", Math.max(1, (parseInt(sessions, 10) || 1) - 1))}
-                    disabled={recurrence.endCondition === "until"}
+                    disabled={recurrence.endCondition === "until" || recurrence.frequency === "single"}
                     className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <Minus size={14} />
@@ -1094,8 +1143,8 @@ const CreateClassPage = () => {
                     type="number"
                     aria-invalid={Boolean(errors.sessions)}
                     aria-describedby={errors.sessions ? "class-sessions-error" : undefined}
-                    value={recurrence.endCondition === "until" ? effectiveSessions : sessions}
-                    disabled={recurrence.endCondition === "until"}
+                    value={recurrence.endCondition === "until" || recurrence.frequency === "single" ? effectiveSessions : sessions}
+                    disabled={recurrence.endCondition === "until" || recurrence.frequency === "single"}
                     onChange={(e) => {
                       setField("sessions", Math.max(1, parseInt(e.target.value, 10) || 1))
                       clearError("sessions")
@@ -1105,7 +1154,7 @@ const CreateClassPage = () => {
                   <button
                     type="button"
                     onClick={() => setField("sessions", (parseInt(sessions, 10) || 0) + 1)}
-                    disabled={recurrence.endCondition === "until"}
+                    disabled={recurrence.endCondition === "until" || recurrence.frequency === "single"}
                     className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <Plus size={14} />
@@ -1414,27 +1463,35 @@ const CreateClassPage = () => {
               {!isEditMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white dark:bg-[#222222] rounded-2xl p-4 border border-border dark:border-[#3F3F3F]">
                 <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.recurrenceFrequency || "Repeat"}
-                  <Dropdown value={recurrence.frequency} options={[{ value: "weekly", label: cc.selectedWeekdays || "On selected weekdays" }, { value: "daily", label: cc.daily || "Daily" }]}
+                  <Dropdown value={recurrence.frequency} options={[{ value: "weekly", label: cc.selectedWeekdays || "On selected weekdays" }, { value: "daily", label: cc.daily || "Daily" }, { value: "single", label: cc.singleClass || "One-off class" }]}
                     dropdownClassName="w-full"
                     onChange={frequency => {
                       setField("recurrence", { ...recurrence, frequency })
                       if (frequency === "daily") setField("checkedDays", Object.fromEntries(DAYS_OF_WEEK.map(day => [day.key, true])))
+                      if (frequency === "single" && startDate) {
+                        try {
+                          const dayKey = RECURRENCE_DAYS[parseCalendarDate(startDate).getUTCDay()]
+                          setField("checkedDays", Object.fromEntries(DAYS_OF_WEEK.map(day => [day.key, day.key === dayKey])))
+                        } catch {
+                          // Ignore an incomplete start date until it is valid.
+                        }
+                      }
                     }} />
                 </label>
-                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
+                {recurrence.frequency !== "single" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.repeatEvery || "Repeat every"} ({recurrence.frequency === "daily" ? (cc.recurrenceDaysUnit || "days") : (cc.weeksUnit || "weeks")})
-                  <input type="number" min="1" max="52" value={recurrence.interval} onChange={event => setField("recurrence", { ...recurrence, interval: event.target.value })} className="h-11 px-4 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-gray-100 text-sm" />
-                </label>
-                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
+                  <input type="number" min="1" max={recurrence.frequency === "daily" ? 52 : 4} value={recurrence.interval} onChange={event => setField("recurrence", { ...recurrence, interval: event.target.value })} className="h-11 px-4 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-gray-100 text-sm" />
+                </label>}
+                {recurrence.frequency !== "single" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.recurrenceEnds || "Ends"}
                   <Dropdown value={recurrence.endCondition} options={[{ value: "count", label: cc.afterSessions || "After the number of sessions above" }, { value: "until", label: cc.onDate || "On a date (inclusive)" }]} onChange={endCondition => setField("recurrence", { ...recurrence, endCondition })} dropdownClassName="w-full" />
-                </label>
-                {recurrence.endCondition === "until" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
+                </label>}
+                {recurrence.frequency !== "single" && recurrence.endCondition === "until" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.recurrenceEndDate || "Last teaching date"}
                   <DatePicker selected={parseLocalDateString(recurrence.endDate)} onChange={date => setField("recurrence", { ...recurrence, endDate: toLocalDateString(date) })} minDate={parseLocalDateString(startDate)} />
                 </label>}
                 <p className="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">{cc.scheduleTimezone || "Schedule time zone"}: {userTimeZone}</p>
-                {Number(recurrence.interval) !== 1 && <p role="status" className="text-xs text-amber-700 dark:text-amber-400 sm:col-span-2">{cc.recurrencePreviewOnly || "Intervals greater than one are preview only. Choose an interval of one to create the class."}</p>}
+                {recurrenceEndDateInvalid && <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400 sm:col-span-2">{cc.recurrenceEndDateInvalid || "Recurrence end date must be on or after the start date."}</p>}
               </div>}
 
               {/* Outer Gray Container */}
@@ -1529,6 +1586,11 @@ const CreateClassPage = () => {
               {errors.checkedDays && (
                 <p id="class-days-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
                   {cc.daysRequired || cc.toastSelectSchedule || "Vui lòng chọn ít nhất một ngày dạy."}
+                </p>
+              )}
+              {invalidTimeSlotDays.length > 0 && (
+                <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.toastInvalidScheduleTime || "Each class must end after it starts."}
                 </p>
               )}
             </div>

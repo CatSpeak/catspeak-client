@@ -1,6 +1,12 @@
-import React, { useMemo } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { motion as Motion } from "framer-motion"
 import TourGuideMascot from "./TourGuideMascot"
+import { useLanguage } from "@/shared/context/LanguageContext"
+
+const readViewport = () => ({
+  width: typeof window !== "undefined" ? window.innerWidth : 1024,
+  height: typeof window !== "undefined" ? window.innerHeight : 768,
+})
 
 export const TourGuideCard = ({
   step,
@@ -10,10 +16,42 @@ export const TourGuideCard = ({
   onPrev,
   onSkip,
 }) => {
+  const { t } = useLanguage()
+  const guideText = t.tourGuide || {}
+  const cardRef = useRef(null)
+  const [cardHeight, setCardHeight] = useState(220)
+  const [viewport, setViewport] = useState(readViewport)
+
+  const isNarrow = viewport.width < 420
+
+  useEffect(() => {
+    const handleResize = () => setViewport(readViewport())
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [])
+
+  // TASK-183: measure the real card height instead of assuming 220px.
+  useEffect(() => {
+    const element = cardRef.current
+    if (!element) return undefined
+
+    const updateHeight = () => {
+      const nextHeight = element.offsetHeight
+      if (nextHeight > 0) setCardHeight(nextHeight)
+    }
+    updateHeight()
+
+    if (typeof ResizeObserver === "undefined") return undefined
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [step.id])
+
   // Compute floating coordinates with boundary safety
   const positionStyle = useMemo(() => {
-    const comboWidth = Math.min(490, window.innerWidth - 32)
-    const cardEstHeight = 220
+    const comboWidth = Math.min(490, viewport.width - 32)
+    const mascotHeight = isNarrow ? 140 : 0
+    const comboHeight = cardHeight + mascotHeight
     const margin = 16
 
     if (!targetRect) {
@@ -43,11 +81,11 @@ export const TourGuideCard = ({
         left = targetRect.left + (targetRect.width - comboWidth) / 2
         break
       case "top-center":
-        top = targetRect.top - cardEstHeight - margin
-        left = (window.innerWidth - comboWidth) / 2
+        top = targetRect.top - comboHeight - margin
+        left = (viewport.width - comboWidth) / 2
         break
       case "right-center":
-        top = Math.max(80, window.innerHeight * 0.25)
+        top = Math.max(80, viewport.height * 0.25)
         left = targetRect.right + margin
         break
       default:
@@ -56,14 +94,14 @@ export const TourGuideCard = ({
     }
 
     // Viewport boundary clamping
-    left = Math.max(16, Math.min(left, window.innerWidth - comboWidth - 16))
+    left = Math.max(16, Math.min(left, viewport.width - comboWidth - 16))
 
     // Flip top if overflowing bottom
-    if (top + cardEstHeight > window.innerHeight - 16) {
-      if (targetRect.top - cardEstHeight - margin > 70) {
-        top = targetRect.top - cardEstHeight - margin
+    if (top + comboHeight > viewport.height - 16) {
+      if (targetRect.top - comboHeight - margin > 70) {
+        top = targetRect.top - comboHeight - margin
       } else {
-        top = Math.max(70, window.innerHeight - cardEstHeight - 20)
+        top = Math.max(70, viewport.height - comboHeight - 20)
       }
     }
 
@@ -76,7 +114,7 @@ export const TourGuideCard = ({
       left: `${left}px`,
       width: `${comboWidth}px`,
     }
-  }, [targetRect, step.preferredPosition])
+  }, [targetRect, step.preferredPosition, cardHeight, viewport, isNarrow])
 
   return (
     <Motion.div
@@ -85,10 +123,20 @@ export const TourGuideCard = ({
       exit={{ opacity: 0, scale: 0.95, y: -10 }}
       transition={{ duration: 0.28, ease: "easeOut" }}
       style={positionStyle}
-      className="fixed z-[9995] flex items-center select-none"
+      className={`fixed z-[9995] flex select-none ${
+        isNarrow
+          ? "flex-col items-center gap-1"
+          : "items-center"
+      }`}
     >
-      {/* Floating Mascot standing on the left */}
-      <div className="shrink-0 -mr-6 sm:-mr-8 z-10 w-28 sm:w-36 md:w-40 pointer-events-none drop-shadow-md">
+      {/* Floating Mascot standing on the left (stacked on very narrow screens) */}
+      <div
+        className={
+          isNarrow
+            ? "z-10 -mb-4 w-24 pointer-events-none drop-shadow-md"
+            : "shrink-0 -mr-6 sm:-mr-8 z-10 w-28 sm:w-36 md:w-40 pointer-events-none drop-shadow-md"
+        }
+      >
         <TourGuideMascot
           src={step.mascot}
           alt={step.mascotAlt}
@@ -97,14 +145,17 @@ export const TourGuideCard = ({
       </div>
 
       {/* Tooltip Card Body */}
-      <div className="bg-white dark:bg-[#1A1A1A] rounded-[26px] sm:rounded-[28px] pl-8 sm:pl-10 pr-6 sm:pr-7 pt-4 sm:pt-5 pb-5 sm:pb-6 shadow-[0_20px_50px_rgba(0,0,0,0.22)] border border-[#ffe6ea] dark:border-[#3F3F3F] max-w-[390px] w-full text-left relative">
-        {/* Top-right "Bỏ qua" button in RED */}
+      <div
+        ref={cardRef}
+        className="bg-white dark:bg-[#1A1A1A] rounded-[26px] sm:rounded-[28px] pl-8 sm:pl-10 pr-6 sm:pr-7 pt-4 sm:pt-5 pb-5 sm:pb-6 shadow-[0_20px_50px_rgba(0,0,0,0.22)] border border-[#ffe6ea] dark:border-[#3F3F3F] max-w-[390px] w-full text-left relative"
+      >
+        {/* Top-right "Skip" button in RED */}
         <div className="flex justify-end -mt-1 -mr-1 mb-1">
           <button
             onClick={onSkip}
             className="text-[#980019] dark:text-red-400 hover:text-[#800015] dark:hover:text-red-300 font-semibold text-xs sm:text-[13px] cursor-pointer transition-colors px-1"
           >
-            Bỏ qua
+            {guideText.skip || "Skip"}
           </button>
         </div>
 
@@ -132,7 +183,7 @@ export const TourGuideCard = ({
                 onClick={onPrev}
                 className="px-4 sm:px-5 py-1.5 rounded-full border-[1.5px] border-[#980019] dark:border-red-400 text-[#980019] dark:text-red-400 bg-white dark:bg-[#272727] hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold text-xs sm:text-[13px] transition-colors cursor-pointer"
               >
-                Quay lại
+                {guideText.back || "Back"}
               </button>
             )}
 
@@ -140,7 +191,7 @@ export const TourGuideCard = ({
               onClick={onNext}
               className="px-5 sm:px-6 py-1.5 rounded-full bg-[#980019] hover:bg-[#800015] text-white font-semibold text-xs sm:text-[13px] shadow-sm transition-all hover:shadow cursor-pointer"
             >
-              {step.primaryText}
+              {step.primaryText || guideText.next || "Next"}
             </button>
           </div>
         </div>

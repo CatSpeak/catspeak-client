@@ -182,6 +182,10 @@ export default {
     COMMON_VALIDATION_FAILED: "1つ以上の入力エラーが発生しました。",
   },
   loginFailed: "ログインに失敗しました。もう一度お試しください。",
+  googleDivider: "または",
+  googleLoginFailed: "Google ログインに失敗しました。もう一度お試しください。",
+  googleTokenInvalid: "Google 認証に失敗しました。",
+  googleAccountLocked: "この Google アカウントはロックされています。",
   serverConnectionRestored: "サーバー接続が復旧しました！",
   emailOptIn:
     "CatSpeakからメール通知＆最新情報を受け取りたい",

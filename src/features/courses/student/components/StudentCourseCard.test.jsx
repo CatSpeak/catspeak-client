@@ -112,3 +112,32 @@ describe("W2-FE S2/S8: closed enrollment is never emerald", () => {
     expect(html).toContain('role="button"')
   })
 })
+
+describe("TASK-194: zero-class offerings", () => {
+  it("renders the localized 'no classes yet / coming soon' badge for a 0-class course", () => {
+    mockState.language = "vi"
+    mockState.t = { courses: viCourses, common: {} }
+
+    const html = renderToStaticMarkup(
+      <StudentCourseCard
+        course={{ id: 31, name: "Course without classes", classes: [], classCount: 0 }}
+      />,
+    )
+
+    expect(html).toContain(viCourses.student.noClassesBadge)
+    expect(html).not.toContain("0 lớp")
+  })
+
+  it("does not render the badge when the course already has classes", () => {
+    mockState.language = "vi"
+    mockState.t = { courses: viCourses, common: {} }
+
+    const html = renderToStaticMarkup(
+      <StudentCourseCard
+        course={{ id: 32, name: "Course with classes", classes: [{ id: 9 }], classCount: 1 }}
+      />,
+    )
+
+    expect(html).not.toContain(viCourses.student.noClassesBadge)
+  })
+})

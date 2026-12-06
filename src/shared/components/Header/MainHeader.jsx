@@ -6,6 +6,7 @@ import GuestSettingsControls from "./GuestSettingsControls"
 import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
 import ThemeToggle from "@/shared/components/ui/ThemeToggle"
 import { useAuth } from "@/features/auth"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 // Extracted Components
 import CommunitySwitcher from "./CommunitySwitcher"
@@ -17,6 +18,7 @@ import { IconButton } from "../ui/buttons"
 
 const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
   const { isAuthenticated: isLoggedIn } = useAuth()
+  const { t } = useLanguage()
   const location = useLocation()
 
   const [scrolled, setScrolled] = useState(false)
@@ -58,6 +60,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
               onClick={handleDrawerToggle}
               variant="ghost"
               className="lg:hidden shrink-0"
+              data-tour="mobile-menu-trigger"
             >
               <Menu />
             </IconButton>
@@ -88,7 +91,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
             <div className="hidden lg:flex items-center gap-2.5 min-w-0">
               <LayoutGrid className="w-5 h-5 shrink-0 text-cath-red-700 dark:text-[#FF7A8A]" />
               <span className="text-base font-bold text-gray-900 dark:text-white tracking-tight truncate">
-                Lộ trình 5 ngày
+                {t?.nav?.learningPath || "Lộ trình 5 ngày"}
               </span>
             </div>
           ) : (

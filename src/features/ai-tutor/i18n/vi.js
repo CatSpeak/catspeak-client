@@ -28,6 +28,12 @@ export default {
       zeroSessions: "0 buổi",
       totalSessions: "{{total}} buổi (Tối đa)",
     },
+    paywall: {
+      title: "Nâng cấp gói AI Speaking để luyện nói",
+      description:
+        "Bạn đã dùng hết số lượt miễn phí hôm nay. Nâng cấp Premium để luyện nói không giới hạn.",
+      cta: "Nâng cấp ngay",
+    },
     searchPlaceholder:
       "Tìm kiếm chủ đề, từ vựng (ví dụ: mua sắm, 买水果, mai cai, du lịch...)",
     randomPick: "AI Chọn ngẫu nhiên",

@@ -31,7 +31,7 @@ import { validateUploadFile } from "@/shared/utils/fileValidation"
 import { getCountryLabel } from "@/shared/constants/countriesOptions"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import TeacherReportModalFallback from "../TeacherReportModal"
-import { getTeacherInitials } from "../../utils/teacherUtils"
+import { getTeacherInitials, formatCourseLanguage } from "../../utils/teacherUtils"
 import { getSafeMediaUrl } from "../../utils/courseUtils"
 import TeacherStatsBar from "./TeacherStatsBar"
 import TrustScoreBadgePopover from "./TrustScoreBadgePopover"
@@ -51,7 +51,11 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
   const { handleStartChat } = useFriendActions()
 
   const teacherAccountId = teacher?.accountId
-  const fullName = teacher?.fullName || "Giảng viên"
+  const fullName =
+    teacher?.fullName ||
+    t?.profile?.teacherProfile?.defaultTeacherName ||
+    t?.courses?.student?.defaultTeacherHeadline ||
+    "Giảng viên"
 
   const safeCoverUrl = getSafeMediaUrl(teacher?.coverImageUrl)
   const safeAvatarUrl = getSafeMediaUrl(teacher?.avatarUrl)
@@ -313,7 +317,10 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                           LANGUAGE_CHIP_STYLES[index % LANGUAGE_CHIP_STYLES.length]
                         }`}
                       >
-                        {item.language}
+                        {formatCourseLanguage(
+                          item.language,
+                          t?.courses?.student?.languages,
+                        )}
                         {item.level ? ` (${item.level})` : ""}
                       </span>
                     ))}

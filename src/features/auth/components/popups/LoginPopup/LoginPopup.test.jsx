@@ -20,6 +20,7 @@ vi.mock("@/shared/context/LanguageContext.jsx", () => ({
 vi.mock("@/store/api/authApi", () => ({
   useLoginMutation: () => [vi.fn(), { isLoading: false }],
   useResendEmailOtpMutation: () => [vi.fn(), { isLoading: false }],
+  useGoogleLoginMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@/shared/context/AuthModalContext", () => ({

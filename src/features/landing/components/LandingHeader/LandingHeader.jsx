@@ -11,6 +11,7 @@ import LandingHeaderLogo from "./LandingHeaderLogo"
 import LandingHeaderUserControls from "./LandingHeaderUserControls"
 import { MobileSidebar } from "@/features/navigation"
 import ThemeToggle from "@/shared/components/ui/ThemeToggle"
+import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
 
 const LandingHeader = ({ onGetStarted }) => {
   const { isAuthenticated: isLoggedIn } = useAuth()
@@ -110,6 +111,7 @@ const LandingHeader = ({ onGetStarted }) => {
         <div className="flex min-w-0 items-center justify-end gap-2 z-10">
           {isLoggedIn ? (
             <>
+              <LanguageSwitcher />
               <ThemeToggle />
               <LandingHeaderUserControls />
             </>

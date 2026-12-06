@@ -1,19 +1,23 @@
 import React from "react"
-import { motion as Motion } from "framer-motion"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
+/**
+ * TASK-183: no Framer Motion spring on the full-screen SVG mask geometry.
+ * The spotlight rect is positioned directly and the accent ring uses a CSS
+ * transition, so scrolling/resizing stays cheap.
+ */
 export const TourGuideOverlay = ({
   targetRect,
   padding = 10,
   onBackdropClick,
   onTargetClick,
 }) => {
+  const { t } = useLanguage()
+  const guideText = t.tourGuide || {}
+
   if (!targetRect) {
     return (
-      <Motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.25 }}
+      <div
         onClick={onBackdropClick}
         className="fixed inset-0 z-[9990] bg-slate-900/65 backdrop-blur-[2px]"
       />
@@ -37,21 +41,13 @@ export const TourGuideOverlay = ({
             {/* White area = visible backdrop */}
             <rect width="100%" height="100%" fill="white" />
             {/* Black cut-out = clear spotlight hole */}
-            <Motion.rect
-              initial={false}
-              animate={{
-                x: spotlightX,
-                y: spotlightY,
-                width: spotlightW,
-                height: spotlightH,
-                rx: 16,
-                ry: 16,
-              }}
-              transition={{
-                type: "spring",
-                stiffness: 300,
-                damping: 30,
-              }}
+            <rect
+              x={spotlightX}
+              y={spotlightY}
+              width={spotlightW}
+              height={spotlightH}
+              rx={16}
+              ry={16}
               fill="black"
             />
           </mask>
@@ -67,20 +63,14 @@ export const TourGuideOverlay = ({
       </svg>
 
       {/* Brand accent pulse glow ring around spotlighted element */}
-      <Motion.div
-        initial={false}
-        animate={{
-          x: spotlightX,
-          y: spotlightY,
-          width: spotlightW,
-          height: spotlightH,
+      <div
+        className="absolute top-0 left-0 rounded-2xl border-2 border-[#980019] ring-4 ring-[#980019]/25 shadow-[0_0_30px_rgba(152,0,25,0.45)] pointer-events-none transition-[left,top,width,height] duration-300 ease-out"
+        style={{
+          left: `${spotlightX}px`,
+          top: `${spotlightY}px`,
+          width: `${spotlightW}px`,
+          height: `${spotlightH}px`,
         }}
-        transition={{
-          type: "spring",
-          stiffness: 300,
-          damping: 30,
-        }}
-        className="absolute top-0 left-0 rounded-2xl border-2 border-[#980019] ring-4 ring-[#980019]/25 shadow-[0_0_30px_rgba(152,0,25,0.45)] pointer-events-none"
       />
 
       {/* Clickable hotspot over the highlighted zone: auto-advances step without closing tour */}
@@ -93,7 +83,7 @@ export const TourGuideOverlay = ({
           width: `${spotlightW}px`,
           height: `${spotlightH}px`,
         }}
-        title="Nhấp để chuyển sang bước tiếp theo"
+        title={guideText.clickToAdvance || "Click to go to the next step"}
       />
     </div>
   )

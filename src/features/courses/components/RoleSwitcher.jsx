@@ -59,6 +59,21 @@ export const useRoleOverride = () => {
   const isTeacherProfile = isRoleResolved ? Boolean(profile?.isTeacher) : false
   const currentRole = effectiveUser?.accountType || "Student"
 
+  // BA-BUG-08: a user may already own a linked teacher account even before the
+  // full profile request settles. Never flash the "become instructor" CTA while
+  // that state is still being resolved.
+  const isLoadingProfile = isProfileLoading || isHydratingAccount
+  const isFetchingProfile = isProfileFetching || isHydratingAccount
+  const hasTeacherAccount = Boolean(
+    user?.hasTeacherAccount ||
+      profile?.hasTeacherAccount ||
+      profile?.isTeacher ||
+      effectiveUser?.accountType === "Teacher",
+  )
+  const isRoleLoading = Boolean(
+    (isFetchingProfile || isLoadingProfile) && !hasTeacherAccount,
+  )
+
   const switchRole = useCallback(
     async (newRole) => {
       if (newRole === currentRole) {
@@ -130,8 +145,10 @@ export const useRoleOverride = () => {
     isStudent,
     activeRole: isRoleResolved ? currentRole : null,
     isRoleResolved,
-    isLoading: isAuthenticated ? isProfileLoading || isHydratingAccount : false,
-    isFetching: isAuthenticated ? isProfileFetching || isHydratingAccount : false,
+    isLoading: isAuthenticated ? isLoadingProfile : false,
+    isFetching: isAuthenticated ? isFetchingProfile : false,
+    isRoleLoading: isAuthenticated ? isRoleLoading : false,
+    hasTeacherAccount,
     error: accountProfileError || profileError || null,
     retry,
     isTeacherProfile,

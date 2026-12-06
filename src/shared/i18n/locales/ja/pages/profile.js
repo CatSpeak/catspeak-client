@@ -1,4 +1,34 @@
 export default {
+  completedClass: {
+    title: "完了したクラス",
+    learningTitle: "受講済みクラス",
+    teachingTitle: "指導済みクラス",
+    untitledClass: "無題のクラス",
+    course: "コース",
+    completedOn: "完了日",
+    standaloneClass: "単独クラス",
+    share: "共有",
+    reviewNow: "今すぐレビュー",
+    reviewProgress: "レビュー (1/2)",
+    viewReviews: "レビューを見る",
+    displayed: "表示中",
+    hidden: "非表示",
+    progress: "進捗",
+    sessionsCount: "{{count}} 回",
+    studentsCount: "{{count}} 名",
+    viewTeacher: "講師を見る",
+    searchPlaceholder: "完了したクラスを検索...",
+    noClassesFound: "一致するクラスが見つかりません",
+    noClassesFoundDesc: "検索条件を調整してください。",
+    noClassesTitle: "完了したクラスはまだありません",
+    noClassesDesc: "まだどのクラスも完了していません。",
+    visitorLearningEmptyTitle: "共有されたクラスはまだありません",
+    visitorLearningEmptyDesc:
+      "このユーザーは完了したクラスを共有していません。",
+    errorLoading: "完了したクラスを読み込めませんでした。",
+    retry: "再試行",
+    clearFilters: "検索をクリア",
+  },
   review: {
     submitting: "送信中...",
     errorCodes: {
@@ -44,6 +74,7 @@ export default {
   },
   teacherProfile: {
     verifiedBadge: "CatSpeak認定の講師",
+    defaultTeacherName: "講師",
     settingsButton: "講師プロフィール設定",
     studiedAt: "学歴",
     fromCountry: "出身",

@@ -22,6 +22,7 @@ import { toLocalDateString } from "../utils/dateUtils";
 import { resolveSessionPillStatus } from "../utils/courseUtils";
 import { Breadcrumb } from "@/shared/components/ui/navigation";
 import CourseLanguagePill from "../components/CourseLanguagePill";
+import ClassSessionDetailModal from "../components/calendar/ClassSessionDetailModal";
 
 const formatLocalCalendarDate = (dateStr, locale) => {
   const match =
@@ -51,6 +52,7 @@ const SchedulePage = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [viewMode, setViewMode] = useState("calendar"); // "calendar" or "grid"
+  const [activeSession, setActiveSession] = useState(null);
 
   // Helper arrays for calendar from localization
   const MONTHS = c.months || [
@@ -265,6 +267,8 @@ const SchedulePage = () => {
             : null);
         return {
           id: session.class?.id,
+          sessionId: session.id,
+          isCancelled: session.isCancelled === true,
           name: session.class?.name || matchedClass?.name || "",
           language: session.class?.language || matchedClass?.language || "",
           levels: Array.isArray(matchedClass?.levels)
@@ -492,12 +496,18 @@ const SchedulePage = () => {
                       key={`${cls.id || "class"}-${cls.date || selectedDateStr}-${cls.sessionNumber || cls.startTime || "session"}`}
                       onClick={() => {
                         if (cls.id) {
-                          navigate(
-                            `/workspace/courses/class/${encodeURIComponent(String(cls.id))}`,
-                          );
+                          setActiveSession({
+                            id: cls.sessionId,
+                            classId: cls.id,
+                            className: cls.name,
+                            date: cls.date,
+                            startTime: cls.rawStartTime || cls.startTime,
+                            endTime: cls.rawEndTime || cls.endTime,
+                            isCancelled: cls.isCancelled,
+                          });
                         }
                       }}
-                      className="bg-[#FDFDFD] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 rounded-2xl p-5 flex flex-col gap-3 shadow-sm hover:shadow-sm transition-all duration-300 cursor-pointer"
+                      className={`bg-[#FDFDFD] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 rounded-2xl p-5 flex flex-col gap-3 shadow-sm hover:shadow-sm transition-all duration-300 cursor-pointer ${cls.isCancelled ? "opacity-70" : ""}`}
                     >
                       <div className="flex justify-between items-start">
                         {/* Pills */}
@@ -548,8 +558,13 @@ const SchedulePage = () => {
                       </div>
 
                       {/* Class Title */}
-                      <h4 className="font-extrabold text-[#1f2937] dark:text-white text-base leading-snug">
+                      <h4 className={`font-extrabold text-base leading-snug ${cls.isCancelled ? "line-through text-gray-400 dark:text-gray-500" : "text-[#1f2937] dark:text-white"}`}>
                         {cls.name}
+                        {cls.isCancelled ? (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-red-100 dark:bg-red-950/50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300 no-underline">
+                            {c.classSession?.cancelledBadge || "Đã hủy"}
+                          </span>
+                        ) : null}
                       </h4>
 
                       {/* Schedule info under title */}
@@ -624,6 +639,13 @@ const SchedulePage = () => {
           </div>
         </div>
       </div>
+
+      <ClassSessionDetailModal
+        open={Boolean(activeSession)}
+        onClose={() => setActiveSession(null)}
+        classId={activeSession?.classId}
+        session={activeSession}
+      />
     </div>
   );
 };

@@ -30,6 +30,8 @@ const StudentGradingTab = ({ id: classId }) => {
     handleTypeChange,
     isLoading,
     isError,
+    assignmentsError,
+    quizzesError,
     retry,
     normalizedItems,
     visibleItems,
@@ -131,6 +133,27 @@ const StudentGradingTab = ({ id: classId }) => {
         <div role="alert" className="rounded-xl border border-border dark:border-[#3F3F3F] p-4 text-center">
           <p className="text-gray-700 dark:text-gray-300">{gradingT.studentListLoadError}</p>
           <button type="button" onClick={retry} className="mt-2 text-cath-red-700 dark:text-[#FF6B6B] underline cursor-pointer">
+            {gradingT.retry}
+          </button>
+        </div>
+      )}
+      {!isError && (assignmentsError || quizzesError) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+        >
+          <span>
+            {assignmentsError && quizzesError
+              ? gradingT.studentListLoadError
+              : assignmentsError
+                ? gradingT.assignmentsLoadError || gradingT.studentListLoadError
+                : gradingT.quizzesLoadError || gradingT.studentListLoadError}
+          </span>
+          <button
+            type="button"
+            onClick={retry}
+            className="font-bold underline cursor-pointer"
+          >
             {gradingT.retry}
           </button>
         </div>

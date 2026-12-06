@@ -7,6 +7,11 @@ import { useTourGuide } from "../context/TourGuideContext"
  * Automatically triggers Tour Guide ONLY for newly registered users
  * (detected via sessionStorage flag set upon registration OTP verification).
  * Unauthenticated guests and existing users will NEVER be auto-triggered.
+ *
+ * TASK-183: the flag and the in-session guard are consumed INSIDE the timer,
+ * right when `startTour(0)` runs. StrictMode double-invocation, route
+ * transitions or profile hydration within the 600ms window can no longer
+ * permanently disable the tour.
  */
 export const useTourGuideTrigger = () => {
   const { isAuthenticated } = useAuth()
@@ -21,7 +26,7 @@ export const useTourGuideTrigger = () => {
       return
     }
 
-    // 2. If tour is already open, already completed, or already triggered in this session, do nothing.
+    // 2. If tour already open, completed, or already triggered, do nothing.
     if (isOpen || hasCompletedTour || hasTriggeredRef.current) {
       return
     }
@@ -36,23 +41,24 @@ export const useTourGuideTrigger = () => {
     }
 
     // 4. Exclude sensitive / non-app routes (e.g. active video call meet)
-    const pathname = location.pathname
-    if (pathname.includes("/meet/")) {
+    if (location.pathname.includes("/meet/")) {
       return
     }
 
-    // 5. Consume registration flag immediately to prevent repeat triggers
-    hasTriggeredRef.current = true
-    try {
-      sessionStorage.removeItem("catspeak_just_registered")
-    } catch {
-      // ignore storage error
-    }
-
-    // 6. Navigate to community page if needed and start the tour
+    // 5. Consume the flag + trigger guard at fire time, never synchronously.
     const timer = setTimeout(() => {
-      const communityLang =
-        localStorage.getItem("communityLanguage") || "zh"
+      if (hasTriggeredRef.current) return
+      // The user may have entered a call while we were waiting.
+      if (location.pathname.includes("/meet/")) return
+
+      hasTriggeredRef.current = true
+      try {
+        sessionStorage.removeItem("catspeak_just_registered")
+      } catch {
+        // ignore storage error
+      }
+
+      const communityLang = localStorage.getItem("communityLanguage") || "zh"
       const targetCommunityPath = `/${communityLang}/community`
 
       if (!location.pathname.startsWith(targetCommunityPath)) {

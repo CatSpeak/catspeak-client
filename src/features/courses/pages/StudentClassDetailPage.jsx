@@ -11,7 +11,6 @@ import {
   useGetStudentClassDetailQuery,
   useEnrollInCourseMutation
 } from "@/store/api/coursesApi"
-import { useGetUserProfileQuery } from "@/store/api/userApi"
 import {
   formatCurrency,
   getClassEnrollmentIssue,
@@ -86,15 +85,9 @@ const StudentClassDetailPage = () => {
     refetch: refetchDetail,
   } = useGetStudentClassDetailQuery(id, {
     skip: !id,
+    refetchOnMountOrArgChange: true,
   })
   const [enrollInCourse, { isLoading: isEnrolling }] = useEnrollInCourseMutation()
-  const { data: profileResponse } = useGetUserProfileQuery()
-  const profile = profileResponse?.data || profileResponse || {}
-  const currentUserId = (
-    profile.accountId
-    ?? profile.id
-    ?? ""
-  ).toString()
 
   // Process data for rendering
   const classData = (
@@ -106,17 +99,13 @@ const StudentClassDetailPage = () => {
     ? detailResponse
     : null
   const isEnrolled = classData?.isEnrolled === true
+  const isOwner = classData?.isOwner === true
+  // Owners (teachers previewing their own class) may open every classroom tab
+  // even before/without a student enrollment row.
+  const canAccessClassroom = isEnrolled || isOwner
   const enrollmentIssue = isEnrolled
     ? null
     : getClassEnrollmentIssue({ classData })
-  const isOwner = Boolean(
-    currentUserId
-    && [
-      classData?.instructorId,
-      classData?.instructor?.id,
-      classData?.teacherId,
-    ].some((ownerId) => ownerId != null && String(ownerId) === currentUserId)
-  )
 
   useEffect(() => {
     if (isOwner && id && !isStudent) {
@@ -125,7 +114,7 @@ const StudentClassDetailPage = () => {
   }, [isOwner, id, navigate, isStudent])
 
   // Enrollment Status
-  const activeTab = isEnrolled
+  const activeTab = canAccessClassroom
     ? (hasGradingDeepLink ? "grading" : requestedTab)
     : (isStudent ? "lecture-hall" : "overview")
 
@@ -135,7 +124,7 @@ const StudentClassDetailPage = () => {
       isDetailFetching ||
       detailError ||
       !classData ||
-      isEnrolled ||
+      canAccessClassroom ||
       (!hasGradingDeepLink && !hasLockedTabDeepLink)
     ) {
       return
@@ -152,7 +141,7 @@ const StudentClassDetailPage = () => {
     hasLockedTabDeepLink,
     isDetailFetching,
     isDetailLoading,
-    isEnrolled,
+    canAccessClassroom,
     searchParams,
     setSearchParams,
     isStudent
@@ -216,6 +205,7 @@ const StudentClassDetailPage = () => {
   }
 
   const handleLockedTabSelect = (tab) => {
+    if (isOwner) return
     const messages = {
       members: c.student?.toastEnrollToViewClassmates || "Please enroll and pay tuition to view classmates!",
       "lecture-hall": scd.toastEnrollToViewLectureHall || c.student?.toastEnrollToViewFeed || "Please enroll and pay tuition to view lecture hall!",
@@ -227,10 +217,10 @@ const StudentClassDetailPage = () => {
 
   const tabs = [
     ...(!isStudent ? [{ value: "overview", label: c.student?.overview || "Overview" }] : []),
-    ...(!isStudent ? [{ value: "members", label: c.student?.classmates || "Classmates", locked: !isEnrolled }] : []),
-    { value: "lecture-hall", label: c.student?.lectureHall || "Lecture Hall", locked: !isEnrolled },
-    { value: "grading", label: c.student?.myGrades || "My Grades", locked: !isEnrolled },
-    { value: "recordings", label: cd.recordings || "Video bài giảng", locked: !isEnrolled },
+    ...(!isStudent ? [{ value: "members", label: c.student?.classmates || "Classmates", locked: !canAccessClassroom }] : []),
+    { value: "lecture-hall", label: c.student?.lectureHall || "Lecture Hall", locked: !canAccessClassroom },
+    { value: "grading", label: c.student?.myGrades || "My Grades", locked: !canAccessClassroom },
+    { value: "recordings", label: cd.recordings || "Video bài giảng", locked: !canAccessClassroom },
   ]
 
   const getWeeklyScheduleText = () => formatWeeklySchedule(classData || {}, ui.tba)
@@ -372,6 +362,19 @@ const StudentClassDetailPage = () => {
       )}
 
       {/* ─── Navigation Tabs ─── */}
+      {isOwner && !isEnrolled && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+          <span>
+            {c.student?.teacherPreviewNotice ||
+              "Bạn đang xem trước lớp với tư cách giảng viên. Một số thao tác của học viên có thể bị hạn chế."}
+          </span>
+        </div>
+      )}
+
       <ClassDetailTabs
         tabs={tabs}
         activeTab={activeTab}
@@ -380,7 +383,7 @@ const StudentClassDetailPage = () => {
       />
 
       {/* ─── Tab Contents ─── */}
-      {!isEnrolled && ENROLLED_ONLY_TABS.has(activeTab) && (
+      {!canAccessClassroom && ENROLLED_ONLY_TABS.has(activeTab) && (
         <div role="status" className="flex flex-col items-start gap-3 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 text-sm text-slate-800 dark:text-gray-200">
           <p>{scd.enrollmentAccessNotice}</p>
           <div className="flex flex-wrap gap-3">
@@ -419,27 +422,27 @@ const StudentClassDetailPage = () => {
           />
         )}
 
-        {activeTab === "members" && isEnrolled && (
+        {activeTab === "members" && (isEnrolled || isOwner) && (
           <ClassMembersTab
             classData={classData}
             isStudent={true}
           />
         )}
 
-        {activeTab === "lecture-hall" && isEnrolled && (
+        {activeTab === "lecture-hall" && (isEnrolled || isOwner) && (
           <ClassLectureHallPage
             id={id}
             isStudent={true}
           />
         )}
 
-        {activeTab === "grading" && isEnrolled && (
+        {activeTab === "grading" && (isEnrolled || isOwner) && (
           <StudentGradingTab
             id={id}
           />
         )}
 
-        {activeTab === "recordings" && isEnrolled && (
+        {activeTab === "recordings" && (isEnrolled || isOwner) && (
           <StudentClassRecordingsTab
             classId={id}
             classData={classData}

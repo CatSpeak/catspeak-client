@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react"
 import { createPortal } from "react-dom"
 import { ChevronDown, Search, Check, Loader2 } from "lucide-react"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion as Motion } from "framer-motion"
 import useClickOutside from "@/shared/hooks/useClickOutside"
 import colors from "@/shared/utils/colors"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -180,11 +180,16 @@ const Dropdown = ({
           alignRight = rect.right > viewportWidth - rect.left
         }
 
-        const newTop = rect.top + window.scrollY
+        // `getBoundingClientRect` already returns viewport coordinates, so the
+        // portal must be `position: fixed` and must NOT add the page scroll
+        // offset. Adding `scrollY`/`scrollX` (the old absolute strategy) put
+        // menus in the wrong place when the trigger lived inside a fixed Modal
+        // while the page behind it was scrolled.
+        const newTop = rect.top
         const newWidth = Math.min(rect.width, viewportWidth - 16)
         const newLeft = Math.max(
           8,
-          Math.min(rect.left + window.scrollX, viewportWidth - newWidth - 8),
+          Math.min(rect.left, viewportWidth - newWidth - 8),
         )
 
         setPortalCoords((prev) => {
@@ -499,7 +504,7 @@ const Dropdown = ({
                 {...{ [CAPTURE_IGNORE_ATTR]: "true" }}
                 className="dropdown-portal"
                 style={{
-                  position: "absolute",
+                  position: "fixed",
                   top: portalCoords.top,
                   left: portalCoords.left,
                   width: portalCoords.width,
@@ -510,7 +515,7 @@ const Dropdown = ({
                 }}
               >
                 <div className="relative w-full h-full">
-                  <motion.div
+                  <Motion.div
                     ref={menuRef}
                     initial={{
                       opacity: 0,
@@ -687,7 +692,7 @@ const Dropdown = ({
                         )}
                       </div>
                     </MenuList>
-                  </motion.div>
+                  </Motion.div>
                 </div>
               </div>
             )}

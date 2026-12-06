@@ -16,16 +16,6 @@ import MainSidebar from "../../shared/components/Sidebar/MainSidebar"
 import BackgroundV2 from "@/shared/assets/backgrounds/background-v2.png"
 import { useSidebar } from "@/shared/context/SidebarContext"
 import LandingHeader from "@/features/landing/components/LandingHeader/LandingHeader"
-import {
-  TourGuideProvider,
-  TourGuideContainer,
-  useTourGuideTrigger,
-} from "@/features/tour-guide"
-
-const TourGuideManager = () => {
-  useTourGuideTrigger()
-  return <TourGuideContainer />
-}
 
 const MainLayout = ({
   showHeader = true,

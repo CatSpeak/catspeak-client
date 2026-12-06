@@ -93,4 +93,24 @@ describe("Dropdown placement", () => {
 
     expect(html).toContain("bottom-full mb-1")
   })
+
+  it("uses viewport-fixed coordinates so a scrolled page does not shift the menu", () => {
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      value: 320,
+    })
+    Object.defineProperty(window, "scrollX", {
+      configurable: true,
+      value: 40,
+    })
+
+    openDropdown({})
+
+    const portal = document.querySelector(".dropdown-portal")
+    expect(portal).toBeTruthy()
+    expect(portal.style.position).toBe("fixed")
+    // rect.top/left are viewport coordinates; scroll offsets must not be added.
+    expect(portal.style.top).toBe("500px")
+    expect(portal.style.left).toBe("100px")
+  })
 })

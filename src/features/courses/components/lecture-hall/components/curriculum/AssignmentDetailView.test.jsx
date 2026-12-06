@@ -19,6 +19,7 @@ vi.mock("react-router-dom", async (importOriginal) => {
 vi.mock("@/store/api/coursesApi", () => ({
   useSubmitAssignmentMutation: () => [mocks.submitAssignment, { isLoading: false }],
   useGetStudentCurriculumByClassQuery: () => ({ refetch: mocks.refetchCurriculum }),
+  useGetStudentAssignmentByIdQuery: () => ({ currentData: null }),
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({

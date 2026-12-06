@@ -65,6 +65,14 @@ const CourseDetailPage = () => {
     ...(isCourseTeacher ? [{ value: "vouchers", label: c.courseDetail?.vouchers || "Vouchers" }] : []),
   ]
 
+  const explicitClassCount =
+    rawCourse?.classCount ??
+    (Array.isArray(rawCourse?.classes) ? rawCourse.classes.length : null)
+  const hasNoClasses =
+    explicitClassCount != null && Number(explicitClassCount) === 0
+  const noClassesLabel =
+    c.courseDetail?.noClassesBadge || "Chưa có lớp / Sắp mở"
+
   if ((isLoading || isFetching) && data === undefined) {
     return (
       <div
@@ -118,9 +126,16 @@ const CourseDetailPage = () => {
       />
 
       {/* ─── Page Heading ─── */}
-      <h1 className="text-3xl font-black text-gray-950 dark:text-white tracking-tight">
-        {rawCourse?.name || "Chi tiết khóa học"}
-      </h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl font-black text-gray-950 dark:text-white tracking-tight">
+          {rawCourse?.name || "Chi tiết khóa học"}
+        </h1>
+        {hasNoClasses && (
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+            {noClassesLabel}
+          </span>
+        )}
+      </div>
 
       {/* ─── Navigation Tabs ─── */}
       {isCourseTeacher && (

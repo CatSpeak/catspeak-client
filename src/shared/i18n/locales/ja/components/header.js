@@ -40,6 +40,7 @@ export default {
     japan: "日本",
   },
   switchRole: "役割",
+  roleLoading: "役割を読み込み中...",
   studentRole: "生徒",
   teacherRole: "講師",
   noPermissionTeacher:

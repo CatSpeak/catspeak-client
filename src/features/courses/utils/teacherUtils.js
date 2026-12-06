@@ -74,12 +74,29 @@ export const formatTeacherNumber = (num) => {
 
 /**
  * Map a raw language enum (ENGLISH, CHINESE...) to the localized label.
- * Falls back to a capitalized enum value when the locale has no entry.
+ * Vietnamese display names coming from legacy backend payloads are mapped
+ * back to their enum key first. Falls back to a capitalized enum value when
+ * the locale has no entry.
  */
+const LANGUAGE_NAME_ALIASES = {
+  "tiếng anh": "English",
+  "tiếng trung": "Chinese",
+  "tiếng nhật": "Japanese",
+  "tiếng việt": "Vietnamese",
+  anh: "English",
+  trung: "Chinese",
+  nhật: "Japanese",
+  việt: "Vietnamese",
+}
+
 export const formatCourseLanguage = (language, languages) => {
   if (!language) return ""
   const raw = String(language).trim()
   if (!raw) return ""
+  const aliased = LANGUAGE_NAME_ALIASES[raw.toLowerCase()]
+  if (aliased) {
+    return languages?.[aliased] || aliased
+  }
   const key = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
   return languages?.[key] || key
 }
@@ -89,7 +106,7 @@ export const formatCourseLanguage = (language, languages) => {
  * Không bịa điểm: giảng viên chưa có đánh giá trả về "—" (caller tự ẩn sao).
  */
 export const formatRating = (rating) => {
-  if (rating == null || isNaN(Number(rating))) return "—"
+  if (rating == null || rating === "" || isNaN(Number(rating))) return "—"
   const val = Number(rating)
   return val.toFixed(1)
 }
@@ -110,11 +127,15 @@ export const getExploreTeachersTotal = (data) => {
 }
 
 /**
- * Text số lớp đang mở trên card (SRS EX-GV-01): = 0 hiển thị "Không có lớp đang mở"
+ * Text số lớp đang mở trên card (SRS EX-GV-01): = 0 hiển thị nhãn rỗng.
+ * Caller truyền nhãn đã localize ({ zeroLabel, template }) để không
+ * hard-code tiếng Việt trong utility.
  */
-export const formatActiveClassesText = (count) => {
+export const formatActiveClassesText = (count, options = {}) => {
   const n = Number(count) || 0
-  return n === 0 ? "Không có lớp đang mở" : `${n} lớp đang mở`
+  const zeroLabel = options?.zeroLabel ?? "Không có lớp đang mở"
+  const template = options?.template ?? "{{count}} lớp đang mở"
+  return n === 0 ? zeroLabel : template.replace("{{count}}", String(n))
 }
 
 /**
@@ -153,12 +174,20 @@ export const getSlotStatusColor = (remainingSlots) => {
 }
 
 /**
- * Format giá tiền VNĐ (ví dụ 900000 -> "900.000đ")
+ * Format giá tiền theo locale hiện tại (ví dụ 900000 -> "900.000đ").
+ * `options.locale` cho phép caller truyền locale (vi-VN/en-US/zh-CN/ja-JP)
+ * thay vì luôn dùng "vi-VN".
  */
-export const formatTeacherPrice = (price, freeLabel = "Miễn phí") => {
-  if (price == null || isNaN(Number(price))) return "0đ"
+export const formatTeacherPrice = (
+  price,
+  freeLabel = "Miễn phí",
+  options = {},
+) => {
+  const locale = options?.locale || "vi-VN"
+  const currencySuffix = options?.currencySuffix ?? "đ"
+  if (price == null || isNaN(Number(price))) return `0${currencySuffix}`
   const val = Number(price)
   if (val === 0) return freeLabel
-  return `${val.toLocaleString("vi-VN")}đ`
+  return `${val.toLocaleString(locale)}${currencySuffix}`
 }
 

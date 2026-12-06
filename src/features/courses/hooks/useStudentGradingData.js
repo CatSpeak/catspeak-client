@@ -140,8 +140,11 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
         if (allowLateSubmission) {
           actionText = gradingT.studentTab.submitLate || gradingT.studentTab.startTask;
         } else {
-          actionText = gradingT.studentTab.closed;
-          isActionable = false;
+          // Overdue + no late submission: the submit action is locked, but the
+          // card stays openable so the student can read the prompt and the
+          // teacher's attachments.
+          actionText = gradingT.studentTab.viewDetails || gradingT.studentTab.closed;
+          isActionable = true;
         }
       }
 
@@ -157,6 +160,7 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
         status,
         statusLabel,
         isActionable,
+        canOpenDetail: true,
         timeRemainingText: status === "pending" ? calculateTimeRemaining(remainingMs) : "",
         deadlineText: assignment.dueDate
           ? gradingT.studentTab.deadline.replace(
@@ -250,6 +254,7 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
         status,
         statusLabel,
         isActionable,
+        canOpenDetail: isActionable,
         timeRemainingText:
           status === "pending"
             ? calculateTimeRemaining(remainingMs)
@@ -342,7 +347,9 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
     handleTabChange,
     handleTypeChange,
     isLoading,
-    isError: isAssignmentsError || isQuizzesError,
+    isError: isAssignmentsError && isQuizzesError,
+    assignmentsError: isAssignmentsError,
+    quizzesError: isQuizzesError,
     retry: () => {
       if (!classId) return;
       refetchAssignments();

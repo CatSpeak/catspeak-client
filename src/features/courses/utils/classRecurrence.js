@@ -36,15 +36,35 @@ export function generateClassRecurrence({ startDate, sessions, checkedDays, time
   const start = parseCalendarDate(startDate)
   new Intl.DateTimeFormat("en", { timeZone }).format(start)
   const frequency = recurrence.frequency || "weekly"
-  const interval = Number(recurrence.interval ?? 1)
+  const isSingle = frequency === "single"
+  const interval = isSingle ? 1 : Number(recurrence.interval ?? 1)
   const endCondition = recurrence.endCondition || "count"
-  if (!["daily", "weekly"].includes(frequency) || !Number.isInteger(interval) || interval < 1 || interval > 52) throw new Error("Recurrence interval must be a whole number from 1 to 52.")
+  if (!["single", "daily", "weekly"].includes(frequency)) throw new Error("Choose a valid recurrence frequency.")
+  if (frequency === "weekly" && (!Number.isInteger(interval) || interval < 1 || interval > 4)) throw new Error("Weekly recurrence interval must be a whole number from 1 to 4.")
+  if (frequency === "daily" && (!Number.isInteger(interval) || interval < 1 || interval > 52)) throw new Error("Recurrence interval must be a whole number from 1 to 52.")
   if (!["count", "until"].includes(endCondition)) throw new Error("Choose a valid recurrence end condition.")
   const count = Number(sessions)
-  if (endCondition === "count" && (!Number.isInteger(count) || count < 1 || count > MAX_CLASS_SESSIONS)) throw new Error(`Choose between 1 and ${MAX_CLASS_SESSIONS} sessions.`)
-  const until = endCondition === "until" ? parseCalendarDate(recurrence.endDate) : null
+  if (!isSingle && endCondition === "count" && (!Number.isInteger(count) || count < 1 || count > MAX_CLASS_SESSIONS)) throw new Error(`Choose between 1 and ${MAX_CLASS_SESSIONS} sessions.`)
+  const until = !isSingle && endCondition === "until" ? parseCalendarDate(recurrence.endDate) : null
   if (until && until < start) throw new Error("Recurrence end date must be on or after the start date.")
   if (until && (until - start) / 86400000 > 1826) throw new Error("Recurrence must end within five years.")
+
+  // A one-off "SINGLE" class produces exactly the start-date session.
+  if (isSingle) {
+    const dayKey = RECURRENCE_DAYS[start.getUTCDay()]
+    const slot = timeSlots?.[dayKey]
+    if (!TIME_PATTERN.test(slot?.start || "") || !TIME_PATTERN.test(slot?.end || "") || slot.start >= slot.end) throw new Error("Each class must end after it starts on the same local day.")
+    return [{
+      dateStr: startDate,
+      dayKey,
+      dayNum: start.getUTCDate(),
+      monthNum: start.getUTCMonth() + 1,
+      yearNum: start.getUTCFullYear(),
+      startTime: classTimeToIso(startDate, slot.start, timeZone),
+      endTime: classTimeToIso(startDate, slot.end, timeZone),
+    }]
+  }
+
   const activeDays = RECURRENCE_DAYS.filter(day => checkedDays?.[day])
   if (!activeDays.length) throw new Error("Select at least one teaching day.")
   if (frequency === "daily" && activeDays.length !== 7) throw new Error("Daily recurrence requires all weekdays.")
@@ -80,9 +100,9 @@ export function normalizeClassInvitees(ids, ownerId) {
 }
 
 // The existing class API stores a weekly UTC template, without a recurrence
-// interval or per-occurrence time zone. Block incompatible saves explicitly.
+// interval or per-occurrence time zone. Interval/end metadata now travels in
+// the class payload, so only a clock-change offset guard remains.
 export function assertExistingScheduleSupport(recurrence, dates, timeZone) {
-  if (Number(recurrence.interval ?? 1) !== 1) throw new Error("This recurrence interval is preview only. Choose an interval of one to create the class.")
   const offsets = new Set(dates.flatMap(date => [date.startTime, date.endTime].map(instant => dayjs(instant).tz(timeZone).utcOffset())))
   if (offsets.size > 1) throw new Error("The current class schedule cannot preserve local teaching times across a clock change. Choose dates within one time-zone offset.")
 }

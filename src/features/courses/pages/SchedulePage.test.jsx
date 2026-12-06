@@ -87,6 +87,8 @@ vi.mock("@/store/api/coursesApi", () => ({
     error: null,
     refetch: vi.fn(),
   }),
+  useUpdateClassSessionMutation: () => [vi.fn(), { isLoading: false }],
+  useCancelClassSessionMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 let root = null

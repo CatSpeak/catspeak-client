@@ -186,4 +186,122 @@ describe("BUG-08 StudentAssignmentDetailView", () => {
     expect(formData.getAll("KeepExistingFileIndices")).toEqual(["-1"])
     expect(formData.get("ContentText")).toBe("My essay")
   })
+
+  it("accepts maxFiles up to 20 and shows the configured limit", () => {
+    mocks.assignmentResponse = {
+      id: 10,
+      name: "File upload",
+      status: "Published",
+      dueDate: "2099-01-01T00:00:00Z",
+      allowLateSubmission: false,
+      allowTextSubmission: false,
+      allowFileSubmission: true,
+      maxFiles: 20,
+      allowedFileTypes: ["pdf"],
+    }
+    mocks.submissionResponse = null
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <StudentAssignmentDetailView assignmentId="10" classId="1" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain("20 tệp")
+    expect(container.textContent).not.toContain(
+      viCourses.grading.studentAssignment.invalidAssignmentSubmissionData,
+    )
+    expect(container.querySelector('input[type="file"]')).toBeTruthy()
+  })
+
+  it("falls back to 5 files for legacy maxFiles=0 instead of blocking the view", () => {
+    mocks.assignmentResponse = {
+      id: 10,
+      name: "Legacy upload",
+      status: "Published",
+      dueDate: "2099-01-01T00:00:00Z",
+      allowLateSubmission: false,
+      allowTextSubmission: false,
+      allowFileSubmission: true,
+      maxFiles: 0,
+      allowedFileTypes: ["pdf"],
+    }
+    mocks.submissionResponse = null
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <StudentAssignmentDetailView assignmentId="10" classId="1" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain("5 tệp")
+    expect(container.textContent).not.toContain(
+      viCourses.grading.studentAssignment.invalidAssignmentSubmissionData,
+    )
+  })
+
+  it("allows wildcard and MIME patterns without flagging invalid data", () => {
+    mocks.assignmentResponse = {
+      id: 10,
+      name: "Any file",
+      status: "Published",
+      dueDate: "2099-01-01T00:00:00Z",
+      allowLateSubmission: false,
+      allowTextSubmission: false,
+      allowFileSubmission: true,
+      maxFiles: 2,
+      allowedFileTypes: ["*", "image/*", "application/pdf"],
+    }
+    mocks.submissionResponse = null
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <StudentAssignmentDetailView assignmentId="10" classId="1" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
+    })
+
+    const input = container.querySelector('input[type="file"]')
+    expect(input).toBeTruthy()
+    expect(input.getAttribute("accept")).toContain("image/*")
+    expect(container.textContent).not.toContain(
+      viCourses.grading.studentAssignment.invalidAssignmentSubmissionData,
+    )
+  })
+
+  it("renders the prompt in read-only mode when text and file submissions are disabled", () => {
+    mocks.assignmentResponse = {
+      id: 10,
+      name: "Read only",
+      status: "Published",
+      description: "<p>Read the attached brief</p>",
+      dueDate: "2099-01-01T00:00:00Z",
+      allowLateSubmission: false,
+      allowTextSubmission: false,
+      allowFileSubmission: false,
+    }
+    mocks.submissionResponse = null
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <StudentAssignmentDetailView assignmentId="10" classId="1" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.textContent).toContain("Read the attached brief")
+    expect(container.textContent).toContain(
+      viCourses.grading.studentAssignment.readOnlyDescription,
+    )
+    expect(container.querySelector("form")).toBeNull()
+    expect(container.textContent).not.toContain(
+      viCourses.grading.studentAssignment.invalidAssignmentSubmissionData,
+    )
+  })
 })

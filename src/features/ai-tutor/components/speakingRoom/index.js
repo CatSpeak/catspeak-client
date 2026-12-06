@@ -1,6 +1,7 @@
 export { default as LevelSelectorDropdown } from "./LevelSelectorDropdown"
 export { default as SpeakingRoomHeader } from "./SpeakingRoomHeader"
 export { default as SpeakingRoomQuotaBanner } from "./SpeakingRoomQuotaBanner"
+export { default as SpeakingRoomPaywallBanner } from "./SpeakingRoomPaywallBanner"
 export { default as SpeakingRoomSearchBar } from "./SpeakingRoomSearchBar"
 export { default as SpeakingRoomFilterTabs } from "./SpeakingRoomFilterTabs"
 export { default as TopicCard } from "./TopicCard"

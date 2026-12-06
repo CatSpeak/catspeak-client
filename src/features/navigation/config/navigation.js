@@ -27,7 +27,187 @@ import {
   Layers,
 } from "lucide-react"
 import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
-import { PLAN_FEATURES } from "@/shared/constants/planFeatures"
+
+/**
+ * BA-TASK-04: Workspace navigation grouped by audience.
+ *
+ * Student / Guest see three groups (spaceAndMeetings, learningAndProgress,
+ * personalAndUtilities). Teachers see two groups (onlineClassroom and a
+ * teacher-specific personalAndUtilities group). Items only carry badge and
+ * indicator descriptors; live values are supplied by `useSidebarBadges`.
+ */
+export const workspaceGroups = [
+  {
+    key: "spaceAndMeetings",
+    labelKey: "spaceAndMeetings",
+    roles: ["Student"],
+    items: [
+      {
+        key: "myRooms",
+        path: "/workspace/rooms",
+        icon: DoorOpen,
+        indicator: "hasActiveRoom",
+      },
+      {
+        key: "recordings",
+        path: "/workspace/recordings",
+        icon: Mic,
+        badge: "recordingsCount",
+      },
+      {
+        key: "workspaceReels",
+        path: "/workspace/reels",
+        icon: Film,
+      },
+    ],
+  },
+  {
+    key: "learningAndProgress",
+    labelKey: "learningAndProgress",
+    roles: ["Student"],
+    items: [
+      { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
+      {
+        key: "vocabularyNotebook",
+        path: "/workspace/vocabulary",
+        icon: Bookmark,
+        badge: "vocabCount",
+      },
+      {
+        key: "myCalendar",
+        path: "/workspace/my-calendar",
+        icon: CalendarDays,
+        indicator: "hasUpcomingCalendar",
+      },
+    ],
+  },
+  {
+    key: "personalAndUtilities",
+    labelKey: "personalAndUtilities",
+    roles: ["Student"],
+    items: [
+      {
+        key: "dashboard",
+        path: "/workspace/dashboard",
+        icon: LayoutDashboard,
+        roles: ["Student"],
+      },
+      {
+        key: "pointsAndOffers",
+        path: "/workspace/points-and-offers",
+        icon: Gift,
+        badge: "pointsBalance",
+        badgeFormat: "points",
+      },
+    ],
+  },
+  {
+    key: "onlineClassroom",
+    labelKey: "onlineClassroom",
+    roles: ["Teacher"],
+    items: [
+      {
+        key: "dashboard",
+        path: "/workspace/dashboard",
+        icon: LayoutDashboard,
+      },
+      { key: "myCourses", path: "/workspace/courses", icon: GraduationCap },
+      {
+        key: "teachingTasks",
+        path: "/workspace/teaching-tasks",
+        icon: ClipboardCheck,
+      },
+      { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
+      {
+        key: "vocabularyNotebook",
+        path: "/workspace/vocabulary",
+        icon: Bookmark,
+        badge: "vocabCount",
+      },
+      {
+        key: "classSchedule",
+        path: "/workspace/schedule",
+        icon: Calendar,
+        indicator: "hasUpcomingCalendar",
+      },
+      {
+        key: "manageMaterials",
+        path: "/workspace/materials",
+        icon: Folder,
+      },
+      {
+        key: "vouchers",
+        path: "/workspace/vouchers",
+        icon: Ticket,
+        roles: ["Teacher"],
+      },
+      { key: "analytics", path: "/workspace/analytics", icon: BarChart },
+    ],
+  },
+  {
+    key: "teacherPersonalAndUtilities",
+    labelKey: "personalAndUtilities",
+    roles: ["Teacher"],
+    items: [
+      {
+        key: "teachingRooms",
+        path: "/workspace/rooms",
+        icon: DoorOpen,
+        indicator: "hasActiveRoom",
+      },
+      {
+        key: "sessionRecordings",
+        path: "/workspace/recordings",
+        icon: Mic,
+        badge: "recordingsCount",
+      },
+      {
+        key: "teacherReels",
+        path: "/workspace/reels",
+        icon: Film,
+      },
+      {
+        key: "pointsAndOffers",
+        path: "/workspace/points-and-offers",
+        icon: Gift,
+        badge: "pointsBalance",
+        badgeFormat: "points",
+      },
+    ],
+  },
+]
+
+/**
+ * A group is visible when it has no role restriction or when the current
+ * teacher state matches. `isTeacher === null` means the role is still
+ * unresolved: student groups stay visible (guest fallback) while teacher
+ * groups remain fail-closed.
+ */
+export const isNavGroupVisible = (group, { isTeacher } = {}) => {
+  if (!group) return false
+  if (!Array.isArray(group.roles) || group.roles.length === 0) return true
+  if (group.roles.includes("Teacher")) return isTeacher === true
+  if (group.roles.includes("Student")) return isTeacher !== true
+  return true
+}
+
+export const getWorkspaceGroupsForRole = ({ isTeacher } = {}) =>
+  workspaceGroups.filter((group) => isNavGroupVisible(group, { isTeacher }))
+
+// Legacy flat consumers (landing header dropdown, docked sidebar) only need
+// one entry per destination; the grouped views use `workspaceGroups` directly.
+const flattenGroupItems = (groups) => {
+  const seenPaths = new Set()
+  const items = []
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (seenPaths.has(item.path)) continue
+      seenPaths.add(item.path)
+      items.push(item)
+    }
+  }
+  return items
+}
 
 export const navSections = [
   {
@@ -100,72 +280,9 @@ export const navSections = [
     labelKey: "workspace",
     defaultLabel: "My Workspace",
     maxInitial: 5,
-    groups: [
-      {
-        key: "teaching",
-        roles: ["Teacher"],
-        items: [
-          {
-            key: "dashboard",
-            path: "/workspace/dashboard",
-            icon: LayoutDashboard,
-          },
-          { key: "myCourses", path: "/workspace/courses", icon: GraduationCap },
-          {
-            key: "teachingTasks",
-            path: "/workspace/teaching-tasks",
-            icon: ClipboardCheck,
-          },
-          { key: "schedule", path: "/workspace/schedule", icon: Calendar },
-          {
-            key: "manageMaterials",
-            path: "/workspace/materials",
-            icon: Folder,
-          },
-          { key: "analytics", path: "/workspace/analytics", icon: BarChart },
-        ],
-      },
-      {
-        key: "general",
-        items: [
-          {
-            key: "dashboard",
-            path: "/workspace/dashboard",
-            icon: LayoutDashboard,
-            roles: ["Student"],
-          },
-          { key: "profile", path: "/workspace/profile", icon: User },
-          { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-          {
-            key: "vocabularyNotebook",
-            label: "Sổ từ vựng",
-            path: "/workspace/vocabulary",
-            icon: Bookmark,
-          },
-          {
-            key: "myCalendar",
-            path: "/workspace/my-calendar",
-            icon: CalendarDays,
-          },
-          { key: "myRooms", path: "/workspace/rooms", icon: DoorOpen },
-          { key: "recordings", path: "/workspace/recordings", icon: Mic },
-          { key: "workspaceReels", path: "/workspace/reels", icon: Film },
-          {
-            key: "pointsAndOffers",
-            path: "/workspace/points-and-offers",
-            icon: Gift,
-          },
-          {
-            key: "vouchers",
-            path: "/workspace/vouchers",
-            icon: Ticket,
-            roles: ["Teacher"],
-          },
-        ],
-      },
-    ],
+    groups: workspaceGroups,
     get items() {
-      return this.groups.flatMap((g) => g.items)
+      return flattenGroupItems(this.groups)
     },
   },
 ]
@@ -374,72 +491,9 @@ export const navLinks = [
     hasDropdown: true,
     icon: Briefcase,
     requiresAuth: true,
-    groups: [
-      {
-        key: "teaching",
-        roles: ["Teacher"],
-        items: [
-          {
-            key: "dashboard",
-            path: "/workspace/dashboard",
-            icon: LayoutDashboard,
-          },
-          { key: "myCourses", path: "/workspace/courses", icon: GraduationCap },
-          {
-            key: "teachingTasks",
-            path: "/workspace/teaching-tasks",
-            icon: ClipboardCheck,
-          },
-          { key: "schedule", path: "/workspace/schedule", icon: Calendar },
-          {
-            key: "manageMaterials",
-            path: "/workspace/materials",
-            icon: Folder,
-          },
-          { key: "analytics", path: "/workspace/analytics", icon: BarChart },
-        ],
-      },
-      {
-        key: "general",
-        items: [
-          {
-            key: "dashboard",
-            path: "/workspace/dashboard",
-            icon: LayoutDashboard,
-            roles: ["Student"],
-          },
-          { key: "profile", path: "/workspace/profile", icon: User },
-          { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-          {
-            key: "vocabularyNotebook",
-            label: "Sổ từ vựng",
-            path: "/workspace/vocabulary",
-            icon: Bookmark,
-          },
-          {
-            key: "myCalendar",
-            path: "/workspace/my-calendar",
-            icon: CalendarDays,
-          },
-          { key: "myRooms", path: "/workspace/rooms", icon: DoorOpen },
-          { key: "recordings", path: "/workspace/recordings", icon: Mic },
-          { key: "reels", path: "/workspace/reels", icon: Film },
-          {
-            key: "pointsAndOffers",
-            path: "/workspace/points-and-offers",
-            icon: Gift,
-          },
-          {
-            key: "vouchers",
-            path: "/workspace/vouchers",
-            icon: Ticket,
-            roles: ["Teacher"],
-          },
-        ],
-      },
-    ],
+    groups: workspaceGroups,
     get subItems() {
-      return this.groups.flatMap((g) => g.items)
+      return flattenGroupItems(this.groups)
     },
   },
 ]

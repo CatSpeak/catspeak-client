@@ -136,6 +136,16 @@ const VerifyEmailPage = () => {
     })
   }
 
+  // TASK-183: keep the registration flag alive while the verified user heads
+  // back into the app so the onboarding tour can still auto-start.
+  const keepRegistrationFlag = () => {
+    try {
+      sessionStorage.setItem("catspeak_just_registered", "true")
+    } catch {
+      /* ignore storage error */
+    }
+  }
+
   return (
     <div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-gray-50 dark:bg-[#0F0F0F] px-4 py-8">
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] p-8 shadow-xl text-center">
@@ -160,7 +170,7 @@ const VerifyEmailPage = () => {
                   "Thank you for verifying your email address. You can now use all features of Cat Speak."}
               </p>
             </div>
-            <Link to="/">
+            <Link to="/" onClick={keepRegistrationFlag}>
               <PillButton className="px-8">
                 {authText.backToHome || "Go to Home"}
               </PillButton>

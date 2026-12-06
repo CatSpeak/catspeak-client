@@ -158,9 +158,12 @@ describe("Quiz 902 Upcoming — useStudentGradingData", () => {
     expect(lateAllowed.isActionable).toBe(true)
     expect(lateAllowed.actionText).toBe(viCourses.grading.studentTab.submitLate)
 
+    // Overdue without late submission stays openable so the student can read
+    // the prompt and attachments; only the submit action is locked.
     expect(lateLocked.status).toBe("overdue")
-    expect(lateLocked.isActionable).toBe(false)
-    expect(lateLocked.actionText).toBe(viCourses.grading.studentTab.closed)
+    expect(lateLocked.isActionable).toBe(true)
+    expect(lateLocked.canOpenDetail).toBe(true)
+    expect(lateLocked.actionText).toBe(viCourses.grading.studentTab.viewDetails)
 
     expect(open.status).toBe("pending")
     expect(open.isActionable).toBe(true)

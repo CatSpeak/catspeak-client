@@ -2,6 +2,7 @@ import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Clock, Users, ArrowRight, ChevronDown, ChevronUp } from "lucide-react"
 import { formatTeacherPrice, getSlotStatusColor } from "../utils/teacherUtils"
+import { getCourseLocale } from "../utils/courseUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 const DAY_MAP_VI = {
@@ -51,7 +52,7 @@ const formatScheduleString = (scheduleList) => {
  */
 const TeacherOpenClassCard = ({ classItem }) => {
   const navigate = useNavigate()
-  const { t } = useLanguage()
+  const { t, language: uiLanguage } = useLanguage()
   const [isExpanded, setIsExpanded] = useState(false)
 
   if (!classItem) return null
@@ -163,7 +164,9 @@ const TeacherOpenClassCard = ({ classItem }) => {
           {/* Price & Slot Count */}
           <div className="text-left sm:text-right">
             <div className="text-lg sm:text-xl font-black text-[#990011] dark:text-[#FF6B6B] leading-tight">
-              {formatTeacherPrice(price, freeLabel)}
+              {formatTeacherPrice(price, freeLabel, {
+                locale: getCourseLocale(uiLanguage),
+              })}
             </div>
             <div
               className={`text-[11px] font-bold mt-0.5 ${slotColor.textColor}`}

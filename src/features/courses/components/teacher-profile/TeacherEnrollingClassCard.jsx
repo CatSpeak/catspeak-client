@@ -7,6 +7,8 @@ import {
   formatTeacherPrice,
   getSlotStatusColor,
 } from "../../utils/teacherUtils"
+import { getCourseLocale } from "../../utils/courseUtils"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 const SafeEnrollingAvatar = ({ src, alt, initial }) => {
   const safeSrc = getSafeMediaUrl(src)
@@ -50,6 +52,7 @@ const formatDate = (value) => {
 }
 
 const TeacherEnrollingClassCard = ({ classItem, isOwnProfile, t }) => {
+  const { language } = useLanguage()
   const slotColor = getSlotStatusColor(classItem?.remainingSlots ?? 0)
   const avatars = Array.isArray(classItem?.studentAvatars)
     ? classItem.studentAvatars.slice(0, 3)
@@ -80,7 +83,9 @@ const TeacherEnrollingClassCard = ({ classItem, isOwnProfile, t }) => {
               {classItem?.className || "Lớp học"}
             </h3>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
-              {formatTeacherPrice(classItem?.price, freeLabel)}
+              {formatTeacherPrice(classItem?.price, freeLabel, {
+                locale: getCourseLocale(language),
+              })}
             </span>
           </div>
 

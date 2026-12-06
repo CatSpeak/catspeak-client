@@ -39,6 +39,7 @@ export default {
     japan: "Japan",
   },
   switchRole: "Role",
+  roleLoading: "Loading role...",
   studentRole: "Student",
   teacherRole: "Teacher",
   noPermissionTeacher: "You do not have permission to switch to the Teacher role!",

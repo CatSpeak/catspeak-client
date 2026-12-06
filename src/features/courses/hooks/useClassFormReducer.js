@@ -357,7 +357,11 @@ export function useClassFormReducer({
       return { dates: [], error: error.message }
     }
   }, [state.startDate, state.sessions, state.checkedDays, state.timeSlots, state.recurrence, userTimeZone])
-  const effectiveSessions = state.recurrence.endCondition === "until" ? recurrenceResult.dates.length : Number(state.sessions)
+  const effectiveSessions = state.recurrence.frequency === "single"
+    ? 1
+    : state.recurrence.endCondition === "until"
+      ? recurrenceResult.dates.length
+      : Number(state.sessions)
   const minFee = Number(baseTuitionFee ?? 100000) + Number(perSessionTuitionFee ?? 50000) * (effectiveSessions || 0)
 
   // ─── Auto min-fee enforcement (create mode only) ───

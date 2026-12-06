@@ -6,6 +6,7 @@ import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetExploreTeacherDetailQuery } from "@/store/api/exploreTeachersApi"
 import ProfileMaterialsTab from "@/features/profile/components/ProfileMaterialsTab"
+import CompletedClass from "@/features/profile/components/CompletedClass"
 import TeacherProfileHeader from "./TeacherProfileHeader"
 import TeacherOverviewTab from "./TeacherOverviewTab"
 import TeacherHomeTab from "./TeacherHomeTab"
@@ -136,7 +137,10 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
             </Link>
             <ChevronRight size={13} className="shrink-0 text-slate-400" />
             <span className="truncate font-bold text-[#990011] dark:text-[#FF6B6B]">
-              {teacher.fullName || "Giảng viên"}
+              {teacher.fullName ||
+                t?.profile?.teacherProfile?.defaultTeacherName ||
+                t?.courses?.student?.defaultTeacherHeadline ||
+                "Giảng viên"}
             </span>
           </nav>
         </div>
@@ -190,11 +194,17 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
         )}
 
         {activeTab === "courses" && (
-          <TeacherCoursesTab
-            slugOrId={slugOrId}
-            isOwnProfile={isOwnProfile}
-            t={t}
-          />
+          <div className="flex flex-col gap-8">
+            <TeacherCoursesTab
+              slugOrId={slugOrId}
+              isOwnProfile={isOwnProfile}
+              t={t}
+            />
+            <CompletedClass
+              targetAccountId={teacherAccountId}
+              isOwnProfile={isOwnProfile}
+            />
+          </div>
         )}
 
         {activeTab === "friends" && (

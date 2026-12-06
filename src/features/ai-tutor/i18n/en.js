@@ -28,6 +28,12 @@ export default {
       zeroSessions: "0 sessions",
       totalSessions: "{{total}} sessions (max)",
     },
+    paywall: {
+      title: "Upgrade your AI Speaking plan to practice",
+      description:
+        "You have used all of today's free sessions. Upgrade to Premium for unlimited speaking practice.",
+      cta: "Upgrade now",
+    },
     searchPlaceholder:
       "Search topics, vocabulary (e.g. shopping, 买水果, mai cai, travel...)",
     randomPick: "AI random pick",

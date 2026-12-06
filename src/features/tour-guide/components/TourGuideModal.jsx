@@ -1,28 +1,43 @@
-import React from "react"
+import React, { Suspense, lazy, useEffect, useState } from "react"
 import { motion as Motion } from "framer-motion"
-import Confetti from "react-confetti"
 import TourGuideMascot from "./TourGuideMascot"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
-export const TourGuideModal = ({
-  step,
-  totalSteps,
-  onNext,
-  onSkip,
-}) => {
+// TASK-183: confetti is only needed on the completion step, so load it lazily.
+const Confetti = lazy(() => import("react-confetti"))
+
+const readViewport = () => ({
+  width: typeof window !== "undefined" ? window.innerWidth : 1024,
+  height: typeof window !== "undefined" ? window.innerHeight : 768,
+})
+
+export const TourGuideModal = ({ step, totalSteps, onNext, onSkip }) => {
+  const { t } = useLanguage()
+  const guideText = t.tourGuide || {}
   const isCompletionStep = step.stepIndex === totalSteps
+  const [viewport, setViewport] = useState(readViewport)
+
+  useEffect(() => {
+    if (!isCompletionStep) return undefined
+    const handleResize = () => setViewport(readViewport())
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [isCompletionStep])
 
   return (
     <div className="fixed inset-0 z-[9995] flex items-center justify-center p-4">
       {/* Confetti celebration on completion */}
       {isCompletionStep && (
         <div className="pointer-events-none fixed inset-0 z-[9996]">
-          <Confetti
-            recycle={false}
-            numberOfPieces={280}
-            gravity={0.15}
-            width={window.innerWidth}
-            height={window.innerHeight}
-          />
+          <Suspense fallback={null}>
+            <Confetti
+              recycle={false}
+              numberOfPieces={280}
+              gravity={0.15}
+              width={viewport.width}
+              height={viewport.height}
+            />
+          </Suspense>
         </div>
       )}
 
@@ -55,7 +70,8 @@ export const TourGuideModal = ({
               <h2 className="text-xl sm:text-2xl md:text-[28px] font-extrabold tracking-tight leading-snug">
                 <div className="text-gray-900 dark:text-white">{step.titleLine1}</div>
                 <div className="text-gray-900 dark:text-white">
-                  với <span className="text-[#980019] dark:text-red-400">Cat Speak</span> 👋
+                  {guideText.welcomeWith || "with"}{" "}
+                  <span className="text-[#980019] dark:text-red-400">Cat Speak</span> 👋
                 </div>
               </h2>
             ) : (
@@ -79,14 +95,14 @@ export const TourGuideModal = ({
                   onClick={onSkip}
                   className="px-5 sm:px-6 py-2 rounded-full border-[1.5px] border-[#980019] dark:border-red-400 text-[#980019] dark:text-red-400 bg-white dark:bg-[#272727] hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
-                  {step.secondaryText}
+                  {step.secondaryText || guideText.skip || "Skip"}
                 </button>
 
                 <button
                   onClick={onNext}
                   className="px-6 sm:px-8 py-2 rounded-full bg-[#980019] hover:bg-[#800015] text-white font-semibold text-xs sm:text-sm shadow-sm transition-all hover:shadow cursor-pointer"
                 >
-                  {step.primaryText}
+                  {step.primaryText || guideText.next || "Next"}
                 </button>
               </div>
             </div>

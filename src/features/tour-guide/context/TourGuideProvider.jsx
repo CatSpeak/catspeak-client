@@ -1,18 +1,59 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react"
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useAuth } from "@/features/auth"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import { TourGuideContext } from "./TourGuideContext"
 import { TOUR_STEPS, TOTAL_TOUR_STEPS } from "../config/tourGuideSteps"
 
 const PENDING_TOUR_STEP_KEY = "catspeak_pending_tour_step"
+const MOBILE_TOUR_QUERY = "(max-width: 1023px)"
+
+const readIsNarrowViewport = () => {
+  if (typeof window === "undefined" || !window.matchMedia) return false
+  try {
+    return window.matchMedia(MOBILE_TOUR_QUERY).matches
+  } catch {
+    return false
+  }
+}
 
 export const TourGuideProvider = ({ children }) => {
   const { user } = useAuth()
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
 
+  // TASK-183: keep the latest pathname in a ref so route changes do not
+  // recreate `ensureRoute` / `startTour` / `nextStep` / `prevStep`.
+  const pathnameRef = useRef(location.pathname)
+  useEffect(() => {
+    pathnameRef.current = location.pathname
+  }, [location.pathname])
+
   const [isOpen, setIsOpen] = useState(false)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
+  const [isNarrowViewport, setIsNarrowViewport] = useState(readIsNarrowViewport)
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined
+    const mediaQuery = window.matchMedia(MOBILE_TOUR_QUERY)
+    const handleChange = (event) => setIsNarrowViewport(event.matches)
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", handleChange)
+      return () => mediaQuery.removeEventListener("change", handleChange)
+    }
+    if (mediaQuery.addListener) {
+      mediaQuery.addListener(handleChange)
+      return () => mediaQuery.removeListener(handleChange)
+    }
+    return undefined
+  }, [])
 
   // Storage key is scoped to current user
   const storageKey = useMemo(() => {
@@ -34,9 +75,55 @@ export const TourGuideProvider = ({ children }) => {
     setHasCompletedTour(checkHasCompletedTour())
   }, [checkHasCompletedTour])
 
+  // TASK-183: localize step copy + swap desktop-only targets for a visible
+  // mobile equivalent. Steps flagged `skipOnMobile` are skipped on narrow
+  // viewports (see resolveStepIndex).
+  const localizedSteps = useMemo(() => {
+    const guideText = t.tourGuide || {}
+    const stepCopy = guideText.steps || {}
+    return TOUR_STEPS.map((step) => {
+      const copy = stepCopy[step.id] || {}
+      return {
+        ...step,
+        mascotAlt: copy.mascotAlt || "",
+        titleLine1: copy.titleLine1 || "",
+        titleLine2: copy.titleLine2 || "",
+        description: copy.description || "",
+        primaryText:
+          step.primaryKind === "start"
+            ? guideText.start || "Start"
+            : guideText.next || "Next",
+        secondaryText: step.isModal
+          ? guideText.skip || "Skip"
+          : guideText.back || "Back",
+        targetSelector:
+          isNarrowViewport && step.mobileTargetSelector
+            ? step.mobileTargetSelector
+            : step.targetSelector,
+      }
+    })
+  }, [t, isNarrowViewport])
+
   const currentStep = useMemo(
-    () => TOUR_STEPS[currentStepIndex] || TOUR_STEPS[0],
-    [currentStepIndex]
+    () => localizedSteps[currentStepIndex] || localizedSteps[0],
+    [localizedSteps, currentStepIndex],
+  )
+
+  const resolveStepIndex = useCallback(
+    (fromIndex, direction = 1) => {
+      const startIndex = Math.max(
+        0,
+        Math.min(fromIndex, TOTAL_TOUR_STEPS - 1)
+      )
+      if (!isNarrowViewport) return startIndex
+      let index = startIndex
+      while (index >= 0 && index < TOTAL_TOUR_STEPS) {
+        if (!TOUR_STEPS[index]?.skipOnMobile) return index
+        index += direction
+      }
+      return startIndex
+    },
+    [isNarrowViewport]
   )
 
   // Route navigation helper ensuring the current step's route is active
@@ -47,26 +134,26 @@ export const TourGuideProvider = ({ children }) => {
       const stepRoute = step.route || "/community"
       const targetPath = `/${communityLang}${stepRoute}`
 
-      if (!location.pathname.startsWith(targetPath)) {
+      if (!pathnameRef.current.startsWith(targetPath)) {
         navigate(targetPath)
       }
     },
-    [location.pathname, navigate]
+    [navigate]
   )
 
   const startTour = useCallback(
     (fromStep = 0) => {
-      const safeIndex = Math.max(0, Math.min(fromStep, TOTAL_TOUR_STEPS - 1))
+      const safeIndex = resolveStepIndex(fromStep)
       try {
         sessionStorage.setItem(PENDING_TOUR_STEP_KEY, String(safeIndex))
       } catch {
         // ignore storage error
       }
-      ensureRoute(TOUR_STEPS[safeIndex])
+      ensureRoute(localizedSteps[safeIndex])
       setCurrentStepIndex(safeIndex)
       setIsOpen(true)
     },
-    [ensureRoute]
+    [ensureRoute, localizedSteps, resolveStepIndex]
   )
 
   // Sync pending tour step across route transitions (e.g. if navigating to community page)
@@ -120,31 +207,31 @@ export const TourGuideProvider = ({ children }) => {
 
   const nextStep = useCallback(() => {
     if (currentStepIndex < TOTAL_TOUR_STEPS - 1) {
-      const nextIdx = currentStepIndex + 1
+      const nextIdx = resolveStepIndex(currentStepIndex + 1, 1)
       try {
         sessionStorage.setItem(PENDING_TOUR_STEP_KEY, String(nextIdx))
       } catch {
         // ignore
       }
-      ensureRoute(TOUR_STEPS[nextIdx])
+      ensureRoute(localizedSteps[nextIdx])
       setCurrentStepIndex(nextIdx)
     } else {
       completeTour()
     }
-  }, [currentStepIndex, completeTour, ensureRoute])
+  }, [currentStepIndex, completeTour, ensureRoute, localizedSteps, resolveStepIndex])
 
   const prevStep = useCallback(() => {
     if (currentStepIndex > 0) {
-      const prevIdx = currentStepIndex - 1
+      const prevIdx = resolveStepIndex(currentStepIndex - 1, -1)
       try {
         sessionStorage.setItem(PENDING_TOUR_STEP_KEY, String(prevIdx))
       } catch {
         // ignore
       }
-      ensureRoute(TOUR_STEPS[prevIdx])
+      ensureRoute(localizedSteps[prevIdx])
       setCurrentStepIndex(prevIdx)
     }
-  }, [currentStepIndex, ensureRoute])
+  }, [currentStepIndex, ensureRoute, localizedSteps, resolveStepIndex])
 
   // Expose global debug helpers for quick testing in browser console
   useEffect(() => {
@@ -190,6 +277,7 @@ export const TourGuideProvider = ({ children }) => {
         document.body.style.overflow = originalOverflow
       }
     }
+    return undefined
   }, [isOpen, currentStep])
 
   const value = useMemo(

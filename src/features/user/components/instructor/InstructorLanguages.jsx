@@ -133,6 +133,7 @@ const LanguageLevelDropdown = ({
         }}
         disabled={readOnly}
         placeholder={ins.selectLevel || "Chọn trình độ"}
+        fullWidth
         trigger={(isOpen, selectedOption, toggle) => (
           <button
             type="button"

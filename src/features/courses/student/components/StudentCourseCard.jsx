@@ -83,6 +83,15 @@ const StudentCourseCard = ({
     course.openClassCount != null ? Number(course.openClassCount) : null
   const classCount =
     course.classCount != null ? Number(course.classCount) : openClassCount
+  const explicitClassCount =
+    course.classCount ??
+    course.totalClasses ??
+    (Array.isArray(course.classes) ? course.classes.length : null)
+  const hasNoClasses =
+    (Array.isArray(course.classes) && course.classes.length === 0) ||
+    (explicitClassCount != null && Number(explicitClassCount) === 0)
+  const noClassesLabel =
+    sc.noClassesBadge || c.noClassesBadge || "Chưa có lớp / Sắp mở"
   const remainingSlots =
     course.remainingSlots != null ? Number(course.remainingSlots) : null
   const isCourseWithoutOpenClasses =
@@ -114,16 +123,18 @@ const StudentCourseCard = ({
       : (sc.slotsRemaining || c.slotsRemaining)
 
   const slotsText =
-    isCourseWithoutOpenClasses
-      ? (c.enrollmentClosed ||
-        c.studentCourseDetail?.enrollmentClosed ||
-        sc.enrollmentClosed ||
-        "Đã đóng đăng ký")
-      : remainingSlots != null
-        ? (slotsTemplate
-          ? slotsTemplate.replace("{{count}}", remainingSlots)
-          : `Còn ${remainingSlots} chỗ`)
-        : sc.slotsAvailable || c.slotsAvailable || "Còn chỗ"
+    hasNoClasses
+      ? noClassesLabel
+      : isCourseWithoutOpenClasses
+        ? (c.enrollmentClosed ||
+          c.studentCourseDetail?.enrollmentClosed ||
+          sc.enrollmentClosed ||
+          "Đã đóng đăng ký")
+        : remainingSlots != null
+          ? (slotsTemplate
+            ? slotsTemplate.replace("{{count}}", remainingSlots)
+            : `Còn ${remainingSlots} chỗ`)
+          : sc.slotsAvailable || c.slotsAvailable || "Còn chỗ"
 
   const enrollmentClasses = getEnrollmentStateClasses(
     resolveEnrollmentState({
@@ -203,6 +214,11 @@ const StudentCourseCard = ({
                   {languageLabel}
                 </span>
               )}
+              {hasNoClasses && (
+                <span className="bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0">
+                  {noClassesLabel}
+                </span>
+              )}
             </div>
 
             {/* Row 2: Title */}
@@ -249,7 +265,7 @@ const StudentCourseCard = ({
                   <span>{studentCount} {formatCountUnit(studentCount, sc.studentUnitSingular || "student", sc.studentsUnit || c.studentsUnit || "học viên", language)}</span>
                 </div>
               )}
-              {(openClassCount != null || classCount != null) && (
+              {(openClassCount != null || classCount != null) && !hasNoClasses && (
                 <div className="flex items-center gap-1.5">
                   <BookOpen size={13} className="text-amber-500 dark:text-amber-400 shrink-0" />
                   <span>
@@ -401,6 +417,12 @@ const StudentCourseCard = ({
             {course.name || course.title}
           </h3>
 
+          {hasNoClasses && (
+            <span className="inline-flex w-fit items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+              {noClassesLabel}
+            </span>
+          )}
+
           {/* Hàng 3: Ô vàng nhạt, bo góc, không viền, 4 dòng theo thứ tự */}
           <div className="bg-amber-50/90 dark:bg-amber-950/25 rounded-2xl p-2.5 flex flex-col gap-1.5">
             {/* 1. <Clock /> {schedule} (Only duration, no minEnrollmentEnd) */}
@@ -430,7 +452,7 @@ const StudentCourseCard = ({
             )}
 
             {/* 4. <BookOpen /> {openClassCount} lớp mở */}
-            {(openClassCount != null || classCount != null) && (
+            {(openClassCount != null || classCount != null) && !hasNoClasses && (
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-amber-100 min-w-0">
                 <BookOpen size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
                 <span className="truncate">

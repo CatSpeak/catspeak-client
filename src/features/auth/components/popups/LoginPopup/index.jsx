@@ -12,6 +12,7 @@ import TextInput from "@/shared/components/ui/inputs/TextInput"
 import Checkbox from "@/shared/components/ui/inputs/Checkbox"
 import { parseApiError } from "@/shared/utils/apiError"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import GoogleSignInButton from "@/features/auth/components/GoogleSignInButton"
 
 const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const { t } = useLanguage()
@@ -133,6 +134,8 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
           >
             {authText.loginButton}
           </PillButton>
+
+          <GoogleSignInButton onSuccess={handleClose} />
 
           {/* Register link */}
           <p className="text-center text-xs text-secondary">

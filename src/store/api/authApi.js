@@ -39,6 +39,30 @@ export const authApi = baseApi.injectEndpoints({
         }
       },
     }),
+    // TASK-185: Sign in with a Google ID token. Brand-new accounts get the
+    // "just registered" flag so the onboarding tour can auto-start.
+    googleLogin: builder.mutation({
+      query: ({ idToken, deviceInfo }) => ({
+        url: "/auth/google-login",
+        method: "POST",
+        body: { idToken, deviceInfo },
+      }),
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          if (data?.isNewUser === true) {
+            try {
+              sessionStorage.setItem("catspeak_just_registered", "true")
+            } catch {
+              // ignore storage errors
+            }
+          }
+          dispatch(setCredentials(data))
+        } catch {
+          // Handled by UI component
+        }
+      },
+    }),
     register: builder.mutation({
       query: (userData) => ({
         url: "/Auth/register",
@@ -252,6 +276,14 @@ export const authApi = baseApi.injectEndpoints({
           // Account is now activated: the correction token is no longer needed.
           clearRegistrationCorrectionToken()
           if (data?.auth) {
+            // BUG-14/TASK-183: flag new registrations BEFORE credentials land so
+            // the tour trigger can never observe the authenticated state without
+            // the registration flag.
+            try {
+              sessionStorage.setItem("catspeak_just_registered", "true")
+            } catch {
+              // ignore storage errors
+            }
             dispatch(setCredentials(data.auth))
           }
         } catch {
@@ -292,6 +324,7 @@ export const authApi = baseApi.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useGoogleLoginMutation,
   useRegisterMutation,
   useRefreshTokenMutation,
   useSwitchAccountTypeMutation,

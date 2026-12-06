@@ -154,6 +154,9 @@ vi.mock("@/features/profile/components/ProfileHomeTab", () => ({
 vi.mock("@/features/profile/components/ProfileMaterialsTab", () => ({
   default: () => <div data-testid="materials-tab" />,
 }))
+vi.mock("@/features/profile/components/CompletedClass", () => ({
+  default: () => <div data-testid="completed-classes" />,
+}))
 vi.mock("../components/TeacherClassesModal", () => ({ default: () => null }))
 vi.mock("../components/TeacherReportModal", () => ({ default: () => null }))
 vi.mock("@/shared/components/ui/ConfirmationModal", () => ({ default: () => null }))

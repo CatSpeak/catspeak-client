@@ -307,3 +307,117 @@ describe("ISS-78: getProfile hydrates state.auth.user", () => {
     expect(localStorage.getItem("token")).toBeNull()
   })
 })
+
+describe("TASK-185 / TASK-183 registration trigger flag", () => {
+  const makeJwt = (label) =>
+    `header.${btoa(
+      JSON.stringify({
+        sub: label,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      }),
+    )
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "")}.signature`
+
+  const buildStore = () => {
+    localStorage.clear()
+    const store = configureStore({
+      reducer: {
+        auth: authReducer,
+        serverStatus: serverStatusReducer,
+        [baseApi.reducerPath]: baseApi.reducer,
+      },
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware().concat(baseApi.middleware),
+    })
+    return store
+  }
+
+  const mockFetchJson = (body, status = 200) => {
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+    )
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it("sets the registration flag before applying verify-email credentials", async () => {
+    const store = buildStore()
+    const token = makeJwt("verified")
+    mockFetchJson({
+      success: true,
+      data: {
+        auth: {
+          token,
+          refreshToken: "refresh",
+          user: { accountId: 900, accountType: "Student" },
+        },
+      },
+    })
+
+    await store
+      .dispatch(
+        authApi.endpoints.verifyEmailOtp.initiate({
+          email: "new@catspeak.edu.vn",
+          otp: "123456",
+        }),
+      )
+      .unwrap()
+
+    expect(sessionStorage.getItem("catspeak_just_registered")).toBe("true")
+    expect(store.getState().auth.token).toBe(token)
+  })
+
+  it("marks a brand-new Google account as just registered", async () => {
+    const store = buildStore()
+    const token = makeJwt("google-new")
+    mockFetchJson({
+      success: true,
+      data: {
+        token,
+        refreshToken: "refresh",
+        isNewUser: true,
+        user: { accountId: 901, accountType: "Student" },
+      },
+    })
+
+    await store
+      .dispatch(authApi.endpoints.googleLogin.initiate({ idToken: "id-token" }))
+      .unwrap()
+
+    expect(sessionStorage.getItem("catspeak_just_registered")).toBe("true")
+    const request = globalThis.fetch.mock.calls[0][0]
+    expect(request.url).toContain("/auth/google-login")
+    expect(request.method).toBe("POST")
+  })
+
+  it("does not mark a returning Google account as just registered", async () => {
+    const store = buildStore()
+    const token = makeJwt("google-returning")
+    mockFetchJson({
+      success: true,
+      data: {
+        token,
+        refreshToken: "refresh",
+        isNewUser: false,
+        user: { accountId: 902, accountType: "Student" },
+      },
+    })
+
+    await store
+      .dispatch(authApi.endpoints.googleLogin.initiate({ idToken: "id-token" }))
+      .unwrap()
+
+    expect(sessionStorage.getItem("catspeak_just_registered")).toBeNull()
+    expect(store.getState().auth.token).toBe(token)
+  })
+})

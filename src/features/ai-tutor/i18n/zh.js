@@ -28,6 +28,11 @@ export default {
       zeroSessions: "0 次",
       totalSessions: "{{total}} 次（上限）",
     },
+    paywall: {
+      title: "升级 AI 口语套餐以继续练习",
+      description: "今天的免费次数已用完。升级 Premium 即可无限次练习口语。",
+      cta: "立即升级",
+    },
     searchPlaceholder: "搜索话题、词汇（例如：购物、买水果、mai cai、旅行...）",
     randomPick: "AI 随机选择",
     tabs: {

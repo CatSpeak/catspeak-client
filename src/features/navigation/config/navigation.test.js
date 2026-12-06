@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest"
 import {
   dockNavGroups,
   getActiveDockSection,
+  getWorkspaceGroupsForRole,
   isNavItemVisible,
+  isNavGroupVisible,
   navLinks,
   navSections,
   TEACHER_ONLY_TABS,
+  workspaceGroups,
 } from "./navigation"
 
 const aiTutorSection = navSections.find((section) => section.key === "aiTutor")
@@ -66,15 +69,17 @@ const getWorkspaceGroup = (groups, key) =>
 
 const workspaceSection = navSections.find((section) => section.key === "workspace")
 const workspaceNavLink = navLinks.find((item) => item.key === "workspace")
-const teachingSectionGroup = getWorkspaceGroup(
+const onlineClassroomSectionGroup = getWorkspaceGroup(
   workspaceSection.groups,
-  "teaching",
+  "onlineClassroom",
 )
-const teachingNavGroup = getWorkspaceGroup(workspaceNavLink.groups, "teaching")
-
+const onlineClassroomNavGroup = getWorkspaceGroup(
+  workspaceNavLink.groups,
+  "onlineClassroom",
+)
 const dashboardStudentItem = getWorkspaceGroup(
   workspaceSection.groups,
-  "general",
+  "personalAndUtilities",
 ).items.find((item) => item.key === "dashboard")
 
 describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  it("no longer hides the dashboard tab from Students", () => {
@@ -102,53 +107,55 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
   })
 
   it.each([
-    ["navSections", teachingSectionGroup],
-    ["navLinks", teachingNavGroup],
-  ])("exposes teachingTasks and schedule in %s", (_name, group) => {
+    ["navSections", onlineClassroomSectionGroup],
+    ["navLinks", onlineClassroomNavGroup],
+  ])("exposes the teacher classroom tools in %s", (_name, group) => {
     const keys = group.items.map((item) => item.key)
 
     expect(keys).toEqual([
       "dashboard",
       "myCourses",
       "teachingTasks",
-      "schedule",
+      "selfStudy",
+      "vocabularyNotebook",
+      "classSchedule",
       "manageMaterials",
+      "vouchers",
       "analytics",
     ])
-    expect(group.items.find((item) => item.key === "teachingTasks").path).toBe(
-      "/workspace/teaching-tasks",
-    )
-    expect(group.items.find((item) => item.key === "schedule").path).toBe(
+    expect(
+      group.items.find((item) => item.key === "teachingTasks").path,
+    ).toBe("/workspace/teaching-tasks")
+    expect(group.items.find((item) => item.key === "classSchedule").path).toBe(
       "/workspace/schedule",
     )
   })
 })
 
 describe("BA-TASK-02: teacher voucher sidebar entry", () => {
-  const workspaceGeneralSection = getWorkspaceGroup(
+  const workspaceOnlineSection = getWorkspaceGroup(
     workspaceSection.groups,
-    "general",
+    "onlineClassroom",
   )
-  const workspaceGeneralNav = getWorkspaceGroup(
+  const workspaceOnlineNav = getWorkspaceGroup(
     workspaceNavLink.groups,
-    "general",
+    "onlineClassroom",
   )
   const voucherItems = [
-    workspaceGeneralSection.items.find((item) => item.key === "vouchers"),
-    workspaceGeneralNav.items.find((item) => item.key === "vouchers"),
+    workspaceOnlineSection.items.find((item) => item.key === "vouchers"),
+    workspaceOnlineNav.items.find((item) => item.key === "vouchers"),
   ]
 
-  it("sits at the bottom of the general group in navSections and navLinks", () => {
-    for (const general of [workspaceGeneralSection, workspaceGeneralNav]) {
-      const lastItem = general.items[general.items.length - 1]
-      const previousItem = general.items[general.items.length - 2]
-
-      expect(lastItem).toMatchObject({
+  it("stays inside the teacher classroom group in navSections and navLinks", () => {
+    for (const online of [workspaceOnlineSection, workspaceOnlineNav]) {
+      expect(online.items.map((item) => item.key)).toContain("vouchers")
+      expect(
+        online.items.find((item) => item.key === "vouchers"),
+      ).toMatchObject({
         key: "vouchers",
         path: "/workspace/vouchers",
         roles: ["Teacher"],
       })
-      expect(previousItem.key).toBe("pointsAndOffers")
     }
   })
 
@@ -217,9 +224,15 @@ describe("ISS-34: /resources is visible to guests", () => {
 })
 
 describe("[BUG-10] workspace navigation for guests", () => {
-  const workspaceGeneral = getWorkspaceGroup(workspaceSection.groups, "general")
+  const studentGroupKeys = [
+    "spaceAndMeetings",
+    "learningAndProgress",
+    "personalAndUtilities",
+  ]
+  const studentItems = studentGroupKeys.flatMap(
+    (key) => getWorkspaceGroup(workspaceSection.groups, key).items,
+  )
   const learnerItemKeys = [
-    "profile",
     "myLearning",
     "vocabularyNotebook",
     "myCalendar",
@@ -231,7 +244,7 @@ describe("[BUG-10] workspace navigation for guests", () => {
 
   it("shows every learner workspace item to guests", () => {
     for (const key of learnerItemKeys) {
-      const item = workspaceGeneral.items.find((entry) => entry.key === key)
+      const item = studentItems.find((entry) => entry.key === key)
 
       expect(item, key).toBeTruthy()
       expect(
@@ -247,9 +260,10 @@ describe("[BUG-10] workspace navigation for guests", () => {
   })
 
   it("hides role-scoped entries while the active role is unresolved", () => {
-    const dashboard = workspaceGeneral.items.find(
-      (item) => item.key === "dashboard",
-    )
+    const dashboard = getWorkspaceGroup(
+      workspaceSection.groups,
+      "personalAndUtilities",
+    ).items.find((item) => item.key === "dashboard")
 
     expect(
       isNavItemVisible(dashboard, {
@@ -267,20 +281,70 @@ describe("[BUG-10] workspace navigation for guests", () => {
     ).toBe(false)
   })
 
-  it("keeps the workspace dock entry pointing at /workspace/profile flow", () => {
+  it("keeps the workspace dock entry pointing at /workspace", () => {
     const workspaceDockItem = dockNavGroups
       .flatMap((group) => group.items)
       .find((item) => item.key === "workspace")
-    const profileItem = workspaceGeneral.items.find(
-      (item) => item.key === "profile",
-    )
 
     expect(workspaceDockItem.path).toBe("/workspace")
-    expect(profileItem.path).toBe("/workspace/profile")
+    expect(
+      studentItems.some((item) => item.key === "profile"),
+    ).toBe(false)
   })
 
   it("strips the /ja language prefix when resolving the active dock section", () => {
     expect(getActiveDockSection("/ja/workspace/profile")).toBe("workspace")
     expect(getActiveDockSection("/ja")).toBe("community")
+  })
+})
+
+describe("BA-TASK-04: grouped workspace navigation", () => {
+  it("keeps the student 3-group order for Students and Guests", () => {
+    for (const isTeacher of [false, null]) {
+      expect(
+        getWorkspaceGroupsForRole({ isTeacher }).map((group) => group.key),
+      ).toEqual([
+        "spaceAndMeetings",
+        "learningAndProgress",
+        "personalAndUtilities",
+      ])
+    }
+  })
+
+  it("keeps the teacher 2-group order", () => {
+    const groups = getWorkspaceGroupsForRole({ isTeacher: true })
+
+    expect(groups.map((group) => group.key)).toEqual([
+      "onlineClassroom",
+      "teacherPersonalAndUtilities",
+    ])
+    expect(groups.map((group) => group.labelKey)).toEqual([
+      "onlineClassroom",
+      "personalAndUtilities",
+    ])
+  })
+
+  it("never exposes teacher groups to Students or Guests", () => {
+    for (const isTeacher of [false, null]) {
+      for (const group of workspaceGroups.filter((g) =>
+        g.roles?.includes("Teacher"),
+      )) {
+        expect(isNavGroupVisible(group, { isTeacher })).toBe(false)
+      }
+    }
+  })
+
+  it("carries the expected badge and indicator descriptors", () => {
+    const flatItems = workspaceGroups.flatMap((group) => group.items)
+    const byKey = (key) => flatItems.filter((item) => item.key === key)
+
+    expect(byKey("myRooms")[0].indicator).toBe("hasActiveRoom")
+    expect(byKey("teachingRooms")[0].indicator).toBe("hasActiveRoom")
+    expect(byKey("recordings")[0].badge).toBe("recordingsCount")
+    expect(byKey("sessionRecordings")[0].badge).toBe("recordingsCount")
+    expect(byKey("vocabularyNotebook")[0].badge).toBe("vocabCount")
+    expect(byKey("myCalendar")[0].indicator).toBe("hasUpcomingCalendar")
+    expect(byKey("classSchedule")[0].indicator).toBe("hasUpcomingCalendar")
+    expect(byKey("pointsAndOffers")[0].badgeFormat).toBe("points")
   })
 })

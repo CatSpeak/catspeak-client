@@ -44,10 +44,11 @@ const WorkshopCard = ({
         />
         {isCarousel && (
           <div className="hidden sm:block absolute inset-0 pointer-events-none" aria-hidden="true">
-            {/* Base gradient */}
+            {/* Base gradient: keep the photo sharp with the light scrim behind text */}
             <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-black/15 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent dark:from-black/50" />
             {/* Hover overlay: slightly darker and longer reach, smoothly fades in */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/40 via-black/20 via-55% to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-m3-expressive-default-spatial" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 via-60% to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-m3-expressive-default-spatial" />
           </div>
         )}
       </div>

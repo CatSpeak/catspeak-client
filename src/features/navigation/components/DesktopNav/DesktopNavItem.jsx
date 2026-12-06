@@ -13,10 +13,38 @@ const DesktopNavItem = ({
   img,
   rightContent,
   rightText,
+  badge,
+  indicator = false,
+  indicatorLabel,
 }) => {
   const [imgError, setImgError] = useState(false)
 
   const IconComponent = Icon || Globe
+
+  const hasBadge =
+    badge !== null && badge !== undefined && String(badge).length > 0
+  const hasIndicator = Boolean(indicator)
+
+  const badgeNode = hasIndicator ? (
+    <span
+      data-testid="nav-indicator"
+      aria-label={indicatorLabel || label}
+      className="relative ml-2 inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center"
+    >
+      <span className="absolute inline-flex h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400/60 motion-reduce:animate-none dark:bg-emerald-400/40" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+    </span>
+  ) : hasBadge ? (
+    <span
+      data-testid="nav-item-badge"
+      title={String(badge)}
+      className="ml-2 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#990011] dark:bg-rose-950/40 dark:text-[#FF7A8A]"
+    >
+      {badge}
+    </span>
+  ) : null
+
+  const resolvedRightContent = badgeNode || rightContent
 
   const leftIcon =
     img && !imgError ? (
@@ -44,7 +72,7 @@ const DesktopNavItem = ({
             lines={1}
             selected={isActive && !isDocked}
             leftContent={leftIcon}
-            rightContent={rightContent}
+            rightContent={resolvedRightContent}
             rightText={rightText}
             className={isDocked ? "justify-center rounded-xl" : ""}
             contentClassName={`relative ${

@@ -22,6 +22,9 @@ import CreatePostBox from "@/features/profile/components/CreatePostBox"
 import CurrentTrendingWidget from "../components/recommendations/CurrentTrendingWidget"
 import RecommendationSidebarWidget from "../components/recommendations/RecommendationSidebarWidget"
 import InFeedRecommendationSection from "../components/recommendations/InFeedRecommendationSection"
+import DailyVocabWidget from "../components/DailyVocabWidget"
+import { PENDING_DAILY_VOCAB_SAVE_KEY } from "../utils/dailyVocabUtils"
+import { useSaveDailyVocabMutation } from "@/store/api/dailyVocabApi"
 import RecentSearchChips from "../components/RecentSearchChips"
 import NewsAdvancedFilterModal from "../components/NewsAdvancedFilterModal"
 import {
@@ -78,6 +81,60 @@ const GlobalNewsPage = () => {
     data: sidebarRecommendations,
     isLoading: isSidebarRecommendationsLoading,
   } = useGetSidebarRecommendationsQuery(currentCommunityId)
+
+  // BA-TASK-08 guest flow: resume a save that was queued before login.
+  const [saveDailyVocab] = useSaveDailyVocabMutation()
+  const pendingDailyVocabSaveHandledRef = useRef(false)
+  const dailyVocabLanguage =
+    currentCommunityId === 1
+      ? "en"
+      : currentCommunityId === 2
+        ? "zh"
+        : currentCommunityId === 3
+          ? "ja"
+          : ""
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      pendingDailyVocabSaveHandledRef.current = false
+      return
+    }
+    if (pendingDailyVocabSaveHandledRef.current) return
+
+    let raw = null
+    try {
+      raw = sessionStorage.getItem(PENDING_DAILY_VOCAB_SAVE_KEY)
+    } catch {
+      return
+    }
+    if (!raw) return
+
+    pendingDailyVocabSaveHandledRef.current = true
+    const clearPending = () => {
+      try {
+        sessionStorage.removeItem(PENDING_DAILY_VOCAB_SAVE_KEY)
+      } catch {
+        // Storage may be unavailable in private mode; nothing else to do.
+      }
+    }
+
+    let parsed = null
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = null
+    }
+    const dailyVocabularyId = Number(parsed?.dailyVocabularyId)
+    if (!Number.isSafeInteger(dailyVocabularyId) || dailyVocabularyId <= 0) {
+      clearPending()
+      return
+    }
+
+    saveDailyVocab({ dailyVocabularyId })
+      .unwrap()
+      .catch(() => {})
+      .finally(clearPending)
+  }, [isAuthenticated, saveDailyVocab])
 
   // BR-DX-08: render all three slots while loading, then only non-empty types.
   const recommendationCycleTypes = useMemo(() => {
@@ -456,6 +513,12 @@ const GlobalNewsPage = () => {
           />
         </div>
 
+        {dailyVocabLanguage ? (
+          <div className="lg:hidden">
+            <DailyVocabWidget language={dailyVocabLanguage} compact />
+          </div>
+        ) : null}
+
         <NewsAdvancedFilterModal
           open={isFilterModalOpen}
           onClose={() => setIsFilterModalOpen(false)}
@@ -530,11 +593,9 @@ const GlobalNewsPage = () => {
       >
         <CurrentTrendingWidget languageCommunity={currentCommunityId} />
         <RecommendationSidebarWidget languageCommunity={currentCommunityId} />
-
-        {/*
-          Extensible sidebar slot: future Module 9 (BA-TASK-08) widgets mount
-          below without changing layout.
-        */}
+        {dailyVocabLanguage ? (
+          <DailyVocabWidget language={dailyVocabLanguage} />
+        ) : null}
       </aside>
     </div>
   )

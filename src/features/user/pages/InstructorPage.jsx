@@ -145,6 +145,7 @@ const InstructorPage = () => {
     retry: retryRole,
     switchRole,
     isSwitching: isSwitchingAccount,
+    hasTeacherAccount: roleHasTeacherAccount,
   } = useRoleOverride()
 
   // --- API hooks ---
@@ -158,7 +159,11 @@ const InstructorPage = () => {
   // True when the (user) account has a linked teacher account (approved profile
   // re-pointed to the teacher account).
   const userProfile = userProfileData?.data ?? userProfileData ?? {}
-  const hasLinkedTeacherAccount = Boolean(userProfile.isTeacher)
+  // BA-BUG-08: align with the shared RoleSwitcher hook so a linked teacher
+  // account is recognized from either the profile flag or the account type.
+  const hasLinkedTeacherAccount = Boolean(
+    userProfile.isTeacher || roleHasTeacherAccount,
+  )
   const isStudentWithLinkedTeacher =
     hasLinkedTeacherAccount && activeIsTeacher === false
 
@@ -176,7 +181,9 @@ const InstructorPage = () => {
   const handleSwitchToTeacherAccount = useCallback(async () => {
     const success = await switchRole("Teacher")
     if (success) {
-      navigate("/")
+      // BA-BUG-08: same post-switch navigation as ProfileDropdown. The switch
+      // mutation resets the RTK Query cache, so no hard reload is required.
+      navigate("/", { replace: true })
     }
   }, [switchRole, navigate])
 

@@ -62,8 +62,15 @@ const ProfileDropdown = () => {
   const { data: detailedProfile } = useGetUserProfileQuery(undefined, {
     skip: !isAuthenticated,
   })
-  const { isTeacherProfile, isTeacher, isStudent, switchRole, isSwitching } =
-    useRoleOverride()
+  const {
+    isTeacherProfile,
+    isTeacher,
+    isStudent,
+    switchRole,
+    isSwitching,
+    hasTeacherAccount,
+    isRoleLoading,
+  } = useRoleOverride()
   const [isOpen, setIsOpen] = useState(false)
   const [currentView, setCurrentView] = useState("root") // "root" | "settings" | "theme" | "language" | "role"
   const [navDirection, setNavDirection] = useState("forward")
@@ -215,9 +222,17 @@ const ProfileDropdown = () => {
     const success = await switchRole(roleKey)
     if (success) {
       handleCloseMenu()
-      window.location.reload()
+      // BA-BUG-08: unify post-switch behaviour with InstructorPage. The switch
+      // mutation already resets the RTK Query cache, so a hard reload is not
+      // needed (and would lose the in-memory tour/registration flags).
+      navigate("/", { replace: true })
     }
   }
+
+  // BA-BUG-08: keep a teacher account visible as soon as either the profile
+  // flags it or the legacy isTeacherProfile signal is set.
+  const canShowTeacherRole = Boolean(hasTeacherAccount || isTeacherProfile)
+  const roleLoading = Boolean(isRoleLoading)
 
   const themeOptions = [
     {
@@ -566,7 +581,18 @@ const ProfileDropdown = () => {
 
           {/* Menu Actions */}
           <div className="flex flex-col py-[2px]">
-            {isTeacherProfile &&
+            {roleLoading ? (
+              <div
+                key="roleLoading"
+                className="flex h-12 w-full items-center gap-3 px-4 text-sm text-gray-500 dark:text-[#AAAAAA]"
+                aria-busy="true"
+              >
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>
+                  {t.nav?.roleLoading || t.common?.loading || "Đang tải..."}
+                </span>
+              </div>
+            ) : canShowTeacherRole ? (
               renderItem({
                 key: "role",
                 icon: <GraduationCap />,
@@ -576,9 +602,8 @@ const ProfileDropdown = () => {
                 onClick: () => openView("role"),
                 isFirst: false,
                 isLast: false,
-              })}
-
-            {!isTeacherProfile &&
+              })
+            ) : (
               renderItem({
                 key: "becomeInstructor",
                 icon: <GraduationCap />,
@@ -589,7 +614,8 @@ const ProfileDropdown = () => {
                 onClick: handleInstructorClick,
                 isFirst: false,
                 isLast: false,
-              })}
+              })
+            )}
 
             {renderItem({
               key: "settings",
@@ -603,7 +629,14 @@ const ProfileDropdown = () => {
 
             {renderItem({
               key: "theme",
-              icon: theme === "dark" ? <Moon /> : <Sun />,
+              icon:
+                theme === "dark" ? (
+                  <Moon />
+                ) : theme === "light" ? (
+                  <Sun />
+                ) : (
+                  <SunMoon />
+                ),
               label: t.nav?.themeTitle || "Giao diện",
               hasSubmenu: true,
               rightText:

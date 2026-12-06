@@ -1,4 +1,3 @@
-// eslint-disable-next-line import/no-unresolved
 import test from "node:test"
 // The repository's alias-only import resolver does not recognize Node's built-in protocol.
 // eslint-disable-next-line import/no-unresolved
@@ -108,4 +107,27 @@ test("W2-FE C6-03: formatRating never fabricates a 5.0 rating", () => {
   assert.equal(formatRating(0), "0.0")
   assert.equal(formatRating(4.4321), "4.4")
   assert.notEqual(formatRating(null), "5.0")
+})
+
+test("formatActiveClassesText accepts localized labels", () => {
+  assert.equal(
+    formatActiveClassesText(0, { zeroLabel: "No open classes" }),
+    "No open classes",
+  )
+  assert.equal(
+    formatActiveClassesText(3, { template: "{{count}} open classes" }),
+    "3 open classes",
+  )
+})
+
+test("formatTeacherPrice formats with the requested locale", () => {
+  assert.equal(
+    formatTeacherPrice(900000, "Free", { locale: "en-US" }),
+    "900,000đ",
+  )
+  assert.equal(
+    formatTeacherPrice(900000, "Free", { locale: "de-DE" }),
+    "900.000đ",
+  )
+  assert.equal(formatTeacherPrice(0, "Free", { locale: "en-US" }), "Free")
 })

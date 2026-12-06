@@ -28,6 +28,7 @@ import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { Tabs } from "@/shared/components/ui/navigation"
 import ClassOverviewTab from "../components/overview/ClassOverviewTab"
 import CreatePostTypeModal from "../components/CreatePostTypeModal"
+import ClassSessionDetailModal from "../components/calendar/ClassSessionDetailModal"
 
 import { useAuth } from "@/features/auth"
 import { useRoleOverride } from "../components/RoleSwitcher"
@@ -132,7 +133,22 @@ const ClassDetailPage = () => {
   const [showActionsDropdown, setShowActionsDropdown] = useState(false)
   const [showCancelClassModal, setShowCancelClassModal] = useState(false)
   const [showCreatePostModal, setShowCreatePostModal] = useState(false)
+  const [activeSession, setActiveSession] = useState(null)
   const classActionGuardRef = useRef(false)
+
+  const openNextSession = () => {
+    const ns = classData?.nextSession
+    if (!ns) return
+    setActiveSession({
+      id: ns.id ?? ns.sessionId,
+      classId: classData?.id ?? id,
+      className: classData?.name || classData?.title,
+      date: ns.date || ns.rawStartTime || ns.startTime,
+      startTime: ns.rawStartTime || ns.startTime,
+      endTime: ns.rawEndTime || ns.endTime,
+      isCancelled: ns.isCancelled === true,
+    })
+  }
 
   // Cancel class handler
   const handleCancelClass = async () => {
@@ -393,6 +409,7 @@ const ClassDetailPage = () => {
             }
             onTaskAction={() => navigate("/workspace/teaching-tasks")}
             onViewTasks={() => navigate("/workspace/teaching-tasks")}
+            onManageSession={isTeacher ? openNextSession : undefined}
           />
         )}
 
@@ -490,6 +507,13 @@ const ClassDetailPage = () => {
             )
           }
         }}
+      />
+
+      <ClassSessionDetailModal
+        open={Boolean(activeSession)}
+        onClose={() => setActiveSession(null)}
+        classId={activeSession?.classId}
+        session={activeSession}
       />
     </div>
   )

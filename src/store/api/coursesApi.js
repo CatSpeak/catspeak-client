@@ -719,6 +719,10 @@ const buildCreateClassFormData = (data) =>
       ? parseIntegerOrNull(data.minimumAttendanceRate ?? data.minAttendanceRate)
       : null,
     LateAttendancePolicy: data.lateAttendancePolicy ?? (data.includeLateAttendance === false ? "IgnoreLate" : "CountLate"),
+    RecurrenceFrequency: data.recurrenceFrequency || null,
+    RecurrenceInterval: parseIntegerOrNull(data.recurrenceInterval),
+    RecurrenceEndType: data.recurrenceEndType || null,
+    RecurrenceEndDate: data.recurrenceEndDate || null,
   })
 
 const buildAnalyticsQueryParams = (params = {}) => {
@@ -966,6 +970,58 @@ export const coursesApi = baseApi.injectEndpoints({
             : []
         return {
           data: items.map((cls) => transformClass(cls)).filter(Boolean),
+        }
+      },
+      providesTags: ["StudentClasses"],
+    }),
+
+    getUserCompletedClasses: builder.query({
+      query: (accountId) => ({
+        url: `/explore/users/${encodePathSegment(accountId)}/completed-classes`,
+        method: "GET",
+      }),
+      transformResponse: (response) => {
+        const data = response?.data ?? response
+        const source = isRecord(data) ? data : {}
+        const toList = (value) => (Array.isArray(value) ? value : [])
+        const normalizeTeachingClass = (cls) => {
+          if (!isRecord(cls)) return null
+          const id = toText(cls.id)
+          if (!id) return null
+          const name =
+            toText(cls.name) || toText(cls.title) || toText(cls.courseName)
+          return {
+            ...cls,
+            id,
+            courseId: toText(cls.courseId) || null,
+            courseName: toText(cls.courseName),
+            name,
+            title: name,
+            thumbnailUrl: toText(cls.thumbnailUrl),
+            language: toText(cls.language),
+            level: toText(cls.level),
+            levels: toTextList(cls.levels),
+            startDate: toText(cls.startDate),
+            endDate: toText(cls.endDate),
+            totalSessions: toNullableNumber(cls.totalSessions, {
+              nonNegative: true,
+            }),
+            enrolledCount: toNullableNumber(cls.enrolledCount, {
+              nonNegative: true,
+            }),
+            capacity: toNullableNumber(cls.capacity, { nonNegative: true }),
+            price: toNullableNumber(cls.price, { nonNegative: true }),
+            status: toText(cls.status),
+          }
+        }
+
+        return {
+          completedLearningClasses: toList(source.completedLearningClasses)
+            .map((cls) => transformClass(cls))
+            .filter(Boolean),
+          completedTeachingClasses: toList(source.completedTeachingClasses)
+            .map((cls) => normalizeTeachingClass(cls))
+            .filter(Boolean),
         }
       },
       providesTags: ["StudentClasses"],
@@ -1361,6 +1417,10 @@ export const coursesApi = baseApi.injectEndpoints({
             ? parseIntegerOrNull(data.minimumAttendanceRate ?? data.minAttendanceRate)
             : null,
           lateAttendancePolicy: data.lateAttendancePolicy ?? (data.includeLateAttendance === false ? "IgnoreLate" : "CountLate"),
+          recurrenceFrequency: data.recurrenceFrequency || null,
+          recurrenceInterval: parseIntegerOrNull(data.recurrenceInterval),
+          recurrenceEndType: data.recurrenceEndType || null,
+          recurrenceEndDate: data.recurrenceEndDate || null,
         }
         return {
           url: "/v1/Payments/checkout",
@@ -1857,8 +1917,7 @@ export const coursesApi = baseApi.injectEndpoints({
       providesTags: ["Schedule"],
     }),
 
-    getStudentScheduleSessions: builder.query({
-      query: ({ from, to, classId, language, status } = {}) => ({
+    getStudentScheduleSessions: builder.query({      query: ({ from, to, classId, language, status } = {}) => ({
         url: "/student/schedule/sessions",
         method: "GET",
         params: { from, to, classId, language, status },
@@ -1892,6 +1951,25 @@ export const coursesApi = baseApi.injectEndpoints({
         }
       },
       providesTags: ["Schedule"],
+    }),
+
+    // BA-TASK-03 — per-session edit / cancel (custom calendar)
+    updateClassSession: builder.mutation({
+      query: ({ classId, sessionId, ...body }) => ({
+        url: `/teacher/classes/${encodePathSegment(classId)}/sessions/${encodePathSegment(sessionId)}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Classes", "ClassDetail", "Schedule", "StudentClasses"],
+    }),
+
+    cancelClassSession: builder.mutation({
+      query: ({ classId, sessionId, reason }) => ({
+        url: `/teacher/classes/${encodePathSegment(classId)}/sessions/${encodePathSegment(sessionId)}/cancel`,
+        method: "POST",
+        body: reason ? { reason } : {},
+      }),
+      invalidatesTags: ["Classes", "ClassDetail", "Schedule", "StudentClasses"],
     }),
 
     // ─── Curriculum / Lecture Hall ─────────────────────────────────────
@@ -3034,6 +3112,7 @@ export const {
   useGetStudentAvailableClassesQuery,
   useGetStudentJoinedClassesQuery,
   useGetStudentCompletedClassesQuery,
+  useGetUserCompletedClassesQuery,
   useShareStudentClassMutation,
   useGetStudentCourseDetailQuery,
   useGetStudentClassDetailQuery,
@@ -3078,6 +3157,8 @@ export const {
   useGetScheduleSessionsQuery,
   useGetTeacherScheduleSessionsLeftQuery,
   useGetStudentScheduleSessionsQuery,
+  useUpdateClassSessionMutation,
+  useCancelClassSessionMutation,
   useJoinClassRoomMutation,
   useJoinStudentClassRoomMutation,
   useEnsureClassChatGroupMutation,

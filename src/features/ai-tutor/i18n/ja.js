@@ -28,6 +28,12 @@ export default {
       zeroSessions: "0 回",
       totalSessions: "{{total}} 回（上限）",
     },
+    paywall: {
+      title: "AI スピーキングプランをアップグレードして練習",
+      description:
+        "本日の無料回数を使い切りました。Premium にアップグレードすると無制限に練習できます。",
+      cta: "今すぐアップグレード",
+    },
     searchPlaceholder:
       "トピックや単語を検索（例：買い物、买水果、mai cai、旅行...）",
     randomPick: "AI おまかせ選択",

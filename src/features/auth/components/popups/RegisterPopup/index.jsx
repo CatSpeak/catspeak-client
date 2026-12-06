@@ -11,6 +11,7 @@ import {
 } from "@/features/auth/utils/registerErrors"
 import { parseApiError } from "@/shared/utils/apiError"
 import { getBrowserTimeZone } from "@/shared/constants/timezones"
+import GoogleSignInButton from "@/features/auth/components/GoogleSignInButton"
 
 const initialFormData = {
   username: "",
@@ -172,6 +173,8 @@ const RegisterPopup = ({ open, onClose, onSwitchMode }) => {
           >
             {isLoading ? authText.registering : authText.registerButton}
           </PillButton>
+
+          <GoogleSignInButton onSuccess={handleClose} />
 
           {/* Switch to login */}
           <p className="text-center text-xs text-secondary">

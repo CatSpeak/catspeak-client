@@ -1,4 +1,34 @@
 export default {
+  completedClass: {
+    title: "Completed classes",
+    learningTitle: "Completed learning",
+    teachingTitle: "Completed teaching",
+    untitledClass: "Untitled class",
+    course: "Course",
+    completedOn: "Completed on",
+    standaloneClass: "Standalone class",
+    share: "Share",
+    reviewNow: "Review now",
+    reviewProgress: "Review (1/2)",
+    viewReviews: "View reviews",
+    displayed: "Visible",
+    hidden: "Hidden",
+    progress: "Progress",
+    sessionsCount: "{{count}} sessions",
+    studentsCount: "{{count}} students",
+    viewTeacher: "View teacher",
+    searchPlaceholder: "Search completed classes...",
+    noClassesFound: "No matching classes found",
+    noClassesFoundDesc: "Try adjusting your search.",
+    noClassesTitle: "No completed classes yet",
+    noClassesDesc: "You have not completed any classes yet.",
+    visitorLearningEmptyTitle: "No shared classes yet",
+    visitorLearningEmptyDesc:
+      "This user has not shared any completed classes.",
+    errorLoading: "Could not load completed classes.",
+    retry: "Try again",
+    clearFilters: "Clear search",
+  },
   review: {
     submitting: "Sending...",
     errorCodes: {
@@ -44,6 +74,7 @@ export default {
   },
   teacherProfile: {
     verifiedBadge: "Teacher verified by CatSpeak",
+    defaultTeacherName: "Teacher",
     settingsButton: "Teacher profile settings",
     studiedAt: "Studied at",
     fromCountry: "From",

@@ -19,6 +19,7 @@ vi.mock("@/store/api/authApi", () => ({
   useLoginMutation: () => [mocks.login, { isLoading: false }],
   useResendEmailOtpMutation: () => [vi.fn(), { isLoading: false }],
   useForgotPasswordMutation: () => [mocks.forgotPassword, { isLoading: false }],
+  useGoogleLoginMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@/shared/context/AuthModalContext", () => ({

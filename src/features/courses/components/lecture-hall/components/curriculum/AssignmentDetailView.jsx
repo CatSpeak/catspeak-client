@@ -6,6 +6,7 @@ import { PillButton } from '@/shared/components/ui/buttons'
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   useGetStudentCurriculumByClassQuery,
+  useGetStudentAssignmentByIdQuery,
   useSubmitAssignmentMutation,
 } from "@/store/api/coursesApi"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -27,16 +28,40 @@ import {
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024;
 
+const normalizeFileTypeToken = (type) => {
+  const token = String(type ?? "").trim().toLowerCase()
+  if (!token) return null
+  if (token === "*" || token === "*/*") return "*"
+  if (/^[a-z0-9.+-]+\/\*$/.test(token)) return token
+  if (/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(token)) return token
+  const extension = token.startsWith(".") ? token : `.${token}`
+  return /^\.[a-z0-9]+$/.test(extension) ? extension : null
+}
+
 const getAllowedFileTypes = (value) => {
   const values = Array.isArray(value)
     ? value
     : (typeof value === "string" ? value.split(",") : [])
 
-  return [...new Set(values
-    .map((type) => String(type).trim().toLowerCase())
-    .filter(Boolean)
-    .map((type) => type.startsWith(".") ? type : `.${type}`)
-    .filter((type) => /^\.[a-z0-9]+$/.test(type)))]
+  return [...new Set(values.map(normalizeFileTypeToken).filter(Boolean))]
+}
+
+const isFileTypeAllowed = (file, allowedFileTypes) => {
+  if (!Array.isArray(allowedFileTypes) || allowedFileTypes.length === 0) {
+    return true
+  }
+  if (allowedFileTypes.includes("*")) return true
+
+  const extension = getFileExtension(file?.name || "")
+  if (extension && allowedFileTypes.includes(extension)) return true
+
+  const mime = String(file?.type || "").toLowerCase()
+  if (!mime) return false
+  return allowedFileTypes.some((token) => {
+    if (!token.includes("/")) return false
+    if (token.endsWith("/*")) return mime.startsWith(token.slice(0, -1))
+    return mime === token
+  })
 }
 
 const getFileExtension = (fileName) => {
@@ -62,6 +87,17 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   // API Queries
   const targetAssignmentId = itemData?.itemId
   const [submitAssignment, { isLoading: isSubmitting }] = useSubmitAssignmentMutation()
+  // The curriculum list carries a compact SectionAssignmentDto. Fetch the
+  // full assignment detail when the compact item lacks the prompt/attachments
+  // so the student can always read the complete brief.
+  const compactAssignment = itemData?.assignment || itemData
+  const lacksFullDetail =
+    !compactAssignment?.description ||
+    !Array.isArray(compactAssignment?.attachments)
+  const { currentData: assignmentDetailResponse } = useGetStudentAssignmentByIdQuery(
+    { classId, assignmentId: targetAssignmentId },
+    { skip: !classId || !targetAssignmentId || !lacksFullDetail },
+  )
   // The lecture-hall list caches the student curriculum under the "Curriculum"
   // tag, which the submit mutation does not invalidate. Subscribing here lets
   // us refetch it after a successful (late) submission so the "Nộp muộn" badge
@@ -90,7 +126,19 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   }
 
   // Derived States & Dictionaries
-  const assignmentData = itemData?.assignment || itemData
+  const baseAssignment = itemData?.assignment || itemData
+  const detailAssignment = (
+    assignmentDetailResponse
+    && typeof assignmentDetailResponse === "object"
+    && !Array.isArray(assignmentDetailResponse)
+  )
+    ? (assignmentDetailResponse.data ?? assignmentDetailResponse)
+    : null
+  const assignmentData = (
+    detailAssignment && typeof detailAssignment === "object" && !Array.isArray(detailAssignment)
+  )
+    ? { ...baseAssignment, ...detailAssignment }
+    : baseAssignment
   const apiAssignment = assignmentData
   // Prefer the just-submitted DTO so the submitted/late state is visible
   // immediately (the itemData prop is a snapshot taken when the detail opened).
@@ -103,8 +151,13 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
   const deadline = apiAssignment?.dueDate
   const formattedDeadline = deadline ? formatDateTime(deadline) : null
   const isAllowLate = apiAssignment?.allowLateSubmission ?? true
-  const maxFiles = apiAssignment?.maxFiles ?? 1
+  const rawMaxFiles = Number(apiAssignment?.maxFiles)
+  const maxFiles = Number.isFinite(rawMaxFiles)
+    ? (rawMaxFiles === 0 ? 5 : Math.min(Math.max(1, Math.trunc(rawMaxFiles)), 20))
+    : 1
   const allowedFileTypes = getAllowedFileTypes(apiAssignment?.allowedFileTypes)
+  const allowTextSubmission = apiAssignment?.allowTextSubmission === true
+  const allowFileSubmission = apiAssignment?.allowFileSubmission !== false
 
   const dueDateMs = deadline ? new Date(deadline).getTime() : null
   const isExpired = dueDateMs !== null && dueDateMs < now
@@ -156,12 +209,11 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
         const allowedList =
           allowedFileTypes.length > 0
             ? allowedFileTypes
-            : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS;
+            : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS.map((ext) => `.${ext}`)
         const check = validateUploadFile(file, {
-          allowedExtensions: allowedList,
           maxBytes: MAX_FILE_SIZE_BYTES,
-        });
-        if (!check.valid) {
+        })
+        if (!check.valid || !isFileTypeAllowed(file, allowedList)) {
           if (check.reason === "size") {
             toast.error((sa.fileExceedsLimit || "Tệp {{fileName}} vượt quá giới hạn 50MB").replace("{{fileName}}", file.name));
           } else {
@@ -204,10 +256,14 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
     }
 
     for (const file of selectedFiles) {
-      const extension = getFileExtension(file.name);
-      if (allowedFileTypes.length > 0 && !allowedFileTypes.includes(extension)) {
+      const extension = getFileExtension(file.name)
+      const allowedList =
+        allowedFileTypes.length > 0
+          ? allowedFileTypes
+          : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS.map((ext) => `.${ext}`)
+      if (!isFileTypeAllowed(file, allowedList)) {
         const msg = sa.fileFormatNotAllowed 
-          ? sa.fileFormatNotAllowed.replace("{{formats}}", allowedFileTypes.join(", ")).replace("{{extension}}", extension) 
+          ? sa.fileFormatNotAllowed.replace("{{formats}}", allowedList.join(", ")).replace("{{extension}}", extension) 
           : "Định dạng tệp không hợp lệ";
         toast.error(msg);
         return;
@@ -333,6 +389,22 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
               ))}
             </div>
           )}
+
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-semibold text-[#7B7979] dark:text-gray-400">
+            <span>
+              {dict.textSubmissionLabel || "Nộp văn bản"}:{" "}
+              {allowTextSubmission ? dict.yes || "Có" : dict.no || "Không"}
+            </span>
+            <span>
+              {dict.fileSubmissionLabel || "Nộp tệp"}:{" "}
+              {allowFileSubmission ? dict.yes || "Có" : dict.no || "Không"}
+            </span>
+            {allowFileSubmission && (
+              <span>
+                {dict.maxFilesLabel || "Tối đa"}: {maxFiles}
+              </span>
+            )}
+          </div>
         </FluentCard>
 
         {/* Submission Status & Grading */}
@@ -428,6 +500,23 @@ const AssignmentDetailView = ({ itemData, onBack, sectionData }) => {
                 </h2>
                 <p className="text-sm text-[#7B7979] dark:text-gray-400">
                   {sa.submissionsClosedOrExpired || "Đã quá hạn nộp bài — Bài tập này không cho phép nộp muộn."}
+                </p>
+              </div>
+            </div>
+          </FluentCard>
+        ) : !allowFileSubmission ? (
+          <FluentCard className="p-4 sm:p-6 mb-6 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] border-t-4 border-t-amber-500">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-xl bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0">
+                <Lock size={24} className="text-amber-500 dark:text-amber-400" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-[#1A1A1A] dark:text-white">
+                  {sa.readOnlyHeading || "Chỉ xem nội dung"}
+                </h2>
+                <p className="text-sm text-[#7B7979] dark:text-gray-400">
+                  {sa.readOnlyDescription ||
+                    "Bài tập này chỉ cho phép xem đề bài và tệp đính kèm."}
                 </p>
               </div>
             </div>
