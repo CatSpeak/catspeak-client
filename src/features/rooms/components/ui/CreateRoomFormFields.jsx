@@ -62,7 +62,6 @@ const CreateRoomFormFields = ({
           value={formData.name}
           onChange={(e) => handleChange("name", e.target.value)}
           error={nameError}
-          required
           label={
             isCustomMode
               ? ct.roomName || "Room Name"

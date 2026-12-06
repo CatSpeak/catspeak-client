@@ -213,6 +213,8 @@ export default {
     topicSelected: "Đã chọn {{count}}/{{max}}",
     namePlaceholder: "ví dụ: Luyện tập vui vẻ",
     nameRequired: "Vui lòng nhập tên phòng",
+    defaultNameTemplate: "Phòng họp của {{name}}",
+    defaultUserFallback: "người dùng",
     topicsLabel: "Chủ đề",
     nameLabel: "Tên phòng",
     thumbnailLabel: "Ảnh bìa phòng",

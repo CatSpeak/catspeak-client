@@ -4,6 +4,8 @@ import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import { useAuth } from "@/features/auth"
+import { resolveDefaultRoomName } from "../utils/roomNameValidation"
 
 const getLanguageName = (langCode) => {
   switch (langCode) {
@@ -22,6 +24,7 @@ const getLanguageName = (langCode) => {
 
 export const useCreateRoomForm = () => {
   const { t } = useLanguage()
+  const { user } = useAuth()
   const [formData, setFormData] = useState({
     name: "",
     topics: [],
@@ -79,9 +82,10 @@ export const useCreateRoomForm = () => {
       if (!selectedLanguage) return
       let hasError = false
 
-      if (!formData.name.trim()) {
+      if (formData.name.trim().length > 100) {
         setNameError(
-          t.rooms?.createRoom?.nameRequired || "Room name is required",
+          t.rooms?.createRoom?.nameMaxLength ||
+            "Room name must be 100 characters or fewer",
         )
         hasError = true
       } else {
@@ -101,7 +105,9 @@ export const useCreateRoomForm = () => {
       if (hasError) return
 
       const data = new FormData()
-      data.append("Name", formData.name.trim())
+      const effectiveName =
+        formData.name.trim() || resolveDefaultRoomName(user, t, 100)
+      data.append("Name", effectiveName)
       data.append("RoomType", "Group")
       data.append("LanguageType", selectedLanguage)
       data.append("RequiredLevel", formData.selectedLevel || "")

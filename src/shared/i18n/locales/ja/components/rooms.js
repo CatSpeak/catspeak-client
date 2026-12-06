@@ -214,6 +214,8 @@ export default {
     topicsLabel: "トピック",
     nameLabel: "ルーム名",
     nameRequired: "ルーム名は必須です",
+    defaultNameTemplate: "{{name}}のミーティングルーム",
+    defaultUserFallback: "ユーザー",
     thumbnailLabel: "ルームサムネイル",
     uploadImage: "画像をアップロード",
     noFileChosen: "ファイルが選択されていません",

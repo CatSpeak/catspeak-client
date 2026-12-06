@@ -13,3 +13,20 @@ export const validateRoomName = (
   }
   return ""
 }
+
+export const resolveDefaultRoomName = (user, t, maxLength = 100) => {
+  const displayName =
+    user?.fullName?.trim() ||
+    user?.nickname?.trim() ||
+    user?.username?.trim() ||
+    t?.rooms?.createRoom?.defaultUserFallback ||
+    "người dùng"
+
+  const template =
+    t?.rooms?.createRoom?.defaultNameTemplate || "Phòng họp của {{name}}"
+  const resolved = template.replace("{{name}}", displayName).trim()
+
+  return resolved.length > maxLength
+    ? resolved.slice(0, maxLength).trimEnd()
+    : resolved
+}

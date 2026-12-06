@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import {
   ChevronRight,
@@ -12,11 +12,16 @@ import {
   SlidersHorizontal,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useGetPostsQuery } from "@/store/api/social/postsApi"
+import { useGetSidebarRecommendationsQuery } from "@/store/api/social/recommendationsApi"
 import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import PostFeedList from "@/features/profile/components/PostFeedList"
 import CreatePostBox from "@/features/profile/components/CreatePostBox"
 import CurrentTrendingWidget from "../components/recommendations/CurrentTrendingWidget"
+import RecommendationSidebarWidget from "../components/recommendations/RecommendationSidebarWidget"
+import InFeedRecommendationSection from "../components/recommendations/InFeedRecommendationSection"
 import RecentSearchChips from "../components/RecentSearchChips"
 import NewsAdvancedFilterModal from "../components/NewsAdvancedFilterModal"
 import {
@@ -33,6 +38,8 @@ const GlobalNewsPage = () => {
   const { lang } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const { t, language } = useLanguage()
+  const { isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
 
   const searchKeyword = searchParams.get("search") || ""
   const trendKeyword = searchParams.get("trend") || ""
@@ -66,6 +73,59 @@ const GlobalNewsPage = () => {
       getLocalizedCommunityName(currentCommunity, t) || currentCommunity
     )
   }, [currentCommunity, t])
+
+  const {
+    data: sidebarRecommendations,
+    isLoading: isSidebarRecommendationsLoading,
+  } = useGetSidebarRecommendationsQuery(currentCommunityId)
+
+  // BR-DX-08: render all three slots while loading, then only non-empty types.
+  const recommendationCycleTypes = useMemo(() => {
+    const allTypes = ["teacher", "group", "user"]
+    if (isSidebarRecommendationsLoading || !sidebarRecommendations) {
+      return allTypes
+    }
+
+    const lists = {
+      teacher: sidebarRecommendations.teachers,
+      group: sidebarRecommendations.groups,
+      user: sidebarRecommendations.users,
+    }
+    const available = allTypes.filter(
+      (type) => Array.isArray(lists[type]) && lists[type].length > 0,
+    )
+    return available.length > 0 ? available : allTypes
+  }, [isSidebarRecommendationsLoading, sidebarRecommendations])
+
+  const renderRecommendationSlot = useCallback(
+    (index) => {
+      if (isTrendMode || searchKeyword) return null
+      if ((index + 1) % 5 !== 0) return null
+
+      const slotNumber = Math.floor(index / 5)
+      const slotType =
+        recommendationCycleTypes[
+          slotNumber % recommendationCycleTypes.length
+        ]
+
+      return (
+        <InFeedRecommendationSection
+          type={slotType}
+          languageCommunity={currentCommunityId}
+          isAuthenticated={isAuthenticated}
+          onRequireAuth={openAuthModal}
+        />
+      )
+    },
+    [
+      isTrendMode,
+      searchKeyword,
+      recommendationCycleTypes,
+      currentCommunityId,
+      isAuthenticated,
+      openAuthModal,
+    ],
+  )
 
   const sortTabs = useMemo(
     () => [
@@ -458,16 +518,18 @@ const GlobalNewsPage = () => {
             className="flex flex-col gap-4 pb-16 w-full flex-1"
             searchKeyword={activeKeyword}
             onHashtagClick={handleHashtagClick}
+            renderAfterIndex={renderRecommendationSlot}
           />
         )}
       </div>
 
       <aside className="hidden lg:flex flex-col gap-4 shrink-0 sticky top-20 w-full">
         <CurrentTrendingWidget languageCommunity={currentCommunityId} />
+        <RecommendationSidebarWidget languageCommunity={currentCommunityId} />
 
         {/*
-          Extensible sidebar slot: future Module 2 (BA-TASK-06) and
-          Module 9 (BA-TASK-08) widgets mount below without changing layout.
+          Extensible sidebar slot: future Module 9 (BA-TASK-08) widgets mount
+          below without changing layout.
         */}
       </aside>
     </div>

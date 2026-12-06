@@ -240,6 +240,8 @@ export default {
     topicsLabel: "Topics",
     nameLabel: "Room name",
     nameRequired: "Room name is required",
+    defaultNameTemplate: "{{name}}'s Meeting Room",
+    defaultUserFallback: "User",
     thumbnailLabel: "Room Thumbnail",
     uploadImage: "Upload Image",
     noFileChosen: "No file chosen",

@@ -23,6 +23,7 @@ const PostFeedList = ({
   className = "",
   searchKeyword = "",
   onHashtagClick = null,
+  renderAfterIndex = null,
 }) => {
   const visiblePosts = posts.filter((post) => !isEmptyGhostPost(post))
 
@@ -83,14 +84,19 @@ const PostFeedList = ({
       {visiblePosts.map((post, index) => {
         const isLast = index === visiblePosts.length - 1
         return (
-          <div key={post.postId || index} ref={isLast ? lastPostRef : null}>
-            <ProfilePostCard
-              post={post}
-              isOwnProfile={isOwnProfile}
-              searchKeyword={searchKeyword}
-              onHashtagClick={onHashtagClick}
-            />
-          </div>
+          <React.Fragment key={post.postId || index}>
+            <div ref={isLast ? lastPostRef : null}>
+              <ProfilePostCard
+                post={post}
+                isOwnProfile={isOwnProfile}
+                searchKeyword={searchKeyword}
+                onHashtagClick={onHashtagClick}
+              />
+            </div>
+            {typeof renderAfterIndex === "function"
+              ? renderAfterIndex(index, visiblePosts.length)
+              : null}
+          </React.Fragment>
         )
       })}
 

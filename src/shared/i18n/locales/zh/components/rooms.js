@@ -212,6 +212,8 @@ export default {
     topicsLabel: "话题",
     nameLabel: "房间名称",
     nameRequired: "请输入房间名称",
+    defaultNameTemplate: "{{name}}的会议室",
+    defaultUserFallback: "用户",
     thumbnailLabel: "房间封面",
     uploadImage: "上传图片",
     noFileChosen: "未选择文件",

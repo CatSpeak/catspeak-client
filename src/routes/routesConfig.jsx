@@ -31,6 +31,9 @@ const NewsPage = lazy(() => import("@/features/news/pages/NewsPage"))
 const GlobalNewsPage = lazy(
   () => import("@/features/news/pages/GlobalNewsPage"),
 )
+const RecommendationsPage = lazy(
+  () => import("@/features/news/pages/RecommendationsPage"),
+)
 const NewsDetailPage = lazy(
   () => import("@/features/news/pages/NewsDetailPage"),
 )
@@ -559,6 +562,14 @@ const routesConfig = [
                     element: (
                       <LazyRoute>
                         <GlobalNewsPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "recommendations",
+                    element: (
+                      <LazyRoute>
+                        <RecommendationsPage />
                       </LazyRoute>
                     ),
                   },

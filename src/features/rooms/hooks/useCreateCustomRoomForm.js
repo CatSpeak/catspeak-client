@@ -2,11 +2,15 @@ import { useState, useCallback } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuth } from "@/features/auth"
+import {
+  validateRoomName,
+  resolveDefaultRoomName,
+} from "@/features/rooms/utils/roomNameValidation"
 import {
   useGetMyCustomRoomsQuery,
   useCreateAdvancedRoomMutation,
 } from "@/store/api/roomsApi"
-import { validateRoomName } from "@/features/rooms/utils/roomNameValidation"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import {
   SAFE_RASTER_IMAGE_EXTENSIONS,
@@ -37,6 +41,7 @@ export const useCreateCustomRoomForm = (open = true) => {
   const { lang } = useParams()
   const navigate = useNavigate()
   const { t } = useLanguage()
+  const { user } = useAuth()
 
   const [formData, setFormData] = useState({
     name: "",
@@ -110,6 +115,7 @@ export const useCreateCustomRoomForm = (open = true) => {
     if (field === "name") {
       setNameError(
         validateRoomName(value, {
+          required: false,
           messages: { tooLong: t.rooms?.customRooms?.nameMaxLength },
         }),
       )
@@ -132,7 +138,7 @@ export const useCreateCustomRoomForm = (open = true) => {
       let hasError = false
 
       const nameValidationError = validateRoomName(formData.name, {
-        required: true,
+        required: false,
         messages: {
           required: t.rooms?.createRoom?.nameRequired,
           tooLong: t.rooms?.customRooms?.nameMaxLength,
@@ -167,7 +173,9 @@ export const useCreateCustomRoomForm = (open = true) => {
 
       try {
         const data = new FormData()
-        data.append("name", formData.name.trim())
+        const effectiveName =
+          formData.name.trim() || resolveDefaultRoomName(user, t, 50)
+        data.append("name", effectiveName)
         data.append("roomType", "4") // 4 = Custom Persistent
         data.append("languageType", selectedLanguage)
         data.append("privacy", formData.isPrivate ? "1" : "0")
