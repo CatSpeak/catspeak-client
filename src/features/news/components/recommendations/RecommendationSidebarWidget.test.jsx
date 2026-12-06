@@ -216,4 +216,17 @@ describe("RecommendationSidebarWidget", () => {
       "/vi/cat-speak/recommendations?tab=teacher",
     )
   })
+
+  it("prevents flex shrinking and horizontal negative-margin overflow inside scrollable sidebars", async () => {
+    await render()
+
+    const widget = container.querySelector(
+      '[data-testid="recommendation-sidebar-widget"]',
+    )
+    expect(widget.className.split(/\s+/)).toContain("shrink-0")
+
+    const rowButton = buttonByText("Nguyễn Văn A")
+    expect(rowButton).toBeTruthy()
+    expect(rowButton.className.split(/\s+/)).not.toContain("-mx-1")
+  })
 })

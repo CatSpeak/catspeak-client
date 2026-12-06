@@ -141,7 +141,7 @@ const CurrentTrendingWidget = ({
   return (
     <div
       data-testid="current-trending-widget"
-      className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs flex flex-col gap-3"
+      className="shrink-0 rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs flex flex-col gap-3"
     >
       {collapsible ? (
         <button

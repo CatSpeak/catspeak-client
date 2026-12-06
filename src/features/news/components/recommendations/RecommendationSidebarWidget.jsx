@@ -49,14 +49,14 @@ const TeacherRow = ({ item, onSelect, labels }) => {
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="flex items-center gap-3 w-full text-left rounded-xl p-2 -mx-1 hover:bg-slate-50 dark:hover:bg-neutral-800/60 transition-colors"
+      className="group cursor-pointer flex items-center gap-3 w-full text-left rounded-xl p-2 hover:bg-slate-50 dark:hover:bg-neutral-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/30 transition-colors"
     >
       {avatarUrl && !failed ? (
         <img
           src={avatarUrl}
           alt={name}
           onError={() => setFailed(true)}
-          className="w-10 h-10 rounded-full object-cover shrink-0"
+          className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-slate-200/80 dark:ring-neutral-700/80 bg-slate-50 dark:bg-neutral-800"
         />
       ) : (
         <InitialsBadge name={name} className="w-10 h-10" />
@@ -64,7 +64,7 @@ const TeacherRow = ({ item, onSelect, labels }) => {
 
       <div className="flex flex-col min-w-0 flex-1 gap-0.5">
         <span className="flex items-center gap-1 min-w-0">
-          <span className="text-sm font-semibold text-slate-800 dark:text-neutral-100 truncate">
+          <span className="text-sm font-semibold text-slate-800 dark:text-neutral-100 group-hover:text-cath-red-700 dark:group-hover:text-rose-400 transition-colors truncate">
             {name}
           </span>
           {item?.isVerified && (
@@ -101,21 +101,21 @@ const GroupRow = ({ item, onSelect, labels }) => {
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="flex items-center gap-3 w-full text-left rounded-xl p-2 -mx-1 hover:bg-slate-50 dark:hover:bg-neutral-800/60 transition-colors"
+      className="group cursor-pointer flex items-center gap-3 w-full text-left rounded-xl p-2 hover:bg-slate-50 dark:hover:bg-neutral-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/30 transition-colors"
     >
       {thumbnailUrl && !failed ? (
         <img
           src={thumbnailUrl}
           alt={name}
           onError={() => setFailed(true)}
-          className="w-10 h-10 rounded-xl object-cover shrink-0"
+          className="w-10 h-10 rounded-xl object-cover shrink-0 ring-1 ring-slate-200/80 dark:ring-neutral-700/80 bg-slate-50 dark:bg-neutral-800"
         />
       ) : (
         <InitialsBadge name={name} className="w-10 h-10" square />
       )}
 
       <div className="flex flex-col min-w-0 flex-1 gap-0.5">
-        <span className="text-sm font-semibold text-slate-800 dark:text-neutral-100 line-clamp-2 leading-snug">
+        <span className="text-sm font-semibold text-slate-800 dark:text-neutral-100 group-hover:text-cath-red-700 dark:group-hover:text-rose-400 transition-colors line-clamp-2 leading-snug">
           {name}
         </span>
         <span className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-neutral-400">
@@ -142,21 +142,21 @@ const UserRow = ({ item, onSelect, labels }) => {
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="flex items-center gap-3 w-full text-left rounded-xl p-2 -mx-1 hover:bg-slate-50 dark:hover:bg-neutral-800/60 transition-colors"
+      className="group cursor-pointer flex items-center gap-3 w-full text-left rounded-xl p-2 hover:bg-slate-50 dark:hover:bg-neutral-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/30 transition-colors"
     >
       {avatarUrl && !failed ? (
         <img
           src={avatarUrl}
           alt={name}
           onError={() => setFailed(true)}
-          className="w-10 h-10 rounded-full object-cover shrink-0"
+          className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-slate-200/80 dark:ring-neutral-700/80 bg-slate-50 dark:bg-neutral-800"
         />
       ) : (
         <InitialsBadge name={name} className="w-10 h-10" />
       )}
 
       <div className="flex flex-col min-w-0 flex-1 gap-0.5">
-        <span className="text-sm font-semibold text-slate-800 dark:text-neutral-100 truncate">
+        <span className="text-sm font-semibold text-slate-800 dark:text-neutral-100 group-hover:text-cath-red-700 dark:group-hover:text-rose-400 transition-colors truncate">
           {name}
         </span>
         <span className="text-[11px] text-slate-500 dark:text-neutral-400 truncate">
@@ -262,7 +262,7 @@ const RecommendationSidebarWidget = ({ languageCommunity = 1 }) => {
   return (
     <div
       data-testid="recommendation-sidebar-widget"
-      className={`${visibilityClass} flex-col gap-3 rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs`}
+      className={`${visibilityClass} shrink-0 flex-col gap-3 rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -301,7 +301,7 @@ const RecommendationSidebarWidget = ({ languageCommunity = 1 }) => {
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
                   aria-pressed={isActive}
-                  className={`flex-1 px-2 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors ${
+                  className={`cursor-pointer flex-1 px-2 py-1.5 rounded-lg text-xs whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/30 transition-colors ${
                     isActive
                       ? "bg-white dark:bg-neutral-700 text-cath-red-700 dark:text-rose-400 font-semibold shadow-xs"
                       : "text-slate-600 dark:text-neutral-400 hover:text-slate-800 dark:hover:text-neutral-200"
@@ -319,12 +319,14 @@ const RecommendationSidebarWidget = ({ languageCommunity = 1 }) => {
             )}
           </div>
 
-          <Link
-            to={`/${currentLang}/cat-speak/recommendations?tab=${effectiveTab}`}
-            className="text-xs font-semibold text-cath-red-700 dark:text-rose-400 hover:underline self-start"
-          >
-            {labels.viewAllSidebar || "Xem tất cả gợi ý →"}
-          </Link>
+          <div className="pt-2 border-t border-slate-100 dark:border-neutral-800/80">
+            <Link
+              to={`/${currentLang}/cat-speak/recommendations?tab=${effectiveTab}`}
+              className="flex items-center justify-center w-full py-1.5 px-2 rounded-xl text-xs font-semibold text-cath-red-700 dark:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 transition-colors"
+            >
+              {labels.viewAllSidebar || "Xem tất cả gợi ý →"}
+            </Link>
+          </div>
         </>
       )}
     </div>
