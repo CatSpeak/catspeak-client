@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const googleState = vi.hoisted(() => ({ enabled: true }))
+const themeState = vi.hoisted(() => ({ isDark: false }))
 const googleLoginMock = vi.hoisted(() => vi.fn())
 const navigateMock = vi.hoisted(() => vi.fn())
 const onSuccessMock = vi.hoisted(() => vi.fn())
@@ -19,8 +20,13 @@ vi.mock("@/features/auth/utils/googleAuth", () => ({
 }))
 
 vi.mock("@react-oauth/google", () => ({
-  GoogleLogin: ({ onSuccess, onError, theme }) => (
-    <div data-testid="google-login" data-theme={theme}>
+  GoogleLogin: ({ onSuccess, onError, theme, shape, containerProps }) => (
+    <div
+      data-testid="google-login"
+      data-theme={theme}
+      data-shape={shape}
+      data-color-scheme={containerProps?.style?.colorScheme}
+    >
       <button
         type="button"
         data-testid="google-credential"
@@ -53,7 +59,7 @@ vi.mock("@/shared/context/AuthModalContext", () => ({
 }))
 
 vi.mock("@/shared/context/ThemeContext", () => ({
-  useTheme: () => ({ isDark: false }),
+  useTheme: () => ({ isDark: themeState.isDark }),
 }))
 
 vi.mock("@/shared/context/LanguageContext.jsx", () => ({
@@ -96,6 +102,7 @@ const click = async (testId) => {
 describe("TASK-185 GoogleSignInButton", () => {
   beforeEach(() => {
     googleState.enabled = true
+    themeState.isDark = false
     googleLoginMock.mockReset()
     navigateMock.mockReset()
     onSuccessMock.mockReset()
@@ -170,5 +177,20 @@ describe("TASK-185 GoogleSignInButton", () => {
     expect(document.body.textContent).toContain(
       "Đăng nhập bằng Google thất bại.",
     )
+  })
+
+  it("uses pill shape and color-scheme light in both light and dark modes", () => {
+    const lightContainer = render()
+    const lightButton = lightContainer.querySelector('[data-testid="google-login"]')
+    expect(lightButton?.getAttribute("data-theme")).toBe("outline")
+    expect(lightButton?.getAttribute("data-shape")).toBe("pill")
+    expect(lightButton?.getAttribute("data-color-scheme")).toBe("light")
+
+    themeState.isDark = true
+    const darkContainer = render()
+    const darkButton = darkContainer.querySelector('[data-testid="google-login"]')
+    expect(darkButton?.getAttribute("data-theme")).toBe("filled_black")
+    expect(darkButton?.getAttribute("data-shape")).toBe("pill")
+    expect(darkButton?.getAttribute("data-color-scheme")).toBe("light")
   })
 })

@@ -73,7 +73,7 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
   }
 
   return (
-    <div className="mt-4 w-full">
+    <div className="mt-4 mb-4 w-full">
       <div className="flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-border dark:bg-[#3F3F3F]" />
         <span className="text-xs font-medium text-secondary">
@@ -83,12 +83,16 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
       </div>
 
       <div
-        className={`mt-3 flex justify-center ${isLoading ? "pointer-events-none opacity-60" : ""}`}
+        className={`mt-3 flex justify-center [&_iframe]:[color-scheme:light] ${isLoading ? "pointer-events-none opacity-60" : ""}`}
+        style={{ colorScheme: "light" }}
         aria-busy={isLoading}
       >
         <GoogleLogin
+          key={isDark ? "dark" : "light"}
           theme={isDark ? "filled_black" : "outline"}
+          shape="pill"
           size="large"
+          containerProps={{ style: { colorScheme: "light" } }}
           onSuccess={handleCredential}
           onError={handleGoogleError}
         />

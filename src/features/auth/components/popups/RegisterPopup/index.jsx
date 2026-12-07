@@ -108,13 +108,16 @@ const RegisterPopup = ({ open, onClose, onSwitchMode }) => {
         username: formData.username.trim(),
         timeZone: getBrowserTimeZone(),
       }
-      if (payload.phoneNumber) {
-        let phone = payload.phoneNumber.replace(/\s+/g, "")
+      const trimmedPhone = payload.phoneNumber?.trim()
+      if (trimmedPhone) {
+        let phone = trimmedPhone.replace(/\s+/g, "")
         if (phone.startsWith("0")) {
           phone = phone.substring(1)
         }
         const prefix = payload.phonePrefix.replace("+", "")
         payload.phoneNumber = `${prefix}${phone}`
+      } else {
+        delete payload.phoneNumber
       }
       delete payload.phonePrefix
 
