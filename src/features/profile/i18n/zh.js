@@ -364,6 +364,7 @@ export default {
         totalFileSizeLimit: "附件总大小超过 {maxSize}MB 的限制。",
         emptyFileRejected: "不能附加空文件。",
         communityLabel: "社区",
+        allCommunities: "全部社区",
         communityRequired: "请选择社区。",
         createSuccess: "帖子发布成功。",
         createSuccessWithCommunity: "帖子已成功发布到 {community}。",

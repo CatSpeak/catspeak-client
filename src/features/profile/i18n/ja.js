@@ -360,6 +360,7 @@ export default {
           "添付ファイルの合計サイズが上限{maxSize}MBを超えています。",
         emptyFileRejected: "空のファイルは添付できません。",
         communityLabel: "コミュニティ",
+        allCommunities: "すべてのコミュニティ",
         communityRequired: "コミュニティを選択してください。",
         createSuccess: "投稿を作成しました。",
         createSuccessWithCommunity:

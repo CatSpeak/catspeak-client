@@ -374,6 +374,7 @@ export default {
           "Total attachment size exceeds the limit of {maxSize}MB.",
         emptyFileRejected: "Empty files cannot be attached.",
         communityLabel: "Community",
+        allCommunities: "All communities",
         communityRequired: "Please select a community.",
         createSuccess: "Post created successfully.",
         createSuccessWithCommunity:

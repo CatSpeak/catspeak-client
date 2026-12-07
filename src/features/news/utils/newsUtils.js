@@ -136,6 +136,12 @@ export const getCommunityLanguageId = (codeOrName) => {
 export const getLocalizedCommunityName = (community, t) => {
   const canonical = getCommunityName(community)
   const countries = t?.header?.countries || {}
+  if (canonical === "All")
+    return (
+      t?.profile?.post?.editor?.allCommunities ||
+      t?.header?.countries?.all ||
+      "All"
+    )
   if (canonical === "English") return countries.english || "English"
   if (canonical === "Chinese") return countries.china || "Chinese"
   if (canonical === "Japanese") return countries.japan || "Japanese"
@@ -182,10 +188,22 @@ const toStrictCommunityId = (value) => {
 }
 
 /**
- * STRICT community membership check.
- * Returns true ONLY when `post.languageCommunity` matches the requested
- * community exactly. Missing, "All", or 0 community values return false so
- * unassigned posts never leak into a specific community feed.
+ * Detects community flags that mean "show everywhere".
+ * 0 / "0" / "all" (case-insensitive) are valid; blanks are NOT.
+ */
+const isAllCommunityValue = (value) => {
+  if (value === 0) return true
+  if (value === undefined || value === null) return false
+  const normalized = String(value).trim().toLowerCase()
+  return normalized === "0" || normalized === "all"
+}
+
+/**
+ * Community membership check.
+ * Posts flagged "All"/0 are visible in every concrete community (1..4),
+ * while posts with a different concrete community are excluded. Missing or
+ * blank community values return false so unassigned/broken rows never leak
+ * into a community feed.
  *
  * @param {Object} post
  * @param {string|number} communityId - 1..4 or "English"/"Chinese"/...
@@ -196,6 +214,9 @@ export const isPostInCommunity = (post, communityId) => {
   const targetId = toStrictCommunityId(communityId)
   if (!targetId) return false
   const raw = post.languageCommunity ?? post.LanguageCommunity
+  if (raw === undefined || raw === null) return false
+  if (typeof raw === "string" && raw.trim() === "") return false
+  if (isAllCommunityValue(raw)) return true
   return toStrictCommunityId(raw) === targetId
 }
 

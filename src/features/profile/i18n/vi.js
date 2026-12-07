@@ -378,6 +378,7 @@ export default {
           "Tổng dung lượng tệp vượt quá giới hạn {maxSize}MB.",
         emptyFileRejected: "Không thể đính kèm tệp rỗng.",
         communityLabel: "Cộng đồng",
+        allCommunities: "Tất cả cộng đồng",
         communityRequired: "Vui lòng chọn cộng đồng.",
         createSuccess: "Đăng bài viết thành công.",
         createSuccessWithCommunity:

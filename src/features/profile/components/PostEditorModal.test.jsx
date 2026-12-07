@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     selectPrivacy: "Select privacy",
     selectCommunity: "Select community",
     communityLabel: "Community",
+    allCommunities: "All communities",
     privacyLabel: "Privacy",
     scopeHint: "Visible in the {community} community · {privacy}",
     attachmentsQuota: "{count} / {max} files • {size} / {total} MB",
@@ -140,6 +141,7 @@ const setInputValue = (input, value) => {
 
 beforeEach(() => {
   document.body.innerHTML = ""
+  localStorage.clear()
 })
 
 describe("PostEditorModal author header and baseline", () => {
@@ -255,6 +257,57 @@ describe("PostEditorModal dirty-draft confirmation", () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(container.textContent).not.toContain("Discard draft?")
 
+    cleanup(rendered)
+  })
+})
+
+describe("PostEditorModal community default", () => {
+  it("defaults a new post to the currently viewed community", () => {
+    localStorage.setItem("communityLanguage", "vi")
+    const rendered = renderModal({ initialLanguageCommunity: "All" })
+    expect(rendered.container.textContent).toContain(
+      "Visible in the Vietnamese community · Public",
+    )
+    cleanup(rendered)
+  })
+
+  it("defaults a new post to English when nothing is stored", () => {
+    const rendered = renderModal({ initialLanguageCommunity: "All" })
+    expect(rendered.container.textContent).toContain(
+      "Visible in the English community · Public",
+    )
+    cleanup(rendered)
+  })
+
+  it("keeps All when editing a post whose community is All", () => {
+    localStorage.setItem("communityLanguage", "vi")
+    const rendered = renderModal({
+      isEditMode: true,
+      initialLanguageCommunity: "All",
+    })
+    expect(rendered.container.textContent).toContain(
+      "Visible in the All communities community · Public",
+    )
+    cleanup(rendered)
+  })
+
+  it("keeps All when editing a post stored with numeric 0", () => {
+    const rendered = renderModal({
+      isEditMode: true,
+      initialLanguageCommunity: 0,
+    })
+    expect(rendered.container.textContent).toContain(
+      "Visible in the All communities community · Public",
+    )
+    cleanup(rendered)
+  })
+
+  it("honours an explicitly selected concrete community for a new post", () => {
+    localStorage.setItem("communityLanguage", "vi")
+    const rendered = renderModal({ initialLanguageCommunity: "Chinese" })
+    expect(rendered.container.textContent).toContain(
+      "Visible in the Chinese community · Public",
+    )
     cleanup(rendered)
   })
 })

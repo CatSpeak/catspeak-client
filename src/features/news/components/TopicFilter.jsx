@@ -68,8 +68,11 @@ const TopicFilter = ({
     }
     return list.filter((topic) => {
       const topicLang = topic.languageCommunity ?? topic.LanguageCommunity;
-      // Strict: only this community. 0/All never leaks into a specific feed.
+      // Missing community = legacy/shared topic: keep it visible.
       if (topicLang === undefined || topicLang === null) return true;
+      // Topics flagged All/0 are shared across every community feed.
+      const normalized = String(topicLang).trim().toLowerCase();
+      if (normalized === "0" || normalized === "all") return true;
       return getCommunityLanguageId(topicLang) === resolvedLanguageCommunity;
     });
   }, [topicsData, resolvedLanguageCommunity]);

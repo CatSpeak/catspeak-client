@@ -33,9 +33,10 @@ import {
   validatePostFiles,
 } from "@/features/profile/utils/postFileValidation"
 
-const COMMUNITY_VALUES = ["English", "Chinese", "Japanese", "Vietnamese"]
+const COMMUNITY_VALUES = ["All", "English", "Chinese", "Japanese", "Vietnamese"]
 
 const COMMUNITY_BY_ID = {
+  0: "All",
   1: "English",
   2: "Chinese",
   3: "Japanese",
@@ -54,23 +55,28 @@ const normalizeCommunity = (value) => {
   if (typeof value === "number") return COMMUNITY_BY_ID[value] || null
 
   const raw = String(value).trim()
-  if (!raw || raw.toLowerCase() === "all") return null
+  if (!raw) return null
+  if (raw.toLowerCase() === "all" || raw === "0") return "All"
   if (/^\d+$/.test(raw)) return COMMUNITY_BY_ID[Number(raw)] || null
 
   const canonical = getCommunityName(raw)
   return COMMUNITY_VALUES.includes(canonical) ? canonical : null
 }
 
-const resolveInitialCommunity = (initial) => {
+const resolveInitialCommunity = (initial, isEditMode = false) => {
+  const normalizedInitial = normalizeCommunity(initial)
+  // Edit mode keeps the post's own community (including "All"); a new post
+  // falls back to the community currently being viewed instead of "All".
+  if (normalizedInitial && (isEditMode || normalizedInitial !== "All")) {
+    return normalizedInitial
+  }
+
   const localLang =
     typeof localStorage !== "undefined"
       ? localStorage.getItem("communityLanguage")
       : null
-
-  for (const candidate of [initial, localLang, "en"]) {
-    const normalized = normalizeCommunity(candidate)
-    if (normalized) return normalized
-  }
+  const normalizedLocal = normalizeCommunity(localLang)
+  if (normalizedLocal) return normalizedLocal
 
   return "English"
 }
@@ -150,19 +156,22 @@ const PostEditorModal = ({
     },
   ]
 
-  const COMMUNITY_OPTIONS = useMemo(
-    () =>
-      COMMUNITY_VALUES.map((value) => ({
-        value,
-        label:
-          value === "English"
-            ? t.header?.countries?.english || "English"
-            : value === "Chinese"
-              ? t.header?.countries?.china || "Trung Quốc"
-              : value === "Japanese"
-                ? t.header?.countries?.japan || "Nhật Bản"
-                : t.header?.countries?.vietnam || "Việt Nam",
-        icon: (
+  const COMMUNITY_OPTIONS = useMemo(() => {
+    const labels = {
+      All: t.profile?.post?.editor?.allCommunities || "Tất cả cộng đồng",
+      English: t.header?.countries?.english || "English",
+      Chinese: t.header?.countries?.china || "Trung Quốc",
+      Japanese: t.header?.countries?.japan || "Nhật Bản",
+      Vietnamese: t.header?.countries?.vietnam || "Việt Nam",
+    }
+
+    return COMMUNITY_VALUES.map((value) => ({
+      value,
+      label: labels[value],
+      icon:
+        value === "All" ? (
+          <Globe className="h-4 w-4 shrink-0" />
+        ) : (
           <span className="flex h-4 w-4 shrink-0 overflow-hidden rounded-full border border-border">
             <img
               src={COMMUNITY_FLAGS[value]}
@@ -171,9 +180,8 @@ const PostEditorModal = ({
             />
           </span>
         ),
-      })),
-    [t],
-  )
+    }))
+  }, [t])
 
   const [title, setTitle] = useState(initialTitle)
   const [content, setContent] = useState(initialContent)
@@ -184,7 +192,7 @@ const PostEditorModal = ({
   const [submitError, setSubmitError] = useState("")
   const [isDiscardOpen, setIsDiscardOpen] = useState(false)
   const [languageCommunity, setLanguageCommunity] = useState(() =>
-    resolveInitialCommunity(initialLanguageCommunity),
+    resolveInitialCommunity(initialLanguageCommunity, isEditMode),
   )
   const [files, setFiles] = useState([])
   const imageInputRef = useRef(null)
@@ -273,7 +281,8 @@ const PostEditorModal = ({
     if (removedMediaIds.length > 0) return true
     if (privacy !== initialPrivacy) return true
     if (
-      languageCommunity !== resolveInitialCommunity(initialLanguageCommunity)
+      languageCommunity !==
+      resolveInitialCommunity(initialLanguageCommunity, isEditMode)
     )
       return true
     return false
@@ -289,17 +298,19 @@ const PostEditorModal = ({
     initialPrivacy,
     languageCommunity,
     initialLanguageCommunity,
+    isEditMode,
   ])
 
   // Sync state when the modal transitions to open to avoid flickering /
-  // constant recreation of object URLs. Community is reset here as well so the
-  // selector never keeps a stale (or "All") value between drafts.
+  // constant recreation of object URLs.
   useEffect(() => {
     if (isOpen) {
       setTitle(initialTitle)
       setContent(initialContent)
       setPrivacy(initialPrivacy)
-      setLanguageCommunity(resolveInitialCommunity(initialLanguageCommunity))
+      setLanguageCommunity(
+        resolveInitialCommunity(initialLanguageCommunity, isEditMode),
+      )
       setExistingMedias(initialMedias)
       setRemovedMediaIds([])
       setErrors({})

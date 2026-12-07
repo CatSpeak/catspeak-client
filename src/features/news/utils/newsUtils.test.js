@@ -78,9 +78,20 @@ describe("getLocalizedCommunityName", () => {
     expect(getLocalizedCommunityName("Japanese", null)).toBe("Japanese")
     expect(getLocalizedCommunityName("Vietnamese", null)).toBe("Vietnamese")
   })
+
+  it("localizes the All community and falls back cleanly", () => {
+    const withAll = {
+      ...t,
+      profile: { post: { editor: { allCommunities: "Tất cả cộng đồng" } } },
+    }
+    expect(getLocalizedCommunityName("All", withAll)).toBe("Tất cả cộng đồng")
+    expect(getLocalizedCommunityName(0, withAll)).toBe("Tất cả cộng đồng")
+    expect(getLocalizedCommunityName("all", withAll)).toBe("Tất cả cộng đồng")
+    expect(getLocalizedCommunityName("All")).toBe("All")
+  })
 })
 
-describe("isPostInCommunity (strict)", () => {
+describe("isPostInCommunity", () => {
   it("matches an exact community id or name", () => {
     expect(isPostInCommunity({ languageCommunity: 1 }, 1)).toBe(true)
     expect(isPostInCommunity({ languageCommunity: "English" }, 1)).toBe(true)
@@ -95,17 +106,27 @@ describe("isPostInCommunity (strict)", () => {
     expect(isPostInCommunity({ languageCommunity: 4 }, 2)).toBe(false)
   })
 
-  it("rejects missing, All, and 0 community values", () => {
+  it("includes All and 0 posts in every concrete community", () => {
+    for (const target of [1, 2, 3, 4]) {
+      expect(isPostInCommunity({ languageCommunity: "All" }, target)).toBe(true)
+      expect(isPostInCommunity({ languageCommunity: "all" }, target)).toBe(true)
+      expect(isPostInCommunity({ languageCommunity: 0 }, target)).toBe(true)
+      expect(isPostInCommunity({ languageCommunity: "0" }, target)).toBe(true)
+    }
+  })
+
+  it("rejects missing and blank community values", () => {
     expect(isPostInCommunity({}, 1)).toBe(false)
     expect(isPostInCommunity({ languageCommunity: null }, 1)).toBe(false)
-    expect(isPostInCommunity({ languageCommunity: "All" }, 1)).toBe(false)
-    expect(isPostInCommunity({ languageCommunity: 0 }, 1)).toBe(false)
-    expect(isPostInCommunity({ languageCommunity: "0" }, 4)).toBe(false)
+    expect(isPostInCommunity({ languageCommunity: undefined }, 1)).toBe(false)
+    expect(isPostInCommunity({ languageCommunity: "" }, 1)).toBe(false)
+    expect(isPostInCommunity({ languageCommunity: "   " }, 1)).toBe(false)
   })
 
   it("fails closed for invalid targets and empty posts", () => {
     expect(isPostInCommunity({ languageCommunity: 1 }, 0)).toBe(false)
     expect(isPostInCommunity({ languageCommunity: 1 }, "All")).toBe(false)
+    expect(isPostInCommunity({ languageCommunity: "All" }, 0)).toBe(false)
     expect(isPostInCommunity(null, 1)).toBe(false)
   })
 })
