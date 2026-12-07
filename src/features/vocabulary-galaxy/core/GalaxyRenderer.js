@@ -87,6 +87,7 @@ export class GalaxyRenderer {
     this.canvas = canvas
     this.layout = layout
     this.opts = opts
+    this.showNebula = opts.showNebula ?? true
     this.hover = -1
     this.selected = -1
     this.currentHover = -1
@@ -344,16 +345,21 @@ export class GalaxyRenderer {
     const motion = this.opts.reducedMotion ? 0 : 1
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
 
-    // 1. Tinh vân nền không gian sâu
-    gl.disable(gl.BLEND)
-    gl.useProgram(this.nebProg)
-    gl.uniform1f(u.nTime, motion ? t : 0)
-    gl.uniform1f(u.nYaw, camera.yaw)
-    gl.uniform1f(u.nAspect, this.width / this.height)
-    gl.uniform1f(u.nIntro, intro)
-    gl.uniform1i(u.nOct, this.opts.quality === "low" ? 3 : 5)
-    gl.bindVertexArray(this.emptyVao)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    // 1. Tinh vân nền không gian sâu (hoặc nền tối thuần khi tắt)
+    if (this.showNebula) {
+      gl.disable(gl.BLEND)
+      gl.useProgram(this.nebProg)
+      gl.uniform1f(u.nTime, motion ? t : 0)
+      gl.uniform1f(u.nYaw, camera.yaw)
+      gl.uniform1f(u.nAspect, this.width / this.height)
+      gl.uniform1f(u.nIntro, intro)
+      gl.uniform1i(u.nOct, this.opts.quality === "low" ? 3 : 5)
+      gl.bindVertexArray(this.emptyVao)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    } else {
+      gl.clearColor(0.012, 0.016, 0.035, 1.0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+    }
 
     // Blend cộng sáng
     gl.enable(gl.BLEND)

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   RotateCcw,
   X,
   ZoomIn,
@@ -9,6 +11,8 @@ import {
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
+import Switch from "@/shared/components/ui/inputs/Switch"
 import { useGalaxyEngine } from "../hooks/useGalaxyEngine"
 import { useGalaxyControls } from "../hooks/useGalaxyControls"
 import { GALAXY_STATE_COLORS, GALAXY_STATE_LABELS } from "../core/galaxyState"
@@ -37,7 +41,6 @@ const GalaxyView = ({
   const containerRef = useRef(null)
   const tooltipRef = useRef(null)
   const statsRef = useRef(null)
-  const labelRefs = useRef([])
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   const toggleFullscreen = useCallback(async () => {
@@ -68,6 +71,10 @@ const GalaxyView = ({
     hoverIndex,
     selectedStarIndex,
     selectStar,
+    isAutoRotating,
+    toggleAutoRotate,
+    showNebula,
+    toggleNebula,
     isWebGL,
     resetView,
     setFaceOnView,
@@ -82,15 +89,13 @@ const GalaxyView = ({
     clusters,
     canvasRef,
     tooltipRef,
-    labelRefs,
     statsRef: SHOW_STATS ? statsRef : undefined,
   })
   useGalaxyControls(canvasRef, cameraRef, controls)
 
-  // Ngôi sao đang kích hoạt: ưu tiên sao được ghim/chọn, nếu không thì sao hover
-  const activeIndex = selectedStarIndex >= 0 ? selectedStarIndex : hoverIndex
-  const activeWord = activeIndex >= 0 ? words[activeIndex] : null
+  // Chỉ mở quick flashcard khi click chọn sao (hover chỉ sáng sao + cursor pointer)
   const isPinned = selectedStarIndex >= 0
+  const activeWord = isPinned ? words[selectedStarIndex] : null
 
   const activeCluster = useMemo(
     () =>
@@ -204,32 +209,10 @@ const GalaxyView = ({
         ref={canvasRef}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
-        className={`absolute inset-0 h-full w-full touch-none select-none ${activeWord ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
+        className={`absolute inset-0 h-full w-full touch-none select-none ${hoverIndex >= 0 || isPinned ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
         aria-label={g.canvasLabel || "Vocabulary galaxy"}
         role="img"
       />
-
-      {/* Nhãn cụm chủ đề, vị trí được hook cập nhật mỗi frame */}
-      <div
-        className={`pointer-events-none absolute inset-0 overflow-hidden ${compact ? "hidden" : ""}`}
-        aria-hidden="true"
-      >
-        {clusters.map((c, k) => (
-          <span
-            key={c.id}
-            ref={(el) => {
-              labelRefs.current[k] = el
-            }}
-            className="absolute left-0 top-0 whitespace-nowrap text-xs font-semibold tracking-wide opacity-0 will-change-transform"
-            style={{
-              color: c.color,
-              textShadow: "0 0 10px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)",
-            }}
-          >
-            {c.label}
-          </span>
-        ))}
-      </div>
 
       {/* Quick Flashcard (Tự động ghim khi bấm, kèm nút đóng X) */}
       <div
@@ -328,68 +311,104 @@ const GalaxyView = ({
       {!compact && (
         <div className="pointer-events-none absolute bottom-4 right-4 flex items-center justify-end">
           <div className="pointer-events-auto flex items-center gap-2">
-            <IconButton
-              title={g.faceOn || "Face-on view (top-down)"}
-              aria-label={g.faceOn || "Face-on view (top-down)"}
-              onClick={setFaceOnView}
-              variant="overlay"
-              innerClassName="border border-white/15 backdrop-blur-md"
-            >
-              <span className="text-xs font-bold tracking-tight">FACE</span>
-            </IconButton>
-            <IconButton
-              title={g.edgeOn || "Edge-on view (profile)"}
-              aria-label={g.edgeOn || "Edge-on view (profile)"}
-              onClick={setEdgeOnView}
-              variant="overlay"
-              innerClassName="border border-white/15 backdrop-blur-md"
-            >
-              <span className="text-xs font-bold tracking-tight">EDGE</span>
-            </IconButton>
-            <IconButton
-              title={g.zoomIn || "Zoom in"}
-              aria-label={g.zoomIn || "Zoom in"}
-              onClick={() => zoomIn(5)}
-              variant="overlay"
-              innerClassName="border border-white/15 backdrop-blur-md"
-            >
-              <ZoomIn />
-            </IconButton>
-            <IconButton
-              title={g.zoomOut || "Zoom out"}
-              aria-label={g.zoomOut || "Zoom out"}
-              onClick={() => zoomOut(5)}
-              variant="overlay"
-              innerClassName="border border-white/15 backdrop-blur-md"
-            >
-              <ZoomOut />
-            </IconButton>
-            <IconButton
-              title={g.resetView || "Reset view"}
-              aria-label={g.resetView || "Reset view"}
-              onClick={resetView}
-              variant="overlay"
-              innerClassName="border border-white/15 backdrop-blur-md"
-            >
-              <RotateCcw />
-            </IconButton>
-            <IconButton
-              title={
-                isFullscreen
-                  ? g.exitFullscreen || "Exit fullscreen"
-                  : g.fullscreen || "Fullscreen"
-              }
-              aria-label={
-                isFullscreen
-                  ? g.exitFullscreen || "Exit fullscreen"
-                  : g.fullscreen || "Fullscreen"
-              }
-              onClick={toggleFullscreen}
-              variant="overlay"
-              innerClassName="border border-white/15 backdrop-blur-md"
-            >
-              {isFullscreen ? <Minimize2 /> : <Maximize2 />}
-            </IconButton>
+            {/* Pill controls: Nebula + Top/Side camera presets */}
+            <div className="flex items-center gap-2">
+              <div className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-black/50 pl-4 pr-2 backdrop-blur-md">
+                <span className="text-sm font-medium text-white/90">
+                  {g.nebula || "Nebula"}
+                </span>
+                <Switch
+                  checked={showNebula}
+                  onChange={toggleNebula}
+                  aria-label={g.nebula || "Toggle nebula"}
+                />
+              </div>
+              <PillButton
+                title={g.faceOn || "Top view (face-on)"}
+                aria-label={g.faceOn || "Top view (face-on)"}
+                onClick={setFaceOnView}
+                variant="transparent"
+                innerClassName="border-white/15 bg-black/50"
+              >
+                {g.topView || "Top"}
+              </PillButton>
+              <PillButton
+                title={g.edgeOn || "Side view (edge-on)"}
+                aria-label={g.edgeOn || "Side view (edge-on)"}
+                onClick={setEdgeOnView}
+                variant="transparent"
+                innerClassName="border-white/15 bg-black/50"
+              >
+                {g.sideView || "Side"}
+              </PillButton>
+            </div>
+
+            <div className="h-6 w-px bg-white/15" aria-hidden="true" />
+
+            {/* Icon controls: Play/Pause, Zoom, Reset, Fullscreen */}
+            <div className="flex items-center">
+              <IconButton
+                title={
+                  isAutoRotating
+                    ? g.pauseRotate || "Pause rotation"
+                    : g.playRotate || "Play rotation"
+                }
+                aria-label={
+                  isAutoRotating
+                    ? g.pauseRotate || "Pause rotation"
+                    : g.playRotate || "Play rotation"
+                }
+                onClick={toggleAutoRotate}
+                variant="overlay"
+                innerClassName="border border-white/15 backdrop-blur-md"
+              >
+                {isAutoRotating ? <Pause /> : <Play />}
+              </IconButton>
+              <IconButton
+                title={g.zoomIn || "Zoom in"}
+                aria-label={g.zoomIn || "Zoom in"}
+                onClick={() => zoomIn(5)}
+                variant="overlay"
+                innerClassName="border border-white/15 backdrop-blur-md"
+              >
+                <ZoomIn />
+              </IconButton>
+              <IconButton
+                title={g.zoomOut || "Zoom out"}
+                aria-label={g.zoomOut || "Zoom out"}
+                onClick={() => zoomOut(5)}
+                variant="overlay"
+                innerClassName="border border-white/15 backdrop-blur-md"
+              >
+                <ZoomOut />
+              </IconButton>
+              <IconButton
+                title={g.resetView || "Reset view"}
+                aria-label={g.resetView || "Reset view"}
+                onClick={resetView}
+                variant="overlay"
+                innerClassName="border border-white/15 backdrop-blur-md"
+              >
+                <RotateCcw />
+              </IconButton>
+              <IconButton
+                title={
+                  isFullscreen
+                    ? g.exitFullscreen || "Exit fullscreen"
+                    : g.fullscreen || "Fullscreen"
+                }
+                aria-label={
+                  isFullscreen
+                    ? g.exitFullscreen || "Exit fullscreen"
+                    : g.fullscreen || "Fullscreen"
+                }
+                onClick={toggleFullscreen}
+                variant="overlay"
+                innerClassName="border border-white/15 backdrop-blur-md"
+              >
+                {isFullscreen ? <Minimize2 /> : <Maximize2 />}
+              </IconButton>
+            </div>
           </div>
         </div>
       )}

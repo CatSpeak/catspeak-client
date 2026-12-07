@@ -11,3 +11,6 @@
 
 ## 3. Architecture & Design Guidelines
 - Consult `docs/` for domain-specific architectural baselines and UX conventions before modifying feature logic (e.g., `docs/GALAXY_DESIGN_GUIDELINES.md`, `docs/LOADING_GUIDELINES.md`, `docs/TOAST_GUIDELINES.md`).
+
+## 4. Dev & Mock Environment
+- Do not create `.env.development.local` for dev/mock toggles; use `npm run mock-api` with `npm run dev:mock` (`vite --mode mock`) instead.

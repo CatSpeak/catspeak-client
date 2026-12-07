@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "mock-api": "node scripts/mock-server.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "test": "vitest run",

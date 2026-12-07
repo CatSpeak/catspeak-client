@@ -16,7 +16,9 @@ import {
 import { isBrowserOffline } from "@/shared/utils/networkStatus"
 
 const offlineSnapshot = () =>
-  isOfflineCapableRoute() && typeof navigator !== "undefined" && navigator.onLine === false
+  isOfflineCapableRoute() &&
+  typeof navigator !== "undefined" &&
+  navigator.onLine === false
 
 const POLLING_INTERVAL_MS = 5000 // 5 seconds
 
@@ -31,7 +33,11 @@ const ServerDownScreen = () => {
   const isInCall = useSelector((state) => state.videoCall?.isInCall)
   const { t } = useLanguage()
   // Màn tự xử lý offline (Sổ tay từ vựng) + trình duyệt đang offline: không phủ màn.
-  const offlineHandled = useSyncExternalStore(subscribeOfflineCapableRoute, offlineSnapshot, () => false)
+  const offlineHandled = useSyncExternalStore(
+    subscribeOfflineCapableRoute,
+    offlineSnapshot,
+    () => false,
+  )
 
   const checkHealth = useCallback(async () => {
     // When polling in the background while the screen is shown,
@@ -41,7 +47,10 @@ const ServerDownScreen = () => {
     if (isHealthy) {
       dispatch(setServerUp())
       flushPendingAutoCrashReport()
-      toast.success(t?.auth?.serverConnectionRestored || "Server connection restored!", { duration: 4000 })
+      toast.success(
+        t?.auth?.serverConnectionRestored || "Server connection restored!",
+        { duration: 4000 },
+      )
     }
   }, [dispatch, t])
 
@@ -58,32 +67,26 @@ const ServerDownScreen = () => {
   // Do not block the UI if the user is actively in a video call,
   // since LiveKit runs on a separate server and the call can continue.
   // Trình duyệt đang offline = mạng của người học, không phải máy chủ sập.
-  if (!isServerDown || isInCall || offlineHandled || isBrowserOffline()) return null
+  if (!isServerDown || isInCall || offlineHandled || isBrowserOffline())
+    return null
 
   const strings = t?.errors?.serverDown ?? {}
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="flex flex-col items-center gap-4 max-w-[400px] px-8 py-12 text-center">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-white/95 dark:bg-[#0F0F0F]/95 backdrop-blur-md animate-fadeIn">
+      <div className="flex flex-col items-center justify-center gap-4 py-12 px-4 text-center max-w-md">
         {/* Icon */}
-        <div className="text-blue-500 animate-pulse mb-2">
-          <ServerCrash size={64} strokeWidth={1.5} />
-        </div>
+        <ServerCrash className="w-12 h-12 text-[#990011] dark:text-[#f87171]" />
 
-        {/* Title */}
-        <h1 className="text-2xl font-bold text-white leading-tight">
-          {strings.title || "System Update"}
-        </h1>
-
-        {/* Message */}
-        <p className="text-[15px] text-gray-400 leading-relaxed mb-2">
-          {strings.message ||
-            "The system is currently being updated to a new version. Please wait a moment..."}
-        </p>
-
-        {/* Spinner */}
-        <div className="mt-4 flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>
+        {/* Title & Message */}
+        <div className="flex flex-col items-center gap-1 text-center max-w-md">
+          <h1 className="text-base font-bold text-gray-900 dark:text-white">
+            {strings.title || "System Update"}
+          </h1>
+          <p className="text-sm font-normal text-[#606060] dark:text-[#AAAAAA]">
+            {strings.message ||
+              "The system is currently being updated to a new version. Please wait a moment..."}
+          </p>
         </div>
       </div>
     </div>

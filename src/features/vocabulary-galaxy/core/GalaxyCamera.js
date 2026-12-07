@@ -9,7 +9,7 @@ const NEAR = 0.005
 const FAR = 120
 const MIN_DIST = 0.05
 const MAX_DIST = 45.0
-const MAX_PITCH = 1.5
+const MAX_PITCH = 1.569
 
 function perspective(fovy, aspect, near, far) {
   const f = 1 / Math.tan(fovy / 2)
@@ -61,7 +61,7 @@ function multiply(a, b) {
 export class GalaxyCamera {
   constructor() {
     this.yaw = 0.6
-    this.pitch = 1.0
+    this.pitch = Math.PI / 4
     this.dist = 8.8
     this.targetDist = 8.8
     this.target = [0, 0, 0]
@@ -277,28 +277,28 @@ export class GalaxyCamera {
 
   reset() {
     this.unlock()
-    this.targetGoal = null
+    this.stopInertia()
     const bDist = this.baseDist()
     this.targetDist = bDist
-    this.goal = { target: [0, 0, 0], dist: bDist, pitch: 1.0 }
+    this.goal = { target: [0, 0, 0], dist: bDist, pitch: Math.PI / 4 }
   }
 
-  /** Face-on perspective: looking perpendicular down onto the galactic plane (z = 0) */
+  /** Face-on perspective: true top-down onto the galactic plane (89.9°, avoids lookAt gimbal singularity) */
   setFaceOn() {
     this.unlock()
-    this.targetGoal = null
+    this.stopInertia()
     const bDist = this.baseDist()
     this.targetDist = bDist
-    this.goal = { target: [0, 0, 0], dist: bDist, pitch: 1.52, yaw: 0 }
+    this.goal = { target: [0, 0, 0], dist: bDist, pitch: 1.569 }
   }
 
-  /** Edge-on perspective: looking edge-wise along the galactic plane to observe disk thickness & bulge */
+  /** Edge-on perspective: true 0° side profile from the current viewing angle */
   setEdgeOn() {
     this.unlock()
-    this.targetGoal = null
+    this.stopInertia()
     const bDist = this.baseDist() * 1.05
     this.targetDist = bDist
-    this.goal = { target: [0, 0, 0], dist: bDist, pitch: 0.145, yaw: Math.PI / 2 }
+    this.goal = { target: [0, 0, 0], dist: bDist, pitch: 0 }
   }
 
   clampTarget() {
@@ -322,13 +322,27 @@ export class GalaxyCamera {
       this.dist += (this.goal.dist - this.dist) * k
       this.targetDist = this.dist
       if (this.goal.pitch !== undefined) this.pitch += (this.goal.pitch - this.pitch) * k
+      let yawSettled = true
+      if (this.goal.yaw !== undefined) {
+        const TWO_PI = Math.PI * 2
+        let dYaw = (this.goal.yaw - this.yaw) % TWO_PI
+        if (dYaw > Math.PI) dYaw -= TWO_PI
+        if (dYaw < -Math.PI) dYaw += TWO_PI
+        this.yaw += dYaw * k
+        yawSettled = Math.abs(dYaw) < 1e-3
+      }
+      const pitchSettled =
+        this.goal.pitch === undefined || Math.abs(this.goal.pitch - this.pitch) < 1e-3
       if (
         Math.abs(this.goal.dist - this.dist) < 1e-4 &&
-        Math.hypot(this.target[0] - this.goal.target[0], this.target[2] - this.goal.target[2]) < 1e-4
+        Math.hypot(this.target[0] - this.goal.target[0], this.target[2] - this.goal.target[2]) < 1e-4 &&
+        pitchSettled &&
+        yawSettled
       ) {
         this.target = [...this.goal.target]
         this.dist = this.goal.dist
         this.targetDist = this.goal.dist
+        if (this.goal.pitch !== undefined) this.pitch = this.goal.pitch
         this.goal = null
       }
     } else {
@@ -365,7 +379,6 @@ export class GalaxyCamera {
           this.pitch = clamp(this.pitch + this.vPitch * f, -MAX_PITCH, MAX_PITCH)
           this.vYaw *= damp
           this.vPitch *= damp
-          if (Math.abs(this.vYaw) < 1e-5 && Math.abs(this.vPitch) < 1e-5) this.yaw += autoRotate * dt
         }
       } else if (!dragging) {
         const damp = Math.pow(0.92, dt * 60)
@@ -379,8 +392,8 @@ export class GalaxyCamera {
         this.vYaw *= damp
         this.vPitch *= damp
         this.vPan = this.vPan.map((v) => v * damp)
-        if (Math.abs(this.vYaw) < 1e-5 && Math.abs(this.vPitch) < 1e-5) this.yaw += autoRotate * dt
       }
+      this.yaw += autoRotate * dt
     }
     this.updateMatrix()
   }

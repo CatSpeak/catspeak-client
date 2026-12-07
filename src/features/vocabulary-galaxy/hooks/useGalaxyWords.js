@@ -1,17 +1,34 @@
 import { useEffect, useMemo, useState } from "react"
 import { useDispatch } from "react-redux"
-import { flashcardApi, useGetFlashcardDecksQuery } from "@/features/ai-tutor/api/flashcardApi"
+import {
+  flashcardApi,
+  useGetFlashcardDecksQuery,
+} from "@/features/ai-tutor/api/flashcardApi"
 import { FEATURES } from "@/shared/config/featureFlags"
 import { useGetGalaxyQuery } from "../api/galaxyApi"
 import { toGalaxyState } from "../core/galaxyState"
 
 // Bảng màu cho cụm (xoay vòng nếu nhiều deck hơn số màu).
 const PALETTE = [
-  "#f2c46d", "#7fc4ff", "#9be38f", "#ff9fa8", "#c6a7ff", "#8fd0c8", "#ffb38a", "#b5e48c",
-  "#9fb8ff", "#ff8fc3", "#ffd36b", "#e0b0ff", "#ef8f6b", "#86e0b5", "#a8d8ff", "#d8c3a5",
+  "#f2c46d",
+  "#7fc4ff",
+  "#9be38f",
+  "#ff9fa8",
+  "#c6a7ff",
+  "#8fd0c8",
+  "#ffb38a",
+  "#b5e48c",
+  "#9fb8ff",
+  "#ff8fc3",
+  "#ffd36b",
+  "#e0b0ff",
+  "#ef8f6b",
+  "#86e0b5",
+  "#a8d8ff",
+  "#d8c3a5",
 ]
 const PAGE_SIZE = 100
-const MAX_WORDS = 3000
+const MAX_WORDS = 8000
 const EXCLUDED_DECKS = new Set(["all", "recent-wrong"])
 
 /**
@@ -33,8 +50,10 @@ function useCompactGalaxy({ enabled }) {
   const q = useGetGalaxyQuery(undefined, { skip: !enabled })
   return useMemo(() => {
     const retry = () => q.refetch()
-    if (q.isError) return { words: [], clusters: [], status: "error", error: q.error, retry }
-    if (!q.data) return { words: [], clusters: [], status: "loading", error: null, retry }
+    if (q.isError)
+      return { words: [], clusters: [], status: "error", error: q.error, retry }
+    if (!q.data)
+      return { words: [], clusters: [], status: "loading", error: null, retry }
     const clusters = (q.data.clusters ?? []).map((c, i) => ({
       id: String(c.id),
       label: c.label ?? c.name ?? String(c.id),
@@ -48,7 +67,13 @@ function useCompactGalaxy({ enabled }) {
       clusterId: String(w.cluster_id ?? w.clusterId),
       aState: toGalaxyState(w),
     }))
-    return { words, clusters, status: words.length ? "ready" : "empty", error: null, retry }
+    return {
+      words,
+      clusters,
+      status: words.length ? "ready" : "empty",
+      error: null,
+      retry,
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- q.refetch ổn định theo query
   }, [q.data, q.isError, q.error])
 }
@@ -57,24 +82,39 @@ function useCompactGalaxy({ enabled }) {
 function useDeckGalaxy({ enabled }) {
   const dispatch = useDispatch()
   const decksQuery = useGetFlashcardDecksQuery(undefined, { skip: !enabled })
-  const [state, setState] = useState({ words: [], clusters: [], status: "loading", error: null })
+  const [state, setState] = useState({
+    words: [],
+    clusters: [],
+    status: "loading",
+    error: null,
+  })
   const [attempt, setAttempt] = useState(0)
 
   // Chỉ phụ thuộc vào tập deck (id + số thẻ) để không tải lại khi object đổi tham chiếu.
   const deckKey = useMemo(
-    () => (decksQuery.data ?? []).map((d) => `${d.id}:${d.total_cards}:${d.category}`).join("|"),
+    () =>
+      (decksQuery.data ?? [])
+        .map((d) => `${d.id}:${d.total_cards}:${d.category}`)
+        .join("|"),
     [decksQuery.data],
   )
 
   useEffect(() => {
     if (!enabled) return undefined
     if (decksQuery.isError) {
-      setState({ words: [], clusters: [], status: "error", error: decksQuery.error })
+      setState({
+        words: [],
+        clusters: [],
+        status: "error",
+        error: decksQuery.error,
+      })
       return undefined
     }
     if (!decksQuery.data) return undefined
 
-    const usable = decksQuery.data.filter((d) => !EXCLUDED_DECKS.has(d.id) && d.total_cards > 0)
+    const usable = decksQuery.data.filter(
+      (d) => !EXCLUDED_DECKS.has(d.id) && d.total_cards > 0,
+    )
     const topics = usable.filter((d) => d.category === "topic")
     const decks = topics.length > 0 ? topics : usable
     if (decks.length === 0) {
@@ -90,7 +130,11 @@ function useDeckGalaxy({ enabled }) {
       let cursor = null
       do {
         const sub = dispatch(
-          flashcardApi.endpoints.getDeckCards.initiate({ deckId: deck.id, limit: PAGE_SIZE, cursor }),
+          flashcardApi.endpoints.getDeckCards.initiate({
+            deckId: deck.id,
+            limit: PAGE_SIZE,
+            cursor,
+          }),
         )
         try {
           const page = await sub.unwrap()
@@ -106,7 +150,11 @@ function useDeckGalaxy({ enabled }) {
     Promise.all(decks.map(loadDeck))
       .then((perDeck) => {
         if (cancelled) return
-        const clusters = decks.map((d, i) => ({ id: d.id, label: d.name, color: PALETTE[i % PALETTE.length] }))
+        const clusters = decks.map((d, i) => ({
+          id: d.id,
+          label: d.name,
+          color: PALETTE[i % PALETTE.length],
+        }))
         const seen = new Set()
         const words = []
         perDeck.forEach((cards, i) => {
@@ -134,7 +182,8 @@ function useDeckGalaxy({ enabled }) {
         })
       })
       .catch((error) => {
-        if (!cancelled) setState({ words: [], clusters: [], status: "error", error })
+        if (!cancelled)
+          setState({ words: [], clusters: [], status: "error", error })
       })
 
     return () => {
@@ -146,7 +195,10 @@ function useDeckGalaxy({ enabled }) {
   return {
     ...state,
     // decks chưa về thì vẫn coi là loading
-    status: enabled && !decksQuery.data && !decksQuery.isError ? "loading" : state.status,
+    status:
+      enabled && !decksQuery.data && !decksQuery.isError
+        ? "loading"
+        : state.status,
     retry: () => {
       decksQuery.refetch()
       setAttempt((n) => n + 1)

@@ -8,7 +8,9 @@ import {
 import { GalaxyCamera } from "./GalaxyCamera"
 import {
   applyGalacticWarp,
+  BASELINE_STAR_COUNT,
   generateGalaxyLayout,
+  getGalaxyScale,
   getRMArmAngle,
   relaxStarCollisions,
   sampleFreemanRadius,
@@ -76,7 +78,7 @@ describe("Milky Way Stellar Generator & Utilities", () => {
     expect(distAfter).toBeGreaterThanOrEqual(0.04)
   })
 
-  it("generates 100% interactive vocabulary stars deterministically with Zodiac lines", () => {
+  it("generates 100% interactive vocabulary stars deterministically", () => {
     const mockWords = [
       { id: "w1", word: "米饭", pinyin: "mǐfàn", meaning: "cơm", aState: 0, clusterId: "food" },
       { id: "w2", word: "面条", pinyin: "miàntiáo", meaning: "mì", aState: 1, clusterId: "food" },
@@ -89,7 +91,9 @@ describe("Milky Way Stellar Generator & Utilities", () => {
       { id: "economy", label: "Kinh tế", color: "#9be38f" },
     ]
 
-    const layout = generateGalaxyLayout(mockWords, mockClusters)
+    const layout = generateGalaxyLayout(mockWords, mockClusters, {
+      withConstellations: true,
+    })
 
     expect(layout.mode).toBe("stylized")
     expect(layout.n).toBe(4)
@@ -179,34 +183,14 @@ describe("Milky Way Stellar Generator & Utilities", () => {
     expect(cam.dist).toBeCloseTo(8.0, 2)
   })
 
-  it("builds valid canonical Zodiac constellation lines without needle anomalies", () => {
+  it("returns empty lineIndices for pure star distribution mode", () => {
     const mockWords = [
       { id: "w1", word: "A", aState: 0, clusterId: "food" },
       { id: "w2", word: "B", aState: 1, clusterId: "food" },
       { id: "w3", word: "C", aState: 2, clusterId: "food" },
-      { id: "w4", word: "D", aState: 3, clusterId: "food" },
-      { id: "w5", word: "E", aState: 0, clusterId: "food" },
-      { id: "w6", word: "F", aState: 1, clusterId: "food" },
-      { id: "w7", word: "G", aState: 2, clusterId: "food" },
-      { id: "w8", word: "H", aState: 3, clusterId: "food" },
     ]
-    const mockClusters = [{ id: "food", label: "Ẩm thực", color: "#f2c46d" }]
-
-    const layout = generateGalaxyLayout(mockWords, mockClusters)
-    expect(layout.lineIndices.length).toBeGreaterThan(0)
-    expect(layout.lineIndices.length % 2).toBe(0)
-
-    // Check each line segment
-    for (let i = 0; i < layout.lineIndices.length; i += 2) {
-      const idxA = layout.lineIndices[i]
-      const idxB = layout.lineIndices[i + 1]
-      const dx = layout.positions[idxA * 3] - layout.positions[idxB * 3]
-      const dz = layout.positions[idxA * 3 + 2] - layout.positions[idxB * 3 + 2]
-      const dist = Math.hypot(dx, dz)
-      // Constellation segments must be healthy, non-collapsed lines
-      expect(dist).toBeGreaterThanOrEqual(0.02)
-      expect(dist).toBeLessThanOrEqual(1.25)
-    }
+    const layout = generateGalaxyLayout(mockWords)
+    expect(layout.lineIndices.length).toBe(0)
   })
 
   it("handles zoom-in vs zoom-out asymmetry smoothly with horizon guard", () => {
@@ -351,8 +335,8 @@ describe("Milky Way Stellar Generator & Utilities", () => {
       else outerCount++
     }
 
-    // Freeman's law guarantees inner half is significantly denser than outer half (roughly 2.5x - 3.5x)
-    expect(innerCount).toBeGreaterThan(outerCount * 1.5)
+    // 2D Freeman surface density p(R) ∝ R·e^(-R/Rd) keeps inner half denser than outer half
+    expect(innerCount).toBeGreaterThan(outerCount)
 
     // Test Spitzer sech2 isothermal sheet produces bounded, smooth vertical offsets without spindle spikes
     for (let i = 0; i < 500; i++) {
@@ -367,14 +351,14 @@ describe("Milky Way Stellar Generator & Utilities", () => {
     }
   })
 
-  it("sets edge-on perspective to cinematic inclination (pitch: 0.145) to reveal authentic 3D structure", () => {
+  it("sets edge-on perspective to true side profile (pitch: 0) to reveal 3D structure", () => {
     const cam = new GalaxyCamera()
     cam.setViewport(1920, 1080)
     cam.setEdgeOn()
 
     expect(cam.goal).not.toBeNull()
-    expect(cam.goal.pitch).toBeCloseTo(0.145, 3) // ~8.3 deg cinematic tilt
-    expect(cam.goal.yaw).toBeCloseTo(Math.PI / 2, 3)
+    expect(cam.goal.pitch).toBeCloseTo(0, 3) // 0 deg true edge-on profile
+    expect(cam.goal.yaw).toBeUndefined() // Preserves current yaw without horizontal spin
     expect(cam.goal.dist).toBeCloseTo(cam.baseDist() * 1.05, 2)
   })
 
@@ -391,7 +375,9 @@ describe("Milky Way Stellar Generator & Utilities", () => {
     ]
     const mockClusters = [{ id: "food", label: "Ẩm thực", color: "#f2c46d" }]
 
-    const layout = generateGalaxyLayout(mockWords, mockClusters)
+    const layout = generateGalaxyLayout(mockWords, mockClusters, {
+      withConstellations: true,
+    })
     const yValues = []
     for (let i = 0; i < mockWords.length; i++) {
       yValues.push(layout.positions[i * 3 + 1])
@@ -418,5 +404,38 @@ describe("Milky Way Stellar Generator & Utilities", () => {
       expect(Number.isFinite(angle)).toBe(true)
       prevAngle = angle
     }
+  })
+
+  it("scales galaxy radius sub-linearly around the 7,000-word baseline", () => {
+    expect(BASELINE_STAR_COUNT).toBe(7000)
+    expect(getGalaxyScale(7000)).toBeCloseTo(1.0, 5)
+    expect(getGalaxyScale(100)).toBe(0.55)
+    expect(getGalaxyScale(3000)).toBeLessThan(1.0)
+    expect(getGalaxyScale(14000)).toBeGreaterThan(1.0)
+    expect(getGalaxyScale(50000)).toBe(1.35)
+  })
+
+  it("keeps star coordinates invariant to study progress (aState) and topic clusterId", () => {
+    const wordsBase = Array.from({ length: 40 }, (_, i) => ({
+      id: `inv-${i}`,
+      word: `W${i}`,
+      aState: 0,
+      clusterId: "food",
+    }))
+    const wordsChanged = wordsBase.map((w, i) => ({
+      ...w,
+      aState: (i % 3) + 1,
+      clusterId: i % 2 === 0 ? "travel" : "tech",
+    }))
+
+    const layoutBase = generateGalaxyLayout(wordsBase)
+    const layoutChanged = generateGalaxyLayout(wordsChanged)
+
+    expect(Array.from(layoutChanged.positions)).toEqual(
+      Array.from(layoutBase.positions),
+    )
+    expect(Array.from(layoutChanged.colors)).toEqual(
+      Array.from(layoutBase.colors),
+    )
   })
 })

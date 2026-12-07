@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { WifiOff, X } from "lucide-react"
+import { ChevronLeft, WifiOff } from "lucide-react"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
+import Label from "@/shared/components/ui/Label"
+import ProgressBar from "@/shared/components/ui/ProgressBar"
 import { fmt } from "../i18n"
 import usePracticeSync from "../hooks/usePracticeSync"
 import usePracticeText from "../hooks/usePracticeText"
-import { GRADED_MODES, PRACTICE_MODES } from "../utils/practiceModes"
+import { GRADED_MODES, nextDueMs, PRACTICE_MODES } from "../utils/practiceModes"
 import FlashcardExercise from "./exercises/FlashcardExercise"
 import SentenceExercise from "./exercises/SentenceExercise"
 import TypingExercise from "./exercises/TypingExercise"
@@ -54,7 +57,10 @@ const PracticeRound = ({ mode, items, fsrsEnabled, onExit, onAgain }) => {
               hintsUsed: signal.hintsUsed,
             })
           : null
-      setResults((prev) => [...prev, { cardId: item.card_id, word: item.word, ...signal, reviewId }])
+      setResults((prev) => [
+        ...prev,
+        { cardId: item.card_id, word: item.word, ...signal, reviewId },
+      ])
     },
     [item, graded, sync, mode],
   )
@@ -86,53 +92,68 @@ const PracticeRound = ({ mode, items, fsrsEnabled, onExit, onAgain }) => {
 
   const last = results[results.length - 1]
   const lastSchedule = last?.reviewId ? sync.schedules[last.reviewId] : null
-  const lastQueued = Boolean(last?.reviewId && !lastSchedule && sync.pendingCount > 0)
+  const lastQueued = Boolean(
+    last?.reviewId && !lastSchedule && sync.pendingCount > 0,
+  )
   const current = results.find((r) => r.cardId === item.card_id)
+  const showSchedule =
+    mode === PRACTICE_MODES.FLASHCARD &&
+    Boolean(last) &&
+    (nextDueMs(lastSchedule) !== null || lastQueued)
+  const showPending = graded && sync.pendingCount > 0
   const Exercise = EXERCISES[mode] || TypingExercise
 
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
+      <div className="flex items-center gap-2">
+        <IconButton
+          variant="ghost"
           onClick={onExit}
           aria-label={p.exit}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:bg-slate-100 dark:hover:bg-[#2A2A2A]"
+          title={p.exit}
         >
-          <X className="w-5 h-5" />
-        </button>
+          <ChevronLeft />
+        </IconButton>
         <div className="flex-1">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-neutral-400 mb-1.5">
-            <span>{p.modes[mode]?.name}</span>
-            <span>{fmt(p.position, { i: index + 1, n: items.length })}</span>
+          <div className="flex items-center justify-between">
+            <Label as="span">{p.modes[mode]?.name}</Label>
+            <Label as="span">
+              {fmt(p.position, { i: index + 1, n: items.length })}
+            </Label>
           </div>
-          <div className="h-2 rounded-full bg-slate-200 dark:bg-[#2A2A2A] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[#990011] transition-all duration-300"
-              style={{ width: `${(index / items.length) * 100}%` }}
-            />
-          </div>
+          <ProgressBar
+            progress={(index / items.length) * 100}
+            heightClass="h-2"
+            trackColorClass="bg-slate-200 dark:bg-[#2A2A2A]"
+          />
         </div>
       </div>
 
-      <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
-        {mode === PRACTICE_MODES.FLASHCARD && last ? (
-          <ScheduleNote schedule={lastSchedule} queued={lastQueued} word={last.word} />
-        ) : (
-          <span />
-        )}
-        {graded && sync.pendingCount > 0 && (
-          <span className="text-xs text-slate-500 dark:text-neutral-400">{fmt(p.pending, { n: sync.pendingCount })}</span>
-        )}
-      </div>
+      {(showSchedule || showPending) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {showSchedule ? (
+            <ScheduleNote
+              schedule={lastSchedule}
+              queued={lastQueued}
+              word={last.word}
+            />
+          ) : (
+            <span />
+          )}
+          {showPending && (
+            <Label as="span">{fmt(p.pending, { n: sync.pendingCount })}</Label>
+          )}
+        </div>
+      )}
 
       {!sync.isOnline && graded && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
           <WifiOff className="w-4 h-4 shrink-0" /> {p.offline}
         </div>
       )}
+
       {!fsrsEnabled && GRADED_MODES.has(mode) && index === 0 && (
-        <p className="text-xs text-slate-500 dark:text-neutral-400">{p.fsrsOff}</p>
+        <Label as="p">{p.fsrsOff}</Label>
       )}
 
       <Exercise
@@ -145,13 +166,17 @@ const PracticeRound = ({ mode, items, fsrsEnabled, onExit, onAgain }) => {
           current?.reviewId ? (
             <ScheduleNote
               schedule={sync.schedules[current.reviewId]}
-              queued={!sync.schedules[current.reviewId] && sync.pendingCount > 0}
+              queued={
+                !sync.schedules[current.reviewId] && sync.pendingCount > 0
+              }
             />
           ) : null
         }
       />
 
-      <p className="hidden sm:block text-center text-[11px] text-slate-400 dark:text-neutral-500">{p.shortcuts}</p>
+      <div className="hidden sm:block text-center">
+        <Label as="p">{p.shortcuts}</Label>
+      </div>
     </div>
   )
 }

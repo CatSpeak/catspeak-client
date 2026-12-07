@@ -7,7 +7,9 @@ import useShortcuts from "../../hooks/useShortcuts"
 import useSpeak from "../../hooks/useSpeak"
 import { gradeFor, PRACTICE_MODES } from "../../utils/practiceModes"
 import { blankSentence, checkTypedAnswer } from "../../utils/practiceText"
-import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, INPUT_BASE, INPUT_BAD, INPUT_IDLE, INPUT_OK, PANEL } from "../ui"
+import FluentCard from "@/shared/components/ui/FluentCard"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
+import { INPUT_BAD, INPUT_OK } from "../ui"
 
 /**
  * Gõ từ (nhìn nghĩa -> gõ) và Nghe và điền (nghe câu -> điền từ khuyết). FE-02.
@@ -34,7 +36,9 @@ const TypingExercise = ({ item, mode, onAnswered, onNext, scheduleNote }) => {
   const chars = Array.from(item.word || "")
   const maxHints = (item.pinyin ? 1 : 0) + Math.max(0, chars.length - 1)
   const pinyinHint = item.pinyin && signals.hints >= 1
-  const revealed = chars.slice(0, Math.max(0, signals.hints - (item.pinyin ? 1 : 0))).join("")
+  const revealed = chars
+    .slice(0, Math.max(0, signals.hints - (item.pinyin ? 1 : 0)))
+    .join("")
 
   useEffect(() => {
     if (isListen) speech.speak()
@@ -50,7 +54,12 @@ const TypingExercise = ({ item, mode, onAnswered, onNext, scheduleNote }) => {
     onAnswered({
       result: r,
       isCorrect: r === "correct" || r === "partial",
-      rating: gradeFor({ mode, result: r, elapsedMs, hintsUsed: signals.hints }),
+      rating: gradeFor({
+        mode,
+        result: r,
+        elapsedMs,
+        hintsUsed: signals.hints,
+      }),
       elapsedMs,
       hintsUsed: signals.hints,
     })
@@ -72,13 +81,21 @@ const TypingExercise = ({ item, mode, onAnswered, onNext, scheduleNote }) => {
   }
 
   const ok = result === "correct" || result === "partial"
-  const inputTone = !result ? INPUT_IDLE : ok ? INPUT_OK : INPUT_BAD
+  const inputTone = !result
+    ? "border-border dark:border-[#3F3F3F] bg-white dark:bg-[#272727] focus:border-[#990011] hover:border-[#990011]"
+    : ok
+      ? INPUT_OK
+      : INPUT_BAD
 
   return (
-    <div className="flex flex-col items-center gap-5">
-      <div className={`${PANEL} w-full px-4 py-6 flex flex-col items-center gap-4 text-center`}>
+    <div className="flex flex-col items-center gap-4">
+      <FluentCard className="w-full items-center gap-4 text-center">
         <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-neutral-400">
-          {isListen ? (sentence ? p.promptListen : p.promptListenWord) : p.promptWord}
+          {isListen
+            ? sentence
+              ? p.promptListen
+              : p.promptListenWord
+            : p.promptWord}
         </span>
 
         {isListen ? (
@@ -89,14 +106,23 @@ const TypingExercise = ({ item, mode, onAnswered, onNext, scheduleNote }) => {
               aria-label={p.replay}
               className="w-16 h-16 rounded-full flex items-center justify-center border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 text-[#990011] dark:text-red-400 hover:bg-rose-100 dark:hover:bg-rose-950/60"
             >
-              <Volume2 className={`w-7 h-7 ${speech.status === "playing" ? "animate-pulse" : ""}`} />
+              <Volume2
+                className={`w-7 h-7 ${speech.status === "playing" ? "animate-pulse" : ""}`}
+              />
             </button>
             {sentence && (
-              <p className="text-2xl sm:text-3xl leading-relaxed text-slate-900 dark:text-white" lang="zh">
+              <p
+                className="text-2xl sm:text-3xl leading-relaxed text-slate-900 dark:text-white"
+                lang="zh"
+              >
                 {sentence}
               </p>
             )}
-            {item.meaning_vi && <p className="text-sm text-slate-600 dark:text-neutral-400">{item.meaning_vi}</p>}
+            {item.meaning_vi && (
+              <p className="text-sm text-slate-600 dark:text-neutral-400">
+                {item.meaning_vi}
+              </p>
+            )}
           </>
         ) : (
           <p className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white">
@@ -135,42 +161,53 @@ const TypingExercise = ({ item, mode, onAnswered, onNext, scheduleNote }) => {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={`${INPUT_BASE} max-w-xs ${inputTone}`}
+          className={`w-full max-w-xs h-14 px-4 py-1 rounded-full border text-center text-base text-gray-900 dark:text-white placeholder-[#9CA3AF] dark:placeholder-[#AAAAAA] outline-none transition-all duration-200 ${inputTone}`}
         />
 
         {result && (
           <div className="flex flex-col items-center gap-3" role="status">
             <span
               className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
-                ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
+                ok
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-rose-700 dark:text-rose-400"
               }`}
             >
               {ok ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
               {p[result]}
             </span>
-            {!ok && <span className="text-sm text-slate-600 dark:text-neutral-400">{p.answer}:</span>}
+            {!ok && (
+              <span className="text-sm text-slate-600 dark:text-neutral-400">
+                {p.answer}:
+              </span>
+            )}
             <CardBack card={item} />
             {scheduleNote}
           </div>
         )}
-      </div>
+      </FluentCard>
 
       {!result ? (
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button type="button" onClick={hint} disabled={signals.hints >= maxHints} className={BTN_GHOST}>
-            <Lightbulb className="w-4 h-4" /> {p.hint}
-          </button>
-          <button type="button" onClick={() => submit(true)} className={BTN_SECONDARY}>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <PillButton
+            variant="ghost"
+            startIcon={<Lightbulb className="w-4 h-4" />}
+            onClick={hint}
+            disabled={signals.hints >= maxHints}
+          >
+            {p.hint}
+          </PillButton>
+          <PillButton variant="secondary" onClick={() => submit(true)}>
             {p.giveUp}
-          </button>
-          <button type="button" onClick={() => submit()} className={BTN_PRIMARY}>
+          </PillButton>
+          <PillButton variant="primary" onClick={() => submit()}>
             {p.check}
-          </button>
+          </PillButton>
         </div>
       ) : (
-        <button type="button" onClick={onNext} autoFocus className={BTN_PRIMARY}>
+        <PillButton variant="primary" onClick={onNext} autoFocus>
           {p.next}
-        </button>
+        </PillButton>
       )}
     </div>
   )

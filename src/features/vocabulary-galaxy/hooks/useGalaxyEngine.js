@@ -6,11 +6,21 @@ import { StarPicker } from "../core/raycaster"
 
 const AUTO_ROTATE = 0.035 // Quay thuận chiều kim đồng hồ (Clockwise)
 const PICK_RADIUS_MOUSE = 14
+const NEBULA_STORAGE_KEY = "catspeak_galaxy_show_nebula"
+
+function readStoredNebula() {
+  try {
+    const saved = localStorage.getItem(NEBULA_STORAGE_KEY)
+    return saved === null ? true : saved === "true"
+  } catch {
+    return true
+  }
+}
 const IDLE_RESUME_MS = 2500 // Tự động quay lại sau 2.5 giây không tương tác
 
 /**
  * Quản lý vòng đời Canvas + requestAnimationFrame.
- * Các thứ đổi mỗi frame (nhãn cụm, vị trí tooltip, FPS) được ghi thẳng vào DOM qua ref
+ * Các thứ đổi mỗi frame (vị trí tooltip, FPS) được ghi thẳng vào DOM qua ref
  * để không re-render React 60 lần/giây; React chỉ cập nhật khi sao hover đổi.
  *
  * @param {object} p
@@ -18,10 +28,9 @@ const IDLE_RESUME_MS = 2500 // Tự động quay lại sau 2.5 giây không tư�
  * @param {Array} p.clusters
  * @param {React.RefObject<HTMLCanvasElement>} p.canvasRef
  * @param {React.RefObject<HTMLElement>} p.tooltipRef  được dịch chuyển bám theo sao hover
- * @param {React.MutableRefObject<HTMLElement[]>} p.labelRefs  nhãn cụm, cùng thứ tự `clusters`
  * @param {React.RefObject<HTMLElement>} [p.statsRef]  hiển thị FPS (tùy chọn)
  */
-export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelRefs, statsRef }) {
+export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, statsRef }) {
   // Layout phụ thuộc id từ vựng.
   const idKey = useMemo(() => words.map((w) => w.id).join("|"), [words])
   const layout = useMemo(
@@ -37,8 +46,33 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
   const rendererRef = useRef(null)
   const pickerRef = useRef(null)
   const selectedIndexRef = useRef(-1)
+  const autoRotateRef = useRef(true)
+  const [isAutoRotating, setIsAutoRotating] = useState(true)
+  const [showNebula, setShowNebula] = useState(readStoredNebula)
+  const showNebulaRef = useRef(showNebula)
   const [hoverIndex, setHoverIndex] = useState(-1)
   const [selectedStarIndex, setSelectedStarIndex] = useState(-1)
+
+  const toggleAutoRotate = useCallback(() => {
+    setIsAutoRotating((prev) => {
+      const next = !prev
+      autoRotateRef.current = next
+      return next
+    })
+  }, [])
+
+  const toggleNebula = useCallback(() => {
+    setShowNebula((prev) => {
+      const next = !prev
+      showNebulaRef.current = next
+      try {
+        localStorage.setItem(NEBULA_STORAGE_KEY, String(next))
+      } catch {
+        // Ignore storage write errors in restricted browsing modes
+      }
+      return next
+    })
+  }, [])
   const [isWebGL, setIsWebGL] = useState(true)
   // Tăng lên khi WebGL context được trình duyệt trả lại -> dựng lại renderer (FE-04).
   const [contextGen, setContextGen] = useState(0)
@@ -126,10 +160,8 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
 
-      // Tạm dừng quay khi đang kéo, hover trúng sao để đọc card, hoặc vừa mới cuộn/click (< 2.5s)
-      const isHovering = hovered >= 0
-      const isInteracting = draggingRef.current || isHovering || now - lastInteractRef.current < IDLE_RESUME_MS
-      const idleRotate = reducedMotion || isInteracting ? 0 : AUTO_ROTATE
+      // Nút Play/Pause điều khiển việc tự quay liên tục (kể cả khi đang giữ chuột)
+      const idleRotate = !autoRotateRef.current || reducedMotion ? 0 : AUTO_ROTATE
       camera.update(dt, draggingRef.current, idleRotate)
       picker.invalidate()
 
@@ -144,12 +176,13 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
 
       renderer.hover = hovered
       renderer.selected = selectedIndexRef.current
+      renderer.showNebula = showNebulaRef.current
       renderer.update(dt)
 
       renderer.render(camera, now)
 
-      // Tooltip bám theo sao (ưu tiên sao đang được chọn/ghim, nếu không thì sao hover)
-      const activeIdx = selectedIndexRef.current >= 0 ? selectedIndexRef.current : hovered
+      // Tooltip chỉ bám theo sao được click/ghim (không hiện khi hover)
+      const activeIdx = selectedIndexRef.current
       const tip = tooltipRef.current
       if (tip) {
         const s =
@@ -167,23 +200,6 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
           tip.style.pointerEvents = "none"
         }
       }
-
-      // Nhãn cụm.
-      const labels = labelRefs.current
-      layout.centers.forEach((c, k) => {
-        const el = labels[k]
-        if (!el) return
-        const s = camera.worldToScreen(c[0], c[1] + 0.12, c[2])
-        if (!s || s.x < -80 || s.x > renderer.width + 80 || s.y < -30 || s.y > renderer.height + 30) {
-          el.style.opacity = "0"
-          return
-        }
-        el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) translate(-50%, -50%)`
-        // Rõ khi nhìn tổng thể face-on, mờ dần khi zoom cận cảnh hoặc nhìn nghiêng edge-on.
-        const pitchFade = Math.sin(Math.max(0.15, camera.pitch))
-        const distFade = Math.max(0, Math.min(0.88, (camera.dist - 0.6) * 0.35))
-        el.style.opacity = String(distFade * pitchFade * renderer.intro(now))
-      })
 
       // FPS
       if (statsRef?.current && !statsRef.current.textContent) {
@@ -254,7 +270,7 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
       rendererRef.current = null
       pickerRef.current = null
     }
-  }, [layout, canvasRef, tooltipRef, labelRefs, statsRef, contextGen])
+  }, [layout, canvasRef, tooltipRef, statsRef, contextGen])
 
   // Đồng bộ trạng thái học vào buffer GPU mỗi khi `words` đổi.
   // Chỉ ghi buffer `states` — không dựng lại renderer, nên camera giữ nguyên.
@@ -309,6 +325,10 @@ export function useGalaxyEngine({ words, clusters, canvasRef, tooltipRef, labelR
     hoverIndex,
     selectedStarIndex,
     selectStar,
+    isAutoRotating,
+    toggleAutoRotate,
+    showNebula,
+    toggleNebula,
     isWebGL,
     resetView,
     setFaceOnView,

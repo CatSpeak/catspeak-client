@@ -4,18 +4,42 @@ import react from "@vitejs/plugin-react"
 import path from "path"
 import { fileURLToPath } from "url"
 import livekitDevToken from "./plugins/livekitDevToken.js"
+import { handleMockRequest } from "./scripts/mock-server.mjs"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  // Load .env.development.local vars into process.env (for server-side plugins)
+  // Load env vars into process.env (for server-side plugins).
+  // Do NOT create .env.development.local for dev mode switches; use `npm run dev:mock` (`--mode mock`) instead.
   const env = loadEnv(mode, process.cwd(), "")
   Object.assign(process.env, env)
 
+  const useMockApi = mode === "mock" || env.VITE_MOCK_API === "true"
+  const mockPort = Number(env.MOCK_API_PORT || 4000)
+  const mockTarget = `http://127.0.0.1:${mockPort}`
+
+  const mockApiPlugin = {
+    name: "catspeak-mock-api",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = req.url || ""
+        if (url.startsWith("/api") || url.startsWith("/hubs")) {
+          // Rewrite /api/social -> /api to match Vite's production/staging proxy rewrite
+          if (url.startsWith("/api/social")) {
+            req.url = url.replace(/^\/api\/social/, "/api")
+          }
+          Promise.resolve(handleMockRequest(req, res)).catch(next)
+          return
+        }
+        next()
+      })
+    },
+  }
+
   return {
-    plugins: [react()],
+    plugins: [react(), ...(useMockApi ? [mockApiPlugin] : [])],
     optimizeDeps: {
       // mediapipe wasm uses Emscripten Module['arguments'] which esbuild
       // incorrectly minifies to plain `arguments_` causing
@@ -38,64 +62,64 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         "/api/v1/Instructors": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/v1/instructor": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/teacher": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/student": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/explore": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/personal-materials": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/vouchers": {
-          target: "https://instructor-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/v1/Payments": {
-          target: "https://staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://staging-api.catspeak.com.vn",
           changeOrigin: true,
-          secure: true,
+          secure: !useMockApi,
         },
         "/api/social": {
-          target: "https://social-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://social-staging-api.catspeak.com.vn",
           changeOrigin: true,
           secure: false,
           rewrite: (path) => path.replace(/^\/api\/social/, "/api"),
         },
         "/api": {
-          target: "https://staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://staging-api.catspeak.com.vn",
           changeOrigin: true,
           secure: false,
         },
         "/hubs/social": {
-          target: "https://social-staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://social-staging-api.catspeak.com.vn",
           changeOrigin: true,
           secure: false,
           ws: true,
         },
         "/hubs": {
-          target: "https://staging-api.catspeak.com.vn",
+          target: useMockApi ? mockTarget : "https://staging-api.catspeak.com.vn",
           changeOrigin: true,
           // secure: true,
           secure: false,
