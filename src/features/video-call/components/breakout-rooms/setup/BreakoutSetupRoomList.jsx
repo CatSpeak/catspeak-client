@@ -11,8 +11,14 @@ const BreakoutSetupRoomList = ({
   students,
   handleMoveStudentSetup,
   hostStudent,
+  isClassRoom = true,
 }) => {
   const { t } = useLanguage()
+  const allAssignedLabel =
+    (isClassRoom
+      ? t.rooms.breakoutRooms.allAssigned
+      : t.rooms.breakoutRooms.allAssignedRoom) ||
+    t.rooms.breakoutRooms.allAssigned
   const [dragOverRoomId, setDragOverRoomId] = useState(null)
   const dragTimeout = useRef(null)
 
@@ -110,7 +116,7 @@ const BreakoutSetupRoomList = ({
           rightContent={
             <div
               onClick={(e) => { e.stopPropagation(); toggleRoomExpand("main") }}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
             >
               {expandedRooms["main"] ? <ChevronDown size={28} /> : <ChevronRight size={28} />}
             </div>
@@ -139,8 +145,8 @@ const BreakoutSetupRoomList = ({
             )}
             {unassignedStudents.length === 0 && !hostStudent ? (
               <ListItem>
-                <span className="text-xs text-[#606060]">
-                  {t.rooms.breakoutRooms.allAssigned}
+                <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
+                  {allAssignedLabel}
                 </span>
               </ListItem>
             ) : (
@@ -185,7 +191,7 @@ const BreakoutSetupRoomList = ({
               rightContent={
                 <div
                   onClick={(e) => { e.stopPropagation(); toggleRoomExpand(room.roomName) }}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
                 >
                   {isExpanded ? <ChevronDown size={28} /> : <ChevronRight size={28} />}
                 </div>
@@ -200,7 +206,7 @@ const BreakoutSetupRoomList = ({
               <div className="flex flex-col">
                 {room.accountIds.length === 0 ? (
                   <ListItem>
-                    <span className="text-xs text-[#606060]">{t.rooms.breakoutRooms.emptyRoom}</span>
+                    <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">{t.rooms.breakoutRooms.emptyRoom}</span>
                   </ListItem>
                 ) : (
                   room.accountIds.map((studentId) => {

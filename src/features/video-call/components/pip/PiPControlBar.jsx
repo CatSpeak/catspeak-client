@@ -10,6 +10,9 @@ import {
   MonitorOff,
 } from "lucide-react"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
+import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useGetRoomStateQuery } from "@/store/api/roomsApi"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 /**
  * Compact control bar for the PiP widget.
@@ -34,16 +37,35 @@ const PiPControlBar = ({
   isLocalScreenShare,
   onToggleScreenShare,
 }) => {
+  // RC-06: mirror the in-room mic lock in the PiP control bar. Read the policy
+  // from the shared RoomState cache with the canonical numeric apiRoomId.
+  const { t } = useLanguage()
+  const { room, id: roomId, isHost, isVoiceRestricted } = useGlobalVideoCall()
+  const numericRoomId = Number(roomId ?? room?.id)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const roomStatePayload = roomState?.data ?? roomState
+  const allowSelfUnmute = roomStatePayload?.settings?.allowSelfUnmute ?? true
+  const isMicLocked = (!allowSelfUnmute && !isHost) || Boolean(isVoiceRestricted)
+  const micLockedTitle =
+    t?.rooms?.videoCall?.controls?.micLocked ||
+    "Microphone is locked by the host"
+
   return (
     <div className="flex flex-nowrap items-center justify-center gap-2 px-4 py-1 min-h-[56px] bg-white dark:bg-[#1A1A1A] overflow-hidden">
       {/* Mic */}
       <IconButton
         variant={micOn ? "controlActive" : "control"}
+        disabled={isMicLocked}
         onClick={(e) => {
           e.stopPropagation()
+          if (isMicLocked) return
           onToggleMic()
         }}
-        title={micOn ? "Mute" : "Unmute"}
+        title={isMicLocked ? micLockedTitle : micOn ? "Mute" : "Unmute"}
       >
         {micOn ? <Mic /> : <MicOff />}
       </IconButton>

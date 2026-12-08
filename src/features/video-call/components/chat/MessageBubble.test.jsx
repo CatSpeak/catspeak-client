@@ -63,4 +63,73 @@ describe("MessageBubble", () => {
     expect(html).toContain("Xin chào")
     expect(html).toContain("Hello")
   })
+
+  it("hides the retry button for terminal quota errors", () => {
+    const html = renderToStaticMarkup(
+      <MessageBubble
+        t={t}
+        onRetryAi={() => {}}
+        msg={{
+          id: "err-429",
+          message: "Bạn đã đạt giới hạn sử dụng AI hôm nay.",
+          status: "error",
+          from: {
+            name: "Cat Speak",
+            isSystem: true,
+            isAi: true,
+            errorCode: "AI_DAILY_TOKEN_LIMIT_EXCEEDED",
+            retryable: false,
+          },
+        }}
+      />,
+    )
+
+    expect(html).not.toContain("Thử lại")
+  })
+
+  it("hides the retry button for policy denial errors", () => {
+    const html = renderToStaticMarkup(
+      <MessageBubble
+        t={t}
+        onRetryAi={() => {}}
+        msg={{
+          id: "err-403",
+          message: "Host đã tắt quyền sử dụng AI Chat riêng tư.",
+          status: "error",
+          from: {
+            name: "Cat Speak",
+            isSystem: true,
+            isAi: true,
+            errorCode: "PRIVATE_AI_DISABLED_BY_HOST",
+            retryable: false,
+          },
+        }}
+      />,
+    )
+
+    expect(html).not.toContain("Thử lại")
+  })
+
+  it("keeps the retry button for transient errors", () => {
+    const html = renderToStaticMarkup(
+      <MessageBubble
+        t={t}
+        onRetryAi={() => {}}
+        msg={{
+          id: "err-network",
+          message: "Kết nối bị gián đoạn.",
+          status: "error",
+          from: {
+            name: "Cat Speak",
+            isSystem: true,
+            isAi: true,
+            errorCode: "AI_NETWORK_ERROR",
+            retryable: true,
+          },
+        }}
+      />,
+    )
+
+    expect(html).toContain("Thử lại")
+  })
 })

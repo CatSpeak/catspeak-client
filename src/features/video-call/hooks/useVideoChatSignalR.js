@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState } from "react"
 import { useStore } from "react-redux"
 import * as signalR from "@microsoft/signalr"
+import { roomsApi } from "@/store/api/roomsApi"
+
+/**
+ * Pure cache patch for the SignalR `GameSessionStarted` event. Handles both the
+ * `ApiResponse` envelope (`{ data: { ... } }`) and the raw RoomState payload.
+ */
+export const applyActiveGameToRoomState = (draft, activeGame) => {
+  if (!draft || typeof draft !== "object" || !activeGame) return draft
+  const target =
+    draft.data && typeof draft.data === "object" ? draft.data : draft
+  target.activeGame = activeGame
+  return draft
+}
 
 /**
  * useVideoChatSignalR — custom hook to establish real-time connection specifically
@@ -10,13 +23,17 @@ import * as signalR from "@microsoft/signalr"
  * @param {number|string|null} sessionId - CatSpeak session ID.
  * @param {string|null} token - JWT bearer access token.
  * @param {function} onEventReceived - Callback fired when high-priority SignalR event is parsed.
- * @returns {boolean} connection status
+ * @param {number|null} roomId - canonical numeric room id (SignalR room group).
+ * @returns {{ isConnected: boolean, connection: HubConnection|null }}
  */
 export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) => {
   const [isConnected, setIsConnected] = useState(false)
   const [connection, setConnection] = useState(null)
   const connectionRef = useRef(null)
   const onEventReceivedRef = useRef(onEventReceived)
+  // Session ids the hub reported as gone. Re-joining them after a reconnect
+  // would only produce another 404, so skip them until this hook remounts.
+  const staleSessionIdsRef = useRef(new Set())
   const store = useStore()
   const hasToken = Boolean(token)
 
@@ -127,6 +144,41 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
       }
     })
 
+    // Cross-wave contract (W2-FE-Games ↔ W3-FE-Perf): a game starting on the
+    // GameHub is re-broadcast on this room's VideoChatHub group. Wake the lazy
+    // /hubs/game hub via a window event and patch the RoomState cache so late
+    // joiners see `activeGame` without a refetch.
+    connection.on("GameSessionStarted", (payload) => {
+      const targetRoomId = Number(payload?.roomId)
+      if (!Number.isInteger(targetRoomId) || targetRoomId <= 0) return
+      if (Number(roomId) !== targetRoomId) return
+
+      try {
+        window.dispatchEvent(
+          new CustomEvent("catspeak:game-session-started", { detail: payload }),
+        )
+      } catch (err) {
+        console.warn("[VideoChatSignalR] GameSessionStarted dispatch failed:", err)
+      }
+
+      const activeGame = {
+        gameType: payload?.gameType ?? null,
+        status: "active",
+      }
+      try {
+        store.dispatch(
+          roomsApi.util.updateQueryData("getRoomState", targetRoomId, (draft) =>
+            applyActiveGameToRoomState(draft, activeGame),
+          ),
+        )
+        store.dispatch(
+          roomsApi.util.invalidateTags([{ type: "RoomState", id: targetRoomId }]),
+        )
+      } catch (err) {
+        console.warn("[VideoChatSignalR] GameSessionStarted cache patch failed:", err)
+      }
+    })
+
     // Ticket 03: co-host assignment/permission change (null on revoke).
     connection.on("CoHostChanged", (changedRoomId, coHost) => {
       if (
@@ -206,12 +258,32 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
       })
     })
 
+    const joinSessionGroup = (rawSessionId) => {
+      const numeric = Number(rawSessionId)
+      if (!Number.isInteger(numeric) || numeric <= 0) return
+      if (staleSessionIdsRef.current.has(numeric)) return
+      connection.invoke("JoinSession", numeric).catch((err) => {
+        const status = err?.statusCode ?? err?.status
+        const message = String(err?.message || "")
+        const isGone =
+          status === 404 ||
+          /not found|does not exist|no active session|404/i.test(message)
+        if (isGone) {
+          // The session ended while we were disconnected — stop retrying it on
+          // every reconnect so the 16s recovery no longer spams stale 404s.
+          staleSessionIdsRef.current.add(numeric)
+          console.warn(
+            "[VideoChatSignalR] Session is no longer active; skipping re-join:",
+            numeric,
+          )
+          return
+        }
+        console.error("[VideoChatSignalR] Failed to invoke JoinSession:", err)
+      })
+    }
+
     const joinGroups = () => {
-      if (sessionId) {
-        connection.invoke("JoinSession", Number(sessionId)).catch((err) => {
-          console.error("[VideoChatSignalR] Failed to invoke JoinSession:", err)
-        })
-      }
+      joinSessionGroup(sessionId)
       if (roomId) {
         connection.invoke("JoinRoom", Number(roomId)).catch((err) => {
           console.error("[VideoChatSignalR] Failed to invoke JoinRoom:", err)

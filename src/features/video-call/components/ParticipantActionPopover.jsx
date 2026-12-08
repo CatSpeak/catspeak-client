@@ -29,6 +29,7 @@ import { selectCurrentUser } from "@/store/slices/authSlice"
 import {
   getSavedParticipantVolume,
   saveParticipantVolume,
+  applyParticipantVolume,
 } from "@/features/video-call/utils/participantVolumePreferences"
 import {
   useKickParticipantMutation,
@@ -79,9 +80,7 @@ export const ParticipantVolumeSlider = ({
     if (typeof saved === "number" && !isNaN(saved)) {
       setVolume(saved)
       if (saved > 0) setPrevVolume(saved)
-      if (typeof participant.setVolume === "function") {
-        participant.setVolume(saved)
-      }
+      applyParticipantVolume(participant, saved)
       return
     }
 
@@ -107,9 +106,7 @@ export const ParticipantVolumeSlider = ({
     setVolume(val)
     if (val > 0) setPrevVolume(val)
 
-    if (participant && typeof participant.setVolume === "function") {
-      participant.setVolume(val)
-    }
+    applyParticipantVolume(participant, val)
     saveParticipantVolume(participant, val, myAccountId)
   }
 
@@ -118,7 +115,9 @@ export const ParticipantVolumeSlider = ({
       setPrevVolume(volume)
       handleVolumeChange(0)
     } else {
-      handleVolumeChange(prevVolume || 1)
+      // Explicit null check: a stored 0 must never be coerced back to 1.
+      const restoreTo = prevVolume != null && prevVolume > 0 ? prevVolume : 1
+      handleVolumeChange(restoreTo)
     }
   }
 
@@ -750,6 +749,7 @@ export const ParticipantActionPopover = ({
       <Popover
         className={className}
         triggerClassName={triggerClassName}
+        isOpen={popoverOpen}
         onOpenChange={setPopoverOpen}
         trigger={
           <div
@@ -833,22 +833,27 @@ export const ParticipantActionPopover = ({
         onConfirm={async () => {
           try {
             await revokeRoomCoHost(roomId).unwrap()
-            toast.success("Đã gỡ phân công co-host.")
+            toast.success(t.rooms?.coHost?.revoked || "Co-host assignment revoked.")
             setRevokeCoHostConfirm(false)
           } catch (err) {
             toast.error(
               resolveCoHostErrorMessage(
                 err,
                 t,
-                err?.data?.message || "Không thể gỡ co-host. Vui lòng thử lại.",
+                err?.data?.message ||
+                  t.rooms?.coHost?.revokeError ||
+                  "Could not revoke co-host. Please try again.",
               ),
             )
           }
         }}
-        title="Xác nhận gỡ co-host"
-        message="Bạn có chắc muốn gỡ phân công co-host này? Hành động này không thể hoàn tác."
-        cancelText="Hủy"
-        confirmText="Xóa"
+        title={t.rooms?.coHost?.confirmRevokeTitle || "Confirm co-host removal"}
+        message={
+          t.rooms?.coHost?.confirmRevokeMessage ||
+          "Are you sure you want to revoke this co-host assignment? This action cannot be undone."
+        }
+        cancelText={t.rooms?.coHost?.cancel || "Cancel"}
+        confirmText={t.rooms?.coHost?.delete || "Remove"}
         confirmVariant="destructive"
         isPending={isRevokingCoHost}
       />
@@ -857,7 +862,7 @@ export const ParticipantActionPopover = ({
         <CoHostModal
           open={coHostModalOpen}
           onClose={() => setCoHostModalOpen(false)}
-          title="Phân công Co-host"
+          title={t.rooms?.coHost?.assignCoHost || "Assign as Co-host"}
           candidates={[
             {
               accountId: Number(targetAccountId),
@@ -877,7 +882,7 @@ export const ParticipantActionPopover = ({
               ? (liveCoHost.permissions ?? [])
               : []
           }
-          confirmLabel="Phân công Co-host"
+          confirmLabel={t.rooms?.coHost?.assignCoHost || "Assign as Co-host"}
           isSaving={isAssigningCoHost || isUpdatingCoHost}
           onSubmit={async ({ coHostAccountId, permissions }) => {
             try {
@@ -886,14 +891,19 @@ export const ParticipantActionPopover = ({
                 String(liveCoHost.coHostAccountId) === String(coHostAccountId)
               if (samePerson) {
                 await updateRoomCoHost({ id: roomId, permissions }).unwrap()
-                toast.success("Đã cập nhật quyền co-host.")
+                toast.success(
+                  t.rooms?.coHost?.permissionsUpdated ||
+                    "Co-host permissions updated.",
+                )
               } else {
                 await assignRoomCoHost({
                   id: roomId,
                   coHostAccountId: Number(coHostAccountId),
                   permissions,
                 }).unwrap()
-                toast.success("Đã phân công co-host.")
+                toast.success(
+                  t.rooms?.coHost?.assigned || "Assigned as co-host.",
+                )
               }
               setCoHostModalOpen(false)
             } catch (err) {
@@ -902,7 +912,8 @@ export const ParticipantActionPopover = ({
                   err,
                   t,
                   err?.data?.message ||
-                    "Không thể phân công co-host. Vui lòng thử lại.",
+                    t.rooms?.coHost?.assignError ||
+                    "Could not assign co-host. Please try again.",
                 ),
               )
             }

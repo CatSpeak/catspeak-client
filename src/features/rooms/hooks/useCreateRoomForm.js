@@ -110,7 +110,11 @@ export const useCreateRoomForm = () => {
       data.append("Name", effectiveName)
       data.append("RoomType", "Group")
       data.append("LanguageType", selectedLanguage)
-      data.append("RequiredLevel", formData.selectedLevel || "")
+      // RC-10: only send RequiredLevel when the user picked one so the backend
+      // never receives an empty enum value.
+      if (formData.selectedLevel) {
+        data.append("RequiredLevel", formData.selectedLevel)
+      }
       data.append("Privacy", formData.isPrivate ? "Private" : "Public")
       if (formData.isPrivate && formData.password.trim()) {
         data.append("Password", formData.password.trim())

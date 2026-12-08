@@ -5,8 +5,13 @@ import { QueueStatusCard } from "@/features/queue"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 
 import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
+import { store } from "@store"
 
 import { useQueueSignaling } from "@/features/queue"
+
+const QUEUE_STATUS_POLL_INTERVAL_MS = 3000
+const MATCH_NAVIGATION_DELAY_MS = 1000
+
 const QueuePage = () => {
   const navigate = useNavigate()
   const location = useLocation()
@@ -30,19 +35,22 @@ const QueuePage = () => {
   const [queueState, setQueueState] = useState({ type: "CONNECTING" })
   const [position, setPosition] = useState(0)
   const [hasJoinedSignalR, setHasJoinedSignalR] = useState(false)
+  // Single pending navigate timer: SignalR and the polling fallback can both
+  // observe the match, so the ref dedups them and Cancel/unmount can clear it.
+  const matchTimerRef = useRef(null)
+
   const handlers = useMemo(
     () => ({
       MatchFound: (data) => {
         setQueueState({ type: "MATCHED" })
-        if (data.roomId) {
+        if (data.roomId && !matchTimerRef.current) {
           // Play notification sound?
-          setTimeout(() => {
-            const communityLang =
-              localStorage.getItem("communityLanguage") || "en"
+          matchTimerRef.current = setTimeout(() => {
+            matchTimerRef.current = null
             navigate(`/${communityLang}/meet/${data.roomId}`, {
-              state: { fromQueue: true },
+              state: { fromQueue: true, sessionId: data.sessionId },
             })
-          }, 1000)
+          }, MATCH_NAVIGATION_DELAY_MS)
         }
       },
       QueueJoined: (data) => {
@@ -68,7 +76,7 @@ const QueuePage = () => {
         setHasJoinedSignalR(false)
       },
     }),
-    [navigate],
+    [communityLang, navigate],
   )
 
   const { isConnected, joinQueue, leaveQueue } = useQueueSignaling(handlers)
@@ -103,7 +111,68 @@ const QueuePage = () => {
     }
   }, [isConnected, hasJoinedSignalR, joinQueue, queuePreferences, hasQueueParams])
 
+  // RC-01: polling fallback. If the SignalR MatchFound push is missed (dropped
+  // socket, Redis backplane lag), the 3s status poll still moves the user into
+  // the matched room with the sessionId needed to skip the capacity lock.
+  useEffect(() => {
+    if (queueState.type !== "WAITING" || !hasQueueParams) return undefined
+
+    let cancelled = false
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
+      /\/+$/,
+      "",
+    )
+
+    const pollStatus = async () => {
+      try {
+        const token = store.getState().auth?.token
+        const response = await fetch(`${apiBase}/queue/status`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+        if (!response.ok || cancelled) return
+
+        const payload = await response.json()
+        const data = payload?.data ?? payload
+        if (!data || cancelled) return
+
+        if (typeof data.position === "number") setPosition(data.position)
+        if (data.roomId && !matchTimerRef.current) {
+          setQueueState({ type: "MATCHED" })
+          matchTimerRef.current = setTimeout(() => {
+            matchTimerRef.current = null
+            navigate(`/${communityLang}/meet/${data.roomId}`, {
+              state: { fromQueue: true, sessionId: data.sessionId },
+            })
+          }, MATCH_NAVIGATION_DELAY_MS)
+        }
+      } catch {
+        // Transient network errors: the next interval retries.
+      }
+    }
+
+    const intervalId = setInterval(pollStatus, QUEUE_STATUS_POLL_INTERVAL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(intervalId)
+    }
+  }, [queueState.type, hasQueueParams, communityLang, navigate])
+
+  // Never leave a scheduled match navigation behind after unmount.
+  useEffect(
+    () => () => {
+      if (matchTimerRef.current) {
+        clearTimeout(matchTimerRef.current)
+        matchTimerRef.current = null
+      }
+    },
+    [],
+  )
+
   const handleCancel = async () => {
+    if (matchTimerRef.current) {
+      clearTimeout(matchTimerRef.current)
+      matchTimerRef.current = null
+    }
     try {
       await leaveQueue() // SignalR leave
     } catch (err) {

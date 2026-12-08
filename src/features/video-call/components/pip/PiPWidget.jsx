@@ -5,6 +5,7 @@ import { motion as Motion, AnimatePresence } from "framer-motion"
 
 import { usePiPDrag } from "@/features/video-call/hooks/usePiPDrag"
 import { useGlobalVideoCall } from "@/features/video-call/context/videoCallContext"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import { setPipFallbackMode } from "@/store/slices/videoCallSlice"
 
 import PiPWidgetContent from "./PiPWidgetContent"
@@ -51,13 +52,46 @@ const PiPWidget = () => {
   return (
     <PiPErrorBoundary>
       {isDocumentPiPSupported && !pipFallbackMode ? (
-        <DocumentPiPWindow>
-          <PiPWidgetContent isNativeWindow={true} />
-        </DocumentPiPWindow>
+        <>
+          <DocumentPiPWindow>
+            <PiPWidgetContent isNativeWindow={true} />
+          </DocumentPiPWindow>
+          <ReturnToRoomBanner />
+        </>
       ) : (
         <FallbackPiPWidget />
       )}
     </PiPErrorBoundary>
+  )
+}
+
+/**
+ * RC-10: the Document PiP window owns the call UI, leaving the main tab with no
+ * obvious way back. Show a persistent banner in the main-tab DOM that returns
+ * the user to the full room (and closes the floating window via returnToCall).
+ */
+const ReturnToRoomBanner = () => {
+  const { returnToCall } = useGlobalVideoCall()
+  const { t } = useLanguage()
+  const label =
+    t?.rooms?.videoCall?.pipReturnBanner ||
+    "Bạn đang xem phòng trong cửa sổ nổi."
+  const action = t?.rooms?.videoCall?.pipReturnToRoom || "Quay lại phòng"
+
+  return (
+    <div
+      role="status"
+      className="fixed left-1/2 top-3 z-[9997] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-white/95 px-4 py-2 text-sm text-gray-700 shadow-lg backdrop-blur dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-white"
+    >
+      <span className="truncate">{label}</span>
+      <button
+        type="button"
+        onClick={() => returnToCall?.()}
+        className="shrink-0 rounded-full bg-[#990011] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#80000e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/50"
+      >
+        {action}
+      </button>
+    </div>
   )
 }
 

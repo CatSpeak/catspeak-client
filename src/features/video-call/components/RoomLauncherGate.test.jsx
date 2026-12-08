@@ -70,6 +70,9 @@ const copy = {
       title: "Room blocked",
       message: "Open the room in your browser",
       openWeb: "Open on web",
+      joinOnWeb: "Join in browser",
+      goBack: "Back",
+      slowCheckMessage: "Still checking",
     },
     videoCall: { annotation: {} },
   },
@@ -108,6 +111,7 @@ let mounted = null
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   harness.createLaunchCode.mockReset()
   harness.roomAccessCalls.length = 0
   harness.release = { data: null, isLoading: false, isError: false }
@@ -216,6 +220,39 @@ describe("RoomLauncherGate web fallback", () => {
     expect(mounted.container.textContent).not.toContain("Desktop launcher")
   })
 
+  it("always offers join-on-web after 5s of a pending access check", async () => {
+    vi.useFakeTimers()
+    try {
+      harness.roomAccess = { data: undefined, isLoading: true, isError: false }
+
+      mounted = await renderGate()
+      expect(mounted.container.textContent).not.toContain("Join in browser")
+
+      await act(async () => {
+        vi.advanceTimersByTime(5000)
+      })
+
+      expect(mounted.container.textContent).toContain("Join in browser")
+      expect(mounted.container.textContent).toContain("Back")
+
+      const button = [...mounted.container.querySelectorAll("button")].find(
+        (node) => node.textContent.includes("Join in browser"),
+      )
+      await act(async () => button.click())
+      expect(mounted.container.textContent).toContain("VideoCallRoom")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("fails closed to the web room when the access check errors on web", async () => {
+    harness.roomAccess = { data: undefined, isLoading: false, isError: true }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+  })
+
   it("renders the web room directly when the room is not allowed", async () => {
     harness.roomAccess = {
       data: { enabled: false },
@@ -227,6 +264,37 @@ describe("RoomLauncherGate web fallback", () => {
 
     expect(mounted.container.textContent).toContain("VideoCallRoom")
     expect(mounted.container.textContent).not.toContain("Desktop launcher")
+  })
+
+  it("fails closed to the web room when the access check errors", async () => {
+    harness.roomAccess = { data: undefined, isLoading: false, isError: true }
+
+    mounted = await renderGate()
+
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+    expect(mounted.container.textContent).not.toContain("Checking access")
+  })
+
+  it("always exposes both escape buttons after 5s of a pending access check", async () => {
+    vi.useFakeTimers()
+    try {
+      harness.roomAccess = { data: undefined, isLoading: true, isError: false }
+
+      mounted = await renderGate()
+
+      expect(mounted.container.textContent).toContain("Checking access")
+      expect(mounted.container.textContent).not.toContain("Join in browser")
+
+      await act(async () => {
+        vi.advanceTimersByTime(5000)
+      })
+
+      expect(mounted.container.textContent).toContain("Join in browser")
+      expect(mounted.container.textContent).toContain("Back")
+      expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("shows the launcher for an allowed room and never auto-burns a code for ask", async () => {
@@ -252,6 +320,37 @@ describe("RoomLauncherGate web fallback", () => {
 
     expect(mounted.container.textContent).toContain("Desktop launcher")
     expect(harness.createLaunchCode).not.toHaveBeenCalled()
+  })
+
+  it("remembers a web choice for the room in this tab session", async () => {
+    harness.roomAccess = {
+      data: { enabled: true },
+      isLoading: false,
+      isError: false,
+    }
+    harness.release = {
+      data: {
+        version: "1.0.0",
+        protocolScheme: "catspeak",
+        downloads: {
+          "win-x64": { url: "https://github.com/a.exe", sizeBytes: 1024 },
+        },
+      },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate()
+
+    const button = [...mounted.container.querySelectorAll("button")].find(
+      (node) => node.textContent.includes("Join in browser"),
+    )
+    await act(async () => button.click())
+
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+    expect(
+      window.sessionStorage.getItem("catspeak:desktop:webSessionRoom"),
+    ).toBe("room_1")
   })
 
   it("auto-attempts only when the remembered preference is desktop", async () => {

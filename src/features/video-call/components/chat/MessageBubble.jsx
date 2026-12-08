@@ -216,6 +216,19 @@ const MessageBubble = ({
 
   const isError = msg.status === "error"
 
+  // Terminal AI failures (daily quota / policy denial) cannot be fixed by
+  // retrying the same prompt, so the retry affordance is hidden for them.
+  const aiErrorCode = msg.errorCode || msg.from?.errorCode || ""
+  const NON_RETRYABLE_AI_ERRORS = [
+    "AI_DAILY_TOKEN_LIMIT_EXCEEDED",
+    "AI_QUOTA_EXCEEDED",
+    "PRIVATE_AI_DISABLED_BY_HOST",
+    "ROOM_ACCESS_DENIED",
+  ]
+  const isRetryableError =
+    msg.from?.retryable !== false &&
+    !NON_RETRYABLE_AI_ERRORS.includes(aiErrorCode)
+
   const displayName = isMe
     ? t?.rooms?.chatBox?.you || t?.chat?.you || "You"
     : senderName
@@ -400,8 +413,8 @@ const MessageBubble = ({
         )}
       </div>
 
-      {/* Retry Button on Error (E-003) */}
-      {isError && onRetryAi && (
+      {/* Retry Button on Error (E-003) — hidden for non-retryable failures */}
+      {isError && isRetryableError && onRetryAi && (
         <PillButton
           variant="secondary"
           loading={isRetrying}
@@ -447,7 +460,7 @@ const MessageBubble = ({
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => onSelectFollowUp?.(qText)}
+                    onClick={() => onSelectFollowUp?.(qText, msg)}
                     className="group/btn w-full text-left bg-white dark:bg-[#1A1A1A] hover:bg-gray-50 dark:hover:bg-[#272727] active:scale-[0.99] border border-gray-200 dark:border-[#3F3F3F] hover:border-gray-300 rounded-full px-4 py-2 transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
                   >
                     <span className="text-[14px] leading-none shrink-0">

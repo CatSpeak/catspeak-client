@@ -84,12 +84,26 @@ export const roomsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Rooms"],
     }),
 
-    // Verify if user can join a room (password check for private rooms)
+    // Verify if user can join a room (password check for private rooms).
+    // Signed invite links (?invite=) replace the plaintext password param.
     verifyJoinRoom: builder.mutation({
-      query: ({ roomId, password }) => ({
+      query: ({ roomId, password, inviteToken }) => ({
         url: "/rooms/verify-join",
         method: "POST",
-        body: { roomId, ...(password ? { password } : {}) },
+        body: {
+          roomId,
+          ...(password ? { password } : {}),
+          ...(inviteToken ? { inviteToken } : {}),
+        },
+      }),
+    }),
+
+    // Signed invite link for a Private room (creator/admin only). The token is
+    // room-scoped, expires after 24h and is invalidated by a password change.
+    createRoomInviteLink: builder.mutation({
+      query: (roomId) => ({
+        url: `/rooms/${roomId}/invite-link`,
+        method: "POST",
       }),
     }),
 
@@ -99,13 +113,6 @@ export const roomsApi = baseApi.injectEndpoints({
         url: "/rooms/ai-session",
         method: "POST",
         body,
-      }),
-    }),
-
-    // Get game history for a specific room
-    getGameHistory: builder.query({
-      query: (roomId) => ({
-        url: `/games/${roomId}/history`,
       }),
     }),
 
@@ -471,6 +478,16 @@ export const roomsApi = baseApi.injectEndpoints({
     updateAnnotationPolicy: builder.mutation({
       query: ({ id, allow }) => ({
         url: `/rooms/${id}/moderation/annotation-policy`,
+        method: "PUT",
+        body: { allow },
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: "RoomState", id }],
+    }),
+
+    // --- Private AI gate: host-only, server-authoritative (RoomState cache) ---
+    updateMemberPrivateAiPolicy: builder.mutation({
+      query: ({ id, allow }) => ({
+        url: `/rooms/${id}/moderation/member-private-ai-policy`,
         method: "PUT",
         body: { allow },
       }),
@@ -1073,6 +1090,7 @@ export const {
   useGetBannedParticipantsQuery,
   useUnbanParticipantMutation,
   useInviteToRoomMutation,
+  useCreateRoomInviteLinkMutation,
   // Speaking Stats
   useGetSpeakingStatsQuery,
   useGetBreakoutSpeakingStatsQuery,
@@ -1098,6 +1116,7 @@ export const {
   useUpdateStudentSharePolicyMutation,
   useUpdateMemberRecordingPolicyMutation,
   useUpdateAnnotationPolicyMutation,
+  useUpdateMemberPrivateAiPolicyMutation,
   useRestrictChatMutation,
   useUnrestrictChatMutation,
   useRestrictVoiceMutation,

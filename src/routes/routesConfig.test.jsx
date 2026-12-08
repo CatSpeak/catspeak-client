@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { Navigate } from "react-router-dom"
-import routesConfig from "./routesConfig"
+import routesConfig, { workspaceRoomsLangLoader } from "./routesConfig"
 import { RoleGuard } from "@/shared/components"
 import { AuthRedirectRoute, LazyRoute } from "./RouteShells"
 
@@ -103,5 +103,22 @@ describe("ISS-22/ISS-45/ISS-61: routesConfig structure", () => {
     expect(route.element.type).toBe(Navigate)
     expect(route.element.props.to).toBe("/setting/instructor")
     expect(route.element.props.replace).toBe(true)
+  })
+
+  it("redirects /:lang/workspace/rooms only for supported languages", () => {
+    const route = allRoutes.find(
+      (candidate) => candidate.path === "/:lang/workspace/rooms",
+    )
+    expect(route).toBeTruthy()
+
+    for (const lang of ["vi", "en", "ja", "zh"]) {
+      const response = workspaceRoomsLangLoader({ params: { lang } })
+      expect(response.status).toBe(302)
+      expect(response.headers.get("Location")).toBe("/workspace/rooms")
+    }
+
+    for (const lang of ["xx", "fr", "vn", "VI", ""]) {
+      expect(workspaceRoomsLangLoader({ params: { lang } })).toBeNull()
+    }
   })
 })

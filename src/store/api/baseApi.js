@@ -29,9 +29,37 @@ export function tokenSecondsRemaining(token) {
 // How many seconds before expiry we proactively refresh (300 = 5 minutes before expiry)
 export const PROACTIVE_REFRESH_BUFFER = 300
 
+// Hard request ceiling for every API slice. Implemented as a fetch wrapper
+// instead of `fetchBaseQuery({ timeout })`: RTK's timeout adds its unbound
+// `AbortController.abort` as an abort listener, which throws inside happy-dom
+// (`Cannot read properties of undefined (reading 'Symbol(abort)')`) and turns
+// authApi.test.js into an unhandled rejection. Promise.race keeps the 15s
+// ceiling without touching AbortSignal internals.
+export const REQUEST_TIMEOUT_MS = 15000
+export const REQUEST_TIMEOUT_SENTINEL = "CATSPEAK_REQUEST_TIMEOUT"
+
+export function fetchWithTimeout(input, init) {
+  let timeoutId
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(`${REQUEST_TIMEOUT_SENTINEL}:${REQUEST_TIMEOUT_MS}`))
+    }, REQUEST_TIMEOUT_MS)
+  })
+
+  // `Promise.resolve().then` turns a synchronous fetch() throw (invalid URL)
+  // into a rejection so the race always attaches the timeout handler.
+  const fetchPromise = Promise.resolve().then(() => fetch(input, init))
+
+  // `finally` always clears the timer, on success, HTTP error, or timeout.
+  return Promise.race([fetchPromise, timeoutPromise]).finally(() => {
+    clearTimeout(timeoutId)
+  })
+}
+
 // ─── Base Query ─────────────────────────────────────────────────────
 const baseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_API_BASE_URL || "/api",
+  fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
   prepareHeaders: (headers, { getState, extraOptions }) => {
     if (!extraOptions?.skipAuthHeader) {
@@ -63,6 +91,7 @@ const baseQuery = fetchBaseQuery({
 
 const instructorBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_INSTRUCTOR_API_BASE_URL || "/api",
+  fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
   prepareHeaders: (headers, { getState }) => {
     const token = getState().auth.token
@@ -89,6 +118,7 @@ const instructorBaseQuery = fetchBaseQuery({
 
 const aiBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_AI_API_BASE_URL || "/api/ai",
+  fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
   prepareHeaders: (headers, { getState }) => {
     const token = getState().auth.token
@@ -372,6 +402,20 @@ export function createReauthBaseQuery(queryResolver) {
 
     // ── Execute the actual request ────────────────────────────────────
     let result = await queryResolver(args, api, extraOptions)
+
+    // Our 15s fetch ceiling rejects with a sentinel; map it back to RTK's
+    // TIMEOUT_ERROR so a hung endpoint is not misclassified as the server
+    // being down (no health probe / no false crash report).
+    if (
+      result?.error?.status === "FETCH_ERROR" &&
+      typeof result.error.error === "string" &&
+      result.error.error.includes(REQUEST_TIMEOUT_SENTINEL)
+    ) {
+      result = {
+        ...result,
+        error: { ...result.error, status: "TIMEOUT_ERROR" },
+      }
+    }
 
     // ── Handle 401 ────────────────────────────────────────────────────
     if (result.error?.status === 401) {

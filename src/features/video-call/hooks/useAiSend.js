@@ -1,6 +1,8 @@
 import { useCallback, useRef } from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useGetRoomStateQuery } from "@/store/api/roomsApi"
+import { buildRoomChatPayload } from "@/store/api/aiApi"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { unwrapAiAnswerPayload } from "@/features/video-call/utils/aiAnswerPayload"
 import { parseApiError } from "@/shared/utils/apiError"
@@ -10,19 +12,126 @@ import {
   ROOM_SETTING_KEYS,
 } from "@/features/video-call/utils/roomSettingHelpers"
 
+const AI_PREFIX_REGEX =
+  /^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi
+
+/**
+ * Resolves whether the current user may use Private AI chat.
+ * Hosts/creators always keep access. Members are fail-closed as soon as the
+ * server-authoritative room state reports `allowMemberPrivateAi === false`.
+ * Until the room state arrives we fall back to the legacy in-session store.
+ */
+const resolvePrivateAiAllowed = ({
+  isHost,
+  allowMemberPrivateAi,
+  fallbackAllowed = true,
+}) => {
+  if (isHost) return true
+  if (allowMemberPrivateAi === false) return false
+  if (allowMemberPrivateAi === true) return true
+  return fallbackAllowed !== false
+}
+
+/**
+ * Maps a failed AI request to a distinct, user-friendly message.
+ * `422` must never be reported as a timeout, and quota/permission errors are
+ * terminal (retrying cannot succeed).
+ */
+const describeAiError = (error, t) => {
+  const { statusCode, errorCode } = parseApiError(error)
+  const code = typeof errorCode === "string" ? errorCode : ""
+  const status = Number(statusCode)
+  const rawMessage = String(error?.message || error?.error || "")
+
+  const isQuota =
+    status === 429 ||
+    code === "AI_DAILY_TOKEN_LIMIT_EXCEEDED" ||
+    code === "AI_QUOTA_EXCEEDED"
+  if (isQuota) {
+    return {
+      errorCode: code || "AI_DAILY_TOKEN_LIMIT_EXCEEDED",
+      retryable: false,
+      message:
+        t?.rooms?.chatBox?.aiQuotaExceeded ||
+        "Bạn đã đạt giới hạn sử dụng AI hôm nay. Vui lòng nâng cấp gói để tiếp tục!",
+    }
+  }
+
+  const isForbidden =
+    status === 403 ||
+    code === "PRIVATE_AI_DISABLED_BY_HOST" ||
+    code === "ROOM_ACCESS_DENIED"
+  if (isForbidden) {
+    const privateAiDisabled = code === "PRIVATE_AI_DISABLED_BY_HOST"
+    return {
+      errorCode:
+        code || (privateAiDisabled ? "PRIVATE_AI_DISABLED_BY_HOST" : "ROOM_ACCESS_DENIED"),
+      retryable: false,
+      message: privateAiDisabled
+        ? t?.rooms?.videoCall?.general?.privateAiDisabledByHost ||
+          "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên."
+        : t?.rooms?.chatBox?.aiAccessDenied ||
+          "Bạn không có quyền sử dụng AI Chat trong phòng này.",
+    }
+  }
+
+  if (status === 422) {
+    return {
+      errorCode: code || "AI_VALIDATION_ERROR",
+      retryable: true,
+      message:
+        t?.rooms?.chatBox?.aiValidationError ||
+        "Câu hỏi chưa hợp lệ. Vui lòng kiểm tra lại nội dung và thử lại.",
+    }
+  }
+
+  if (status === 503 || code === "CORE_API_UNAVAILABLE") {
+    return {
+      errorCode: code || "CORE_API_UNAVAILABLE",
+      retryable: true,
+      message:
+        t?.rooms?.chatBox?.aiServiceUnavailable ||
+        "Trợ lý AI tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
+    }
+  }
+
+  const isNetworkError =
+    !status && /timeout|timed out|network|failed to fetch|abort/i.test(rawMessage)
+  if (isNetworkError) {
+    return {
+      errorCode: code || "AI_NETWORK_ERROR",
+      retryable: true,
+      message:
+        t?.rooms?.chatBox?.aiTimeout ||
+        "Kết nối tới trợ lý AI bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.",
+    }
+  }
+
+  return {
+    errorCode: code || "AI_SERVICE_ERROR",
+    retryable: true,
+    message:
+      t?.rooms?.chatBox?.aiErrorResponse ||
+      "All models are unavailable.",
+  }
+}
+
 /**
  * Encapsulates the entire AI send flow:
  *  1. Guard against duplicate sends / concurrent prompts
- *  2. Create an optimistic interaction
- *  3. Track conversation thread (new or continued)
- *  4. Broadcast public prompts via LiveKit
- *  5. Call the backend API
- *  6. Handle errors
+ *  2. Enforce the private-AI room policy (fail-closed)
+ *  3. Create an optimistic interaction
+ *  4. Track conversation thread (new, continued, or channel-continued)
+ *  5. Broadcast public prompts via LiveKit
+ *  6. Call the backend API
+ *  7. Handle errors
  *
  * Returns `sendAiMessage(text, { isPrivateAi, replyTarget })` and `isBlocked`.
  */
 export const useAiSend = () => {
   const sendingRef = useRef(false)
+  // Last interaction used per channel so consecutive messages keep context.
+  const activeThreadIdRef = useRef({ public: null, private: null })
   const { t } = useLanguage()
   const {
     addOptimisticAiMessage,
@@ -36,11 +145,23 @@ export const useAiSend = () => {
     startNewThread,
     continueThread,
     getConversationThread,
+    appendAssistantTurn,
     room,
     id: roomIdFromContext,
     user,
     isHost: isHostFromContext,
   } = useGlobalVideoCall()
+
+  // Canonical numeric room id — must match the RTK Query cache key used by
+  // every other room-state consumer (see technical spec §2.2 #1).
+  const numericRoomId = Number(room?.id ?? roomIdFromContext)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const roomStateSettings = (roomStateData?.data ?? roomStateData)?.settings
+  const allowMemberPrivateAi = roomStateSettings?.allowMemberPrivateAi
 
   /**
    * @param {string} text - The user's raw message (already trimmed)
@@ -55,24 +176,41 @@ export const useAiSend = () => {
 
       const currentRoomId = room?.id || roomIdFromContext
       const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
-      const isMemberPrivateAiAllowed = getRoomSetting(
-        currentRoomId,
-        ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI
-      )
-
-      if (!isHost && isPrivateAi && !isMemberPrivateAiAllowed) {
-        toast.error(
-          t.rooms?.general?.privateAiDisabledByHost ||
-            "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên."
-        )
-        sendingRef.current = false
-        return
-      }
 
       // Permanently strip any stacked AI mention prefixes
-      const cleanText = (text || "")
-        .replace(/^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi, "")
-        .trim()
+      const cleanText = (text || "").replace(AI_PREFIX_REGEX, "").trim()
+
+      const hasExplicitPublic = /^@(AIPublic|public-ai)\b/i.test(text || "")
+      const hasExplicitPrivate = /^@(AIPrivate|private-ai)\b/i.test(text || "")
+      const effectiveIsPrivate = hasExplicitPublic
+        ? false
+        : hasExplicitPrivate
+          ? true
+          : isPrivateAi !== false
+      const isPublic = !effectiveIsPrivate
+
+      // Fail-closed private-AI policy check (server state first, session store
+      // as the pre-load fallback).
+      if (!isHost && effectiveIsPrivate) {
+        const legacyAllowed = getRoomSetting(
+          currentRoomId,
+          ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI,
+        )
+        if (
+          !resolvePrivateAiAllowed({
+            isHost,
+            allowMemberPrivateAi,
+            fallbackAllowed: legacyAllowed,
+          })
+        ) {
+          toast.error(
+            t.rooms?.videoCall?.general?.privateAiDisabledByHost ||
+              "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
+          )
+          sendingRef.current = false
+          return
+        }
+      }
 
       if (!cleanText) {
         sendingRef.current = false
@@ -81,17 +219,10 @@ export const useAiSend = () => {
 
       const isRetry = Boolean(retryInteractionId)
       const interactionId = retryInteractionId || `ai-opt-${Date.now()}`
+      const channel = isPublic ? "public" : "private"
       let formattedPrompt = ""
 
       try {
-        const hasExplicitPublic = /^@(AIPublic|public-ai)\b/i.test(text || "")
-        const hasExplicitPrivate = /^@(AIPrivate|private-ai)\b/i.test(text || "")
-        const effectiveIsPrivate = hasExplicitPublic
-          ? false
-          : hasExplicitPrivate
-            ? true
-            : isPrivateAi
-        const isPublic = !effectiveIsPrivate
         const isSystemReply = replyTarget?.from?.isSystem
         const prefix = isSystemReply
           ? "@AISystem"
@@ -107,80 +238,100 @@ export const useAiSend = () => {
             status: "loading",
             response: null,
             errorCode: null,
-  
 
             prompt: formattedPrompt,
             promptRaw: cleanText,
           })
         } else {
-        // 1. Optimistic UI update
-        addOptimisticAiMessage({
-          id: interactionId,
-          type: "interaction",
-          timestamp: Date.now(),
-
+          // 1. Optimistic UI update
+          addOptimisticAiMessage({
+            id: interactionId,
+            type: "interaction",
+            timestamp: Date.now(),
 
             prompt: formattedPrompt,
             promptRaw: cleanText,
-          topic: isPublic ? "public-ai" : "private-ai",
-          questioner: currentUserId,
-          response: null,
-          status: "loading",
-          from: {
-            name: t?.rooms?.chatBox?.you || "You",
-            isLocal: true,
-            isAi: false,
-          },
-          replyTo: replyTarget ? { message: replyTarget.message, name: replyTarget.from?.name || "Cat Speak" } : undefined,
-        })
+            topic: isPublic ? "public-ai" : "private-ai",
+            questioner: currentUserId,
+            response: null,
+            status: "loading",
+            from: {
+              name: t?.rooms?.chatBox?.you || "You",
+              isLocal: true,
+              isAi: false,
+            },
+            replyTo: replyTarget
+              ? {
+                  message: replyTarget.message,
+                  name: replyTarget.from?.name || "Cat Speak",
+                }
+              : undefined,
+          })
 
-        // 2. Track conversation thread
-        if (replyTarget) {
-          const parentHistory = replyTarget.interactionId
-            ? getConversationThread(replyTarget.interactionId)
-            : []
+          // 2. Track conversation thread (reply parent → active channel → new)
+          if (replyTarget) {
+            const parentHistory = replyTarget.interactionId
+              ? getConversationThread(replyTarget.interactionId)
+              : []
 
-          if (parentHistory.length > 0) {
-            continueThread(replyTarget.interactionId, interactionId, cleanText)
+            if (parentHistory.length > 0) {
+              continueThread(replyTarget.interactionId, interactionId, cleanText)
+            } else {
+              // Reconstruct a minimal context from the replyTarget UI state
+              const initialContext = []
+              if (replyTarget.replyTo?.message) {
+                initialContext.push({
+                  role: "user",
+                  content: replyTarget.replyTo.message,
+                })
+              }
+              if (replyTarget.message) {
+                initialContext.push({
+                  role: "assistant",
+                  content: replyTarget.message,
+                })
+              }
+              startNewThread(interactionId, cleanText, initialContext)
+            }
           } else {
-            // Reconstruct a minimal context from the replyTarget UI state
-            const initialContext = []
-            if (replyTarget.replyTo?.message) {
-              initialContext.push({
-                role: "user",
-                content: replyTarget.replyTo.message,
-              })
-            }
-            if (replyTarget.message) {
-              initialContext.push({
-                role: "assistant",
-                content: replyTarget.message,
-              })
-            }
-            startNewThread(interactionId, cleanText, initialContext)
-          }
-        } else {
-          startNewThread(interactionId, cleanText)
-        }
+            // Consecutive messages in the same channel keep the last thread so
+            // follow-up context is never dropped between turns.
+            const previousThreadId = activeThreadIdRef.current[channel]
+            const previousHistory = previousThreadId
+              ? getConversationThread(previousThreadId)
+              : []
 
-        // 3. Broadcast public prompt via LiveKit
-        if (isPublic && localParticipant) {
-          try {
-            const payload = JSON.stringify({
-              message: formattedPrompt,
-              questioner: currentUserId,
-              replyTo: replyTarget ? { message: replyTarget.message, name: replyTarget.from?.name || "Cat Speak" } : undefined,
-            })
-            const encoded = new TextEncoder().encode(payload)
-            localParticipant.publishData(encoded, {
-              reliable: true,
-              topic: "public-ai-prompt",
-            })
-          } catch (e) {
-            console.warn("Failed to broadcast public AI prompt", e)
+            if (previousHistory.length > 0) {
+              continueThread(previousThreadId, interactionId, cleanText)
+            } else {
+              startNewThread(interactionId, cleanText)
+            }
           }
-        }
 
+          activeThreadIdRef.current[channel] = interactionId
+
+          // 3. Broadcast public prompt via LiveKit
+          if (isPublic && localParticipant) {
+            try {
+              const payload = JSON.stringify({
+                message: formattedPrompt,
+                questioner: currentUserId,
+                replyTo: replyTarget
+                  ? {
+                      message: replyTarget.message,
+                      name: replyTarget.from?.name || "Cat Speak",
+                    }
+                  : undefined,
+              })
+              const encoded = new TextEncoder().encode(payload)
+              localParticipant.publishData(encoded, {
+                reliable: true,
+                topic: "public-ai-prompt",
+              })
+            } catch (e) {
+              console.warn("Failed to broadcast public AI prompt", e)
+            }
+          }
         }
 
         // 4. Call the backend API
@@ -190,13 +341,19 @@ export const useAiSend = () => {
         const roomLanguage = room?.languageType || room?.language || "en"
         const userTier = user?.tier || user?.Tier || "Free"
 
-        const payload = {
+        const payload = buildRoomChatPayload({
           roomName,
           message: cleanText,
           conversations,
           language: roomLanguage,
           tier: userTier,
-        }
+          roomTitle: room?.name || room?.title,
+          topic:
+            room?.topic ||
+            (Array.isArray(room?.topics) ? room.topics[0] : undefined),
+          description: room?.description,
+          requiredLevel: room?.requiredLevel || room?.level,
+        })
 
         let res
         if (isPublic) {
@@ -205,7 +362,7 @@ export const useAiSend = () => {
           res = await chatPrivateAi(payload).unwrap()
         }
 
-        if (res && res.answer) {
+        if (res) {
           const { answer: aiAnswer, followUps } = unwrapAiAnswerPayload(
             res.answer,
             res.follow_up_questions,
@@ -214,8 +371,8 @@ export const useAiSend = () => {
             status: "done",
             response: aiAnswer,
             followUpSuggestions: followUps,
-  
-  
+            errorCode: null,
+
             prompt: formattedPrompt,
             promptRaw: cleanText,
             aiFrom: {
@@ -224,27 +381,37 @@ export const useAiSend = () => {
               isAi: true,
             },
           })
+
+          // HTTP 200: record the assistant turn immediately so the next message
+          // in this thread carries the full conversation, even before the
+          // LiveKit data packet (if any) arrives. `appendAssistantTurn` is
+          // idempotent, so a later packet cannot duplicate the turn.
+          appendAssistantTurn(interactionId, aiAnswer)
         }
       } catch (error) {
         console.error("AI chat error", error)
-        const { statusCode, errorCode } = parseApiError(error)
-        const isQuotaExceeded =
-          statusCode === 429 ||
-          errorCode === "AI_DAILY_TOKEN_LIMIT_EXCEEDED" ||
-          errorCode === "AI_QUOTA_EXCEEDED"
-
-        const errorMsg = isQuotaExceeded
-          ? t?.rooms?.chatBox?.aiQuotaExceeded || "Daily AI token limit exceeded."
-          : t?.rooms?.chatBox?.aiErrorResponse || "All models are unavailable."
+        const { errorCode, retryable, message: errorMsg } = describeAiError(
+          error,
+          t,
+        )
 
         updateAiInteraction(interactionId, {
           status: "error",
           response: errorMsg,
 
-            prompt: formattedPrompt,
-            promptRaw: cleanText,
-          errorCode: errorCode || (isQuotaExceeded ? "AI_DAILY_TOKEN_LIMIT_EXCEEDED" : "AI_SERVICE_ERROR"),
-          aiFrom: { name: "Cat Speak", isSystem: true, isAi: true },
+          prompt: formattedPrompt,
+          promptRaw: cleanText,
+          errorCode,
+          aiFrom: {
+            name: "Cat Speak",
+            isSystem: true,
+            isAi: true,
+            // Flattened view (`flattenAiInteractions`) copies `aiFrom` onto the
+            // bubble, which is how `MessageBubble` decides whether to offer a
+            // retry for terminal errors (429 / 403).
+            errorCode,
+            retryable,
+          },
         })
       } finally {
         requestAnimationFrame(() => {
@@ -265,10 +432,12 @@ export const useAiSend = () => {
       startNewThread,
       continueThread,
       getConversationThread,
+      appendAssistantTurn,
       room,
       roomIdFromContext,
       user,
       isHostFromContext,
+      allowMemberPrivateAi,
     ],
   )
 

@@ -17,7 +17,9 @@ vi.mock("@/store/api/mediaApi", () => ({
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
-      common: { close: "Close" },
+      // RC-12: `close` lives at the root of common.js, not under `t.common`.
+      close: "Close",
+      common: { close: "Legacy common close" },
       rooms: {
         videoCall: {
           watchTogether: {
@@ -163,5 +165,16 @@ describe("WatchTogetherPanel drawer accessibility", () => {
     })
 
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it("labels the close button from the root t.close key", async () => {
+    mounted = await renderPanel()
+
+    const dialog = mounted.container.querySelector('[role="dialog"]')
+    const closeButton = dialog.querySelector('button[aria-label="Close"]')
+
+    expect(closeButton).not.toBeNull()
+    expect(closeButton.getAttribute("title")).toBe("Close")
+    expect(mounted.container.innerHTML).not.toContain("Legacy common close")
   })
 })

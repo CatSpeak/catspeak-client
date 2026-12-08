@@ -16,6 +16,7 @@ import {
 } from "@livekit/components-react";
 import { toast } from "react-hot-toast";
 import { useLanguage } from "@/shared/context/LanguageContext";
+import { useGetRoomStateQuery } from "@/store/api/roomsApi";
 
 const GameContext = createContext();
 
@@ -38,6 +39,13 @@ export const isObserverParticipant = (participant) => {
     }
   }
   return false;
+};
+
+// RC-09: canonical positive-integer room id shared by the game hub and the
+// room-state query. Returns null for non-numeric ("class-42") inputs.
+const normalizeRoomId = (value) => {
+  const numeric = Number(value);
+  return Number.isInteger(numeric) && numeric > 0 ? numeric : null;
 };
 
 const initialPictureItState = {
@@ -76,13 +84,11 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
 
   // GameHub expects the numeric cath-api room id. Class rooms use
   // "class-{id}" in the URL, so prefer the apiRoomId carried by videoCall.
-  const apiRoomId = useSelector((state) => state.videoCall?.callInfo?.apiRoomId);
-  const gameRoomId =
-    Number(apiRoomId) > 0
-      ? Number(apiRoomId)
-      : Number(roomId) > 0
-        ? Number(roomId)
-        : null;
+  const reduxApiRoomId = useSelector(
+    (state) => state.videoCall?.callInfo?.apiRoomId,
+  );
+  const apiRoomId = normalizeRoomId(reduxApiRoomId);
+  const gameRoomId = apiRoomId ?? normalizeRoomId(roomId);
 
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants();
@@ -98,6 +104,60 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
   const [gameState, setGameState] = useState("idle");
   const [gameType, setGameType] = useState(null); // 'crack_it' or 'picture_it'
   const [gameLanguage, setGameLanguage] = useState("en");
+
+  // RC-09: lazy /hubs/game. Keep it closed on room join and open it only when a
+  // game is about to start (host setup modal / start) or is already running
+  // (late joiner via roomState.activeGame or the cross-wave wake-up event).
+  const [gameHubEnabled, setGameHubEnabled] = useState(false);
+
+  // Ref mirror of gameType so SignalR handlers never read a stale closure value.
+  const gameTypeRef = useRef(gameType);
+  useEffect(() => {
+    gameTypeRef.current = gameType;
+  }, [gameType]);
+
+  // Late joiner: a game already running in this room also wakes the hub.
+  const { data: roomStateResponse } = useGetRoomStateQuery(gameRoomId, {
+    skip: !gameRoomId,
+  });
+  const roomState = roomStateResponse?.data ?? roomStateResponse;
+  const activeGame = roomState?.activeGame;
+
+  useEffect(() => {
+    if (activeGame) setGameHubEnabled(true);
+  }, [activeGame]);
+
+  // Cross-wave contract (W3-FE-Perf produces it on VideoChatHub
+  // "GameSessionStarted"): only the matching room may open its game hub.
+  useEffect(() => {
+    if (!gameRoomId) return undefined;
+    const handleGameSessionStarted = (event) => {
+      if (Number(event?.detail?.roomId) === gameRoomId) {
+        setGameHubEnabled(true);
+      }
+    };
+    window.addEventListener(
+      "catspeak:game-session-started",
+      handleGameSessionStarted,
+    );
+    return () =>
+      window.removeEventListener(
+        "catspeak:game-session-started",
+        handleGameSessionStarted,
+      );
+  }, [gameRoomId]);
+
+  // Host opening the setup modal warms the hub so Start never waits on a cold
+  // WebSocket handshake.
+  useEffect(() => {
+    const handleGameSetupOpened = () => setGameHubEnabled(true);
+    window.addEventListener("catspeak:game-setup-opened", handleGameSetupOpened);
+    return () =>
+      window.removeEventListener(
+        "catspeak:game-setup-opened",
+        handleGameSetupOpened,
+      );
+  }, []);
 
   const [countdown, setCountdown] = useState(null);
   const [currentRound, setCurrentRound] = useState(null);
@@ -178,13 +238,19 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
   const connection = useGameSignaling({
     GAME_SETUP: (payload) => {
       const normType = payload.game_type?.toLowerCase()?.replace(/-/g, "_");
+      // Reset first so the new game's state lands on a clean slate instead of
+      // being cleared by resetGameStates() after it was applied.
+      resetGameStates();
       setGameType(normType);
       setGameLanguage(payload.language);
       setGameState("setup");
-      resetGameStates();
-      setGamePlayers(
-        new Set(payload.original_players?.map((id) => id.toString()) || []),
-      );
+      const setupPlayers =
+        Array.isArray(payload.original_players) && payload.original_players.length
+          ? payload.original_players
+          : Array.isArray(payload.players)
+            ? payload.players
+            : [];
+      setGamePlayers(new Set(setupPlayers.map((id) => String(id))));
       if (normType === "picture_it") {
         setPictureItState((prev) => ({
           ...prev,
@@ -214,7 +280,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
         return new Set(validParticipants);
       });
 
-      if (gameType === "picture_it") {
+      if (gameTypeRef.current === "picture_it") {
         setPictureItState((prev) => ({
           ...prev,
           describerId: payload.describer_id,
@@ -407,7 +473,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
         setScores(payload.cumulative_scores);
 
         // For Picture IT, build leaderboard
-        if (gameType === "picture_it") {
+        if (gameTypeRef.current === "picture_it") {
           const sortedLeaderboard = Object.entries(payload.cumulative_scores)
             .map(([id, score]) => {
               const pId = Number(id);
@@ -454,7 +520,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       setCountdown(null);
       if (payload.final_scores) {
         setScores(payload.final_scores);
-        if (gameType === "picture_it") {
+        if (gameTypeRef.current === "picture_it") {
           const sortedLeaderboard = Object.entries(payload.final_scores)
             .map(([id, score]) => {
               const pId = Number(id);
@@ -534,9 +600,13 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       setGameType(normType);
       setGameLanguage(payload.language);
       setScores(payload.scores || {});
-      setGamePlayers(
-        new Set(payload.original_players?.map((id) => id.toString()) || []),
-      );
+      const syncPlayers =
+        Array.isArray(payload.original_players) && payload.original_players.length
+          ? payload.original_players
+          : Array.isArray(payload.players)
+            ? payload.players
+            : [];
+      setGamePlayers(new Set(syncPlayers.map((id) => String(id))));
       setIsSpectator(payload.is_spectator || false);
       setSpectatorIds(
         new Set(payload.spectators?.map((id) => id.toString()) || []),
@@ -632,7 +702,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       setGameType(null);
       resetGameStates();
     },
-  });
+  }, gameHubEnabled);
 
   // C9-ROOM-01: single source of truth for GameHub room membership. Join on
   // connect (numeric apiRoomId preferred over the URL slug) and leave on
@@ -740,7 +810,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
   ]);
 
   const startGame = useCallback(
-    (type = "crack_it", level = "easy", language = null) => {
+    async (type = "crack_it", level = "easy", language = null) => {
       resetGameStates();
       const remoteIds =
         participants
@@ -759,30 +829,44 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       }
 
       const playerCount = players.length;
+      const normType = String(type || "").toLowerCase().replace(/-/g, "_");
 
-      if (connection.isConnected && gameRoomId) {
-        connection.send("JoinRoom", gameRoomId);
-        if (type === "picture-it" || type === "picture_it") {
-          connection.send("StartPictureItGame", {
-            RoomId: gameRoomId,
-            Language: language || roomLanguage,
-            Level: level,
-            Players: players,
-          });
-        } else {
-          connection.send("StartCrackItGame", {
-            game_type: "crack_it",
-            level,
-            language: language || roomLanguage,
-            roomId: gameRoomId,
-            player_count: playerCount,
-          });
-        }
-      } else if (!connection.isConnected) {
+      // RC-09: await the lazy `/hubs/game` connection + JoinRoom before asking
+      // the hub to start. GameHub rejects starts from an unknown connection.
+      setGameHubEnabled(true);
+      const connected = await connection.ensureConnected();
+      if (!connected || !gameRoomId) {
         toast.error(
           t.rooms?.game?.crackIt?.connectionError ||
             "Could not connect to the game server. Please try again shortly!",
         );
+        return;
+      }
+
+      const joined = await connection.send("JoinRoom", gameRoomId);
+      if (!joined) {
+        toast.error(
+          t.rooms?.game?.crackIt?.connectionError ||
+            "Could not connect to the game server. Please try again shortly!",
+        );
+        return;
+      }
+
+      if (normType === "picture_it") {
+        await connection.send("StartPictureItGame", {
+          RoomId: gameRoomId,
+          Language: language || roomLanguage,
+          Level: level,
+          Players: players,
+        });
+      } else {
+        await connection.send("StartCrackItGame", {
+          game_type: "crack_it",
+          level,
+          language: language || roomLanguage,
+          roomId: gameRoomId,
+          player_count: playerCount,
+        });
       }
     },
     [

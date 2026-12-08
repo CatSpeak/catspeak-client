@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useRef } from "react"
 import { motion as Motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import {
   MicOff,
@@ -66,7 +66,7 @@ const AdvancedAction = ({
       disabled={disabled}
       title={title || label}
       aria-label={label}
-      className={`inline-flex h-9 min-w-0 items-center gap-2 rounded-xl border border-neutral-200/90 dark:border-[#3F3F3F] bg-white dark:bg-[#272727] pl-1.5 pr-2 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${toneStyles.tile}`}
+      className={`inline-flex min-h-[36px] min-w-0 items-center gap-2 rounded-xl border border-neutral-200/90 dark:border-[#3F3F3F] bg-white dark:bg-[#272727] pl-1.5 pr-2 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${toneStyles.tile}`}
     >
       <span
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors [&_svg]:!h-3.5 [&_svg]:!w-3.5 ${toneStyles.icon}`}
@@ -134,6 +134,11 @@ const AdvancedModerationActions = ({ coHost }) => {
   const [lowerAllHandsApi, { isLoading: isLoweringHands }] = useLowerAllHandsMutation()
   const [blockAllMicsApi, { isLoading: isBlockingAllMics }] = useRestrictVoiceAllMutation()
 
+  // RC-11: one synchronous in-flight lock shared by every bulk moderation
+  // action so a double-click (or a double-tapped confirm) can never fire the
+  // same request twice.
+  const bulkInFlightRef = useRef(false)
+
   // Computed counts
   const totalRaisedHands = useMemo(() => {
     return participants.filter((p) => {
@@ -160,13 +165,16 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmMuteAll = async () => {
     setMuteAllConfirmOpen(false)
-    if (!roomId) return
+    if (!roomId || bulkInFlightRef.current) return
+    bulkInFlightRef.current = true
     try {
       await muteAllApi(roomId).unwrap()
     } catch (err) {
       console.warn("Backend mute-all API response:", err)
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenMuteAll))
       return
+    } finally {
+      bulkInFlightRef.current = false
     }
     if (lkRoom?.localParticipant) {
       try {
@@ -190,7 +198,8 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmCameraOffAll = async () => {
     setCameraOffAllConfirmOpen(false)
-    if (!roomId) return
+    if (!roomId || bulkInFlightRef.current) return
+    bulkInFlightRef.current = true
     try {
       await cameraOffAllApi(roomId).unwrap()
     } catch (err) {
@@ -202,6 +211,8 @@ const AdvancedModerationActions = ({ coHost }) => {
         )
       )
       return
+    } finally {
+      bulkInFlightRef.current = false
     }
     if (lkRoom?.localParticipant) {
       try {
@@ -235,7 +246,8 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmLowerAllHands = async () => {
     setLowerHandsConfirmOpen(false)
-    if (!roomId) return
+    if (!roomId || bulkInFlightRef.current) return
+    bulkInFlightRef.current = true
     try {
       const res = await lowerAllHandsApi(roomId).unwrap()
       if (lkRoom?.localParticipant) {
@@ -262,6 +274,8 @@ const AdvancedModerationActions = ({ coHost }) => {
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenLowerHands))
+    } finally {
+      bulkInFlightRef.current = false
     }
   }
 
@@ -271,7 +285,8 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmBlockAllMics = async () => {
     setBlockAllMicsConfirmOpen(false)
-    if (!roomId) return
+    if (!roomId || bulkInFlightRef.current) return
+    bulkInFlightRef.current = true
     try {
       const res = await blockAllMicsApi(roomId).unwrap()
       const restrictedCount =
@@ -295,6 +310,8 @@ const AdvancedModerationActions = ({ coHost }) => {
           resolveCoHostErrorMessage(err, t, pl.forbiddenRestrictVoice)
         )
       }
+    } finally {
+      bulkInFlightRef.current = false
     }
   }
 
@@ -311,7 +328,7 @@ const AdvancedModerationActions = ({ coHost }) => {
             type="button"
             onClick={() => setAdvancedOpen((v) => !v)}
             aria-expanded={advancedOpen}
-            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left transition-colors hover:bg-neutral-100/70 dark:hover:bg-[#2a2a2a]"
+            className="flex min-h-[36px] w-full items-center justify-between px-2.5 py-1.5 text-left transition-colors hover:bg-neutral-100/70 dark:hover:bg-[#2a2a2a]"
           >
             <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
               <SlidersHorizontal
@@ -375,7 +392,7 @@ const AdvancedModerationActions = ({ coHost }) => {
                           : pl.lowerAllHands
                       }
                       onClick={handleLowerAllHands}
-                      disabled={totalRaisedHands === 0}
+                      disabled={totalRaisedHands === 0 || isLoweringHands}
                       tone="warning"
                       badge={
                         totalRaisedHands > 0 ? (

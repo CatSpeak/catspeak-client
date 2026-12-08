@@ -131,7 +131,7 @@ const BreakoutStudentView = ({
             rightContent={
               <div
                 onClick={(e) => { e.stopPropagation(); toggleRoomExpand("main") }}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
               >
                 {(expandedRooms["main"] ?? true) ? <ChevronDown /> : <ChevronRight />}
               </div>
@@ -153,7 +153,7 @@ const BreakoutStudentView = ({
             <div>
               {mainRoomParticipants.length === 0 ? (
                 <ListItem>
-                  <span className="text-xs text-[#606060]">
+                  <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                     {t.rooms.breakoutRooms.emptyRoom}
                   </span>
                 </ListItem>
@@ -224,7 +224,7 @@ const BreakoutStudentView = ({
                 rightContent={
                   <div
                     onClick={(e) => { e.stopPropagation(); toggleRoomExpand(room.roomName) }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
                   >
                     {isExpanded ? <ChevronDown /> : <ChevronRight />}
                   </div>
@@ -246,7 +246,7 @@ const BreakoutStudentView = ({
                 <div>
                   {room.participants?.length === 0 ? (
                     <ListItem>
-                      <span className="text-xs text-[#606060]">
+                      <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                         {t.rooms.breakoutRooms.emptyRoom}
                       </span>
                     </ListItem>

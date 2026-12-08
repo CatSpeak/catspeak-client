@@ -11,6 +11,7 @@ import {
   MoreVertical,
   Hand,
   Split,
+  MessageSquare,
 } from "lucide-react"
 import { useRaiseHandMutation } from "@/store/api/livekitApi"
 import { useGetBreakoutStatusQuery } from "@/store/api/roomsApi"
@@ -74,6 +75,11 @@ const VideoCallControlBar = () => {
     isHost: isHostFromContext,
     id: roomId,
     isVoiceRestricted,
+    // RC-11: mobile chat toggle + unread badge
+    showChat,
+    setShowChat,
+    unreadRoomChat,
+    unreadAiChat,
   } = useVideoCallContext()
 
   const { isBreakoutActive, parentSessionId } = useSelector((s) => s.videoCall)
@@ -88,9 +94,16 @@ const VideoCallControlBar = () => {
   const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
     skip: !roomId,
   })
-  // Ticket 01: policy comes from the room-state cache (single store).
-  const { data: roomState } = useGetRoomStateQuery(roomId, {
-    skip: !roomId,
+  // Ticket 01: policy comes from the room-state cache (single store). The
+  // cache key must be the canonical positive-integer apiRoomId so class rooms
+  // ("class-42") and string ids never split the cache. The context `id` is the
+  // canonical numeric id, so prefer it over room.id.
+  const rawRoomId = roomId ?? room?.id
+  const numericRoomId = Number(rawRoomId)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const roomStatePayload = roomState?.data ?? roomState
   const allowSelfUnmute = roomStatePayload?.settings?.allowSelfUnmute ?? true
@@ -134,6 +147,10 @@ const VideoCallControlBar = () => {
     await handleToggleMic()
   }
 
+  // RC-06: the mic control is locked when the host disabled self-unmute (and
+  // this user has no co-host grant) or when the user is voice-restricted.
+  const isMicLocked = (!allowSelfUnmute && !canSelfUnmute) || isVoiceRestricted
+
   // Ticket 02: gate the camera self toggle the same way as the mic one. When
   // the host turns off allow_self_camera, students can no longer turn it on;
   // host/co-host can still turn it on for them via the participant popover.
@@ -151,6 +168,9 @@ const VideoCallControlBar = () => {
 
   const [raiseHand, { isLoading: isTogglingHand }] = useRaiseHandMutation()
   const [showMoreMenu, setShowMoreMenu] = useState(false)
+
+  const unreadChatTotal = (unreadRoomChat || 0) + (unreadAiChat || 0)
+  const showMobileChatBadge = !showChat && unreadChatTotal > 0
 
   const handleToggleHand = async () => {
     const newRaised = !isHandRaised
@@ -173,20 +193,23 @@ const VideoCallControlBar = () => {
   }
 
   return (
-    <div className="relative flex w-full shrink-0 items-center justify-center bg-white dark:bg-[#1A1A1A] px-4 min-h-[56px] h-[calc(56px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] md:pb-0 border-t border-border dark:border-darkBorder">
+    <div className="relative flex w-full shrink-0 items-center justify-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 min-h-[56px] h-[calc(56px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] md:pb-0 border-t border-border dark:border-darkBorder">
       {/* Centered call controls across the entire bar width */}
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-center gap-1.5 sm:gap-2">
         <IconButton
           variant={micOn ? "controlActive" : "control"}
-          disabled={isTogglingMic}
+          disabled={isTogglingMic || isMicLocked}
           onClick={handleMicWithGate}
           title={
             isVoiceRestricted
               ? t.rooms?.videoCall?.participantList?.voiceRestrictedBlocked ||
                 "Bạn đang bị hạn chế bật mic. Vui lòng chờ Host gỡ hạn chế."
-              : micOn
-                ? t.rooms?.videoCall?.controls?.micOff || "Turn microphone off"
-                : t.rooms?.videoCall?.controls?.micOn || "Turn microphone on"
+              : isMicLocked
+                ? t.rooms?.videoCall?.participantList?.selfUnmuteBlocked ||
+                  "Host đã tắt quyền tự bật mic. Vui lòng chờ Host bật giùm."
+                : micOn
+                  ? t.rooms?.videoCall?.controls?.micOff || "Turn microphone off"
+                  : t.rooms?.videoCall?.controls?.micOn || "Turn microphone on"
           }
           className="z-10"
         >
@@ -225,6 +248,24 @@ const VideoCallControlBar = () => {
         >
           {isLocalScreenShare ? <MonitorOff /> : <MonitorUp />}
         </IconButton>
+
+        {/* RC-11: mobile chat toggle + unread badge (desktop uses
+            RightSideControls, which renders the same badge). */}
+        <div className="relative md:hidden">
+          <IconButton
+            variant={showChat ? "controlActive" : "control"}
+            onClick={() => setShowChat(!showChat)}
+            title={t.rooms?.videoCall?.controls?.chat || "Chat"}
+            aria-label={t.rooms?.videoCall?.controls?.chat || "Chat"}
+          >
+            <MessageSquare />
+          </IconButton>
+          {showMobileChatBadge && (
+            <span className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow-sm">
+              {unreadChatTotal > 9 ? "9+" : unreadChatTotal}
+            </span>
+          )}
+        </div>
 
         <div className="relative hidden lg:block z-50">
           <RecordingButton
@@ -293,7 +334,8 @@ const VideoCallControlBar = () => {
           onClick={() => {
             if (isHost && isBreakoutActive) {
               toast.error(
-                "Bạn không thể rời phòng khi đang chia nhóm nhỏ. Vui lòng đóng tất cả phòng thảo luận trước.",
+                t.rooms?.videoCall?.leaveCallBlockedDesc ||
+                  "Close all breakout rooms before leaving the call.",
               )
               return
             }
@@ -326,7 +368,10 @@ const VideoCallControlBar = () => {
           isBreakoutActive={isBreakoutActive}
           onConfirm={() => {
             if (isHost && isBreakoutActive) {
-              toast.error("Vui lòng đóng tất cả phòng nhỏ trước khi rời phòng.")
+              toast.error(
+                t.rooms?.videoCall?.leaveCallBlockedDesc ||
+                  "Close all breakout rooms before leaving the call.",
+              )
               return
             }
             cancelLeaveCall()

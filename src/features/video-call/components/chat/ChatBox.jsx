@@ -112,9 +112,14 @@ const ChatBox = ({
   }
 
   // Handler when user clicks a follow-up question button (FR-002, FR-005)
-  const handleSelectFollowUp = (questionText) => {
+  // The parent message is forwarded so the thread (and therefore
+  // `conversations`) continues instead of resetting to an empty array.
+  const handleSelectFollowUp = (questionText, parentMessage = null) => {
     if (!questionText) return
-    sendAiMessage(questionText, { isPrivateAi: true })
+    sendAiMessage(questionText, {
+      isPrivateAi: !parentMessage?.isPublic,
+      replyTarget: parentMessage,
+    })
   }
 
   // Handler to retry a failed AI prompt (E-003)
@@ -135,7 +140,7 @@ const ChatBox = ({
   return (
     <div className={`relative flex h-full flex-col overflow-hidden bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white ${className}`}>
       {/* Tab Bar */}
-      <div className="shrink-0 flex items-center border-b border-border dark:border-[#3F3F3F]">
+      <div className="shrink-0 flex items-center border-b border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A]">
         <Tabs
           tabs={chatTabs}
           activeTab={activeChatTab}
@@ -147,8 +152,8 @@ const ChatBox = ({
           <IconButton
             variant="ghost"
             onClick={onClose}
-            title={t?.common?.close || "Đóng"}
-            aria-label={t?.common?.close || "Đóng"}
+            title={t?.close || "Close"}
+            aria-label={t?.close || "Close"}
           >
             <X />
           </IconButton>

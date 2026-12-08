@@ -19,6 +19,7 @@ import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { toast } from "react-hot-toast"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { useAiSend } from "@/features/video-call/hooks/useAiSend"
+import { useGetRoomStateQuery } from "@/store/api/roomsApi"
 import {
   getRoomSetting,
   ROOM_SETTING_KEYS,
@@ -53,8 +54,20 @@ const ChatInput = ({
     isHost: isHostFromContext,
     isChatRestricted,
   } = useGlobalVideoCall()
-  const currentRoomId = room?.id || roomIdFromContext
+  // Canonical numeric room id — must match the RTK Query cache key used by
+  // every other room-state consumer (technical spec §2.2 #1).
+  const numericRoomId = Number(room?.id ?? roomIdFromContext)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const currentRoomId = apiRoomId ?? room?.id ?? roomIdFromContext
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+
+  // Host policy: "Allow members to use Private AI Chat".
+  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const allowMemberPrivateAi = (roomStateData?.data ?? roomStateData)?.settings
+    ?.allowMemberPrivateAi
 
   // ── Mention Autocomplete State ──
   const [mentionState, setMentionState] = useState({
@@ -317,34 +330,52 @@ const ChatInput = ({
     el.focus()
   }
 
-  const [isMemberPrivateAiAllowed, setIsMemberPrivateAiAllowed] =
-    React.useState(() => {
-      return getRoomSetting(currentRoomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI)
-    })
+  // Legacy in-session policy store: kept only as a pre-load fallback until the
+  // host-side toggle is fully server-authoritative.
+  const [legacyMemberPrivateAiAllowed, setLegacyMemberPrivateAiAllowed] =
+    React.useState(() =>
+      getRoomSetting(currentRoomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI),
+    )
 
   React.useEffect(() => {
-    const handlePrivateAiChange = () => {
+    const applyLegacyPolicy = () => {
       const allowed = getRoomSetting(
         currentRoomId,
         ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI,
       )
-      setIsMemberPrivateAiAllowed(allowed)
+      setLegacyMemberPrivateAiAllowed(allowed)
       if (!isHost && !allowed) {
         setIsPrivateAi(false)
       }
     }
-    handlePrivateAiChange()
+    applyLegacyPolicy()
     window.addEventListener(
       "catspeak_member_private_ai_allowed_changed",
-      handlePrivateAiChange,
+      applyLegacyPolicy,
     )
     return () => {
       window.removeEventListener(
         "catspeak_member_private_ai_allowed_changed",
-        handlePrivateAiChange,
+        applyLegacyPolicy,
       )
     }
   }, [isHost, currentRoomId])
+
+  // Server-authoritative policy wins: members are fail-closed the moment the
+  // host disables Private AI; hosts/creators always keep access.
+  const isMemberPrivateAiAllowed = isHost
+    ? true
+    : allowMemberPrivateAi === false
+      ? false
+      : allowMemberPrivateAi === true
+        ? true
+        : legacyMemberPrivateAiAllowed !== false
+
+  React.useEffect(() => {
+    if (!isHost && allowMemberPrivateAi === false) {
+      setIsPrivateAi(false)
+    }
+  }, [isHost, allowMemberPrivateAi])
 
   const currentInputText = (message || "")
     .replace(/\u00a0/g, " ")
@@ -367,7 +398,7 @@ const ChatInput = ({
 
       if (!isHost && isPrivateAi && !isMemberPrivateAiAllowed) {
         toast.error(
-          t.rooms?.general?.privateAiDisabledByHost ||
+          t.rooms?.videoCall?.general?.privateAiDisabledByHost ||
             "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
         )
         sendingRef.current = false
@@ -464,21 +495,39 @@ const ChatInput = ({
     onTypingChange?.(hasContent)
   }, [hasContent, onTypingChange])
 
-  const roomLangType = room?.languageType || room?.language || "English"
+  // `t.rooms.languages` is keyed by the display name ("English", "Japanese", …),
+  // not by ISO code — reading `t.rooms.languages.en` was always undefined and
+  // leaked a hard-coded Vietnamese label into every locale.
+  const LANGUAGE_LABEL_KEYS = {
+    en: "English",
+    zh: "Chinese",
+    ja: "Japanese",
+    vi: "Vietnamese",
+  }
+  const normalizeLanguageKey = (value) => {
+    const lower = String(value || "")
+      .trim()
+      .toLowerCase()
+    if (lower === "en" || lower === "english") return "en"
+    if (lower === "zh" || lower === "chinese" || lower === "cn") return "zh"
+    if (lower === "ja" || lower === "japanese") return "ja"
+    if (lower === "vi" || lower === "vietnamese") return "vi"
+    return null
+  }
+  const roomLanguageKey = normalizeLanguageKey(
+    room?.languageType || room?.language,
+  )
   const langDisplayName =
-    roomLangType === "en" || roomLangType === "English"
-      ? t.rooms?.languages?.en || "tiếng Anh"
-      : roomLangType === "zh" || roomLangType === "Chinese"
-        ? t.rooms?.languages?.zh || "tiếng Trung"
-        : roomLangType === "ja" || roomLangType === "Japanese"
-          ? t.rooms?.languages?.ja || "tiếng Nhật"
-          : roomLangType || "tiếng Anh"
+    (roomLanguageKey &&
+      t.rooms?.languages?.[LANGUAGE_LABEL_KEYS[roomLanguageKey]]) ||
+    LANGUAGE_LABEL_KEYS[roomLanguageKey] ||
+    "English"
 
   const aiDynamicPlaceholder =
     t.rooms?.chatBox?.aiPlaceholderDynamic?.replace(
       "{language}",
       langDisplayName,
-    ) || `Hỏi về ${langDisplayName}...`
+    ) || `Ask about ${langDisplayName}...`
 
   const placeholderText = !isConnected
     ? t.rooms?.chatBox?.connectingPlaceholder || "Connecting..."
@@ -609,7 +658,7 @@ const ChatInput = ({
                       onClick={() => {
                         if (!isHost && !isMemberPrivateAiAllowed) {
                           toast.error(
-                            t.rooms?.general?.privateAiDisabledByHost ||
+                            t.rooms?.videoCall?.general?.privateAiDisabledByHost ||
                               "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
                           )
                           return

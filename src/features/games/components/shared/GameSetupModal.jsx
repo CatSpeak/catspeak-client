@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import Modal from "@/shared/components/ui/Modal"
 import Dropdown from "@/shared/components/ui/Dropdown"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -19,6 +19,13 @@ const GameSetupModal = ({ open, onClose }) => {
   const [selectedLevel, setSelectedLevel] = useState("easy")
 
   const [selectedGame, setSelectedGame] = useState("picture_it")
+
+  // RC-09: opening the host setup modal warms the lazy `/hubs/game` connection
+  // so clicking Start never waits on a cold SignalR handshake.
+  useEffect(() => {
+    if (!open) return
+    window.dispatchEvent(new CustomEvent("catspeak:game-setup-opened"))
+  }, [open])
 
   // ISS-87: game language follows the room language first (room?.languageType),
   // then falls back to the community URL :lang. The game question bank supports
@@ -52,7 +59,7 @@ const GameSetupModal = ({ open, onClose }) => {
       open={open}
       onClose={onClose}
       title={t.rooms?.game?.setup?.title || "Start a game"}
-      closeLabel={t?.common?.close || "Close"}
+      closeLabel={t?.close || "Close"}
       className="bg-white dark:bg-[#1A1A1A] text-slate-900 dark:text-white w-full max-w-2xl md:rounded-3xl overflow-hidden md:border border-border dark:border-[#3F3F3F] shadow-2xl"
       headerClassName="flex items-center justify-between p-4 pl-6 border-b border-border dark:border-[#2E2E2E]"
       fullScreenOnMobile={true}

@@ -48,7 +48,7 @@ const BannedListTab = () => {
   }, [bannedData])
 
   const handleUnban = async (targetAccountId, name) => {
-    if (!currentRoomId) return
+    if (!currentRoomId || isUnbanning) return
     try {
       await unbanParticipant({ id: currentRoomId, targetAccountId }).unwrap()
       toast.success(
@@ -112,27 +112,24 @@ const BannedListTab = () => {
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar
                   src={item.avatarImageUrl}
-                  name={item.fullName || item.email}
+                  name={item.fullName}
                   size={40}
                 />
                 <div className="flex flex-col min-w-0">
                   <span className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">
-                    {item.fullName || item.email || `User #${item.accountId}`}
+                    {item.fullName || `User #${item.accountId}`}
                   </span>
-                  {item.email && (
-                    <span className="text-xs text-neutral-500 dark:text-[#AAAAAA] truncate">
-                      {item.email}
-                    </span>
-                  )}
+                  {/* RC-08: raw email is PII and is no longer returned/rendered. */}
+                  <span className="text-xs text-neutral-500 dark:text-[#AAAAAA] truncate">
+                    {pl.bannedTabShort || "Bị cấm"}
+                  </span>
                 </div>
               </div>
 
               <button
                 type="button"
-                className="shrink-0 text-xs font-semibold px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-[#3F3F3F] text-neutral-700 dark:text-neutral-200 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-900/50 transition-all disabled:opacity-50 flex items-center gap-1.5"
-                onClick={() =>
-                  handleUnban(item.accountId, item.fullName || item.email)
-                }
+                className="shrink-0 min-h-[36px] text-xs font-semibold px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-[#3F3F3F] text-neutral-700 dark:text-neutral-200 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-900/50 transition-all disabled:opacity-50 flex items-center gap-1.5"
+                onClick={() => handleUnban(item.accountId, item.fullName)}
                 disabled={isUnbanning}
               >
                 <UserCheck size={14} />

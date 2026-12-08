@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo, useLayoutEffect } from "react"
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  useLayoutEffect,
+} from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { selectCurrentToken } from "@/store/slices/authSlice"
 import {
@@ -45,7 +52,11 @@ import {
   useGetRoomStateQuery,
   useGetRoomParticipantsQuery,
 } from "@/store/api/roomsApi"
-import { normalizeCoHost } from "@/features/co-host/constants"
+import {
+  CO_HOST_PERMISSIONS,
+  hasCoHostPermission,
+  normalizeCoHost,
+} from "@/features/co-host/constants"
 import { useChatManager } from "@/features/video-call/hooks/useChatManager"
 import { useSubtitleControls } from "@/features/video-call/hooks/useSubtitleControls"
 import { useDeviceSelection } from "@/features/rooms/hooks/useDeviceSelection"
@@ -56,6 +67,7 @@ import {
 import RoomSettingsModal from "@/features/video-call/components/settings/RoomSettingsModal"
 import {
   canViewSpeakingTimeBalance,
+  isCustomRoom,
   isRoomHost,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -119,8 +131,15 @@ const GlobalCallContent = ({
   // cath-api room id separately (callInfo.apiRoomId). Every room-governance
   // call and the SignalR room group must use the numeric id.
   const urlRoomId = callInfo?.roomId || roomData?.id
+  // Canonical RTK Query key: a positive integer cath-api room id, else null.
+  // A "class-42" string or numeric string must never become a cache key.
+  const numericApiRoomId = Number(
+    callInfo?.apiRoomId ?? roomData?.id ?? callInfo?.roomId,
+  )
   const apiRoomId =
-    callInfo?.apiRoomId ?? (Number(urlRoomId) > 0 ? Number(urlRoomId) : null)
+    Number.isInteger(numericApiRoomId) && numericApiRoomId > 0
+      ? numericApiRoomId
+      : null
   const currentRoomId = apiRoomId ?? urlRoomId
   const isAISession = callInfo?.isAISession ?? false
 
@@ -243,6 +262,79 @@ const GlobalCallContent = ({
   const allParticipants = useParticipants()
   const localPart = useLocalParticipant()
   const localParticipant = localPart?.localParticipant ?? null
+
+  // Room policy + co-host state are read before the SignalR subscription so
+  // the RoomSettingsChanged handler can compare previous policy, gate the mic
+  // and patch the same canonical cache key ControlBar reads.
+  const isHostUser = isRoomHost(roomData, user?.accountId)
+  const { data: liveCoHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const liveCoHost = normalizeCoHost(liveCoHostData)
+  const canSelfUnmute =
+    isHostUser ||
+    hasCoHostPermission(
+      liveCoHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.ALLOW_SELF_UNMUTE,
+    )
+  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const roomStateSettings =
+    (roomStateData?.data ?? roomStateData)?.settings ?? {}
+
+  // Neutral self-unmute policy notice: Custom rooms must say "members", not
+  // "students". Shared toast id dedups the SignalR push against the legacy
+  // moderation DataPacket so a policy change never double-toasts.
+  const notifySelfUnmutePolicy = useCallback(
+    (allow) => {
+      const pl = t.rooms?.videoCall?.participantList || {}
+      const isCustom = isCustomRoom(roomData?.roomType)
+      const onText = isCustom
+        ? pl.selfUnmuteOnRoom || pl.selfUnmuteOn
+        : pl.selfUnmuteOn
+      const offText = isCustom
+        ? pl.selfUnmuteOffRoom || pl.selfUnmuteOff
+        : pl.selfUnmuteOff
+      toast.info(allow ? onText : offText, { id: "self-unmute-policy" })
+    },
+    [t, roomData?.roomType],
+  )
+
+  // Applies `allowSelfUnmute` to the cache, force-mutes an already-open mic
+  // when the member may no longer self-unmute, then announces the change.
+  const handleSelfUnmutePolicyChange = useCallback(
+    (allow) => {
+      if (apiRoomId) {
+        dispatch(
+          roomsApi.util.updateQueryData("getRoomState", apiRoomId, (draft) =>
+            applyRoomSettingsChanged(draft, { allowSelfUnmute: allow }),
+          ),
+        )
+        dispatch(
+          roomsApi.util.invalidateTags([{ type: "RoomState", id: apiRoomId }]),
+        )
+      }
+      if (!allow && !canSelfUnmute) {
+        try {
+          if (localParticipant?.isMicrophoneEnabled) {
+            localParticipant.setMicrophoneEnabled(false)
+          }
+        } catch {
+          /* ignore mic-lock errors */
+        }
+      }
+      notifySelfUnmutePolicy(allow)
+    },
+    [
+      apiRoomId,
+      canSelfUnmute,
+      localParticipant,
+      dispatch,
+      notifySelfUnmutePolicy,
+    ],
+  )
 
   // Ticket 04 (egress): live high-quality state. Initialised from the token
   // and kept in sync from the RoomState cache (single store) + moderation channel.
@@ -499,7 +591,10 @@ const GlobalCallContent = ({
     }
   }, [sessionRecordings, t])
 
-  useVideoChatSignalR(
+  const {
+    isConnected: isSignalRConnected,
+    connection: signalRConnection,
+  } = useVideoChatSignalR(
     sessionId,
     token,
     (event, data) => {
@@ -507,14 +602,36 @@ const GlobalCallContent = ({
         // Ticket 01: single store = RTK Query cache. Patch the room state in
         // place so every client (incl. late joiners) reflects policy instantly.
         const settings = data?.settings
-        if (settings && currentRoomId) {
+        if (settings && apiRoomId) {
+          const previousAllowSelfUnmute =
+            typeof roomStateSettings.allowSelfUnmute === "boolean"
+              ? roomStateSettings.allowSelfUnmute
+              : true
           dispatch(
-            roomsApi.util.updateQueryData(
-              "getRoomState",
-              currentRoomId,
-              (draft) => applyRoomSettingsChanged(draft, settings),
+            roomsApi.util.updateQueryData("getRoomState", apiRoomId, (draft) =>
+              applyRoomSettingsChanged(draft, settings),
             ),
           )
+          dispatch(
+            roomsApi.util.invalidateTags([{ type: "RoomState", id: apiRoomId }]),
+          )
+          // RC-06: when self-unmute is revoked, drop an already-open mic
+          // immediately (not on the next click) and announce it neutrally.
+          if (
+            typeof settings.allowSelfUnmute === "boolean" &&
+            settings.allowSelfUnmute !== previousAllowSelfUnmute
+          ) {
+            if (!settings.allowSelfUnmute && !canSelfUnmute) {
+              try {
+                if (localParticipant?.isMicrophoneEnabled) {
+                  localParticipant.setMicrophoneEnabled(false)
+                }
+              } catch {
+                /* ignore mic-lock errors */
+              }
+            }
+            notifySelfUnmutePolicy(settings.allowSelfUnmute)
+          }
         }
         return
       }
@@ -527,7 +644,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 draft.coHost = coHost
                   ? {
@@ -541,7 +658,7 @@ const GlobalCallContent = ({
             ),
           )
           dispatch(
-            roomsApi.util.updateQueryData("getRoomCoHost", currentRoomId, () =>
+            roomsApi.util.updateQueryData("getRoomCoHost", apiRoomId, () =>
               coHost
                 ? {
                     coHostAccountId: coHost.accountId,
@@ -670,7 +787,7 @@ const GlobalCallContent = ({
         watchTogether.stopLocal?.()
       }
     },
-    currentRoomId,
+    apiRoomId,
   )
 
   const prevConnectionState = useRef(connectionState)
@@ -698,19 +815,9 @@ const GlobalCallContent = ({
   }, [connectionState, isRecording, t])
 
   const videoCallState = useVideoCall(t)
-  const isHostUser = isRoomHost(roomData, user?.accountId)
-  // Ticket 05: co-host + server policies for share/record gates.
-  const { data: liveCoHostData } = useGetRoomCoHostQuery(currentRoomId, {
-    skip: !currentRoomId,
-  })
-  const liveCoHost = normalizeCoHost(liveCoHostData)
   // Ticket 02: student-share + member-recording gates come from the room-state
-  // cache (single store) instead of standalone policy GETs.
-  const { data: roomStateData } = useGetRoomStateQuery(currentRoomId, {
-    skip: !currentRoomId,
-  })
-  const roomStateSettings =
-    (roomStateData?.data ?? roomStateData)?.settings ?? {}
+  // cache (single store). The state + co-host slice are read above so the
+  // SignalR RoomSettingsChanged handler can read the previous policy.
   const allowStudentShare = roomStateSettings.allowStudentShare ?? true
   const allowMemberRecording = roomStateSettings.allowMemberRecording ?? true
 
@@ -918,11 +1025,9 @@ const GlobalCallContent = ({
         }
 
         if (data.action === "SELF_UNMUTE_POLICY") {
-          toast.info(
-            data.allow
-              ? pl.selfUnmuteOn || "Host đã cho phép học viên tự bật mic."
-              : pl.selfUnmuteOff || "Host đã tắt quyền học viên tự bật mic.",
-          )
+          // Legacy moderation DataPacket — same shared toast id and cache patch
+          // as the SignalR RoomSettingsChanged handler so it never double-toasts.
+          handleSelfUnmutePolicyChange(data.allow !== false)
           return
         }
 
@@ -944,7 +1049,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = {
@@ -970,7 +1075,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = {
@@ -999,7 +1104,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = { ...draft.settings, highQuality: enabled }
@@ -1022,7 +1127,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = { ...draft.settings, roomLocked: locked }
@@ -1083,7 +1188,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = {
@@ -1129,6 +1234,7 @@ const GlobalCallContent = ({
 
         if (data.action === "KICK_PARTICIPANT") {
           toast.error(pl.kickedByHost || "Bạn đã bị Host mời ra khỏi phòng.", {
+            id: "participant-kicked",
             duration: 5000,
           })
           actions.handleLeaveSession()
@@ -1181,9 +1287,11 @@ const GlobalCallContent = ({
     liveCoHost,
     actions,
     currentRoomId,
+    apiRoomId,
     dispatch,
     isRecording,
     recordingState,
+    handleSelfUnmutePolicyChange,
     t.rooms?.videoCall?.participantList,
   ])
 
@@ -1194,6 +1302,8 @@ const GlobalCallContent = ({
     activeSessionId,
     language,
     t,
+    signalRConnection,
+    isSignalingConnected: isSignalRConnected,
   })
 
   // ── Student Floating Speaking Widget ──
@@ -1427,6 +1537,7 @@ const GlobalCallContent = ({
       isInCall,
       isPiP,
       showLeaveModal,
+      isConnected,
       currentRoomId,
       callInfo,
       localMetadata,

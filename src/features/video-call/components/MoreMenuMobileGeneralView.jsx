@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import { useSelector } from "react-redux"
 import { toast } from "react-hot-toast"
 import {
@@ -15,7 +15,14 @@ import {
   Split,
   Clapperboard,
   Lock,
+  Gamepad2,
+  Sparkles,
+  Sun,
+  Moon,
+  SunMoon,
 } from "lucide-react"
+import { useTheme } from "@/shared/context/ThemeContext"
+import GameSetupModal from "@/features/games/components/shared/GameSetupModal"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSessionTimer } from "../hooks/useSessionTimer"
@@ -33,6 +40,7 @@ const MoreMenuMobileGeneralView = ({
   setShowSubtitlePicker,
 }) => {
   const { t } = useLanguage()
+  const { theme, setTheme } = useTheme()
   const { isBreakoutActive } = useSelector((s) => s.videoCall)
   const {
     showParticipants,
@@ -41,6 +49,8 @@ const MoreMenuMobileGeneralView = ({
     setShowChat,
     showSpeakingTimeBalance,
     setShowSpeakingTimeBalance,
+    showVirtualBackground,
+    setShowVirtualBackground,
     showBreakout,
     setShowBreakout,
     participants,
@@ -69,7 +79,9 @@ const MoreMenuMobileGeneralView = ({
     setShowWatchTogether,
   } = useGlobalVideoCall()
 
-  const { isHost } = useGameControlStatus()
+  const { isHost, canStartGame, gameDisabledReason } = useGameControlStatus()
+
+  const [showGameSetup, setShowGameSetup] = useState(false)
 
   const { formattedRemaining, formattedMax, hasDuration } = useSessionTimer(
     room?.createDate,
@@ -91,9 +103,9 @@ const MoreMenuMobileGeneralView = ({
         <div
           className={`flex items-center justify-center text-base font-medium rounded-xl py-2 px-5 h-12 w-full transition-all ${
             closingRemainingSeconds !== null && closingRemainingSeconds <= 60
-              ? "bg-red-100 text-red-700 border border-red-300 font-bold animate-pulse shadow-sm"
+              ? "bg-red-100 text-red-700 border border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60 font-bold animate-pulse shadow-sm"
               : closingRemainingSeconds !== null && closingRemainingSeconds <= 300
-              ? "bg-amber-100 text-amber-900 border border-amber-300 font-bold animate-pulse shadow-sm"
+              ? "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900/60 font-bold animate-pulse shadow-sm"
               : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
           }`}
         >
@@ -137,6 +149,54 @@ const MoreMenuMobileGeneralView = ({
               {unreadMessages > 9 ? "9+" : unreadMessages}
             </span>
           )}
+        </button>
+      </div>
+
+      {/* RC-11: Games and Backgrounds & Effects are surfaced at the top level
+          of the mobile More menu instead of being buried in Settings. */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            if (!canStartGame) return
+            setShowGameSetup(true)
+          }}
+          disabled={!canStartGame}
+          title={gameDisabledReason || undefined}
+          aria-label={t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
+          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
+            !canStartGame
+              ? "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-400 dark:text-neutral-500 opacity-60 cursor-not-allowed"
+              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
+          }`}
+        >
+          <Gamepad2 size={20} className="shrink-0" />
+          <span className="truncate">
+            {t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowVirtualBackground(!showVirtualBackground)
+            setShowMoreMenu(false)
+          }}
+          aria-label={
+            t?.rooms?.videoCall?.backgroundsAndEffects ||
+            "Nền và hiệu ứng"
+          }
+          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
+            showVirtualBackground
+              ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
+              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
+          }`}
+        >
+          <Sparkles size={20} className="shrink-0" />
+          <span className="truncate">
+            {t?.rooms?.videoCall?.backgroundsAndEffects ||
+              "Nền và hiệu ứng"}
+          </span>
         </button>
       </div>
 
@@ -348,19 +408,84 @@ const MoreMenuMobileGeneralView = ({
         {t?.rooms?.videoCall?.copyLink || "Sao chép liên kết"}
       </button>
 
+      {/* RC-11: Dark / Light / System theme toggle directly in the mobile menu. */}
+      <div
+        className="rounded-xl bg-[#F5F5F5] dark:bg-[#272727] p-2"
+        role="group"
+        aria-label={t?.nav?.themeTitle || "Giao diện"}
+      >
+        <div className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
+          {t?.nav?.themeTitle || "Giao diện"}
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {[
+            {
+              key: "light",
+              icon: Sun,
+              label: t?.nav?.themeLight || "Sáng",
+              iconClass: "text-amber-500",
+            },
+            {
+              key: "dark",
+              icon: Moon,
+              label: t?.nav?.themeDark || "Tối",
+              iconClass: "text-amber-400",
+            },
+            {
+              key: "system",
+              icon: SunMoon,
+              label: t?.nav?.themeSystem || "Hệ thống",
+              iconClass: "text-slate-500 dark:text-neutral-400",
+            },
+          ].map((option) => {
+            const OptionIcon = option.icon
+            const isActive = theme === option.key
+            return (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setTheme(option.key)}
+                aria-pressed={isActive}
+                className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold transition-colors ${
+                  isActive
+                    ? "bg-white text-neutral-900 shadow-sm dark:bg-[#3D3D3D] dark:text-white"
+                    : "text-neutral-600 hover:text-neutral-900 dark:text-[#AAAAAA] dark:hover:text-white"
+                }`}
+              >
+                <OptionIcon
+                  size={14}
+                  className={`shrink-0 ${option.iconClass}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{option.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       {/* Q10: troubleshoot đã move ra RoomHeader, xóa khỏi More menu */}
       <div className="grid grid-cols-1 gap-3">
         <button
           type="button"
           onClick={() => setShowMobileSettings(true)}
-          title={t?.common?.settings || "Cài đặt"}
-          aria-label={t?.common?.settings || "Cài đặt"}
+          title={t?.header?.settings || "Settings"}
+          aria-label={t?.header?.settings || "Settings"}
           className="h-16 bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D] rounded-xl flex items-center justify-center gap-2 font-medium transition-colors"
         >
           <Settings size={24} />
-          <span>{t?.common?.settings || "Cài đặt"}</span>
+          <span>{t?.header?.settings || "Settings"}</span>
         </button>
       </div>
+
+      {/* Host game setup stays available from the top-level mobile menu. */}
+      <GameSetupModal
+        open={showGameSetup}
+        onClose={() => {
+          setShowGameSetup(false)
+          setShowMoreMenu(false)
+        }}
+      />
     </>
   )
 }

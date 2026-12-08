@@ -112,7 +112,7 @@ import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect
 import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
-import { Navigate } from "react-router-dom"
+import { Navigate, redirect } from "react-router-dom"
 import { AuthGuard, CommunityGuard, RoleGuard } from "@/shared/components"
 import RouteErrorBoundary from "@/shared/components/RouteErrorBoundary"
 import WorkspaceGuestGate from "@/features/navigation/components/WorkspaceGuestGate"
@@ -330,6 +330,17 @@ const VocabularyNotebookPage = lazy(
 const LearningPathCalendarPage = lazy(
   () => import("@/features/learning-path/pages/LearningPathCalendarPage"),
 )
+
+// `/:lang/workspace/rooms` is a legacy language-prefixed alias for the
+// workspace rooms page. Only the four supported locales redirect; any other
+// `:lang` (e.g. `/xx/workspace/rooms`) must still render a 404 (RC-10).
+const WORKSPACE_ROOMS_LANGS = new Set(["vi", "en", "ja", "zh"])
+
+export const workspaceRoomsLangLoader = ({ params } = {}) => {
+  const lang = String(params?.lang || "")
+  if (!WORKSPACE_ROOMS_LANGS.has(lang)) return null
+  return redirect("/workspace/rooms")
+}
 
 const routesConfig = [
   {
@@ -900,6 +911,13 @@ const routesConfig = [
       {
         path: "/:lang/pricing",
         element: <Navigate to="/pricing" replace />,
+      },
+
+      // Language-prefixed workspace rooms alias → canonical workspace route.
+      {
+        path: "/:lang/workspace/rooms",
+        loader: workspaceRoomsLangLoader,
+        element: <PageNotFound />,
       },
 
       // Language-prefixed video call route

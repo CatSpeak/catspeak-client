@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef, useMemo } from "react"
 import { useParams, useLocation, useNavigate, Navigate } from "react-router-dom"
 import { useSelector, useDispatch } from "react-redux"
 import { useMaybeRoomContext } from "@livekit/components-react"
+import { ConnectionState, RoomEvent } from "livekit-client"
 import { toast } from "react-hot-toast"
 import { useAuth } from "@/features/auth"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
@@ -70,6 +71,25 @@ export const VideoCallProvider = ({ children }) => {
   const { isCallReady } = useGlobalVideoCall()
   const lkRoom = useMaybeRoomContext()
 
+  // RC-03: during a network drop LiveKit enters Reconnecting and stale
+  // session-bound requests would fire spurious 404s. Derive the flag from the
+  // room's current state and keep it live via the connection event.
+  const [isReconnectFlagSet, setIsReconnectFlagSet] = useState(false)
+  const isReconnecting =
+    lkRoom?.state != null
+      ? lkRoom.state === ConnectionState.Reconnecting
+      : isReconnectFlagSet
+
+  useEffect(() => {
+    if (!lkRoom || typeof lkRoom.on !== "function") return undefined
+    const syncConnectionState = (state) =>
+      setIsReconnectFlagSet(state === ConnectionState.Reconnecting)
+    lkRoom.on(RoomEvent.ConnectionStateChanged, syncConnectionState)
+    return () => {
+      lkRoom.off(RoomEvent.ConnectionStateChanged, syncConnectionState)
+    }
+  }, [lkRoom])
+
   const isClassRoom = roomId && roomId.startsWith("class-")
   const isLearningPathRoom = Boolean(
     (roomId && (roomId.startsWith("lp_") || roomId.startsWith("lp-"))) ||
@@ -134,7 +154,7 @@ export const VideoCallProvider = ({ children }) => {
   // Otherwise, render the normal waiting → joining → in-call flow
   return (
     <VideoCallErrorBoundary>
-      <VideoCallProviderInner roomId={roomId} lang={lang}>
+      <VideoCallProviderInner roomId={roomId} lang={lang} isReconnecting={isReconnecting}>
         {children}
       </VideoCallProviderInner>
     </VideoCallErrorBoundary>
@@ -142,7 +162,7 @@ export const VideoCallProvider = ({ children }) => {
 }
 
 // ─── Inner provider (only rendered for new calls, not returns) ──────────
-const VideoCallProviderInner = ({ children, roomId, lang }) => {
+const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false }) => {
   const location = useLocation()
   const navigate = useNavigate()
   const dispatch = useDispatch()
@@ -157,19 +177,33 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
   const isAISession = location.state?.isAISession === true
 
   // Phase state machine — skip waiting if from queue, or go to ended if returned from call
+  const endedOnArrival =
+    location.state?.callEnded === true ||
+    location.state?.sessionEndReason === "host_ended" ||
+    location.state?.reason === "host_ended"
   const [phase, setPhase] = useState(
-    location.state?.callEnded ? "ended" : fromQueue ? "joining" : "verifying",
+    endedOnArrival ? "ended" : fromQueue ? "joining" : "verifying",
   )
 
   // Sync phase if location.state updates after initial mount (e.g., when ending a call)
   useEffect(() => {
-    if (location.state?.callEnded) {
+    const shouldEnd =
+      location.state?.callEnded === true ||
+      location.state?.sessionEndReason === "host_ended" ||
+      location.state?.reason === "host_ended"
+    if (shouldEnd) {
       setPhase("ended")
     } else if (phase === "ended") {
       verifyTriggered.current = false
       setPhase(fromQueue ? "joining" : "verifying")
     }
-  }, [location.state?.callEnded, phase, fromQueue])
+  }, [
+    location.state?.callEnded,
+    location.state?.sessionEndReason,
+    location.state?.reason,
+    phase,
+    fromQueue,
+  ])
 
   // If the active call ends (or user leaves), phase returns to "waiting" lobby
   useEffect(() => {
@@ -219,6 +253,38 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
       null,
   )
 
+  // RC-08: signed invite links and legacy passwords must never stay in the
+  // address bar (referrer leaks, screenshots, chat previews). Read them once on
+  // mount and scrub the URL immediately; keep the values in refs.
+  const inviteTokenRef = useRef(null)
+  const passwordRef = useRef(null)
+  const credentialsScrubbedRef = useRef(false)
+  // Queue state is cleared right before auto-join, so keep the matched session
+  // id in a ref for the token request (RC-01).
+  const queueSessionIdRef = useRef(null)
+
+  useEffect(() => {
+    if (credentialsScrubbedRef.current) return
+    credentialsScrubbedRef.current = true
+    if (typeof window === "undefined") return
+
+    const params = new URLSearchParams(location.search)
+    const invite = params.get("invite")
+    const pwd = params.get("pwd")
+    if (invite) inviteTokenRef.current = invite
+    if (pwd) passwordRef.current = pwd
+    if (!invite && !pwd) return
+
+    params.delete("invite")
+    params.delete("pwd")
+    const query = params.toString()
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${location.pathname}${query ? `?${query}` : ""}${location.hash || ""}`,
+    )
+  }, [location.hash, location.pathname, location.search])
+
   // Check active role override (student mode vs teacher mode).
   const isTeacher = isRoleResolved
     ? !!isRoleTeacher
@@ -263,7 +329,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
       : null
 
   const { data: classRoomLiveData } = useGetRoomByIdQuery(apiRoomId, {
-    skip: !isClassRoom || !apiRoomId,
+    skip: !isClassRoom || !apiRoomId || isReconnecting,
   })
   const classRoomLiveCount =
     classRoomLiveData?.data?.currentParticipantCount ??
@@ -348,7 +414,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
 
   // Ticket 04: pre-join approval gate state, read from the RoomState cache.
   const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
-    skip: !apiRoomId,
+    skip: !apiRoomId || isReconnecting,
   })
   const roomStatePayload = roomStateData?.data ?? roomStateData
   const requireApproval = roomStatePayload?.settings?.requireApproval ?? false
@@ -417,7 +483,8 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
       !user ||
       isLoadingRoomData ||
       isLoadingUser ||
-      fromQueue // Queue-matched users skip password check
+      fromQueue || // Queue-matched users skip password check
+      isReconnecting
     ) {
       return
     }
@@ -434,10 +501,13 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
     ;(async () => {
       try {
         const searchParams = new URLSearchParams(location.search)
-        const pwdParam = searchParams.get("pwd")
+        const pwdParam = passwordRef.current || searchParams.get("pwd")
+        const inviteToken =
+          inviteTokenRef.current || searchParams.get("invite")
         const payload = {
           roomId: Number(roomId),
           ...(pwdParam ? { password: pwdParam } : {}),
+          ...(inviteToken ? { inviteToken } : {}),
         }
         const result = await verifyJoinRoom(payload).unwrap()
         const isAuthorized = result?.authorized ?? result?.data?.authorized
@@ -457,6 +527,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
     isLoadingRoomData,
     isLoadingUser,
     fromQueue,
+    isReconnecting,
     roomId,
     location.search,
     phase,
@@ -470,6 +541,9 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
       const result = await verifyJoinRoom({
         roomId: Number(roomId),
         password,
+        ...(inviteTokenRef.current
+          ? { inviteToken: inviteTokenRef.current }
+          : {}),
       }).unwrap()
 
       if (result.authorized) {
@@ -623,6 +697,14 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         const livekitTokenBody = {
           roomId: Number(roomId),
         }
+        // RC-01: queue matches must reuse the session the matcher created,
+        // otherwise join governance treats them as a second, new participant.
+        const queueSessionId = Number(
+          queueSessionIdRef.current ?? location.state?.sessionId,
+        )
+        if (Number.isInteger(queueSessionId) && queueSessionId > 0) {
+          livekitTokenBody.sessionId = queueSessionId
+        }
         const tokenRes = await getLivekitToken(livekitTokenBody).unwrap()
         token = tokenRes?.participantToken
         serverUrl = tokenRes?.serverUrl
@@ -665,9 +747,12 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
         cameraOn,
       })
 
-      // Stop preview tracks before entering the call & give iOS hardware 300ms to release
+      // Stop preview tracks before entering the call & give iOS hardware 300ms
+      // to release only when a preview track was actually published (RC-03/13).
       await cleanupMediaPreview()
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      if (micOn || cameraOn) {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
 
       // Build the call path for PiP return navigation
       const callPath = `/${lang || language}/meet/${roomId}`
@@ -719,48 +804,57 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
       }
 
       const backendMessage = err?.data?.message || err?.data
+      const errorCode = err?.data?.errorCode ?? err?.data?.error_code
+      const isRoomLocked = errorCode === "ROOM_LOCKED"
       const isBanned =
-        err?.status === 403 &&
-        typeof backendMessage === "string" &&
-        (backendMessage.includes("cấm") ||
-          backendMessage.includes("banned") ||
-          backendMessage.includes("禁止"))
+        errorCode === "PARTICIPANT_BANNED" ||
+        (err?.status === 403 &&
+          typeof backendMessage === "string" &&
+          (backendMessage.includes("cấm") ||
+            backendMessage.includes("banned") ||
+            backendMessage.includes("禁止")))
 
       let errorMsg = ""
-      if (isBanned || (err?.status === 403 && !isClassRoom)) {
+      // Distinct ids keep lock/ban/invite toasts from deduping into one
+      // misleading message (RC-08).
+      let toastId = "class-room-join-error"
+      if (isRoomLocked) {
+        toastId = "room-locked"
+        errorMsg =
+          t.rooms?.videoCall?.roomLocked ||
+          "Phòng đã bị khóa. Vui lòng chờ Host mở khóa hoặc xin vào lại."
+      } else if (isBanned) {
+        toastId = "participant-banned"
         errorMsg =
           t.rooms?.videoCall?.participantList?.bannedFromRoom ||
-          (language === "en"
-            ? "Your account has been banned from joining this room by the Host."
-            : language === "zh"
-              ? "您的账号已被 Host 禁止加入此房间。"
-              : "Tài khoản của bạn đã bị cấm truy cập vào phòng này bởi Host.")
+          "Your account has been banned from joining this room by the Host."
+      } else if (errorCode === "INVITE_LINK_INVALID") {
+        toastId = "invite-link-invalid"
+        errorMsg =
+          t.rooms?.videoCall?.inviteLinkInvalid ||
+          "Liên kết mời không hợp lệ hoặc đã hết hạn. Vui lòng xin Host gửi lại."
       } else if (isClassRoom && err?.status) {
         const status = err.status
         const errorBody = err.data?.message || err.data
 
         if (status === 404 || errorBody === "CLASS_NOT_FOUND") {
           errorMsg =
-            language === "vi"
-              ? "Lớp học không tồn tại hoặc đã kết thúc."
-              : "Class not found or has finished."
+            t.rooms?.videoCall?.error?.classNotFound ||
+            "Class not found or has finished."
         } else if (status === 403) {
           if (errorBody === "NO_ACTIVE_SESSION") {
             errorMsg =
-              language === "vi"
-                ? "Không có buổi học nào đang diễn ra. Bạn chỉ có thể vào lớp từ 5 phút trước giờ học cho đến khi buổi học kết thúc."
-                : "No active session. You can only join from 5 minutes before start time until the end of the session."
+              t.rooms?.videoCall?.error?.noActiveSession ||
+              "No active session. You can only join from 5 minutes before start time until the end of the session."
           } else {
             errorMsg =
-              language === "vi"
-                ? "Không phải lớp học của bạn."
-                : "Access denied. This is not your class."
+              t.rooms?.videoCall?.error?.notYourClass ||
+              "Access denied. This is not your class."
           }
         } else if (status === 400 || errorBody === "ROOM_NOT_CREATED") {
           errorMsg =
-            language === "vi"
-              ? "Chưa đến giờ lớp học bắt đầu"
-              : "It's not time for class yet."
+            t.rooms?.videoCall?.error?.classNotStarted ||
+            "It's not time for class yet."
         }
       } else if (typeof backendMessage === "string" && backendMessage.trim()) {
         errorMsg = backendMessage
@@ -770,9 +864,16 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
           "Failed to connect to video service. Please try again."
       }
 
+      // A 404 while LiveKit is reconnecting is usually the stale-session probe
+      // racing the network drop; do not surface two spurious errors (RC-03).
+      if (isReconnecting && err?.status === 404) {
+        setPhase("waiting")
+        return
+      }
+
       // Fixed id keeps a failed JoinRoom retry loop from stacking 50 toasts.
       toast.error(errorMsg, {
-        id: "class-room-join-error",
+        id: toastId,
         duration: 5000,
       })
       setPhase("waiting")
@@ -793,12 +894,14 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
     if (
       shouldAutoJoin &&
       !autoJoinTriggered.current &&
+      !isReconnecting &&
       user &&
       room &&
       !isLoadingUser &&
       !isLoadingRoom
     ) {
       autoJoinTriggered.current = true
+      queueSessionIdRef.current = location.state?.sessionId ?? null
       // Clear fromQueue state to prevent re-trigger on page refresh
       navigate(location.pathname + location.search, { replace: true, state: {} })
       // Auto-join with mic/camera OFF, bypassing room-full check
@@ -807,6 +910,7 @@ const VideoCallProviderInner = ({ children, roomId, lang }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     shouldAutoJoin,
+    isReconnecting,
     user,
     room,
     isLoadingUser,

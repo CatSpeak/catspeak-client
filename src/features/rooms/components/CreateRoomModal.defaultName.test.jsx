@@ -260,6 +260,28 @@ describe("BA-BUG-03: room name optional with default fallback", () => {
       controller.cleanup()
     })
 
+    it("preserves a selected maxParticipants of 4 and requiredLevel of B1", async () => {
+      const controller = renderHook(() => useCreateCustomRoomForm(true))
+
+      act(() => {
+        controller.hook.handleChange("maxParticipants", 4)
+      })
+      act(() => {
+        controller.hook.handleChange("selectedLevel", "B1")
+      })
+
+      await act(async () => {
+        await controller.hook.submitCreate()
+      })
+
+      expect(state.createAdvancedRoom).toHaveBeenCalledTimes(1)
+      const payload = state.createAdvancedRoom.mock.calls[0][0]
+      expect(payload.get("maxParticipants")).toBe("4")
+      expect(payload.get("requiredLevel")).toBe("B1")
+
+      controller.cleanup()
+    })
+
     it("still rejects names longer than 50 characters", async () => {
       const controller = renderHook(() => useCreateCustomRoomForm(true))
 
@@ -274,6 +296,106 @@ describe("BA-BUG-03: room name optional with default fallback", () => {
       expect(controller.hook.nameError).toBe(viRooms.customRooms.nameMaxLength)
 
       controller.cleanup()
+    })
+  })
+
+  describe("RC-10: custom room max participants lower bound", () => {
+    const renderCustomFields = (overrides = {}) => {
+      const handleChange = vi.fn()
+      const formData = {
+        name: "",
+        topics: [],
+        selectedLevel: "B1",
+        isPrivate: false,
+        password: "",
+        maxParticipants: 4,
+        description: "",
+        languageType: "",
+        ...overrides.formData,
+      }
+      const container = document.createElement("div")
+      document.body.appendChild(container)
+      const root = createRoot(container)
+      act(() => {
+        root.render(
+          <CreateRoomFormFields
+            mode="custom"
+            formData={formData}
+            thumbnailFile={null}
+            setThumbnailFile={vi.fn()}
+            handleChange={overrides.handleChange ?? handleChange}
+            handleTopicChange={vi.fn()}
+            isQuotaFull={false}
+            selectedLanguage="English"
+            nameError=""
+            passwordError=""
+            t={{ rooms: viRooms }}
+          />,
+        )
+      })
+      return {
+        container,
+        root,
+        handleChange: overrides.handleChange ?? handleChange,
+      }
+    }
+
+    const cleanup = ({ container, root }) => {
+      act(() => root.unmount())
+      container.remove()
+    }
+
+    it("sets min=2 on both the slider and the number input", () => {
+      const utils = renderCustomFields()
+
+      expect(
+        utils.container
+          .querySelector("#custom-room-max-participants")
+          .getAttribute("min"),
+      ).toBe("2")
+      expect(
+        utils.container
+          .querySelector("#custom-room-max-participants-input")
+          .getAttribute("min"),
+      ).toBe("2")
+
+      cleanup(utils)
+    })
+
+    it("keeps a valid value like 4 untouched on blur", () => {
+      const handleChange = vi.fn()
+      const utils = renderCustomFields({
+        formData: { maxParticipants: 4 },
+        handleChange,
+      })
+      const input = utils.container.querySelector(
+        "#custom-room-max-participants-input",
+      )
+
+      act(() => {
+        input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+      })
+
+      expect(handleChange).not.toHaveBeenCalled()
+      cleanup(utils)
+    })
+
+    it("clamps a value below 2 up to 2 (never up to 5) on blur", () => {
+      const handleChange = vi.fn()
+      const utils = renderCustomFields({
+        formData: { maxParticipants: 1 },
+        handleChange,
+      })
+      const input = utils.container.querySelector(
+        "#custom-room-max-participants-input",
+      )
+
+      act(() => {
+        input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+      })
+
+      expect(handleChange).toHaveBeenCalledWith("maxParticipants", 2)
+      cleanup(utils)
     })
   })
 })

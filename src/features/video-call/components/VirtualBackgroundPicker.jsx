@@ -30,14 +30,10 @@ const VirtualBackgroundPicker = ({ onApply, className = "" }) => {
   const samples = Array.isArray(samplesResponse) ? samplesResponse : []
 
   // Fetch current active background — handle both single-level and
-  // double-nested (data.data) shapes produced by baseApi normalization, and
-  // force refetch on mount so re-entering waiting room always reflects server.
-  const { data: currentBackgroundResponse } = useGetCurrentBackgroundQuery(
-    undefined,
-    {
-      refetchOnMountOrArgChange: true,
-    },
-  )
+  // double-nested (data.data) shapes produced by baseApi normalization. This
+  // reads the shared RTK Query cache entry (no forced refetch) so opening the
+  // picker does not re-issue GET /backgrounds/current on every mount.
+  const { data: currentBackgroundResponse } = useGetCurrentBackgroundQuery()
   const activeUrl =
     currentBackgroundResponse?.activeBackgroundUrl ??
     currentBackgroundResponse?.data?.activeBackgroundUrl ??

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useRef, useState, useEffect } from "react"
 import { useDispatch } from "react-redux"
 import { useNavigate } from "react-router-dom"
 import {
@@ -27,7 +27,6 @@ import {
   resetLocalEndLive,
 } from "@/features/video-call/utils/endLiveIntent"
 import {
-  getRoomSetting,
   setRoomSetting,
   ROOM_SETTING_KEYS,
 } from "@/features/video-call/utils/roomSettingHelpers"
@@ -45,6 +44,7 @@ import {
   useUpdateGamePolicyMutation,
   useUpdateHighQualityPolicyMutation,
   useUpdateRequireApprovalPolicyMutation,
+  useUpdateMemberPrivateAiPolicyMutation,
 } from "@/store/api/roomsApi"
 import {
   hasCoHostPermission,
@@ -125,9 +125,15 @@ const RoomPoliciesTab = ({ coHost }) => {
   const canManageGame = isHost
   const canManageHighQuality = isHost
 
-  // Room state cache
-  const { data: roomState } = useGetRoomStateQuery(roomId, {
-    skip: !roomId,
+  // Room state cache. Every getRoomState cache key must be a positive integer
+  // (class rooms carry "class-{id}" in the URL but a numeric RoomId upstream).
+  // The context `id` is already canonical, so prefer it over room.id.
+  const rawRoomId = roomId ?? room?.id
+  const numericRoomId = Number(rawRoomId)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const roomStatePayload = roomState?.data ?? roomState
   const allowSelfUnmute = roomStatePayload?.settings?.allowSelfUnmute ?? true
@@ -139,6 +145,8 @@ const RoomPoliciesTab = ({ coHost }) => {
   const isLocked = roomStatePayload?.settings?.roomLocked ?? false
   const requireApproval = roomStatePayload?.settings?.requireApproval ?? false
   const serverAllowGame = roomStatePayload?.settings?.allowGame ?? true
+  const allowMemberPrivateAi =
+    roomStatePayload?.settings?.allowMemberPrivateAi ?? true
 
   // Mutations
   const [updateSelfUnmute, { isLoading: isTogglingSelfUnmute }] =
@@ -159,7 +167,12 @@ const RoomPoliciesTab = ({ coHost }) => {
     useUpdateGamePolicyMutation()
   const [updateHighQualityPolicy, { isLoading: isTogglingHighQuality }] =
     useUpdateHighQualityPolicyMutation()
+  const [updateMemberPrivateAiPolicy, { isLoading: isTogglingPrivateAi }] =
+    useUpdateMemberPrivateAiPolicyMutation()
   const [endLiveApi, { isLoading: isEndingLive }] = useEndLiveSessionMutation()
+  // Anti double-click: two rapid PUTs would race and flip the server value
+  // back to the previous state (mirrors the toastBridge 700ms dedup intent).
+  const privateAiInFlightRef = useRef(false)
 
   // Local state for toggles
   const [endLiveConfirmOpen, setEndLiveConfirmOpen] = useState(false)
@@ -167,27 +180,6 @@ const RoomPoliciesTab = ({ coHost }) => {
   useEffect(() => {
     setAllowGame(serverAllowGame)
   }, [serverAllowGame])
-
-  const [memberPrivateAiAllowed, setMemberPrivateAiAllowed] = useState(() =>
-    getRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI)
-  )
-
-  useEffect(() => {
-    const handlePrivateAiChange = () => {
-      setMemberPrivateAiAllowed(
-        getRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI)
-      )
-    }
-    window.addEventListener(
-      "catspeak_member_private_ai_allowed_changed",
-      handlePrivateAiChange
-    )
-    return () =>
-      window.removeEventListener(
-        "catspeak_member_private_ai_allowed_changed",
-        handlePrivateAiChange
-      )
-  }, [roomId])
 
   // Handlers
   const handleToggleSelfUnmute = async () => {
@@ -295,25 +287,50 @@ const RoomPoliciesTab = ({ coHost }) => {
     }
   }
 
-  const handleToggleMemberPrivateAi = () => {
-    const next = !memberPrivateAiAllowed
-    setMemberPrivateAiAllowed(next)
-    setRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
-    window.dispatchEvent(new Event("catspeak_member_private_ai_allowed_changed"))
+  const handleToggleMemberPrivateAi = async () => {
+    if (!apiRoomId || privateAiInFlightRef.current) return
+    privateAiInFlightRef.current = true
+    const next = !allowMemberPrivateAi
     try {
-      const payload = new TextEncoder().encode(
-        JSON.stringify({
-          action: "TOGGLE_MEMBER_PRIVATE_AI",
-          allowed: next,
-          roomId,
+      await updateMemberPrivateAiPolicy({ id: apiRoomId, allow: next }).unwrap()
+      // Mirror the server value into the legacy session store so existing
+      // clients (ChatInput / useAiSend) stay in lockstep until they read
+      // RoomState directly.
+      setRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
+      window.dispatchEvent(new Event("catspeak_member_private_ai_allowed_changed"))
+      try {
+        const payload = new TextEncoder().encode(
+          JSON.stringify({
+            action: "TOGGLE_MEMBER_PRIVATE_AI",
+            allowed: next,
+            roomId,
+          })
+        )
+        lkRoom?.localParticipant?.publishData(payload, {
+          topic: "moderation",
+          reliable: true,
         })
+      } catch {
+        /* ignore broadcast errors */
+      }
+      toast.success(
+        next
+          ? gt.allowMemberPrivateAiOn ||
+              "Members can now use private AI chat."
+          : gt.allowMemberPrivateAiOff ||
+              "Members can no longer use private AI chat."
       )
-      lkRoom?.localParticipant?.publishData(payload, {
-        topic: "moderation",
-        reliable: true,
-      })
-    } catch {
-      /* ignore broadcast errors */
+    } catch (err) {
+      toast.error(
+        resolveCoHostErrorMessage(
+          err,
+          t,
+          pl.forbiddenPrivateAi ||
+            "You do not have permission to change the private AI policy."
+        )
+      )
+    } finally {
+      privateAiInFlightRef.current = false
     }
   }
 
@@ -593,7 +610,8 @@ const RoomPoliciesTab = ({ coHost }) => {
                 "Allow members to use private AI chat"
               }
               description={gt.allowMemberPrivateAiDesc}
-              checked={memberPrivateAiAllowed}
+              checked={allowMemberPrivateAi}
+              disabled={isTogglingPrivateAi}
               onChange={handleToggleMemberPrivateAi}
             />
           )}

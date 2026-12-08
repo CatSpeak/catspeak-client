@@ -40,7 +40,7 @@ const BackgroundsAndEffectsPanel = ({ onClose, hideTitle = false }) => {
     "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-cath-red-700 dark:[&::-webkit-scrollbar-thumb]:bg-cath-red-1000 [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb:hover]:border-0 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar]:h-[6px]"
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col h-full overflow-hidden text-foreground dark:text-white">
       {/* Header: title + close */}
       {onClose && !hideTitle && (
         <div className="flex shrink-0 items-center justify-between gap-2 pl-4 pr-1 min-h-[52px] border-b border-border dark:border-[#3F3F3F]">
@@ -51,8 +51,8 @@ const BackgroundsAndEffectsPanel = ({ onClose, hideTitle = false }) => {
           <IconButton
             variant="ghost"
             onClick={onClose}
-            title={t?.common?.close || "Đóng"}
-            aria-label={t?.common?.close || "Đóng"}
+            title={t?.close || "Đóng"}
+            aria-label={t?.close || "Đóng"}
             className="shrink-0"
           >
             <X />

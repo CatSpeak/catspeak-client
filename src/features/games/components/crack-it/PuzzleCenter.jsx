@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { ImageOff } from 'lucide-react'
 import { useGame } from "@/features/games/context/GameContext"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
@@ -7,6 +8,32 @@ const PuzzleCenter = () => {
   const { t, language } = useLanguage()
 
   const [displayMask, setDisplayMask] = useState("")
+  // RC-09: image loading/error fallback (CSP-blocked or slow pollinations.ai).
+  // Adjust state during render (repo pattern) instead of a setState effect.
+  const puzzleImageUrl = puzzle?.image_url
+  const [imgSource, setImgSource] = useState({
+    url: puzzleImageUrl,
+    retryKey: 0,
+  })
+  const [imgLoading, setImgLoading] = useState(Boolean(puzzleImageUrl))
+  const [imgError, setImgError] = useState(!puzzleImageUrl)
+
+  if (imgSource.url !== puzzleImageUrl) {
+    setImgSource({ url: puzzleImageUrl, retryKey: 0 })
+    setImgLoading(Boolean(puzzleImageUrl))
+    setImgError(!puzzleImageUrl)
+  }
+
+  const retryImage = () => {
+    if (!puzzleImageUrl) {
+      setImgLoading(false)
+      setImgError(true)
+      return
+    }
+    setImgSource((prev) => ({ ...prev, retryKey: prev.retryKey + 1 }))
+    setImgLoading(true)
+    setImgError(false)
+  }
 
   useEffect(() => {
     if (!puzzle) return;
@@ -133,11 +160,42 @@ const PuzzleCenter = () => {
     <div className="flex-1 bg-white dark:bg-[#1A1A1A] rounded-2xl shadow-sm border border-border flex flex-col md:flex-row overflow-hidden min-h-0 w-full">
       {/* Trái: Ảnh full — object-cover, không thừa khoảng trống */}
       <div className="w-full md:w-1/2 flex-1 min-h-0 p-2 sm:p-3 md:p-4 flex items-center justify-center bg-slate-50/50 dark:bg-[#242424] overflow-hidden">
-        <div className="relative h-full w-auto max-h-full aspect-square rounded-2xl overflow-hidden shadow-md border-2 md:border-4 border-white ring-1 ring-gray-100">
+        <div className="relative h-full w-auto max-h-full aspect-square rounded-2xl overflow-hidden shadow-md border-2 md:border-4 border-white ring-1 ring-gray-100 bg-slate-100 dark:bg-[#272727]">
+          {imgLoading && !imgError && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-100 dark:bg-[#272727]">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cath-red-600" />
+              <span className="text-xs font-semibold text-slate-500 dark:text-neutral-400">
+                {t.rooms?.game?.crackIt?.imageLoading || "Loading image..."}
+              </span>
+            </div>
+          )}
+          {imgError && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-100 dark:bg-[#272727] px-3 text-center">
+              <ImageOff size={32} strokeWidth={1.5} className="text-slate-400" />
+              <span className="text-sm font-semibold text-slate-500 dark:text-neutral-400">
+                {t.rooms?.game?.crackIt?.imageUnavailable || "Image unavailable"}
+              </span>
+              <button
+                type="button"
+                onClick={retryImage}
+                className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-[#333333] border border-border dark:border-[#3F3F3F] text-cath-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-[#3A3A3A] transition-colors cursor-pointer"
+              >
+                {t.rooms?.game?.crackIt?.retryImage || "Retry"}
+              </button>
+            </div>
+          )}
           <img
-            src={puzzle.image_url}
+            key={`${puzzleImageUrl}-${imgSource.retryKey}`}
+            src={puzzleImageUrl}
             alt="Puzzle"
-            className="absolute inset-0 w-full h-full object-cover"
+            onLoad={() => setImgLoading(false)}
+            onError={() => {
+              setImgLoading(false)
+              setImgError(true)
+            }}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+              imgLoading || imgError ? "opacity-0" : "opacity-100"
+            }`}
           />
         </div>
       </div>

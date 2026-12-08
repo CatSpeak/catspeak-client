@@ -87,9 +87,9 @@ export const useCombinedProcessor = () => {
   // stale (ended) tracks attached => black preview.
   const busyRef = useRef(false)
 
-  const { data: bgData } = useGetCurrentBackgroundQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-  })
+  // Shares the single RTK Query cache entry with useMediaPreview /
+  // VirtualBackgroundPicker, so joining does not re-fetch the background.
+  const { data: bgData } = useGetCurrentBackgroundQuery()
   const activeBackgroundUrl =
     bgData === undefined
       ? undefined

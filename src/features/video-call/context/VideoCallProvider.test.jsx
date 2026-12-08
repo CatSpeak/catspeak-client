@@ -10,6 +10,9 @@ const state = vi.hoisted(() => ({
   isInCall: true,
   callInfo: { roomId: "42", sessionId: "s1" },
   params: { id: "42", lang: "vi" },
+  location: { search: "", state: {}, pathname: "/vi/meet/42" },
+  roomData: null,
+  getToken: vi.fn(),
   isTeacher: false,
   studentClass: { data: null, isLoading: false },
   teacherClass: { data: null, isLoading: false },
@@ -21,7 +24,7 @@ const state = vi.hoisted(() => ({
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useParams: () => state.params,
-  useLocation: () => ({ search: "", state: {}, pathname: "/vi/meet/42" }),
+  useLocation: () => state.location,
   useNavigate: () => () => {},
   Navigate: ({ to }) => <div data-testid="navigate">{to}</div>,
 }))
@@ -51,11 +54,11 @@ vi.mock("@/store/api/userApi", () => ({
 }))
 
 vi.mock("@/store/api/livekitApi", () => ({
-  useGetLivekitTokenMutation: () => [vi.fn()],
+  useGetLivekitTokenMutation: () => [state.getToken],
 }))
 
 vi.mock("@/features/rooms", () => ({
-  useGetRoomByIdQuery: () => ({ data: null, isLoading: false }),
+  useGetRoomByIdQuery: () => ({ data: state.roomData, isLoading: false }),
   WaitingScreen: ({ onJoin }) => (
     <button type="button" data-testid="join" onClick={() => onJoin?.()}>
       join
@@ -167,6 +170,9 @@ const resetState = () => {
   state.isInCall = true
   state.callInfo = { roomId: "42", sessionId: "s1" }
   state.params = { id: "42", lang: "vi" }
+  state.location = { search: "", state: {}, pathname: "/vi/meet/42" }
+  state.roomData = null
+  state.getToken = vi.fn()
   state.isTeacher = false
   state.studentClass = { data: null, isLoading: false }
   state.teacherClass = { data: null, isLoading: false }
@@ -304,5 +310,70 @@ describe("W1-06: class room numeric id resolution", () => {
     expect(toast.error).toHaveBeenCalled()
     const [, options] = toast.error.mock.calls.at(-1)
     expect(options).toMatchObject({ id: "class-room-join-error" })
+  })
+})
+
+describe("RC-01: queue-matched session reuse", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    resetState()
+    state.isCallReady = true
+    state.lkRoom = { name: "lk-room" }
+    state.isInCall = false
+    state.callInfo = null
+    state.params = { id: "42", lang: "vi" }
+    state.location = {
+      pathname: "/vi/meet/42",
+      search: "",
+      state: { fromQueue: true, sessionId: 55 },
+    }
+    state.roomData = {
+      id: 42,
+      name: "Queue room",
+      maxParticipants: 5,
+      currentParticipantCount: 0,
+    }
+    state.getToken = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          participantToken: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: 55,
+          roomId: 42,
+        }),
+    }))
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+    vi.clearAllMocks()
+  })
+
+  it("sends the matched sessionId in the LiveKit token request", async () => {
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    expect(state.getToken).toHaveBeenCalledWith({
+      roomId: 42,
+      sessionId: 55,
+    })
   })
 })

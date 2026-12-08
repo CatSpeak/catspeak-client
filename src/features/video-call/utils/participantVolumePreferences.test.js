@@ -8,6 +8,8 @@ import {
   getSavedParticipantVolume,
   saveParticipantVolume,
   applySavedParticipantVolume,
+  applyParticipantVolume,
+  applyStoredParticipantVolume,
 } from "./participantVolumePreferences.js"
 
 const createStorage = (initial = {}) => {
@@ -142,4 +144,93 @@ test("applySavedParticipantVolume ignores local participant", () => {
 
   const result = applySavedParticipantVolume(localParticipant, null, { storage })
   assert.equal(result, null)
+})
+
+const createAudioParticipant = ({ trackVolumeSpy } = {}) => {
+  const calls = []
+  const micTrack = {
+    kind: "audio",
+    setVolume: (v) => {
+      calls.push(["mic", v])
+      trackVolumeSpy?.("mic", v)
+    },
+  }
+  const screenTrack = {
+    kind: "audio",
+    setVolume: (v) => {
+      calls.push(["screen", v])
+      trackVolumeSpy?.("screen", v)
+    },
+  }
+  const publications = new Map([
+    ["mic", { track: micTrack }],
+    ["screen", { track: screenTrack }],
+  ])
+  return {
+    participant: {
+      identity: "p99",
+      metadata: JSON.stringify({ accountId: 99 }),
+      setVolume: (v, source) => calls.push([`source:${source}`, v]),
+      audioTrackPublications: publications,
+    },
+    calls,
+  }
+}
+
+test("applyParticipantVolume applies to mic, screen-share audio and attached audio tracks", () => {
+  const { participant, calls } = createAudioParticipant()
+
+  const applied = applyParticipantVolume(participant, 0)
+
+  assert.equal(applied, 0)
+  assert.ok(calls.some(([target, value]) => target === "source:microphone" && value === 0))
+  assert.ok(
+    calls.some(
+      ([target, value]) => target === "source:screen_share_audio" && value === 0,
+    ),
+  )
+  assert.ok(calls.some(([target, value]) => target === "mic" && value === 0))
+  assert.ok(calls.some(([target, value]) => target === "screen" && value === 0))
+})
+
+test("applyStoredParticipantVolume restores a saved 0 without snapping to 1", () => {
+  const storage = createStorage({
+    catspeak_participant_volumes_global: JSON.stringify({ "99": 0 }),
+  })
+  const { participant, calls } = createAudioParticipant()
+  const track = {
+    kind: "audio",
+    setVolume: (v) => calls.push(["subscribed", v]),
+  }
+
+  const applied = applyStoredParticipantVolume(participant, track, null, { storage })
+
+  assert.equal(applied, 0)
+  assert.ok(calls.some(([target, value]) => target === "subscribed" && value === 0))
+  assert.ok(calls.every(([, value]) => value === 0))
+})
+
+test("applyStoredParticipantVolume returns null when nothing is stored", () => {
+  const storage = createStorage()
+  const { participant } = createAudioParticipant()
+  const track = { kind: "audio", setVolume: () => {} }
+
+  assert.equal(applyStoredParticipantVolume(participant, track, 12, { storage }), null)
+})
+
+test("saveParticipantVolume mirrors into the account-agnostic map for the pure helper", () => {
+  const storage = createStorage()
+  const participant = {
+    identity: "user-alpha",
+    metadata: JSON.stringify({ accountId: 77 }),
+  }
+
+  saveParticipantVolume(participant, 0.25, 12, { storage })
+
+  const globalRaw = storage.getItem("catspeak_participant_volumes_global")
+  assert.ok(globalRaw)
+  const globalMap = JSON.parse(globalRaw)
+  assert.equal(globalMap["77"], 0.25)
+  assert.equal(globalMap["user-alpha"], 0.25)
+  assert.equal(applyStoredParticipantVolume(participant, null, null, { storage }), 0.25)
 })

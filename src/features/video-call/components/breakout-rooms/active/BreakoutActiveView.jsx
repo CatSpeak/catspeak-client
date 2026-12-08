@@ -27,6 +27,7 @@ const BreakoutActiveView = ({
   status,
   refetchStatus,
   isHost,
+  isClassRoom: isClassRoomProp,
   currentSubSessionId,
   roomCreatorId,
   allLiveStudents,
@@ -35,6 +36,13 @@ const BreakoutActiveView = ({
   const dispatch = useDispatch()
   const { callInfo } = useSelector((s) => s.videoCall)
   const canViewStats = canViewSpeakingTimeBalance(callInfo?.user, isHost)
+  // RC-10: /breakout/speaking-stats is class-room-only. Custom rooms also have
+  // breakout rooms, so gate the query on the room type as well as the role to
+  // avoid a guaranteed 403.
+  const isClassRoom =
+    isClassRoomProp ??
+    (callInfo?.roomData?.isClassRoom === true ||
+      String(callInfo?.roomData?.roomType || "").toLowerCase() === "class")
   const numericRoomId =
     callInfo?.apiRoomId ??
     (Number(callInfo?.roomId) > 0 ? Number(callInfo.roomId) : null)
@@ -49,7 +57,8 @@ const BreakoutActiveView = ({
         "",
       parentRoomId: numericRoomId,
       enabled: Boolean(
-        canViewStats &&
+        isClassRoom &&
+          canViewStats &&
           status?.isBreakoutActive &&
           (status?.breakoutSessions?.length || 0) > 0,
       ),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useLocation, useParams } from "react-router-dom"
+import { useLocation, useNavigate, useParams } from "react-router-dom"
 import { useSelector } from "react-redux"
 import { Apple, Download, Loader2, Monitor, ShieldAlert } from "lucide-react"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -25,6 +25,20 @@ import {
 } from "../utils/desktopBridge"
 
 const DOWNLOAD_KEYS = ["win-x64", "mac-arm64", "mac-x64"]
+
+// Once the browser is chosen for a room in this tab session, never re-open the
+// gate for it (RC-02) even if the user navigates back and forth.
+const WEB_SESSION_ROOM_KEY = "catspeak:desktop:webSessionRoom"
+
+const readWebSessionRoom = () => {
+  try {
+    return window.sessionStorage.getItem(WEB_SESSION_ROOM_KEY)
+  } catch {
+    return null
+  }
+}
+
+const ACCESS_ESCAPE_TIMEOUT_MS = 5000
 
 const LABEL_BY_PLATFORM = {
   "win-x64": "downloadWindows",
@@ -60,6 +74,7 @@ const Spinner = ({ label }) => (
 const RoomLauncherGate = ({ children }) => {
   const { lang, id: roomId } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const { t } = useLanguage()
   const isSignedIn = useSelector(selectIsAuthenticated)
   const { isInCall, callInfo } = useSelector((state) => state.videoCall)
@@ -68,11 +83,20 @@ const RoomLauncherGate = ({ children }) => {
   const [preference] = useState(() => getJoinPreference())
   const [rememberChoice, setRememberChoice] = useState(false)
   const [forceBrowser, setForceBrowser] = useState(false)
+  const [webSessionRoom, setWebSessionRoom] = useState(readWebSessionRoom)
+  const [showAccessEscape, setShowAccessEscape] = useState(false)
   const [isOpeningDesktop, setIsOpeningDesktop] = useState(false)
   const [openError, setOpenError] = useState(null)
   const autoAttemptedRef = useRef(false)
   const openingRef = useRef(false)
   const [createLaunchCode] = useCreateDesktopLaunchCodeMutation()
+
+  // A room joined on web in this session must never re-open the launcher/gate.
+  // Never applies inside Catspeak Desktop, which stays allowlist-only.
+  const webChosenThisSession =
+    !isDesktop &&
+    webSessionRoom != null &&
+    String(webSessionRoom) === String(roomId)
 
   const isReturningToCall = Boolean(
     isInCall &&
@@ -99,6 +123,7 @@ const RoomLauncherGate = ({ children }) => {
       roomId &&
       !isReturningToCall &&
       !callEnded &&
+      !webChosenThisSession &&
       (isDesktop ||
         (!isAiRoom && !isMobileDevice() && !webFlagged && preference !== "web")),
   )
@@ -116,6 +141,20 @@ const RoomLauncherGate = ({ children }) => {
   // in flight; `currentData` is scoped to the active roomId.
   const isCheckingRoomAccess =
     isRoomAccessLoading || (isRoomAccessFetching && roomAccess === undefined)
+
+  // RC-02: after 5s of a pending access check, always expose both escape
+  // hatches ("join on web" / "go back") so the UI can never be a dead spinner.
+  useEffect(() => {
+    if (!isCheckingRoomAccess) {
+      setShowAccessEscape(false)
+      return undefined
+    }
+    const timerId = setTimeout(
+      () => setShowAccessEscape(true),
+      ACCESS_ESCAPE_TIMEOUT_MS,
+    )
+    return () => clearTimeout(timerId)
+  }, [isCheckingRoomAccess])
 
   const roomDesktopEnabled = roomAccess?.enabled === true
 
@@ -217,7 +256,18 @@ const RoomLauncherGate = ({ children }) => {
     showLauncher,
   ])
 
+  const rememberWebSession = useCallback(() => {
+    if (!roomId) return
+    try {
+      window.sessionStorage.setItem(WEB_SESSION_ROOM_KEY, String(roomId))
+    } catch {
+      // Storage unavailable (private mode) — fall back to component state.
+    }
+    setWebSessionRoom(String(roomId))
+  }, [roomId])
+
   const openWebRoom = useCallback(() => {
+    rememberWebSession()
     const bridge =
       typeof window !== "undefined" ? window.catspeakDesktop : undefined
     if (bridge && typeof bridge.openWebRoom === "function") {
@@ -233,13 +283,64 @@ const RoomLauncherGate = ({ children }) => {
     if (typeof window !== "undefined") {
       window.location.href = `/${lang}/meet/${roomId}?web=1`
     }
-  }, [lang, roomId])
+  }, [lang, rememberWebSession, roomId])
+
+  const handleGoBack = useCallback(() => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      navigate(-1)
+      return
+    }
+    navigate(`/${lang || "en"}/community`)
+  }, [lang, navigate])
+
+  const renderAccessEscape = () => (
+    <div className="flex min-h-[100dvh] w-full items-center justify-center bg-primaryBg px-4 py-8 text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
+      <div className="w-full max-w-[460px] rounded-3xl border border-border bg-white p-6 text-center shadow-xl dark:border-darkBorder dark:bg-[#1A1A1A]">
+        <div className="mb-4 flex items-center justify-center gap-3">
+          <img src={MainLogo} alt="Catspeak" className="h-8 w-auto dark:hidden" />
+          <img
+            src={MainLogoDark}
+            alt="Catspeak"
+            className="hidden h-8 w-auto dark:block"
+          />
+        </div>
+        <div className="mb-3 flex items-center justify-center gap-2 text-sm text-secondary dark:text-[#AAAAAA]">
+          <Loader2
+            size={16}
+            className="animate-spin text-cath-red-700 dark:text-red-400"
+          />
+          <span>{gateCopy.checkingAccess || "Checking room access..."}</span>
+        </div>
+        <p className="text-sm leading-relaxed text-secondary dark:text-[#AAAAAA]">
+          {gateCopy.slowCheckMessage ||
+            "This is taking longer than usual. You can keep waiting or choose an option below."}
+        </p>
+        <div className="mt-5 flex flex-col gap-3">
+          <PillButton
+            variant="primary"
+            className="w-full"
+            startIcon={<Monitor size={18} />}
+            onClick={openWebRoom}
+          >
+            {gateCopy.joinOnWeb || "Tham gia trên trình duyệt"}
+          </PillButton>
+          <PillButton variant="outline" className="w-full" onClick={handleGoBack}>
+            {gateCopy.goBack || "Quay lại"}
+          </PillButton>
+        </div>
+      </div>
+    </div>
+  )
 
   // Catspeak Desktop is allowlist-only: never render the meeting before the
   // room owner check succeeds.
   if (isDesktop && shouldCheckRoomAccess) {
     if (isCheckingRoomAccess) {
-      return <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+      return showAccessEscape ? (
+        renderAccessEscape()
+      ) : (
+        <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+      )
     }
     if (isRoomAccessError || !roomDesktopEnabled) {
       return (
@@ -276,11 +377,20 @@ const RoomLauncherGate = ({ children }) => {
 
   // Web: wait for the access decision before showing anything so the desktop
   // launcher never flashes for a room that is about to fall back to web.
-  if (!isDesktop && shouldCheckRoomAccess && isCheckingRoomAccess) {
-    return <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+  // Fail closed to the web room on error, and after 5s always offer an exit.
+  if (!isDesktop && shouldCheckRoomAccess && isRoomAccessError) {
+    return children
   }
 
-  if (!showLauncher || forceBrowser) return children
+  if (!isDesktop && shouldCheckRoomAccess && isCheckingRoomAccess) {
+    return showAccessEscape ? (
+      renderAccessEscape()
+    ) : (
+      <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+    )
+  }
+
+  if (!showLauncher || forceBrowser || webChosenThisSession) return children
 
   const isMac = platform === "mac-arm64" || platform === "mac-x64"
   const primaryKey =
@@ -310,6 +420,7 @@ const RoomLauncherGate = ({ children }) => {
 
   const handleJoinInBrowser = () => {
     rememberIfNeeded("web")
+    rememberWebSession()
     setForceBrowser(true)
   }
 

@@ -14,6 +14,9 @@ vi.mock("react-redux", () => ({ useDispatch: () => dispatch }))
 vi.mock("@/store/api/moderationApi", () => ({
   useMaskTextMutation: () => [vi.fn()],
 }))
+vi.mock("@/store/api/roomsApi", () => ({
+  useCreateRoomInviteLinkMutation: () => [vi.fn()],
+}))
 vi.mock("@/store/slices/videoCallSlice", () => ({
   setPiP: (value) => ({ type: "setPiP", payload: value }),
   setPipFallbackMode: (value) => ({ type: "setPipFallbackMode", payload: value }),

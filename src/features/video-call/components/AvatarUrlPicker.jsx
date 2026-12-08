@@ -12,7 +12,7 @@ const AvatarUrlPicker = ({ className = "", onClose, hideTitle = false }) => {
   const { t } = useLanguage()
 
   return (
-    <div className={`flex flex-col h-full w-full ${className}`}>
+    <div className={`flex flex-col h-full w-full text-foreground dark:text-white ${className}`}>
       {!hideTitle && (
         <div className="font-bold min-h-[56px] flex items-center justify-between gap-2 pl-4 pr-1 py-2.5 border-b border-border dark:border-[#3F3F3F]">
           <span className="truncate">
@@ -22,8 +22,8 @@ const AvatarUrlPicker = ({ className = "", onClose, hideTitle = false }) => {
             <IconButton
               variant="ghost"
               onClick={onClose}
-              title={t?.common?.close || "Đóng"}
-              aria-label={t?.common?.close || "Đóng"}
+              title={t?.close || "Đóng"}
+              aria-label={t?.close || "Đóng"}
               className="shrink-0"
             >
               <X />

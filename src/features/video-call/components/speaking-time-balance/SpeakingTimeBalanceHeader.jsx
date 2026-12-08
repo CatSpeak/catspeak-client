@@ -36,7 +36,7 @@ const SpeakingTimeBalanceHeader = ({
                 onClick={onRefresh}
                 disabled={isFetching}
                 className="inline-flex items-center gap-1.5 hover:text-gray-700 dark:hover:text-white transition-colors text-left"
-                title="Cập nhật lại thống kê"
+                title={labels.refresh || "Refresh statistics"}
               >
                 <RotateCw
                   size={12}

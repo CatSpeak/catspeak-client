@@ -136,7 +136,7 @@ const PiPLayout = ({
     setDragging(false)
   }, [getNearestCorner])
 
-  const renderItem = (item, { readOnly = true } = {}) => {
+  const renderItem = (item, { readOnly = true, compact = false } = {}) => {
     if (item.type === "screen") {
       return (
         <ScreenShareTile
@@ -157,6 +157,7 @@ const PiPLayout = ({
       return (
         <VideoTile
           participant={item.data}
+          compact={compact}
           onClick={() =>
             handleTileClick({ type: "video", participant: item.data })
           }
@@ -266,7 +267,7 @@ const PiPLayout = ({
         className={`absolute ${CORNER_CLASSES[corner]} w-[134px] h-[190px] md:w-[240px] md:h-[135px] rounded-xl overflow-hidden shadow-2xl border-2 border-white/20 z-20 ${dragging ? "" : "transition-all duration-300 ease-out"}`}
         style={{ touchAction: "none" }}
       >
-        {renderItem(pipItem)}
+        {renderItem(pipItem, { compact: true })}
 
         {/* Transparent drag handle overlay */}
         <div

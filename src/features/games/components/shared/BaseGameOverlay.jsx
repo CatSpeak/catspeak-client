@@ -1,7 +1,9 @@
 import React from "react"
 // eslint-disable-next-line no-unused-vars
 import { AnimatePresence, motion } from "framer-motion"
+import { X } from "lucide-react"
 import { useGame } from "@/features/games/context/GameContext"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import GameLayoutOverlay from "./GameLayoutOverlay"
 import { FluentAnimation } from "@/shared/components/ui/animations"
 
@@ -19,7 +21,8 @@ const BaseGameOverlay = ({
    */
   mode = "fullscreen",
 }) => {
-  const { gameState, gameType, countdown } = useGame();
+  const { gameState, gameType, countdown, isSpectator, exitGame } = useGame();
+  const { t } = useLanguage();
 
   const normalizeType = (t) => t?.toLowerCase()?.replace(/-/g, "_")
   const normCurrent = normalizeType(gameType)
@@ -84,26 +87,56 @@ const BaseGameOverlay = ({
     />
   );
 
+  // RC-09: spectators must always be able to leave the game view — even when a
+  // result/game-over modal covers the in-game TopBar. Embedded tiles get the
+  // icon in the corner; fullscreen gets a bottom pill above every modal layer.
+  const spectatorClose = isSpectator ? (
+    <button
+      type="button"
+      onClick={exitGame}
+      className={
+        mode === "embedded"
+          ? "absolute top-2 right-2 z-[70] flex items-center justify-center w-8 h-8 rounded-full bg-black/55 hover:bg-black/70 text-white shadow-md transition-colors cursor-pointer"
+          : "fixed bottom-4 left-1/2 -translate-x-1/2 z-[1500] flex items-center gap-2 px-4 py-2 rounded-full bg-black/70 hover:bg-black/85 text-white text-sm font-semibold shadow-lg transition-colors cursor-pointer"
+      }
+      title={t.rooms?.game?.crackIt?.close || "Close"}
+      aria-label={t.rooms?.game?.crackIt?.close || "Close spectator view"}
+    >
+      <X size={16} />
+      {mode !== "embedded" && (
+        <span>{t.rooms?.game?.crackIt?.close || "Close"}</span>
+      )}
+    </button>
+  ) : null;
+
   // Embedded mode: render gọn trong container của caller, không fixed, không fullscreen.
   if (mode === "embedded") {
-    return <div className="relative w-full h-full overflow-hidden rounded-2xl bg-gray-50 dark:bg-[#272727]">{content}</div>;
+    return (
+      <div className="relative w-full h-full overflow-hidden rounded-2xl bg-gray-50 dark:bg-[#272727]">
+        {content}
+        {spectatorClose}
+      </div>
+    );
   }
 
   return (
-    <AnimatePresence>
-      {useFluentAnimation ? (
-        <FluentAnimation
-          key={animationKey}
-          direction="up"
-          exit
-          className="fixed inset-0 z-[100] w-full h-[100dvh]"
-        >
-          {content}
-        </FluentAnimation>
-      ) : (
-        content
-      )}
-    </AnimatePresence>
+    <>
+      <AnimatePresence>
+        {useFluentAnimation ? (
+          <FluentAnimation
+            key={animationKey}
+            direction="up"
+            exit
+            className="fixed inset-0 z-[100] w-full h-[100dvh]"
+          >
+            {content}
+          </FluentAnimation>
+        ) : (
+          content
+        )}
+      </AnimatePresence>
+      {spectatorClose}
+    </>
   )
 }
 

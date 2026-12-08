@@ -249,6 +249,24 @@ export const GlobalVideoCallProvider = ({ children }) => {
     bridge.clear()
   }, [bridge])
 
+  // Stable LiveKitRoom callbacks: re-rendering the provider must not hand the
+  // room new handler identities on every render (RC-03).
+  const handleRoomDisconnected = useCallback((reason) => {
+    console.error(
+      "[GlobalVideoCallProvider] LiveKitRoom onDisconnected:",
+      reason,
+    )
+  }, [])
+
+  const handleRoomError = useCallback((err) => {
+    console.error("[GlobalVideoCallProvider] LiveKitRoom onError:", {
+      name: err?.name,
+      message: err?.message,
+      stack: err?.stack,
+      raw: err,
+    })
+  }, [])
+
   const callActive = Boolean(isInCall && livekitToken)
 
   const isMobileDevice =
@@ -292,20 +310,8 @@ export const GlobalVideoCallProvider = ({ children }) => {
           video={callInfo?.initCamOn ?? false}
           className="contents"
           options={roomOptions}
-          onDisconnected={(reason) => {
-            console.error(
-              "[GlobalVideoCallProvider] LiveKitRoom onDisconnected:",
-              reason,
-            )
-          }}
-          onError={(err) => {
-            console.error("[GlobalVideoCallProvider] LiveKitRoom onError:", {
-              name: err?.name,
-              message: err?.message,
-              stack: err?.stack,
-              raw: err,
-            })
-          }}
+          onDisconnected={handleRoomDisconnected}
+          onError={handleRoomError}
         >
           <Suspense fallback={null}>
             <GlobalCallContent

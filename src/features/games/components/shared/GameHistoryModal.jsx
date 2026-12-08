@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react"
+import { useSelector } from "react-redux"
 import Modal from "@/shared/components/ui/Modal"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import Label from "@/shared/components/ui/Label"
@@ -43,23 +44,35 @@ const GameHistoryModal = ({ open, onClose, roomName }) => {
   const [selectedMatch, setSelectedMatch] = useState(null)
   const [slideDirection, setSlideDirection] = useState(1)
 
+  // RC-09: RTK cache keys are canonical positive-integer ids. Class rooms use
+  // "class-{id}" in the URL, so prefer videoCall.callInfo.apiRoomId and only
+  // fall back to a numeric roomName.
+  const reduxApiRoomId = useSelector(
+    (state) => state.videoCall?.callInfo?.apiRoomId,
+  )
+  const apiRoomId = useMemo(() => {
+    const candidate = Number(reduxApiRoomId ?? roomName)
+    return Number.isInteger(candidate) && candidate > 0 ? candidate : null
+  }, [reduxApiRoomId, roomName])
+
   const queryArgs = useMemo(
     () => ({
-      roomId: roomName,
+      roomId: apiRoomId,
       page,
       pageSize: PAGE_SIZE,
       startDate: toDateParam(startDate),
       endDate: toDateParam(endDate),
     }),
-    [roomName, page, startDate, endDate],
+    [apiRoomId, page, startDate, endDate],
   )
 
   const {
     data: historyResponse,
     isLoading: loading,
     isFetching,
+    isError,
   } = useGetGameHistoryQuery(queryArgs, {
-    skip: !open || !roomName,
+    skip: !open || !apiRoomId,
     refetchOnMountOrArgChange: true,
   })
 
@@ -224,8 +237,11 @@ const GameHistoryModal = ({ open, onClose, roomName }) => {
                 <EmptyState
                   icon={Trophy}
                   message={
-                    t.rooms?.game?.crackIt?.noHistoryFound ||
-                    "Chưa có dữ liệu lịch sử cho phòng này."
+                    isError
+                      ? (t.rooms?.game?.crackIt?.historyLoadFailed ||
+                        "Không thể tải lịch sử trận đấu. Vui lòng thử lại.")
+                      : (t.rooms?.game?.crackIt?.noHistoryFound ||
+                        "Chưa có dữ liệu lịch sử cho phòng này.")
                   }
                 />
               ) : (

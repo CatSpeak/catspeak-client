@@ -7,6 +7,8 @@ import { useSessionTimer } from "@/features/video-call"
 import { IconButton } from "@/shared/components/ui/buttons"
 import { Copy, HelpCircle, RefreshCcw } from "lucide-react"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
+import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi"
 import BugReportModal from "@/features/bug-report/components/BugReportModal"
 import { RoomBadges } from "@/features/rooms"
 
@@ -15,10 +17,12 @@ const RoomHeader = () => {
   const { lang, id: routeRoomId } = useParams()
   const {
     room,
+    user,
     closingRemainingSeconds,
     showTroubleshoot,
     setShowTroubleshoot,
   } = useVideoCallContext()
+  const [createInviteLink] = useCreateRoomInviteLinkMutation()
   const [isReportOpen, setIsReportOpen] = useState(false)
   const { formattedRemaining, formattedMax, hasDuration, remainingSeconds } =
     useSessionTimer(room?.createDate, room?.duration, closingRemainingSeconds)
@@ -32,11 +36,13 @@ const RoomHeader = () => {
       baseUrl: window.location.href,
       room,
       successMessage: t?.rooms?.videoCall?.linkCopied,
+      isHost: isRoomHost(room, user?.accountId),
+      requestInviteLink: (id) => createInviteLink(id).unwrap(),
     })
   }
 
   return (
-    <div className="flex items-center justify-between bg-white dark:bg-[#1A1A1A] px-4 min-h-14 py-1.5 shrink-0 border-b border-border dark:border-darkBorder">
+    <div className="flex items-center justify-between bg-white dark:bg-[#1A1A1A] px-4 min-h-14 py-1.5 shrink-0 border-b border-border dark:border-[#3F3F3F]">
       <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
         <div className="hidden w-40 shrink-0 items-center md:flex">
           <div className="flex items-center gap-4 p-0">

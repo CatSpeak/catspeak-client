@@ -12,8 +12,14 @@ import BreakoutSetupRoomList from "./BreakoutSetupRoomList"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useDragScroll } from "../../../hooks/useDragScroll"
 
-const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCreatorId, allLiveStudents }) => {
+const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCreatorId, allLiveStudents, isClassRoom = true }) => {
   const { t } = useLanguage()
+  // Custom / Public / Private rooms have members, not students. Never leak the
+  // class-room wording into those rooms (RC-12).
+  const breakoutText = (key) => {
+    const labels = t.rooms.breakoutRooms
+    return (isClassRoom ? labels[key] : labels[`${key}Room`]) || labels[key]
+  }
   const [setupBreakoutGroups, { isLoading: isSaving }] =
     useSetupBreakoutGroupsMutation()
   const [startBreakoutRooms, { isLoading: isStarting }] =
@@ -65,7 +71,7 @@ const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCre
   // Auto-allocate students to rooms
   const handleShuffle = () => {
     if (students.length === 0) {
-      toast.error(t.rooms.breakoutRooms.noActiveStudents)
+      toast.error(breakoutText("noActiveStudents"))
       return
     }
 
@@ -117,7 +123,7 @@ const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCre
     )
 
     toast.success(
-      t.rooms.breakoutRooms.setupStageHint || "Đã phân bổ học viên vào phòng. Nhấn 'Mở phòng' bên dưới để áp dụng.",
+      breakoutText("setupStageHint") || "Đã phân bổ học viên vào phòng. Nhấn 'Mở phòng' bên dưới để áp dụng.",
       { id: "setup-stage-hint", duration: 3000 }
     )
   }
@@ -129,7 +135,7 @@ const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCre
       0,
     )
     if (totalAssigned === 0 && students.length > 0) {
-      toast.error(t.rooms.breakoutRooms.assignAtLeastOne)
+      toast.error(breakoutText("assignAtLeastOne"))
       return
     }
 
@@ -180,10 +186,10 @@ const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCre
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Informative Guidance Banner for Setup Mode */}
-      <div className="bg-amber-50/90 border-b border-amber-200/80 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-900 leading-relaxed shrink-0">
-        <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+      <div className="bg-amber-50/90 dark:bg-amber-500/10 border-b border-amber-200/80 dark:border-amber-500/25 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200 leading-relaxed shrink-0">
+        <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <span>
-          {t.rooms.breakoutRooms.setupModeTip || "Chế độ phân bổ phòng: Xếp nhóm học viên rồi nhấn nút \"Mở phòng\" bên dưới để chính thức đưa các thành viên vào phòng."}
+          {breakoutText("setupModeTip") || "Chế độ phân bổ phòng: Xếp nhóm học viên rồi nhấn nút \"Mở phòng\" bên dưới để chính thức đưa các thành viên vào phòng."}
         </span>
       </div>
 
@@ -224,6 +230,7 @@ const BreakoutSetupView = ({ sessionId, students, status, refetchStatus, roomCre
             students={students}
             handleMoveStudentSetup={handleMoveStudentSetup}
             hostStudent={hostStudent}
+            isClassRoom={isClassRoom}
           />
         </div>
       </div>

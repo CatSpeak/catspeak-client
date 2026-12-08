@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 
 import { handleMediaError } from "@/shared/utils/mediaErrorUtils";
 import { useMaskTextMutation } from "@/store/api/moderationApi";
+import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi";
 import { getCommunityPath } from "@/shared/utils/navigation";
 import { copyRoomLink } from "@/shared/utils/shareUtils";
 import {
@@ -49,6 +50,7 @@ export const useCallActions = ({
   // [Moderation] Chat phòng meet đi thẳng client → LiveKit → client, không qua
   // backend .NET, nên đây là chỗ DUY NHẤT chặn được từ vi phạm trong phòng.
   const [maskText] = useMaskTextMutation();
+  const [createInviteLink] = useCreateRoomInviteLinkMutation();
 
   // ── Media toggles ──
 
@@ -166,8 +168,17 @@ export const useCallActions = ({
     const url = callInfo?.callPath
       ? `${window.location.origin}${callInfo.callPath}`
       : window.location.href;
-    copyRoomLink({ baseUrl: url, room: callInfo?.roomData });
-  }, [callInfo]);
+    const room = callInfo?.roomData;
+    const isHost =
+      room?.creatorId != null &&
+      String(room.creatorId) === String(callInfo?.user?.accountId ?? "");
+    copyRoomLink({
+      baseUrl: url,
+      room,
+      isHost,
+      requestInviteLink: (id) => createInviteLink(id).unwrap(),
+    });
+  }, [callInfo, createInviteLink]);
 
   // ── PiP transitions ──
 

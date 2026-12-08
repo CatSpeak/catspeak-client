@@ -598,19 +598,19 @@ const ImageCropModal = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="relative z-10 w-full max-w-2xl sm:max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto border border-border"
+          className="relative z-10 w-full max-w-2xl sm:max-w-3xl bg-white dark:bg-[#1A1A1A] rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto border border-border dark:border-[#3F3F3F]"
         >
           {/* Modal Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-gray-50/50">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-border dark:border-[#3F3F3F] bg-gray-50/50 dark:bg-[#222222]">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-red-50 text-cath-red-700">
+              <div className="p-2 rounded-xl bg-red-50 dark:bg-red-500/10 text-cath-red-700 dark:text-red-400">
                 <CropIcon size={20} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-gray-900 leading-tight">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
                   {modalTitle}
                 </h3>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-[#AAAAAA]">
                   {cropT.subtitle ||
                     "Drag image to move, drag corners to resize crop area, or zoom."}
                 </p>
@@ -627,7 +627,7 @@ const ImageCropModal = ({
 
           {/* Preset Selector Switcher Bar (If multiple presets enabled) */}
           {(allowedAspects || presetOptions.length > 1) && (
-            <div className="px-6 py-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            <div className="px-6 py-2.5 border-b border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               {presetOptions.map((item) => {
                 const isSelected =
                   selectedPresetKey === item.key ||
@@ -645,7 +645,7 @@ const ImageCropModal = ({
                     }}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${isSelected
                       ? "bg-cath-red-700 text-white shadow-sm"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#272727] dark:text-[#CCCCCC] dark:hover:bg-[#3D3D3D]"
                       }`}
                   >
                     {localizedLabel}
@@ -765,10 +765,10 @@ const ImageCropModal = ({
           </div>
 
           {/* Toolbar Controls */}
-          <div className="px-6 py-3 border-t border-border bg-gray-50/60 flex flex-wrap items-center justify-between gap-4">
+          <div className="px-6 py-3 border-t border-border dark:border-[#3F3F3F] bg-gray-50/60 dark:bg-[#222222] flex flex-wrap items-center justify-between gap-4">
             {/* Zoom Slider */}
             <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-              <ZoomOut size={16} className="text-gray-500 shrink-0" />
+              <ZoomOut size={16} className="text-gray-500 dark:text-[#AAAAAA] shrink-0" />
               <input
                 type="range"
                 min="1"
@@ -776,10 +776,10 @@ const ImageCropModal = ({
                 step="0.05"
                 value={zoom}
                 onChange={(e) => setZoom(parseFloat(e.target.value))}
-                className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-cath-red-700"
+                className="w-full h-1.5 bg-gray-200 dark:bg-[#3F3F3F] rounded-lg appearance-none cursor-pointer accent-cath-red-700 dark:accent-red-400"
               />
-              <ZoomIn size={16} className="text-gray-500 shrink-0" />
-              <span className="text-xs font-medium text-gray-600 w-8 text-right">
+              <ZoomIn size={16} className="text-gray-500 dark:text-[#AAAAAA] shrink-0" />
+              <span className="text-xs font-medium text-gray-600 dark:text-[#CCCCCC] w-8 text-right">
                 {Math.round(zoom * 100)}%
               </span>
             </div>
@@ -790,7 +790,7 @@ const ImageCropModal = ({
                 onClick={handleRotate}
                 title={cropT.rotate || "Rotate 90°"}
                 variant="ghost"
-                className="h-9 w-9 text-gray-700 hover:bg-gray-200"
+                className="h-9 w-9 text-gray-700 dark:text-[#CCCCCC] hover:bg-gray-200 dark:hover:bg-[#3D3D3D]"
               >
                 <RotateCw size={17} />
               </IconButton>
@@ -798,7 +798,7 @@ const ImageCropModal = ({
                 onClick={handleFlipH}
                 title={cropT.flipHorizontal || "Flip Horizontal"}
                 variant="ghost"
-                className={`h-9 w-9 ${flipH ? "text-cath-red-700 bg-red-50" : "text-gray-700 hover:bg-gray-200"
+                className={`h-9 w-9 ${flipH ? "text-cath-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10" : "text-gray-700 dark:text-[#CCCCCC] hover:bg-gray-200 dark:hover:bg-[#3D3D3D]"
                   }`}
               >
                 <FlipHorizontal size={17} />
@@ -807,7 +807,7 @@ const ImageCropModal = ({
                 onClick={handleFlipV}
                 title={cropT.flipVertical || "Flip Vertical"}
                 variant="ghost"
-                className={`h-9 w-9 ${flipV ? "text-cath-red-700 bg-red-50" : "text-gray-700 hover:bg-gray-200"
+                className={`h-9 w-9 ${flipV ? "text-cath-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10" : "text-gray-700 dark:text-[#CCCCCC] hover:bg-gray-200 dark:hover:bg-[#3D3D3D]"
                   }`}
               >
                 <FlipVertical size={17} />
@@ -816,7 +816,7 @@ const ImageCropModal = ({
                 onClick={handleReset}
                 title={cropT.reset || "Reset Transformations & Crop Size"}
                 variant="ghost"
-                className="h-9 w-9 text-gray-700 hover:bg-gray-200"
+                className="h-9 w-9 text-gray-700 dark:text-[#CCCCCC] hover:bg-gray-200 dark:hover:bg-[#3D3D3D]"
               >
                 <RotateCcw size={17} />
               </IconButton>
@@ -824,7 +824,7 @@ const ImageCropModal = ({
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border bg-white">
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A]">
             <PillButton
               type="button"
               variant="outline"

@@ -81,10 +81,10 @@ export const WaitingScreen = ({
           "Phòng đang bật chế độ duyệt. Hãy gõ cửa và chờ host/co-host cho vào."
 
   const badgeClass = isPending
-    ? "bg-amber-50 text-amber-600"
+    ? "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300"
     : isRejected
-      ? "bg-red-50 text-red-600"
-      : "bg-cath-red-700/10 text-cath-red-700"
+      ? "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400"
+      : "bg-cath-red-700/10 text-cath-red-700 dark:bg-cath-red-700/25 dark:text-red-300"
 
   const secondaryLabel = isRejected
     ? wq.back || "Quay lại"

@@ -1,4 +1,14 @@
-@import "tw-animate-css";
+/* RC-11: Tailwind v3 dark-mode contract.
+   This stylesheet is compiled by Tailwind v3 with `darkMode: "class"` (see
+   tailwind.config.js), so every `dark:` utility is emitted as a descendant of
+   the `.dark` class. `ThemeProvider` puts that class (plus `color-scheme`) on
+   <html>, which makes `dark:` styles apply on every route - including
+   `/meet/:id` - and inside portals rendered under <body>.
+   Do NOT re-add `@import "tw-animate-css"` here: that package only ships
+   Tailwind v4 syntax (`@theme` / `@utility`, and no `@custom-variant dark`),
+   so on this v3 pipeline it is dead CSS. Legacy `animate-in` / `fade-in-*`
+   classes used by older components are no-ops in this project; use the
+   `animate-enter` / `animate-shake` utilities defined in this file instead. */
 
 @tailwind base;
 @tailwind components;

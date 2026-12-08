@@ -22,6 +22,9 @@ const RightSideControls = ({ className = "" }) => {
 
   const unreadMessages = (unreadRoomChat || 0) + (unreadAiChat || 0)
   const participantCount = participants?.length || 0
+  // The badge only makes sense while the chat panel is closed — otherwise the
+  // user is already reading the messages (RC-11 accuracy).
+  const showUnreadBadge = !showChat && unreadMessages > 0
 
   return (
     <div className={`flex items-center justify-end ${className}`}>
@@ -42,7 +45,7 @@ const RightSideControls = ({ className = "" }) => {
         >
           <MessageSquare />
         </IconButton>
-        {unreadMessages > 0 && (
+        {showUnreadBadge && (
           <div className="absolute top-0 md:-top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow-sm pointer-events-none z-10">
             {unreadMessages > 9 ? "9+" : unreadMessages}
           </div>

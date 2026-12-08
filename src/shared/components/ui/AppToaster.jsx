@@ -23,7 +23,10 @@ const AppToaster = () => {
       position="bottom-left"
       theme={isDark ? "dark" : "light"}
       gap={8}
-      offset={16}
+      // RC-11: keep toasts clear of the in-call ControlBar (56px + safe area)
+      // and its second row of buttons on mobile.
+      offset={{ bottom: 88, left: 16, right: 16, top: 16 }}
+      mobileOffset={{ bottom: 120, left: 12, right: 12, top: 12 }}
     />
   )
 }

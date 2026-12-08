@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react"
+import { useCallback } from "react"
 
 /**
  * Manages multi-turn conversation threads for AI interactions.
@@ -6,11 +6,16 @@ import { useCallback, useRef } from "react"
  * Each thread is an array of { role: "user" | "assistant", content } entries
  * keyed by interactionId. When users reply to an AI response, the parent
  * thread is copied and extended so the backend receives full context.
+ *
+ * The store is module-scoped (one per browser tab) on purpose: `useAiMessages`
+ * owns the transcript while `useAiSend` appends the assistant turn as soon as
+ * the HTTP 200 arrives, and both hook instances must observe the same threads.
+ * Interaction ids are time-based and unique per prompt, so buckets never
+ * collide across rooms or sessions.
  */
-export const useConversationThreads = () => {
-  // Maps interactionId → Array<{ role: "user" | "assistant", content: string }>
-  const threadsRef = useRef({})
+const threadsByInteractionId = {}
 
+export const useConversationThreads = () => {
   /**
    * Start a brand-new conversation thread for a fresh prompt.
    * @param {string} interactionId - The optimistic interaction ID
@@ -18,7 +23,7 @@ export const useConversationThreads = () => {
    * @param {Array} initialContext - Optional existing messages to prepend
    */
   const startNewThread = useCallback((interactionId, prompt, initialContext = []) => {
-    threadsRef.current[interactionId] = [
+    threadsByInteractionId[interactionId] = [
       ...initialContext,
       { role: "user", content: prompt },
     ]
@@ -32,8 +37,8 @@ export const useConversationThreads = () => {
    * @param {string} prompt - The user's new message text
    */
   const continueThread = useCallback((replyToInteractionId, newInteractionId, prompt) => {
-    const parentThread = threadsRef.current[replyToInteractionId] || []
-    threadsRef.current[newInteractionId] = [
+    const parentThread = threadsByInteractionId[replyToInteractionId] || []
+    threadsByInteractionId[newInteractionId] = [
       ...parentThread,
       { role: "user", content: prompt },
     ]
@@ -41,17 +46,21 @@ export const useConversationThreads = () => {
 
   /**
    * Append an assistant response to an existing thread.
-   * Called automatically when an AI response arrives.
+   * Called automatically when an AI response arrives (HTTP 200 or data packet).
    * @param {string} interactionId
    * @param {string} content - The AI response text
    */
   const appendAssistantTurn = useCallback((interactionId, content) => {
-    if (threadsRef.current[interactionId]) {
-      threadsRef.current[interactionId].push({
-        role: "assistant",
-        content,
-      })
-    }
+    const thread = threadsByInteractionId[interactionId]
+    if (!thread) return
+    const lastTurn = thread[thread.length - 1]
+    // Idempotent: the HTTP 200 path and the LiveKit packet can both report the
+    // same answer for one interaction.
+    if (lastTurn?.role === "assistant" && lastTurn.content === content) return
+    thread.push({
+      role: "assistant",
+      content,
+    })
   }, [])
 
   /**
@@ -61,7 +70,7 @@ export const useConversationThreads = () => {
    * @returns {Array<{ role: string, content: string }>}
    */
   const getConversationThread = useCallback((interactionId) => {
-    return threadsRef.current[interactionId] || []
+    return threadsByInteractionId[interactionId] || []
   }, [])
 
   return {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { checkIsServerHealthy } from "@/shared/utils/healthCheck"
 import { store } from "../index"
 import { decodeJwtPayload, logout, setCredentials } from "../slices/authSlice"
-import { createReauthBaseQuery } from "./baseApi"
+import { createReauthBaseQuery, fetchWithTimeout, REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_SENTINEL } from "./baseApi"
 
 vi.mock("@/shared/utils/healthCheck", () => ({
   checkIsServerHealthy: vi.fn(async () => true),
@@ -219,8 +219,7 @@ describe("baseApi auth revocation, rate-limit, and logout reset", () => {
     expect(localStorage.getItem("pending_auto_bug_report")).toBeNull()
   })
 
-  it("persists a pending crash report for a 502 when the health check fails", async () => {
-    vi.mocked(checkIsServerHealthy).mockResolvedValue(false)
+  it("persists a pending crash report for a 502 when the health check fails", async () => {    vi.mocked(checkIsServerHealthy).mockResolvedValue(false)
 
     const queryResolver = vi.fn(async () => ({
       error: { status: 502, data: { message: "Bad gateway" } },
@@ -244,5 +243,62 @@ describe("baseApi auth revocation, rate-limit, and logout reset", () => {
     expect(pending.category).toBe("system_auto")
     expect(pending.createdAt).toBeTypeOf("number")
     expect(pending.description).toContain("502")
+  })
+})
+
+describe("15s request timeout wrapper (no AbortSignal internals)", () => {
+  it("rejects after REQUEST_TIMEOUT_MS and clears the timer", async () => {
+    vi.useFakeTimers()
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => new Promise(() => {}))
+    const clearSpy = vi.spyOn(globalThis, "clearTimeout")
+
+    const promise = fetchWithTimeout("http://api.test/slow")
+    const assertion = expect(promise).rejects.toThrow(REQUEST_TIMEOUT_SENTINEL)
+
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS)
+    await assertion
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(clearSpy).toHaveBeenCalled()
+  })
+
+  it("resolves normally and still clears the timer when fetch wins", async () => {
+    const response = new Response("{}", { status: 200 })
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response)
+    const clearSpy = vi.spyOn(globalThis, "clearTimeout")
+
+    await expect(fetchWithTimeout("http://api.test/fast")).resolves.toBe(
+      response,
+    )
+    expect(clearSpy).toHaveBeenCalled()
+  })
+
+  it("maps the timeout sentinel to TIMEOUT_ERROR without a health probe", async () => {
+    vi.mocked(checkIsServerHealthy).mockClear()
+    const queryResolver = vi.fn(async () => ({
+      error: {
+        status: "FETCH_ERROR",
+        error: `Error: ${REQUEST_TIMEOUT_SENTINEL}:${REQUEST_TIMEOUT_MS}`,
+      },
+    }))
+
+    const wrappedQuery = createReauthBaseQuery(queryResolver)
+    const result = await wrappedQuery(
+      { url: "/rooms", method: "GET" },
+      {
+        dispatch: vi.fn(),
+        getState: () => ({
+          auth: { token: null },
+          serverStatus: { isServerDown: false },
+        }),
+        signal: new AbortController().signal,
+      },
+      {},
+    )
+
+    expect(result.error.status).toBe("TIMEOUT_ERROR")
+    expect(checkIsServerHealthy).not.toHaveBeenCalled()
   })
 })

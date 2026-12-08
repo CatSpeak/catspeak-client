@@ -15,6 +15,11 @@ import VirtualBackgroundModal from "@/features/video-call/components/VirtualBack
 import EditNicknameModal from "./EditNicknameModal"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
 import { filterHumanParticipants } from "@/features/video-call/utils/participantIdentity"
+import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  useCreateRoomInviteLinkMutation,
+  useGetRoomByIdQuery,
+} from "@/store/api/roomsApi"
 
 import DeviceSettingsModal from "./DeviceSettingsModal"
 import { detectWebView } from "@/shared/utils/isWebView"
@@ -38,13 +43,32 @@ const WaitingScreen = ({
   deviceSelection,
 }) => {
   const navigate = useNavigate()
+  const { t } = useLanguage()
+
+  // RC-05: always resolve the live participant snapshot from the API on mount
+  // (opening the lobby or returning from a call). The room prop can be a stale
+  // Redux/cache copy; the canonical numeric id is the only valid cache key.
+  const numericRoomId = Number(room?.id)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: freshRoomData } = useGetRoomByIdQuery(apiRoomId, {
+    skip: !apiRoomId,
+    refetchOnMountOrArgChange: true,
+  })
+  const freshRoom = freshRoomData?.data ?? freshRoomData
+  const [createInviteLink] = useCreateRoomInviteLinkMutation()
+
   // Human-only: API details are already filtered, this guards stale caches.
   const participants = filterHumanParticipants(
-    room?.currentParticipants || session?.participants || [],
+    freshRoom?.currentParticipants ||
+      room?.currentParticipants ||
+      session?.participants ||
+      [],
   )
   const meetingFallbackImage = getRoomFallbackThumbnail(room?.languageType)
-  const { t } = useLanguage()
-  const effectiveParticipantCount = participantCount ?? participants.length
+  const liveParticipantCount = freshRoom?.currentParticipantCount
+  const effectiveParticipantCount =
+    liveParticipantCount ?? participantCount ?? participants.length
   const roomFullText = (
     t.rooms.waitingScreen.roomFull ||
     "Phòng đã đủ người (tối đa {{max}})."
@@ -105,6 +129,8 @@ const WaitingScreen = ({
       baseUrl: window.location.href,
       room,
       successMessage: t?.rooms?.waitingScreen?.linkCopied,
+      isHost: isRoomHost(room, user?.accountId),
+      requestInviteLink: (id) => createInviteLink(id).unwrap(),
     })
   }
 
@@ -135,7 +161,7 @@ const WaitingScreen = ({
         session={session}
         room={room}
         participants={participants}
-        participantCount={participantCount}
+        participantCount={effectiveParticipantCount}
         className="block lg:hidden mb-4 shrink-0"
       />
 
@@ -171,7 +197,7 @@ const WaitingScreen = ({
             session={session}
             room={room}
             participants={participants}
-            participantCount={participantCount}
+            participantCount={effectiveParticipantCount}
             className="hidden lg:block"
           />
 

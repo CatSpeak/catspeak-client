@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit"
 import { clearPlacementCache } from "@/features/placement-test/utils/sessionStorage"
+import { clearRoomAiChatStorage } from "@/features/video-call/hooks/useAiMessages"
 
 // Helper to safely parse user from localStorage
 const getUserFromStorage = () => {
@@ -112,6 +113,9 @@ const authSlice = createSlice({
         }
       }
       clearPlacementCache()
+      // Wipe AI chat history from every room/session bucket, regardless of the
+      // route that triggered logout.
+      clearRoomAiChatStorage()
     },
     setLoading: (state) => {
       state.status = "loading"

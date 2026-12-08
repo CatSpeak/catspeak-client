@@ -58,6 +58,32 @@ export const ThemeProvider = ({ children }) => {
     }
   })
 
+  // RC-11: keep every document in sync when the theme is changed elsewhere -
+  // another browser tab, or any code that writes `localStorage.theme` directly.
+  // The `storage` event only fires in the documents that did NOT perform the
+  // write, which is exactly the drift we need to correct here.
+  useEffect(() => {
+    if (typeof window === "undefined") return
+
+    const handleStorage = (event) => {
+      // `key === null` means `localStorage.clear()`.
+      if (event.key !== null && event.key !== "theme") return
+      try {
+        const saved = window.localStorage.getItem("theme")
+        setThemeState(
+          saved === "dark" || saved === "light" || saved === "system"
+            ? saved
+            : "system",
+        )
+      } catch {
+        // Storage unavailable - keep the in-memory theme untouched.
+      }
+    }
+
+    window.addEventListener("storage", handleStorage)
+    return () => window.removeEventListener("storage", handleStorage)
+  }, [])
+
   // Dynamically resolve whether dark mode styles should apply
   const isDark = theme === "system" ? systemPrefersDark : theme === "dark"
   const resolvedTheme = isDark ? "dark" : "light"

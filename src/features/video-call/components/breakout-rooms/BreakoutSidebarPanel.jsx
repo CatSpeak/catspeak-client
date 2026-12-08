@@ -19,6 +19,11 @@ const BreakoutSidebarPanel = ({ sessionId, onClose }) => {
   const currentSubSessionId = callInfo?.sessionId
   const roomCreatorId = callInfo?.roomData?.creatorId
   const currentUserId = callInfo?.user?.accountId
+  // RC-10: speaking-time stats are a class-room-only API. Custom rooms still
+  // get breakout rooms, but must never call /breakout/speaking-stats (403).
+  const isClassRoom =
+    callInfo?.roomData?.isClassRoom === true ||
+    String(callInfo?.roomData?.roomType || "").toLowerCase() === "class"
   const isHost = Boolean(
     currentUserId &&
     roomCreatorId &&
@@ -106,8 +111,8 @@ const BreakoutSidebarPanel = ({ sessionId, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            title={t?.common?.close || "Đóng"}
-            aria-label={t?.common?.close || "Đóng"}
+            title={t?.close || "Close"}
+            aria-label={t?.close || "Close"}
             className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 dark:text-[#AAAAAA] hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
           >
             <X size={18} />
@@ -131,6 +136,7 @@ const BreakoutSidebarPanel = ({ sessionId, onClose }) => {
             status={status}
             refetchStatus={refetchStatus}
             isHost={isHost}
+            isClassRoom={isClassRoom}
             currentSubSessionId={currentSubSessionId}
             roomCreatorId={roomCreatorId}
             allLiveStudents={allLiveStudents}
@@ -143,6 +149,7 @@ const BreakoutSidebarPanel = ({ sessionId, onClose }) => {
             refetchStatus={refetchStatus}
             roomCreatorId={roomCreatorId}
             allLiveStudents={allLiveStudents}
+            isClassRoom={isClassRoom}
           />
         )
       ) : (

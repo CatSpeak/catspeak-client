@@ -12,6 +12,10 @@ import { usePlanFeatures } from "@/shared/hooks/usePlanFeatures"
 
 const labelClass = "text-xs text-gray-700 dark:text-neutral-200"
 
+// RC-10: custom rooms allow as few as 2 participants (backend clamps 2..planLimit).
+const MIN_ROOM_PARTICIPANTS = 2
+const FALLBACK_MAX_PARTICIPANTS = 100
+
 /**
  * A centralized, DRY form component for room creation.
  * Renders shared fields (Name, Topics, Level) and conditional custom fields (Thumbnail, Password).
@@ -35,7 +39,11 @@ const CreateRoomFormFields = ({
   const isCustomMode = mode === "custom"
   const isDisabled = isCustomMode && isQuotaFull
   const { limits } = usePlanFeatures()
-  const maxParticipantsLimit = limits.maxParticipantsInCustomRooms
+  const parsedLimit = Number(limits.maxParticipantsInCustomRooms)
+  const maxParticipantsLimit =
+    Number.isFinite(parsedLimit) && parsedLimit >= MIN_ROOM_PARTICIPANTS
+      ? parsedLimit
+      : FALLBACK_MAX_PARTICIPANTS
 
   return (
     <div className="flex flex-col gap-4">
@@ -185,7 +193,7 @@ const CreateRoomFormFields = ({
                 <div className="flex-1 min-w-0">
                   <Slider
                     id="custom-room-max-participants"
-                    min={5}
+                    min={MIN_ROOM_PARTICIPANTS}
                     max={maxParticipantsLimit}
                     step={1}
                     value={formData.maxParticipants || 10}
@@ -203,7 +211,7 @@ const CreateRoomFormFields = ({
                   <TextInput
                     id="custom-room-max-participants-input"
                     type="number"
-                    min={5}
+                    min={MIN_ROOM_PARTICIPANTS}
                     max={maxParticipantsLimit}
                     value={formData.maxParticipants ?? 10}
                     onChange={(e) => {
@@ -222,8 +230,8 @@ const CreateRoomFormFields = ({
                     }}
                     onBlur={() => {
                       const num = parseInt(formData.maxParticipants, 10)
-                      if (isNaN(num) || num < 5) {
-                        handleChange("maxParticipants", 5)
+                      if (isNaN(num) || num < MIN_ROOM_PARTICIPANTS) {
+                        handleChange("maxParticipants", MIN_ROOM_PARTICIPANTS)
                       } else if (num > maxParticipantsLimit) {
                         handleChange("maxParticipants", maxParticipantsLimit)
                       }

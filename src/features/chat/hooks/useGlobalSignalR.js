@@ -592,6 +592,9 @@ export const useGlobalSignalR = () => {
             payload?.actorName
               ? `Bạn đã bị ${payload.actorName} xóa khỏi nhóm.`
               : "Bạn đã bị xóa khỏi nhóm trò chuyện.",
+            // RC-11: SignalR + conversation refresh can deliver MemberRemoved
+            // twice; reuse one toast id so it updates instead of stacking.
+            { id: `member-removed-${cId}` },
           )
         }
       },
@@ -639,6 +642,8 @@ export const useGlobalSignalR = () => {
       handleFriendResponse,
       markConversationAsRead,
       handleNewConversationEvent,
+      currentUserId,
+      sourceAccountId,
     ],
   )
 

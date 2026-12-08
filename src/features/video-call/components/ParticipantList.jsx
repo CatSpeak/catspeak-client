@@ -191,63 +191,63 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
 
   return (
     <div className="flex flex-col h-full w-full bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white overflow-hidden">
-      {/* Header — row 1: title + actions, row 2: tabs (ISS-82) */}
+      {/* Header — row 1: title + actions (desktop/tablet). On the mobile sheet
+          (hideTitle) the redundant 52px action row is removed and the actions
+          are folded into the single tab row to drop the ~40px dead space. */}
       <div className="shrink-0 bg-white dark:bg-[#1A1A1A]">
-        <div className="flex items-center justify-between pl-4 pr-1 min-h-[52px] gap-2">
-          {!hideTitle ? (
+        {!hideTitle && (
+          <div className="flex items-center justify-between pl-4 pr-1 min-h-[52px] gap-2">
             <span className="text-xl font-bold text-neutral-800 dark:text-white truncate flex-1 min-w-0">
               {pl.membersTab || pl.title} ({participants.length})
             </span>
-          ) : (
-            <div className="flex-1" />
-          )}
 
-          {/* Action buttons: Search, Invite & Close */}
-          <div className="flex items-center shrink-0">
-            <IconButton
-              variant="ghost"
-              onClick={() => {
-                setIsSearchOpen((prev) => !prev)
-                if (isSearchOpen && searchQuery) {
-                  setSearchQuery("")
-                }
-              }}
-              title={pl.searchPlaceholder || "Tìm kiếm"}
-              aria-label={pl.searchPlaceholder || "Tìm kiếm"}
-            >
-              <Search />
-            </IconButton>
-
-            <IconButton
-              variant="ghost"
-              onClick={() => setIsInviteModalOpen(true)}
-              title={
-                t.rooms?.videoCall?.inviteParticipant || "Mời tham gia phòng"
-              }
-              aria-label={
-                t.rooms?.videoCall?.inviteParticipant || "Mời tham gia phòng"
-              }
-            >
-              <UserPlus />
-            </IconButton>
-
-            {onClose && !hideTitle && (
+            {/* Action buttons: Search, Invite & Close */}
+            <div className="flex items-center shrink-0">
               <IconButton
                 variant="ghost"
-                onClick={onClose}
-                title={t?.common?.close || "Đóng"}
-                aria-label={t?.common?.close || "Đóng"}
+                onClick={() => {
+                  setIsSearchOpen((prev) => !prev)
+                  if (isSearchOpen && searchQuery) {
+                    setSearchQuery("")
+                  }
+                }}
+                title={pl.searchPlaceholder || "Tìm kiếm"}
+                aria-label={pl.searchPlaceholder || "Tìm kiếm"}
               >
-                <X />
+                <Search />
               </IconButton>
-            )}
-          </div>
-        </div>
 
-        {(canViewWaiting || canViewBanned || canManagePolicies) && (
-          <div className="px-3 pb-2 border-b border-border dark:border-[#3F3F3F]">
+              <IconButton
+                variant="ghost"
+                onClick={() => setIsInviteModalOpen(true)}
+                title={
+                  t.rooms?.videoCall?.inviteParticipant || "Mời tham gia phòng"
+                }
+                aria-label={
+                  t.rooms?.videoCall?.inviteParticipant || "Mời tham gia phòng"
+                }
+              >
+                <UserPlus />
+              </IconButton>
+
+              {onClose && (
+                <IconButton
+                  variant="ghost"
+                  onClick={onClose}
+                  title={t?.close || "Close"}
+                  aria-label={t?.close || "Close"}
+                >
+                  <X />
+                </IconButton>
+              )}
+            </div>
+          </div>
+        )}
+
+        {(hideTitle || canViewWaiting || canViewBanned || canManagePolicies) && (
+          <div className="px-2 pb-1.5 border-b border-border dark:border-[#3F3F3F]">
             <div
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex flex-nowrap items-center gap-1"
               role="tablist"
               aria-label={pl.membersTab || pl.title}
             >
@@ -256,13 +256,16 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                 role="tab"
                 aria-selected={safeActiveTab === "members"}
                 onClick={() => setActiveTab("members")}
-                className={`flex flex-1 basis-[calc(50%_-_0.375rem)] items-center justify-center whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-all ${
+                className={`inline-flex min-h-[36px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
                   safeActiveTab === "members"
                     ? "bg-cath-red-700 text-white shadow-xs"
                     : "text-neutral-600 dark:text-[#AAAAAA] hover:bg-cath-red-700/[0.08] dark:hover:bg-cath-red-700/20 hover:text-cath-red-700 dark:hover:text-red-400"
                 }`}
               >
-                {pl.membersTab || pl.title} ({participants.length})
+                <span className="truncate">{pl.membersTab || pl.title}</span>
+                <span className="ml-1 hidden shrink-0 text-[11px] opacity-80 sm:inline">
+                  ({participants.length})
+                </span>
               </button>
 
               {canViewWaiting && (
@@ -271,13 +274,15 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                   role="tab"
                   aria-selected={safeActiveTab === "waiting"}
                   onClick={() => setActiveTab("waiting")}
-                  className={`flex flex-1 basis-[calc(50%_-_0.375rem)] items-center justify-center whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-all gap-1.5 ${
+                  className={`inline-flex min-h-[36px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-all gap-1 sm:text-sm ${
                     safeActiveTab === "waiting"
                       ? "bg-cath-red-700 text-white shadow-xs"
                       : "text-neutral-600 dark:text-[#AAAAAA] hover:bg-cath-red-700/[0.08] dark:hover:bg-cath-red-700/20 hover:text-cath-red-700 dark:hover:text-red-400"
                   }`}
                 >
-                  <span>{t?.rooms?.videoCall?.waitingQueue?.tab || "Chờ"}</span>
+                  <span className="truncate">
+                    {t?.rooms?.videoCall?.waitingQueue?.tab || "Chờ"}
+                  </span>
                   {pendingCount > 0 && (
                     <span
                       className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-xs font-bold ${
@@ -298,13 +303,15 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                   role="tab"
                   aria-selected={safeActiveTab === "banned"}
                   onClick={() => setActiveTab("banned")}
-                  className={`flex flex-1 basis-[calc(50%_-_0.375rem)] items-center justify-center whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-all ${
+                  className={`inline-flex min-h-[36px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
                     safeActiveTab === "banned"
                       ? "bg-cath-red-700 text-white shadow-xs"
                       : "text-neutral-600 dark:text-[#AAAAAA] hover:bg-cath-red-700/[0.08] dark:hover:bg-cath-red-700/20 hover:text-cath-red-700 dark:hover:text-red-400"
                   }`}
                 >
-                  {pl.bannedTabShort || "Bị cấm"}
+                  <span className="truncate">
+                    {pl.bannedTabShort || "Bị cấm"}
+                  </span>
                 </button>
               )}
 
@@ -314,24 +321,57 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                   role="tab"
                   aria-selected={safeActiveTab === "settings"}
                   onClick={() => setActiveTab("settings")}
-                  className={`flex flex-1 basis-[calc(50%_-_0.375rem)] items-center justify-center whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-all gap-1.5 ${
+                  className={`inline-flex min-h-[36px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-all gap-1 sm:text-sm ${
                     safeActiveTab === "settings"
                       ? "bg-cath-red-700 text-white shadow-xs"
                       : "text-neutral-600 dark:text-[#AAAAAA] hover:bg-cath-red-700/[0.08] dark:hover:bg-cath-red-700/20 hover:text-cath-red-700 dark:hover:text-red-400"
                   }`}
                 >
                   <Settings2 size={15} className="shrink-0" />
-                  <span>{pl.settingsTab || "Cài đặt"}</span>
+                  <span className="truncate">{pl.settingsTab || "Cài đặt"}</span>
                   {isLocked && (
                     <span
                       className={`flex h-2 w-2 rounded-full shrink-0 ${
-                        activeTab === "settings"
+                        safeActiveTab === "settings"
                           ? "bg-white"
                           : "bg-cath-red-700 dark:bg-red-500"
                       }`}
                     />
                   )}
                 </button>
+              )}
+
+              {/* Mobile sheet: actions folded into the tab row (no extra row). */}
+              {hideTitle && (
+                <div className="flex items-center shrink-0">
+                  <IconButton
+                    variant="ghost"
+                    onClick={() => {
+                      setIsSearchOpen((prev) => !prev)
+                      if (isSearchOpen && searchQuery) {
+                        setSearchQuery("")
+                      }
+                    }}
+                    title={pl.searchPlaceholder || "Tìm kiếm"}
+                    aria-label={pl.searchPlaceholder || "Tìm kiếm"}
+                  >
+                    <Search />
+                  </IconButton>
+                  <IconButton
+                    variant="ghost"
+                    onClick={() => setIsInviteModalOpen(true)}
+                    title={
+                      t.rooms?.videoCall?.inviteParticipant ||
+                      "Mời tham gia phòng"
+                    }
+                    aria-label={
+                      t.rooms?.videoCall?.inviteParticipant ||
+                      "Mời tham gia phòng"
+                    }
+                  >
+                    <UserPlus />
+                  </IconButton>
+                </div>
               )}
             </div>
           </div>

@@ -62,7 +62,7 @@ const StudentRow = ({
             trigger={
               <div className="group flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${isDraggable ? "hover:bg-[#E6E6E6]" : "hover:bg-primaryBg"
+                  className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${isDraggable ? "hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D]" : "hover:bg-primaryBg dark:hover:bg-[#3D3D3D]"
                     }`}
                 >
                   <MoreVertical />
@@ -70,7 +70,7 @@ const StudentRow = ({
               </div>
             }
             content={(close) => (
-              <div className="bg-white dark:bg-[#1A1A1A] border border-border rounded-2xl shadow-lg min-w-64 flex flex-col p-1 gap-1 z-50">
+              <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-2xl shadow-lg min-w-64 flex flex-col p-1 gap-1 z-50">
                 {hasMoveOptions && rooms.length > 0 && (
                   <>
                     {rooms.map((room) =>
@@ -87,8 +87,8 @@ const StudentRow = ({
                             close()
                           }}
                           className={`text-left px-4 py-3 rounded-xl transition-colors ${room.isFull
-                            ? "opacity-50 cursor-not-allowed bg-[#F9F9F9] text-[#A0A0A0]"
-                            : "hover:bg-primaryBg"
+                            ? "opacity-50 cursor-not-allowed bg-[#F9F9F9] text-[#A0A0A0] dark:bg-[#222222] dark:text-[#777777]"
+                            : "hover:bg-primaryBg dark:hover:bg-[#3D3D3D]"
                             }`}
                         >
                           {t.rooms.breakoutRooms.moveTo} {room.name}{" "}
@@ -103,7 +103,7 @@ const StudentRow = ({
                             onMoveStudent(studentId, mainRoomId)
                           close()
                         }}
-                        className="text-left px-4 py-3 hover:bg-primaryBg rounded-xl transition-colors"
+                        className="text-left px-4 py-3 hover:bg-primaryBg dark:hover:bg-[#3D3D3D] rounded-xl transition-colors"
                       >
                         {t.rooms.breakoutRooms.moveToMain}
                       </button>
@@ -134,13 +134,13 @@ const StudentRow = ({
         <div className="flex items-center gap-1.5 min-w-0 text-sm">
           <span className="truncate max-w-[120px]">{displayName}</span>
           {isCurrentUser && (
-            <span className="text-[#606060] shrink-0">
+            <span className="text-[#606060] dark:text-[#AAAAAA] shrink-0">
               {t.rooms.videoCall.participantList.youSuffix}
             </span>
           )}
         </div>
         {isHost && (
-          <span className="text-sm text-[#606060] truncate">
+          <span className="text-sm text-[#606060] dark:text-[#AAAAAA] truncate">
             {t.rooms.breakoutRooms.host}
           </span>
         )}

@@ -39,6 +39,32 @@ const TOPIC_KEY_MAP = {
   general: "other",
 }
 
+// questionId → its OWN topic icon. Backfilled questions from another topic must
+// never borrow the requested topic's icon (e.g. 🍜 for a "study habits" card).
+const QUESTION_TOPIC_ICON = Object.values(TOPIC_SUGGESTIONS_DATASET).reduce(
+  (acc, topic) => {
+    ;(topic?.questions || []).forEach((question) => {
+      if (question?.id) acc[question.id] = topic.icon
+    })
+    return acc
+  },
+  {},
+)
+
+/**
+ * Resolves the icon for a single question: an explicit per-question icon wins,
+ * then the icon of the question's own topic, then the caller fallback.
+ */
+export function resolveSuggestionIcon(questionItem, fallbackIcon) {
+  if (!questionItem) return fallbackIcon || "💬"
+  return (
+    questionItem.icon ||
+    QUESTION_TOPIC_ICON[questionItem.id] ||
+    fallbackIcon ||
+    "💬"
+  )
+}
+
 /**
  * Normalizes input topic string or number from room context to dataset topic key.
  */
@@ -57,12 +83,15 @@ function getSafeTopicKeys() {
 
 /**
  * Formats a question item into bilingual representation based on target language.
+ * Supported targets: vi, en, zh, ja.
  */
 export function formatSuggestionItem(questionItem, topicIcon, targetLang = "en") {
   const normLang = String(targetLang || "en").toLowerCase()
   let targetText = questionItem.en
   if (normLang.startsWith("zh") || normLang === "chinese") {
     targetText = questionItem.zh || questionItem.en
+  } else if (normLang.startsWith("ja") || normLang === "japanese") {
+    targetText = questionItem.ja || questionItem.en
   } else if (normLang.startsWith("vi") || normLang === "vietnamese") {
     targetText = questionItem.vi
   } else {
@@ -74,10 +103,12 @@ export function formatSuggestionItem(questionItem, topicIcon, targetLang = "en")
   return {
     id: questionItem.id,
     level: questionItem.level,
-    icon: questionItem.icon || topicIcon || "💬",
+    icon: resolveSuggestionIcon(questionItem, topicIcon),
     vi: questionItem.vi,
     targetText: targetText,
-    displayText: isViOnly ? questionItem.vi : `${questionItem.vi} / ${targetText}`,
+    displayText: isViOnly
+      ? questionItem.vi
+      : `${questionItem.vi} / ${targetText}`,
   }
 }
 
@@ -193,8 +224,7 @@ export function getMoreMeetingSuggestions({
 
   const selected = pool.slice(0, Math.min(count, pool.length))
 
-  return selected.map((item) => {
-    const parentTopic = TOPIC_SUGGESTIONS_DATASET[item.topicId] || topicData
-    return formatSuggestionItem(item, parentTopic.icon, targetLanguage)
-  })
+  return selected.map((item) =>
+    formatSuggestionItem(item, topicData.icon, targetLanguage),
+  )
 }

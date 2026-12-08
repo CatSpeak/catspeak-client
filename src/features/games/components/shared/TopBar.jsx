@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react"
 import { useGame } from "@/features/games/context/GameContext"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { Gamepad2, Trophy, LogOut } from "lucide-react"
+import { Gamepad2, Trophy, LogOut, X } from "lucide-react"
 import { playGlobalSound } from "@/features/video-call/hooks/useParticipantAudioEffect"
 import ExitConfirmModal from "./ExitConfirmModal"
 
@@ -148,18 +148,33 @@ const TopBar = ({ onOpenMobileLeaderboard }) => {
             </button>
           )}
 
-          {/* Nút Thoát game — chỉ hiện đối với người chơi chính (không hiện đối với Spectator) */}
-          {!isSpectator && (
-            <button
-              onClick={() => setShowExitConfirm(true)}
-              className="ml-1 md:ml-2 flex items-center gap-1.5 px-2.5 py-1 md:px-3 md:py-1.5 rounded-xl bg-red-50 dark:bg-rose-950/40 hover:bg-red-100 dark:hover:bg-rose-950/60 active:scale-95 text-cath-red-700 dark:text-red-400 font-bold text-xs transition-all border border-red-200 dark:border-rose-900/50 shrink-0 cursor-pointer shadow-2xs"
-              title={t.rooms?.game?.exitGame || "Exit game"}
-              aria-label={t.rooms?.game?.exitGame || "Exit game"}
-            >
+          {/* RC-09: spectators also get a close control — a player who left
+              mid-game must not be stuck on the 00:00 spectator view. */}
+          <button
+            onClick={() => setShowExitConfirm(true)}
+            className="ml-1 md:ml-2 flex items-center gap-1.5 px-2.5 py-1 md:px-3 md:py-1.5 rounded-xl bg-red-50 dark:bg-rose-950/40 hover:bg-red-100 dark:hover:bg-rose-950/60 active:scale-95 text-cath-red-700 dark:text-red-400 font-bold text-xs transition-all border border-red-200 dark:border-rose-900/50 shrink-0 cursor-pointer shadow-2xs"
+            title={
+              isSpectator
+                ? (t.rooms?.game?.crackIt?.close || "Close")
+                : (t.rooms?.game?.exitGame || "Exit game")
+            }
+            aria-label={
+              isSpectator
+                ? (t.rooms?.game?.crackIt?.close || "Close spectator view")
+                : (t.rooms?.game?.exitGame || "Exit game")
+            }
+          >
+            {isSpectator ? (
+              <X size={15} className="shrink-0" />
+            ) : (
               <LogOut size={15} className="shrink-0" />
-              <span className="hidden sm:inline">{t.rooms?.game?.exitGame || "Exit"}</span>
-            </button>
-          )}
+            )}
+            <span className="hidden sm:inline">
+              {isSpectator
+                ? (t.rooms?.game?.crackIt?.close || "Close")
+                : (t.rooms?.game?.exitGame || "Exit")}
+            </span>
+          </button>
         </div>
       </div>
 

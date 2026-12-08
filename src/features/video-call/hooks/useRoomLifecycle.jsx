@@ -12,18 +12,24 @@ import {
   exitBreakout,
   updateLivekitToken,
 } from "@/store/slices/videoCallSlice"
-import {
-  getNavigate,
-  getLocation,
-} from "@/features/video-call/hooks/useNavigateRef"
+import { getNavigate, getLocation } from "@/features/video-call/hooks/useNavigateRef"
 import { getCommunityPath } from "@/shared/utils/navigation"
-import { useVideoCallSignaling } from "@/features/video-call/hooks/useVideoCallSignaling"
+import { ensureDate } from "@/shared/utils/dateUtils"
+import { applyStoredParticipantVolume } from "@/features/video-call/utils/participantVolumePreferences"
+import { suspendSharedAudioContext } from "@/shared/utils/audioUnlockUtils"
 import { roomsApi } from "@/store/api/roomsApi"
 import { livekitApi } from "@/store/api/livekitApi"
 import { Megaphone, X } from "lucide-react"
 import { IconButton, PillButton } from "@/shared/components/ui/buttons"
 
-export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
+export const useRoomLifecycle = ({
+  lkRoom,
+  activeSessionId,
+  language,
+  t,
+  signalRConnection = null,
+  isSignalingConnected = false,
+}) => {
   const dispatch = useDispatch()
   const parentSessionId = useSelector((s) => s.videoCall.parentSessionId)
   const isBreakoutActive = useSelector((s) => s.videoCall.isBreakoutActive)
@@ -41,6 +47,71 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
     closingRemainingSecondsRef.current = closingRemainingSeconds
   }, [closingRemainingSeconds])
 
+  // Session end provenance. VideoCallProvider uses these reasons to decide
+  // between <CallEndedScreen />, a community redirect, or the waiting lobby.
+  const sessionEndReasonRef = useRef(null)
+  const leaveSentRef = useRef(false)
+  const broadcastAudioCtxRef = useRef(null)
+  const activeSessionIdRef = useRef(activeSessionId)
+  const callInfoSessionRef = useRef(callInfo?.sessionId)
+  const authToken = useSelector((s) => s.auth?.token)
+  const authTokenRef = useRef(authToken)
+
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId
+  }, [activeSessionId])
+  useEffect(() => {
+    callInfoSessionRef.current = callInfo?.sessionId
+  }, [callInfo?.sessionId])
+  useEffect(() => {
+    authTokenRef.current = authToken
+  }, [authToken])
+
+  // RC-03: explicit leave endpoint. sendBeacon cannot carry a Bearer header,
+  // so use a keepalive fetch instead. Deduped: only the first leave wins.
+  const sendExplicitLeave = useCallback(() => {
+    if (leaveSentRef.current) return
+    const sessionId = Number(
+      activeSessionIdRef.current ?? callInfoSessionRef.current,
+    )
+    if (!Number.isInteger(sessionId) || sessionId <= 0) return
+
+    leaveSentRef.current = true
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
+      /\/+$/,
+      "",
+    )
+    const token = authTokenRef.current
+    try {
+      fetch(`${apiBase}/livekit/leave`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ sessionId }),
+      }).catch(() => {})
+    } catch {
+      /* best-effort: never block the leave UI */
+    }
+  }, [])
+
+  // Close the notification AudioContext and suspend the shared WebAudio
+  // context on room teardown (RC-13) so the audio thread stops working once the
+  // call is over.
+  useEffect(
+    () => () => {
+      const ctx = broadcastAudioCtxRef.current
+      broadcastAudioCtxRef.current = null
+      if (ctx && typeof ctx.close === "function" && ctx.state !== "closed") {
+        Promise.resolve(ctx.close()).catch(() => {})
+      }
+      suspendSharedAudioContext()
+    },
+    [],
+  )
+
   const handleRoomClosingWarning = useCallback(
     (warnSessionId, remainingSeconds) => {
       let localRemainingSeconds = null
@@ -48,10 +119,11 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
 
       const createDate = callInfo?.roomData?.createDate
       const duration = callInfo?.roomData?.duration
+      const startDate = ensureDate(createDate)
 
-      if (createDate && typeof duration === "number") {
+      if (startDate && typeof duration === "number") {
         const maxSeconds = duration * 60
-        const elapsed = (Date.now() - new Date(createDate).getTime()) / 1000
+        const elapsed = (Date.now() - startDate.getTime()) / 1000
         localRemainingSeconds = Math.max(0, Math.round(maxSeconds - elapsed))
         driftSeconds = localRemainingSeconds - remainingSeconds
       }
@@ -85,10 +157,11 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
 
     const createDate = callInfo?.roomData?.createDate
     const duration = callInfo?.roomData?.duration
-    if (!createDate || typeof duration !== "number") return
+    const startDate = ensureDate(createDate)
+    if (!startDate || typeof duration !== "number") return
 
     const checkLocalWarning = () => {
-      const endMs = new Date(createDate).getTime() + duration * 60 * 1000
+      const endMs = startDate.getTime() + duration * 60 * 1000
       const remainingSeconds = (endMs - Date.now()) / 1000
 
       if (remainingSeconds > 0 && remainingSeconds <= 300) {
@@ -116,16 +189,18 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
       )
       setClosingRemainingSeconds(remaining)
 
-      if (remaining <= 0 && lkRoom) {
-        console.info("[RoomLifecycle] Room time expired (00:00), disconnecting room...")
-        lkRoom.disconnect()
+      // RC-03: never disconnect client-side at 00:00. The backend closes the
+      // session; forcing a local disconnect races the server and drops members
+      // without a reason. Only record the expiry for the ended screen.
+      if (remaining <= 0 && sessionEndReasonRef.current !== "expired") {
+        sessionEndReasonRef.current = "expired"
       }
     }
 
     updateRemaining()
     const intervalId = setInterval(updateRemaining, 1000)
     return () => clearInterval(intervalId)
-  }, [closingTargetMs, lkRoom])
+  }, [closingTargetMs])
 
   const handleJoinBreakoutRoom = useCallback(
     (subSessionId, roomName, token) => {
@@ -271,7 +346,16 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext
         if (AudioContext) {
+          const previousCtx = broadcastAudioCtxRef.current
+          if (
+            previousCtx &&
+            typeof previousCtx.close === "function" &&
+            previousCtx.state !== "closed"
+          ) {
+            Promise.resolve(previousCtx.close()).catch(() => {})
+          }
           const ctx = new AudioContext()
+          broadcastAudioCtxRef.current = ctx
           const now = ctx.currentTime
           const osc = ctx.createOscillator()
           const gain = ctx.createGain()
@@ -284,6 +368,14 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
           gain.connect(ctx.destination)
           osc.start(now)
           osc.stop(now + 0.4)
+          osc.onended = () => {
+            if (broadcastAudioCtxRef.current === ctx) {
+              broadcastAudioCtxRef.current = null
+            }
+            if (typeof ctx.close === "function" && ctx.state !== "closed") {
+              Promise.resolve(ctx.close()).catch(() => {})
+            }
+          }
         }
       } catch {
         /* ignore audio restriction */
@@ -296,16 +388,16 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
           <div
             className={`${
               toastInstance.visible ? "animate-enter" : "animate-leave"
-            } flex items-center gap-4 w-[90vw] max-w-[480px] rounded-xl bg-white p-3.5 shadow-lg border border-amber-200`}
+            } flex items-center gap-4 w-[90vw] max-w-[480px] rounded-xl bg-white p-3.5 shadow-lg border border-amber-200 dark:bg-[#1A1A1A] dark:border-amber-900/40`}
           >
-            <div className="bg-[#FEF5C7] border border-amber-300 rounded-full w-10 h-10 flex items-center justify-center shrink-0">
+            <div className="bg-[#FEF5C7] border border-amber-300 rounded-full w-10 h-10 flex items-center justify-center shrink-0 dark:bg-amber-950/40 dark:border-amber-900/40">
               <Megaphone color="#F4AB1B" size={20} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-base text-amber-600 leading-tight">
+              <p className="font-semibold text-base text-amber-600 leading-tight dark:text-amber-300">
                 {title}
               </p>
-              <p className="text-sm text-slate-700 mt-1 break-words font-medium">
+              <p className="text-sm text-slate-700 mt-1 break-words font-medium dark:text-neutral-200">
                 {broadcastText}
               </p>
             </div>
@@ -331,6 +423,7 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
     (sessionId) => {
       console.info("[SignalR] SessionEnded received:", { sessionId })
       if (isLocalEndLive()) return
+      sessionEndReasonRef.current = "host_ended"
       toast.error(
         t?.rooms?.videoCall?.participantList?.hostEndedSession ??
           "Host đã kết thúc buổi live.",
@@ -356,6 +449,7 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
       })
       const myId = callInfo?.user?.accountId
       if (myId != null && String(accountId) !== String(myId)) return
+      sessionEndReasonRef.current = banRejoin ? "banned" : "kicked"
       toast.error(
         t?.rooms?.videoCall?.participantList?.kickedByHost ??
           "Bạn đã bị Host mời ra khỏi phòng.",
@@ -370,35 +464,75 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
     [callInfo, lkRoom, t],
   )
 
-  const {
-    isConnected: isSignalingConnected,
-    joinSession: joinSignalingSession,
-  } = useVideoCallSignaling({
-    RoomClosingWarning: handleRoomClosingWarning,
-    JoinBreakoutRoom: handleJoinBreakoutRoom,
-    ReturnToMainRoom: handleReturnToMainRoom,
-    BreakoutStatusChanged: handleBreakoutStatusChanged,
-    ParticipantLeft: handleParticipantLeft,
-    BroadcastNotification: handleBroadcastNotification,
-    SessionEnded: handleSessionEnded,
-    ParticipantKicked: handleParticipantKicked,
-  })
-
+  // Consolidated signalling (RC-13): this hook no longer opens a second
+  // /hubs/videochat connection. It registers the room-lifecycle events on the
+  // single connection owned by useVideoChatSignalR and joins the parent/active
+  // session groups on it.
   useEffect(() => {
-    if (isSignalingConnected) {
-      if (parentSessionId) {
-        joinSignalingSession(parentSessionId).catch(console.error)
-      }
-      if (activeSessionId && activeSessionId !== parentSessionId) {
-        joinSignalingSession(activeSessionId).catch(console.error)
-      }
+    if (!signalRConnection) return undefined
+    const handlers = {
+      RoomClosingWarning: handleRoomClosingWarning,
+      JoinBreakoutRoom: handleJoinBreakoutRoom,
+      ReturnToMainRoom: handleReturnToMainRoom,
+      BreakoutStatusChanged: handleBreakoutStatusChanged,
+      ParticipantLeft: handleParticipantLeft,
+      BroadcastNotification: handleBroadcastNotification,
+      SessionEnded: handleSessionEnded,
+      ParticipantKicked: handleParticipantKicked,
+    }
+    const entries = Object.entries(handlers)
+    entries.forEach(([event, handler]) => signalRConnection.on(event, handler))
+    return () => {
+      entries.forEach(([event, handler]) => signalRConnection.off(event, handler))
     }
   }, [
+    signalRConnection,
+    handleRoomClosingWarning,
+    handleJoinBreakoutRoom,
+    handleReturnToMainRoom,
+    handleBreakoutStatusChanged,
+    handleParticipantLeft,
+    handleBroadcastNotification,
+    handleSessionEnded,
+    handleParticipantKicked,
+  ])
+
+  useEffect(() => {
+    if (!signalRConnection || !isSignalingConnected) return
+    // Never re-join a session group after the call has ended (host-ended,
+    // kicked, expired, …) — the id is stale and the reconnect would 404.
+    if (sessionEndReasonRef.current) return
+    const join = (rawId) => {
+      const numeric = Number(rawId)
+      if (!Number.isInteger(numeric) || numeric <= 0) return
+      signalRConnection.invoke("JoinSession", numeric).catch(() => {})
+    }
+    if (parentSessionId) join(parentSessionId)
+    if (activeSessionId && activeSessionId !== parentSessionId) {
+      join(activeSessionId)
+    }
+  }, [
+    signalRConnection,
     isSignalingConnected,
-    joinSignalingSession,
     activeSessionId,
     parentSessionId,
   ])
+
+  // RC-10: one room-level listener re-applies each participant's saved volume
+  // to newly subscribed audio tracks. ParticipantActionPopover unmounts when
+  // closed, so it cannot do this itself.
+  useEffect(() => {
+    if (!lkRoom) return undefined
+    const handleTrackSubscribed = (track, _publication, participant) => {
+      if (!track) return
+      if (track.kind != null && track.kind !== "audio") return
+      applyStoredParticipantVolume(participant, track)
+    }
+    lkRoom.on(RoomEvent.TrackSubscribed, handleTrackSubscribed)
+    return () => {
+      lkRoom.off(RoomEvent.TrackSubscribed, handleTrackSubscribed)
+    }
+  }, [lkRoom])
 
   useEffect(() => {
     if (!lkRoom) return
@@ -406,42 +540,96 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
     const handleDisconnected = (reason) => {
       // The client that tapped "End live" already got its own success toast.
       const endedByThisClient = consumeLocalEndLive()
+      if (endedByThisClient && !sessionEndReasonRef.current) {
+        sessionEndReasonRef.current = "host_ended"
+      }
+      const endReason = sessionEndReasonRef.current
       dispatch(leaveCall())
       dispatch(roomsApi.util.invalidateTags(["Rooms"]))
       const navigateFn = getNavigate()
       const locationObj = getLocation()
-      if (locationObj && locationObj.pathname.includes("/meet/")) {
-        const createDate = callInfo?.roomData?.createDate
-        const duration = callInfo?.roomData?.duration
-        const latestClosingSeconds = closingRemainingSecondsRef.current
-        const timeExpired =
-          (latestClosingSeconds !== null && latestClosingSeconds <= 0) ||
-          (createDate &&
-            typeof duration === "number" &&
-            Date.now() >=
-              new Date(createDate).getTime() + duration * 60 * 1000)
+      if (!locationObj || !locationObj.pathname.includes("/meet/")) return
 
-        if (timeExpired) {
-          navigateFn(getCommunityPath(language), { replace: true })
-          toast.error(
-            t?.rooms?.callEnded?.expiredToast ??
-              "Cuộc gọi đã kết thúc do hết thời lượng phòng",
-            { id: "room-ended" },
-          )
-        } else if (
-          !endedByThisClient &&
-          reason === DisconnectReason.ROOM_DELETED
-        ) {
-          navigateFn(getCommunityPath(language), { replace: true })
-          // Host/co-host ended the live for everyone: the backend deleted the
-          // room, so the members' only signal is this disconnect.
-          toast.error(
-            t?.rooms?.videoCall?.participantList?.hostEndedSession ??
-              "Host đã kết thúc buổi live.",
-            { id: "room-ended", duration: 5000 },
-          )
-        }
-        // If voluntary leave, do not navigate away so user returns to WaitingScreen
+      const startDate = ensureDate(callInfo?.roomData?.createDate)
+      const duration = callInfo?.roomData?.duration
+      const latestClosingSeconds = closingRemainingSecondsRef.current
+      const timeExpired =
+        endReason === "expired" ||
+        (latestClosingSeconds !== null && latestClosingSeconds <= 0) ||
+        (startDate &&
+          typeof duration === "number" &&
+          Date.now() >= startDate.getTime() + duration * 60 * 1000)
+
+      if (timeExpired) {
+        sessionEndReasonRef.current = "expired"
+        navigateFn(getCommunityPath(language), { replace: true })
+        toast.error(
+          t?.rooms?.callEnded?.expiredToast ??
+            "Cuộc gọi đã kết thúc do hết thời lượng phòng",
+          { id: "room-ended" },
+        )
+        return
+      }
+
+      if (
+        endReason === "duplicate_identity" ||
+        reason === DisconnectReason.DUPLICATE_IDENTITY
+      ) {
+        sessionEndReasonRef.current = "duplicate_identity"
+        toast.error(
+          t?.rooms?.videoCall?.provider?.duplicateIdentity ??
+            "Tài khoản của bạn vừa đăng nhập ở một thiết bị khác. Phiên này đã kết thúc.",
+          { id: "duplicate-identity", duration: 6000 },
+        )
+        navigateFn(getCommunityPath(language), { replace: true })
+        return
+      }
+
+      if (
+        endReason === "kicked" ||
+        endReason === "banned" ||
+        reason === DisconnectReason.PARTICIPANT_REMOVED
+      ) {
+        // Same id as SignalR ParticipantKicked so the two sources never
+        // double-toast the same removal.
+        toast.error(
+          t?.rooms?.videoCall?.participantList?.kickedByHost ??
+            (endReason === "banned"
+              ? "Bạn đã bị cấm khỏi phòng này."
+              : "Bạn đã bị Host mời ra khỏi phòng."),
+          { id: "participant-kicked", duration: 5000 },
+        )
+        navigateFn(getCommunityPath(language), { replace: true })
+        return
+      }
+
+      const endedByHost =
+        !endedByThisClient &&
+        (reason === DisconnectReason.ROOM_DELETED || endReason === "host_ended")
+      if (endedByHost) {
+        sessionEndReasonRef.current = "host_ended"
+        // Host/co-host ended the live for everyone: the backend deleted the
+        // room, so this disconnect is the members' only signal. Keep them on
+        // /meet/:id and let VideoCallProvider render <CallEndedScreen />.
+        toast.error(
+          t?.rooms?.videoCall?.participantList?.hostEndedSession ??
+            "Host đã kết thúc buổi live.",
+          { id: "room-ended", duration: 5000 },
+        )
+        navigateFn(locationObj.pathname, {
+          replace: true,
+          state: { callEnded: true, reason: "ended" },
+        })
+        return
+      }
+
+      // Voluntary leave: report it explicitly so the participant cache and the
+      // session row close immediately instead of waiting for the worker.
+      if (!sessionEndReasonRef.current) {
+        sessionEndReasonRef.current = "voluntary"
+      }
+      if (sessionEndReasonRef.current === "voluntary") {
+        sendExplicitLeave()
       }
     }
 
@@ -449,7 +637,30 @@ export const useRoomLifecycle = ({ lkRoom, activeSessionId, language, t }) => {
     return () => {
       lkRoom.off(RoomEvent.Disconnected, handleDisconnected)
     }
-  }, [lkRoom, dispatch, language, t, callInfo])
+  }, [lkRoom, dispatch, language, t, callInfo, sendExplicitLeave])
+
+  // Explicit leave on tab close / unload and on hook unmount. Host-ended,
+  // kicked, banned, expired and duplicate-identity paths already recorded a
+  // non-voluntary reason, so they never hit the leave endpoint.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined
+
+    const handlePageHide = () => {
+      if (!sessionEndReasonRef.current) {
+        sessionEndReasonRef.current = "voluntary"
+      }
+      sendExplicitLeave()
+    }
+
+    window.addEventListener("pagehide", handlePageHide)
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide)
+      const reason = sessionEndReasonRef.current
+      if (!reason || reason === "voluntary") {
+        sendExplicitLeave()
+      }
+    }
+  }, [sendExplicitLeave])
 
   return {
     closingRemainingSeconds,

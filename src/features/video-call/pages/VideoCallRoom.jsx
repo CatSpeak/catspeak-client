@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
-import { createPortal } from "react-dom"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -48,6 +47,7 @@ import {
 import { useBreakoutTimer } from "@/features/video-call/hooks/useBreakoutTimer"
 import { shouldShowCenterPlay } from "@/features/video-call/utils/watchPlayerVars"
 import { getWatchMediaUnitClass } from "@/features/video-call/utils/watchMediaLayout"
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 
 const VideoCallRoomContent = () => {
   const { t } = useLanguage()
@@ -154,12 +154,13 @@ const VideoCallRoomContent = () => {
     const handleBeforeUnload = (e) => {
       e.preventDefault()
       e.returnValue =
-        "Đang có các phòng thảo luận nhỏ hoạt động. Bạn có chắc chắn muốn rời khỏi trang?"
+        t?.rooms?.breakoutRooms?.leavePageConfirm ||
+        "Breakout rooms are active. Are you sure you want to leave this page?"
       return e.returnValue
     }
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-  }, [isHost, isBreakoutActive])
+  }, [isHost, isBreakoutActive, t])
 
   // ── Automatic Picture-in-Picture on browser tab switch (Google Meet style) ──
   useEffect(() => {
@@ -200,6 +201,13 @@ const VideoCallRoomContent = () => {
 
   const isSidePanelOpen = activeSidePanel !== null
 
+  // One side-panel DOM tree per viewport (RC-11/RC-13). Previously the desktop,
+  // tablet and mobile trees were all mounted (only CSS-hidden), duplicating
+  // ChatInput / [data-placeholder] nodes and their subscriptions.
+  const isDesktop = useMediaQuery("(min-width: 1024px)")
+  const isMobile = useMediaQuery("(max-width: 767px)")
+  const isTablet = !isDesktop && !isMobile
+
   // ISS-82: Escape closes the active side panel, unless a modal (invite,
   // confirmation, …) is stacked above it and owns the key.
   useEffect(() => {
@@ -235,6 +243,95 @@ const VideoCallRoomContent = () => {
                 : (t?.rooms?.breakoutRooms?.panelTitleSetup ??
                   "Phòng họp nhóm")
               : (t?.rooms?.chatBox?.title ?? "Chat")
+
+  // Desktop/tablet inline panel content (reflows the grid).
+  const renderInlinePanelContent = () => (
+    <>
+      {showParticipants && (
+        <ParticipantList onClose={() => setActiveSidePanel(null)} />
+      )}
+      {showSpeakingTimeBalance &&
+        canViewSpeakingTimeBalance(user, isHost) &&
+        isSpeakingTimeBalanceSupported(room) && (
+          <SpeakingTimeBalancePanel
+            onClose={() => setActiveSidePanel(null)}
+          />
+        )}
+      {showVirtualBackground && (
+        <BackgroundsAndEffectsPanel
+          onClose={() => setActiveSidePanel(null)}
+        />
+      )}
+      {showAvatarPicker && (
+        <AvatarUrlPicker onClose={() => setActiveSidePanel(null)} />
+      )}
+      {showTroubleshoot && (
+        <TroubleshootPanel onClose={() => setActiveSidePanel(null)} />
+      )}
+      {showBreakout && isBreakoutSupported(room?.roomType) && (
+        <BreakoutSidebarPanel
+          sessionId={parentSessionId}
+          onClose={() => setActiveSidePanel(null)}
+        />
+      )}
+      {showChat && (
+        <ChatBox
+          messages={messages}
+          currentUser={user}
+          onSendMessage={handleSendMessage}
+          isConnected={isConnected}
+          onClose={() => setActiveSidePanel(null)}
+          className="h-full w-full"
+        />
+      )}
+    </>
+  )
+
+  // Mobile bottom-sheet content.
+  const renderMobilePanelContent = () =>
+    showChat ? (
+      <ChatBox
+        messages={messages}
+        currentUser={user}
+        onSendMessage={handleSendMessage}
+        isConnected={isConnected}
+        className="flex-1 min-h-0 w-full rounded-t-3xl"
+        hideTitle
+      />
+    ) : showParticipants ? (
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-[#1A1A1A]">
+        <ParticipantList hideTitle onClose={() => setActiveSidePanel(null)} />
+      </div>
+    ) : (
+      <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1A1A1A] min-h-0">
+        {showSpeakingTimeBalance &&
+          canViewSpeakingTimeBalance(user, isHost) &&
+          isSpeakingTimeBalanceSupported(room) && (
+            <SpeakingTimeBalancePanel
+              onClose={() => setActiveSidePanel(null)}
+            />
+          )}
+        {showVirtualBackground && (
+          <BackgroundsAndEffectsPanel
+            onClose={() => setActiveSidePanel(null)}
+            hideTitle
+          />
+        )}
+        {showAvatarPicker && (
+          <AvatarUrlPicker
+            onClose={() => setActiveSidePanel(null)}
+            hideTitle
+          />
+        )}
+        {showTroubleshoot && <TroubleshootPanel hideTitle />}
+        {showBreakout && isBreakoutSupported(room?.roomType) && (
+          <BreakoutSidebarPanel
+            sessionId={parentSessionId}
+            onClose={() => setActiveSidePanel(null)}
+          />
+        )}
+      </div>
+    )
 
   // ── LiveKit connection gate ──
   // The "Connecting…" loading screen from VideoCallProvider is dismissed
@@ -289,9 +386,9 @@ const VideoCallRoomContent = () => {
     if (isBreakoutActive || wasBreakoutActive) {
       const isReturning = !isBreakoutActive && wasBreakoutActive
       const message = isReturning
-        ? (t?.rooms?.videoCall?.breakout?.returningTitle ??
+        ? (t?.rooms?.breakoutRooms?.returningTitle ??
           "Quay lại phòng chính...")
-        : (t?.rooms?.videoCall?.breakout?.movingTitle ??
+        : (t?.rooms?.breakoutRooms?.movingTitle ??
           "Di chuyển vào phòng nhóm...")
       return <VideoCallLoading message={message} />
     }
@@ -405,141 +502,50 @@ const VideoCallRoomContent = () => {
           )}
         </div>
 
-        {/* Desktop Side Panel (lg+) */}
+        {/* Inline side panel — one tree for desktop (360px) or tablet (300px).
+            Tablet reflows the video grid instead of overlaying participant B's
+            tile (RC-11), matching the desktop behaviour. */}
         <AnimatePresence initial={false}>
-          {isSidePanelOpen && (
+          {isSidePanelOpen && (isDesktop || isTablet) && (
             <Motion.div
+              key={isDesktop ? "side-panel-desktop" : "side-panel-tablet"}
               initial={{ width: 0, marginLeft: 0 }}
-              animate={{ width: 360, marginLeft: 16 }}
+              animate={{
+                width: isDesktop ? 360 : 300,
+                marginLeft: isDesktop ? 16 : 12,
+              }}
               exit={{ width: 0, marginLeft: 0 }}
               transition={{ duration: 0.15, ease: [0.32, 0.72, 0, 1] }}
-              className="hidden lg:flex flex-col overflow-hidden relative shrink-0"
-
+              className="flex flex-col overflow-hidden relative shrink-0"
             >
-              <div className="w-[360px] min-w-[360px] h-full flex flex-col shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-xl shadow-sm border border-border dark:border-darkBorder overflow-hidden">
-                {showParticipants && (
-                  <ParticipantList onClose={() => setActiveSidePanel(null)} />
-                )}
-                {showSpeakingTimeBalance &&
-                  canViewSpeakingTimeBalance(user, isHost) &&
-                  isSpeakingTimeBalanceSupported(room) && (
-                    <SpeakingTimeBalancePanel
-                      onClose={() => setActiveSidePanel(null)}
-                    />
-                  )}
-                {showVirtualBackground && (
-                  <BackgroundsAndEffectsPanel
-                    onClose={() => setActiveSidePanel(null)}
-                  />
-                )}
-                {showAvatarPicker && (
-                  <AvatarUrlPicker onClose={() => setActiveSidePanel(null)} />
-                )}
-                {showTroubleshoot && (
-                  <TroubleshootPanel onClose={() => setActiveSidePanel(null)} />
-                )}
-                {showBreakout && isBreakoutSupported(room?.roomType) && (
-                  <BreakoutSidebarPanel
-                    sessionId={parentSessionId}
-                    onClose={() => setActiveSidePanel(null)}
-                  />
-                )}
-                {showChat && (
-                  <ChatBox
-                    messages={messages}
-                    currentUser={user}
-                    onSendMessage={handleSendMessage}
-                    isConnected={isConnected}
-                    onClose={() => setActiveSidePanel(null)}
-                    className="h-full w-full"
-                  />
-                )}
+              <div
+                className={`${
+                  isDesktop
+                    ? "w-[360px] min-w-[360px]"
+                    : "w-[300px] min-w-[300px]"
+                } h-full flex flex-col shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-xl shadow-sm border border-border dark:border-darkBorder overflow-hidden`}
+              >
+                {renderInlinePanelContent()}
               </div>
             </Motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Tablet Right Slide-Over Drawer (md to lg) — portalled to body so no
-          transformed/overflow ancestor can shift it at 768×1024 */}
-      {typeof document !== "undefined" &&
-        createPortal(
-          <AnimatePresence initial={false}>
-            {isSidePanelOpen && (
-              <div key="tablet-drawer" className="hidden md:block lg:hidden">
-                <Motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="fixed inset-0 z-40 bg-black/40"
-                  onClick={() => setActiveSidePanel(null)}
-                />
-                <Motion.div
-                  initial={{ x: "100%" }}
-                  animate={{ x: 0 }}
-                  exit={{ x: "100%" }}
-                  transition={{ type: "tween", duration: 0.18, ease: "easeOut" }}
-                  className="fixed inset-y-0 right-0 z-50 w-full max-w-[360px] bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white shadow-2xl flex flex-col border-l border-border dark:border-darkBorder overflow-hidden"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {showParticipants && (
-                    <ParticipantList onClose={() => setActiveSidePanel(null)} />
-                  )}
-                  {showSpeakingTimeBalance &&
-                    canViewSpeakingTimeBalance(user, isHost) &&
-                    isSpeakingTimeBalanceSupported(room) && (
-                      <SpeakingTimeBalancePanel
-                        onClose={() => setActiveSidePanel(null)}
-                      />
-                    )}
-                  {showVirtualBackground && (
-                    <BackgroundsAndEffectsPanel
-                      onClose={() => setActiveSidePanel(null)}
-                    />
-                  )}
-                  {showAvatarPicker && (
-                    <AvatarUrlPicker onClose={() => setActiveSidePanel(null)} />
-                  )}
-                  {showTroubleshoot && (
-                    <TroubleshootPanel
-                      onClose={() => setActiveSidePanel(null)}
-                    />
-                  )}
-                  {showBreakout && isBreakoutSupported(room?.roomType) && (
-                    <BreakoutSidebarPanel
-                      sessionId={parentSessionId}
-                      onClose={() => setActiveSidePanel(null)}
-                    />
-                  )}
-                  {showChat && (
-                    <ChatBox
-                      messages={messages}
-                      currentUser={user}
-                      onSendMessage={handleSendMessage}
-                      isConnected={isConnected}
-                      onClose={() => setActiveSidePanel(null)}
-                      className="h-full w-full"
-                    />
-                  )}
-                </Motion.div>
-              </div>
-            )}
-          </AnimatePresence>,
-          document.body,
-          "tablet-drawer",
-        )}
-
-      {/* Mobile Overlay Side Panel */}
+      {/* Mobile Overlay Side Panel — single tree. Lifted above the control bar
+          (z-[70]) while the meeting-avatar picker is open so it cannot be
+          occluded (RC-11). */}
       <AnimatePresence initial={false}>
-        {isSidePanelOpen && (
+        {isSidePanelOpen && isMobile && (
           <div className="md:hidden">
             <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-[30] flex flex-col justify-end bg-black/50"
+              className={`fixed inset-0 ${
+                showAvatarPicker ? "z-[70]" : "z-[30]"
+              } flex flex-col justify-end bg-black/50`}
               onClick={() => setActiveSidePanel(null)}
             >
               <Motion.div
@@ -572,52 +578,7 @@ const VideoCallRoomContent = () => {
                   </button>
                 )}
 
-                {showChat ? (
-                  <ChatBox
-                    messages={messages}
-                    currentUser={user}
-                    onSendMessage={handleSendMessage}
-                    isConnected={isConnected}
-                    className="flex-1 min-h-0 w-full rounded-t-3xl"
-                    hideTitle
-                  />
-                ) : showParticipants ? (
-                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-[#1A1A1A]">
-                    <ParticipantList
-                      hideTitle
-                      onClose={() => setActiveSidePanel(null)}
-                    />
-                  </div>
-                ) : (
-                  <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1A1A1A] min-h-0">
-                    {showSpeakingTimeBalance &&
-                      canViewSpeakingTimeBalance(user, isHost) &&
-                      isSpeakingTimeBalanceSupported(room) && (
-                        <SpeakingTimeBalancePanel
-                          onClose={() => setActiveSidePanel(null)}
-                        />
-                      )}
-                    {showVirtualBackground && (
-                      <BackgroundsAndEffectsPanel
-                        onClose={() => setActiveSidePanel(null)}
-                        hideTitle
-                      />
-                    )}
-                    {showAvatarPicker && (
-                      <AvatarUrlPicker
-                        onClose={() => setActiveSidePanel(null)}
-                        hideTitle
-                      />
-                    )}
-                    {showTroubleshoot && <TroubleshootPanel hideTitle />}
-                    {showBreakout && isBreakoutSupported(room?.roomType) && (
-                      <BreakoutSidebarPanel
-                        sessionId={parentSessionId}
-                        onClose={() => setActiveSidePanel(null)}
-                      />
-                    )}
-                  </div>
-                )}
+                {renderMobilePanelContent()}
               </Motion.div>
             </Motion.div>
           </div>

@@ -26,7 +26,22 @@ export const useUnreadTracking = ({
 
   // ── Room chat unread ──
   const prevChatMessagesLength = useRef(chatMessages.length)
+  // RC-11: when the caller joins a room the history is pre-loaded. Treat the
+  // first non-empty snapshot as a baseline so joining never shows a phantom
+  // unread badge for messages the user has not actually missed.
+  const roomChatBaselineReadyRef = useRef(chatMessages.length > 0)
   useEffect(() => {
+    if (!roomChatBaselineReadyRef.current) {
+      roomChatBaselineReadyRef.current = true
+      prevChatMessagesLength.current = chatMessages.length
+      return
+    }
+
+    // The list can be trimmed/reset by a refetch; never index past its length.
+    if (chatMessages.length < prevChatMessagesLength.current) {
+      prevChatMessagesLength.current = chatMessages.length
+    }
+
     if (chatMessages.length > prevChatMessagesLength.current) {
       if (!showChat || isChatCollapsed) {
         let newUnread = 0
@@ -35,9 +50,9 @@ export const useUnreadTracking = ({
           i < chatMessages.length;
           i++
         ) {
-          if (!chatMessages[i].from?.isLocal) newUnread++
+          if (!chatMessages[i]?.from?.isLocal) newUnread++
         }
-        setUnreadRoomChat((prev) => prev + newUnread)
+        if (newUnread > 0) setUnreadRoomChat((prev) => prev + newUnread)
       }
     }
     prevChatMessagesLength.current = chatMessages.length
@@ -45,7 +60,13 @@ export const useUnreadTracking = ({
 
   // ── AI chat unread ──
   const prevAiMessagesRef = useRef(combinedAiMessages)
+  const aiChatBaselineReadyRef = useRef(combinedAiMessages.length > 0)
   useEffect(() => {
+    if (!aiChatBaselineReadyRef.current) {
+      aiChatBaselineReadyRef.current = true
+      prevAiMessagesRef.current = combinedAiMessages
+      return
+    }
     if (combinedAiMessages === prevAiMessagesRef.current) return
 
     if (!showChat || isAiCollapsed) {
