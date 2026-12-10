@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import WorkspaceEventsPage from "./WorkspaceEventsPage"
 import CreateEventPage from "./CreateEventPage"
@@ -25,6 +26,7 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   useLocation: () => ({
     key: "location-1",
     pathname: "/workspace/events/create",
+    search: "",
     state: {},
   }),
   useParams: () => ({ lang: "zh" }),
@@ -51,6 +53,10 @@ vi.mock("@/features/auth", () => ({
   useAuth: () => ({ user: { accountId: 1 } }),
 }))
 
+vi.mock("@/features/courses/components/RoleSwitcher", () => ({
+  useRoleOverride: () => ({ isTeacher: true }),
+}))
+
 vi.mock("@/store/api/eventsApi", () => ({
   useGetMyEventsQuery: () => ({
     data: { occurrences: [] },
@@ -58,7 +64,18 @@ vi.mock("@/store/api/eventsApi", () => ({
     error: null,
   }),
   useGetEventDraftsQuery: () => ({ data: [] }),
+  useGetRegisteredEventsQuery: () => ({
+    data: { occurrences: [] },
+    isLoading: false,
+    error: null,
+  }),
+  useGetStudentRegisteredEventsQuery: () => ({
+    data: { occurrences: [] },
+    isLoading: false,
+    error: null,
+  }),
   useDeleteEventMutation: () => [vi.fn(), { isLoading: false }],
+  useCancelRegistrationMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("../hooks/useEventForm", () => ({
@@ -92,7 +109,11 @@ vi.mock("@/shared/components/ui/Dropdown", () => ({ default: () => null }))
 
 describe("WorkspaceEventsPage dark mode", () => {
   it("renders the title and empty state with dark surfaces", () => {
-    const html = renderToStaticMarkup(<WorkspaceEventsPage />)
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/workspace/events"]}>
+        <WorkspaceEventsPage />
+      </MemoryRouter>,
+    )
 
     expect(html).toContain("text-red-900 dark:text-[#FF7A8A]")
     expect(html).toContain("bg-gray-50/50 dark:bg-[#1A1A1A]")

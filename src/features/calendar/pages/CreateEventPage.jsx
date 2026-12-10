@@ -188,7 +188,7 @@ const CreateEventPage = () => {
     }
   };
 
-  const workspaceEventsPath = "/workspace/my-calendar";
+  const workspaceEventsPath = "/workspace/events";
   // the return path should go back to workspace events or wherever it came from
   const returnPath = location.state?.from || workspaceEventsPath;
 
@@ -230,7 +230,7 @@ const CreateEventPage = () => {
         },
         {
           label: cal.workspaceEventsTitle || "Sự kiện",
-          onClick: () => navigate("/workspace/my-calendar", { state: { activeTab: 'event' } }),
+          onClick: () => navigate("/workspace/events"),
         },
         {
           label: isEditing
@@ -240,11 +240,7 @@ const CreateEventPage = () => {
       ];
 
   const handleClose = () => {
-    if (returnPath === workspaceEventsPath) {
-      navigate("/workspace/my-calendar", { state: { activeTab: 'event' } });
-    } else {
-      navigate(returnPath);
-    }
+    navigate(returnPath);
   };
 
   const handleSuccess = () => {

@@ -144,6 +144,9 @@ const LinkYoutubePage = lazy(
 const MyCalendarPage = lazy(
   () => import("@/features/calendar/pages/MyCalendarPage"),
 )
+const WorkspaceEventsPage = lazy(
+  () => import("@/features/calendar/pages/WorkspaceEventsPage"),
+)
 
 import ProfilePageSkeleton from "@/features/profile/components/ProfilePageSkeleton"
 import LegacyProfileRedirect from "./LegacyProfileRedirect"
@@ -1121,6 +1124,17 @@ const routesConfig = [
                   </WorkspaceGuestGate>
                 ),
               },
+              // ── My Events hub: personal events for Students and Teachers ──
+              {
+                path: "events",
+                element: (
+                  <WorkspaceGuestGate feature="myEvents">
+                    <LazyRoute>
+                      <WorkspaceEventsPage />
+                    </LazyRoute>
+                  </WorkspaceGuestGate>
+                ),
+              },
               {
                 path: "rooms",
                 element: (
@@ -1674,22 +1688,6 @@ const routesConfig = [
                     path: "setting/instructor",
                     element: <Navigate to="/setting/instructor" replace />,
                   },
-
-              // ── Module 5: /workspace/events now points at My Calendar ──
-              {
-                path: "events",
-                element: (
-                  <AuthGuard>
-                    <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
-                      <Navigate
-                        to="/workspace/my-calendar"
-                        state={{ activeTab: "event" }}
-                        replace
-                      />
-                    </RoleGuard>
-                  </AuthGuard>
-                ),
-              },
 
               { path: "*", element: <PageNotFound /> },
             ],

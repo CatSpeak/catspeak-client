@@ -14,7 +14,7 @@ const TEACHER_ONLY_PREFIXES = [
   "/workspace/schedule",
   "/workspace/vouchers",
   "/workspace/materials",
-  "/workspace/events",
+  "/workspace/events/create",
 ]
 
 const WorkspaceLayout = () => {

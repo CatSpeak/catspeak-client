@@ -68,6 +68,11 @@ export default {
       title: "Lịch của bạn",
       description: "Đăng nhập để xem lịch học, sự kiện và buổi hẹn sắp tới.",
     },
+    myEvents: {
+      title: "Sự kiện của bạn",
+      description:
+        "Đăng nhập để xem sự kiện bạn đã đăng ký và đã tạo.",
+    },
     rooms: {
       title: "Phòng học của bạn",
       description: "Đăng nhập để tham gia và quản lý các phòng học của bạn.",
@@ -114,6 +119,7 @@ export default {
     myCourses: "Khóa học của tôi",
     myClass: "Lớp học của tôi",
     myCalendar: "Lịch của tôi",
+    myEvents: "Sự kiện của tôi",
     schedule: "Lịch giảng dạy",
     teachingTasks: "Việc giảng dạy",
     vouchers: "Quản lý voucher",

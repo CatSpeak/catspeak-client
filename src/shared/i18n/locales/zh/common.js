@@ -67,6 +67,10 @@ export default {
       title: "您的日历",
       description: "登录后即可查看课程、活动和即将到来的预约。",
     },
+    myEvents: {
+      title: "您的活动",
+      description: "登录后即可查看您报名和创建的活动。",
+    },
     rooms: {
       title: "您的学习房间",
       description: "登录后即可加入并管理您的学习房间。",
@@ -113,6 +117,7 @@ export default {
     myCourses: "我的课程",
     myClass: "我的班级",
     myCalendar: "我的日历",
+    myEvents: "我的活动",
     schedule: "日程安排",
     teachingTasks: "教学任务",
     vouchers: "优惠券管理",

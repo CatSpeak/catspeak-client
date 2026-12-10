@@ -46,6 +46,7 @@ const NAV_T = vi.hoisted(() => ({
   myLearning: "Góc học tập",
   vocabularyNotebook: "Sổ từ vựng",
   myCalendar: "Lịch của tôi",
+  myEvents: "Sự kiện của tôi",
   dashboard: "Bảng điều khiển",
   pointsAndOffers: "Điểm thưởng & Ưu đãi",
   myCourses: "Khóa học của tôi",
@@ -186,6 +187,7 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       "Thống kê",
       "Góc tự học",
       "Lịch học",
+      "Sự kiện của tôi",
     ]) {
       expect(findLink(label), label).toBeTruthy()
     }
@@ -248,6 +250,7 @@ describe("BA-TASK-04 mobile workspace drilldown", () => {
       document.querySelector('[data-testid="account-card-marker"]'),
     ).not.toBeNull()
     expect(findLink("Bản ghi hình")).toBeTruthy()
+    expect(findLink("Sự kiện của tôi")).toBeTruthy()
   })
 
   it("renders the Teacher 2-group order", () => {

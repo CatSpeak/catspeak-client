@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
+import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const fixtures = vi.hoisted(() => {
@@ -65,7 +66,19 @@ vi.mock("@/store/api/eventsApi", () => ({
     isLoading: false,
     error: null,
   }),
+  useGetEventDraftsQuery: () => ({ data: [] }),
+  useGetRegisteredEventsQuery: () => ({
+    data: { occurrences: [] },
+    isLoading: false,
+    error: null,
+  }),
+  useGetStudentRegisteredEventsQuery: () => ({
+    data: { occurrences: [] },
+    isLoading: false,
+    error: null,
+  }),
   useDeleteEventMutation: () => [vi.fn(), { isLoading: false }],
+  useCancelRegistrationMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("../EventDetailModal/index", () => ({
@@ -98,7 +111,11 @@ describe("EventTab KPI, search and status filters", () => {
     document.body.appendChild(container)
     root = createRoot(container)
     act(() => {
-      root.render(<EventTab />)
+      root.render(
+        <MemoryRouter initialEntries={["/workspace/my-calendar"]}>
+          <EventTab />
+        </MemoryRouter>,
+      )
     })
   })
 
@@ -132,24 +149,23 @@ describe("EventTab KPI, search and status filters", () => {
     expect(cards[0].textContent).toContain("Beta past")
   })
 
-  it("filters events with the Past status pill and restores with All", () => {
-    const buttons = () =>
-      [...container.querySelectorAll("button")].filter((button) =>
-        ["All", "Upcoming", "Past"].includes(button.textContent.trim()),
-      )
+  it("filters events with the Past KPI filter and restores with Total Events", () => {
+    const buttons = () => [...container.querySelectorAll("button[aria-pressed]")]
 
-    const pastButton = buttons().find(
-      (button) => button.textContent.trim() === "Past",
+    const pastButton = buttons().find((button) =>
+      /^Past\d+$/.test(button.textContent.trim()),
     )
+    expect(pastButton).toBeTruthy()
     act(() => pastButton.click())
 
     let cards = [...container.querySelectorAll('[data-testid="event-card"]')]
     expect(cards).toHaveLength(1)
     expect(cards[0].textContent).toContain("Beta past")
 
-    const allButton = buttons().find(
-      (button) => button.textContent.trim() === "All",
+    const allButton = buttons().find((button) =>
+      /^Total Events\d+$/.test(button.textContent.trim()),
     )
+    expect(allButton).toBeTruthy()
     act(() => allButton.click())
 
     cards = [...container.querySelectorAll('[data-testid="event-card"]')]

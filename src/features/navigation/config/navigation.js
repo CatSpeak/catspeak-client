@@ -79,6 +79,7 @@ export const workspaceGroups = [
         icon: CalendarDays,
         indicator: "hasUpcomingCalendar",
       },
+      { key: "myEvents", path: "/workspace/events", icon: Ticket },
     ],
   },
   {
@@ -130,6 +131,7 @@ export const workspaceGroups = [
         icon: Calendar,
         indicator: "hasUpcomingCalendar",
       },
+      { key: "myEvents", path: "/workspace/events", icon: Ticket },
       {
         key: "manageMaterials",
         path: "/workspace/materials",

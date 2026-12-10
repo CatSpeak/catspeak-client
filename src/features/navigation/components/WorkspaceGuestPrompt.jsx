@@ -12,6 +12,7 @@ import {
   Mic,
   UserRound,
   UserPlus,
+  Ticket,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
@@ -21,6 +22,7 @@ const FEATURE_ICONS = {
   learning: BookOpen,
   vocabulary: Bookmark,
   myCalendar: CalendarDays,
+  myEvents: Ticket,
   rooms: DoorOpen,
   recordings: Mic,
   reels: Film,

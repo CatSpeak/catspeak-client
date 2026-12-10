@@ -67,6 +67,11 @@ export default {
       title: "Your calendar",
       description: "Log in to see your classes, events and upcoming sessions.",
     },
+    myEvents: {
+      title: "Your events",
+      description:
+        "Log in to see the events you registered for and created.",
+    },
     rooms: {
       title: "Your study rooms",
       description: "Log in to join and manage your study rooms.",
@@ -113,6 +118,7 @@ export default {
     myCourses: "My Courses",
     myClass: "My Classes",
     myCalendar: "My Calendar",
+    myEvents: "My Events",
     schedule: "Schedule",
     teachingTasks: "Teaching Tasks",
     vouchers: "Manage Vouchers",

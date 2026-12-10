@@ -67,6 +67,11 @@ export default {
       title: "あなたのカレンダー",
       description: "ログインするとクラス、イベント、今後の予定を確認できます。",
     },
+    myEvents: {
+      title: "あなたのイベント",
+      description:
+        "ログインすると登録したイベントと作成したイベントを確認できます。",
+    },
     rooms: {
       title: "あなたの学習ルーム",
       description: "ログインすると学習ルームに参加して管理できます。",
@@ -113,6 +118,7 @@ export default {
     myCourses: "マイコース",
     myClass: "マイクラス",
     myCalendar: "マイカレンダー",
+    myEvents: "マイイベント",
     schedule: "スケジュール",
     teachingTasks: "授業タスク",
     vouchers: "クーポン管理",

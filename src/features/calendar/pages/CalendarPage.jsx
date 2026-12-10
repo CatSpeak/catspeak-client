@@ -45,7 +45,7 @@ import WorkshopCoverflowCarousel from "@/features/workshops/components/WorkshopC
 import CreateEventPermissionModal from "../components/CreateEventPermissionModal"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import { PillButton } from "@/shared/components/ui/buttons"
-import { Plus, SlidersHorizontal } from "lucide-react"
+import { Plus, SlidersHorizontal, Ticket } from "lucide-react"
 
 const CalendarPage = () => {
   const { lang } = useParams()
@@ -348,6 +348,14 @@ const CalendarPage = () => {
     })
   }
 
+  const handleOpenMyEvents = () => {
+    if (!isAuthenticated) {
+      openAuthModal("login", "/workspace/events")
+      return
+    }
+    navigate("/workspace/events")
+  }
+
   const handleCreateAI = async (settings) => {
     actions.closeAISettingsModal()
     const action = () => {
@@ -386,6 +394,14 @@ const CalendarPage = () => {
 
         <div className="px-4 mb-4">
           <div className="flex items-center gap-2 mb-4 justify-end flex-wrap pr-10 sm:pr-0">
+            <PillButton
+              onClick={handleOpenMyEvents}
+              variant="secondary"
+              startIcon={<Ticket />}
+            >
+              {cal.workspaceEventsTitle || "Sự kiện của tôi"}
+            </PillButton>
+
             <PillButton
               onClick={() => setIsFilterOpen(true)}
               variant="secondary"

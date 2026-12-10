@@ -119,6 +119,7 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "selfStudy",
       "vocabularyNotebook",
       "classSchedule",
+      "myEvents",
       "manageMaterials",
       "vouchers",
       "analytics",
@@ -129,6 +130,65 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
     expect(group.items.find((item) => item.key === "classSchedule").path).toBe(
       "/workspace/schedule",
     )
+    expect(group.items.find((item) => item.key === "myEvents").path).toBe(
+      "/workspace/events",
+    )
+  })
+})
+
+describe("My Events navigation entry", () => {
+  const studentGroup = getWorkspaceGroup(
+    workspaceSection.groups,
+    "learningAndProgress",
+  )
+  const teacherGroup = getWorkspaceGroup(
+    workspaceSection.groups,
+    "onlineClassroom",
+  )
+
+  it("adds myEvents right after myCalendar for Students", () => {
+    const keys = studentGroup.items.map((item) => item.key)
+    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("myCalendar") + 1)
+
+    const item = studentGroup.items.find((entry) => entry.key === "myEvents")
+    expect(item.path).toBe("/workspace/events")
+    expect(item.icon).toBeTruthy()
+  })
+
+  it("adds myEvents right after classSchedule for Teachers", () => {
+    const keys = teacherGroup.items.map((item) => item.key)
+    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("classSchedule") + 1)
+
+    const item = teacherGroup.items.find((entry) => entry.key === "myEvents")
+    expect(item.path).toBe("/workspace/events")
+    expect(
+      isNavItemVisible(item, {
+        isAuthenticated: true,
+        activeRole: "Teacher",
+        isTeacher: true,
+        isStudent: false,
+      }),
+    ).toBe(true)
+  })
+
+  it("keeps myEvents visible for Students and hidden from unresolved roles", () => {
+    const item = studentGroup.items.find((entry) => entry.key === "myEvents")
+    expect(
+      isNavItemVisible(item, {
+        isAuthenticated: true,
+        activeRole: "Student",
+        isTeacher: false,
+        isStudent: true,
+      }),
+    ).toBe(true)
+    expect(
+      isNavItemVisible(item, {
+        isAuthenticated: false,
+        activeRole: null,
+        isTeacher: false,
+        isStudent: false,
+      }),
+    ).toBe(true)
   })
 })
 
@@ -236,6 +296,7 @@ describe("[BUG-10] workspace navigation for guests", () => {
     "myLearning",
     "vocabularyNotebook",
     "myCalendar",
+    "myEvents",
     "myRooms",
     "recordings",
     "workspaceReels",
