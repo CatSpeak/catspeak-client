@@ -8,7 +8,7 @@ const CoHostBadge = ({ className = "", pending = false }) => {
   const { t } = useLanguage()
   return (
   <span
-    className={`inline-flex items-center rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold px-2 py-0.5 ${className}`}
+    className={`inline-flex items-center rounded-full bg-red-50 text-cath-red-700 dark:bg-red-950/40 dark:text-red-400 text-[10px] font-bold px-2 py-0.5 ${className}`}
   >
     {pending ? (t.courses?.createClass?.coHostPendingStatus || "Pending enrollment") : "Co-host"}
   </span>

@@ -26,7 +26,7 @@ export const formatWorkspaceRoomsSummary = ({
 } = {}) => {
   const total = Number(totalActiveRooms) || 0
   const activeSummary = (
-    ct.activeRoomsSummary || "{{count}} phòng đang hoạt động"
+    ct.activeRoomsSummary || "{{count}} phòng"
   ).replace("{{count}}", total)
 
   const max = Number(customQuota?.max) || 0
@@ -34,7 +34,7 @@ export const formatWorkspaceRoomsSummary = ({
 
   const used = Number(customQuota?.used) || 0
   const quotaSummary = (
-    ct.customRoomQuotaLabel || "Phòng cố định (Pro): {{used}}/{{max}} đã dùng"
+    ct.customRoomQuotaLabel || "Phòng cố định: {{used}}/{{max}}"
   )
     .replace("{{used}}", used)
     .replace("{{max}}", max)

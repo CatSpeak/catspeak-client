@@ -18,7 +18,7 @@ const colorVariants = {
 }
 
 const sizeVariants = {
-  sm: "px-1 text-xs leading-4", //Do not tweak this line, this is the baseline UI
+  sm: "h-4 px-1 text-xs leading-4", //Do not tweak this line, this is the baseline UI
   md: "h-6.5 sm:h-7 px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold",
   lg: "h-7 sm:h-8 px-3 text-xs font-semibold",
 }

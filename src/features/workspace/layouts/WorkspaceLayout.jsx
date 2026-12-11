@@ -1,5 +1,5 @@
 import React from "react"
-import { Outlet, useLocation } from "react-router-dom"
+import { Outlet, useLocation, useMatches } from "react-router-dom"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { PageNotFound } from "@/shared/pages"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -21,6 +21,8 @@ const WorkspaceLayout = () => {
   const { isTeacher, isRoleResolved, isLoading, error, retry } =
     useRoleOverride()
   const location = useLocation()
+  const matches = useMatches()
+  const isFlush = matches.some((match) => match.handle?.flush)
   const { t } = useLanguage()
   const ui = t?.courses?.workspaceUi || {}
 
@@ -63,8 +65,12 @@ const WorkspaceLayout = () => {
   }
 
   return (
-    <div className="flex-1 h-full overflow-y-auto flex flex-col bg-primaryBg dark:bg-[#0F0F0F] relative">
-      <div className="mx-auto w-full min-w-0 flex-1 flex flex-col px-4 sm:px-6 py-4 sm:py-6 pb-24">
+    <div className="flex-1 h-full overflow-x-clip flex flex-col bg-primaryBg dark:bg-[#0F0F0F] relative">
+      <div
+        className={`mx-auto w-full min-w-0 flex-1 flex flex-col ${
+          isFlush ? "" : "px-4 sm:px-6 py-4 sm:py-6 pb-24"
+        }`}
+      >
         <Outlet />
       </div>
     </div>

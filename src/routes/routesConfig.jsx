@@ -110,6 +110,8 @@ import UserPagesLayout from "@/features/user/layouts/UserPagesLayout"
 import LanguageLayout from "./LanguageLayout"
 import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
 import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
+import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
+import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
 import { Navigate, redirect } from "react-router-dom"
@@ -301,9 +303,6 @@ const PublicClassDetailPage = lazy(
 const SchedulePage = lazy(() => import("@/features/courses/pages/SchedulePage"))
 const CreateAssignmentPage = lazy(
   () => import("@/features/courses/pages/CreateAssignmentPage"),
-)
-const WorkspaceRoomsPage = lazy(
-  () => import("@/features/rooms/pages/WorkspaceRoomsPage"),
 )
 
 const CreateExamPage = lazy(
@@ -1123,11 +1122,17 @@ const routesConfig = [
               },
               {
                 path: "rooms",
+                handle: { flush: true, noBottomPadding: true },
                 element: (
-                  <WorkspaceGuestGate feature="rooms">
-                    <LazyRoute>
-                      <WorkspaceRoomsPage />
-                    </LazyRoute>
+                  <WorkspaceGuestGate
+                    feature="rooms"
+                    loadingFallback={
+                      <div className="px-4 py-4">
+                        <RoomsListSkeleton />
+                      </div>
+                    }
+                  >
+                    <WorkspaceRoomsPage />
                   </WorkspaceGuestGate>
                 ),
               },

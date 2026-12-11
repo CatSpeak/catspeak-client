@@ -17,7 +17,7 @@ describe("ISS-14: custom room quota summary", () => {
       customQuota: quota,
     })
 
-    expect(summary).toBe("1 phòng đang hoạt động")
+    expect(summary).toBe("1 phòng")
     expect(summary).not.toContain("0/0")
     expect(quota.hasCustomQuota).toBe(false)
   })
@@ -34,7 +34,7 @@ describe("ISS-14: custom room quota summary", () => {
       ct: {},
     })
 
-    expect(summary).toContain("2 phòng đang hoạt động")
+    expect(summary).toContain("2 phòng")
     expect(summary).toContain("1/3")
     expect(quota.hasCustomQuota).toBe(true)
   })

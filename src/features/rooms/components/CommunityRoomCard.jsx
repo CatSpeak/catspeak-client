@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react"
-import { createPortal } from "react-dom"
 import { getRoomShareUrl } from "@/shared/utils/shareUtils"
 import { useNavigate, useParams } from "react-router-dom"
 import { Clock, Users, Link as LinkIcon, Lock } from "lucide-react"
@@ -60,9 +59,7 @@ const CommunityRoomCard = ({ room }) => {
   const [isBookmarked, setIsBookmarked] = useState(
     Boolean(room.isBookmarked ?? room.isBookmark ?? room.bookmarked),
   )
-  const [isActionHovered, setIsActionHovered] = useState(false)
   const [showFullModal, setShowFullModal] = useState(false)
-  const [showCopied, setShowCopied] = useState(false)
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -216,8 +213,7 @@ const CommunityRoomCard = ({ room }) => {
     navigator.clipboard
       .writeText(link)
       .then(() => {
-        setShowCopied(true)
-        setTimeout(() => setShowCopied(false), 2000)
+        toast.success(t?.rooms?.copySuccess || "Đã sao chép liên kết!")
       })
       .catch(() => {
         toast.error(t?.rooms?.copyLinkError || "Không thể sao chép liên kết", {
@@ -234,11 +230,7 @@ const CommunityRoomCard = ({ room }) => {
           fontFamily: "var(--font-primary)",
           WebkitFontSmoothing: "antialiased",
         }}
-        className={`group relative h-full w-full rounded-xl bg-white dark:bg-[#1A1A1A] flex flex-col overflow-hidden [isolation:isolate] border border-border dark:border-darkBorder shadow-sm select-none cursor-pointer outline-offset-4 touch-manipulation transition-colors duration-200 ease-out ${
-          !isActionHovered
-            ? "hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D]"
-            : ""
-        }`}
+        className="group/card relative h-full w-full rounded-xl bg-white dark:bg-[#1A1A1A] flex flex-col overflow-hidden [isolation:isolate] border border-border dark:border-darkBorder shadow-sm select-none cursor-pointer outline-offset-4 touch-manipulation hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] [&:has(button:active)]:bg-[#F2F2F2] dark:[&:has(button:active)]:bg-[#272727]"
       >
         <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-t-[inherit] border-b border-border dark:border-darkBorder">
           {/* Blurred Background Image */}
@@ -255,13 +247,7 @@ const CommunityRoomCard = ({ room }) => {
           />
 
           {/* Image Overlay on Hover */}
-          <div
-            className={`absolute inset-0 z-10 bg-black/0 transition-colors duration-200 ease-out pointer-events-none ${
-              !isActionHovered
-                ? "group-hover:bg-black/20 dark:group-hover:bg-black/35"
-                : ""
-            }`}
-          />
+          <div className="absolute inset-0 z-10 bg-black/0 pointer-events-none group-hover/card:bg-black/20 dark:group-hover/card:bg-black/35" />
 
           {/* Top Left: Badges (Privacy, Level, Topic) */}
           <div className="absolute left-2 top-2 max-w-[calc(100%-48px)] flex items-center gap-2 z-20">
@@ -316,8 +302,6 @@ const CommunityRoomCard = ({ room }) => {
                 "polygon(0% 0%, 100% 0%, 100% 100%, 50% calc(100% - 6px), 0% 100%)",
             }}
             onPointerDown={(e) => e.stopPropagation()}
-            onMouseEnter={() => setIsActionHovered(true)}
-            onMouseLeave={() => setIsActionHovered(false)}
             onClick={handleBookmarkClick}
             title={
               isBookmarked
@@ -334,7 +318,7 @@ const CommunityRoomCard = ({ room }) => {
         </div>
 
         {/* Content Section — no badges row */}
-        <div className="flex flex-1 flex-col pl-4 pb-4 gap-2">
+        <div className="flex flex-1 flex-col pl-4 pb-4 gap-4">
           {/* Title & Link */}
           <div className="flex items-start justify-between gap-1 pr-1">
             <h3 className="pt-4 text-base font-bold line-clamp-2 text-black dark:text-white leading-snug">
@@ -344,8 +328,6 @@ const CommunityRoomCard = ({ room }) => {
               <IconButton
                 variant="ghost"
                 onPointerDown={(e) => e.stopPropagation()}
-                onMouseEnter={() => setIsActionHovered(true)}
-                onMouseLeave={() => setIsActionHovered(false)}
                 onClick={handleCopyLink}
                 title={t?.rooms?.copyLinkTooltip || "Sao chép liên kết"}
                 aria-label={t?.rooms?.copyLinkTooltip || "Sao chép liên kết"}
@@ -388,15 +370,6 @@ const CommunityRoomCard = ({ room }) => {
         open={showFullModal}
         onClose={() => setShowFullModal(false)}
       />
-
-      {showCopied &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[99999] px-4 py-2 bg-black/75 text-white rounded-full text-[15px] font-medium pointer-events-none shadow-lg whitespace-nowrap">
-            {t?.rooms?.copySuccess || "Đã sao chép liên kết!"}
-          </div>,
-          document.body,
-        )}
     </>
   )
 }

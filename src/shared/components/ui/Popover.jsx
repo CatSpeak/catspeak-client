@@ -8,6 +8,7 @@ import React, {
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion" // eslint-disable-line no-unused-vars
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation"
+import { dropdownVariants } from "@/shared/constants/motion"
 
 const Popover = ({
   trigger,
@@ -16,7 +17,7 @@ const Popover = ({
   className = "",
   triggerClassName = "",
   animationDirection,
-  animationType = "fluent",
+  animationType = "unroll",
   animation,
   onOpenChange,
   openOnHover = false,
@@ -24,6 +25,7 @@ const Popover = ({
   estimatedWidth,
   estimatedHeight,
   offset = 8,
+  matchTriggerWidth = false,
 }) => {
   const prefersReducedMotion = useReducedMotion()
   const [internalIsOpen, setInternalIsOpen] = useState(false)
@@ -32,10 +34,6 @@ const Popover = ({
 
   const hoverTimeoutRef = useRef(null)
   const hoverOpenedAtRef = useRef(0)
-
-  useEffect(() => {
-    onOpenChange?.(isOpen)
-  }, [isOpen, onOpenChange])
 
   useEffect(() => () => clearTimeout(hoverTimeoutRef.current), [])
 
@@ -143,6 +141,7 @@ const Popover = ({
       top: top + window.scrollY,
       left: left + window.scrollX,
       width: popWidth,
+      triggerWidth: triggerRect.width,
       height: popHeight,
       nextPlacement,
     }
@@ -157,6 +156,7 @@ const Popover = ({
       top: layout.top,
       left: layout.left,
       width: layout.width,
+      triggerWidth: layout.triggerWidth,
       height: layout.height,
     })
   }, [computeLayout])
@@ -296,7 +296,14 @@ const Popover = ({
   const animDirection =
     animationDirection || (actualPlacement.startsWith("top") ? "up" : "down")
 
-  const resolvedAnimType = animationType || animation || "fluent"
+  const resolvedAnimType = animationType || animation || "unroll"
+  const unrollVariants = prefersReducedMotion
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1, transition: { duration: 0 } },
+        exit: { opacity: 0, transition: { duration: 0 } },
+      }
+    : dropdownVariants
   const transformOrigin = actualPlacement.startsWith("top")
     ? actualPlacement.endsWith("right")
       ? "bottom right"
@@ -315,6 +322,9 @@ const Popover = ({
       style={{
         top: `${coords.top}px`,
         left: `${coords.left}px`,
+        ...(matchTriggerWidth && coords.triggerWidth
+          ? { width: `${coords.triggerWidth}px` }
+          : {}),
       }}
       onMouseEnter={() => {
         if (openOnHover) clearTimeout(hoverTimeoutRef.current)
@@ -327,24 +337,13 @@ const Popover = ({
             <motion.div
               ref={popoverRef}
               onClick={(e) => e.stopPropagation()}
-              initial={{
-                opacity: 0,
-                scaleY: prefersReducedMotion ? 1 : 0,
-              }}
-              animate={{
-                opacity: 1,
-                scaleY: 1,
-              }}
-              exit={{
-                opacity: 0,
-                scaleY: prefersReducedMotion ? 1 : 0,
-              }}
-              transition={{
-                duration: prefersReducedMotion ? 0 : 0.2,
-                ease: [0.25, 1, 0.5, 1],
-              }}
+              variants={unrollVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               style={{
                 transformOrigin,
+                willChange: "transform, opacity",
               }}
             >
               {typeof content === "function"

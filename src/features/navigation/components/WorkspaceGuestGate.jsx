@@ -9,14 +9,16 @@ import WorkspaceGuestPrompt from "./WorkspaceGuestPrompt"
  * Guests get a friendly prompt and, critically, the page component is never
  * mounted, so no authenticated API queries are fired on their behalf.
  */
-const WorkspaceGuestGate = ({ feature = "default", children }) => {
+const WorkspaceGuestGate = ({ feature = "default", loadingFallback, children }) => {
   const { isAuthenticated, status } = useAuth()
 
   if (!isAuthenticated && status === "loading") {
     return (
-      <div className="flex min-h-[240px] items-center justify-center">
-        <LoadingSpinner />
-      </div>
+      loadingFallback || (
+        <div className="flex min-h-[240px] items-center justify-center">
+          <LoadingSpinner />
+        </div>
+      )
     )
   }
 

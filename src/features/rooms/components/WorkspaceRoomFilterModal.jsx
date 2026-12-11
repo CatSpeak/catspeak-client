@@ -1,10 +1,7 @@
-import React, { useState, useEffect } from "react"
+import React, { useState } from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { SlidersHorizontal } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import { PillButton } from "@/shared/components/ui/buttons"
-import Label from "@/shared/components/ui/Label"
-import ChipFilter from "@/shared/components/ChipFilter"
 import Dropdown from "@/shared/components/ui/Dropdown"
 
 const ROOM_TYPES = ["All", "Temporary", "Custom"]
@@ -20,10 +17,10 @@ const WorkspaceRoomFilterModal = ({
   selectedVisibility = "All",
   selectedActivity = "All",
   selectedLanguage = "All",
+  selectedSortField = "createdAt",
+  selectedSortOrder = "desc",
   onApply,
-  // Legacy props for backward compatibility
-  selectedLevels = [],
-  selectedTopics = [],
+  onApplySort,
 }) => {
   const { t } = useLanguage()
 
@@ -31,21 +28,22 @@ const WorkspaceRoomFilterModal = ({
   const [localVisibility, setLocalVisibility] = useState(selectedVisibility)
   const [localActivity, setLocalActivity] = useState(selectedActivity)
   const [localLanguage, setLocalLanguage] = useState(selectedLanguage)
+  const [localField, setLocalField] = useState(selectedSortField)
+  const [localOrder, setLocalOrder] = useState(selectedSortOrder)
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) {
       setLocalRoomType(selectedRoomType || "All")
       setLocalVisibility(selectedVisibility || "All")
       setLocalActivity(selectedActivity || "All")
       setLocalLanguage(selectedLanguage || "All")
+      setLocalField(selectedSortField || "createdAt")
+      setLocalOrder(selectedSortOrder || "desc")
     }
-  }, [
-    open,
-    selectedRoomType,
-    selectedVisibility,
-    selectedActivity,
-    selectedLanguage,
-  ])
+  }
 
   const isBookmark = activeTab === "bookmark"
 
@@ -54,6 +52,8 @@ const WorkspaceRoomFilterModal = ({
     setLocalVisibility("All")
     setLocalActivity("All")
     setLocalLanguage("All")
+    setLocalField("createdAt")
+    setLocalOrder("desc")
   }
 
   const handleApply = () => {
@@ -63,15 +63,17 @@ const WorkspaceRoomFilterModal = ({
       activity: localActivity,
       language: localLanguage,
     })
+    onApplySort?.(localField, localOrder)
 
     onClose()
   }
 
   const totalSelected =
-    (localRoomType !== "All" ? 1 : 0) +
+    (!isBookmark && localRoomType !== "All" ? 1 : 0) +
     (!isBookmark && localVisibility !== "All" ? 1 : 0) +
     (localActivity !== "All" ? 1 : 0) +
-    (localLanguage !== "All" ? 1 : 0)
+    (localLanguage !== "All" ? 1 : 0) +
+    (localField !== "createdAt" || localOrder !== "desc" ? 1 : 0)
 
   const renderOptionGroup = (title, options, value, setter, labelMap) => (
     <section className="h-[56px] flex items-center justify-between gap-2">
@@ -191,6 +193,60 @@ const WorkspaceRoomFilterModal = ({
         setLocalLanguage,
         languageLabels,
       )}
+
+      <section className="h-[56px] flex items-center justify-between gap-2">
+        <p className="text-base">
+          {t.rooms?.sortFieldLabel || "Thuộc tính sắp xếp"}
+        </p>
+
+        <Dropdown
+          options={[
+            {
+              value: "name",
+              label: t.rooms?.sortOptions?.name || "Tên phòng",
+            },
+            {
+              value: "createdAt",
+              label: t.rooms?.sortOptions?.createdAt || "Ngày tạo",
+            },
+            {
+              value: "currentParticipantCount",
+              label: t.rooms?.sortOptions?.participants || "Số người tham gia",
+            },
+            {
+              value: "duration",
+              label: t.rooms?.sortOptions?.duration || "Thời lượng",
+            },
+          ]}
+          value={localField}
+          onChange={setLocalField}
+          placeholder="Select..."
+          fitContent
+        />
+      </section>
+
+      <section className="h-[56px] flex items-center justify-between gap-2">
+        <p className="text-base">
+          {t.rooms?.sortOrderLabel || "Thứ tự sắp xếp"}
+        </p>
+
+        <Dropdown
+          options={[
+            {
+              value: "asc",
+              label: t.rooms?.sortAsc || "Tăng dần",
+            },
+            {
+              value: "desc",
+              label: t.rooms?.sortDesc || "Giảm dần",
+            },
+          ]}
+          value={localOrder}
+          onChange={setLocalOrder}
+          placeholder="Select..."
+          fitContent
+        />
+      </section>
     </Modal>
   )
 }
