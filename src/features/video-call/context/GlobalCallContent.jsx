@@ -80,6 +80,7 @@ import {
 } from "@/features/video-call/utils/moderationNotice"
 import { isAuthorizedModerationSender } from "@/features/video-call/utils/moderationAuth"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
+import { formatScreenShareTakeoverMessage } from "@/features/video-call/utils/screenShareTakeover"
 
 const roomParticipantsList = (draft) =>
   Array.isArray(draft) ? draft : Array.isArray(draft?.data) ? draft.data : null
@@ -1648,14 +1649,10 @@ const GlobalCallContent = ({
           t.rooms?.videoCall?.screenShare?.takeoverTitle ||
           "Chia sẻ màn hình thay thế?"
         }
-        message={
-          typeof t.rooms?.videoCall?.screenShare?.takeoverMessage === "string"
-            ? t.rooms.videoCall.screenShare.takeoverMessage.replace(
-                "{{name}}",
-                screenShareState.presenterDisplayName,
-              )
-            : `${screenShareState.presenterDisplayName} đang chia sẻ màn hình. Bắt đầu chia sẻ màn hình mới sẽ dừng phần trình bày của ${screenShareState.presenterDisplayName}.`
-        }
+        message={formatScreenShareTakeoverMessage(
+          t.rooms?.videoCall?.screenShare?.takeoverMessage,
+          screenShareState.presenterDisplayName,
+        )}
         confirmText={
           t.rooms?.videoCall?.screenShare?.takeoverConfirm || "Chia sẻ thay thế"
         }
