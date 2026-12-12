@@ -36,25 +36,34 @@ export const PROACTIVE_REFRESH_BUFFER = 300
 // authApi.test.js into an unhandled rejection. Promise.race keeps the 15s
 // ceiling without touching AbortSignal internals.
 export const REQUEST_TIMEOUT_MS = 15000
+// AI endpoints (room-chat, speaking evaluation) may chain Groq -> Gemini fallback
+// (up to 4 sequential LLM calls + Core API context lookup), so give them a
+// dedicated ceiling without loosening standard REST endpoints.
+export const AI_REQUEST_TIMEOUT_MS = 45000
 export const REQUEST_TIMEOUT_SENTINEL = "CATSPEAK_REQUEST_TIMEOUT"
 
-export function fetchWithTimeout(input, init) {
-  let timeoutId
-  const timeoutPromise = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => {
-      reject(new Error(`${REQUEST_TIMEOUT_SENTINEL}:${REQUEST_TIMEOUT_MS}`))
-    }, REQUEST_TIMEOUT_MS)
-  })
+export function createFetchWithTimeout(timeoutMs = REQUEST_TIMEOUT_MS) {
+  return function fetchWithConfiguredTimeout(input, init) {
+    let timeoutId
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        reject(new Error(`${REQUEST_TIMEOUT_SENTINEL}:${timeoutMs}`))
+      }, timeoutMs)
+    })
 
-  // `Promise.resolve().then` turns a synchronous fetch() throw (invalid URL)
-  // into a rejection so the race always attaches the timeout handler.
-  const fetchPromise = Promise.resolve().then(() => fetch(input, init))
+    // `Promise.resolve().then` turns a synchronous fetch() throw (invalid URL)
+    // into a rejection so the race always attaches the timeout handler.
+    const fetchPromise = Promise.resolve().then(() => fetch(input, init))
 
-  // `finally` always clears the timer, on success, HTTP error, or timeout.
-  return Promise.race([fetchPromise, timeoutPromise]).finally(() => {
-    clearTimeout(timeoutId)
-  })
+    // `finally` always clears the timer, on success, HTTP error, or timeout.
+    return Promise.race([fetchPromise, timeoutPromise]).finally(() => {
+      clearTimeout(timeoutId)
+    })
+  }
 }
+
+export const fetchWithTimeout = createFetchWithTimeout(REQUEST_TIMEOUT_MS)
+export const fetchAiWithTimeout = createFetchWithTimeout(AI_REQUEST_TIMEOUT_MS)
 
 // ─── Base Query ─────────────────────────────────────────────────────
 const baseQuery = fetchBaseQuery({
@@ -118,7 +127,7 @@ const instructorBaseQuery = fetchBaseQuery({
 
 const aiBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_AI_API_BASE_URL || "/api/ai",
-  fetchFn: fetchWithTimeout,
+  fetchFn: fetchAiWithTimeout,
   paramsSerializer: defaultParamsSerializer,
   prepareHeaders: (headers, { getState }) => {
     const token = getState().auth.token

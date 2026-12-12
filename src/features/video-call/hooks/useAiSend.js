@@ -386,7 +386,14 @@ export const useAiSend = () => {
           // in this thread carries the full conversation, even before the
           // LiveKit data packet (if any) arrives. `appendAssistantTurn` is
           // idempotent, so a later packet cannot duplicate the turn.
-          appendAssistantTurn(interactionId, aiAnswer)
+          // Guarded so thread bookkeeping can never overwrite a completed 200 answer.
+          if (typeof appendAssistantTurn === "function") {
+            try {
+              appendAssistantTurn(interactionId, aiAnswer)
+            } catch (threadErr) {
+              console.warn("Failed to record assistant turn", threadErr)
+            }
+          }
         }
       } catch (error) {
         console.error("AI chat error", error)
