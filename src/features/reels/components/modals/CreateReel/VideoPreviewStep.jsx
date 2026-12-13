@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useEffect, useRef, useCallback } from "react"
 import { Video, Heart, MessageCircle, Share, Music } from "lucide-react"
 import { useCreateReelContext, renderHighlightedDescription } from "../../../contexts/CreateReelContext"
 
@@ -9,10 +9,58 @@ export const VideoPreviewStep = () => {
     description,
     privacy,
     mobileTab,
-    previewMode, setPreviewMode,
+    previewMode,
+    setPreviewMode,
     videoPreviewUrl,
-    coverPreviewUrl
+    coverPreviewUrl,
+    trimStart,
+    trimEnd,
+    videoDuration,
   } = useCreateReelContext()
+
+  const previewVideoRef = useRef(null)
+  const effectiveEnd =
+    videoDuration > 0 && trimEnd > trimStart ? trimEnd : videoDuration
+
+  const enforceTrimPlaybackBounds = useCallback(() => {
+    const el = previewVideoRef.current
+    if (!el || el.readyState < 1) return
+
+    const startBound = Math.max(0, trimStart || 0)
+    const endBound = effectiveEnd > startBound ? effectiveEnd : el.duration || 0
+
+    if (el.currentTime < startBound - 0.05) {
+      el.currentTime = startBound
+      return
+    }
+
+    if (endBound > startBound && el.currentTime >= endBound - 0.03) {
+      el.currentTime = startBound
+      if (el.paused) {
+        el.play().catch(() => {})
+      }
+    }
+  }, [effectiveEnd, trimStart])
+
+  useEffect(() => {
+    if (previewMode !== "video") return
+    const el = previewVideoRef.current
+    if (!el || el.readyState < 1) return
+
+    const startBound = Math.max(0, trimStart || 0)
+    const endBound = effectiveEnd > startBound ? effectiveEnd : el.duration || 0
+
+    if (
+      el.currentTime < startBound - 0.05 ||
+      (endBound > startBound && el.currentTime > endBound)
+    ) {
+      try {
+        el.currentTime = startBound
+      } catch {
+        // Ignore seek error while loading
+      }
+    }
+  }, [previewMode, trimStart, effectiveEnd, videoPreviewUrl])
 
   return (
     <div className={`flex-col gap-4 text-left border-l-0 md:border-l border-border dark:border-[#3F3F3F] pl-0 md:pl-6 h-full ${mobileTab === "preview" ? "flex" : "hidden md:flex"}`}>
@@ -60,23 +108,34 @@ export const VideoPreviewStep = () => {
             </div>
           </div>
 
-          {/* Feed backdrop preview (looping muted video or static cover) */}
-          <div className="absolute inset-0 w-full h-full z-0 bg-gray-950">
+          {/* Feed backdrop preview (looping trimmed video or static cover at original aspect ratio) */}
+          <div className="absolute inset-0 w-full h-full z-0 bg-gray-950 flex items-center justify-center">
+            {coverPreviewUrl && (
+              <img
+                src={coverPreviewUrl}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 pointer-events-none"
+              />
+            )}
             {previewMode === "video" ? (
               <video
+                ref={previewVideoRef}
                 src={videoPreviewUrl}
                 autoPlay
                 loop
                 muted
                 playsInline
-                preload="metadata"
-                className="w-full h-full object-cover brightness-[0.80] transition-all duration-300"
+                preload="auto"
+                onLoadedMetadata={enforceTrimPlaybackBounds}
+                onTimeUpdate={enforceTrimPlaybackBounds}
+                className="relative z-10 w-full h-full object-contain brightness-[0.90] transition-all duration-300"
               />
             ) : coverPreviewUrl ? (
               <img
                 src={coverPreviewUrl}
                 alt="Live Mock Backdrop"
-                className="w-full h-full object-cover brightness-[0.80] transition-all duration-300 animate-fadeIn"
+                className="relative z-10 w-full h-full object-contain brightness-[0.90] transition-all duration-300 animate-fadeIn"
               />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-gray-900 via-gray-950 to-red-950 flex flex-col items-center justify-center p-3 text-center">
@@ -163,8 +222,8 @@ export const VideoPreviewStep = () => {
                 <div
                   className="inline-block whitespace-nowrap pl-1 text-[7px] text-white/80 animate-marquee"
                   style={{
-                    animation: 'mockMarquee 8s linear infinite',
-                    display: 'inline-block'
+                    animation: "mockMarquee 8s linear infinite",
+                    display: "inline-block",
                   }}
                 >
                   Original Audio - you • Original Audio - you • Original Audio - you •&nbsp;

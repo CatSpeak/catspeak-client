@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from "react"
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from "react"
 import { Heart, Eye, Volume2, VolumeX } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import Badge from "@/shared/components/ui/indicators/Badge"
@@ -12,74 +12,243 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
  * Single reel card in the Pinterest masonry grid - V2 Design
  *
  * Behavior:
- * - Hover → video auto-plays (muted) over the thumbnail
- * - Leave → video stops, thumbnail returns
+ * - Hover → video auto-plays (muted by default) over the thumbnail
+ * - Leave → video pauses, resets, and thumbnail returns
+ *
+ * Aspect Ratio Contract:
+ * - Never forces 3:4, 9:16, or any fixed ratio on thumbnails or videos.
+ * - Thumbnail <img> renders at width: 100%, height: auto so card height naturally
+ *   follows 9:16 vertical, 16:9 horizontal, 1:1 square, or any source proportion.
+ * - Fallback <video> (when thumbnail is missing/broken) sizes strictly to its
+ *   intrinsic videoWidth / videoHeight without cropping or stretching.
  */
-const ReelCardV2 = React.memo(function ReelCardV2({ reel, onSelect }) {
+const ReelCardV2 = React.memo(function ReelCardV2({
+  reel,
+  onSelect,
+  onAspectRatioDetected,
+}) {
   const { language } = useLanguage()
   const { formatTimeAgo } = useTimezone()
   const videoRef = useRef(null)
+  const capturedVideoElRef = useRef(null)
+  const isMountedRef = useRef(true)
+  const isHoveredRef = useRef(false)
+  const playRequestIdRef = useRef(0)
   const hoverIntentRef = useRef(null)
 
-  const [showVideo, setShowVideo] = useState(false)
+  const [activePreviewUrl, setActivePreviewUrl] = useState("")
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(true)
-  const [thumbError, setThumbError] = useState(false)
+  const [thumbnailErrorUrl, setThumbnailErrorUrl] = useState("")
+  const [fallbackAspect, setFallbackAspect] = useState(null)
 
   const hasVideo = Boolean(reel.videoUrl)
+  const showVideo = Boolean(hasVideo && activePreviewUrl === reel.videoUrl)
+  const thumbError = Boolean(
+    reel.thumbnailUrl && thumbnailErrorUrl === reel.thumbnailUrl,
+  )
 
-  useEffect(() => {
-    setThumbError(false)
-  }, [reel.thumbnailUrl])
+  const configuredAspectRatio =
+    reel.aspectRatio ||
+    (reel.videoWidth > 0 && reel.videoHeight > 0
+      ? `${reel.videoWidth} / ${reel.videoHeight}`
+      : null)
 
-  const handleCardClick = useCallback(() => {
-    onSelect(reel)
-  }, [onSelect, reel])
+  const resolvedFallbackAspectRatio =
+    fallbackAspect?.videoUrl === reel.videoUrl
+      ? fallbackAspect.ratio
+      : configuredAspectRatio
+
+  const handleThumbnailLoad = useCallback(
+    (event) => {
+      const { naturalWidth, naturalHeight } = event.currentTarget
+      if (naturalWidth > 0 && naturalHeight > 0 && onAspectRatioDetected) {
+        onAspectRatioDetected(reel.id, naturalHeight / naturalWidth)
+      }
+    },
+    [onAspectRatioDetected, reel.id],
+  )
+
+  const handleFallbackVideoMetadata = useCallback(
+    (event) => {
+      const { videoWidth, videoHeight } = event.currentTarget
+      if (videoWidth > 0 && videoHeight > 0) {
+        setFallbackAspect({
+          videoUrl: reel.videoUrl,
+          ratio: `${videoWidth} / ${videoHeight}`,
+        })
+        if (onAspectRatioDetected) {
+          onAspectRatioDetected(reel.id, videoHeight / videoWidth)
+        }
+      }
+    },
+    [onAspectRatioDetected, reel.id, reel.videoUrl],
+  )
 
   const stopPreview = useCallback((resetState = true) => {
+    isHoveredRef.current = false
+    playRequestIdRef.current += 1
+
     if (hoverIntentRef.current) {
       clearTimeout(hoverIntentRef.current)
       hoverIntentRef.current = null
     }
 
-    const el = videoRef.current
+    const el = videoRef.current || capturedVideoElRef.current
     if (el) {
-      el.pause()
-      if (el.readyState > 0) {
-        el.currentTime = 0
+      try {
+        el.pause()
+        if (el.readyState > 0) {
+          el.currentTime = 0
+        }
+      } catch {
+        // Ignore media reset errors
       }
     }
     if (resetState) {
-      setShowVideo(false)
+      setActivePreviewUrl("")
       setIsPlaying(false)
     }
   }, [])
 
+  const handleCardClick = useCallback(() => {
+    stopPreview(true)
+    onSelect(reel)
+  }, [onSelect, reel, stopPreview])
+
+  useLayoutEffect(() => {
+    isMountedRef.current = true
+    if (videoRef.current) {
+      capturedVideoElRef.current = videoRef.current
+    }
+  })
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.muted = isMuted
+    }
+  }, [isMuted])
+
+  // Pause previous video source in cleanup if the card's videoUrl ever changes
   useEffect(() => {
     return () => {
       stopPreview(false)
     }
-  }, [stopPreview])
+  }, [reel.videoUrl, stopPreview])
+
+  // Pause & mute synchronously on cleanup (keeping `src` intact during StrictMode's
+  // simulated remount), and fully unload the media decoder on real unmount.
+  useLayoutEffect(() => {
+    isMountedRef.current = true
+    const initialVideoEl = videoRef.current
+    if (initialVideoEl) {
+      capturedVideoElRef.current = initialVideoEl
+    }
+
+    return () => {
+      isMountedRef.current = false
+      isHoveredRef.current = false
+      playRequestIdRef.current += 1
+
+      if (hoverIntentRef.current) {
+        clearTimeout(hoverIntentRef.current)
+        hoverIntentRef.current = null
+      }
+
+      const el = capturedVideoElRef.current || initialVideoEl
+      if (!el) return
+      try {
+        el.muted = true
+        el.pause()
+      } catch {
+        // Ignore media teardown errors
+      }
+      queueMicrotask(() => {
+        if (!isMountedRef.current) {
+          try {
+            el.muted = true
+            el.volume = 0
+            el.pause()
+            el.removeAttribute("src")
+            el.srcObject = null
+            el.load()
+          } catch {
+            // Ignore detached media teardown errors
+          }
+        }
+      })
+    }
+  }, [])
 
   const handleMouseEnter = useCallback(() => {
     if (!hasVideo) return
 
+    isHoveredRef.current = true
+    if (hoverIntentRef.current) {
+      clearTimeout(hoverIntentRef.current)
+    }
+
     hoverIntentRef.current = setTimeout(() => {
+      hoverIntentRef.current = null
+      if (!isMountedRef.current || !isHoveredRef.current) return
+
       const el = videoRef.current
       if (!el) return
+      capturedVideoElRef.current = el
 
-      setShowVideo(true)
-      if (el.readyState > 0) {
-        el.currentTime = 0
+      // Ensure source and mute properties are intact before playback
+      if (!el.getAttribute("src") && reel.videoUrl) {
+        el.src = reel.videoUrl
       }
-      el.play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false))
+      el.muted = isMuted
+
+      if (el.readyState > 0) {
+        try {
+          el.currentTime = 0
+        } catch {
+          // Ignore seek reset before data is buffered
+        }
+      }
+
+      const requestId = ++playRequestIdRef.current
+
+      const startPlayback = () =>
+        Promise.resolve(el.play()).catch((err) => {
+          // If browser blocks unmuted hover autoplay, fall back to muted playback
+          if (!el.muted && err?.name === "NotAllowedError") {
+            el.muted = true
+            if (isMountedRef.current) {
+              setIsMuted(true)
+            }
+            return Promise.resolve(el.play())
+          }
+          throw err
+        })
+
+      startPlayback()
+        .then(() => {
+          if (
+            !isMountedRef.current ||
+            !isHoveredRef.current ||
+            requestId !== playRequestIdRef.current
+          ) {
+            el.pause()
+            return
+          }
+          setActivePreviewUrl(reel.videoUrl)
+          setIsPlaying(true)
+        })
+        .catch(() => {
+          if (isMountedRef.current && requestId === playRequestIdRef.current) {
+            setActivePreviewUrl("")
+            setIsPlaying(false)
+          }
+        })
     }, 200)
-  }, [hasVideo])
+  }, [hasVideo, isMuted, reel.videoUrl])
 
   const handleMouseLeave = useCallback(() => {
-    stopPreview()
+    stopPreview(true)
   }, [stopPreview])
 
   const handleToggleMute = useCallback((e) => {
@@ -97,21 +266,32 @@ const ReelCardV2 = React.memo(function ReelCardV2({ reel, onSelect }) {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      {/* Media Container */}
+      {/* Media Container — height driven naturally by intrinsic media aspect ratio */}
       <div className="relative w-full rounded-xl overflow-hidden bg-gray-100 dark:bg-[#1A1A1A] shadow-sm transition-transform duration-300 isolate">
         {/* Thumbnail */}
         {reel.thumbnailUrl && !thumbError ? (
           <img
             src={reel.thumbnailUrl}
             alt={reel.title}
-            className="w-full h-auto block object-cover rounded-xl transition-transform duration-500"
+            style={
+              configuredAspectRatio
+                ? { aspectRatio: configuredAspectRatio }
+                : undefined
+            }
+            className="w-full h-auto block rounded-xl transition-transform duration-500"
             loading="lazy"
-            onError={() => setThumbError(true)}
+            onLoad={handleThumbnailLoad}
+            onError={() => setThumbnailErrorUrl(reel.thumbnailUrl)}
           />
         ) : hasVideo ? (
           <div
-            className="w-full aspect-[3/4] flex items-center justify-center overflow-hidden"
+            className={`w-full flex items-center justify-center overflow-hidden ${
+              resolvedFallbackAspectRatio ? "" : "min-h-[140px]"
+            }`}
             style={{
+              ...(resolvedFallbackAspectRatio
+                ? { aspectRatio: resolvedFallbackAspectRatio }
+                : {}),
               background: `linear-gradient(135deg, ${colors.primaryRed}, #1A1A1A)`,
             }}
           >
@@ -120,19 +300,20 @@ const ReelCardV2 = React.memo(function ReelCardV2({ reel, onSelect }) {
               muted
               playsInline
               preload="metadata"
-              className="w-full aspect-[3/4] object-cover rounded-xl"
+              onLoadedMetadata={handleFallbackVideoMetadata}
+              className="w-full h-auto block object-contain rounded-xl"
             />
           </div>
         ) : (
           <div
-            className="w-full aspect-[3/4] flex items-center justify-center text-white text-3xl font-bold"
+            className="w-full min-h-[180px] flex items-center justify-center text-white text-3xl font-bold"
             style={{ background: colors.primaryRed }}
           >
             {(reel.title || "R").charAt(0)}
           </div>
         )}
 
-        {/* Video overlay */}
+        {/* Video hover overlay (object-contain prevents unintended cropping if custom cover ratio differs) */}
         {hasVideo && (
           <video
             ref={videoRef}
@@ -141,7 +322,7 @@ const ReelCardV2 = React.memo(function ReelCardV2({ reel, onSelect }) {
             loop
             playsInline
             preload="none"
-            className="absolute inset-0 w-full h-full object-cover rounded-xl z-10 pointer-events-none transition-opacity duration-300"
+            className="absolute inset-0 w-full h-full object-contain bg-black rounded-xl z-10 pointer-events-none transition-opacity duration-300"
             style={{ opacity: showVideo ? 1 : 0 }}
           />
         )}

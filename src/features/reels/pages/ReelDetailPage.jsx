@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from "react"
+import React, { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from "react"
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
 
 import {
@@ -275,9 +275,58 @@ export const ReelDetailPageBase = ({ source = "feed" } = {}) => {
     return isWorkspace ? `/workspace/reels/${reelId}` : `/${lang}/cat-speak/reels/${reelId}`
   }, [isWorkspace, lang])
 
+  const pageContainerRef = useRef(null)
+  const capturedPageContainerRef = useRef(null)
+  const isPageMountedRef = useRef(true)
+
+  useLayoutEffect(() => {
+    if (pageContainerRef.current) {
+      capturedPageContainerRef.current = pageContainerRef.current
+    }
+  })
+
+  const silenceAllPageVideos = useCallback(({ unload = false } = {}) => {
+    const root = pageContainerRef.current || capturedPageContainerRef.current
+    if (!root) return
+    root.querySelectorAll("video").forEach((el) => {
+      try {
+        if (el._unmuteCleanup) {
+          el._unmuteCleanup()
+          el._unmuteCleanup = null
+        }
+        el.muted = true
+        if (unload) {
+          el.volume = 0
+        }
+        el.pause()
+        if (unload) {
+          el.removeAttribute("src")
+          el.srcObject = null
+          el.load()
+        }
+      } catch {
+        // Ignore teardown errors
+      }
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    isPageMountedRef.current = true
+    return () => {
+      isPageMountedRef.current = false
+      silenceAllPageVideos({ unload: false })
+      queueMicrotask(() => {
+        if (!isPageMountedRef.current) {
+          silenceAllPageVideos({ unload: true })
+        }
+      })
+    }
+  }, [silenceAllPageVideos])
+
   const handleClose = useCallback(() => {
+    silenceAllPageVideos({ unload: true })
     navigate(getListPath())
-  }, [getListPath, navigate])
+  }, [getListPath, navigate, silenceAllPageVideos])
 
   // Dynamic URL Sync on scrolling
   const handleActiveIndexChange = useCallback((index) => {
@@ -355,10 +404,14 @@ export const ReelDetailPageBase = ({ source = "feed" } = {}) => {
   }
 
   return (
-    <div className={`inset-0 w-full h-[100dvh] overflow-hidden flex flex-col ${isMobile ? "fixed z-[9999] bg-black" : "absolute z-10 bg-[#f8f9fa] dark:bg-[#0F0F0F]"}`}>
+    <div
+      ref={pageContainerRef}
+      className={`inset-0 w-full h-[100dvh] overflow-hidden flex flex-col ${isMobile ? "fixed z-[9999] bg-black" : "absolute z-10 bg-[#f8f9fa] dark:bg-[#0F0F0F]"}`}
+    >
       {/* Floating Close Button */}
       {!isMobile && (
         <button
+          data-reel-close="true"
           onClick={handleClose}
           className="absolute top-6 left-6 z-50 w-10 h-10 rounded-full bg-white dark:bg-[#1A1A1A] shadow-[0_2px_8px_rgba(0,0,0,0.08)] flex items-center justify-center cursor-pointer transition-all hover:scale-105 hover:bg-gray-50 dark:hover:bg-[#272727] border border-border dark:border-[#3F3F3F]"
           aria-label="Close"
