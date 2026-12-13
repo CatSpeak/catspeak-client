@@ -247,8 +247,8 @@ const ScreenShareTile = ({
   const { t } = useLanguage()
 
   const labelText = isLocal
-    ? t.rooms.videoCall.screenShareLabelYou?.replace("{{name}}", presenterDisplayName) || `${presenterDisplayName}'s screen (You)`
-    : t.rooms.videoCall.screenShareLabel?.replace("{{name}}", presenterDisplayName) || `${presenterDisplayName}'s screen`
+    ? t.rooms.videoCall.screenShareLabelYou?.replaceAll("{{name}}", () => presenterDisplayName) || `${presenterDisplayName}'s screen (You)`
+    : t.rooms.videoCall.screenShareLabel?.replaceAll("{{name}}", () => presenterDisplayName) || `${presenterDisplayName}'s screen`
   const annotationCopy = t.rooms?.videoCall?.annotation ?? {}
 
   const isMuted = volume <= 0.001

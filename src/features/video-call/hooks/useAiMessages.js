@@ -439,6 +439,7 @@ export const useAiMessages = (lkRoom, currentUserId) => {
     isCurrentUserPrompting,
     startNewThread,
     continueThread,
+    appendAssistantTurn,
     getConversationThread,
     triggerStarterGreeting,
     loadMoreMeetingSuggestions,

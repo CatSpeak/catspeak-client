@@ -21,6 +21,7 @@ export const IDLE_VALUE = {
   chatPrivateAi: async () => {},
   startNewThread: () => {},
   continueThread: () => {},
+  appendAssistantTurn: () => {},
   getConversationThread: () => [],
   triggerStarterGreeting: () => {},
   loadMoreMeetingSuggestions: () => {},

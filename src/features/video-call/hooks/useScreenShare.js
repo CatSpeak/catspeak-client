@@ -20,6 +20,7 @@ import {
   hasCoHostPermission,
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
+import { resolvePresenterDisplayName } from "@/features/video-call/utils/screenShareTakeover"
 
 /**
  * Encapsulates screen-share state & actions using LiveKit.
@@ -83,7 +84,7 @@ export const useScreenShare = ({
   const presenter = screenShareTrackRef?.participant ?? null
   const isLocalScreenShare = isScreenShareEnabled
   const screenShareOn = screenShareTracks.length > 0
-  const presenterDisplayName = presenter?.name || presenter?.identity || "Participant"
+  const presenterDisplayName = resolvePresenterDisplayName(presenter)
 
   // Check if current active presenter is the Room Creator / Host (backend creatorId)
   const isPresenterHost = useMemo(() => {
