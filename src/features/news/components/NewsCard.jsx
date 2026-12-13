@@ -120,10 +120,21 @@ const NewsCard = ({ news }) => {
   /* ── Derived: carousel images ────────────────────────────────────── */
   const carouselImages = useMemo(() => {
     if (!hasMedia) return []
-    return news.media.map((item) => ({
-      url: getImageUrl(item.mediaUrl),
-      alt: news.title,
-    }))
+    return news.media.map((item) => {
+      const fullUrl = getImageUrl(item.mediaUrl)
+      const mobileUrl = item.mobileUrl ? getImageUrl(item.mobileUrl) : null
+      const desktopUrl = item.desktopUrl ? getImageUrl(item.desktopUrl) : null
+      const srcSetParts = []
+      if (mobileUrl) srcSetParts.push(`${mobileUrl} 480w`)
+      if (desktopUrl) srcSetParts.push(`${desktopUrl} 960w`)
+      if (fullUrl) srcSetParts.push(`${fullUrl} 1920w`)
+      return {
+        url: desktopUrl || fullUrl,
+        srcSet: srcSetParts.length > 1 ? srcSetParts.join(", ") : undefined,
+        sizes: srcSetParts.length > 1 ? "(max-width: 767px) 480px, 960px" : undefined,
+        alt: news.title,
+      }
+    })
   }, [hasMedia, news.media, news.title])
 
   /* ── Render ────────────────────────────────────────────────────── */
@@ -145,6 +156,8 @@ const NewsCard = ({ news }) => {
               {carouselImages.length === 1 ? (
                 <img
                   src={carouselImages[0].url}
+                  srcSet={carouselImages[0].srcSet}
+                  sizes={carouselImages[0].srcSet ? "(max-width: 767px) 480px, 960px" : undefined}
                   alt={carouselImages[0].alt || news.title || ""}
                   loading="lazy"
                   decoding="async"
