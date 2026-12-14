@@ -177,14 +177,13 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
                 />
               </div>
 
-              {/* Video element */}
+              {/* Video element (playback strictly controlled by useVideoPlayback to prevent native C++ autoplay after unmount) */}
               <video
                 ref={videoRef}
                 src={reel.videoUrl}
                 preload={shouldPreload ? "auto" : "metadata"}
                 poster={reel.thumbnailUrl || undefined}
                 muted={isEffectivelyMuted}
-                autoPlay={isActive}
                 loop
                 playsInline
                 onClick={handlePlayPause}
