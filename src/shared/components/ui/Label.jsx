@@ -2,7 +2,7 @@ import React from "react"
 
 /**
  * Reusable Label component for form controls, inputs, and dialogs.
- * Baseline style: text-xs text-secondary dark:text-[#AAAAAA]
+ * Baseline style: text-xs font-medium text-gray-900 dark:text-white
  *
  * @param {React.ReactNode} children - Label text or content
  * @param {string} [htmlFor] - Associated input id
@@ -21,13 +21,13 @@ const Label = ({
   return (
     <Component
       {...(Component === "label" && htmlFor ? { htmlFor } : {})}
-      className={`text-xs text-secondary dark:text-[#AAAAAA] ${className}`}
+      className={`px-1 text-xs font-medium text-gray-900 dark:text-white ${className}`}
       {...props}
     >
       {children}
       {required && (
         <span
-          className="text-cath-red-600 dark:text-cath-red-400 ml-0.5"
+          className="text-red-600 dark:text-red-500 ml-0.5"
           aria-hidden="true"
         >
           *

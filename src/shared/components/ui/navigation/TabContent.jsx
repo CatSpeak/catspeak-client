@@ -76,7 +76,7 @@ const TabContent = ({
   }
 
   return (
-    <div className={`relative w-full ${containerClassName}`}>
+    <div className={`relative w-full overflow-clip ${containerClassName}`}>
       <AnimatePresence
         mode={mode}
         initial={false}
@@ -90,6 +90,7 @@ const TabContent = ({
           animate="center"
           exit="exit"
           transition={effectiveTransition}
+          style={{ willChange: "transform" }}
           className={className}
           {...rest}
         >

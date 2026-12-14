@@ -1,23 +1,37 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useId } from "react"
-import { motion, LayoutGroup } from "framer-motion"
+import { motion, LayoutGroup, useAnimationControls } from "framer-motion"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import { M3_MOTION } from "@/shared/constants/motion"
 import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
 
+const TabIndicator = motion.div
+
 /**
  * Reusable Tabs component aligned with Material Design 3 (M3) baseline specifications.
  * Supports optional icons, horizontal drag/wheel scroll, inline/stacked layouts, and theme tokens.
  *
+ * Guidelines:
+ * - Do: Use tabs to group related content, not sequential content. Utilize tabs to
+ *   categorize related groups of content into clearly defined sets.
+ * - Don't: Don't use tabs to move through sequential content that needs to be read
+ *   in a particular order (e.g., Chapter 1, Chapter 2, Chapter 3). Instead, create
+ *   hierarchy within the content using techniques like typography style and open space.
+ *
+ * Variants:
+ * - primary: Icon placed above text (stacked by default), 64dp (h-16) height with icon, 48dp (h-12) without icon, 3dp active indicator
+ * - secondary (default): Icon placed left of text (inline by default), 48dp (h-12) height with or without icon, 2dp active indicator
+ *
  * Baseline Measurements:
  * - Container height (label text only): 48dp (h-12)
- * - Container height (icon and label text): 64dp (h-16)
+ * - Container height (icon and label text, primary): 64dp (h-16)
+ * - Container height (icon and label text, secondary): 48dp (h-12)
  * - Icon size: 24dp
  * - Divider height: 1dp (border-b)
  * - Primary active indicator height: 3dp (h-[3px])
  * - Secondary active indicator height: 2dp (h-[2px])
  * - Active indicator shape: 3, 3, 0, 0 (rounded-t-[3px] rounded-b-none)
- * - Active indicator inset: 2dp on each side (left-[2px] right-[2px])
+ * - Active indicator inset (primary): 2dp on each side (left-[2px] right-[2px])
  * - Active indicator minimum length: 24dp (min-w-[24px])
  * - Padding between inline icon and text: 8dp (gap-2)
  * - Padding between inline text and badge: 4dp (gap-1)
@@ -30,18 +44,11 @@ import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
  * @param {string} activeClassName - Optional custom active tab classes
  * @param {string} inactiveClassName - Optional custom inactive tab classes
  * @param {boolean|'responsive'} fullWidth - If true, tabs divide space equally (flex-1). If false, tabs retain content width.
- * @param {string} height - Optional custom container height class (defaults: 48dp / h-12 for text-only, 64dp / h-16 for icon+text)
- * @param {'primary'|'secondary'} variant - Tab indicator variant (default: "primary")
- * @param {boolean} stacked - Whether to stack icon above label text (default: false)
+ * @param {string} height - Optional custom container height class (defaults: primary 64dp/h-16 with icon, 48dp/h-12 without; secondary 48dp/h-12)
+ * @param {'primary'|'secondary'} [variant='secondary'] - Tab variant (default: "secondary")
+ * @param {boolean} [stacked] - Whether to stack icon above label text (defaults to true for primary, false for secondary)
  * @param {number} iconSize - Icon size in dp/px (default: 24)
  * @param {string} [id] - Optional unique identifier to scope Framer Motion layout animations (defaults to useId)
- * @param {boolean} [elastic=true] - Whether to enable tactile squash-and-stretch elasticity (aligned with useElasticStretch)
- * @param {number} [stretchFactor=1.35] - Peak horizontal stretch ratio (scaleX) during transit
- * @param {number} [squashFactor=0.88] - Peak vertical compression ratio (scaleY) during transit
- * @param {number} [stiffness=360] - Spring stiffness for indicator movement
- * @param {number} [damping=25] - Spring damping for indicator movement
- * @param {number} [duration=0.28] - Keyframe duration for squash/stretch
- * @param {object} [indicatorTransition] - Optional custom Framer Motion spring transition config
  */
 const Tabs = memo(
   ({
@@ -53,40 +60,31 @@ const Tabs = memo(
     inactiveClassName = "text-neutral-500 group-hover:text-neutral-800 dark:text-neutral-400 dark:group-hover:text-neutral-100",
     fullWidth = true,
     height,
-    variant = "primary",
-    stacked = false,
+    variant = "secondary",
+    stacked,
     iconSize = 24,
     id,
-    elastic = true,
-    stretchFactor = 1.35,
-    squashFactor = 0.88,
-    stiffness = 360,
-    damping = 25,
-    duration = M3_MOTION.standard.spatial.fast.duration,
-    indicatorTransition,
   }) => {
     const generatedId = useId()
     const layoutGroupId = id || `tabs-${generatedId.replace(/:/g, "")}`
     const { shouldReduceMotion } = useTabAnimation()
-    const springTransition = indicatorTransition || (shouldReduceMotion ? { duration: 0 } : {
-      ease: M3_MOTION.standard.spatial.fast.ease,
-      duration: M3_MOTION.standard.spatial.fast.duration,
-    })
-
-    const isFirstMountRef = useRef(true)
-    const prevActiveTabRef = useRef(activeTab)
-    const isTabChanged =
-      !isFirstMountRef.current && prevActiveTabRef.current !== activeTab
-
-    useEffect(() => {
-      isFirstMountRef.current = false
-      prevActiveTabRef.current = activeTab
-    }, [activeTab])
-    // Baseline heights: 48dp (h-12) for text-only, 64dp (h-16) for icon + text
-    const hasIcons = tabs.some((tab) => Boolean(tab.icon))
-    const containerHeight = height || (hasIcons ? "h-16" : "h-12")
-
+    const indicatorStretch = useAnimationControls()
+    const indicatorTransition = shouldReduceMotion
+      ? { duration: 0 }
+      : {
+          type: "tween",
+          duration: M3_MOTION.standard.spatial.fast.duration,
+          ease: M3_MOTION.standard.effects.default.ease,
+        }
     const isPrimary = variant === "primary"
+    const isStacked = stacked ?? isPrimary
+    // Primary: 64dp (h-16) with icon, 48dp (h-12) text-only. Secondary: 48dp (h-12) with or without icon.
+    const hasIcons = tabs.some((tab) => Boolean(tab.icon))
+    const containerHeight = height || (isPrimary && hasIcons ? "h-16" : "h-12")
+    const indicatorPositionClass = isPrimary
+      ? "left-[2px] right-[2px] min-w-[24px] h-[3px]"
+      : "left-0 right-0 min-w-[24px] h-[2px]"
+    const indicatorShapeClass = "rounded-t-[3px] rounded-b-none"
     const widthClass =
       fullWidth === true
         ? "flex-1"
@@ -144,7 +142,7 @@ const Tabs = memo(
           tab.offsetLeft - (container.clientWidth - tab.clientWidth) / 2
         container.scrollTo({
           left: Math.max(0, targetScrollLeft),
-          behavior: "smooth",
+          behavior: "instant",
         })
       }
     }, [activeTab])
@@ -205,7 +203,7 @@ const Tabs = memo(
       const el = scrollContainerRef.current
       if (!el) return
       if (typeof el.scrollBy === "function") {
-        el.scrollBy({ left: delta, behavior: "smooth" })
+        el.scrollBy({ left: delta, behavior: "instant" })
       } else {
         el.scrollLeft += delta
       }
@@ -219,7 +217,7 @@ const Tabs = memo(
               type="button"
               aria-label="Scroll tabs left"
               onClick={() => scrollTabsBy(-160)}
-              className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white/95 text-gray-600 shadow-sm transition-colors hover:text-[#990011] dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-gray-300 dark:hover:text-white cursor-pointer"
+              className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white/95 text-gray-600 shadow-sm hover:text-[#990011] dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-gray-300 dark:hover:text-white cursor-pointer"
             >
               <ChevronLeft size={15} />
             </button>
@@ -239,7 +237,7 @@ const Tabs = memo(
                 ? { maskImage: edgeMask, WebkitMaskImage: edgeMask }
                 : {}),
             }}
-            className={`w-full min-w-0 flex items-end overflow-x-auto select-none touch-pan-x overscroll-x-contain border-b border-border dark:border-[#3F3F3F] scrollbar-none ${
+            className={`w-full min-w-0 ${containerHeight} box-border flex items-end overflow-x-auto select-none touch-pan-x overscroll-x-contain border-b border-border dark:border-[#3F3F3F] scrollbar-none ${
               canScrollLeft ? "pl-7" : ""
             } ${canScrollRight ? "pr-7" : ""} ${className}`}
           >
@@ -247,7 +245,7 @@ const Tabs = memo(
             const tabKey = tab.id ?? tab.value
             const Icon = tab.icon
             const isActive = activeTab === tabKey
-            const isTabStacked = tab.stacked ?? stacked
+            const isTabStacked = tab.stacked ?? isStacked
 
             return (
               <button
@@ -255,7 +253,7 @@ const Tabs = memo(
                 ref={isActive ? activeTabRef : null}
                 type="button"
                 onClick={() => handleTabClick(tabKey)}
-                className={`${containerHeight} ${widthClass} -mb-px min-w-fit shrink-0 group relative flex items-center justify-center px-2.5 sm:px-4 select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/50 dark:focus-visible:ring-cath-red-1000/50 transition-colors duration-100 ease-out hover:bg-neutral-500/10 dark:hover:bg-white/5 active:bg-neutral-500/20 dark:active:bg-white/10 ${
+                className={`h-full ${widthClass} min-w-fit shrink-0 group relative flex items-center justify-center px-2.5 sm:px-4 select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/50 dark:focus-visible:ring-cath-red-1000/50 hover:bg-neutral-500/10 dark:hover:bg-white/5 active:bg-neutral-500/20 dark:active:bg-white/10 ${
                   isActive ? "z-10" : "z-0"
                 }`}
               >
@@ -263,8 +261,8 @@ const Tabs = memo(
                   className={`relative z-10 h-full flex ${
                     isTabStacked
                       ? "flex-col justify-center items-center gap-1 py-1"
-                      : "flex-row items-center gap-1.5 sm:gap-2"
-                  } text-xs sm:text-sm transition-colors whitespace-nowrap min-w-[24px] ${
+                      : "flex-row items-center gap-2"
+                  } text-sm whitespace-nowrap min-w-[24px] ${
                     isActive ? activeClassName : inactiveClassName
                   }`}
                 >
@@ -322,49 +320,31 @@ const Tabs = memo(
                   </div>
 
                   {/* Active Indicator:
-                      Primary: height 3dp, shape 3, 3, 0, 0, inset 2dp on each side, min-w 24dp
-                      Secondary: height 2dp, shape 2, 2, 0, 0
-                      Animated smoothly with Framer Motion layoutId and elastic squash-and-stretch
+                      Primary: height 3dp, inset 2dp on each side
+                      Secondary: height 2dp, full width
+                      Shape: 3, 3, 0, 0, min-w 24dp
+                      Stretches slightly during the slide and settles at its normal width
                   */}
-                  {isActive ? (
-                    <motion.div
+                  {isActive && (
+                    <TabIndicator
                       layoutId="activeTabIndicator"
-                      className={`absolute bottom-0 ${
-                        isPrimary
-                          ? "left-[2px] right-[2px] min-w-[24px] h-[3px] rounded-t-[3px]"
-                          : "left-0 right-0 h-[2px] rounded-t-[2px]"
-                      } rounded-b-none pointer-events-none z-10`}
-                      transition={springTransition}
+                      initial={false}
+                      transition={{ layout: indicatorTransition }}
+                      onLayoutAnimationStart={() => {
+                        if (shouldReduceMotion) return
+                        void indicatorStretch.start({
+                          scaleX: [1, 1.15, 1],
+                          transition: { ...indicatorTransition, times: [0, 0.45, 1] },
+                        })
+                      }}
+                      className={`absolute bottom-0 ${indicatorPositionClass} pointer-events-none z-10`}
                     >
-                      <motion.div
-                        key={activeTab}
-                        className={`w-full h-full ${
-                          isPrimary ? "rounded-t-[3px]" : "rounded-t-[2px]"
-                        } rounded-b-none bg-cath-red-700 dark:bg-cath-red-1000 origin-center`}
+                      <TabIndicator
                         initial={false}
-                        animate={
-                          elastic && isTabChanged && !shouldReduceMotion
-                            ? {
-                                scaleX: [1, stretchFactor, 1],
-                                scaleY: [1, squashFactor, 1],
-                              }
-                            : { scaleX: 1, scaleY: 1 }
-                        }
-                        transition={{
-                          duration,
-                          times: [0, 0.45, 1],
-                          ease: M3_MOTION.standard.spatial.fast.ease,
-                        }}
+                        animate={indicatorStretch}
+                        className={`h-full w-full ${indicatorShapeClass} bg-cath-red-700 dark:bg-cath-red-1000`}
                       />
-                    </motion.div>
-                  ) : (
-                    <div
-                      className={`absolute bottom-0 ${
-                        isPrimary
-                          ? "left-[2px] right-[2px] min-w-[24px] h-[3px] rounded-t-[3px]"
-                          : "left-0 right-0 h-[2px] rounded-t-[2px]"
-                      } rounded-b-none bg-cath-red-700/30 dark:bg-cath-red-1000/30 scale-x-0 group-hover:scale-x-100 origin-center transition-transform duration-200 pointer-events-none`}
-                    />
+                    </TabIndicator>
                   )}
                 </div>
               </button>
@@ -376,7 +356,7 @@ const Tabs = memo(
               type="button"
               aria-label="Scroll tabs right"
               onClick={() => scrollTabsBy(160)}
-              className="absolute right-0 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white/95 text-gray-600 shadow-sm transition-colors hover:text-[#990011] dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-gray-300 dark:hover:text-white cursor-pointer"
+              className="absolute right-0 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white/95 text-gray-600 shadow-sm hover:text-[#990011] dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-gray-300 dark:hover:text-white cursor-pointer"
             >
               <ChevronRight size={15} />
             </button>

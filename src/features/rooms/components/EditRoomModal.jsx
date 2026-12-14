@@ -30,22 +30,19 @@ const EditRoomModal = ({ open, room, onClose }) => {
     <Modal
       open={open}
       onClose={onClose}
-      title={ct.editTitle || "Edit Custom Room"}
+      title={ct.editTitle || "Edit custom room"}
       showCloseButton={true}
       className="md:max-w-3xl"
       bodyClassName="px-4 sm:px-6 flex flex-col gap-6 flex-1 overflow-y-auto max-h-[65vh] max-sm:max-h-none"
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 w-full">
-          <PillButton onClick={onClose} variant="secondary">
-            {t.back || "Back"}
-          </PillButton>
           <PillButton
             onClick={submitUpdate}
             loading={isUpdating}
             loadingText={ct.saving || "Saving..."}
             disabled={isDisabled}
           >
-            {ct.save || "Save Changes"}
+            {ct.save || "Save changes"}
           </PillButton>
         </div>
       }

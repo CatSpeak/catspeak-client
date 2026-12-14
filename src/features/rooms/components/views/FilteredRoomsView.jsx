@@ -234,7 +234,7 @@ const FilteredRoomsView = ({
 
       {/* ── Room Cards Grid ── */}
       {isLoading && rooms.length === 0 ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={`room-skeleton-${idx}`}
@@ -263,7 +263,7 @@ const FilteredRoomsView = ({
             isLoading ? "opacity-60 pointer-events-none" : "opacity-100"
           }`}
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full">
             {rooms.map((room, index) => (
               <Motion.div
                 key={room.roomId || room.id || index}

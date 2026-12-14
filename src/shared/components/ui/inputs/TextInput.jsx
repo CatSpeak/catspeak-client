@@ -66,7 +66,9 @@ const TextInput = forwardRef(
             ? "rounded-2xl"
             : variant === "rounded-lg"
               ? "rounded-lg"
-              : "rounded-xl"
+              : variant === "rounded"
+                ? "rounded"
+                : "rounded-xl"
 
     const errorClass = error
       ? "!border-red-500 focus-within:!border-red-500 hover:!border-red-500 animate-shake"
@@ -169,7 +171,7 @@ const TextInput = forwardRef(
       <div className={`flex flex-col gap-1 ${containerClassName}`}>
         {label && !floatingLabel && (
           <span
-            className={`text-xs text-secondary dark:text-[#AAAAAA] ${labelClassName}`}
+            className={`px-1 text-xs text-secondary dark:text-[#AAAAAA] ${labelClassName}`}
           >
             {label}
             {required && <span className="text-red-500 ml-0.5">*</span>}
