@@ -19,7 +19,7 @@ import {
   resolveEnrollmentState,
 } from "../../utils/courseUtils"
 
-const ClassCard = ({
+const CourseDetailClassCard = ({
   cls = {},
   isExpanded = false,
   toggleClassExpand,
@@ -438,4 +438,4 @@ const ClassCard = ({
   )
 }
 
-export default ClassCard
+export default CourseDetailClassCard

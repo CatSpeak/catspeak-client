@@ -53,10 +53,10 @@ const enTeacher = (count) => ({
   activeClassCount: count,
 })
 
-const renderCard = (viewMode, props = {}) => {
+const renderCard = (props = {}) => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <TeacherCard teacher={teacher} t={t} viewMode={viewMode} {...props} />
+      <TeacherCard teacher={teacher} t={t} {...props} />
     </MemoryRouter>,
   )
   const container = document.createElement("div")
@@ -71,7 +71,7 @@ const LocationProbe = () => {
 
 let mountedRoot = null
 
-const mountTeacherCard = (initialPath) => {
+const mountTeacherCard = (initialPath, teacherData = teacher) => {
   const container = document.createElement("div")
   document.body.appendChild(container)
   mountedRoot = createRoot(container)
@@ -81,7 +81,7 @@ const mountTeacherCard = (initialPath) => {
         <Routes>
           <Route
             path="*"
-            element={<TeacherCard teacher={teacher} t={t} viewMode="grid" />}
+            element={<TeacherCard teacher={teacherData} t={t} />}
           />
         </Routes>
         <LocationProbe />
@@ -129,20 +129,29 @@ describe("TASK-187: workspace-aware teacher navigation", () => {
   })
 })
 
-describe("ISS-47: TeacherCard layout modes", () => {
-  it("renders a horizontal row for list mode", () => {
-    const card = renderCard("list")
+describe("ISS-47: TeacherCard layout", () => {
+  it("opens the portrait preview separately from the profile link", () => {
+    const avatarUrl = "https://example.com/teacher-portrait.jpg"
+    const container = mountTeacherCard("/explore-courses", { ...teacher, avatarUrl })
+    const profile = container.querySelector("a")
+    const preview = container.querySelector('button[aria-label="Teacher One"]')
 
-    expect(card.className).toContain("md:flex-row")
-    expect(card.className).toContain("items-center")
-    expect(card.textContent).toContain("Teacher One")
-    expect(card.textContent).toContain("Xem trang cá nhân")
+    expect(profile.querySelector("img.object-contain")?.getAttribute("src")).toBe(avatarUrl)
+    expect(preview.closest("a")).toBeNull()
+    act(() => preview.click())
+    expect(document.body.querySelector('img[alt="Teacher One"]')?.getAttribute("src")).toBe(avatarUrl)
+    expect(container.querySelector('[data-testid="location"]').textContent).toBe("/explore-courses")
+
+    act(() => document.body.querySelector('button[title="Close"]').click())
+    act(() => profile.click())
+    expect(container.querySelector('[data-testid="location"]').textContent).toBe("/explore/teachers/1")
   })
 
   it("keeps the vertical grid layout by default", () => {
-    const card = renderCard("grid")
+    const card = renderCard()
 
-    expect(card.className).toContain("flex-col items-center")
+    expect(card.className).toContain("flex-col")
+    expect(card.className).toContain("text-left")
     expect(card.className).not.toContain("md:flex-row")
     expect(card.textContent).toContain("Teacher One")
   })
@@ -150,7 +159,7 @@ describe("ISS-47: TeacherCard layout modes", () => {
 
 describe("TeacherCard EN i18n", () => {
   it("localizes synthesized headlines and singular counts", () => {
-    const card = renderCard("grid", {
+    const card = renderCard({
       teacher: enTeacher(1),
       t: enT,
       language: "en",
@@ -167,7 +176,7 @@ describe("TeacherCard EN i18n", () => {
   })
 
   it("keeps plural units for multiple counts", () => {
-    const card = renderCard("grid", {
+    const card = renderCard({
       teacher: enTeacher(2),
       t: enT,
       language: "en",
@@ -177,4 +186,26 @@ describe("TeacherCard EN i18n", () => {
     expect(card.textContent).toContain("2 students")
     expect(card.textContent).toContain("2 open classes")
   })
+})
+
+it("shows missing metrics and verification accurately", () => {
+  const card = renderCard({
+    teacher: { id: 3, name: "Teacher Three", reviewCount: 0, isVerified: false },
+    t: enT,
+    language: "en",
+    detailsNotUpdated: "Not yet available",
+  })
+
+  expect(card.textContent).toContain("No reviews yet")
+  expect([...card.querySelectorAll("li")].map((row) => row.textContent)).toEqual([
+    "Not yet available",
+    "Not yet available",
+  ])
+  expect(card.querySelector('[title="Verified"]')).toBeNull()
+
+  const verified = renderCard({
+    teacher: { id: 3, name: "Teacher Three", isVerified: true },
+    t: enT,
+  })
+  expect(verified.querySelector('[title="Verified"]')).toBeTruthy()
 })

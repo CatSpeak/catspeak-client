@@ -13,6 +13,11 @@ const colorVariants = {
   gray: "bg-gray-100 dark:bg-[#272727] text-gray-700 dark:text-[#AAAAAA]",
   dark: "bg-black/60 text-white backdrop-blur-sm",
   "dark-solid": "bg-gray-900 text-white",
+  "emerald-solid": "bg-emerald-800 text-white",
+  "blue-solid": "bg-blue-800 text-white",
+  "amber-solid": "bg-amber-800 text-white",
+  "rose-solid": "bg-rose-800 text-white",
+  "gray-solid": "bg-gray-700 text-white",
   "dark-frosted": "bg-black/60 text-white backdrop-blur-sm",
   white: "bg-white dark:bg-[#1A1A1A] text-neutral-900 dark:text-white",
 }

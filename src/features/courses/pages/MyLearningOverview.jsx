@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react"
-import ClassCard from "../components/overview/ClassCard"
+import LearningClassCard from "../components/overview/LearningClassCard"
 import NextSessionCard from "../components/overview/NextSessionCard"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
 import { EmptyState, LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -291,7 +291,7 @@ const MyLearningOverview = () => {
                     : lo.noTime || "Chưa có giờ"
 
                 return (
-                  <ClassCard
+                  <LearningClassCard
                     key={cls.id}
                     instructorId={cls.teacher?.accountId}
                     title={

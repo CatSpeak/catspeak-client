@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { getSafeMediaUrl } from '../../utils/courseUtils'
 import CourseStatusPill from '../CourseStatusPill'
 
-const ClassCard = ({
+const LearningClassCard = ({
   coverImage,
   dateRange,
   title,
@@ -128,4 +128,4 @@ const ClassCard = ({
   )
 }
 
-export default ClassCard
+export default LearningClassCard

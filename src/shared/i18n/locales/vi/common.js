@@ -257,6 +257,9 @@ export default {
     page: "Trang",
     of: "trên",
     prevPage: "Trang trước",
+    goToPage: "Đi đến trang",
+    pageNumber: "Số trang",
+    pageRange: "Nhập số trang từ 1 đến {{total}}.",
     nextPage: "Trang tiếp",
   },
   errors: {

@@ -1,7 +1,7 @@
 import React from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { Pencil } from "lucide-react"
-import ClassCard from "../../components/ClassCard"
+import CatalogClassCard from "../../components/CatalogClassCard"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 
@@ -27,11 +27,11 @@ const CurrentClassesSection = ({
   const handleShareClass = async (clsItem) => {
     const classId = clsItem?.id || clsItem?._id
     if (!classId) return
-    const shareUrl = `${window.location.origin}/explore-courses/class/${classId}`
+    const shareUrl = `/explore-courses/class/${encodeURIComponent(String(classId))}`
     await copyShareLink({
       url: shareUrl,
-      successMessage: c.classDetail?.linkCopied || "Link copied!",
-      errorMessage: c.classDetail?.linkCopyFailed || "Failed to copy link",
+      successMessage: c.courseDetail?.linkCopied || "Link copied!",
+      errorMessage: c.courseDetail?.linkCopyFailed || "Failed to copy link",
     })
   }
 
@@ -64,11 +64,10 @@ const CurrentClassesSection = ({
           {classes.map((cls) => {
             const classKey = cls.id || cls._id
             return (
-              <ClassCard
+              <CatalogClassCard
                 key={classKey}
                 cls={cls}
                 isStudent={false}
-                viewMode="grid"
                 onClick={() =>
                   navigate(
                     `/workspace/courses/class/${encodeURIComponent(String(classKey))}`,

@@ -113,4 +113,21 @@ describe("Dropdown placement", () => {
     expect(portal.style.top).toBe("500px")
     expect(portal.style.left).toBe("100px")
   })
+
+  it("gives a full-width menu the trigger's measured width through the portal", () => {
+    rectSpy.mockReturnValue({
+      ...rectSpy.getMockImplementation()(),
+      right: 520,
+      width: 420,
+    })
+    openDropdown({ fullWidth: true })
+
+    const portal = document.querySelector(".dropdown-portal")
+    const menuWrapper = portal.querySelector("[data-dropdown-portal]")
+
+    expect(portal.style.width).toBe("420px")
+    expect(menuWrapper.classList.contains("w-full")).toBe(true)
+    expect(menuWrapper.style.maxWidth).toBe("100%")
+    expect(menuWrapper.firstElementChild.classList.contains("!max-w-none")).toBe(true)
+  })
 })

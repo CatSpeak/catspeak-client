@@ -257,6 +257,9 @@ export default {
     page: "ページ",
     of: "/",
     prevPage: "前のページ",
+    goToPage: "ページに移動",
+    pageNumber: "ページ番号",
+    pageRange: "1〜{{total}}のページ番号を入力してください。",
     nextPage: "次のページ",
   },
   errors: {

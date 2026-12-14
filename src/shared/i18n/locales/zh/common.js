@@ -251,6 +251,9 @@ export default {
     page: "第",
     of: "页，共",
     prevPage: "上一页",
+    goToPage: "跳转到页面",
+    pageNumber: "页码",
+    pageRange: "请输入 1 到 {{total}} 之间的页码。",
     nextPage: "下一页",
   },
   errors: {

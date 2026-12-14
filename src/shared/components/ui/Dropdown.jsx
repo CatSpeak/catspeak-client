@@ -462,7 +462,7 @@ const Dropdown = ({
     dropdownClassName !== undefined
       ? dropdownClassName
       : fullWidth
-        ? "w-full"
+        ? "!w-full !min-w-0 !max-w-none"
         : fitContent
           ? "w-max min-w-[200px] max-w-[min(480px,calc(100vw-32px))]"
           : "min-w-[260px] max-w-[260px]"
@@ -538,13 +538,13 @@ const Dropdown = ({
                     }}
                     style={{
                       transformOrigin,
-                      maxWidth: "calc(100vw - 24px)",
+                      maxWidth: fullWidth ? "100%" : "calc(100vw - 24px)",
                     }}
                     className={`absolute ${
                       portalCoords.flipUp
                         ? "bottom-full mb-1"
                         : "top-full mt-1"
-                    } pointer-events-auto ${alignClass}`}
+                    } pointer-events-auto ${fullWidth ? "w-full" : ""} ${alignClass}`}
                     data-dropdown-portal="true"
                   >
                     <MenuList

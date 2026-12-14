@@ -1,5 +1,6 @@
 import { lazy } from "react"
 import { MainLayout, VideoCallLayout } from "@layouts"
+import ExploreCoursesPageSkeleton from "@/features/courses/components/ExploreCoursesPageSkeleton"
 
 // Guest Pages
 const PolicyPage = lazy(() => import("@/features/auth/pages/PolicyPage"))
@@ -436,7 +437,7 @@ const routesConfig = [
           {
             path: "explore-courses",
             element: (
-              <LazyRoute>
+              <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
                 <ExploreCoursesPage />
               </LazyRoute>
             ),
@@ -1029,7 +1030,7 @@ const routesConfig = [
               {
                 path: "explore-courses",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
                     <ExploreCoursesPage />
                   </LazyRoute>
                 ),

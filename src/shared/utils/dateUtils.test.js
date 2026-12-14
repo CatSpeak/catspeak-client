@@ -31,7 +31,7 @@ describe("dateUtils timezone conversions", () => {
       formatWeeklyScheduleText(
         {
           schedule: [
-            { dayOfWeek: "MON", startTime: "18:00", endTime: "19:30" },
+            { dayOfWeek: "MONDAY", startTime: "18:00", endTime: "19:30" },
           ],
         },
         "en",
@@ -54,6 +54,14 @@ describe("dateUtils timezone conversions", () => {
         "Asia/Ho_Chi_Minh",
       ),
     ).toBe("Mon, Wed (18:00 - 19:30)")
+  })
+
+  it("localizes full weekday codes in schedule labels", () => {
+    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "en")).toBe("Mon - Wed")
+    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "vi")).toBe("Thứ 2 - Thứ 4")
+    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "en", "", ", ", "UTC", null, "UTC", "long")).toBe(
+      "Monday, Wednesday",
+    )
   })
 
   it("localizes Japanese and Chinese weekdays, display locales, and relative time", () => {

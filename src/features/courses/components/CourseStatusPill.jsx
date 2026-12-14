@@ -1,6 +1,15 @@
 import React from "react"
-import { getStatusToneClasses } from "../utils/courseUtils"
+import { getStatusToneClasses, resolveStatusTone } from "../utils/courseUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import Badge from "@/shared/components/ui/indicators/Badge"
+
+const solidBadgeVariants = {
+  success: "emerald-solid",
+  info: "blue-solid",
+  warning: "amber-solid",
+  danger: "rose-solid",
+  neutral: "gray-solid",
+}
 
 const getCourseStatusLabel = (status, labels = {}) => {
   if (!status) return labels.default || ""
@@ -11,7 +20,7 @@ const getCourseStatusLabel = (status, labels = {}) => {
  * Status pill. The palette is resolved from the single status -> tone map in
  * courseUtils so every screen renders the same status the same way.
  */
-const CourseStatusPill = ({ status, label, labels, className = "" }) => {
+const CourseStatusPill = ({ status, label, labels, variant, className = "" }) => {
   const { t } = useLanguage()
   const c = t.courses || {}
   const upperStatus = String(status || "").toUpperCase()
@@ -35,11 +44,22 @@ const CourseStatusPill = ({ status, label, labels, className = "" }) => {
     ...labels,
   }
 
-  const config = getStatusToneClasses(upperStatus)
+  const statusLabel = label || getCourseStatusLabel(upperStatus, localizedLabels)
+  if (variant === "solid") {
+    return (
+      <Badge variant={solidBadgeVariants[resolveStatusTone(upperStatus)]} className={className}>
+        {upperStatus === "LIVE" && (
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+        )}
+        {statusLabel}
+      </Badge>
+    )
+  }
 
+  const { bgClass, textClass } = getStatusToneClasses(upperStatus)
   return (
-    <span className={`h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 w-fit text-xs font-semibold px-2.5 rounded-full leading-none ${config.bgClass} ${config.textClass} ${className}`}>
-      {label || getCourseStatusLabel(upperStatus, localizedLabels)}
+    <span className={`h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 w-fit text-xs font-semibold px-2.5 rounded-full leading-none ${bgClass} ${textClass} ${className}`}>
+      {statusLabel}
     </span>
   )
 }

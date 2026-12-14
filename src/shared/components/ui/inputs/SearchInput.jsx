@@ -1,5 +1,7 @@
 import React, { useRef } from "react"
 import { Search, X, Loader2 } from "lucide-react"
+import { AnimatePresence, motion as Motion } from "framer-motion"
+import { M3_MOTION } from "@/shared/constants/motion"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 
 const SearchInput = ({
@@ -9,6 +11,8 @@ const SearchInput = ({
   onClear,
   isLoading = false,
   placeholder = "Search...",
+  animatePlaceholder = false,
+  searchLabel = "Search",
   className = "",
   inputClassName = "",
   buttonClassName = "",
@@ -37,6 +41,36 @@ const SearchInput = ({
     }
   }
 
+  const input = (
+    <input
+      ref={resolvedRef}
+      id={id}
+      role={role}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
+      type="text"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      disabled={disabled}
+      onKeyDown={(e) => {
+        if (onKeyDown) {
+          onKeyDown(e)
+        }
+        if (!e.defaultPrevented && e.key === "Enter" && onSearch) {
+          onSearch()
+        }
+      }}
+      className={`flex-1 min-w-0 h-full pl-5 pr-2 text-sm md:text-base truncate bg-transparent text-gray-900 dark:text-white focus:outline-none ${
+        animatePlaceholder
+          ? "placeholder:text-transparent dark:placeholder:text-transparent"
+          : "placeholder:text-gray-400 dark:placeholder:text-[#AAAAAA]"
+      } ${inputClassName}`}
+    />
+  )
+
   return (
     <div
       onClick={handleContainerClick}
@@ -44,29 +78,32 @@ const SearchInput = ({
         focusBorder ? "focus-within:border-cath-red-700" : ""
       } ${heightClass} ${className}`}
     >
-      <input
-        ref={resolvedRef}
-        id={id}
-        role={role}
-        aria-expanded={ariaExpanded}
-        aria-controls={ariaControls}
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        disabled={disabled}
-        onKeyDown={(e) => {
-          if (onKeyDown) {
-            onKeyDown(e)
-          }
-          if (!e.defaultPrevented && e.key === "Enter" && onSearch) {
-            onSearch()
-          }
-        }}
-        className={`flex-1 min-w-0 h-full pl-5 pr-2 text-sm md:text-base truncate bg-transparent text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#AAAAAA] focus:outline-none ${inputClassName}`}
-      />
+      {animatePlaceholder ? (
+        <div className="relative flex h-full min-w-0 flex-1">
+          {input}
+          {!value && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-5 right-2 flex items-center text-sm text-gray-400 dark:text-[#AAAAAA] md:text-base"
+            >
+              <div className="grid w-full overflow-hidden">
+                <AnimatePresence initial={false}>
+                  <Motion.span
+                    key={placeholder}
+                    className="col-start-1 row-start-1 min-w-0 truncate"
+                    initial={{ y: "100%" }}
+                    animate={{ y: "0%" }}
+                    exit={{ y: "-100%" }}
+                    transition={{ y: M3_MOTION.standard.spatial.fast }}
+                  >
+                    {placeholder}
+                  </Motion.span>
+                </AnimatePresence>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : input}
 
       {isLoading ? (
         <div className="mr-4 shrink-0 flex items-center justify-center text-neutral-400">
@@ -96,7 +133,7 @@ const SearchInput = ({
           size="sm"
           className="mr-1 shrink-0"
           innerClassName={buttonClassName}
-          aria-label="Search"
+          aria-label={searchLabel}
         >
           <Search className="w-5 h-5 text-gray-500 dark:text-[#AAAAAA]" />
         </IconButton>

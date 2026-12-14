@@ -257,6 +257,9 @@ export default {
     of: "of",
     prevPage: "Previous page",
     nextPage: "Next page",
+    goToPage: "Go to page",
+    pageNumber: "Page number",
+    pageRange: "Enter a page from 1 to {{total}}.",
   },
   errors: {
     maxActiveRoomsReached:

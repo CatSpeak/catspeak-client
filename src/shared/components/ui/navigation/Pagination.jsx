@@ -1,16 +1,33 @@
-import React from "react"
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi"
+import React, { useId, useState } from "react"
+import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react"
 import IconButton from "../buttons/IconButton"
+import PillButton from "../buttons/PillButton"
+import TextInput from "../inputs/TextInput"
+import Modal from "../Modal"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
-const Pagination = ({ page, totalPages, onChangePage, className = "" }) => {
+const Pagination = ({ page, totalPages, onChangePage, showPageInfo = true, className = "" }) => {
   const { t, language } = useLanguage()
   const p = t.pagination || t.common?.pagination || {}
+  const [jumpInput, setJumpInput] = useState(null)
+  const jumpFormId = useId()
+  const jumpLabel = p.goToPage || "Go to page"
+  const pageNumberLabel = p.pageNumber || "Page number"
+  const jumpPage = Number(jumpInput)
+  const canJump = Number.isSafeInteger(jumpPage) && jumpPage >= 1 && jumpPage <= totalPages
+  const closeJump = () => setJumpInput(null)
 
   const goPrevPage = () => onChangePage(Math.max(1, page - 1))
   const goNextPage = () => onChangePage(Math.min(totalPages, page + 1))
+  const submitJump = (event) => {
+    event.preventDefault()
+    if (!canJump) return
+    closeJump()
+    if (jumpPage !== page) onChangePage(jumpPage)
+  }
 
   if (totalPages <= 1) return null
+  const showArrows = totalPages > 2
 
   // Build the page info text based on language
   const pageInfoText =
@@ -23,18 +40,14 @@ const Pagination = ({ page, totalPages, onChangePage, className = "" }) => {
       </>
     )
 
-  // Mobile: focused 3 pages (never overflows mobile screens)
+  // Mobile: reserve one of the three middle slots for jumping when pages are hidden.
   const getMobilePages = () => {
     if (totalPages <= 3) {
       return Array.from({ length: totalPages }, (_, i) => i + 1)
     }
-    if (page === 1) {
-      return [1, 2, 3]
-    }
-    if (page === totalPages) {
-      return [totalPages - 2, totalPages - 1, totalPages]
-    }
-    return [page - 1, page, page + 1]
+    return page <= Math.ceil(totalPages / 2)
+      ? [page, "...", totalPages]
+      : [1, "...", page]
   }
 
   // Desktop: standard pagination with smart window
@@ -59,104 +72,103 @@ const Pagination = ({ page, totalPages, onChangePage, className = "" }) => {
     return [1, "...", page - 1, page, page + 1, "...", totalPages]
   }
 
-  const mobilePages = getMobilePages()
-  const desktopPages = getDesktopPages()
+  const renderPageButtons = (pages) =>
+    pages.map((item, index) =>
+      item === "..." ? (
+        <IconButton
+          key={`ellipsis-${index}`}
+          variant="ghost"
+          aria-label={jumpLabel}
+          aria-haspopup="dialog"
+          onClick={() => setJumpInput("")}
+        >
+          <Ellipsis aria-hidden="true" />
+        </IconButton>
+      ) : (
+        <IconButton
+          key={item}
+          onClick={() => onChangePage(item)}
+          variant={item === page ? "primary" : "ghost"}
+          aria-current={item === page ? "page" : undefined}
+        >
+          {item}
+        </IconButton>
+      ),
+    )
 
   return (
-    <div
-      className={`mt-4 pb-2 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-center sm:justify-between w-full ${className}`}
-    >
-      <p className="text-sm text-gray-600 dark:text-[#AAAAAA] text-center sm:text-left font-medium">
-        {pageInfoText}
-      </p>
+    <div className={`flex w-full flex-col items-center gap-2 sm:flex-row ${
+      showPageInfo ? "sm:justify-between" : "sm:justify-end"
+    } ${className}`}>
+      {showPageInfo && <p className="text-xs text-secondary">{pageInfoText}</p>}
 
-      {/* Mobile view (< sm): 3 focused page buttons (Size SM, always fits without scroll or wrap) */}
-      <div className="flex sm:hidden items-center justify-center gap-1.5 shrink-0">
-        <IconButton
-          onClick={goPrevPage}
-          disabled={page === 1}
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          aria-label={p.prevPage || "Previous page"}
-        >
-          <FiChevronLeft className="h-5 w-5" />
-        </IconButton>
-
-        {mobilePages.map((n) => (
+      <div className="flex items-center justify-center shrink-0">
+        {showArrows && (
           <IconButton
-            key={n}
-            onClick={() => onChangePage(n)}
-            variant={n === page ? "primary" : "ghost"}
-            size="sm"
-            className="shrink-0"
+            onClick={goPrevPage}
+            disabled={page === 1}
+            variant="ghost"
+            aria-label={p.prevPage || "Previous page"}
           >
-            <span className="text-sm font-semibold">{n}</span>
+            <ChevronLeft aria-hidden="true" />
           </IconButton>
-        ))}
+        )}
 
-        <IconButton
-          onClick={goNextPage}
-          disabled={page === totalPages}
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          aria-label={p.nextPage || "Next page"}
-        >
-          <FiChevronRight className="h-5 w-5" />
-        </IconButton>
+        <div className="flex sm:hidden">{renderPageButtons(getMobilePages())}</div>
+        <div className="hidden sm:flex">{renderPageButtons(getDesktopPages())}</div>
+
+        {showArrows && (
+          <IconButton
+            onClick={goNextPage}
+            disabled={page === totalPages}
+            variant="ghost"
+            aria-label={p.nextPage || "Next page"}
+          >
+            <ChevronRight aria-hidden="true" />
+          </IconButton>
+        )}
       </div>
 
-      {/* Desktop view (>= sm): Full desktop pagination */}
-      <div className="hidden sm:flex items-center justify-center gap-2 shrink-0">
-        <IconButton
-          onClick={goPrevPage}
-          disabled={page === 1}
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          aria-label={p.prevPage || "Previous page"}
-        >
-          <FiChevronLeft className="h-5 w-5" />
-        </IconButton>
-
-        {desktopPages.map((item, idx) => {
-          if (item === "...") {
-            return (
-              <span
-                key={`desktop-ellipsis-${idx}`}
-                className="px-1.5 text-sm text-gray-400 font-semibold select-none shrink-0"
-              >
-                …
-              </span>
-            )
+      {jumpInput !== null && (
+        <Modal
+          open
+          onClose={closeJump}
+          title={<h2 className="py-4 text-2xl font-bold">{jumpLabel}</h2>}
+          showCloseButton={false}
+          fullScreenOnMobile={false}
+          className="max-w-sm"
+          footer={
+            <div className="flex justify-end gap-2">
+              <PillButton variant="secondary" onClick={closeJump}>
+                {t.cancel || t.common?.cancel || "Cancel"}
+              </PillButton>
+              <PillButton type="submit" form={jumpFormId} disabled={!canJump}>
+                {jumpLabel}
+              </PillButton>
+            </div>
           }
-
-          const n = Number(item)
-          return (
-            <IconButton
-              key={n}
-              onClick={() => onChangePage(n)}
-              variant={n === page ? "primary" : "ghost"}
-              size="sm"
-              className="shrink-0"
-            >
-              <span className="text-sm font-semibold">{n}</span>
-            </IconButton>
-          )
-        })}
-
-        <IconButton
-          onClick={goNextPage}
-          disabled={page === totalPages}
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          aria-label={p.nextPage || "Next page"}
         >
-          <FiChevronRight className="h-5 w-5" />
-        </IconButton>
-      </div>
+          <form id={jumpFormId} onSubmit={submitJump}>
+            <TextInput
+              id={`${jumpFormId}-page`}
+              label={pageNumberLabel}
+              aria-label={pageNumberLabel}
+              labelClassName="px-1"
+              variant="rounded"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={totalPages}
+              step={1}
+              value={jumpInput}
+              onChange={(event) => setJumpInput(event.target.value)}
+              helperText={(p.pageRange || "Enter a page from 1 to {{total}}.")
+                .replace("{{total}}", String(totalPages))}
+              data-autofocus
+            />
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }

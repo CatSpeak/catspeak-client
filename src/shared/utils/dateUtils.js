@@ -426,7 +426,20 @@ const DAY_NAMES_BY_LANGUAGE = {
   },
 }
 
-const normalizeDay = (day) => String(day || "").toUpperCase()
+const FULL_WEEKDAY_CODES = {
+  MONDAY: "MON",
+  TUESDAY: "TUE",
+  WEDNESDAY: "WED",
+  THURSDAY: "THU",
+  FRIDAY: "FRI",
+  SATURDAY: "SAT",
+  SUNDAY: "SUN",
+}
+
+const normalizeDay = (day) => {
+  const upperDay = String(day || "").trim().toUpperCase()
+  return FULL_WEEKDAY_CODES[upperDay] || upperDay
+}
 
 export const getLocalizedDayName = (day, language = "en") => {
   const languageKey = String(language || "en")
@@ -485,8 +498,15 @@ export const formatScheduleDays = (
   userTimeZone = null,
   startTime = null,
   sourceTimeZone = "UTC",
+  weekday = "short",
 ) => {
   if (!Array.isArray(days) || days.length === 0) return fallback
+  const longWeekday = weekday === "long"
+    ? new Intl.DateTimeFormat(getDisplayLocale(language) || "en-US", {
+      weekday: "long",
+      timeZone: "UTC",
+    })
+    : null
   const formattedDays = days
     .map((day) => {
       const shifted = getShiftedDayOfWeek(
@@ -495,7 +515,9 @@ export const formatScheduleDays = (
         userTimeZone,
         sourceTimeZone,
       )
-      return getLocalizedDayName(shifted, language)
+      return longWeekday && REFERENCE_DATES[shifted]
+        ? longWeekday.format(new Date(`${REFERENCE_DATES[shifted]}T00:00:00Z`))
+        : getLocalizedDayName(shifted, language)
     })
     .filter(Boolean)
   return formattedDays.length > 0 ? formattedDays.join(separator) : fallback

@@ -430,6 +430,14 @@ export const getEnrolledClassCount = (classData) => {
   return explicitCount ?? derivedCount
 }
 
+export const formatEnrolledCount = (count, { courses, capacity } = {}) => {
+  if (count == null) return null
+
+  const countLabel = capacity == null ? count : `${count} / ${capacity}`
+  return (courses?.enrolledCountLabel || "{{count}} đã đăng ký")
+    .replace("{{count}}", countLabel)
+}
+
 export const getClassEnrollmentIssue = ({
   classData,
   nowMs = Date.now(),

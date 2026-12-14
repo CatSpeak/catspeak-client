@@ -3,7 +3,7 @@ import { BookOpen, Video, Globe } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
 import CourseTabs from "../../components/CourseTabs"
-import ClassCard from "./ClassCard"
+import CourseDetailClassCard from "./CourseDetailClassCard"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
 
 const CourseTab = ({
@@ -152,7 +152,7 @@ const CourseTab = ({
               </div>
             ) : (
               displayedClasses.map((cls) => (
-                <ClassCard
+                <CourseDetailClassCard
                   key={cls.id}
                   cls={cls}
                   isExpanded={!!expandedClassIds[cls.id]}
