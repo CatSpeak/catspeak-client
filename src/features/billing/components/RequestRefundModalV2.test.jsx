@@ -327,21 +327,25 @@ describe("RequestRefundModalV2", () => {
     expect(dialog.getAttribute("aria-modal")).toBe("true")
     expect(dialog.className).toContain("dark:bg-[#1A1A1A]")
 
+    const assertTouchTarget = (control) => {
+      if (control.tagName === "INPUT" && control.type === "checkbox") {
+        expect(control.closest("label")?.className || "").toContain("min-h-[44px]")
+        return
+      }
+      expect(control.className).toMatch(/(min-h-\[44px\]|\bh-12\b)/)
+    }
+
     const controls = () =>
       Array.from(dialog.querySelectorAll("button, input, textarea"))
     expect(controls().length).toBeGreaterThan(0)
-    controls().forEach((control) =>
-      expect(control.className).toContain("min-h-[44px]"),
-    )
+    controls().forEach(assertTouchTarget)
 
     await click(byTestId("refund-seat-1"))
     await waitFor(() => expect(byTestId("refund-next").disabled).toBe(false))
     await click(byTestId("refund-next"))
     await waitFor(() => expect(byTestId("refund-reason")).toBeTruthy())
 
-    controls().forEach((control) =>
-      expect(control.className).toContain("min-h-[44px]"),
-    )
+    controls().forEach(assertTouchTarget)
     await flushBillingUpdates()
   })
 })

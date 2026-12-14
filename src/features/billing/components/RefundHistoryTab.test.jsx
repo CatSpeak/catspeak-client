@@ -273,11 +273,14 @@ describe("RefundHistoryTab (Ticket #27D part 2)", () => {
     })
   })
 
-  it("withdraws a pre-T1 refund request with an optional reason", async () => {
+  it("withdraws a pre-T1 user refund request with an optional reason", async () => {
     const posts = []
     render(
       "/billing?tab=refunds&refundId=501",
-      createHandler({ detail: detailFor({ status: "PendingApproval" }), posts }),
+      createHandler({
+        detail: detailFor({ status: "PendingApproval", triggerSource: "UserRequest" }),
+        posts,
+      }),
     )
     await waitFor(() => expect(byTestId("refund-withdraw")).toBeTruthy())
 
@@ -286,6 +289,17 @@ describe("RefundHistoryTab (Ticket #27D part 2)", () => {
 
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0].body).toMatchObject({ reason: "Changed my mind" })
+  })
+
+  it("hides the withdraw section for ClassCancelled refunds", async () => {
+    render(
+      "/billing?tab=refunds&refundId=501",
+      createHandler({
+        detail: detailFor({ status: "AwaitingDestinationChoice", triggerSource: "ClassCancelled" }),
+      }),
+    )
+    await waitFor(() => expect(byTestId("refund-stepper-T0")).toBeTruthy())
+    expect(byTestId("refund-withdraw")).toBeFalsy()
   })
 
   it("shows the NeedsBankCorrection notice without a withdraw action", async () => {

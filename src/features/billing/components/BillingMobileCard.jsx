@@ -88,7 +88,7 @@ const BillingMobileCard = ({
           }
           content={(close) => (
             <MenuList className="!border-border dark:!border-[#3F3F3F] shadow-lg min-w-[150px]">
-              {isPending && (
+              {isPending && Boolean(invoice.paymentId) && (
                 <MenuItem
                   label={actionsText.repay || "Thanh toán lại"}
                   icon={
@@ -107,7 +107,7 @@ const BillingMobileCard = ({
                 />
               )}
 
-              {isSuccess && (
+              {(isSuccess || invoice.canRefund === true) && (
                 <MenuItem
                   label={actionsText.refund || "Hoàn tiền"}
                   icon={<Undo2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />}

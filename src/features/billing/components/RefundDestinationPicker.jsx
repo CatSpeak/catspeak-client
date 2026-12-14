@@ -103,13 +103,13 @@ export default function RefundDestinationPicker({
         {dt.awaitingChoiceBanner || ""}
       </p>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2">
         <button
           type="button"
           data-testid="refund-instant-paid-credit"
           onClick={handleInstantCredit}
           disabled={selectState.isLoading}
-          className={BUTTON_PRIMARY}
+          className={`${BUTTON_PRIMARY} w-full`}
         >
           {selectState.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
           {dt.receiveInstantPaidCredit || ""}
@@ -122,9 +122,9 @@ export default function RefundDestinationPicker({
             setBankOpen((open) => !open)
           }}
           aria-expanded={bankOpen}
-          className={BUTTON_SECONDARY}
+          className={`${BUTTON_SECONDARY} w-full`}
         >
-          <Landmark className="h-4 w-4" />
+          <Landmark className="h-4 w-4 shrink-0" />
           {dt.chooseBankTransfer || ""}
         </button>
       </div>

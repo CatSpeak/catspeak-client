@@ -20,6 +20,39 @@ import { getSafeGatewayCheckoutUrl } from "../utils/safeBillingUrl"
 
 const ITEMS_PER_PAGE = 5
 
+const V2_STATUS_TO_LEGACY = {
+  Paid: 1,
+  PartiallyRefunded: 4,
+  Refunded: 4,
+  Pending: 3,
+  PendingPayment: 3,
+  Failed: 2,
+  Underpaid: 2,
+  Overpaid: 2,
+  LatePaymentReceived: 2,
+  Cancelled: 0,
+  Expired: 0,
+}
+
+const normalizeV2OrderRow = (order) => ({
+  paymentOrderId: order.paymentOrderId ?? order.id,
+  orderCode: order.orderCode,
+  productType: order.productType,
+  provider: order.provider,
+  gatewayDueVnd: Number(order.gatewayDueVnd ?? 0),
+  paidWalletVnd: Number(order.paidWalletVnd ?? 0),
+  promoWalletVnd: Number(order.promoWalletVnd ?? 0),
+  totalDueVnd: Number(order.totalDueVnd ?? 0),
+  amount: Number(order.totalDueVnd ?? 0),
+  method:
+    order.provider || (Number(order.gatewayDueVnd ?? 0) === 0 ? "Wallet" : "—"),
+  status: V2_STATUS_TO_LEGACY[order.status] ?? 3,
+  v2Status: order.status,
+  createDate: order.paidAtUtc || order.createdAtUtc,
+  canRefund: order.status === "Paid" || order.status === "PartiallyRefunded",
+  isV2Order: true,
+})
+
 export default function PaymentHistoryTab() {
   const { t } = useLanguage()
   const { parseIsoToZoneDate } = useTimezone()
@@ -48,13 +81,16 @@ export default function PaymentHistoryTab() {
     },
   }
 
-  const { data: invoices = [], isLoading } = useGetPaymentHistoryQuery()
-  // Ticket #27D: v2 refunds address a `paymentOrderId`, not a legacy
-  // numeric `paymentId`, so settled billing orders are matched by orderCode.
-  const { data: billingOrders = [] } = useGetBillingOrdersQuery({
-    page: 1,
-    pageSize: 20,
-  })
+  const { data: invoices = [], isLoading: isLoadingLegacy } =
+    useGetPaymentHistoryQuery()
+  // Ticket #27D: v2 orders live on `v1/billing/orders`; merge them with legacy
+  // `PaymentNotifications` rows (v2 wins on `orderCode`) so runtime users can
+  // trigger RequestRefundModalV2 directly for v2 Class/Subscription orders.
+  const { data: billingOrders = [], isLoading: isLoadingV2 } =
+    useGetBillingOrdersQuery({
+      page: 1,
+      pageSize: 50,
+    })
   const [repay] = useRepayMutation()
 
   // State for modals & actions
@@ -69,16 +105,51 @@ export default function PaymentHistoryTab() {
   const [currentPage, setCurrentPage] = useState(1)
 
   // Filter logic
+  const v2OrdersList = useMemo(
+    () =>
+      Array.isArray(billingOrders)
+        ? billingOrders
+        : billingOrders?.items || billingOrders?.data || [],
+    [billingOrders],
+  )
+
   const v2OrdersByCode = useMemo(() => {
-    const list = Array.isArray(billingOrders)
-      ? billingOrders
-      : billingOrders?.items || billingOrders?.data || []
     const map = new Map()
-    list.forEach((order) => {
+    v2OrdersList.forEach((order) => {
       if (order?.orderCode != null) map.set(String(order.orderCode), order)
     })
     return map
-  }, [billingOrders])
+  }, [v2OrdersList])
+
+  const mergedInvoices = useMemo(() => {
+    const byKey = new Map()
+    v2OrdersList.forEach((order) => {
+      if (!order) return
+      const key =
+        order.orderCode != null
+          ? `code:${String(order.orderCode)}`
+          : `v2:${String(order.paymentOrderId ?? order.id)}`
+      byKey.set(key, normalizeV2OrderRow(order))
+    })
+    invoices.forEach((inv) => {
+      if (!inv) return
+      const key =
+        inv.orderCode != null
+          ? `code:${String(inv.orderCode)}`
+          : `legacy:${String(inv.paymentId)}`
+      const existing = byKey.get(key)
+      if (!existing) {
+        byKey.set(key, inv)
+      } else if (!existing.paymentId && inv.paymentId) {
+        byKey.set(key, { ...inv, ...existing, paymentId: inv.paymentId })
+      }
+    })
+    return Array.from(byKey.values()).sort(
+      (a, b) =>
+        new Date(b.createDate || 0).getTime() -
+        new Date(a.createDate || 0).getTime(),
+    )
+  }, [v2OrdersList, invoices])
 
   const refundV2Order = useMemo(() => {
     if (!refundTargetInvoice) return null
@@ -96,7 +167,7 @@ export default function PaymentHistoryTab() {
   }, [refundTargetInvoice, v2OrdersByCode])
 
   const filteredInvoices = useMemo(() => {
-    return invoices.filter((inv) => {
+    return mergedInvoices.filter((inv) => {
       const searchStr = searchQuery.toLowerCase()
       const matchesSearch =
         !searchQuery ||
@@ -120,7 +191,13 @@ export default function PaymentHistoryTab() {
       }
       return matchesSearch && matchesStatus && matchesDate
     })
-  }, [invoices, searchQuery, statusFilter, dateFilter, parseIsoToZoneDate])
+  }, [
+    mergedInvoices,
+    searchQuery,
+    statusFilter,
+    dateFilter,
+    parseIsoToZoneDate,
+  ])
 
   const totalPages = Math.max(
     1,
@@ -186,7 +263,10 @@ export default function PaymentHistoryTab() {
     })
   }
 
-  if (isLoading) {
+  if (
+    (isLoadingLegacy && isLoadingV2) ||
+    ((isLoadingLegacy || isLoadingV2) && mergedInvoices.length === 0)
+  ) {
     return <PaymentHistorySkeleton />
   }
 

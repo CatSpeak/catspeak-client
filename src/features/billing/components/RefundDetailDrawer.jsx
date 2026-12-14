@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from "react"
 import { createPortal } from "react-dom"
-import { AlertCircle, ArrowRight, Loader2, X } from "lucide-react"
+import { AlertCircle, Loader2, X } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   REFUND_STATUS,
@@ -78,7 +78,9 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
   const bank = refund?.bankSnapshot || refund?.bankAccount || null
   const auditLogs = refund?.auditLogs || refund?.auditTrail || []
   const canWithdraw =
-    PRE_T1_STATUSES.includes(status) && !refund?.t1CommittedAtUtc
+    PRE_T1_STATUSES.includes(status) &&
+    !refund?.t1CommittedAtUtc &&
+    refund?.triggerSource !== "ClassCancelled"
 
   const handleWithdraw = async () => {
     setFormError("")
@@ -176,6 +178,7 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
               <RefundStepper refund={refund} dt={dt} language={language} />
               <RefundSplitBreakdown
                 refund={refund}
+                rt={rt}
                 dt={dt}
                 mt={mt}
                 language={language}
@@ -219,6 +222,7 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
               )}
               <RefundAuditTrail
                 auditLogs={auditLogs}
+                rt={rt}
                 dt={dt}
                 language={language}
               />
@@ -248,7 +252,6 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
         <div className="flex justify-end border-t border-border px-4 py-3 dark:border-[#3F3F3F]">
           <button type="button" onClick={onClose} className={BUTTON_SECONDARY}>
             {mt.close || "Close"}
-            <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>

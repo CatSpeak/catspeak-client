@@ -43,13 +43,15 @@ const STAGE_TONES = {
 /** T0 -> T1 -> T2 visual timeline built only from server timestamps. */
 export const RefundStepper = ({ refund, dt, language }) => {
   const status = refund?.status || ""
+  const t0At =
+    refund?.t0LockedAtUtc || refund?.t0FrozenAtUtc || refund?.createdAtUtc
   const stages = [
     {
       id: "T0",
       label: dt.t0Label,
       desc: dt.t0Desc,
-      at: refund?.t0LockedAtUtc,
-      state: stageState(status, refund?.t0LockedAtUtc, [REFUND_STATUS.T0Pending], []),
+      at: t0At,
+      state: stageState(status, t0At, [REFUND_STATUS.T0Pending], []),
     },
     {
       id: "T1",
@@ -116,8 +118,9 @@ export const RefundStepper = ({ refund, dt, language }) => {
 }
 
 /** Proportional split-tender amounts and refunded item lines. */
-export const RefundSplitBreakdown = ({ refund, dt, mt, language }) => {
+export const RefundSplitBreakdown = ({ refund, rt, dt, mt, language }) => {
   const items = refund?.items || refund?.lineItems || []
+  const scopesT = rt?.scopes || {}
   return (
     <section className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-neutral-700 dark:bg-neutral-900/40">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
@@ -156,7 +159,7 @@ export const RefundSplitBreakdown = ({ refund, dt, mt, language }) => {
               className="flex flex-wrap items-center justify-between gap-2"
             >
               <span className="min-w-0 break-words text-gray-600 dark:text-neutral-300">
-                {item.targetItemType || ""} #{item.targetItemId}
+                {(scopesT[item.targetItemType] || item.targetItemType || "")} #{item.targetItemId}
               </span>
               <span className="shrink-0 tabular-nums text-gray-900 dark:text-white">
                 {Number(item.refundPercentBps || 0) / 100}% ·{" "}
@@ -224,34 +227,48 @@ export const RefundNeedsCorrectionNotice = ({ dt }) => (
   </section>
 )
 
-export const RefundAuditTrail = ({ auditLogs, dt, language }) => {
+export const RefundAuditTrail = ({ auditLogs, rt, dt, language }) => {
   if (!auditLogs.length) return null
+  const actionsT = rt?.auditActions || {}
+  const statusesT = rt?.statuses || {}
+  const rolesT = rt?.actorRoles || {}
   return (
     <section data-testid="refund-audit-log" className="space-y-2">
       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
         {dt.auditTrailTitle || ""}
       </h3>
       <ol className="space-y-2">
-        {auditLogs.map((entry, index) => (
-          <li
-            key={`${entry.action || "log"}-${index}`}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-xs dark:border-neutral-700"
-          >
-            <p className="font-semibold text-gray-900 dark:text-white">
-              {entry.action || ""}
-            </p>
-            <p className="tabular-nums text-gray-500 dark:text-neutral-400">
-              {[entry.fromStatus, entry.toStatus].filter(Boolean).join(" \u2192 ")}
-              {entry.actorRole ? ` · ${entry.actorRole}` : ""}
-            </p>
-            <p className="text-gray-400 dark:text-neutral-500">
-              {formatRefundDateTime(
-                entry.createdAtUtc || entry.occurredAtUtc || entry.atUtc,
-                language,
-              )}
-            </p>
-          </li>
-        ))}
+        {auditLogs.map((entry, index) => {
+          const fromLabel = entry.fromStatus
+            ? statusesT[entry.fromStatus] || entry.fromStatus
+            : ""
+          const toLabel = entry.toStatus
+            ? statusesT[entry.toStatus] || entry.toStatus
+            : ""
+          const roleLabel = entry.actorRole
+            ? rolesT[entry.actorRole] || entry.actorRole
+            : ""
+          return (
+            <li
+              key={`${entry.action || "log"}-${index}`}
+              className="rounded-lg border border-gray-200 px-3 py-2 text-xs dark:border-neutral-700"
+            >
+              <p className="font-semibold text-gray-900 dark:text-white">
+                {actionsT[entry.action] || entry.action || ""}
+              </p>
+              <p className="tabular-nums text-gray-500 dark:text-neutral-400">
+                {[fromLabel, toLabel].filter(Boolean).join(" \u2192 ")}
+                {roleLabel ? ` · ${roleLabel}` : ""}
+              </p>
+              <p className="text-gray-400 dark:text-neutral-500">
+                {formatRefundDateTime(
+                  entry.createdAtUtc || entry.occurredAtUtc || entry.atUtc,
+                  language,
+                )}
+              </p>
+            </li>
+          )
+        })}
       </ol>
     </section>
   )

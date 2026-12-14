@@ -113,7 +113,7 @@ const BillingTable = ({
               }
               content={(close) => (
                 <MenuList className="!border-border dark:!border-[#3F3F3F] shadow-lg min-w-[150px]">
-                  {isPending && (
+                  {isPending && Boolean(row.paymentId) && (
                     <MenuItem
                       label={actionsText.repay || "Thanh toán lại"}
                       icon={
@@ -132,7 +132,7 @@ const BillingTable = ({
                     />
                   )}
 
-                  {isSuccess && (
+                  {(isSuccess || row.canRefund === true) && (
                     <MenuItem
                       label={actionsText.refund || "Hoàn tiền"}
                       icon={<Undo2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />}
@@ -166,7 +166,9 @@ const BillingTable = ({
     <DataTable
       columns={columns}
       data={invoices}
-      rowKey={(row) => row.paymentId || row.orderCode}
+      rowKey={(row) =>
+        row.paymentOrderId ? `v2-${row.paymentOrderId}` : row.paymentId || row.orderCode
+      }
       emptyTitle={hist.noResults || "No results found"}
       emptyDescription={
         hist.noResultsHint || "Try changing the filters or search keyword."
