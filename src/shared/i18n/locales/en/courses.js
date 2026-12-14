@@ -466,6 +466,7 @@ export default {
     retry: "Try again",
   },
   studentCourseDetail: {
+    classesHeading: "Classes",
     noClassesBadge: "No classes yet / Coming soon",
     enrollmentAccessNotice: "Your access to this class has not been confirmed. If you have enrolled or paid, check your status again.",
     recheckEnrollment: "Check status again",
@@ -528,6 +529,7 @@ export default {
     noClassesDesc: "New classes will be updated soon. Please check back later.",
     totalClasses: "Total Classes",
     learningMethod: "Learning Method",
+    classOnlineFormat: "Online class",
     defaultOnlineClassroom: "Cat Speak Virtual Classroom",
     language: "Language",
     defaultLanguage: "English",
@@ -536,15 +538,20 @@ export default {
 
     // Teacher Card
     profileBtn: "Profile",
-    messageTeacher: "Message Instructor",
+    messageTeacher: "Message",
     rating: "Rating",
     totalReviews: "Reviews",
-    classesCount: "Classes taught",
+    classesCount: "{{count}} classes taught",
     defaultBio:
       "Dedicated instructor with years of experience in language teaching and student skill development.",
 
     // Class Item & Buttons
     startDateBadge: "Starts",
+    classStartDateTba: "Start date to be announced",
+    classScheduleTba: "Schedule to be announced",
+    seatsUnknown: "Seat availability unknown",
+    noClassReviews: "No reviews yet",
+    reviewsUnavailable: "Review information unavailable",
     viewClassDetails: "View Details",
     viewClassDetailsNewTab: "Open class details in new tab",
     collapse: "Collapse",
@@ -558,7 +565,7 @@ export default {
     studentsUnit: "students",
     reviewsUnit: "reviews",
     priceFree: "Free",
-    goToWorkspace: "Go to Class →",
+    goToWorkspace: "Go to Class",
     enrolledBadge: "Enrolled",
     alreadyEnrolledInCourse: "Already enrolled in course",
     classFull: "Class Full",

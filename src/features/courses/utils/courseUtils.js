@@ -4,6 +4,7 @@ import defaultCourseThumbnail from "@/shared/assets/backgrounds/background-accou
 import { ensureDate } from "@/shared/utils/dateUtils"
 
 export { defaultCourseThumbnail, defaultCourseThumbnail as DEFAULT_COURSE_THUMBNAIL }
+export const CLASS_SCHEDULE_SEPARATOR = " | "
 
 const CARD_GRADIENTS = [
   "from-[#8B5CF6]/20 to-[#C084FC]/20 text-[#8B5CF6]",

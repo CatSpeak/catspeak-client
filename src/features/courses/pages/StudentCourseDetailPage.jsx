@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext, useMemo } from "react"
 import { useParams, useNavigate } from "react-router-dom"
+import { ArrowLeft, BookOpen, Check, Globe, Share2, Video } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -11,7 +12,10 @@ import { useCreatePrivateConversationMutation } from "@/store/api/social/convers
 import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useAuth } from "@/features/auth"
 import AuthModalContext from "@/shared/context/AuthModalContext"
-import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
+import PageTitle from "@/shared/components/ui/PageTitle"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
+import RenderHTML from "@/shared/components/ui/RenderHTML"
+import { getLocalizedLanguageName } from "../data/courseFormOptions"
 import {
   formatCurrencyVND,
   getSafeMediaUrl,
@@ -19,8 +23,8 @@ import {
   getClassEnrollmentIssue,
 } from "../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
-import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import useRoleOverride from "../components/RoleSwitcher"
+import StudentCourseDetailSkeleton from "../components/StudentCourseDetailSkeleton"
 
 import GeneralSection from "./StudentCourseDetailPageElement/GeneralSection"
 import TeacherInforCard from "./StudentCourseDetailPageElement/TeacherInforCard"
@@ -30,7 +34,7 @@ const StudentCourseDetailPage = () => {
   const { id } = useParams()
   const navigate = useNavigate()
   const { isStudent } = useRoleOverride()
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const {
     formatDate,
     formatScheduleTime,
@@ -74,7 +78,7 @@ const StudentCourseDetailPage = () => {
   const [expandedClassIds, setExpandedClassIds] = useState({})
   const [linkCopied, setLinkCopied] = useState(false)
   const [enrollingClassId, setEnrollingClassId] = useState(null)
-  const [activeTab, setActiveTab] = useState("overview")
+  const [selectedTab, setActiveTab] = useState(null)
 
   const [createPrivateConversation] = useCreatePrivateConversationMutation()
 
@@ -186,15 +190,11 @@ const StudentCourseDetailPage = () => {
     )
   }, [classes, upcomingClasses, closedClasses])
 
-  const displayedClasses = useMemo(() => {
-    if (activeTab === "open") return openClasses
-    if (activeTab === "upcoming") return upcomingClasses
-    if (activeTab === "closed") return closedClasses
-    return []
-  }, [activeTab, openClasses, upcomingClasses, closedClasses])
+  const classGroups = { open: openClasses, upcoming: upcomingClasses, closed: closedClasses }
+  const activeTab = selectedTab || Object.keys(classGroups).find((tab) => classGroups[tab].length)
+  const displayedClasses = classGroups[activeTab] || []
 
   const courseDetailTabs = useMemo(() => [
-    { value: "overview", label: scd.tabOverview || "Tổng quan" },
     {
       value: "open",
       label: (scd.tabOpenClasses || "Đang mở đăng ký ({{count}})").replace("{{count}}", String(openClasses.length)),
@@ -266,24 +266,8 @@ const StudentCourseDetailPage = () => {
     }
   }
 
-  const getStartDateBadge = (startDateStr) => {
-    if (!startDateStr) return { day: "—", month: ui.tba || "TBA" }
-    const d = new Date(startDateStr)
-    if (isNaN(d.getTime())) return { day: "—", month: ui.tba || "TBA" }
-    const day = d.getDate()
-    const month =
-      c.months?.[d.getMonth()] ||
-      d.toLocaleDateString(
-        language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US",
-        { month: "long" },
-      )
-    return { day, month }
-  }
-
   if (isLoading || (isFetching && courseDetail === undefined)) {
-    return (
-      <LoadingSpinner className="flex justify-center items-center min-h-[400px]" />
-    )
+    return <StudentCourseDetailSkeleton isWorkspace={isWorkspace} />
   }
 
   // ISS-73: distinguish a genuinely missing course (404) from transient
@@ -359,14 +343,38 @@ const StudentCourseDetailPage = () => {
   }
 
   // Data helpers
-  const thumbnailUrl = getSafeMediaUrl(rawCourse.thumbnailUrl)
+  const courseTitle = rawCourse.name || rawCourse.title
+  const backLabel = t.back || t.common?.back || "Quay lại"
+  const shareLabel = scd.shareCourse || "Chia sẻ khóa học"
+  const classesLabel = scd.classesHeading || "Lớp học"
+  const instructorLabel = c.instructorLabel || "Giảng viên"
+  const description = typeof rawCourse.description === "string" ? rawCourse.description.trim() : ""
+  const classCount = rawCourse.classCount ?? classes.length
+  const courseFacts = [
+    {
+      id: "classes",
+      icon: BookOpen,
+      text: (c.classCount || "{{count}} lớp").replace("{{count}}", String(classCount)),
+    },
+    {
+      id: "format",
+      icon: Video,
+      text: rawCourse.teachingMethod || sc.onlineClassroom || scd.defaultOnlineClassroom || "Phòng học trực tuyến Cat Speak",
+    },
+    {
+      id: "language",
+      icon: Globe,
+      label: scd.language || "Ngôn ngữ",
+      text: getLocalizedLanguageName(rawCourse.languageName || rawCourse.language, t),
+    },
+  ]
   const teacherAvatarUrl = getSafeMediaUrl(
     teacher.avatarImageUrl || teacher.avatar || teacher.avatarUrl,
   )
 
   return (
     <div
-      className={`flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-100 ${isWorkspace ? "" : "p-4 sm:p-6 pb-24 sm:pb-24"}`}
+      className={`flex flex-col bg-primaryBg text-[#2e2e2e] dark:bg-[#0F0F0F] dark:text-gray-100 ${isWorkspace ? "" : "pb-24"}`}
     >
       {isFetching && (
         <span className="sr-only" role="status">
@@ -374,78 +382,94 @@ const StudentCourseDetailPage = () => {
         </span>
       )}
 
-      {/* ─── Breadcrumb ─── */}
-      <Breadcrumb
-        items={[
-          {
-            label: isExploreRoute
-              ? t.nav?.exploreCourses || "Khám phá khóa học"
-              : c.student?.dashboardTitle || "Lớp học của tôi",
-            onClick: () =>
-              navigate(
-                isExploreRoute ? exploreHomePath : "/workspace/learning",
-              ),
-          },
-          {
-            label: rawCourse.name || rawCourse.title,
-          },
-        ]}
-      />
-
-      {/* ─── 1. UNIFIED MAIN SECTION (Responsive Order: Mobile = General -> Teacher -> Tabs) ─── */}
-      <section
-        id="generalSection"
-        className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start"
+      <GeneralSection
+        thumbnailUrl={getSafeMediaUrl(rawCourse.thumbnailUrl)}
+        defaultCourseThumbnail={defaultCourseThumbnail}
       >
-        {/* GeneralSection: Order 1 on mobile, col 1..8 row 1 on md */}
-        <GeneralSection
-          rawCourse={rawCourse}
-          thumbnailUrl={thumbnailUrl}
-          defaultCourseThumbnail={defaultCourseThumbnail}
-          linkCopied={linkCopied}
-          handleCopyLink={handleCopyLink}
-          scd={scd}
-          className="order-1 md:order-none md:col-span-8 md:col-start-1 md:row-start-1"
-        />
-
-        {/* TeacherInforCard: Order 2 on mobile, col 9..12 row 1..2 (sticky) on md */}
+        <div className="flex items-center justify-between gap-4">
+          <IconButton
+            variant="secondary"
+            title={backLabel}
+            aria-label={backLabel}
+            onClick={() => navigate(isExploreRoute ? exploreHomePath : "/workspace/learning")}
+          >
+            <ArrowLeft aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            variant="secondary"
+            title={shareLabel}
+            aria-label={shareLabel}
+            onClick={handleCopyLink}
+          >
+            {linkCopied ? (
+              <Check aria-hidden="true" className="text-green-600 dark:text-green-400" />
+            ) : (
+              <Share2 aria-hidden="true" />
+            )}
+          </IconButton>
+        </div>
+        <PageTitle className="line-clamp-none break-words [text-shadow:0_1px_4px_rgba(255,255,255,0.85)] dark:[text-shadow:0_1px_4px_rgba(0,0,0,0.85)]">
+          {courseTitle}
+        </PageTitle>
+      </GeneralSection>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4">
+        <section className="flex min-w-0 flex-col gap-4">
+          {description && (
+            <RenderHTML html={description} className="break-words text-base text-gray-700 dark:text-gray-200" />
+          )}
+          <ul className="grid gap-1">
+            {courseFacts
+              .filter(({ text }) => text)
+              .map(({ id, icon, label, text }) => {
+                const Icon = icon
+                return (
+                  <li key={id} className="flex min-w-0 items-start gap-2 text-sm text-secondary dark:text-[#AAAAAA]">
+                    <Icon aria-hidden="true" size={18} className="shrink-0" />
+                    <span className="[overflow-wrap:anywhere]">
+                      {label && <span className="sr-only">{label} </span>}
+                      {text}
+                    </span>
+                  </li>
+                )
+              })}
+          </ul>
+        </section>
         <TeacherInforCard
           teacher={teacher}
           teacherAvatarUrl={teacherAvatarUrl}
+          instructorLabel={instructorLabel}
           rawCourse={rawCourse}
           classes={classes}
           scd={scd}
           handleContactTeacher={handleContactTeacher}
           navigate={navigate}
-          className="order-2 md:order-none md:col-span-4 md:col-start-9 md:row-start-1 md:row-span-2 md:sticky md:top-24 self-start"
         />
-
-        {/* CourseTab: Order 3 on mobile, col 1..8 row 2 on md */}
-        <CourseTab
-          courseDetailTabs={courseDetailTabs}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          rawCourse={rawCourse}
-          classes={classes}
-          displayedClasses={displayedClasses}
-          expandedClassIds={expandedClassIds}
-          toggleClassExpand={toggleClassExpand}
-          getClassButton={getClassButton}
-          getStartDateBadge={getStartDateBadge}
-          enrollingClassId={enrollingClassId}
-          handleClassRegister={handleClassRegister}
-          formatDate={formatDate}
-          formatScheduleTime={formatScheduleTime}
-          formatScheduleDays={formatScheduleDays}
-          formatCurrencyVND={formatCurrencyVND}
-          navigate={navigate}
-          c={c}
-          sc={sc}
-          scd={scd}
-          ui={ui}
-          className="order-3 md:order-none md:col-span-8 md:col-start-1 md:row-start-2"
-        />
-      </section>
+        <section className="flex min-w-0 flex-col gap-4">
+          <h2 className="sr-only">{classesLabel}</h2>
+          <CourseTab
+            courseDetailTabs={courseDetailTabs}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            rawCourse={rawCourse}
+            hasClasses={classes.length > 0}
+            displayedClasses={displayedClasses}
+            expandedClassIds={expandedClassIds}
+            toggleClassExpand={toggleClassExpand}
+            getClassButton={getClassButton}
+            enrollingClassId={enrollingClassId}
+            handleClassRegister={handleClassRegister}
+            formatDate={formatDate}
+            formatScheduleTime={formatScheduleTime}
+            formatScheduleDays={formatScheduleDays}
+            formatCurrencyVND={formatCurrencyVND}
+            navigate={navigate}
+            c={c}
+            sc={sc}
+            scd={scd}
+            ui={ui}
+          />
+        </section>
+      </div>
     </div>
   )
 }

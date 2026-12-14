@@ -467,6 +467,7 @@ export default {
     retry: "Thử lại",
   },
   studentCourseDetail: {
+    classesHeading: "Lớp học",
     noClassesBadge: "Chưa có lớp / Sắp mở",
     enrollmentAccessNotice: "Chưa xác nhận được quyền truy cập lớp học của bạn. Nếu đã đăng ký hoặc thanh toán, hãy kiểm tra lại trạng thái.",
     recheckEnrollment: "Kiểm tra lại trạng thái",
@@ -530,6 +531,7 @@ export default {
       "Các lớp học mới sẽ được cập nhật sớm. Vui lòng quay lại sau.",
     totalClasses: "Tổng số lớp",
     learningMethod: "Hình thức học",
+    classOnlineFormat: "Học trực tuyến",
     defaultOnlineClassroom: "Phòng học trực tuyến Cat Speak",
     language: "Ngôn ngữ",
     defaultLanguage: "Tiếng Anh",
@@ -538,15 +540,20 @@ export default {
 
     // Teacher Card
     profileBtn: "Trang cá nhân",
-    messageTeacher: "Nhắn tin với giảng viên",
+    messageTeacher: "Nhắn tin",
     rating: "Đánh giá",
     totalReviews: "Lượt đánh giá",
-    classesCount: "Lớp đã dạy",
+    classesCount: "Đã dạy {{count}} lớp",
     defaultBio:
       "Giảng viên tâm huyết với nhiều năm kinh nghiệm giảng dạy ngôn ngữ và phát triển kỹ năng cho học viên.",
 
     // Class Item & Buttons
     startDateBadge: "Bắt đầu",
+    classStartDateTba: "Chưa có ngày bắt đầu",
+    classScheduleTba: "Chưa có lịch học",
+    seatsUnknown: "Chưa rõ số chỗ",
+    noClassReviews: "Chưa có đánh giá",
+    reviewsUnavailable: "Chưa có thông tin đánh giá",
     viewClassDetails: "Xem chi tiết",
     viewClassDetailsNewTab: "Xem chi tiết lớp học trong tab mới",
     collapse: "Thu gọn",
@@ -560,8 +567,8 @@ export default {
     studentsUnit: "học viên",
     reviewsUnit: "đánh giá",
     priceFree: "Miễn phí",
-    goToWorkspace: "Vào học →",
-    enrolledBadge: "Đã tham gia",
+    goToWorkspace: "Vào học",
+    enrolledBadge: "Đã đăng ký",
     alreadyEnrolledInCourse: "Đã đăng ký khóa này",
     classFull: "Đã đủ học viên",
     enrollmentClosed: "Đã đóng đăng ký",

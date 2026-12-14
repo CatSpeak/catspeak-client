@@ -466,6 +466,7 @@ export default {
     retry: "再試行",
   },
   studentCourseDetail: {
+    classesHeading: "クラス",
     noClassesBadge: "クラス未定 / 近日開講",
     enrollmentAccessNotice: "このクラスへのアクセス権が確認できていません。登録または支払い済みの場合は、状態を再確認してください。",
     recheckEnrollment: "状態を再確認",
@@ -526,6 +527,7 @@ export default {
     noClassesDesc: "新しいクラスは近日公開予定です。後でご確認ください。",
     totalClasses: "総クラス数",
     learningMethod: "学習方法",
+    classOnlineFormat: "オンライン授業",
     defaultOnlineClassroom: "Cat Speakバーチャル教室",
     language: "言語",
     defaultLanguage: "英語",
@@ -534,15 +536,20 @@ export default {
 
     // Teacher Card
     profileBtn: "プロフィール",
-    messageTeacher: "講師にメッセージ",
+    messageTeacher: "メッセージ",
     rating: "評価",
     totalReviews: "レビュー",
-    classesCount: "担当クラス",
+    classesCount: "{{count}}クラスを担当",
     defaultBio:
       "言語教育と生徒スキル開発に長年の経験を持つ献身的な講師。",
 
     // Class Item & Buttons
     startDateBadge: "開始",
+    classStartDateTba: "開始日未定",
+    classScheduleTba: "日程未定",
+    seatsUnknown: "空席状況は不明です",
+    noClassReviews: "レビューはまだありません",
+    reviewsUnavailable: "レビュー情報なし",
     viewClassDetails: "詳細を見る",
     viewClassDetailsNewTab: "クラス詳細を新しいタブで開く",
     collapse: "折りたたむ",
@@ -557,7 +564,7 @@ export default {
     studentsUnit: "人",
     reviewsUnit: "件",
     priceFree: "無料",
-    goToWorkspace: "クラスへ →",
+    goToWorkspace: "クラスへ",
     enrolledBadge: "登録済み",
     alreadyEnrolledInCourse: "このコースには登録済みです",
     classFull: "クラス満員",

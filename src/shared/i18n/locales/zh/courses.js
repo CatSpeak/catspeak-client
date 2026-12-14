@@ -452,6 +452,7 @@ export default {
     retry: "重试",
   },
   studentCourseDetail: {
+    classesHeading: "班级",
     noClassesBadge: "暂无课程 / 即将开放",
     enrollmentAccessNotice: "尚未确认您有权访问此班级。如果您已报名或付款，请重新检查状态。",
     recheckEnrollment: "重新检查状态",
@@ -509,6 +510,7 @@ export default {
     noClassesDesc: "新班级将很快更新，请稍后再来。",
     totalClasses: "总班级数",
     learningMethod: "授课形式",
+    classOnlineFormat: "线上授课",
     defaultOnlineClassroom: "Cat Speak 在线教室",
     language: "语言",
     defaultLanguage: "英语",
@@ -517,14 +519,19 @@ export default {
 
     // Teacher Card
     profileBtn: "个人主页",
-    messageTeacher: "私信讲师",
+    messageTeacher: "发消息",
     rating: "评分",
     totalReviews: "评价数",
-    classesCount: "已授课程班",
+    classesCount: "已教授 {{count}} 个班级",
     defaultBio: "充满热情且拥有多年语言教学和学员技能培养经验的资深讲师。",
 
     // Class Item & Buttons
     startDateBadge: "开课",
+    classStartDateTba: "开课日期待定",
+    classScheduleTba: "上课时间待定",
+    seatsUnknown: "剩余名额未知",
+    noClassReviews: "暂无评价",
+    reviewsUnavailable: "暂无评价数据",
     viewClassDetails: "查看详情",
     viewClassDetailsNewTab: "在新标签页中打开班级详情",
     collapse: "收起",
@@ -538,8 +545,8 @@ export default {
     studentsUnit: "学员",
     reviewsUnit: "条评价",
     priceFree: "免费",
-    goToWorkspace: "去上课 →",
-    enrolledBadge: "已加入",
+    goToWorkspace: "去上课",
+    enrolledBadge: "已报名",
     alreadyEnrolledInCourse: "已报名此课程",
     classFull: "班级已满",
     enrollmentClosed: "已截止报名",

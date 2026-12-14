@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   error: { status: 404 },
   exploreData: undefined,
+  isExploreLoading: false,
   courseTabProps: null,
 }))
 
@@ -49,8 +50,8 @@ vi.mock("@/store/api/coursesApi", () => ({
   }),
   useGetExploreCourseDetailQuery: () => ({
     currentData: mocks.exploreData,
-    isLoading: false,
-    isFetching: false,
+    isLoading: mocks.isExploreLoading,
+    isFetching: mocks.isExploreLoading,
     error: mocks.error,
     refetch: vi.fn(),
   }),
@@ -73,12 +74,6 @@ vi.mock("../components/RoleSwitcher", () => ({
   useRoleOverride: () => ({ isStudent: true }),
 }))
 
-vi.mock("./StudentCourseDetailPageElement/GeneralSection", () => ({
-  default: () => null,
-}))
-vi.mock("./StudentCourseDetailPageElement/TeacherInforCard", () => ({
-  default: () => null,
-}))
 vi.mock("./StudentCourseDetailPageElement/CourseTab", () => ({
   default: (props) => {
     mocks.courseTabProps = props
@@ -100,8 +95,21 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
     mocks.navigate.mockClear()
     mocks.error = { status: 404 }
     mocks.exploreData = undefined
+    mocks.isExploreLoading = false
     mocks.courseTabProps = null
     window.history.replaceState({}, "", "/")
+  })
+
+  it("renders course and class card placeholders while loading", () => {
+    window.history.replaceState({}, "", "/explore-courses/details/8")
+    mocks.error = undefined
+    mocks.isExploreLoading = true
+
+    const container = render()
+
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Loading course details")
+    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(1)
+    expect(container.querySelector(".animate-spin")).toBeNull()
   })
 
   it("renders a not-found card with a catalog CTA for 404", () => {
@@ -171,10 +179,10 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
       ],
     }
 
-    render()
+    const container = render()
 
     const tabs = mocks.courseTabProps?.courseDetailTabs || []
-    expect(tabs.some((tab) => tab.value === "all")).toBe(false)
+    expect(tabs.map(({ value }) => value)).toEqual(["open", "upcoming", "closed"])
 
     const openTab = tabs.find((tab) => tab.value === "open")
     expect(openTab?.label).toContain("Đang mở đăng ký")
@@ -182,7 +190,17 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
 
     expect(tabs.find((tab) => tab.value === "upcoming")?.label).toContain("(1)")
     expect(tabs.find((tab) => tab.value === "closed")?.label).toContain("(1)")
-    expect(mocks.courseTabProps?.displayedClasses).toEqual([])
+    expect(mocks.courseTabProps?.activeTab).toBe("open")
+    expect(mocks.courseTabProps?.displayedClasses).toEqual([mocks.exploreData.classes[0]])
+
+    const headings = [...container.querySelectorAll("h1, h2")].map((heading) => heading.textContent)
+    expect(headings).toEqual(["Course 8", "Teacher", "Lớp học"])
+    const titleHeader = container.querySelector("h1").closest("header")
+    expect(titleHeader.querySelector('img[alt=""]')).not.toBeNull()
+    const teacherHeading = titleHeader.nextElementSibling?.querySelector("h2")
+    expect(teacherHeading?.nextElementSibling?.textContent).toBe("Giảng viên")
+    const classesHeading = teacherHeading?.closest("section")?.nextElementSibling?.querySelector("h2")
+    expect(classesHeading?.classList.contains("sr-only")).toBe(true)
   })
 
   it("includes started classes in the closed tab and marks their CTA closed", () => {
@@ -210,6 +228,7 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
       (tab) => tab.value === "closed",
     )
     expect(closedTab?.label).toContain("(1)")
+    expect(mocks.courseTabProps?.activeTab).toBe("closed")
     const btn = mocks.courseTabProps?.getClassButton(mocks.exploreData.classes[0])
     expect(btn).toMatchObject({ key: "started", disabled: true })
   })

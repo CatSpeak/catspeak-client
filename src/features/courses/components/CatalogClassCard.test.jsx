@@ -208,7 +208,7 @@ describe("M3A CatalogClassCard safe media URL filtering & broken image fallbacks
 })
 
 describe("R5-BUG-01/R5-BUG-04: CourseDetailClassCard", () => {
-  const renderStudentCard = (cls) => {
+  const renderStudentCard = (cls, isExpanded = false) => {
     mocks.language = "vi"
     mocks.t = { courses: viCourses }
     const container = document.createElement("div")
@@ -218,6 +218,7 @@ describe("R5-BUG-01/R5-BUG-04: CourseDetailClassCard", () => {
       root.render(
         <CourseDetailClassCard
           cls={cls}
+          isExpanded={isExpanded}
           c={viCourses}
           sc={viCourses.student}
           scd={viCourses.studentCourseDetail}
@@ -229,7 +230,7 @@ describe("R5-BUG-01/R5-BUG-04: CourseDetailClassCard", () => {
     return container
   }
 
-  it("derives the enrolled seats from capacity - remainingSlots instead of showing 0", () => {
+  it("shows availability and schedule once when the class is expanded", () => {
     const container = renderStudentCard({
       id: 9,
       title: "Class 9",
@@ -237,10 +238,14 @@ describe("R5-BUG-01/R5-BUG-04: CourseDetailClassCard", () => {
       remainingSlots: 12,
       studentCount: 0,
       tuitionFee: 1500000,
-    })
+      rawSchedule: [{ dayOfWeek: "MONDAY", startTime: "09:00", endTime: "10:00" }],
+    }, true)
 
-    expect(container.textContent).toContain("3 học viên")
-    expect(container.textContent).not.toContain("0 học viên")
+    expect(container.textContent.match(/3 \/ 15 đã đăng ký/g)).toHaveLength(1)
+    expect(container.textContent.match(/09:00/g)).toHaveLength(1)
+    const details = container.querySelector("#class-details-9")
+    expect(details.textContent).not.toContain("3 / 15 đã đăng ký")
+    expect(details.textContent).not.toContain("09:00")
   })
 
   it("disables the enroll CTA and shows the started notice before checkout", () => {

@@ -13,7 +13,7 @@ vi.mock("@/features/landing/utils/instructorUtils", () => ({
 const scd = {
   yearsExperience: "Yrs Exp",
   rating: "Rating",
-  classesCount: "Classes taught",
+  classesCount: "{{count}} classes taught",
   profileBtn: "Profile",
   messageTeacher: "Message teacher",
 }
@@ -21,7 +21,7 @@ const scd = {
 const renderCard = (teacher) =>
   renderToStaticMarkup(
     <TeacherInforCard
-      teacher={{ name: "Jane Teacher", totalReviews: 5, rating: 4.9, ...teacher }}
+      teacher={{ id: 77, name: "Jane Teacher", totalReviews: 5, rating: 4.9, ...teacher }}
       classes={[]}
       rawCourse={{ language: "english" }}
       scd={scd}
@@ -108,7 +108,14 @@ describe("TeacherInforCard i18n and PII", () => {
     const html = renderCard({})
 
     expect(html).not.toContain("linear-gradient(129deg,#DD2E41")
-    expect(html).toContain("bg-[#990011]")
+    expect(html).toContain("bg-cath-red-700")
     expect(html).toContain("text-white")
+  })
+
+  it("omits rating and classes taught when the instructor has no values", () => {
+    const html = renderCard({ rating: undefined })
+
+    expect(html).not.toContain("5.0")
+    expect(html).not.toContain("classes taught")
   })
 })

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { BookOpen, Clock, Link2, Medal, Users } from "lucide-react"
 import {
+  CLASS_SCHEDULE_SEPARATOR,
   defaultCourseThumbnail,
   getCourseGradientAndIcon,
   getSafeMediaUrl,
@@ -88,7 +89,7 @@ const CatalogClassCard = ({
       : ""
 
   const scheduleText =
-    [scheduleDaysText, scheduleTimeText].filter(Boolean).join(" | ") ||
+    [scheduleDaysText, scheduleTimeText].filter(Boolean).join(CLASS_SCHEDULE_SEPARATOR) ||
     (cls.startDate && cls.endDate
       ? `${formatDateMonth(cls.startDate, ui.tba, firstSchedule?.startTime)} - ${formatDateMonth(cls.endDate, ui.tba, firstSchedule?.startTime)}`
       : null)
