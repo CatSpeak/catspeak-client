@@ -13,6 +13,8 @@ import RequestRefundModal from "@/features/refunds/components/RequestRefundModal
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import PaymentHistorySkeleton from "./PaymentHistorySkeleton"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import { toast } from "react-hot-toast"
+import { getSafeGatewayCheckoutUrl } from "../utils/safeBillingUrl"
 
 const ITEMS_PER_PAGE = 5
 
@@ -130,7 +132,17 @@ export default function PaymentHistoryTab() {
 
         const checkoutUrl = res?.checkoutUrl || res?.data?.checkoutUrl
         if (checkoutUrl) {
-          window.location.href = checkoutUrl
+          const safeCheckoutUrl = getSafeGatewayCheckoutUrl(checkoutUrl, {
+            allowSandbox: import.meta.env.DEV,
+          })
+          if (!safeCheckoutUrl) {
+            toast.error(
+              t?.billing?.checkout?.invalidPaymentUrl ||
+                "Invalid payment link. Please try again.",
+            )
+          } else {
+            window.location.href = safeCheckoutUrl
+          }
         }
       } catch (err) {
         console.error("Failed to repay order:", err)

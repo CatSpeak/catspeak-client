@@ -28,7 +28,22 @@ vi.mock("@/features/courses/components/RoleSwitcher", () => ({
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ t: {} }),
+  useLanguage: () => ({
+    t: {
+      billing: {
+        payouts: {
+          subTabs: {
+            payouts: "Payouts",
+            tax: "Tax profile",
+            b2b: "B2B invoices",
+          },
+          subTabsLabel: "Payout sections",
+          tax: { title: "Tax profile & 08/CK-TNCN" },
+          b2b: { title: "B2B e-invoices" },
+        },
+      },
+    },
+  }),
 }))
 
 vi.mock("../api/payoutsApi", () => ({
@@ -36,6 +51,24 @@ vi.mock("../api/payoutsApi", () => ({
     mocks.queryCalls.push(args)
     return mocks.queryResult
   },
+  useGetInstructorTaxProfileQuery: () => ({
+    data: null,
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    refetch: () => {},
+  }),
+  useSubmitInstructorTaxProfileMutation: () => [() => {}, { isLoading: false }],
+  useUploadTaxCommitmentDocumentMutation: () => [() => {}, { isLoading: false }],
+  useLazyGetInstructorTaxPreviewQuery: () => [() => {}, { isFetching: false }],
+  useGetInstructorB2BInvoicesQuery: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    refetch: () => {},
+  }),
+  useSubmitInstructorB2BInvoiceMutation: () => [() => {}, { isLoading: false }],
 }))
 
 const payout = {
@@ -129,5 +162,39 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     expect(container.textContent).toContain("Không thể tải lịch sử rút tiền")
     clickByText(container, "Thử lại")
     expect(mocks.queryResult.refetch).toHaveBeenCalled()
+  })
+
+  it("switches between the Payouts, Tax Profile and B2B E-Invoices sub-tabs", () => {
+    const container = render()
+
+    const tablist = container.querySelector('[role="tablist"]')
+    expect(tablist).toBeTruthy()
+    expect(tablist.getAttribute("aria-label")).toBe("Payout sections")
+
+    const tabs = [...container.querySelectorAll('[role="tab"]')]
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Payouts",
+      "Tax profile",
+      "B2B invoices",
+    ])
+    expect(tabs[0].getAttribute("aria-selected")).toBe("true")
+    expect(tabs[1].getAttribute("aria-selected")).toBe("false")
+    expect(container.querySelector("#payouts-panel-payouts")).toBeTruthy()
+
+    clickByText(container, "Tax profile")
+    expect(container.querySelector("#payouts-panel-tax")).toBeTruthy()
+    expect(container.querySelector("#payouts-panel-payouts")).toBeNull()
+    expect(container.textContent).toContain("Tax profile & 08/CK-TNCN")
+    expect(
+      container.querySelector("#payouts-tab-tax").getAttribute("aria-selected"),
+    ).toBe("true")
+
+    clickByText(container, "B2B invoices")
+    expect(container.querySelector("#payouts-panel-b2b")).toBeTruthy()
+    expect(container.querySelector("#payouts-panel-tax")).toBeNull()
+    expect(container.textContent).toContain("B2B e-invoices")
+    expect(
+      container.querySelector("#payouts-tab-b2b").getAttribute("aria-selected"),
+    ).toBe("true")
   })
 })

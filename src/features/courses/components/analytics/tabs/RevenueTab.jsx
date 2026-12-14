@@ -13,6 +13,52 @@ import {
   useGetAnalyticsRevenueTopClassesQuery,
 } from "@/store/api/coursesApi"
 
+// Ticket 24D: `ReleaseAtUtc` is rendered in the active locale; the ledger stores UTC.
+const HOLD_DATE_LOCALES = {
+  vi: "vi-VN",
+  en: "en-US",
+  ja: "ja-JP",
+  zh: "zh-CN",
+}
+
+const HOLD_STATUS_STYLES = {
+  held: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+  frozen: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  released: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
+  reversed: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
+}
+
+const formatReleaseAt = (value, language) => {
+  if (!value) return "—"
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return "—"
+  return new Intl.DateTimeFormat(
+    HOLD_DATE_LOCALES[language] || HOLD_DATE_LOCALES.vi,
+    {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    },
+  ).format(parsed)
+}
+
+const HoldStatusPill = ({ status, labels = {} }) => {
+  const key = String(status || "").toLowerCase()
+  const label = labels[key] || status || "—"
+  const tone =
+    HOLD_STATUS_STYLES[key] ||
+    "bg-gray-100 text-gray-700 dark:bg-[#2A2A2A] dark:text-gray-300"
+
+  return (
+    <span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold ${tone}`}>
+      {label}
+    </span>
+  )
+}
+
 const RevenueTab = ({ group, queryParams = {} }) => {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
@@ -20,6 +66,7 @@ const RevenueTab = ({ group, queryParams = {} }) => {
   const kpiT = analyticsT.kpis || {}
   const secT = analyticsT.sections || {}
   const colT = analyticsT.tableCols || {}
+  const holdStatusT = analyticsT.holdsStatus || {}
 
   const activeParams = {
     groupBy: group ? group.charAt(0).toUpperCase() + group.slice(1) : "Month",
@@ -81,6 +128,18 @@ const RevenueTab = ({ group, queryParams = {} }) => {
       note: hasComparison && netGrowth != null ? compareNote : "",
     },
     {
+      // Ticket 24D: canonical ledger does not settle at enrollment time —
+      // `Held`/`Frozen` holds stay unreleased until `ReleaseAtUtc`.
+      label: kpiT.pendingHolds,
+      value: money(overview.heldAmountVnd ?? 0, language),
+      delta: "",
+      tone: "orange",
+      note: (kpiT.pendingHoldsNote || "").replace(
+        "{{amount}}",
+        money(overview.releasedAmountVnd ?? 0, language),
+      ),
+    },
+    {
       label: kpiT.platformFee || "Phí nền tảng",
       value: money(overview.platformFee ?? 0, language),
       delta: hasComparison && feeGrowth != null ? fmtGrowth(feeGrowth) : "",
@@ -92,7 +151,7 @@ const RevenueTab = ({ group, queryParams = {} }) => {
       value: overview.topClassByRevenue || "-",
       delta: "",
       tone: "orange",
-      note: overview.topClassByRevenue ? "Top lớp" : "",
+      note: overview.topClassByRevenue ? kpiT.topRevenueClassNote || "" : "",
     },
     {
       label: kpiT.avgRevenuePerClass || "Doanh thu TB/lớp",
@@ -116,14 +175,28 @@ const RevenueTab = ({ group, queryParams = {} }) => {
   const tableData = tableItems.map((r) => ({
     classId: r.classId,
     className: r.className,
-    course: r.courseName || "Khóa học",
+    course: r.courseName || analyticsT.fallbackCourseName || "—",
     learners: r.studentCount,
-    gross: money(r.grossRevenue || 0),
+    gross: money(r.grossRevenue || 0, language),
     grossRaw: r.grossRevenue || 0,
-    fee: money(r.platformFee || 0),
+    fee: money(r.platformFee || 0, language),
     feeRaw: r.platformFee || 0,
-    net: money(r.netReceipt || 0),
+    net: money(r.netReceipt || 0, language),
     netRaw: r.netReceipt || 0,
+    held: money(r.heldAmountVnd || 0, language),
+    heldRaw: r.heldAmountVnd || 0,
+  }))
+
+  // 5. Settlement Holds Schedule (canonical ledger)
+  const holds = Array.isArray(overview.holds) ? overview.holds : []
+  const holdData = holds.map((hold, index) => ({
+    id: hold.settlementHoldId ?? index,
+    className: hold.className || "—",
+    net: money(hold.netAmountVnd || 0, language),
+    netRaw: hold.netAmountVnd || 0,
+    releaseAt: formatReleaseAt(hold.releaseAtUtc, language),
+    releaseAtRaw: Date.parse(hold.releaseAtUtc || "") || 0,
+    status: hold.status || "",
   }))
 
   const millionLabel = secT.millionVnd || "Triệu đồng"
@@ -132,14 +205,14 @@ const RevenueTab = ({ group, queryParams = {} }) => {
   return (
     <div className="flex flex-col gap-4">
       {/* KPI Summary Row */}
-      <AnalyticsKpiGrid items={kpis} />
+      <AnalyticsKpiGrid items={kpis} cols={6} />
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Top Class Revenue Bar Chart */}
         <div className="xl:col-span-5 bg-white dark:bg-[#1A1A1A] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl p-4 shadow-sm">
           <h2 className="text-base font-bold text-[#14171F] dark:text-white mb-3">{secT.topRevenueClasses || "Top lớp học theo doanh thu"}</h2>
-          <AnalyticsBarChart rows={barData} formatter={money} />
+          <AnalyticsBarChart rows={barData} formatter={(val) => money(val, language)} />
         </div>
 
         {/* Revenue Trend Line Chart */}
@@ -182,9 +255,32 @@ const RevenueTab = ({ group, queryParams = {} }) => {
             { key: "gross", label: colT.grossRevenue || "Doanh thu", align: "right" },
             { key: "fee", label: colT.platformFee || "Phí nền tảng", align: "right" },
             { key: "net", label: colT.netEarnings || "Thực nhận", align: "right" },
+            { key: "held", label: colT.held, align: "right" },
           ]}
           data={tableData}
           pageSize={6}
+        />
+      </div>
+
+      {/* Settlement Holds Schedule */}
+      <div className="bg-white dark:bg-[#1A1A1A] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl p-4 shadow-sm">
+        <h2 className="text-base font-bold text-[#14171F] dark:text-white mb-3">{secT.settlementHolds}</h2>
+        <AnalyticsDataTable
+          columns={[
+            { key: "className", label: colT.class || "Lớp học" },
+            { key: "net", label: colT.netAmount, align: "right" },
+            { key: "releaseAt", label: colT.releaseAt },
+            {
+              key: "status",
+              label: colT.holdStatus,
+              render: (value) => (
+                <HoldStatusPill status={value} labels={holdStatusT} />
+              ),
+            },
+          ]}
+          data={holdData}
+          pageSize={6}
+          emptyMessage={secT.holdsEmpty}
         />
       </div>
     </div>

@@ -124,7 +124,11 @@ const ApprovedProfilePage = () => {
 
   const bankAccount = useMemo(() => {
     const list = Array.isArray(bankAccountsData) ? bankAccountsData : []
-    return list.find((account) => account.isDefault) || list[0] || null
+    return (
+      list.find((account) => account.isPrimary ?? account.isDefault) ||
+      list[0] ||
+      null
+    )
   }, [bankAccountsData])
 
   const excludedLanguages = useMemo(() => {

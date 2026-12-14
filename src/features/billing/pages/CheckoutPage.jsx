@@ -1,45 +1,64 @@
-import React, { useState, useEffect } from "react"
+import React, { useMemo, useState, useEffect } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuth } from "@/features/auth"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
-import { useCheckoutMutation } from "@/store/api/paymentsApi"
+import {
+  useCheckoutMutation,
+  useCreateBillingCheckoutMutation,
+  useGetBillingFxRatesQuery,
+  useGetLearnerWalletQuery,
+} from "@/store/api/paymentsApi"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
-import { Loader2 } from "lucide-react"
+import { toast } from "react-hot-toast"
+import { Loader2, Wallet } from "lucide-react"
 
 import CheckoutBreadcrumbs from "../checkout/components/CheckoutBreadcrumbs"
-import RecipientInfoBox from "../checkout/components/RecipientInfoBox"
 import BuyerInfoBox from "../checkout/components/BuyerInfoBox"
 import PaymentMethodSelector from "../checkout/components/PaymentMethodSelector"
 import PaymentSummaryBox from "../checkout/components/PaymentSummaryBox"
-
-const removeVietnameseTones = (str) => {
-  if (!str) return ""
-  return str
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .trim()
-}
-
-const formatTransferMemo = (userFullName, planName) => {
-  const cleanUser = removeVietnameseTones(userFullName || "").toUpperCase()
-  const cleanPlan = removeVietnameseTones(planName || "").toUpperCase()
-  return `${cleanUser} NANG GOI ${cleanPlan}`.trim()
-}
+import PayOSQrCheckoutPanel from "../components/PayOSQrCheckoutPanel"
+import { getSafeProviderCheckoutUrl } from "../utils/safeBillingUrl"
+import { getDefaultCurrencyForProvider } from "../utils/fxFormatting"
 
 const CheckoutPage = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const { t, language } = useLanguage()
-  const plan = location.state?.plan
+  const statePlan = location.state?.plan
+  const subscriptionUpgrade = location.state?.subscriptionUpgrade
+  const effectivePlan = useMemo(
+    () =>
+      statePlan ||
+      (subscriptionUpgrade
+        ? {
+            id: subscriptionUpgrade.targetPlanId,
+            name: subscriptionUpgrade.targetPlanCode || "Subscription",
+            price: subscriptionUpgrade.preview?.netDueVnd ?? 0,
+          }
+        : null),
+    [statePlan, subscriptionUpgrade],
+  )
 
   const { user: authUser } = useAuth()
   const { data: profileResponse, isLoading: isProfileLoading } =
     useGetUserProfileQuery()
   const [checkout, { isLoading: isCheckoutLoading }] = useCheckoutMutation()
+  const [createBillingCheckout, { isLoading: isBillingCheckoutLoading }] =
+    useCreateBillingCheckoutMutation()
+  const { data: walletResponse } = useGetLearnerWalletQuery()
+  const wallet = walletResponse?.data || walletResponse || {}
+  const walletFrozen = wallet?.isFrozen === true
   const { runLocked } = useSubmitLock()
+
+  const amountLocale =
+    language === "en"
+      ? "en-US"
+      : language === "ja"
+        ? "ja-JP"
+        : language === "zh"
+          ? "zh-CN"
+          : "vi-VN"
 
   const currentUser = profileResponse?.data || authUser
 
@@ -57,21 +76,29 @@ const CheckoutPage = () => {
   const [phone, setPhone] = useState(
     currentUser?.phoneNumber || currentUser?.phone || "",
   )
-  const [memo, setMemo] = useState(
-    initialUserFullName && plan?.name
-      ? formatTransferMemo(initialUserFullName, plan.name)
-      : "",
-  )
   const [selectedMethod, setSelectedMethod] = useState("payos")
+  const [selectedCurrency, setSelectedCurrency] = useState(() =>
+    getDefaultCurrencyForProvider("PayPal", language),
+  )
+  const [useWallet, setUseWallet] = useState(false)
+  const [checkoutOrder, setCheckoutOrder] = useState(null)
+
+  // Ticket #25: advisory FX snapshot for the PayPal presentment estimate.
+  const { data: fxRatesResponse } = useGetBillingFxRatesQuery()
+  const fxRates = Array.isArray(fxRatesResponse?.data)
+    ? fxRatesResponse.data
+    : Array.isArray(fxRatesResponse)
+      ? fxRatesResponse
+      : []
 
   // Redirect if no plan selected
   useEffect(() => {
-    if (!plan) {
+    if (!effectivePlan) {
       navigate("/pricing")
     }
-  }, [plan, navigate])
+  }, [effectivePlan, navigate])
 
-  // Prefill user details and memo when loaded
+  // Prefill user details when loaded
   useEffect(() => {
     const user = profileResponse?.data || authUser
     if (user) {
@@ -89,40 +116,120 @@ const CheckoutPage = () => {
       setFullName(userFullName)
       setEmail(userEmail)
       setPhone(userPhone)
-
-      const transferMemo = formatTransferMemo(
-        userFullName || "USER",
-        plan?.name || "CAT SPEAK",
-      )
-      setMemo(transferMemo)
       /* eslint-enable react-hooks/set-state-in-effect */
     }
-  }, [profileResponse, authUser, plan])
+  }, [profileResponse, authUser])
 
+  if (!effectivePlan) return null
 
-  if (!plan) return null
+  const buildResultUrl = (orderCode) =>
+    `/billing/result?orderCode=${encodeURIComponent(orderCode || "")}${
+      // Ticket #26: `source=v2` marks a unified `v1/billing/checkout` order so
+      // PaymentResultPage accepts alphanumeric `CS...` codes and queries
+      // `v1/billing/orders/{orderCode}`.
+      subscriptionUpgrade ? "&source=v2" : ""
+    }`
 
   const handleCheckoutSubmit = async () => {
+    if (!effectivePlan) return
     await runLocked(async () => {
       try {
-        const idempotencyKey =
-          typeof crypto !== "undefined" && crypto.randomUUID
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random().toString(36).slice(2)}`
-        const response = await checkout({
-          idempotencyKey,
-          planId: plan.id,
-          returnUrl: `${window.location.origin}/billing/result`,
-          cancelUrl: `${window.location.origin}/billing/result`,
-        }).unwrap()
-
-        if (response.checkoutUrl) {
-          window.location.href = response.checkoutUrl
+        const origin = window.location.origin
+        const walletTotal =
+          Number(wallet.paidBalanceVnd || 0) +
+          Number(wallet.promoBalanceVnd || 0)
+        const applyWallet = useWallet && !walletFrozen
+        let resolvedProvider =
+          selectedMethod === "paypal"
+            ? "PayPal"
+            : selectedMethod === "momo"
+              ? "MoMo"
+              : "PayOS"
+        if (applyWallet && walletTotal >= Number(effectivePlan.price || 0)) {
+          resolvedProvider = "WalletOnly"
         }
+
+        let response
+        if (subscriptionUpgrade) {
+          // Ticket #26: subscription upgrades settle through the unified
+          // v1/billing/checkout endpoint (cash-basis proration + wallet).
+          response = await createBillingCheckout({
+            productType: "Subscription",
+            targetReferenceId: subscriptionUpgrade.targetPlanId,
+            upgradeFromSubscriptionId:
+              subscriptionUpgrade.upgradeFromSubscriptionId,
+            provider: resolvedProvider,
+            preferredCurrency:
+              resolvedProvider === "PayPal" ? selectedCurrency : "VND",
+            useWallet: applyWallet,
+          }).unwrap()
+        } else {
+          // Ticket #23 keeps non-upgrade plan checkout on the legacy endpoint:
+          // `v1/billing/checkout` intentionally rejects `Subscription`
+          // (BILLING_PRODUCT_UNSUPPORTED) for the plain plan flow.
+          response = await checkout({
+            planId: effectivePlan.id,
+            returnUrl: `${origin}/billing/result`,
+            cancelUrl: `${origin}/billing/result?cancel=true`,
+            useWallet: applyWallet,
+          }).unwrap()
+        }
+
+        if (
+          response?.orderCode &&
+          (response.qrPayload || response.isWalletOnly || response.gatewayDueVnd === 0)
+        ) {
+          if (response.isWalletOnly) {
+            toast.success(
+              t.billing?.payos?.walletOnlySuccess ||
+                "Thanh toán bằng số dư ví thành công!",
+            )
+            navigate(buildResultUrl(response.orderCode))
+            return
+          }
+          // Only a PayOS order renders an in-page QR; any other provider with a
+          // `checkoutUrl` falls through to the hosted redirect below.
+          if (
+            response.qrPayload &&
+            (response.provider || resolvedProvider) === "PayOS"
+          ) {
+            setCheckoutOrder(response)
+            return
+          }
+        }
+
+        if (response?.checkoutUrl) {
+          const checkoutUrl = getSafeProviderCheckoutUrl(
+            response.checkoutUrl,
+            response.provider || resolvedProvider,
+            { allowSandbox: import.meta.env.DEV },
+          )
+          if (!checkoutUrl) {
+            toast.error(
+              t.billing?.checkout?.invalidPaymentUrl ||
+                "Invalid payment link. Please try again.",
+            )
+            return
+          }
+          window.location.assign(checkoutUrl)
+          return
+        }
+
+        // Legacy response without a gateway leg: the order is already settled.
+        navigate(buildResultUrl(response?.orderCode))
       } catch (error) {
-        console.error("Failed to checkout", error)
+        const message =
+          error?.data?.message ||
+          error?.data?.data?.message ||
+          t.billing?.checkout?.invalidPaymentUrl ||
+          "Không thể tạo đơn thanh toán. Vui lòng thử lại."
+        toast.error(message)
       }
     })
+  }
+
+  const handlePaid = (order) => {
+    navigate(buildResultUrl(order?.orderCode))
   }
 
   if (isProfileLoading) {
@@ -149,20 +256,18 @@ const CheckoutPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Left Columns (Form details) */}
         <div className="lg:col-span-2 space-y-8">
-          {/* Transfer Info Section */}
+          {checkoutOrder ? (
+            <PayOSQrCheckoutPanel
+              order={checkoutOrder}
+              onPaid={handlePaid}
+              onExpired={() => setCheckoutOrder(null)}
+            />
+          ) : null}
+
           <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm space-y-6">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-              {t.billing?.checkout?.transferInfo || "Thông tin chuyển khoản"}
+              {t.billing?.checkout?.buyerInfo || "Thông tin người mua"}
             </h2>
-
-            {/* Recipient details */}
-            <RecipientInfoBox
-              t={t}
-              memo={memo}
-              onMemoChange={setMemo}
-            />
-
-            <hr className="border-border dark:border-[#3F3F3F]" />
 
             {/* Buyer details */}
             <BuyerInfoBox
@@ -174,6 +279,45 @@ const CheckoutPage = () => {
               onEmailChange={setEmail}
               onPhoneChange={setPhone}
             />
+
+            <hr className="border-border dark:border-[#3F3F3F]" />
+
+            {/* Ticket 23D: split-tender wallet toggle */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                {t.billing?.wallet?.splitTenderTitle || "Thanh toán kết hợp"}
+              </h3>
+              <label className="flex min-h-[44px] items-start gap-3 rounded-xl border border-border p-3 dark:border-[#3F3F3F]">
+                <input
+                  type="checkbox"
+                  checked={useWallet && !walletFrozen}
+                  disabled={walletFrozen}
+                  onChange={(event) => setUseWallet(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                />
+                <span className="min-w-0 text-sm text-gray-700 dark:text-neutral-200">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <Wallet aria-hidden="true" className="h-4 w-4" />
+                    {t.billing?.wallet?.useWallet || "Dùng số dư ví cho đơn này"}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-gray-500 dark:text-neutral-400">
+                    {(t.billing?.wallet?.availableBalance ||
+                      "Số dư khả dụng: {{amount}}").replace(
+                      "{{amount}}",
+                      `${(
+                        Number(wallet.paidBalanceVnd || 0) +
+                        Number(wallet.promoBalanceVnd || 0)
+                      ).toLocaleString(amountLocale)}₫`,
+                    )}
+                  </span>
+                  {walletFrozen && (
+                    <span className="mt-1 block text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {t.billing?.wallet?.frozenDesc}
+                    </span>
+                  )}
+                </span>
+              </label>
+            </div>
           </div>
 
           {/* Payment Method Selector */}
@@ -181,6 +325,12 @@ const CheckoutPage = () => {
             t={t}
             selectedMethod={selectedMethod}
             onMethodChange={setSelectedMethod}
+            allowedProviders={["PayOS", "MoMo", "PayPal", "Stripe"]}
+            selectedCurrency={selectedCurrency}
+            onCurrencyChange={setSelectedCurrency}
+            fxRates={fxRates}
+            amountVnd={effectivePlan?.price}
+            language={language}
           />
         </div>
 
@@ -189,8 +339,8 @@ const CheckoutPage = () => {
           <PaymentSummaryBox
             t={t}
             language={language}
-            plan={plan}
-            isProcessing={isCheckoutLoading}
+            plan={effectivePlan}
+            isProcessing={isCheckoutLoading || isBillingCheckoutLoading}
             onSubmit={handleCheckoutSubmit}
           />
         </div>

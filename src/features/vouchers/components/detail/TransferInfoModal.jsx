@@ -1,23 +1,25 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { Copy, Check, QrCode } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
 import { toast } from "react-hot-toast"
 import Modal from "@/shared/components/ui/Modal"
-import Divider from "@/shared/components/ui/Divider"
 import { Skeleton } from "@/shared/components/ui/indicators"
 import { IconButton } from "@/shared/components/ui/buttons"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
+import { resolveNapasQrPayload } from "@/shared/utils/napasQrPayload"
 import { useGetVoucherDepositInfoQuery } from "../../api/vouchersApi"
 import { formatCurrency } from "../../utils/voucherTransforms"
 
 /**
  * TransferInfoModal - Modal hiển thị thông tin chuyển khoản cọc (BR-VC-GV-21)
  * Styled identically to Step2TeacherDeposit for UI consistency.
+ *
+ * The banking QR is generated offline from CatSpeak-owned bank data (Ticket #20):
+ * no remote QR image provider is ever contacted.
  */
 const TransferInfoModal = ({ open = false, onClose, voucher = {} }) => {
   const { t } = useLanguage()
   const [copiedField, setCopiedField] = useState(null)
-  const [failedQrUrl, setFailedQrUrl] = useState(null)
 
   // 1. Fetch deposit info from GET /api/vouchers/{id}/deposit-info
   const { data: depositInfoData, isLoading: isLoadingDepositInfo } =
@@ -39,12 +41,27 @@ const TransferInfoModal = ({ open = false, onClose, voucher = {} }) => {
     depositInfo.bankAccountName || "NGUYEN PHAM DANG QUANG"
   const bankAccountNumber = depositInfo.bankAccountNumber || "30218037"
 
-  const fallbackVietQrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankName)}-${encodeURIComponent(bankAccountNumber)}-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(
-    transactionContent,
-  )}&accountName=${encodeURIComponent(bankAccountName)}`
-  const vietQrUrl =
-    getSafeRasterImageUrl(depositInfo.vietQrUrl) || fallbackVietQrUrl
-  const qrLoadError = Boolean(vietQrUrl) && failedQrUrl === vietQrUrl
+  // Deterministic NAPAS 247 EMVCo payload; a backend-provided payload is accepted only
+  // when its CRC verifies, otherwise it is regenerated locally.
+  const napasPayload = useMemo(
+    () =>
+      resolveNapasQrPayload({
+        napasQrPayload: depositInfo.napasQrPayload,
+        bankBin: depositInfo.bankBin,
+        bankName,
+        accountNumber: bankAccountNumber,
+        amountVnd: depositAmount,
+        purpose: transactionContent,
+      }),
+    [
+      depositInfo.napasQrPayload,
+      depositInfo.bankBin,
+      bankName,
+      bankAccountNumber,
+      depositAmount,
+      transactionContent,
+    ],
+  )
 
   const handleCopy = (text, fieldName) => {
     if (!text) return
@@ -74,22 +91,33 @@ const TransferInfoModal = ({ open = false, onClose, voucher = {} }) => {
           <div className="max-w-[200px] sm:max-w-[220px] md:max-w-[240px] w-full relative aspect-square flex items-center justify-center bg-white rounded-2xl p-2 border border-border dark:border-[#3F3F3F]">
             {isLoadingDepositInfo ? (
               <Skeleton className="w-full aspect-square rounded-xl" />
-            ) : qrLoadError ? (
+            ) : napasPayload ? (
+              <QRCodeSVG
+                data-testid="napas-qr-svg"
+                value={napasPayload}
+                level="M"
+                marginSize={1}
+                bgColor="#FFFFFF"
+                fgColor="#000000"
+                title={
+                  t?.vouchers?.deposit?.qrInstruction ||
+                  "Quét mã QR bằng ứng dụng ngân hàng"
+                }
+                className="w-full h-full rounded-xl"
+              />
+            ) : (
               <div
+                data-testid="napas-qr-fallback"
                 className="w-full aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 text-slate-600 p-4 text-center"
                 role="img"
-                aria-label="VietQR fallback"
+                aria-label={
+                  t?.vouchers?.deposit?.qrUnavailable ||
+                  "Không tạo được mã QR chuyển khoản"
+                }
               >
                 <QrCode className="w-16 h-16 text-slate-700" aria-hidden="true" />
                 <span className="text-xs font-medium">{bankAccountNumber}</span>
               </div>
-            ) : (
-              <img
-                src={vietQrUrl}
-                alt="VietQR CatSpeak"
-                className="w-full aspect-square object-contain rounded-xl"
-                onError={() => setFailedQrUrl(vietQrUrl)}
-              />
             )}
           </div>
           <span className="text-sm text-secondary dark:text-neutral-400 text-center">

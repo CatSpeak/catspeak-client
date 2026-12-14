@@ -60,7 +60,14 @@ const VerificationCard = ({
   const ins = t.profile?.instructor || {}
 
   const bankLabel = bankAccount
-    ? [bankAccount.bankShortName, maskAccountNumber(bankAccount.accountNumber)]
+    ? [
+        bankAccount.bankShortName,
+        maskAccountNumber(
+          bankAccount.accountNumberMasked ||
+            bankAccount.maskedAccountNumber ||
+            bankAccount.accountNumber,
+        ),
+      ]
         .filter(Boolean)
         .join(" ")
     : ""

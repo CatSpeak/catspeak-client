@@ -686,6 +686,40 @@ const parseNumberOrNull = (value) => {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+/**
+ * Ticket 23D: the pending-class payload forwarded to the backend as
+ * `classDataJson`. Exported so the legacy `createClass` free flow and the
+ * unified `v1/billing/checkout` ClassOpeningFee flow send byte-identical data.
+ */
+export const buildPendingClassData = (data = {}) => ({
+  courseId: parseIntegerOrNull(data.courseId),
+  voucherId: parseIntegerOrNull(data.voucherId),
+  ...normalizeClassCreationParticipants(data),
+  name: data.title || data.name,
+  language: data.language ? data.language.toUpperCase() : "",
+  levels: data.levels || [],
+  enrollmentStart: data.enrollmentStart || null,
+  enrollmentEnd: data.enrollmentEnd || null,
+  startDate: data.startDate || null,
+  retentionDays: parseIntegerOrNull(data.retentionDays ?? data.archiveRetentionDays),
+  archiveRetentionDays: parseIntegerOrNull(data.retentionDays ?? data.archiveRetentionDays),
+  schedule: getClassSchedule(data),
+  capacity: parseIntegerOrNull(data.slots ?? data.capacity),
+  totalSessions: parseIntegerOrNull(data.totalSessions),
+  price: parseNumberOrNull(data.tuitionFee ?? data.price),
+  description: data.description || "",
+  timezone: data.timezone || "Asia/Ho_Chi_Minh",
+  requireMinimumAttendance: Boolean(data.requireMinimumAttendance ?? data.requireMinAttendance),
+  minimumAttendanceRate: (data.requireMinimumAttendance ?? data.requireMinAttendance)
+    ? parseIntegerOrNull(data.minimumAttendanceRate ?? data.minAttendanceRate)
+    : null,
+  lateAttendancePolicy: data.lateAttendancePolicy ?? (data.includeLateAttendance === false ? "IgnoreLate" : "CountLate"),
+  recurrenceFrequency: data.recurrenceFrequency || null,
+  recurrenceInterval: parseIntegerOrNull(data.recurrenceInterval),
+  recurrenceEndType: data.recurrenceEndType || null,
+  recurrenceEndDate: data.recurrenceEndDate || null,
+})
+
 const buildCreateClassFormData = (data) =>
   buildFormData({
     CourseId: parseIntegerOrNull(data.courseId),
@@ -1377,7 +1411,6 @@ export const coursesApi = baseApi.injectEndpoints({
     // - capacity > 6: paid → response has checkoutUrl for PayOS redirect
     createClass: builder.mutation({
       query: (data) => {
-        const schedule = getClassSchedule(data)
         const fallbackCancelUrl =
           window.location.origin + window.location.pathname
         let cancelUrl = fallbackCancelUrl
@@ -1394,40 +1427,12 @@ export const coursesApi = baseApi.injectEndpoints({
             // Fall back to the current same-origin form URL.
           }
         }
-        const pendingClassData = {
-          courseId: parseIntegerOrNull(data.courseId),
-          voucherId: parseIntegerOrNull(data.voucherId),
-          ...normalizeClassCreationParticipants(data),
-          name: data.title || data.name,
-          language: data.language ? data.language.toUpperCase() : "",
-          levels: data.levels || [],
-          enrollmentStart: data.enrollmentStart || null,
-          enrollmentEnd: data.enrollmentEnd || null,
-          startDate: data.startDate || null,
-          retentionDays: parseIntegerOrNull(data.retentionDays ?? data.archiveRetentionDays),
-          archiveRetentionDays: parseIntegerOrNull(data.retentionDays ?? data.archiveRetentionDays),
-          schedule,
-          capacity: parseIntegerOrNull(data.slots ?? data.capacity),
-          totalSessions: parseIntegerOrNull(data.totalSessions),
-          price: parseNumberOrNull(data.tuitionFee ?? data.price),
-          description: data.description || "",
-          timezone: data.timezone || "Asia/Ho_Chi_Minh",
-          requireMinimumAttendance: Boolean(data.requireMinimumAttendance ?? data.requireMinAttendance),
-          minimumAttendanceRate: (data.requireMinimumAttendance ?? data.requireMinAttendance)
-            ? parseIntegerOrNull(data.minimumAttendanceRate ?? data.minAttendanceRate)
-            : null,
-          lateAttendancePolicy: data.lateAttendancePolicy ?? (data.includeLateAttendance === false ? "IgnoreLate" : "CountLate"),
-          recurrenceFrequency: data.recurrenceFrequency || null,
-          recurrenceInterval: parseIntegerOrNull(data.recurrenceInterval),
-          recurrenceEndType: data.recurrenceEndType || null,
-          recurrenceEndDate: data.recurrenceEndDate || null,
-        }
         return {
           url: "/v1/Payments/checkout",
           method: "POST",
           body: {
             paymentType: "ClassOpeningFee",
-            pendingClassData: JSON.stringify(pendingClassData),
+            pendingClassData: JSON.stringify(buildPendingClassData(data)),
             returnUrl:
               window.location.origin + "/workspace/classes/all-classes",
             cancelUrl,

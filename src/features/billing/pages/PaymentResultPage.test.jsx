@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -7,11 +7,15 @@ const mocks = vi.hoisted(() => ({
   search: "?orderCode=12345",
   navigate: vi.fn(),
   result: { data: null, isLoading: true, isError: false },
+  billingOrder: { data: undefined, isLoading: false, isError: false },
   history: { data: [], isLoading: false },
   historyOptions: undefined,
   resultOptions: undefined,
+  billingOrderOptions: undefined,
   cancelPayment: vi.fn(),
 }))
+
+const langState = vi.hoisted(() => ({ language: "en" }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -36,44 +40,45 @@ vi.mock("@/store/api/paymentsApi", () => ({
     mocks.resultOptions = { orderCode, options }
     return mocks.result
   },
+  useGetBillingOrderQuery: (orderCode, options) => {
+    mocks.billingOrderOptions = { orderCode, options }
+    return mocks.billingOrder
+  },
   useCancelPaymentMutation: () => [mocks.cancelPayment, { isLoading: false }],
 }))
 
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({
-    t: {
-      billing: {
-        result: {
-          processing: "PROCESSING",
-          successTitle: "SUCCESS_TITLE",
-          successSubtitle: "SUCCESS_SUB",
-          pendingTitle: "PENDING_TITLE",
-          pendingSubtitle: "PENDING_SUB",
-          cancelledTitle: "CANCELLED_TITLE",
-          cancelledSubtitle: "CANCELLED_SUB",
-          failedTitle: "FAILED_TITLE",
-          failedSubtitle: "FAILED_SUB",
-          missingOrderCode: "MISSING_ORDER_CODE",
-          returnToBilling: "RETURN_TO_BILLING",
-          cancelling: "CANCELLING",
-        },
-        history: { columns: { orderCode: "ORDER_CODE" } },
-      },
-    },
-  }),
-}))
+vi.mock("@/shared/context/LanguageContext", async () => {
+  const en = (await import("@/features/billing/i18n/en")).default
+  const vi = (await import("@/features/billing/i18n/vi")).default
+  return {
+    // Minor R2: assert against the real locale modules so a missing
+    // `billing.result` key can never be hidden behind an inline stub.
+    useLanguage: () => ({
+      t: langState.language === "vi" ? vi : en,
+      language: langState.language,
+    }),
+  }
+})
 
 import PaymentResultPage from "./PaymentResultPage"
+import en from "@/features/billing/i18n/en"
+import viLocale from "@/features/billing/i18n/vi"
 
 const render = () => renderToStaticMarkup(<PaymentResultPage />)
 
+const enResult = en.billing.result
+const viResult = viLocale.billing.result
+
 describe("PaymentResultPage state machine", () => {
   beforeEach(() => {
+    langState.language = "en"
     mocks.search = "?orderCode=12345"
     mocks.result = { data: null, isLoading: true, isError: false }
+    mocks.billingOrder = { data: undefined, isLoading: false, isError: false }
     mocks.history = { data: [], isLoading: false }
     mocks.historyOptions = undefined
     mocks.resultOptions = undefined
+    mocks.billingOrderOptions = undefined
     mocks.cancelPayment.mockReset()
   })
 
@@ -97,11 +102,67 @@ describe("PaymentResultPage state machine", () => {
     })
   })
 
+  it("queries v1/billing/orders for ?source=v2 and renders the Paid state", () => {
+    mocks.search = "?source=v2&orderCode=424242"
+    mocks.billingOrder = {
+      data: { orderCode: 424242, status: "Paid" },
+      isLoading: false,
+      isError: false,
+    }
+
+    const html = render()
+
+    expect(mocks.billingOrderOptions).toEqual({
+      orderCode: "424242",
+      options: { skip: false },
+    })
+    expect(mocks.resultOptions).toEqual({
+      orderCode: 424242,
+      options: { skip: true },
+    })
+    expect(html).toContain(enResult.successTitle)
+    expect(html).toContain("#424242")
+  })
+
+  it("maps Pending and Expired v2 billing-order statuses without success", () => {
+    mocks.search = "?source=v2&orderCode=424242"
+    mocks.billingOrder = {
+      data: { orderCode: 424242, status: "Pending" },
+      isLoading: false,
+      isError: false,
+    }
+    let html = render()
+    expect(html).toContain(enResult.pendingTitle)
+    expect(html).not.toContain(enResult.successTitle)
+
+    mocks.billingOrder = {
+      data: { orderCode: 424242, status: "Expired" },
+      isLoading: false,
+      isError: false,
+    }
+    html = render()
+    // `billing.result.failedStatusTitle` is not localized yet, so the component
+    // intentionally falls back to the Vietnamese copy.
+    expect(html).toContain("Thanh toán thất bại")
+    expect(html).not.toContain(enResult.pendingTitle)
+    expect(html).not.toContain(enResult.successTitle)
+  })
+
+  it("treats a failed v1/billing/orders lookup as invalid, never success", () => {
+    mocks.search = "?source=v2&orderCode=424242"
+    mocks.billingOrder = { data: undefined, isLoading: false, isError: true }
+
+    const html = render()
+
+    expect(html).toContain(enResult.failedTitle)
+    expect(html).not.toContain(enResult.successTitle)
+  })
+
   it("renders the loading state while the result query is in flight", () => {
     const html = render()
-    expect(html).toContain("PROCESSING")
-    expect(html).not.toContain("SUCCESS_TITLE")
-    expect(html).not.toContain("PENDING_TITLE")
+    expect(html).toContain(enResult.processing)
+    expect(html).not.toContain(enResult.successTitle)
+    expect(html).not.toContain(enResult.pendingTitle)
   })
 
   it("renders success only when the server reports Paid", () => {
@@ -111,10 +172,10 @@ describe("PaymentResultPage state machine", () => {
       isError: false,
     }
     const html = render()
-    expect(html).toContain("SUCCESS_TITLE")
-    expect(html).toContain("SUCCESS_SUB")
+    expect(html).toContain(enResult.successTitle)
+    expect(html).toContain(enResult.successSubtitle)
     expect(html).toContain("#12345")
-    expect(html).not.toContain("PROCESSING")
+    expect(html).not.toContain(enResult.processing)
   })
 
   it("renders the pending state for Pending, never success", () => {
@@ -124,33 +185,33 @@ describe("PaymentResultPage state machine", () => {
       isError: false,
     }
     const html = render()
-    expect(html).toContain("PENDING_TITLE")
-    expect(html).toContain("PENDING_SUB")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).toContain(enResult.pendingTitle)
+    expect(html).toContain(enResult.pendingSubtitle)
+    expect(html).not.toContain(enResult.successTitle)
   })
 
   it("renders the cancelled state for cancel=true, never success", () => {
     mocks.search = "?orderCode=12345&cancel=true"
     const html = render()
-    expect(html).toContain("CANCELLED_TITLE")
-    expect(html).toContain("CANCELLED_SUB")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).toContain(enResult.cancelledTitle)
+    expect(html).toContain(enResult.cancelledSubtitle)
+    expect(html).not.toContain(enResult.successTitle)
   })
 
   it("renders failed_or_invalid when orderCode is missing", () => {
     mocks.search = ""
     const html = render()
-    expect(html).toContain("FAILED_TITLE")
-    expect(html).toContain("MISSING_ORDER_CODE")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).toContain(enResult.failedTitle)
+    expect(html).toContain(enResult.missingOrderCode)
+    expect(html).not.toContain(enResult.successTitle)
   })
 
   it("renders failed_or_invalid on a 404 result error", () => {
     mocks.result = { data: null, isLoading: false, isError: true }
     const html = render()
-    expect(html).toContain("FAILED_TITLE")
-    expect(html).toContain("FAILED_SUB")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).toContain(enResult.failedTitle)
+    expect(html).toContain(enResult.failedSubtitle)
+    expect(html).not.toContain(enResult.successTitle)
   })
 
   it("renders a distinct failed state for Failed status, not the generic invalid copy", () => {
@@ -161,8 +222,8 @@ describe("PaymentResultPage state machine", () => {
     }
     const html = render()
     expect(html).toContain("Thanh toán thất bại")
-    expect(html).not.toContain("FAILED_TITLE")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).not.toContain(enResult.failedTitle)
+    expect(html).not.toContain(enResult.successTitle)
   })
 
   it("renders a distinct refunded state for Refunded status", () => {
@@ -172,10 +233,11 @@ describe("PaymentResultPage state machine", () => {
       isError: false,
     }
     const html = render()
-    expect(html).toContain("Thanh toán đã được hoàn tiền")
+    expect(html).toContain(enResult.refundedTitle)
+    expect(html).toContain(enResult.refundedSubtitle)
     expect(html).toContain("#12345")
-    expect(html).not.toContain("FAILED_TITLE")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).not.toContain(enResult.failedTitle)
+    expect(html).not.toContain(enResult.successTitle)
   })
 
   it("renders failed_or_invalid for an unrecognized status", () => {
@@ -185,7 +247,115 @@ describe("PaymentResultPage state machine", () => {
       isError: false,
     }
     const html = render()
-    expect(html).toContain("FAILED_TITLE")
-    expect(html).not.toContain("SUCCESS_TITLE")
+    expect(html).toContain(enResult.failedTitle)
+    expect(html).not.toContain(enResult.successTitle)
+  })
+})
+
+describe("PaymentResultPage Ticket #25 billing orders", () => {
+  beforeEach(() => {
+    langState.language = "en"
+    mocks.historyOptions = undefined
+    mocks.resultOptions = undefined
+    mocks.billingOrderOptions = undefined
+    mocks.result = { data: null, isLoading: true, isError: false }
+  })
+
+  it("resolves an alphanumeric CS order code for ?source=v2", () => {
+    mocks.search = "?source=v2&orderCode=CS20261214ABC"
+    mocks.billingOrder = {
+      data: { orderCode: "CS20261214ABC", status: "Paid" },
+      isLoading: false,
+      isError: false,
+    }
+
+    const html = render()
+
+    expect(mocks.billingOrderOptions).toEqual({
+      orderCode: "CS20261214ABC",
+      options: { skip: false },
+    })
+    expect(mocks.resultOptions).toEqual({
+      orderCode: null,
+      options: { skip: true },
+    })
+    expect(html).toContain(enResult.successTitle)
+    expect(html).toContain("#CS20261214ABC")
+    expect(html).not.toContain(enResult.failedTitle)
+  })
+
+  it("shows a USD presentment snapshot with FX provenance", () => {
+    mocks.search = "?source=v2&orderCode=CS20261214ABC"
+    mocks.billingOrder = {
+      data: {
+        orderCode: "CS20261214ABC",
+        status: "Paid",
+        presentmentCurrency: "USD",
+        presentmentAmountMinor: 1234,
+        totalDueVnd: 1000000,
+        fxSource: "VietcombankXml",
+      },
+      isLoading: false,
+      isError: false,
+    }
+
+    const html = render()
+
+    expect(html).toContain('data-testid="billing-presentment-summary"')
+    expect(enResult.presentmentCharged).toBe("Charged: {{amount}}")
+    expect(html).toContain("Charged: $12.34")
+    expect(html).toContain("≈ 1,000,000₫ (VND)")
+    expect(html).toContain("FX: VietcombankXml")
+    expect(html).toContain(enResult.successTitle)
+  })
+
+  it("shows a JPY presentment snapshot with zero decimals", () => {
+    mocks.search = "?source=v2&orderCode=CS20261214ABC"
+    mocks.billingOrder = {
+      data: {
+        orderCode: "CS20261214ABC",
+        status: "Paid",
+        presentmentCurrency: "JPY",
+        presentmentAmountMinor: 9200,
+        totalDueVnd: 1518000,
+        fxSource: "VietcombankXml",
+      },
+      isLoading: false,
+      isError: false,
+    }
+
+    const html = render()
+
+    expect(html).toContain("Charged: ¥9,200")
+    expect(html).toContain("≈ 1,518,000₫ (VND)")
+    expect(html).not.toContain("$9,200")
+  })
+
+  it("uses the vi locale keys and vi-VN number formatting for the snapshot", () => {
+    langState.language = "vi"
+    mocks.search = "?source=v2&orderCode=CS20261214ABC"
+    mocks.billingOrder = {
+      data: {
+        orderCode: "CS20261214ABC",
+        status: "Paid",
+        presentmentCurrency: "USD",
+        presentmentAmountMinor: 1234,
+        totalDueVnd: 1000000,
+        fxSource: "VietcombankXml",
+      },
+      isLoading: false,
+      isError: false,
+    }
+
+    const html = render()
+
+    expect(viResult.presentmentCharged).toBe("Đã thanh toán: {{amount}}")
+    expect(viResult.presentmentVndEquivalent).toBe("≈ {{amount}} (VND)")
+    expect(viResult.fxSource).toBe("Tỷ giá: {{source}}")
+    expect(html).toContain("Đã thanh toán: $12,34")
+    expect(html).toContain("≈ 1.000.000₫ (VND)")
+    expect(html).toContain("Tỷ giá: VietcombankXml")
+    expect(html).toContain(viResult.successTitle)
+    expect(html).not.toContain("Charged: $12.34")
   })
 })

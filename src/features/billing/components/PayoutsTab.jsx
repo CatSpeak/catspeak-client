@@ -1,19 +1,23 @@
-import React from "react"
+import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   AlertCircle,
   ArrowRight,
   Banknote,
   Building2,
+  FileText,
   Landmark,
   Loader2,
   ReceiptText,
   RefreshCw,
+  ShieldCheck,
   Wallet,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import useRoleOverride from "@/features/courses/components/RoleSwitcher"
 import { useGetPayoutHistoryQuery } from "../api/payoutsApi"
+import TeacherTaxProfilePanel from "./TeacherTaxProfilePanel"
+import TeacherB2BInvoicesPanel from "./TeacherB2BInvoicesPanel"
 
 const STATUS_STYLES = {
   PendingApproval:
@@ -49,6 +53,23 @@ const PayoutsTab = () => {
   const { isTeacher } = useRoleOverride()
   const pt = t.billing?.payouts || {}
 
+  const [activeTab, setActiveTab] = useState("payouts")
+
+  const tabs = [
+    { id: "payouts", label: pt.subTabs?.payouts || "", Icon: Wallet },
+    { id: "tax", label: pt.subTabs?.tax || "", Icon: ShieldCheck },
+    { id: "b2b", label: pt.subTabs?.b2b || "", Icon: FileText },
+  ]
+
+  const handleTabKeyDown = (event, index) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
+    event.preventDefault()
+    const offset = event.key === "ArrowRight" ? 1 : -1
+    const nextTab = tabs[(index + offset + tabs.length) % tabs.length]
+    setActiveTab(nextTab.id)
+    document.getElementById(`payouts-tab-${nextTab.id}`)?.focus()
+  }
+
   const {
     data: payouts,
     isLoading,
@@ -74,6 +95,46 @@ const PayoutsTab = () => {
 
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
+      {/* Accessible sub-tabs: payouts, tax profile / 08/CK-TNCN, B2B invoices */}
+      <div
+        role="tablist"
+        aria-label={pt.subTabsLabel || ""}
+        className="flex flex-wrap gap-2"
+      >
+        {tabs.map((tab, index) => {
+          const isActive = activeTab === tab.id
+          const Icon = tab.Icon
+          return (
+            <button
+              key={tab.id}
+              id={`payouts-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-controls={`payouts-panel-${tab.id}`}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
+                isActive
+                  ? "border-[#990011] bg-[#990011] text-white dark:border-[#FF6B6B] dark:bg-[#FF6B6B] dark:text-[#1A1A1A]"
+                  : "border-[#DEE0E5] bg-white text-[#14171F] hover:bg-[#F7F7F8] dark:border-[#3F3F3F] dark:bg-[#202020] dark:text-white dark:hover:bg-[#2A2A2A]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {activeTab === "payouts" && (
+        <div
+          role="tabpanel"
+          id="payouts-panel-payouts"
+          aria-labelledby="payouts-tab-payouts"
+          className="space-y-4"
+        >
       {/* Quick actions overview */}
       <section className="rounded-xl border border-[#DEE0E5] bg-white p-4 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A] sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -322,6 +383,28 @@ const PayoutsTab = () => {
           </>
         )}
       </section>
+        </div>
+      )}
+
+      {activeTab === "tax" && (
+        <div
+          role="tabpanel"
+          id="payouts-panel-tax"
+          aria-labelledby="payouts-tab-tax"
+        >
+          <TeacherTaxProfilePanel />
+        </div>
+      )}
+
+      {activeTab === "b2b" && (
+        <div
+          role="tabpanel"
+          id="payouts-panel-b2b"
+          aria-labelledby="payouts-tab-b2b"
+        >
+          <TeacherB2BInvoicesPanel />
+        </div>
+      )}
     </div>
   )
 }

@@ -519,7 +519,16 @@ export default {
     bankOtpWillSendTo: "Mã xác thực (OTP) sẽ được gửi về email của bạn:",
     bankOtpHelper: "Mã xác thực đã được gửi đến email của bạn.",
     bankOtpInputLabel: "Nhập mã xác thực (OTP)",
-    bankAccountNumberInvalid: "Số tài khoản phải có từ 6 đến 34 ký tự",
+    bankAccountNumberInvalid: "Số tài khoản phải có từ 6 đến 19 ký tự chữ và số",
+    bankConfirmAccountNumber: "Xác nhận số tài khoản",
+    bankConfirmAccountNumberPlaceholder: "Nhập lại số tài khoản để xác nhận",
+    bankAccountMismatch: "Số tài khoản xác nhận không khớp",
+    bankAccountHolderPreview: "Tên in trên tài khoản: {name}",
+    bankOtpLockedOut:
+      "Bạn đã nhập sai mã xác thực quá số lần cho phép. Vui lòng thử lại sau 15 phút.",
+    bankOtpLockoutHint:
+      "Nhập sai mã 5 lần, xác thực sẽ bị tạm khóa trong 15 phút.",
+    bankOtpResendCountdown: "Gửi lại mã sau {time}",
     bankNoAccount: "Chưa có tài khoản ngân hàng",
     bankOtpRequired: "Vui lòng nhập mã xác thực",
     bankOtpInvalid: "Mã xác thực không hợp lệ hoặc đã hết hạn",
@@ -528,7 +537,7 @@ export default {
     bankVerifyError:
       "Không thể xác thực tài khoản ngân hàng. Vui lòng kiểm tra lại số tài khoản.",
     bankAccountHolderPlaceholder: "Nhập tên chủ tài khoản...",
-    bankAccountHolderInvalid: "Tên chủ tài khoản phải từ 2 đến 100 ký tự",
+    bankAccountHolderInvalid: "Tên chủ tài khoản phải từ 2 đến 70 ký tự",
     bankUnverifiedWarning:
       "Tài khoản chưa được ngân hàng xác thực tự động. Vui lòng kiểm tra kỹ thông tin trước khi tiếp tục.",
     bankManualInfo: "Thông tin tài khoản mới (tự nhập)",

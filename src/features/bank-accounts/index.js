@@ -2,12 +2,9 @@
 export {
   instructorBankAccountsApi,
   useGetBanksQuery,
-  useVerifyBankAccountMutation,
   useGetInstructorBankAccountsQuery,
-  useAddInstructorBankAccountMutation,
-  useGetInstructorBankAccountByIdQuery,
-  useDeleteInstructorBankAccountMutation,
-  useSetDefaultInstructorBankAccountMutation,
+  useRequestBankAccountOtpMutation,
+  useConfirmBankAccountChangeMutation,
 } from "./api/instructorBankAccountsApi"
 
 // Custom Hooks Exports
@@ -26,4 +23,4 @@ export { default as AddBankAccountModal } from "./components/AddBankAccountModal
 export { default as BankCardBackground } from "./components/BankCardBackground"
 export { default as BankListSkeleton } from "./components/BankListSkeleton"
 export { default as BankAccountCardSkeleton } from "./components/BankAccountCardSkeleton"
-
+export { default as BankLogo } from "./components/BankLogo"

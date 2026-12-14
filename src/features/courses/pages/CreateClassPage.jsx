@@ -48,12 +48,14 @@ import {
 import {
   formatCurrency,
   formatCurrencyVND,
-  getSafeMediaUrl,
 } from "../utils/courseUtils"
+import { getSafeGatewayCheckoutUrl } from "@/features/billing/utils/safeBillingUrl"
+import PayOSQrCheckoutPanel from "@/features/billing/components/PayOSQrCheckoutPanel"
 import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 import { parseLocalDateString, toLocalDateString } from "../utils/dateUtils"
 
 import { useClassFormReducer } from "../hooks/useClassFormReducer"
+import { useClassOpeningFeeCheckout } from "../hooks/useClassOpeningFeeCheckout"
 import { resolveClassErrorMessage } from "../utils/classErrorMessages"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import ClassScheduleCalendarPreview from "../components/ClassScheduleCalendarPreview"
@@ -457,6 +459,14 @@ const CreateClassPage = () => {
     fileInputRef.current?.click()
   }
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
+  // Ticket 23D: unified PayOS ClassOpeningFee checkout stays on this page.
+  const {
+    classOpeningFeeOrder: payosOrder,
+    setClassOpeningFeeOrder: setPayosOrder,
+    startClassOpeningFeeCheckout,
+    settleClassOpeningFee,
+    clearClassOpeningFeeOrder,
+  } = useClassOpeningFeeCheckout()
   const safeThumbnailPreviewUrl = getSafeRasterImageUrl(thumbnailPreview)
   const thumbnailError =
     Boolean(safeThumbnailPreviewUrl) &&
@@ -794,6 +804,29 @@ const CreateClassPage = () => {
         toast.success(cc.toastUpdateSuccess || "Class updated successfully!")
         navigate("/workspace/classes/all-classes")
       } else {
+        // Ticket 23D: a paid ClassOpeningFee is priced server-side by
+        // `v1/billing/checkout`; free classes still provision immediately
+        // through `createClass` (`v1/Payments/checkout`).
+        if (Number(feeDetails?.openingFee) > 0) {
+          const billingOrder = await startClassOpeningFeeCheckout(payload)
+          if (
+            !mountedRef.current
+            || activeFormInstanceKeyRef.current !== submittedFormKey
+          ) {
+            return
+          }
+          if (billingOrder?.isWalletOnly) {
+            settleClassOpeningFee()
+            return
+          }
+          setPayosOrder(billingOrder)
+          toast.success(
+            cc.toastRedirectPayment ||
+              "Quét mã QR để thanh toán phí mở lớp.",
+          )
+          return
+        }
+
         request = createClass(payload)
         activeMutationRequestRef.current = request
         const result = await request.unwrap()
@@ -813,9 +846,25 @@ const CreateClassPage = () => {
         }
 
         const rawCheckoutUrl = resultPayload.checkoutUrl || resultPayload.paymentUrl || resultPayload.checkout_url
-        const checkoutUrl = rawCheckoutUrl ? getSafeMediaUrl(rawCheckoutUrl) : null
 
-        if (checkoutUrl) {
+        // Ticket 23D: the unified checkout returns a PayOS order with a QR
+        // payload; render it inline instead of leaving the page.
+        if (resultPayload.orderCode && (resultPayload.qrPayload || resultPayload.isWalletOnly || resultPayload.gatewayDueVnd === 0)) {
+          setPayosOrder(resultPayload)
+          toast.success(cc.toastRedirectPayment || "Quét mã QR để thanh toán phí mở lớp.")
+          return
+        }
+
+        if (rawCheckoutUrl) {
+          const checkoutUrl = getSafeGatewayCheckoutUrl(rawCheckoutUrl, {
+            allowSandbox: import.meta.env.DEV,
+          })
+          if (!checkoutUrl) {
+            toast.error(
+              cc.toastInvalidPaymentUrl || "Invalid payment link. Please try again.",
+            )
+            return
+          }
           toast.success(cc.toastRedirectPayment || "Redirecting to payment...")
           window.location.assign(checkoutUrl)
         } else {
@@ -974,6 +1023,14 @@ const CreateClassPage = () => {
       </div>
 
       {/* ─── Main Form Box ─── */}
+      {payosOrder && (
+        <PayOSQrCheckoutPanel
+          order={payosOrder}
+          onPaid={settleClassOpeningFee}
+          onExpired={clearClassOpeningFeeOrder}
+        />
+      )}
+
       <form
         onSubmit={handleSubmit}
         aria-busy={isFormBusy}

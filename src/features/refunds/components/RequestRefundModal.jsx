@@ -6,6 +6,7 @@ import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import { useGetBanksQuery } from "@/features/bank-accounts/api/instructorBankAccountsApi"
+import BankLogo from "@/features/bank-accounts/components/BankLogo"
 import RefundIneligibleModal from "./RefundIneligibleModal"
 import RefundEligibleModal from "./RefundEligibleModal"
 import RefundSuccessModal from "./RefundSuccessModal"
@@ -16,7 +17,6 @@ import {
 import {
   AlertCircle,
   Loader2,
-  Building2,
   ArrowLeft,
 } from "lucide-react"
 
@@ -252,20 +252,24 @@ export default function RequestRefundModal({
             {selectedBank ? (
               <div className="p-3 border border-gray-300 dark:border-[#3F3F3F] rounded-xl flex items-center justify-between bg-white dark:bg-[#242424] shadow-sm">
                 <div className="flex items-center gap-3">
-                  {selectedBank.logo ? (
-                    <img
-                      src={selectedBank.logo}
-                      alt={selectedBank.name || selectedBank.shortName}
-                      className="w-8 h-8 object-contain rounded"
-                    />
-                  ) : (
-                    <Building2 className="w-6 h-6 text-gray-400 dark:text-neutral-500" />
-                  )}
+                  <BankLogo
+                    logoKey={selectedBank.logoKey}
+                    logo={selectedBank.logo}
+                    name={
+                      selectedBank.shortName ||
+                      selectedBank.fullName ||
+                      selectedBank.name
+                    }
+                    size={32}
+                    className="rounded"
+                  />
                   <div>
                     <p className="text-sm font-bold text-gray-800 dark:text-white">
-                      {selectedBank.shortName || selectedBank.name}
+                      {selectedBank.shortName || selectedBank.fullName || selectedBank.name}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-neutral-400">{selectedBank.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-neutral-400">
+                      {selectedBank.fullName || selectedBank.name}
+                    </p>
                   </div>
                 </div>
                 <button
@@ -315,21 +319,19 @@ export default function RequestRefundModal({
                           }}
                           className="w-full text-left p-2.5 hover:bg-gray-50 dark:hover:bg-[#2A2A2A] flex items-center gap-3 transition-colors"
                         >
-                          {bank.logo ? (
-                            <img
-                              src={bank.logo}
-                              alt={bank.shortName}
-                              className="w-7 h-7 object-contain rounded"
-                            />
-                          ) : (
-                            <Building2 className="w-5 h-5 text-gray-400 dark:text-neutral-500" />
-                          )}
+                          <BankLogo
+                            logoKey={bank.logoKey}
+                            logo={bank.logo}
+                            name={bank.shortName || bank.fullName || bank.name}
+                            size={28}
+                            className="rounded"
+                          />
                           <div>
                             <span className="text-xs font-bold text-gray-800 dark:text-white block">
-                              {bank.shortName || bank.name}
+                              {bank.shortName || bank.fullName || bank.name}
                             </span>
                             <span className="text-[11px] text-gray-400 dark:text-neutral-400 block truncate">
-                              {bank.name}
+                              {bank.fullName || bank.name}
                             </span>
                           </div>
                         </button>

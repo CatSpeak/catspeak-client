@@ -1,21 +1,20 @@
 import React, { useState } from "react"
-import { Copy, Check, QrCode } from "lucide-react"
+import { useDispatch } from "react-redux"
+import { QrCode, ShieldCheck, Wallet } from "lucide-react"
 import { toast } from "react-hot-toast"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import Divider from "@/shared/components/ui/Divider"
 import Banner from "@/shared/components/ui/Banner"
 import { Checkbox } from "@/shared/components/ui/inputs"
-import { PillButton, IconButton } from "@/shared/components/ui/buttons"
-import { LoadingSpinner, Skeleton } from "@/shared/components/ui/indicators"
+import { PillButton } from "@/shared/components/ui/buttons"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 import PolicyModal from "@/features/auth/components/popups/PolicyModal"
-import {
-  useGetVoucherDepositInfoQuery,
-  useSubmitVoucherDepositMutation,
-} from "../../api/vouchersApi"
+import { useCreateBillingCheckoutMutation } from "@/store/api/paymentsApi"
+import { baseApi } from "@/store/api/baseApi"
+import { useGetVoucherDepositInfoQuery } from "../../api/vouchersApi"
 import { formatCurrency } from "../../utils/voucherTransforms"
-import { DISCOUNT_TYPES } from "../../constants/voucherConstants"
+import { DISCOUNT_TYPES, VOUCHER_DEPOSIT_INVALIDATION_TAGS } from "../../constants/voucherConstants"
+import PayOSQrCheckoutPanel from "@/features/billing/components/PayOSQrCheckoutPanel"
 
 const Step2TeacherDeposit = ({
   voucherId,
@@ -29,21 +28,24 @@ const Step2TeacherDeposit = ({
   isSavingDraft = false,
 }) => {
   const { t } = useLanguage()
-  const [copiedField, setCopiedField] = useState(null)
+  const dispatch = useDispatch()
   const [agreedTerms, setAgreedTerms] = useState(false)
-  const [isConfirming, setIsConfirming] = useState(false)
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false)
-  const [failedQrUrl, setFailedQrUrl] = useState(null)
+  const [isStarting, setIsStarting] = useState(false)
+  const [checkoutOrder, setCheckoutOrder] = useState(null)
+  const [useWallet, setUseWallet] = useState(false)
+  const pt = t.billing?.payos || {}
 
-  // 1. Fetch official bank details & VietQR image URL from backend
-  const { data: depositInfoData, isLoading: isLoadingDepositInfo } =
+  const invalidateDepositCaches = () =>
+    dispatch(baseApi.util.invalidateTags(VOUCHER_DEPOSIT_INVALIDATION_TAGS))
+
+  // The backend remains the source of truth for the deposit amount.
+  const { data: depositInfoData } =
     useGetVoucherDepositInfoQuery(voucherId, {
       skip: !voucherId,
     })
 
-  // 2. Mutation to submit deposit confirmation (PendingDeposit -> PendingApproval)
-  const [submitVoucherDeposit, { isLoading: isSubmittingDeposit }] =
-    useSubmitVoucherDepositMutation()
+  const [createBillingCheckout] = useCreateBillingCheckoutMutation()
 
   const depositInfo = depositInfoData?.data || depositInfoData || {}
 
@@ -53,42 +55,16 @@ const Step2TeacherDeposit = ({
       ? Number(depositInfo.amount)
       : estimatedDeposit
 
-  // Bank transfer content (prefer backend transactionContent, fallback to form code)
   const transactionContent = depositInfo.transactionContent || form.code || ""
 
-  // Bank details with backend fallback defaults (ACB)
-  const bankName = depositInfo.bankName || "ACB"
-  const bankAccountName =
-    depositInfo.bankAccountName || "NGUYEN PHAM DANG QUANG"
-  const bankAccountNumber = depositInfo.bankAccountNumber || "30218037"
-
-  // VietQR direct image URL (prefer backend direct URL)
-  const fallbackVietQrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankName)}-${encodeURIComponent(bankAccountNumber)}-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(
-    transactionContent,
-  )}&accountName=${encodeURIComponent(bankAccountName)}`
-  const vietQrUrl =
-    getSafeRasterImageUrl(depositInfo.vietQrUrl) || fallbackVietQrUrl
-  const qrLoadError = Boolean(vietQrUrl) && failedQrUrl === vietQrUrl
-
-  const handleCopy = (text, fieldName) => {
-    if (!text) return
-    navigator.clipboard.writeText(String(text))
-    setCopiedField(fieldName)
-    const successMsg = t?.vouchers?.deposit?.copySuccess
-      ? t.vouchers.deposit.copySuccess.replace("{{field}}", fieldName)
-      : `Đã sao chép ${fieldName}!`
-    toast.success(successMsg)
-    setTimeout(() => setCopiedField(null), 2000)
-  }
-
   // A voucher that already exists in PendingDeposit must NOT be PUT-ed again
-  // (only Draft/Rejected are updatable); it only needs submit-deposit.
+  // (only Draft/Rejected are updatable); it only needs the deposit checkout.
   const isAlreadyPendingDeposit =
     voucherStatus === "PendingDeposit" || voucherStatus === 6
 
   const handleConfirmDeposit = async () => {
     let targetVoucherId = voucherId
-    setIsConfirming(true)
+    setIsStarting(true)
 
     try {
       if (targetVoucherId && !isAlreadyPendingDeposit && saveVoucher) {
@@ -106,35 +82,58 @@ const Step2TeacherDeposit = ({
         return
       }
 
-      // Transition PendingDeposit -> PendingApproval.
-      if (targetVoucherId) {
-        await submitVoucherDeposit(targetVoucherId).unwrap()
-      }
+      if (!targetVoucherId) return
 
-      toast.success(
-        t?.vouchers?.deposit?.submitSuccess ||
-          "Xác nhận đặt cọc thành công! Admin sẽ duyệt kích hoạt voucher trong 24h.",
-      )
+      // Ticket 23D: unified PayOS/wallet VoucherDeposit checkout. The manual
+      // submit-deposit confirmation (and vietqr.io) is retired.
+      const order = await createBillingCheckout({
+        productType: "VoucherDeposit",
+        voucherId: Number(targetVoucherId),
+        useWallet,
+      }).unwrap()
 
-      if (onConfirmSuccess) {
-        onConfirmSuccess({
+      if (order?.isWalletOnly) {
+        invalidateDepositCaches()
+        toast.success(
+          pt.walletOnlySuccess ||
+            t?.vouchers?.deposit?.submitSuccess ||
+            "Thanh toán tiền cọc thành công bằng số dư ví!",
+        )
+        onConfirmSuccess?.({
           code: form.code || transactionContent,
           depositAmount,
+          orderCode: order.orderCode,
         })
-      } else if (onConfirmAndCreate) {
-        onConfirmAndCreate()
+        return
       }
+
+      setCheckoutOrder(order)
     } catch (err) {
-      console.error("[Step2TeacherDeposit] Submit deposit failed:", err)
-      const rawMsg = err?.data?.message || err?.data?.data?.message
+      console.error("[Step2TeacherDeposit] Deposit checkout failed:", err)
+      const rawMsg =
+        err?.data?.message ||
+        err?.data?.data?.message
       const msg =
         rawMsg ||
         t?.vouchers?.deposit?.submitError ||
-        "Có lỗi xảy ra khi xác nhận đặt cọc. Vui lòng thử lại."
+        "Có lỗi xảy ra khi tạo đơn đặt cọc. Vui lòng thử lại."
       toast.error(msg)
     } finally {
-      setIsConfirming(false)
+      setIsStarting(false)
     }
+  }
+
+  const handlePaid = (order) => {
+    invalidateDepositCaches()
+    toast.success(
+      t?.vouchers?.deposit?.submitSuccess ||
+        "Thanh toán tiền cọc thành công! Admin sẽ duyệt kích hoạt voucher trong 24h.",
+    )
+    onConfirmSuccess?.({
+      code: form.code || transactionContent,
+      depositAmount,
+      orderCode: order?.orderCode,
+    })
   }
 
   const isPercent = form.discountType === DISCOUNT_TYPES.PERCENTAGE
@@ -142,184 +141,71 @@ const Step2TeacherDeposit = ({
     ? Number(form.maxDiscountAmount) || 0
     : Number(form.discountValue) || 0
 
-  const isActionLoading = isConfirming || isSubmittingDeposit
+  const isActionLoading = isStarting || isSubmitting
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in duration-200">
-      {/* LEFT COLUMN (8 cols): Thanh toán chuyển khoản (Bank Details & VietQR) */}
+      {/* LEFT COLUMN (8 cols): Unified PayOS/wallet deposit checkout */}
       <div className="lg:col-span-8 space-y-6">
-        <FluentCard className="space-y-4">
-          {/* QR Code Section */}
-          <div className="flex flex-col items-center justify-center space-y-4">
-            <div className="max-w-[240px] sm:max-w-[320px] w-full relative aspect-square flex items-center justify-center">
-              {isLoadingDepositInfo ? (
-                <Skeleton className="w-full aspect-square rounded-xl" />
-              ) : (
-                <div className="bg-white p-2 rounded-2xl shadow-sm">
-                  {qrLoadError ? (
-                    <div
-                      className="w-full aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 text-slate-600 p-4 text-center"
-                      role="img"
-                      aria-label="VietQR fallback"
-                    >
-                      <QrCode className="w-16 h-16 text-slate-700" aria-hidden="true" />
-                      <span className="text-xs font-medium">{bankAccountNumber}</span>
-                    </div>
-                  ) : (
-                    <img
-                      src={vietQrUrl}
-                      alt="VietQR CatSpeak"
-                      className="w-full aspect-square object-contain rounded-xl"
-                      onError={() => setFailedQrUrl(vietQrUrl)}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-            <span className="text-sm text-secondary text-center font-medium">
-              {t?.vouchers?.deposit?.qrInstruction ||
-                "Quét mã QR bằng ứng dụng ngân hàng để tự động điền số tiền và nội dung"}
-            </span>
-          </div>
-
-          <Divider />
-
-          {/* Bank Transfer Details */}
-          <div>
-            {/* Ngân hàng */}
-            <div className="h-[72px] sm:h-[56px] flex items-center justify-between">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full">
-                <span className="text-sm sm:text-base text-secondary">
-                  {t?.vouchers?.deposit?.bankName || "Ngân hàng"}
-                </span>
-                <span>{bankName}</span>
+        {checkoutOrder ? (
+          <PayOSQrCheckoutPanel
+            order={checkoutOrder}
+            onPaid={handlePaid}
+            onExpired={() => setCheckoutOrder(null)}
+          />
+        ) : (
+          <FluentCard className="space-y-4">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-cath-red-700 dark:bg-rose-950/40 dark:text-red-400">
+                <QrCode className="h-8 w-8" aria-hidden="true" />
               </div>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                {pt.depositTitle || "Thanh toán tiền cọc bằng PayOS"}
+              </h3>
+              <p className="max-w-md text-sm text-secondary">
+                {pt.depositDesc ||
+                  "Quét mã QR PayOS hoặc dùng số dư ví để hoàn tất tiền cọc. Hệ thống tự động ghi nhận, không cần chuyển khoản thủ công."}
+              </p>
             </div>
 
-            {/* Chủ tài khoản */}
-            <div className="h-[72px] sm:h-[56px] flex items-center justify-between">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full">
-                <span className="text-sm sm:text-base text-secondary">
-                  {t?.vouchers?.deposit?.accountName || "Chủ tài khoản"}
-                </span>
-                <span>{bankAccountName}</span>
-              </div>
+            <Divider />
+
+            <div className="flex flex-col gap-2 rounded-xl border border-border p-4 dark:border-[#3F3F3F] sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-sm text-secondary">
+                {t?.vouchers?.deposit?.depositAmount || "Số tiền cọc"}
+              </span>
+              <span className="text-xl font-bold text-cath-red-700 dark:text-red-400">
+                {formatCurrency(depositAmount)}
+              </span>
             </div>
 
-            {/* Số tài khoản */}
-            <div className="h-[72px] sm:h-[56px] flex items-center justify-between gap-2">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between flex-1 min-w-0">
-                <span className="text-sm sm:text-base text-secondary">
-                  {t?.vouchers?.deposit?.accountNumber || "Số tài khoản"}
+            {/* Ticket 23D: explicit split-tender opt-in for the deposit. */}
+            <label className="flex min-h-[44px] items-start gap-3 rounded-xl border border-border p-3 dark:border-[#3F3F3F]">
+              <input
+                type="checkbox"
+                checked={useWallet}
+                onChange={(event) => setUseWallet(event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <span className="min-w-0 text-sm text-gray-700 dark:text-neutral-200">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Wallet aria-hidden="true" className="h-4 w-4" />
+                  {t?.billing?.wallet?.useWallet || "Dùng số dư ví cho đơn này"}
                 </span>
-                <span>{bankAccountNumber}</span>
-              </div>
-
-              <IconButton
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  handleCopy(
-                    bankAccountNumber,
-                    t?.vouchers?.deposit?.accountNumber || "Số tài khoản",
-                  )
-                }
-                title="Sao chép"
-              >
-                {copiedField ===
-                (t?.vouchers?.deposit?.accountNumber || "Số tài khoản") ? (
-                  <Check className="text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Copy className="text-secondary" />
-                )}
-              </IconButton>
-            </div>
-
-            {/* Số tiền cọc */}
-            <div className="h-[72px] sm:h-[56px] flex items-center justify-between gap-2">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between flex-1 min-w-0">
-                <span className="text-sm sm:text-base text-secondary">
-                  {t?.vouchers?.deposit?.depositAmount || "Số tiền cọc"}
+                <span className="mt-0.5 block text-xs text-gray-500 dark:text-neutral-400">
+                  {pt.walletHelper ||
+                    "Số dư ví được trừ trước, phần còn lại thanh toán qua PayOS."}
                 </span>
-                <span>{formatCurrency(depositAmount)}</span>
-              </div>
+              </span>
+            </label>
 
-              <IconButton
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  handleCopy(
-                    depositAmount,
-                    t?.vouchers?.deposit?.depositAmount || "Số tiền cọc",
-                  )
-                }
-                title="Sao chép"
-              >
-                {copiedField ===
-                (t?.vouchers?.deposit?.depositAmount || "Số tiền cọc") ? (
-                  <Check className="text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Copy className="text-secondary" />
-                )}
-              </IconButton>
-            </div>
-
-            {/* Highlighted Transaction Content */}
-            <div className="p-4 sm:px-4 sm:py-0 sm:h-[56px] rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-cath-red-700 dark:text-red-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-4">
-              <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                <span className="text-sm sm:text-base text-cath-red-700/80 dark:text-red-400/80 shrink-0">
-                  {t?.vouchers?.deposit?.transactionContent ||
-                    "Nội dung chuyển khoản"}
-                </span>
-                <span className="font-bold break-all sm:text-right">
-                  {transactionContent}
-                </span>
-              </div>
-
-              {/* Desktop Copy Button (>= sm) */}
-              <IconButton
-                size="sm"
-                variant="ghost"
-                className="hidden sm:inline-flex"
-                onClick={() =>
-                  handleCopy(
-                    transactionContent,
-                    t?.vouchers?.deposit?.transactionContent ||
-                      "Nội dung chuyển khoản",
-                  )
-                }
-                title="Sao chép"
-              >
-                {copiedField ===
-                (t?.vouchers?.deposit?.transactionContent ||
-                  "Nội dung chuyển khoản") ? (
-                  <Check className="text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Copy className="text-cath-red-700 dark:text-red-400" />
-                )}
-              </IconButton>
-
-              {/* Mobile Full-width Copy Button (< sm) */}
-              <PillButton
-                type="button"
-                variant="secondary"
-                onClick={() =>
-                  handleCopy(
-                    transactionContent,
-                    t?.vouchers?.deposit?.transactionContent ||
-                      "Nội dung chuyển khoản",
-                  )
-                }
-                startIcon={<Copy className="w-4 h-4" />}
-                className="w-full sm:hidden"
-              >
-                {t?.vouchers?.deposit?.copyContent ||
-                  t?.vouchers?.modals?.copy ||
-                  "Sao chép nội dung chuyển khoản"}
-              </PillButton>
-            </div>
-          </div>
-        </FluentCard>
+            <p className="flex items-center gap-2 text-xs text-secondary">
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {pt.depositSecure ||
+                "Giao dịch được xác thực bởi PayOS và bảo vệ theo tiêu chuẩn SBV."}
+            </p>
+          </FluentCard>
+        )}
       </div>
 
       {/* RIGHT COLUMN (4 cols): Tóm tắt Voucher & Tính toán cọc */}
@@ -492,19 +378,20 @@ const Step2TeacherDeposit = ({
           <PillButton
             type="button"
             variant="primary"
-            disabled={!agreedTerms || isActionLoading || isSavingDraft || isSubmitting}
+            disabled={!agreedTerms || isActionLoading || isSavingDraft}
             loading={isActionLoading}
             loadingText={t?.vouchers?.deposit?.submitting || "Đang xử lý"}
             onClick={handleConfirmDeposit}
             className="w-full"
           >
-            {t?.vouchers?.deposit?.confirmDeposit || "Xác nhận đặt cọc"}
+            {pt.depositCta || "Thanh toán tiền cọc"}
           </PillButton>
 
           {/* Admin 24h approval note */}
           <Banner variant="neutral">
-            {t?.vouchers?.deposit?.adminNotice ||
-              "Sau khi xác nhận chuyển khoản, Admin sẽ duyệt trong 24h. Mã voucher sẽ kích hoạt ngay khi được duyệt."}
+            {pt.depositAdminNotice ||
+              t?.vouchers?.deposit?.adminNotice ||
+              "Sau khi thanh toán, Admin sẽ duyệt trong 24h. Mã voucher sẽ kích hoạt ngay khi được duyệt."}
           </Banner>
         </FluentCard>
       </div>

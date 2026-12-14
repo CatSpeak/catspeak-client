@@ -106,7 +106,8 @@ export const vouchersApi = baseApi.injectEndpoints({
       ],
     }),
 
-    // 9. GET /api/vouchers/{id}/deposit-info - Get voucher bank deposit details & VietQR image URL
+    // 9. GET /api/vouchers/{id}/deposit-info - Get voucher bank deposit details
+    //    (the QR is rendered offline from the NAPAS 247 payload, ticket #20)
     getVoucherDepositInfo: builder.query({
       query: (id) => `/vouchers/${id}/deposit-info`,
       providesTags: (result, error, id) => [{ type: "VoucherDetail", id }],

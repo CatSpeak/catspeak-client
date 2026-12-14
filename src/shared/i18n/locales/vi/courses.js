@@ -159,6 +159,7 @@ export default {
     underConstruction: "Tính năng đang được phát triển",
     description: "Bảng điều khiển phân tích đang được phát triển.",
     returnToWorkspace: "Quay lại không gian làm việc",
+    fallbackCourseName: "Khóa học",
     tabs: {
       students: "Học viên",
       studentsSubtitle:
@@ -206,6 +207,7 @@ export default {
       netEarnings: "Thực nhận",
       platformFee: "Phí nền tảng",
       topRevenueClass: "Lớp doanh thu cao nhất",
+      topRevenueClassNote: "Lớp cao nhất",
       avgRevenuePerClass: "Doanh thu TB/lớp",
       totalCourses: "Tổng khóa học",
       totalClasses: "Tổng lớp học",
@@ -217,6 +219,8 @@ export default {
       cancellationRate: "Tỷ lệ hủy đăng ký",
       cancellationRateTooltip: "Tỷ lệ lượt đăng ký bị hủy trên tổng lượt đăng ký hợp lệ (Đã xác nhận + Đã hủy)",
       vsPrevious: "so với kỳ trước",
+      pendingHolds: "Doanh thu chờ quyết toán (Held)",
+      pendingHoldsNote: "Đã giải ngân: {{amount}}",
     },
     sections: {
       studentGrowth: "Tăng trưởng học viên",
@@ -248,6 +252,8 @@ export default {
       statusTeaching: "Đang dạy",
       statusArchived: "Đã lưu trữ",
       statusFinished: "Đã kết thúc",
+      settlementHolds: "Lịch quyết toán khoản đang giữ (Release)",
+      holdsEmpty: "Không có khoản giữ quyết toán nào trong kỳ này.",
     },
     tableCols: {
       course: "Khóa học",
@@ -270,6 +276,16 @@ export default {
       cancellation: "Tỷ lệ hủy",
       status: "Trạng thái",
       progress: "Tiến độ",
+      held: "Đang giữ",
+      netAmount: "Tiền thực nhận",
+      releaseAt: "Giải ngân lúc",
+      holdStatus: "Trạng thái khoản giữ",
+    },
+    holdsStatus: {
+      held: "Đang giữ",
+      frozen: "Tạm đóng băng",
+      released: "Đã giải ngân",
+      reversed: "Đã đảo ngược",
     },
     classDetail: {
       breadcrumbAnalytics: "Phân tích",
@@ -1022,6 +1038,7 @@ export default {
       "Thời gian bắt đầu tuyển sinh phải ở trong tương lai!",
     toastUpdateSuccess: "Cập nhật lớp học thành công!",
     toastRedirectPayment: "Đang chuyển đến trang thanh toán...",
+    toastInvalidPaymentUrl: "Đường dẫn thanh toán không hợp lệ. Vui lòng thử lại.",
     toastUpdateFail: "Lỗi cập nhật lớp học!",
     toastCreateFail: "Lỗi tạo lớp học!",
     toastDeleteSuccess: "Xóa lớp học thành công!",

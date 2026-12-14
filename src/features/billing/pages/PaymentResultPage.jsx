@@ -15,19 +15,26 @@ import {
   useGetPaymentHistoryQuery,
   useGetPaymentResultQuery,
   useCancelPaymentMutation,
+  useGetBillingOrderQuery,
 } from "@/store/api/paymentsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 const PaymentResultPage = () => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const resultT = t.billing?.result || {}
   const location = useLocation()
   const navigate = useNavigate()
   const searchParams = new URLSearchParams(location.search)
   const isCancelled = searchParams.get("cancel") === "true"
-  const orderCodeStr = searchParams.get("orderCode") || ""
-  const parsedOrderCode = /^\d+$/.test(orderCodeStr)
-    ? Number(orderCodeStr)
+  // `?source=v2` marks a unified `v1/billing/orders` order; every other hit is
+  // a legacy `v1/Payments` subscription result.
+  const isBillingSource = searchParams.get("source") === "v2"
+  const rawOrderCode = (searchParams.get("orderCode") || "").trim()
+  // Unified billing orders use opaque `CS...` codes, legacy payments use the
+  // numeric PayOS order code.
+  const hasBillingOrderCode = /^[A-Za-z0-9_-]{4,64}$/.test(rawOrderCode)
+  const parsedOrderCode = /^\d+$/.test(rawOrderCode)
+    ? Number(rawOrderCode)
     : null
   const orderCode =
     parsedOrderCode !== null &&
@@ -35,12 +42,22 @@ const PaymentResultPage = () => {
     parsedOrderCode > 0
       ? parsedOrderCode
       : null
-  const hasOrderCode = orderCode !== null
+  const hasOrderCode = isBillingSource
+    ? hasBillingOrderCode
+    : orderCode !== null
+  const amountLocale =
+    language === "en"
+      ? "en-US"
+      : language === "ja"
+        ? "ja-JP"
+        : language === "zh"
+          ? "zh-CN"
+          : "vi-VN"
 
   const dispatch = useDispatch()
   const { data: invoices = [], isLoading: isHistoryLoading } =
     useGetPaymentHistoryQuery(undefined, {
-      skip: !isCancelled || !hasOrderCode,
+      skip: !isCancelled || !hasOrderCode || isBillingSource,
     })
   const [cancelPayment, { isLoading: isCancelling }] =
     useCancelPaymentMutation()
@@ -49,17 +66,45 @@ const PaymentResultPage = () => {
     isLoading: isResultLoading,
     isError: isResultError,
   } = useGetPaymentResultQuery(orderCode, {
-    skip: !hasOrderCode || isCancelled,
+    skip: !hasOrderCode || isCancelled || isBillingSource,
+  })
+  const {
+    data: billingOrderResponse,
+    isLoading: isBillingOrderLoading,
+    isError: isBillingOrderError,
+  } = useGetBillingOrderQuery(rawOrderCode, {
+    skip: !isBillingSource || !hasOrderCode || isCancelled,
   })
   const result = resultResponse?.data ?? resultResponse
+  const billingOrder = billingOrderResponse?.data ?? billingOrderResponse
   const serverStatus =
     typeof result?.status === "string" ? result.status.toLowerCase() : ""
+  const billingStatus =
+    typeof billingOrder?.status === "string"
+      ? billingOrder.status.toLowerCase()
+      : ""
 
   let view = "invalid"
   if (isCancelled) {
     view = "cancelled"
   } else if (!hasOrderCode) {
     view = "invalid"
+  } else if (isBillingSource) {
+    if (isBillingOrderLoading) {
+      view = "loading"
+    } else if (isBillingOrderError) {
+      view = "invalid"
+    } else if (billingStatus === "paid") {
+      view = "paid"
+    } else if (billingStatus === "pending") {
+      view = "pending"
+    } else if (billingStatus === "cancelled" || billingStatus === "canceled") {
+      view = "cancelled"
+    } else if (billingStatus === "refunded") {
+      view = "refunded"
+    } else if (billingStatus === "failed" || billingStatus === "expired") {
+      view = "failed"
+    }
   } else if (isResultLoading) {
     view = "loading"
   } else if (isResultError) {
@@ -83,7 +128,7 @@ const PaymentResultPage = () => {
   }, [view, dispatch])
 
   useEffect(() => {
-    if (!isCancelled || isHistoryLoading || !hasOrderCode) return
+    if (!isCancelled || isBillingSource || isHistoryLoading || !hasOrderCode) return
     const payment = invoices.find(
       (inv) => String(inv.orderCode) === String(orderCode),
     )
@@ -94,6 +139,7 @@ const PaymentResultPage = () => {
     }
   }, [
     isCancelled,
+    isBillingSource,
     isHistoryLoading,
     hasOrderCode,
     orderCode,
@@ -118,9 +164,73 @@ const PaymentResultPage = () => {
 
   const orderCodeLine = hasOrderCode ? (
     <span className="block mt-2 font-mono text-xs">
-      {t.billing?.history?.columns?.orderCode || "Order Code"}: #{orderCode}
+      {t.billing?.history?.columns?.orderCode || "Order Code"}: #{rawOrderCode}
     </span>
   ) : null
+
+  // Ticket #25: PayPal settles in a presentment currency (USD/JPY) while the
+  // order itself stays priced in VND. Show both plus the FX provenance.
+  const presentmentCurrency = isBillingSource
+    ? String(billingOrder?.presentmentCurrency || "").trim().toUpperCase()
+    : ""
+  const presentmentAmountMinor = billingOrder?.presentmentAmountMinor
+  const hasPresentmentSnapshot =
+    (presentmentCurrency === "USD" || presentmentCurrency === "JPY") &&
+    presentmentAmountMinor !== null &&
+    presentmentAmountMinor !== undefined &&
+    Number.isFinite(Number(presentmentAmountMinor))
+
+  let presentmentSummary = null
+  if (hasPresentmentSnapshot) {
+    const decimals = presentmentCurrency === "JPY" ? 0 : 2
+    const minor = Number(presentmentAmountMinor)
+    const value = decimals === 0 ? minor : minor / 100
+    const symbol = presentmentCurrency === "JPY" ? "¥" : "$"
+    const presentmentText = `${symbol}${new Intl.NumberFormat(amountLocale, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(value)}`
+    const totalDueVnd = Number(billingOrder?.totalDueVnd)
+    const vndText = Number.isFinite(totalDueVnd)
+      ? `${new Intl.NumberFormat(amountLocale, {
+          maximumFractionDigits: 0,
+        }).format(totalDueVnd)}₫`
+      : null
+    const fxSource =
+      typeof billingOrder?.fxSource === "string" && billingOrder.fxSource.trim()
+        ? billingOrder.fxSource.trim()
+        : null
+
+    presentmentSummary = (
+      <div
+        data-testid="billing-presentment-summary"
+        className="mb-8 flex max-w-md flex-wrap items-center justify-center gap-2 text-center text-xs"
+      >
+        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {(resultT.presentmentCharged || "Charged: {{amount}}").replace(
+            "{{amount}}",
+            presentmentText,
+          )}
+        </span>
+        {vndText ? (
+          <span className="rounded-full border border-border bg-white px-3 py-1 font-semibold text-gray-700 dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-neutral-200">
+            {(resultT.presentmentVndEquivalent || "≈ {{amount}} (VND)").replace(
+              "{{amount}}",
+              vndText,
+            )}
+          </span>
+        ) : null}
+        {fxSource ? (
+          <span className="rounded-full border border-border bg-white px-3 py-1 font-mono text-[11px] text-gray-500 dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-neutral-400">
+            {(resultT.fxSource || "FX: {{source}}").replace(
+              "{{source}}",
+              fxSource,
+            )}
+          </span>
+        ) : null}
+      </div>
+    )
+  }
 
   let icon = <CheckCircle2 size={40} />
   let iconClass =
@@ -176,10 +286,18 @@ const PaymentResultPage = () => {
       <h1 className="text-3xl font-bold mb-4 dark:text-white text-center">
         {title}
       </h1>
-      <p className="text-gray-600 dark:text-neutral-400 mb-8 text-center max-w-md">
+      <p
+        className={`text-gray-600 dark:text-neutral-400 text-center max-w-md ${
+          presentmentSummary ? "mb-4" : "mb-8"
+        }`}
+      >
         {subtitle}
         {(view === "paid" || view === "pending" || view === "refunded") && orderCodeLine}
       </p>
+      {presentmentSummary &&
+      (view === "paid" || view === "pending" || view === "refunded")
+        ? presentmentSummary
+        : null}
       <PillButton onClick={handleReturn} className="w-64">
         {resultT.returnToBilling || "Quay lại lịch sử thanh toán"}
       </PillButton>

@@ -505,7 +505,7 @@ export default {
     bankAccountNumber: "Account number",
     bankAccountHolder: "Account holder name",
     bankAccountHolderPlaceholder: "Enter the account holder name...",
-    bankAccountHolderInvalid: "Account holder name must be 2 to 100 characters",
+    bankAccountHolderInvalid: "Account holder name must be 2 to 70 characters",
     bankUnverifiedWarning: "This account has not been verified automatically by the bank. Please double-check the details before continuing.",
     bankManualInfo: "New account details (manual entry)",
     bankConsentManual: "I confirm I have checked the details and take responsibility for an incorrect account holder name. I agree to use this account to receive payments from Cat Speak.",
@@ -526,7 +526,16 @@ export default {
     bankOtpHelper:
       "The verification code has been sent to your email.",
     bankOtpInputLabel: "Enter verification code (OTP)",
-    bankAccountNumberInvalid: "The account number must be 6 to 34 characters",
+    bankAccountNumberInvalid: "The account number must be 6 to 19 letters or digits",
+    bankConfirmAccountNumber: "Confirm account number",
+    bankConfirmAccountNumberPlaceholder: "Re-enter the account number to confirm",
+    bankAccountMismatch: "The confirmed account number does not match",
+    bankAccountHolderPreview: "Name printed on the account: {name}",
+    bankOtpLockedOut:
+      "Too many invalid verification codes. Please try again in 15 minutes.",
+    bankOtpLockoutHint:
+      "After 5 incorrect codes, verification is locked for 15 minutes.",
+    bankOtpResendCountdown: "Resend code in {time}",
     bankNoAccount: "No bank account yet",
     bankOtpRequired: "Please enter the verification code",
     bankOtpInvalid: "The verification code is invalid or has expired",

@@ -1,53 +1,36 @@
 import { baseApi } from "@/store/api/baseApi"
 
+const unwrapList = (response) => {
+  if (Array.isArray(response)) return response
+  if (Array.isArray(response?.data)) return response.data
+  return []
+}
+
 export const instructorBankAccountsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    // 1. GET /api/v1/bank-accounts/banks - Get list of supported banks
+    // 1. GET /api/v1/billing/banks - CatSpeak-owned NAPAS 247 catalog
+    //    (active payout-supported banks only by default).
     getBanks: builder.query({
-      query: (searchQuery) => ({
-        url: "v1/bank-accounts/banks",
-        params: searchQuery
-          ? { search: searchQuery, query: searchQuery }
-          : undefined,
-      }),
-      transformResponse: (response) => response?.data ?? response ?? [],
+      query: (arg = {}) => {
+        const { search, payoutOnly = true } =
+          typeof arg === "string" ? { search: arg } : arg || {}
+        return {
+          url: "v1/billing/banks",
+          params: {
+            search: search?.trim() || undefined,
+            payoutOnly,
+          },
+        }
+      },
+      transformResponse: unwrapList,
       providesTags: [{ type: "InstructorBankAccounts", id: "BANKS" }],
     }),
 
-    // 2. POST /api/v1/bank-accounts/verify - Verify bank account details
-    verifyBankAccount: builder.mutation({
-      query: (data) => ({
-        url: "v1/bank-accounts/verify",
-        method: "POST",
-        body: data,
-      }),
-    }),
-
-    // 2b. POST /api/v1/bank-accounts/request-otp - verify + send OTP to the
-    // teacher's current verified phone; returns the bank details with MaskedPhone
-    requestBankAccountOtp: builder.mutation({
-      query: (data) => ({
-        url: "v1/bank-accounts/request-otp",
-        method: "POST",
-        body: data,
-      }),
-    }),
-
-    // 2c. POST /api/v1/bank-accounts/confirm - verify the OTP and create the
-    // new account; the old account stays effective until this succeeds
-    confirmBankAccountChange: builder.mutation({
-      query: (data) => ({
-        url: "v1/bank-accounts/confirm",
-        method: "POST",
-        body: data,
-      }),
-      invalidatesTags: [{ type: "InstructorBankAccounts", id: "LIST" }],
-    }),
-
-    // 3. GET /api/v1/bank-accounts - Get list of instructor bank accounts
+    // 2. GET /api/v1/billing/instructor/bank-accounts - Masked account history
+    //    (`accountNumberMasked` only; the plaintext number never leaves the server).
     getInstructorBankAccounts: builder.query({
-      query: () => "v1/bank-accounts",
-      transformResponse: (response) => response?.data ?? response ?? [],
+      query: () => "v1/billing/instructor/bank-accounts",
+      transformResponse: unwrapList,
       providesTags: (result) => {
         const list = Array.isArray(result) ? result : []
         return [
@@ -57,43 +40,40 @@ export const instructorBankAccountsApi = baseApi.injectEndpoints({
       },
     }),
 
-    // 4. POST /api/v1/bank-accounts - Add a new bank account
-    addInstructorBankAccount: builder.mutation({
-      query: (data) => ({
-        url: "v1/bank-accounts",
+    // 3. POST /api/v1/billing/instructor/bank-account/request-otp - double-entry
+    //    validation + email OTP (60s resend cooldown / 5 failures => 15m lockout => 429).
+    requestBankAccountOtp: builder.mutation({
+      query: ({
+        bankBin,
+        accountNumber,
+        confirmAccountNumber,
+        accountHolderName,
+        makePrimary = true,
+      }) => ({
+        url: "v1/billing/instructor/bank-account/request-otp",
         method: "POST",
-        body: data,
+        body: {
+          bankBin,
+          accountNumber,
+          confirmAccountNumber,
+          accountHolderName,
+          makePrimary,
+        },
       }),
-      invalidatesTags: [{ type: "InstructorBankAccounts", id: "LIST" }],
     }),
 
-    // 5. GET /api/v1/bank-accounts/{id} - Get bank account by ID
-    getInstructorBankAccountById: builder.query({
-      query: (id) => `v1/bank-accounts/${id}`,
-      providesTags: (result, error, id) => [
-        { type: "InstructorBankAccounts", id },
-      ],
-    }),
-
-    // 6. DELETE /api/v1/bank-accounts/{id} - Delete bank account by ID
-    deleteInstructorBankAccount: builder.mutation({
-      query: (id) => ({
-        url: `v1/bank-accounts/${id}`,
-        method: "DELETE",
+    // 4. POST /api/v1/billing/instructor/bank-account/confirm - verify the email OTP
+    //    and store the new primary masked account.
+    confirmBankAccountChange: builder.mutation({
+      query: ({ bankBin, otpCode }) => ({
+        url: "v1/billing/instructor/bank-account/confirm",
+        method: "POST",
+        body: { bankBin, otpCode },
       }),
-      invalidatesTags: (result, error, id) => [
+      invalidatesTags: [
         { type: "InstructorBankAccounts", id: "LIST" },
-        { type: "InstructorBankAccounts", id },
+        { type: "InstructorBankAccounts", id: "BANKS" },
       ],
-    }),
-
-    // 7. PUT /api/v1/bank-accounts/{id}/default - Set bank account as default
-    setDefaultInstructorBankAccount: builder.mutation({
-      query: (id) => ({
-        url: `v1/bank-accounts/${id}/default`,
-        method: "PUT",
-      }),
-      invalidatesTags: [{ type: "InstructorBankAccounts", id: "LIST" }],
     }),
   }),
   overrideExisting: false,
@@ -101,12 +81,7 @@ export const instructorBankAccountsApi = baseApi.injectEndpoints({
 
 export const {
   useGetBanksQuery,
-  useVerifyBankAccountMutation,
+  useGetInstructorBankAccountsQuery,
   useRequestBankAccountOtpMutation,
   useConfirmBankAccountChangeMutation,
-  useGetInstructorBankAccountsQuery,
-  useAddInstructorBankAccountMutation,
-  useGetInstructorBankAccountByIdQuery,
-  useDeleteInstructorBankAccountMutation,
-  useSetDefaultInstructorBankAccountMutation,
 } = instructorBankAccountsApi

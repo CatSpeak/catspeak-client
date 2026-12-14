@@ -16,8 +16,8 @@ import {
   getClassEnrollmentIssue,
   getClassEnrollmentIssueLabel,
   getClassEnrollmentIssueMessage,
-  getSafeMediaUrl,
 } from "../utils/courseUtils"
+import { getSafeGatewayCheckoutUrl } from "@/features/billing/utils/safeBillingUrl"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 import { useRoleOverride } from "../components/RoleSwitcher"
@@ -180,7 +180,10 @@ const StudentClassDetailPage = () => {
         throw new Error("Unexpected enrollment response")
       }
       if (resultPayload.checkoutUrl) {
-        const checkoutUrl = getSafeMediaUrl(resultPayload.checkoutUrl)
+        const checkoutUrl = getSafeGatewayCheckoutUrl(
+          resultPayload.checkoutUrl,
+          { allowSandbox: import.meta.env.DEV },
+        )
         if (!checkoutUrl) throw new Error("Invalid checkout URL")
         toast.success(
           cd.toastRedirectingToPayment || "Redirecting to payment..."

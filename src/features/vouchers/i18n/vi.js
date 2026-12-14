@@ -248,6 +248,7 @@ export const vi = {
       cardTitle: "Thanh toán chuyển khoản",
       qrInstruction:
         "Quét mã QR bằng ứng dụng ngân hàng để tự động điền số tiền và nội dung",
+      qrUnavailable: "Không tạo được mã QR chuyển khoản",
       bankName: "Ngân hàng:",
       accountName: "Chủ tài khoản:",
       accountNumber: "Số tài khoản:",

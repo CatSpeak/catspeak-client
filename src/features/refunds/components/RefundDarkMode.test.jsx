@@ -218,4 +218,54 @@ describe("ISS-58: refund surfaces are readable in dark mode", () => {
     const fullName = findByText("span", "Vietcombank")
     expect(fullName.className).toContain("dark:text-neutral-400")
   })
+
+  it("renders internal bank logos and never a raw external logo URL", () => {
+    mocks.eligibility = {
+      data: { isEligible: true, maxRefundAmount: 500000 },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }
+    mocks.banks = {
+      data: [
+        {
+          bin: "970436",
+          shortName: "VCB",
+          fullName: "Vietcombank",
+          logoKey: "banks/vcb.svg",
+          logo: "https://evil.example/vcb.png",
+        },
+      ],
+      isLoading: false,
+    }
+
+    mount(<RequestRefundModal isOpen onClose={vi.fn()} paymentId={1} />)
+
+    act(() => {
+      findByText("button", "Tiếp tục nhập thông tin").click()
+    })
+
+    const search = document.body.querySelector(
+      'input[placeholder="Tìm kiếm ngân hàng..."]',
+    )
+    act(() => {
+      search.focus()
+    })
+
+    const logo = document.body.querySelector("img")
+    expect(logo).toBeTruthy()
+    expect(logo.getAttribute("src")).toBe("/images/banks/vcb.svg")
+    expect(document.body.innerHTML).not.toContain("evil.example")
+
+    const option = [...document.body.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Vietcombank"),
+    )
+    act(() => {
+      option.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    const selectedLogo = document.body.querySelector("img")
+    expect(selectedLogo.getAttribute("src")).toBe("/images/banks/vcb.svg")
+    expect(document.body.innerHTML).not.toContain("evil.example")
+  })
 })

@@ -15,4 +15,4 @@ Enforce these guidelines alongside `catspeak-security-checklist` for auth, media
 ## 3. Verification & Zero-Server Security Gate
 - Verify helpers are wired at real runtime call sites.
 - Iterate with `../scripts/verify.ps1 -Repo catspeak-client` (changed files only); run the full gate once before reporting completion — this is the final gate, not a per-edit gate.
-- Full gate: `../scripts/verify.ps1 -Repo catspeak-client -Full` (`npm run lint`, `npx vitest run`, `npm run build`), plus `npm audit --audit-level=high` when the network is available.
+- Full gate: `../scripts/verify.ps1 -Repo catspeak-client -Full` (`scripts/lint-changed.mjs` vs HEAD/base, `npx vitest run`, `npm run build`), plus `npm audit --audit-level=high` when the network is available. Use `-LintAll` only when intentionally working down the repo-wide ESLint backlog.

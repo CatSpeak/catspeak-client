@@ -13,6 +13,14 @@ export const DISCOUNT_TYPE_VALUES = {
   FixedAmount: 2,
 }
 
+/** Ticket 23D: deposit settlement touches voucher + wallet caches. */
+export const VOUCHER_DEPOSIT_INVALIDATION_TAGS = [
+  "Vouchers",
+  "VoucherDetail",
+  "VoucherStats",
+  "Wallet",
+]
+
 export const SPONSOR_TYPES = {
   CATSPEAK: "CatSpeak",
   INSTRUCTOR: "Instructor",

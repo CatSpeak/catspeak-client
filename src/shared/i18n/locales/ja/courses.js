@@ -159,6 +159,7 @@ export default {
     underConstruction: "開発中の機能",
     description: "アナリティクスダッシュボードは現在開発中です。",
     returnToWorkspace: "ワークスペースに戻る",
+    fallbackCourseName: "コース",
     tabs: {
       students: "生徒",
       studentsSubtitle:
@@ -206,6 +207,7 @@ export default {
       netEarnings: "純利益",
       platformFee: "プラットフォーム手数料",
       topRevenueClass: "収益トップクラス",
+      topRevenueClassNote: "トップクラス",
       avgRevenuePerClass: "クラスあたり平均収益",
       totalCourses: "総コース数",
       totalClasses: "総クラス数",
@@ -217,6 +219,8 @@ export default {
       cancellationRate: "受講キャンセル率",
       cancellationRateTooltip: "有効な受講登録（確定 + キャンセル）のうちキャンセルされた割合",
       vsPrevious: "前期間比",
+      pendingHolds: "決済保留中 (Held)",
+      pendingHoldsNote: "解放済み: {{amount}}",
     },
     sections: {
       studentGrowth: "生徒数の推移",
@@ -248,6 +252,8 @@ export default {
       statusTeaching: "授業中",
       statusArchived: "アーカイブ済",
       statusFinished: "終了",
+      settlementHolds: "決済保留スケジュール（解放予定）",
+      holdsEmpty: "この期間に決済保留はありません。",
     },
     tableCols: {
       course: "コース",
@@ -270,6 +276,16 @@ export default {
       cancellation: "キャンセル",
       status: "ステータス",
       progress: "進捗",
+      held: "保留中",
+      netAmount: "純受取額",
+      releaseAt: "解放日時",
+      holdStatus: "保留ステータス",
+    },
+    holdsStatus: {
+      held: "保留中",
+      frozen: "凍結",
+      released: "解放済み",
+      reversed: "取消済み",
     },
     classDetail: {
       breadcrumbAnalytics: "データ分析",
@@ -1023,6 +1039,7 @@ export default {
       "受付開始日は未来の日時である必要があります！",
     toastUpdateSuccess: "クラスを更新しました！",
     toastRedirectPayment: "支払いにリダイレクト中...",
+    toastInvalidPaymentUrl: "支払いリンクが無効です。もう一度お試しください。",
     toastUpdateFail: "クラスの更新に失敗しました！",
     toastCreateFail: "クラスの作成に失敗しました！",
     toastDeleteSuccess: "クラスを削除しました！",

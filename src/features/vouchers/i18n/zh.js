@@ -232,6 +232,7 @@ export const zh = {
     deposit: {
       cardTitle: "银行转账支付",
       qrInstruction: "使用银行应用扫描二维码自动填写金额和附言",
+      qrUnavailable: "无法生成转账二维码",
       bankName: "收款银行:",
       accountName: "账户名称:",
       accountNumber: "银行账号:",

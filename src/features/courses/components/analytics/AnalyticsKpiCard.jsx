@@ -12,6 +12,7 @@ import {
   CreditCard,
   Target,
   Info,
+  Hourglass,
 } from "lucide-react"
 
 const iconMap = {
@@ -24,6 +25,7 @@ const iconMap = {
   cancel: XCircle,
   book: BookOpen,
   repeat: RotateCcw,
+  hold: Hourglass,
 }
 
 const toneStyles = {
@@ -44,7 +46,8 @@ const AnalyticsKpiCard = ({
 }) => {
   let symbolKey = "user"
   const lower = (label || "").toLowerCase()
-  if (lower.includes("doanh") || lower.includes("thực nhận")) symbolKey = "money"
+  if (lower.includes("held") || lower.includes("保留") || lower.includes("giữ")) symbolKey = "hold"
+  else if (lower.includes("doanh") || lower.includes("thực nhận")) symbolKey = "money"
   else if (lower.includes("đánh giá") || lower.includes("rating")) symbolKey = "star"
   else if (lower.includes("phí")) symbolKey = "fee"
   else if (lower.includes("lấp đầy")) symbolKey = "fill"
@@ -67,7 +70,7 @@ const AnalyticsKpiCard = ({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 min-w-0">
-          <p className="m-0 text-[#667085] dark:text-gray-400 text-xs font-normal truncate">{label}</p>
+          <p className="m-0 text-[#667085] dark:text-gray-400 text-xs font-normal truncate" title={label}>{label}</p>
           {tooltip && (
             <span
               className="inline-flex shrink-0 items-center text-[#667085] dark:text-gray-400"
@@ -93,7 +96,7 @@ const AnalyticsKpiCard = ({
             {note && <span className="text-[#667085] dark:text-gray-400 font-normal">{note}</span>}
           </small>
         ) : (
-          note && <small className="block text-[11px] text-[#667085] dark:text-gray-400 truncate font-normal">{note}</small>
+          note && <small className="block text-[11px] text-[#667085] dark:text-gray-400 truncate font-normal" title={note}>{note}</small>
         )}
       </div>
     </article>

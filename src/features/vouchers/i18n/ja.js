@@ -212,6 +212,7 @@ export const ja = {
     "deposit": {
       "cardTitle": "銀行振込でのお支払い",
       "qrInstruction": "バンキングアプリでQRコードを読み取り、金額と内容を自動入力してください",
+      "qrUnavailable": "振込用QRコードを生成できませんでした",
       "bankName": "銀行:",
       "accountName": "口座名義:",
       "accountNumber": "口座番号:",

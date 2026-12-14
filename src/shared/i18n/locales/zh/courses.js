@@ -149,6 +149,7 @@ export default {
     underConstruction: "功能正在开发中",
     description: "数据分析面板正在开发中。",
     returnToWorkspace: "返回工作区",
+    fallbackCourseName: "课程",
     tabs: {
       students: "学员",
       studentsSubtitle: "分析学员增长、留存及续报趋势。",
@@ -192,6 +193,7 @@ export default {
       netEarnings: "实际收入",
       platformFee: "平台服务费",
       topRevenueClass: "最高收入班级",
+      topRevenueClassNote: "顶级班级",
       avgRevenuePerClass: "班级平均收入",
       totalCourses: "课程总数",
       totalClasses: "班级总数",
@@ -203,6 +205,8 @@ export default {
       cancellationRate: "取消报名率",
       cancellationRateTooltip: "已取消报名占全部有效报名（已确认 + 已取消）的比例",
       vsPrevious: "较上期",
+      pendingHolds: "待结算保留 (Held)",
+      pendingHoldsNote: "已释放：{{amount}}",
     },
     sections: {
       studentGrowth: "学员增长趋势",
@@ -234,6 +238,8 @@ export default {
       statusTeaching: "授课中",
       statusArchived: "已归档",
       statusFinished: "已结束",
+      settlementHolds: "结算保留时间表（Release）",
+      holdsEmpty: "本期没有结算保留记录。",
     },
     tableCols: {
       course: "课程",
@@ -256,6 +262,16 @@ export default {
       cancellation: "退课率",
       status: "状态",
       progress: "进度",
+      held: "保留中",
+      netAmount: "实际净额",
+      releaseAt: "释放时间",
+      holdStatus: "保留状态",
+    },
+    holdsStatus: {
+      held: "保留中",
+      frozen: "已冻结",
+      released: "已释放",
+      reversed: "已冲正",
     },
     classDetail: {
       breadcrumbAnalytics: "数据分析",
@@ -974,6 +990,7 @@ export default {
     toastPayOSEnrollmentFuture: "招生开始时间必须在未来！",
     toastUpdateSuccess: "班级更新成功！",
     toastRedirectPayment: "正在跳转到支付页面...",
+    toastInvalidPaymentUrl: "支付链接无效，请重试。",
     toastUpdateFail: "更新班级失败！",
     toastCreateFail: "创建班级失败！",
     toastDeleteSuccess: "删除班级成功！",

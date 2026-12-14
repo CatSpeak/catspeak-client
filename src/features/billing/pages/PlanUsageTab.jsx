@@ -1,15 +1,31 @@
 import React from "react"
-import { useGetMyUsageQuery } from "@/store/api/plansApi"
+import {
+  useGetMyUsageQuery,
+  useGetBillingSubscriptionCatalogQuery,
+  useGetBillingSubscriptionOverviewQuery,
+} from "@/store/api/plansApi"
 import PlanUsageHeader from "../components/PlanUsageHeader"
+import PriorityActionTriageStrip from "../components/PriorityActionTriageStrip"
+import PlanFamilyCardsGrid from "../components/PlanFamilyCardsGrid"
 import UsageQuotaCard from "../components/UsageQuotaCard"
 import PlanFeaturesTable from "../components/PlanFeaturesTable"
-import { RefreshCw, AlertCircle } from "lucide-react"
+import { RefreshCw, AlertCircle, Layers, CheckCircle2, XCircle } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+
+const fill = (template, vars) => {
+  if (typeof template !== "string") return ""
+  return Object.entries(vars).reduce(
+    (text, [key, value]) => text.split(`{{${key}}}`).join(String(value)),
+    template,
+  )
+}
 
 const PlanUsageTab = () => {
   const { t } = useLanguage()
   const pageT = t?.planUsage || {}
   const quotasT = pageT.quotas || {}
+  const subsT = t?.billing?.subscriptions || {}
+  const summaryT = subsT.summary || {}
 
   const {
     data: usageData,
@@ -19,6 +35,14 @@ const PlanUsageTab = () => {
   } = useGetMyUsageQuery(undefined, {
     refetchOnMountOrArgChange: true,
   })
+
+  // Ticket #26: additive plan-family overview and catalog are fetched
+  // independently so a failure never blocks the existing usage rendering.
+  const { data: subscriptionOverview } = useGetBillingSubscriptionOverviewQuery(
+    undefined,
+    { refetchOnMountOrArgChange: true },
+  )
+  const { data: subscriptionCatalog } = useGetBillingSubscriptionCatalogQuery()
 
   if (isLoading) {
     return (
@@ -63,10 +87,74 @@ const PlanUsageTab = () => {
       f.limitValue !== "false",
   )
 
+  const mergedEntitlementCount = subscriptionOverview?.mergedEntitlements
+    ? Object.keys(subscriptionOverview.mergedEntitlements).length
+    : 0
+
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
+      {/* 0. Priority Action Triage Strip */}
+      <PriorityActionTriageStrip overview={subscriptionOverview} />
+
       {/* 1. Header Banner */}
       <PlanUsageHeader usageData={usageData} />
+
+      {/* Plan-family cards + merged additive entitlements summary */}
+      {subscriptionOverview && (
+        <>
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-white">
+              <Layers className="w-4 h-4 text-cath-red-700 dark:text-red-400" />
+              {summaryT.title}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                subscriptionOverview.hasPlatformCorePro
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : "border-gray-200 bg-gray-50 text-gray-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+              }`}
+            >
+              {subscriptionOverview.hasPlatformCorePro ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <XCircle className="w-3.5 h-3.5" />
+              )}
+              {summaryT.platformCorePro}:{" "}
+              {subscriptionOverview.hasPlatformCorePro
+                ? summaryT.included
+                : summaryT.notIncluded}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                subscriptionOverview.hasAiTutor
+                  ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                  : "border-gray-200 bg-gray-50 text-gray-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+              }`}
+            >
+              {subscriptionOverview.hasAiTutor ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <XCircle className="w-3.5 h-3.5" />
+              )}
+              {summaryT.aiTutor}:{" "}
+              {subscriptionOverview.hasAiTutor
+                ? summaryT.included
+                : summaryT.notIncluded}
+            </span>
+
+            <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+              {fill(summaryT.mergedCount, { count: mergedEntitlementCount })}
+            </span>
+          </div>
+
+          <PlanFamilyCardsGrid
+            overview={subscriptionOverview}
+            catalog={subscriptionCatalog}
+          />
+        </>
+      )}
 
       {/* 2. Key Quotas Cards Grid */}
       {quotaFeatures.length > 0 && (

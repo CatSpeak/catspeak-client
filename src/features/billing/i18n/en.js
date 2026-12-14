@@ -1,7 +1,130 @@
 export default {
   billing: {
+    wallet: {
+      tabTitle: "Credit wallet",
+      pageTitle: "Credit wallet",
+      pageSubtitle:
+        "Track paid credit, promo credit and top up your wallet with PayOS.",
+      headerPillLabel: "Wallet",
+      headerPillAria: "Open credit wallet, balance {{amount}}",
+      paidTitle: "Paid credit",
+      paidDesc: "Non-expiring prepaid balance.",
+      promoTitle: "Promo credit",
+      promoDesc: "Promo balance is spent earliest-expiry first.",
+      reservedTitle: "Reserved",
+      reservedDesc: "Held for a pending split-tender checkout.",
+      frozenTitle: "Credit wallet is frozen",
+      frozenDesc:
+        "You cannot use your wallet balance until support unfreezes the account.",
+      lotsTitle: "Active promo lots",
+      lotsEmpty: "You have no active promo lots.",
+      lotExpires: "Expires",
+      topUpTitle: "Top up credit wallet",
+      topUpDesc: "Add credit for faster checkout in later steps.",
+      oneToOne: "1:1 rate — 1,000₫ paid in = 1,000₫ credit",
+      customLabel: "Custom amount (VND)",
+      customPlaceholder: "Enter a whole VND amount",
+      submitTopUp: "Top up with PayOS",
+      submitTopUpProvider: "Top up with {{provider}}",
+      processing: "Creating order...",
+      invalidAmount: "Please enter a valid amount.",
+      minimumAmount: "The minimum top-up amount is {{amount}}.",
+      topUpError: "Could not create the wallet top-up order. Please try again.",
+      topUpRestrictions: "Wallet top-up restrictions",
+      splitTenderLabel: "Use wallet balance for the top-up",
+      splitTenderDisabled: "not available for WalletTopUp",
+      voucherLabel: "Apply a promo voucher",
+      voucherDisabled: "not available for wallet top-ups",
+      splitTenderTitle: "Split tender",
+      useWallet: "Use wallet balance for this order",
+      availableBalance: "Available balance: {{amount}}",
+      walletEmpty: "No wallet credit is available for this order.",
+      walletPays: "Wallet credit",
+      gatewayDue: "Selected gateway due",
+      disclosureTitle: "Credit wallet legal disclosures",
+      disclosureVnd: "The wallet operates in VND only.",
+      disclosureNoWithdraw:
+        "Wallet credit is closed-loop: it cannot be withdrawn as cash or transferred peer-to-peer.",
+      disclosureNoInterest:
+        "Promo and refund credit does not bear interest and can only pay for CatSpeak services.",
+      disclosureLegal:
+        "Complies with Decree 52/2024/NĐ-CP and Circular 40/2024/TT-NHNN on payment intermediary services.",
+      ledgerTitle: "Recent wallet movements",
+      ledgerEmpty: "No wallet movements yet.",
+      columns: {
+        date: "Time",
+        type: "Transaction type",
+        amount: "Amount",
+        balance: "Balance after",
+      },
+      loading: "Loading...",
+      errorTitle: "Could not load credit wallet",
+      errorDesc: "Something went wrong while loading the wallet. Please try again.",
+      retry: "Try again",
+    },
+    payos: {
+      title: "PayOS checkout",
+      orderCode: "Order code",
+      expiresIn: "QR expires in",
+      paidNotice: "Payment confirmed. Your entitlements have been updated.",
+      walletSettling: "Settling the payment from your wallet balance...",
+      walletSettled:
+        "Paid with your wallet balance. No gateway transfer is required.",
+      expiredNotice:
+        "This QR has expired. Please create a new checkout order to continue.",
+      pollError:
+        "Could not verify the payment status. The system will retry automatically.",
+      amount: "Transfer amount",
+      memo: "Transfer memo",
+      copy: "Copy",
+      copyAmount: "Copy amount",
+      copyMemo: "Copy transfer memo",
+      copied: "Copied {{field}}",
+      copyError: "Could not copy. Please try again.",
+      totalDue: "Total due",
+      paidWallet: "Paid wallet credit",
+      promoWallet: "Promo wallet credit",
+      qrAlt: "PayOS payment QR code",
+      qrUnavailable: "No QR code is available for this order",
+      qrHint:
+        "The amount and transfer memo are filled in automatically when scanned.",
+      status: {
+        pending: "Awaiting payment",
+        paid: "Paid",
+        expired: "Expired",
+        failed: "Failed",
+      },
+      steps: {
+        scanTitle: "Scan the QR code",
+        scanSubtitle: "Open any banking app",
+        detailsTitle: "Manual transfer",
+        detailsSubtitle: "Copy the amount and memo",
+        waitingTitle: "Awaiting confirmation",
+        waitingSubtitle: "The system checks automatically",
+      },
+      polling: "Waiting for PayOS to confirm the transaction...",
+      pollingHint:
+        "You can keep this page open. The status updates automatically once payment succeeds.",
+      openGateway: "Open the PayOS checkout page",
+      secure: "Transactions are encrypted and verified by PayOS.",
+      walletOnlySuccess: "Paid successfully with your wallet balance!",
+      depositTitle: "Pay the voucher deposit with PayOS",
+      depositDesc:
+        "Scan the PayOS QR or use your wallet balance to complete the deposit. The system records it automatically — no manual bank transfer required.",
+      depositSecure:
+        "The transaction is verified by PayOS and protected to SBV standards.",
+      depositCta: "Pay deposit",
+      depositAdminNotice:
+        "After payment, an admin approves within 24 hours. The voucher activates as soon as it is approved.",
+    },
     billingHistory: "Billing History",
     payouts: {
+      subTabs: {
+        payouts: "Payouts & history",
+        tax: "Tax profile & 08/CK-TNCN",
+        b2b: "B2B e-invoices",
+      },
+      subTabsLabel: "Payout and invoice sections",
       tabTitle: "Revenue & Payouts",
       pageTitle: "Revenue & Payouts",
       pageSubtitle:
@@ -37,6 +160,162 @@ export default {
         Succeeded: "Succeeded",
         Failed: "Failed",
         Rejected: "Rejected",
+      },
+      tax: {
+        title: "Tax profile & 08/CK-TNCN",
+        subtitle:
+          "Masked tax details, the 08/CK-TNCN annual cap and the PIT withholding preview applied to your payouts.",
+        refresh: "Refresh",
+        loadError: "Could not load your tax profile",
+        noProfile: "You have not submitted a tax profile yet.",
+        currentProfile: "Current profile",
+        upcomingProfile: "Pre-verified next-year profile",
+        version: "Version",
+        verified: "Verified",
+        preVerified: "Pre-verified",
+        verificationStatuses: {
+          Submitted: "Submitted",
+          NeedsInfo: "Needs more information",
+          ReadyForAdminVerify: "Ready for admin verification",
+          Verified: "Verified",
+          Rejected: "Rejected",
+          Superseded: "Superseded",
+        },
+        taxpayerTypes: {
+          ResidentIndividual: "Resident individual",
+          NonResidentIndividual: "Non-resident individual",
+          HouseholdBusiness: "Household business",
+          CorporateEntity: "Corporate entity",
+        },
+        commitmentStatuses: {
+          None: "No 08/CK-TNCN commitment",
+          PendingReview: "Commitment pending review",
+          Verified: "Commitment verified",
+          RevokedCapExceeded: "Commitment revoked (annual cap exceeded)",
+          ExpiredAnnual: "Commitment expired (tax year ended)",
+        },
+        fields: {
+          taxpayerType: "Taxpayer type",
+          personalIdNumber: "Citizen ID (CCCD)",
+          taxCode: "Tax code",
+          phoneNumber: "Phone number",
+          registeredAddress: "Registered address",
+          businessName: "Business name",
+          dependentCount: "Dependents",
+          effectiveFromUtc: "Effective from",
+          commitmentStatus: "08/CK-TNCN status",
+          commitmentTaxYear: "Commitment tax year",
+          commitmentExpiresOn: "Commitment expires on",
+        },
+        reviewNote: "Reviewer note",
+        capTitle: "08/CK-TNCN annual cap",
+        capDesc:
+          "Taxable payout income counted against the annual cap in the current tax year.",
+        ytdLabel: "YTD taxable income",
+        capLabel: "Annual cap",
+        remainingLabel: "Remaining",
+        capApproachingWarning:
+          "You are close to the 08/CK-TNCN annual cap. The commitment is revoked once the cap is reached.",
+        capExceededWarning:
+          "The annual cap has been reached, so 08/CK-TNCN no longer applies and PIT is withheld on your payouts.",
+        commitmentExpiredWarning:
+          "The 08/CK-TNCN commitment expired at the end of the previous tax year. Submit a new commitment for the current year.",
+        formTitle: "Submit a tax profile",
+        formDesc: "Every submission creates a new immutable profile version.",
+        prefileNextYear: "Pre-file for tax year",
+        invalidCccd: "The citizen ID (CCCD) must be exactly 12 digits.",
+        submit: "Submit profile",
+        submitting: "Submitting...",
+        submitSuccess: "Your tax profile version was submitted.",
+        submitError: "Could not submit the tax profile. Please try again.",
+        uploadTitle: "Upload the 08/CK-TNCN commitment",
+        uploadDesc:
+          "PDF, PNG, JPEG or WEBP. The document is stored in the private vault.",
+        uploadFile: "Commitment document",
+        upload: "Upload document",
+        uploading: "Uploading...",
+        uploadRequired: "Choose a commitment document first.",
+        uploadSuccess: "The commitment document was uploaded.",
+        uploadError:
+          "Could not upload the commitment document. Please try again.",
+        previewTitle: "PIT withholding preview",
+        previewDesc: "Estimate the PIT withheld on a gross payout amount.",
+        grossPayoutVnd: "Gross payout (VND)",
+        previewButton: "Calculate",
+        previewing: "Calculating...",
+        invalidGrossPayout: "Enter a gross payout amount greater than 0.",
+        previewError:
+          "Could not calculate the PIT preview. Please try again.",
+        previewPit: "Estimated PIT",
+        previewTaxable: "Taxable amount",
+        previewRate: "Withholding rate",
+        previewReason: "Reason",
+        previewDisabled:
+          "PIT withholding is currently disabled for your payouts.",
+        reasons: {
+          PolicyDisabled:
+            "PIT withholding is disabled by the current policy.",
+          ProfileMissing: "No verified tax profile is on file.",
+          Form08CommitmentActive:
+            "An active 08/CK-TNCN commitment applies.",
+          ResidentWithholding:
+            "Resident-individual PIT withholding applies.",
+          NonResidentWithholding:
+            "Non-resident PIT withholding applies.",
+          B2BInvoiceVerified:
+            "A verified B2B e-invoice covers this payout.",
+          MissingVerifiedB2BInvoice:
+            "No verified B2B e-invoice covers this payout.",
+        },
+      },
+      b2b: {
+        title: "B2B e-invoices",
+        subtitle:
+          "Submit the e-invoice for each payout period and track its verification.",
+        refresh: "Refresh",
+        loadError: "Could not load your B2B e-invoices",
+        retry: "Try again",
+        empty: "No B2B e-invoices submitted yet.",
+        columns: {
+          period: "Period",
+          series: "Series",
+          grossAmount: "Gross amount",
+        },
+        reviewNote: "Reviewer note",
+        openLookup: "Open the tax authority lookup",
+        formTitle: "Submit a B2B e-invoice",
+        formDesc:
+          "Attach the signed PDF (and the XML if you have it). Files are stored in the private vault.",
+        businessOnlyNotice:
+          "B2B e-invoices are available once your tax profile is verified as a household business or corporate entity.",
+        fields: {
+          payoutPeriodYear: "Payout year",
+          payoutPeriodMonth: "Payout month",
+          invoiceNumber: "Invoice number",
+          invoiceSeries: "Invoice series",
+          grossAmountVnd: "Gross amount (VND)",
+          invoiceLookupUrl: "Lookup URL (https)",
+          pdf: "Invoice PDF",
+          xml: "Invoice XML (optional)",
+        },
+        invalidPeriod:
+          "The payout period must be a year between 2024 and 2100 and a month between 1 and 12.",
+        invoiceNumberRequired: "Enter the invoice number.",
+        invalidGrossAmount: "Enter a gross amount greater than 0.",
+        lookupUrlInvalid: "The lookup URL must be a public https:// link.",
+        pdfRequired: "Attach the invoice PDF.",
+        submit: "Submit invoice",
+        submitting: "Submitting...",
+        submitSuccess: "The B2B e-invoice was submitted.",
+        submitError:
+          "Could not submit the B2B e-invoice. Please try again.",
+        statuses: {
+          Submitted: "Submitted",
+          NeedsInfo: "Needs more information",
+          ReadyForAdminVerify: "Ready for admin verification",
+          Verified: "Verified",
+          Rejected: "Rejected",
+        },
       },
     },
     planCard: {
@@ -120,7 +399,8 @@ export default {
       secure: "Your information is fully secured and encrypted",
       agreeTerms: "I agree to the Terms of Service and Privacy Policy",
       termsOfService: "Terms of Service",
-      privacyPolicy: "Privacy Policy"
+      privacyPolicy: "Privacy Policy",
+      invalidPaymentUrl: "Invalid payment link. Please try again."
     },
     history: {
       title: "Payment history",
@@ -181,6 +461,9 @@ export default {
       missingOrderCode:
         "The order code is missing, so the payment cannot be verified.",
       returnToBilling: "Return to billing history",
+      presentmentCharged: "Charged: {{amount}}",
+      presentmentVndEquivalent: "≈ {{amount}} (VND)",
+      fxSource: "FX: {{source}}",
     },
     checkoutModal: {
       title: "Subscription checkout",
@@ -188,10 +471,41 @@ export default {
       paymentMethod: "Payment method",
       payosSub: "Bank transfer / QR Code",
       momoSub: "Pay with MoMo e-wallet",
+      paypalSub: "International cards & PayPal",
       stripeSub: "Credit / debit card",
       comingSoon: "Coming soon",
       cancel: "Cancel",
       confirm: "Confirm & pay"
+    },
+    gatewaySelector: {
+      title: "Payment method",
+      ariaLabel: "Choose a payment gateway",
+      payosLabel: "PayOS",
+      payosSub: "Bank transfer / VietQR",
+      payosCurrency: "VND",
+      momoLabel: "MoMo",
+      momoSub: "MoMo e-wallet",
+      momoCurrency: "VND",
+      momoWindow: "15 minutes to complete payment",
+      paypalLabel: "PayPal",
+      paypalSub: "International cards & PayPal",
+      paypalCurrency: "USD / JPY",
+      paypalWindow: "30 minutes to complete payment",
+      paypalUsdDecimals: "USD · 2 decimal places",
+      paypalJpyDecimals: "JPY · 0 decimal places",
+      stripeLabel: "Stripe",
+      stripeSub: "International credit / debit card",
+      comingSoon: "Coming soon",
+      currencyLabel: "PayPal presentment currency",
+      currencyUsd: "USD",
+      currencyJpy: "JPY",
+      estimatedTotal: "Estimated: {{amount}}",
+      fxSnapshotLabel: "Reference rate ({{source}}): 1 {{currency}} ≈ {{rate}}₫",
+      fxStaleBadge: "Paused",
+      fxStaleNotice:
+        "The reference FX rate is stale, so PayPal is temporarily unavailable. PayOS and MoMo (VND) remain active.",
+      zhV1UsdNote:
+        "In V1, international buyers using the Chinese interface check out in USD via PayPal; CNY will be available once Stripe/OnePAY launches.",
     },
     reportIssueModal: {
       title: "Report payment issue",
@@ -230,6 +544,10 @@ export default {
       fallbackAccountNotFound: "No account found with this email.",
       paymentSuccess: "Payment successful!",
       paymentError: "An error occurred during payment.",
+      voucherLoadErrorTitle: "Could not load vouchers",
+      voucherLoadErrorDesc:
+        "An error occurred while loading the voucher list. Retry to see applicable offers.",
+      retry: "Retry",
       voucherUnavailable: "Code {{code}} is no longer available, automatically removed from the order",
       redirecting: "Redirecting to payment page...",
 
@@ -269,6 +587,7 @@ export default {
       free: "Free",
       scheduleConflictTitle: "Schedule Conflict",
       scheduleConflictDesc: "The schedule of this class conflicts with a class you are currently enrolled in:",
+      scheduleConflictNames: "Schedule conflict with: {{names}}",
       confirmEnroll: "Enroll Anyway",
       cancel: "Cancel",
       removeVoucherTitle: "Remove discount code?",
@@ -343,6 +662,103 @@ export default {
         "This code only applies to a specific instructor",
       reasonNotApplicableForClass: "This code does not apply to this class",
     },
+    subscriptions: {
+      sectionTitle: "Plan families & subscriptions",
+      sectionSubtitle:
+        "Manage Platform Core and AI Tutor independently. Each family renews on its own billing cycle.",
+      freeBadge: "Free",
+      freePlanName: "Free baseline",
+      noLivePlan: "No active subscription",
+      status: {
+        active: "Active",
+        pastDue: "Past due",
+        free: "Free",
+      },
+      family: {
+        platformCore: "Platform Core (PRO)",
+        aiTutor: "AI Tutor",
+      },
+      anchorDayLabel: "Billing anchor day",
+      periodEndLabel: "Current period ends",
+      renewalModeLabel: "Renewal mode",
+      renewalModes: {
+        providerManaged: "Provider managed",
+        walletAutoDebit: "Wallet auto-debit",
+        tokenizedAutoDebit: "Tokenized auto-debit",
+        manualRenewal: "Manual renewal",
+        none: "None",
+      },
+      lockedPriceLabel: "Locked renewal price",
+      walletAutoDebitToggle: "Auto-debit from credit wallet",
+      walletAutoDebitAria: "Toggle wallet auto-debit for {{family}}",
+      autoDebitDisabledProvider:
+        "This subscription is managed by the payment provider.",
+      autoDebitDisabledFrozen:
+        "Wallet auto-debit is unavailable while the wallet is frozen.",
+      autoDebitUpdateError:
+        "Could not update wallet auto-debit. Please try again.",
+      insufficientBalanceTitle: "Wallet balance is below the renewal price",
+      insufficientBalanceDesc:
+        "Available balance {{balance}} is below the renewal price {{price}}. Top up before the next renewal.",
+      walletFrozenTitle: "Wallet is frozen",
+      walletFrozenDesc:
+        "Auto-debit cannot charge a frozen wallet. Top up or contact support.",
+      topUpWallet: "Top up wallet",
+      scheduledDowngradeTitle: "Scheduled downgrade to {{plan}}",
+      scheduledEffective: "Effective {{date}}",
+      cancelAtPeriodEndBadge: "Cancels at period end",
+      cancelAtPeriodEndEffective: "Access ends {{date}}",
+      resumeSubscription: "Resume subscription",
+      cancelAtPeriodEnd: "Cancel at period end",
+      cancelError: "Could not cancel the subscription. Please try again.",
+      resumeError: "Could not resume the subscription. Please try again.",
+      upgrade: "Upgrade",
+      upgradeTo: "Upgrade to {{plan}}",
+      subscribeOrCompare: "Subscribe / Compare plans",
+      pauseNoticeTitle: "Subscription pause is not supported in V1",
+      pauseNoticeDesc:
+        "Use Cancel at period end instead — you keep access until the end of the current period and no further renewals are charged.",
+      summary: {
+        title: "Merged entitlements",
+        platformCorePro: "Platform Core PRO",
+        aiTutor: "AI Tutor",
+        included: "Included",
+        notIncluded: "Not included",
+        mergedCount: "{{count}} additive entitlements merged",
+      },
+      triage: {
+        pastDueTitle: "{{family}} payment is past due",
+        pastDueDesc:
+          "Your {{family}} subscription is past due. Grace period ends {{date}}. Top up your wallet or renew now to keep access.",
+        graceUnknown:
+          "The grace period deadline is unavailable. Top up or renew now to keep access.",
+        topUpWallet: "Top up wallet",
+        renewNow: "Renew now",
+        lowBalanceTitle: "{{family}} wallet balance is too low",
+        lowBalanceDesc:
+          "Your wallet balance ({{balance}}) is below the {{family}} renewal price ({{price}}). Top up before the next renewal.",
+        frozenTitle: "{{family}} renewal is blocked",
+        frozenDesc:
+          "Your wallet is frozen, so auto-debit cannot renew {{family}}. Top up or contact support.",
+      },
+      modal: {
+        title: "Upgrade subscription",
+        subtitle: "Review the cash-basis proration before confirming.",
+        loading: "Calculating proration...",
+        errorTitle: "Could not load the upgrade preview",
+        errorDesc: "Close this dialog and try again.",
+        newPlanPrice: "New plan price",
+        prorationCredit: "Proration credit",
+        netDue: "Net due today",
+        surplusToPaid: "Credit back to Paid Wallet",
+        excludesNote:
+          "Promo credits and vouchers are excluded from cash-basis proration.",
+        confirm: "Confirm Upgrade",
+        confirming: "Upgrading...",
+        cancel: "Cancel",
+        upgradeError: "Could not complete the upgrade. Please try again.",
+      },
+    },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "An internal server error occurred. Please try again.",
       COMMON_EXTERNAL_SERVICE_ERROR: "An external service error occurred. Please try again later.",
@@ -375,6 +791,36 @@ export default {
       CLASS_ENROLLMENT_CLASS_FULL: "This class is currently full.",
       CLASS_ENROLLMENT_PERIOD_CLOSED: "The enrollment period for this class has ended.",
       CLASS_ENROLLMENT_CLASS_ALREADY_STARTED: "This class has already started.",
+      BILLING_SCHEDULE_CONFLICT:
+        "The schedule conflicts with a class you are already enrolled in.",
+      BILLING_CLASS_FULL: "Sorry, this class is currently full.",
+      BILLING_ALREADY_ENROLLED: "This learner is already enrolled in this class.",
+      BILLING_LEARNER_INVALID:
+        "One or more learners are invalid. Please review the learner list.",
+      BILLING_ENROLLMENT_UNAVAILABLE:
+        "Enrollment for this class is currently unavailable. Please try again later.",
+      BILLING_VOUCHER_QUOTE_UNAVAILABLE:
+        "Could not recalculate the voucher quote. Please try again.",
+      BILLING_VOUCHER_RESERVATION_UNAVAILABLE:
+        "Could not reserve the applied vouchers. Please try again.",
+      BILLING_LOYALTY_POINTS_INVALID:
+        "The loyalty points are invalid for this order.",
+      BILLING_HOLDING_POLICY_UNAVAILABLE:
+        "The settlement holding policy is temporarily unavailable. Please try again.",
+      WALLET_FROZEN:
+        "Your credit wallet is frozen. Please contact support.",
+      IDEMPOTENCY_IN_PROGRESS:
+        "A previous payment request is still being processed. Please wait a moment and try again.",
+      BILLING_FX_RATE_STALE:
+        "The reference FX rate is stale, so this payment method is temporarily unavailable. Please choose PayOS or MoMo (VND).",
+      PROVIDER_DISABLED:
+        "This payment gateway is currently unavailable. Please choose another gateway.",
+      BILLING_TAX_PROFILE_INVALID:
+        "The tax profile details are invalid. Please review the citizen ID, tax code and dependents.",
+      BILLING_VAULT_DOCUMENT_INVALID:
+        "The uploaded document is invalid. Use a PDF, PNG, JPEG or WEBP file within the size limit.",
+      BILLING_B2B_INVOICE_INVALID:
+        "The B2B e-invoice details are invalid. Please review the period, amount and attachments.",
       ACCOUNT_NOT_FOUND: "No CatSpeak account was found for this email address.",
       ALREADY_ENROLLED: "This learner is already enrolled in this class.",
       CLASS_FULL: "Sorry, this class is currently full.",

@@ -244,6 +244,7 @@ export const en = {
       cardTitle: "Bank transfer payment",
       qrInstruction:
         "Scan QR code via banking app to automatically fill amount and content",
+      qrUnavailable: "Unable to generate the transfer QR code",
       bankName: "Bank:",
       accountName: "Account holder:",
       accountNumber: "Account number:",

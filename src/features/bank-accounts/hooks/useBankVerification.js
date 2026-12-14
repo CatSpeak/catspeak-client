@@ -1,90 +1,49 @@
-import { useState, useEffect, useCallback } from "react"
-import { useVerifyBankAccountMutation } from "../api/instructorBankAccountsApi"
-import { sanitizeAccountNumber } from "../utils/bankAccountUtils"
+import { useCallback } from "react"
+import {
+  isValidAccountNumber,
+  sanitizeAccountNumber,
+} from "../utils/bankAccountUtils"
 
 /**
- * Custom hook to handle silent debounced verification of bank account numbers.
+ * Offline bank-account input helper (Ticket #20).
  *
- * @param {Object|null} selectedBank - Selected bank object containing `bin`
- * @param {string} accountNumber - Raw entered account number
- * @param {boolean} [enabled=true] - Whether verification logic is active
+ * The legacy VietQR account-lookup mutation is retired: verifying or enriching an
+ * account now happens exclusively on the CatSpeak backend during the email-OTP
+ * flow, so this hook performs **zero** network calls. It only normalizes the
+ * double-entry account number and exposes the offline validity flags the form
+ * needs, while keeping the previous return shape so legacy importers keep working.
+ *
+ * @param {{ bin?: string } | null} selectedBank - Selected catalog bank.
+ * @param {string} accountNumber - Raw entered account number.
+ * @param {boolean} [enabled=true] - Whether the helper is active.
  */
 export default function useBankVerification(
   selectedBank,
   accountNumber,
   enabled = true,
 ) {
-  const [verifiedName, setVerifiedName] = useState("")
-  const [verifyError, setVerifyError] = useState("")
-  const [canBypass, setCanBypass] = useState(false)
-  const [isChecking, setIsChecking] = useState(false)
-
-  const [verifyBankAccount, { isLoading: isVerifying }] =
-    useVerifyBankAccountMutation()
-
   const resetVerification = useCallback(() => {
-    setVerifiedName("")
-    setVerifyError("")
-    setCanBypass(false)
-    setIsChecking(false)
+    // No remote verification state to clear; kept for backwards compatibility.
   }, [])
 
-  useEffect(() => {
-    if (!enabled) {
-      resetVerification()
-      return
-    }
-
-    const cleaned = sanitizeAccountNumber(accountNumber)
-    setVerifiedName("")
-    setVerifyError("")
-    setCanBypass(false)
-
-    if (!selectedBank || cleaned.length < 6) {
-      setIsChecking(false)
-      return
-    }
-
-    setIsChecking(true)
-
-    const timer = setTimeout(async () => {
-      try {
-        const result = await verifyBankAccount({
-          bankBin: selectedBank.bin,
-          accountNumber: cleaned,
-        }).unwrap()
-
-        const holderName =
-          result?.accountHolderName || result?.data?.accountHolderName || ""
-        if (result?.success && holderName) {
-          setVerifiedName(holderName)
-          setCanBypass(false)
-          setVerifyError("")
-        } else {
-          setVerifiedName("")
-          setCanBypass(Boolean(result?.canBypass))
-          // Display genuine account error from the bank if present
-          setVerifyError(result?.message || "")
-        }
-      } catch (err) {
-        setVerifiedName("")
-        setCanBypass(true)
-        setVerifyError("")
-      } finally {
-        setIsChecking(false)
-      }
-    }, 600)
-
-    return () => clearTimeout(timer)
-  }, [accountNumber, selectedBank, verifyBankAccount, enabled, resetVerification])
+  const cleanedAccountNumber = enabled
+    ? sanitizeAccountNumber(accountNumber || "")
+    : ""
+  const isAccountNumberValid =
+    enabled && isValidAccountNumber(cleanedAccountNumber)
+  const bankBin = String(selectedBank?.bin || "").trim()
+  const isBankSelected = /^[0-9]{6}$/.test(bankBin)
 
   return {
-    verifiedName,
-    verifyError,
-    canBypass,
-    isChecking,
-    isVerifying,
+    cleanedAccountNumber,
+    isAccountNumberValid,
+    isBankSelected,
+    // Legacy fields: the offline flow never looks up a holder name.
+    verifiedName: "",
+    verifyError: "",
+    canBypass: false,
+    isChecking: false,
+    isVerifying: false,
     resetVerification,
   }
 }
-

@@ -14,9 +14,37 @@
 
 export const BILLING_ERROR_CODE = Object.freeze({
   scheduleConflict: "CLASS_ENROLLMENT_SCHEDULE_CONFLICT",
+  // Ticket #24: `v1/billing/checkout` answers ClassEnrollment conflicts with its
+  // own catalog (BillingCheckoutErrorCodes) instead of the legacy payment codes.
+  billingScheduleConflict: "BILLING_SCHEDULE_CONFLICT",
+  classFull: "BILLING_CLASS_FULL",
+  alreadyEnrolled: "BILLING_ALREADY_ENROLLED",
+  learnerInvalid: "BILLING_LEARNER_INVALID",
+  enrollmentUnavailable: "BILLING_ENROLLMENT_UNAVAILABLE",
   voucherUnavailable: "PAYMENT_VOUCHER_UNAVAILABLE",
+  voucherQuoteUnavailable: "BILLING_VOUCHER_QUOTE_UNAVAILABLE",
+  voucherReservationUnavailable: "BILLING_VOUCHER_RESERVATION_UNAVAILABLE",
   voucherDiscountChanged: "PAYMENT_VOUCHER_DISCOUNT_CHANGED",
+  loyaltyPointsInvalid: "BILLING_LOYALTY_POINTS_INVALID",
+  holdingPolicyUnavailable: "BILLING_HOLDING_POLICY_UNAVAILABLE",
+  walletFrozen: "WALLET_FROZEN",
+  // Ticket #25: multi-gateway checkout (MoMo/PayPal) and cached FX rates.
+  idempotencyInProgress: "IDEMPOTENCY_IN_PROGRESS",
+  fxRateStale: "BILLING_FX_RATE_STALE",
+  providerDisabled: "PROVIDER_DISABLED",
+  // Ticket #30: instructor tax profile, private vault document and B2B
+  // e-invoice guards raised by `BillingInstructorTaxController`.
+  taxProfileInvalid: "BILLING_TAX_PROFILE_INVALID",
+  vaultDocumentInvalid: "BILLING_VAULT_DOCUMENT_INVALID",
+  b2bInvoiceInvalid: "BILLING_B2B_INVOICE_INVALID",
 })
+
+/** Every backend code that means "one of the applied vouchers is no longer valid". */
+export const VOUCHER_UNAVAILABLE_ERROR_CODES = Object.freeze([
+  BILLING_ERROR_CODE.voucherUnavailable,
+  BILLING_ERROR_CODE.voucherQuoteUnavailable,
+  BILLING_ERROR_CODE.voucherReservationUnavailable,
+])
 
 export const VOUCHER_INELIGIBLE_REASON = Object.freeze({
   expired: "VOUCHER_EXPIRED",

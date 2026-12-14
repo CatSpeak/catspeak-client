@@ -1,7 +1,132 @@
 export default {
   billing: {
+    wallet: {
+      tabTitle: "Ví tín dụng",
+      pageTitle: "Ví tín dụng",
+      pageSubtitle:
+        "Theo dõi số dư tín dụng trả trước, khuyến mãi và nạp ví bằng PayOS.",
+      headerPillLabel: "Ví",
+      headerPillAria: "Mở ví tín dụng, số dư {{amount}}",
+      paidTitle: "Tín dụng trả trước",
+      paidDesc: "Số dư trả trước không hết hạn.",
+      promoTitle: "Tín dụng khuyến mãi",
+      promoDesc: "Số dư khuyến mãi dùng theo thứ tự hết hạn sớm nhất.",
+      reservedTitle: "Đang tạm giữ",
+      reservedDesc: "Số dư đang tạm giữ cho đơn thanh toán chờ xử lý.",
+      frozenTitle: "Ví tín dụng đang bị tạm khóa",
+      frozenDesc:
+        "Bạn chưa thể sử dụng số dư ví cho đến khi bộ phận hỗ trợ mở khóa.",
+      lotsTitle: "Các lô khuyến mãi đang hoạt động",
+      lotsEmpty: "Bạn chưa có lô khuyến mãi nào đang hoạt động.",
+      lotExpires: "Hết hạn",
+      topUpTitle: "Nạp ví tín dụng",
+      topUpDesc:
+        "Nạp tiền vào ví để thanh toán nhanh hơn ở các bước tiếp theo.",
+      oneToOne: "Tỷ lệ 1:1 — 1.000₫ nạp = 1.000₫ tín dụng",
+      customLabel: "Số tiền khác (VND)",
+      customPlaceholder: "Nhập số tiền nguyên",
+      submitTopUp: "Nạp ví bằng PayOS",
+      submitTopUpProvider: "Nạp ví bằng {{provider}}",
+      processing: "Đang tạo đơn...",
+      invalidAmount: "Vui lòng nhập số tiền hợp lệ.",
+      minimumAmount: "Số tiền nạp tối thiểu là {{amount}}.",
+      topUpError: "Không thể tạo đơn nạp ví. Vui lòng thử lại.",
+      topUpRestrictions: "Giới hạn nạp ví",
+      splitTenderLabel: "Dùng số dư ví cho đơn nạp ví",
+      splitTenderDisabled: "không áp dụng cho WalletTopUp",
+      voucherLabel: "Áp dụng voucher khuyến mãi",
+      voucherDisabled: "không áp dụng cho nạp ví",
+      splitTenderTitle: "Thanh toán kết hợp",
+      useWallet: "Dùng số dư ví cho đơn này",
+      availableBalance: "Số dư khả dụng: {{amount}}",
+      walletEmpty: "Đơn này không có số dư ví khả dụng.",
+      walletPays: "Trừ từ ví",
+      gatewayDue: "Thanh toán qua cổng đã chọn",
+      disclosureTitle: "Lưu ý pháp lý về ví tín dụng",
+      disclosureVnd: "Ví chỉ hoạt động bằng VND.",
+      disclosureNoWithdraw:
+        "Tín dụng trong ví là ví đóng (closed-loop), không thể rút tiền mặt hoặc chuyển ngang P2P.",
+      disclosureNoInterest:
+        "Tín dụng khuyến mãi/hoàn tiền không sinh lãi và chỉ dùng để thanh toán dịch vụ CatSpeak.",
+      disclosureLegal:
+        "Tuân thủ Nghị định 52/2024/NĐ-CP và Thông tư 40/2024/TT-NHNN về dịch vụ trung gian thanh toán.",
+      ledgerTitle: "Biến động số dư gần đây",
+      ledgerEmpty: "Chưa có biến động số dư nào.",
+      columns: {
+        date: "Thời gian",
+        type: "Loại giao dịch",
+        amount: "Số tiền",
+        balance: "Số dư sau",
+      },
+      loading: "Đang tải...",
+      errorTitle: "Không thể tải ví tín dụng",
+      errorDesc: "Đã xảy ra lỗi khi tải dữ liệu ví. Vui lòng thử lại.",
+      retry: "Thử lại",
+    },
+    payos: {
+      title: "Thanh toán PayOS",
+      orderCode: "Mã đơn hàng",
+      expiresIn: "Mã QR hết hạn sau",
+      paidNotice:
+        "Thanh toán đã được xác nhận. Quyền lợi của bạn đã được cập nhật.",
+      walletSettling: "Đang hoàn tất thanh toán bằng số dư ví...",
+      walletSettled:
+        "Đã thanh toán bằng số dư ví. Không cần chuyển khoản qua cổng thanh toán.",
+      expiredNotice:
+        "Mã QR đã hết hạn. Vui lòng tạo lại đơn thanh toán để tiếp tục.",
+      pollError:
+        "Không thể kiểm tra trạng thái thanh toán. Hệ thống sẽ tự thử lại.",
+      amount: "Số tiền chuyển khoản",
+      memo: "Nội dung chuyển khoản",
+      copy: "Sao chép",
+      copyAmount: "Sao chép số tiền",
+      copyMemo: "Sao chép nội dung chuyển khoản",
+      copied: "Đã sao chép {{field}}",
+      copyError: "Không thể sao chép. Vui lòng thử lại.",
+      totalDue: "Tổng cần thanh toán",
+      paidWallet: "Trừ ví trả trước",
+      promoWallet: "Trừ ví khuyến mãi",
+      qrAlt: "Mã QR thanh toán PayOS",
+      qrUnavailable: "Không có mã QR cho đơn này",
+      qrHint:
+        "Số tiền và nội dung chuyển khoản được điền tự động khi quét mã.",
+      status: {
+        pending: "Đang chờ thanh toán",
+        paid: "Đã thanh toán",
+        expired: "Đã hết hạn",
+        failed: "Thất bại",
+      },
+      steps: {
+        scanTitle: "Quét mã QR",
+        scanSubtitle: "Mở ứng dụng ngân hàng bất kỳ",
+        detailsTitle: "Chuyển khoản thủ công",
+        detailsSubtitle: "Sao chép số tiền và nội dung",
+        waitingTitle: "Chờ xác nhận",
+        waitingSubtitle: "Hệ thống tự động kiểm tra",
+      },
+      polling: "Đang chờ PayOS xác nhận giao dịch...",
+      pollingHint:
+        "Bạn có thể giữ trang này mở. Sau khi thanh toán thành công, hệ thống sẽ tự cập nhật.",
+      openGateway: "Mở trang thanh toán PayOS",
+      secure: "Giao dịch được mã hóa và xác thực bởi PayOS.",
+      walletOnlySuccess: "Thanh toán bằng số dư ví thành công!",
+      depositTitle: "Thanh toán tiền cọc bằng PayOS",
+      depositDesc:
+        "Quét mã QR PayOS hoặc dùng số dư ví để hoàn tất tiền cọc. Hệ thống tự động ghi nhận, không cần chuyển khoản thủ công.",
+      depositSecure:
+        "Giao dịch được xác thực bởi PayOS và bảo vệ theo tiêu chuẩn SBV.",
+      depositCta: "Thanh toán tiền cọc",
+      depositAdminNotice:
+        "Sau khi thanh toán, Admin sẽ duyệt trong 24h. Mã voucher sẽ kích hoạt ngay khi được duyệt.",
+    },
     billingHistory: "Lịch sử thanh toán",
     payouts: {
+      subTabs: {
+        payouts: "Rút tiền & lịch sử",
+        tax: "Hồ sơ thuế & 08/CK-TNCN",
+        b2b: "Hóa đơn điện tử B2B",
+      },
+      subTabsLabel: "Các mục rút tiền và hóa đơn",
       tabTitle: "Doanh thu & Rút tiền",
       pageTitle: "Doanh thu & Rút tiền",
       pageSubtitle:
@@ -37,6 +162,160 @@ export default {
         Succeeded: "Thành công",
         Failed: "Thất bại",
         Rejected: "Bị từ chối",
+      },
+      tax: {
+        title: "Hồ sơ thuế & 08/CK-TNCN",
+        subtitle:
+          "Thông tin thuế đã được che, hạn mức 08/CK-TNCN trong năm và bản xem trước khấu trừ thuế TNCN áp dụng cho các khoản chi trả của bạn.",
+        refresh: "Làm mới",
+        loadError: "Không thể tải hồ sơ thuế của bạn",
+        noProfile: "Bạn chưa gửi hồ sơ thuế nào.",
+        currentProfile: "Hồ sơ hiện tại",
+        upcomingProfile: "Hồ sơ năm sau đã được duyệt trước",
+        version: "Phiên bản",
+        verified: "Đã xác minh",
+        preVerified: "Duyệt trước",
+        verificationStatuses: {
+          Submitted: "Đã gửi",
+          NeedsInfo: "Cần bổ sung thông tin",
+          ReadyForAdminVerify: "Chờ admin xác minh",
+          Verified: "Đã xác minh",
+          Rejected: "Bị từ chối",
+          Superseded: "Đã được thay thế",
+        },
+        taxpayerTypes: {
+          ResidentIndividual: "Cá nhân cư trú",
+          NonResidentIndividual: "Cá nhân không cư trú",
+          HouseholdBusiness: "Hộ kinh doanh",
+          CorporateEntity: "Doanh nghiệp",
+        },
+        commitmentStatuses: {
+          None: "Chưa có cam kết 08/CK-TNCN",
+          PendingReview: "Cam kết đang chờ duyệt",
+          Verified: "Cam kết đã xác minh",
+          RevokedCapExceeded: "Cam kết bị thu hồi (vượt hạn mức năm)",
+          ExpiredAnnual: "Cam kết hết hiệu lực (hết năm tính thuế)",
+        },
+        fields: {
+          taxpayerType: "Loại người nộp thuế",
+          personalIdNumber: "Số CCCD",
+          taxCode: "Mã số thuế",
+          phoneNumber: "Số điện thoại",
+          registeredAddress: "Địa chỉ đăng ký",
+          businessName: "Tên doanh nghiệp/hộ kinh doanh",
+          dependentCount: "Số người phụ thuộc",
+          effectiveFromUtc: "Có hiệu lực từ",
+          commitmentStatus: "Trạng thái 08/CK-TNCN",
+          commitmentTaxYear: "Năm tính thuế của cam kết",
+          commitmentExpiresOn: "Cam kết hết hạn ngày",
+        },
+        reviewNote: "Ghi chú của người duyệt",
+        capTitle: "Hạn mức 08/CK-TNCN trong năm",
+        capDesc:
+          "Thu nhập chịu thuế từ chi trả được tính vào hạn mức năm của năm tính thuế hiện tại.",
+        ytdLabel: "Thu nhập chịu thuế lũy kế",
+        capLabel: "Hạn mức năm",
+        remainingLabel: "Còn lại",
+        capApproachingWarning:
+          "Bạn đang gần chạm hạn mức 08/CK-TNCN. Cam kết sẽ bị thu hồi khi đạt hạn mức.",
+        capExceededWarning:
+          "Đã đạt hạn mức năm nên 08/CK-TNCN không còn áp dụng và thuế TNCN sẽ được khấu trừ trên khoản chi trả của bạn.",
+        commitmentExpiredWarning:
+          "Cam kết 08/CK-TNCN đã hết hiệu lực vào cuối năm tính thuế trước. Vui lòng gửi cam kết mới cho năm hiện tại.",
+        formTitle: "Gửi hồ sơ thuế",
+        formDesc: "Mỗi lần gửi sẽ tạo một phiên bản hồ sơ mới và không thể sửa.",
+        prefileNextYear: "Kê khai trước cho năm tính thuế",
+        invalidCccd: "Số CCCD phải gồm đúng 12 chữ số.",
+        submit: "Gửi hồ sơ",
+        submitting: "Đang gửi...",
+        submitSuccess: "Đã gửi phiên bản hồ sơ thuế của bạn.",
+        submitError: "Không thể gửi hồ sơ thuế. Vui lòng thử lại.",
+        uploadTitle: "Tải lên cam kết 08/CK-TNCN",
+        uploadDesc:
+          "PDF, PNG, JPEG hoặc WEBP. Tài liệu được lưu trong kho riêng tư.",
+        uploadFile: "Tài liệu cam kết",
+        upload: "Tải lên tài liệu",
+        uploading: "Đang tải lên...",
+        uploadRequired: "Vui lòng chọn tài liệu cam kết trước.",
+        uploadSuccess: "Đã tải lên tài liệu cam kết.",
+        uploadError: "Không thể tải lên tài liệu cam kết. Vui lòng thử lại.",
+        previewTitle: "Xem trước khấu trừ thuế TNCN",
+        previewDesc: "Ước tính thuế TNCN bị khấu trừ trên số tiền chi trả gộp.",
+        grossPayoutVnd: "Số tiền chi trả gộp (VND)",
+        previewButton: "Tính toán",
+        previewing: "Đang tính...",
+        invalidGrossPayout: "Vui lòng nhập số tiền chi trả gộp lớn hơn 0.",
+        previewError:
+          "Không thể tính bản xem trước thuế TNCN. Vui lòng thử lại.",
+        previewPit: "Thuế TNCN ước tính",
+        previewTaxable: "Thu nhập chịu thuế",
+        previewRate: "Tỷ lệ khấu trừ",
+        previewReason: "Lý do",
+        previewDisabled:
+          "Hiện chưa áp dụng khấu trừ thuế TNCN cho các khoản chi trả của bạn.",
+        reasons: {
+          PolicyDisabled: "Chính sách hiện hành đang tắt khấu trừ thuế TNCN.",
+          ProfileMissing: "Chưa có hồ sơ thuế đã xác minh.",
+          Form08CommitmentActive:
+            "Đang áp dụng cam kết 08/CK-TNCN còn hiệu lực.",
+          ResidentWithholding:
+            "Áp dụng khấu trừ thuế TNCN cho cá nhân cư trú.",
+          NonResidentWithholding:
+            "Áp dụng khấu trừ thuế TNCN cho cá nhân không cư trú.",
+          B2BInvoiceVerified:
+            "Khoản chi trả đã có hóa đơn điện tử B2B được xác minh.",
+          MissingVerifiedB2BInvoice:
+            "Khoản chi trả chưa có hóa đơn điện tử B2B được xác minh.",
+        },
+      },
+      b2b: {
+        title: "Hóa đơn điện tử B2B",
+        subtitle:
+          "Gửi hóa đơn điện tử cho từng kỳ chi trả và theo dõi trạng thái xác minh.",
+        refresh: "Làm mới",
+        loadError: "Không thể tải hóa đơn điện tử B2B của bạn",
+        retry: "Thử lại",
+        empty: "Chưa có hóa đơn điện tử B2B nào được gửi.",
+        columns: {
+          period: "Kỳ",
+          series: "Ký hiệu",
+          grossAmount: "Tổng tiền",
+        },
+        reviewNote: "Ghi chú của người duyệt",
+        openLookup: "Mở trang tra cứu hóa đơn",
+        formTitle: "Gửi hóa đơn điện tử B2B",
+        formDesc:
+          "Đính kèm PDF đã ký (và XML nếu có). Tệp được lưu trong kho riêng tư.",
+        businessOnlyNotice:
+          "Hóa đơn điện tử B2B khả dụng khi hồ sơ thuế của bạn đã được xác minh là hộ kinh doanh hoặc doanh nghiệp.",
+        fields: {
+          payoutPeriodYear: "Năm chi trả",
+          payoutPeriodMonth: "Tháng chi trả",
+          invoiceNumber: "Số hóa đơn",
+          invoiceSeries: "Ký hiệu hóa đơn",
+          grossAmountVnd: "Tổng tiền (VND)",
+          invoiceLookupUrl: "Đường dẫn tra cứu (https)",
+          pdf: "PDF hóa đơn",
+          xml: "XML hóa đơn (không bắt buộc)",
+        },
+        invalidPeriod:
+          "Kỳ chi trả phải có năm từ 2024 đến 2100 và tháng từ 1 đến 12.",
+        invoiceNumberRequired: "Vui lòng nhập số hóa đơn.",
+        invalidGrossAmount: "Vui lòng nhập tổng tiền lớn hơn 0.",
+        lookupUrlInvalid:
+          "Đường dẫn tra cứu phải là liên kết https:// công khai.",
+        pdfRequired: "Vui lòng đính kèm PDF hóa đơn.",
+        submit: "Gửi hóa đơn",
+        submitting: "Đang gửi...",
+        submitSuccess: "Đã gửi hóa đơn điện tử B2B.",
+        submitError: "Không thể gửi hóa đơn điện tử B2B. Vui lòng thử lại.",
+        statuses: {
+          Submitted: "Đã gửi",
+          NeedsInfo: "Cần bổ sung thông tin",
+          ReadyForAdminVerify: "Chờ admin xác minh",
+          Verified: "Đã xác minh",
+          Rejected: "Bị từ chối",
+        },
       },
     },
     planCard: {
@@ -120,7 +399,8 @@ export default {
       secure: "Thông tin của bạn được bảo mật tuyệt đối",
       agreeTerms: "Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật",
       termsOfService: "Điều khoản dịch vụ",
-      privacyPolicy: "Chính sách bảo mật"
+      privacyPolicy: "Chính sách bảo mật",
+      invalidPaymentUrl: "Đường dẫn thanh toán không hợp lệ. Vui lòng thử lại."
     },
     history: {
       title: "Lịch sử thanh toán",
@@ -181,6 +461,9 @@ export default {
       missingOrderCode:
         "Thiếu mã đơn hàng nên không thể xác minh thanh toán.",
       returnToBilling: "Quay lại lịch sử thanh toán",
+      presentmentCharged: "Đã thanh toán: {{amount}}",
+      presentmentVndEquivalent: "≈ {{amount}} (VND)",
+      fxSource: "Tỷ giá: {{source}}",
     },
     checkoutModal: {
       title: "Thanh toán gói đăng ký",
@@ -188,10 +471,41 @@ export default {
       paymentMethod: "Phương thức thanh toán",
       payosSub: "Chuyển khoản ngân hàng / QR Code",
       momoSub: "Thanh toán bằng ví điện tử MoMo",
+      paypalSub: "Thẻ quốc tế & PayPal",
       stripeSub: "Thẻ tín dụng / Thẻ ghi nợ",
       comingSoon: "Sắp ra mắt",
       cancel: "Hủy",
       confirm: "Xác nhận & thanh toán"
+    },
+    gatewaySelector: {
+      title: "Phương thức thanh toán",
+      ariaLabel: "Chọn cổng thanh toán",
+      payosLabel: "PayOS",
+      payosSub: "Chuyển khoản ngân hàng / VietQR",
+      payosCurrency: "VND",
+      momoLabel: "MoMo",
+      momoSub: "Ví điện tử MoMo",
+      momoCurrency: "VND",
+      momoWindow: "Có 15 phút để hoàn tất thanh toán",
+      paypalLabel: "PayPal",
+      paypalSub: "Thẻ quốc tế & PayPal",
+      paypalCurrency: "USD / JPY",
+      paypalWindow: "Có 30 phút để hoàn tất thanh toán",
+      paypalUsdDecimals: "USD · 2 chữ số thập phân",
+      paypalJpyDecimals: "JPY · 0 chữ số thập phân",
+      stripeLabel: "Stripe",
+      stripeSub: "Thẻ tín dụng / ghi nợ quốc tế",
+      comingSoon: "Sắp ra mắt",
+      currencyLabel: "Tiền tệ thanh toán",
+      currencyUsd: "USD",
+      currencyJpy: "JPY",
+      estimatedTotal: "Ước tính: {{amount}}",
+      fxSnapshotLabel: "Tỷ giá tham khảo ({{source}}): 1 {{currency}} ≈ {{rate}}₫",
+      fxStaleBadge: "Tạm khóa",
+      fxStaleNotice:
+        "Tỷ giá tham khảo đã cũ nên PayPal tạm thời không khả dụng. PayOS và MoMo (VND) vẫn hoạt động bình thường.",
+      zhV1UsdNote:
+        "Trong V1, người mua quốc tế dùng giao diện tiếng Trung thanh toán bằng USD qua PayPal; CNY sẽ được hỗ trợ khi Stripe/OnePAY ra mắt.",
     },
     reportIssueModal: {
       title: "Báo cáo vấn đề thanh toán",
@@ -230,6 +544,10 @@ export default {
       fallbackAccountNotFound: "Không tìm thấy tài khoản với email này.",
       paymentSuccess: "Thanh toán thành công!",
       paymentError: "Đã xảy ra lỗi khi thanh toán.",
+      voucherLoadErrorTitle: "Không thể tải voucher",
+      voucherLoadErrorDesc:
+        "Đã xảy ra lỗi khi tải danh sách voucher. Vui lòng thử lại để xem ưu đãi áp dụng.",
+      retry: "Thử lại",
       voucherUnavailable: "Mã {{code}} không còn khả dụng, đã tự động gỡ khỏi đơn hàng",
       redirecting: "Đang chuyển hướng đến trang thanh toán...",
 
@@ -269,6 +587,7 @@ export default {
       free: "Miễn phí",
       scheduleConflictTitle: "Lịch học bị trùng",
       scheduleConflictDesc: "Lịch học của lớp này trùng với lớp bạn đang học:",
+      scheduleConflictNames: "Lịch học bị trùng với lớp: {{names}}",
       confirmEnroll: "Vẫn đăng ký",
       cancel: "Hủy",
       removeVoucherTitle: "Xóa mã giảm giá?",
@@ -343,6 +662,104 @@ export default {
         "Mã này chỉ áp dụng cho một giảng viên cụ thể",
       reasonNotApplicableForClass: "Mã này không áp dụng cho lớp học này",
     },
+    subscriptions: {
+      sectionTitle: "Gói dịch vụ theo nhóm & đăng ký",
+      sectionSubtitle:
+        "Quản lý Platform Core và AI Tutor độc lập. Mỗi nhóm gia hạn theo chu kỳ riêng.",
+      freeBadge: "Miễn phí",
+      freePlanName: "Gói miễn phí cơ bản",
+      noLivePlan: "Chưa có đăng ký đang hoạt động",
+      status: {
+        active: "Đang hoạt động",
+        pastDue: "Quá hạn",
+        free: "Miễn phí",
+      },
+      family: {
+        platformCore: "Platform Core (PRO)",
+        aiTutor: "AI Tutor",
+      },
+      anchorDayLabel: "Ngày neo thanh toán",
+      periodEndLabel: "Kỳ hiện tại kết thúc",
+      renewalModeLabel: "Chế độ gia hạn",
+      renewalModes: {
+        providerManaged: "Nhà cung cấp thanh toán quản lý",
+        walletAutoDebit: "Tự động trừ ví tín dụng",
+        tokenizedAutoDebit: "Tự động trừ thẻ đã lưu",
+        manualRenewal: "Gia hạn thủ công",
+        none: "Không có",
+      },
+      lockedPriceLabel: "Giá gia hạn được giữ",
+      walletAutoDebitToggle: "Tự động trừ từ ví tín dụng",
+      walletAutoDebitAria: "Bật/tắt tự động trừ ví cho {{family}}",
+      autoDebitDisabledProvider:
+        "Gói này do nhà cung cấp thanh toán quản lý.",
+      autoDebitDisabledFrozen:
+        "Không thể tự động trừ ví khi ví đang bị tạm khóa.",
+      autoDebitUpdateError:
+        "Không thể cập nhật tự động trừ ví. Vui lòng thử lại.",
+      insufficientBalanceTitle: "Số dư ví thấp hơn giá gia hạn",
+      insufficientBalanceDesc:
+        "Số dư khả dụng {{balance}} thấp hơn giá gia hạn {{price}}. Vui lòng nạp thêm trước kỳ gia hạn tiếp theo.",
+      walletFrozenTitle: "Ví đang bị tạm khóa",
+      walletFrozenDesc:
+        "Không thể tự động trừ ví đang bị tạm khóa. Vui lòng nạp ví hoặc liên hệ hỗ trợ.",
+      topUpWallet: "Nạp ví",
+      scheduledDowngradeTitle: "Đã lên lịch hạ xuống {{plan}}",
+      scheduledEffective: "Có hiệu lực {{date}}",
+      cancelAtPeriodEndBadge: "Hủy vào cuối kỳ",
+      cancelAtPeriodEndEffective: "Quyền lợi kết thúc {{date}}",
+      resumeSubscription: "Tiếp tục đăng ký",
+      cancelAtPeriodEnd: "Hủy vào cuối kỳ",
+      cancelError: "Không thể hủy đăng ký. Vui lòng thử lại.",
+      resumeError: "Không thể tiếp tục đăng ký. Vui lòng thử lại.",
+      upgrade: "Nâng cấp",
+      upgradeTo: "Nâng cấp lên {{plan}}",
+      subscribeOrCompare: "Đăng ký / So sánh gói",
+      pauseNoticeTitle: "Phiên bản V1 chưa hỗ trợ tạm dừng đăng ký",
+      pauseNoticeDesc:
+        "Hãy dùng Hủy vào cuối kỳ — bạn vẫn giữ quyền lợi đến hết kỳ hiện tại và không bị thu thêm phí gia hạn.",
+      summary: {
+        title: "Quyền lợi cộng gộp",
+        platformCorePro: "Platform Core PRO",
+        aiTutor: "AI Tutor",
+        included: "Đã bao gồm",
+        notIncluded: "Chưa bao gồm",
+        mergedCount: "Đã cộng gộp {{count}} quyền lợi",
+      },
+      triage: {
+        pastDueTitle: "Thanh toán {{family}} đã quá hạn",
+        pastDueDesc:
+          "Gói {{family}} của bạn đã quá hạn. Thời gian ân hạn kết thúc {{date}}. Hãy nạp ví hoặc gia hạn ngay để giữ quyền lợi.",
+        graceUnknown:
+          "Không có thông tin hạn ân hạn. Hãy nạp ví hoặc gia hạn ngay để giữ quyền lợi.",
+        topUpWallet: "Nạp ví",
+        renewNow: "Gia hạn ngay",
+        lowBalanceTitle: "Số dư ví cho {{family}} quá thấp",
+        lowBalanceDesc:
+          "Số dư ví ({{balance}}) thấp hơn giá gia hạn {{family}} ({{price}}). Vui lòng nạp thêm trước kỳ gia hạn tiếp theo.",
+        frozenTitle: "Gia hạn {{family}} bị chặn",
+        frozenDesc:
+          "Ví của bạn đang bị tạm khóa nên không thể tự động trừ để gia hạn {{family}}. Vui lòng nạp ví hoặc liên hệ hỗ trợ.",
+      },
+      modal: {
+        title: "Nâng cấp gói đăng ký",
+        subtitle:
+          "Xem trước phần tính toán theo giá trị tiền mặt trước khi xác nhận.",
+        loading: "Đang tính toán...",
+        errorTitle: "Không thể tải bản xem trước nâng cấp",
+        errorDesc: "Vui lòng đóng hộp thoại và thử lại.",
+        newPlanPrice: "Giá gói mới",
+        prorationCredit: "Tín dụng tính theo tỷ lệ",
+        netDue: "Số tiền cần trả hôm nay",
+        surplusToPaid: "Hoàn vào Ví trả trước",
+        excludesNote:
+          "Tín dụng khuyến mãi và voucher không được tính trong phần tính theo giá trị tiền mặt.",
+        confirm: "Xác nhận nâng cấp",
+        confirming: "Đang nâng cấp...",
+        cancel: "Hủy",
+        upgradeError: "Không thể hoàn tất nâng cấp. Vui lòng thử lại.",
+      },
+    },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "Đã xảy ra lỗi máy chủ nội bộ. Vui lòng thử lại.",
       COMMON_EXTERNAL_SERVICE_ERROR: "Đã xảy ra lỗi dịch vụ bên ngoài. Vui lòng thử lại sau.",
@@ -375,6 +792,35 @@ export default {
       CLASS_ENROLLMENT_CLASS_FULL: "Lớp học này hiện đã kín chỗ.",
       CLASS_ENROLLMENT_PERIOD_CLOSED: "Thời gian đăng ký của lớp học này đã kết thúc.",
       CLASS_ENROLLMENT_CLASS_ALREADY_STARTED: "Lớp học này đã bắt đầu.",
+      BILLING_SCHEDULE_CONFLICT: "Lịch học bị trùng với lớp bạn đang học.",
+      BILLING_CLASS_FULL: "Rất tiếc, lớp học này hiện đã kín chỗ.",
+      BILLING_ALREADY_ENROLLED: "Người học này đã đăng ký lớp học này.",
+      BILLING_LEARNER_INVALID:
+        "Thông tin người học không hợp lệ. Vui lòng kiểm tra lại danh sách người học.",
+      BILLING_ENROLLMENT_UNAVAILABLE:
+        "Lớp học này hiện không thể đăng ký. Vui lòng thử lại sau.",
+      BILLING_VOUCHER_QUOTE_UNAVAILABLE:
+        "Không thể tính lại ưu đãi cho đơn hàng. Vui lòng thử lại.",
+      BILLING_VOUCHER_RESERVATION_UNAVAILABLE:
+        "Không thể giữ chỗ mã giảm giá đã áp dụng. Vui lòng thử lại.",
+      BILLING_LOYALTY_POINTS_INVALID:
+        "Điểm thưởng không hợp lệ cho đơn hàng này.",
+      BILLING_HOLDING_POLICY_UNAVAILABLE:
+        "Chính sách tạm giữ thanh toán tạm thời không khả dụng. Vui lòng thử lại.",
+      WALLET_FROZEN:
+        "Ví tín dụng của bạn đang bị tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.",
+      IDEMPOTENCY_IN_PROGRESS:
+        "Yêu cầu thanh toán trước đó đang được xử lý. Vui lòng đợi trong giây lát rồi thử lại.",
+      BILLING_FX_RATE_STALE:
+        "Tỷ giá tham khảo đã cũ nên phương thức này tạm thời không khả dụng. Vui lòng chọn PayOS hoặc MoMo (VND).",
+      PROVIDER_DISABLED:
+        "Cổng thanh toán này hiện không khả dụng. Vui lòng chọn cổng khác.",
+      BILLING_TAX_PROFILE_INVALID:
+        "Thông tin hồ sơ thuế không hợp lệ. Vui lòng kiểm tra số CCCD, mã số thuế và số người phụ thuộc.",
+      BILLING_VAULT_DOCUMENT_INVALID:
+        "Tài liệu tải lên không hợp lệ. Vui lòng dùng tệp PDF, PNG, JPEG hoặc WEBP trong giới hạn dung lượng.",
+      BILLING_B2B_INVOICE_INVALID:
+        "Thông tin hóa đơn điện tử B2B không hợp lệ. Vui lòng kiểm tra kỳ, số tiền và tệp đính kèm.",
       ACCOUNT_NOT_FOUND: "Không tìm thấy tài khoản CatSpeak cho email này.",
       ALREADY_ENROLLED: "Người học này đã đăng ký lớp học này.",
       CLASS_FULL: "Rất tiếc, lớp học này hiện đã kín chỗ.",

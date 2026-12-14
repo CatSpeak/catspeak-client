@@ -5,6 +5,7 @@ import { Provider } from "react-redux"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { store } from "@/store"
 import OrderSummary from "./OrderSummary"
+import { formatCurrency } from "../../utils/checkoutUtils"
 
 vi.mock("framer-motion", () => {
   const MOTION_KEYS = new Set(["initial", "animate", "exit", "transition", "whileHover", "whileTap"])
@@ -69,6 +70,14 @@ describe("OrderSummary modal XSS prevention", () => {
             isVoucherLoading={false}
             t={{
               billing: {
+                wallet: {
+                  splitTenderTitle: "Split tender",
+                  useWallet: "Use wallet balance for this order",
+                  availableBalance: "Available balance: {{amount}}",
+                  walletEmpty: "No wallet credit is available for this order.",
+                  walletPays: "Wallet credit",
+                  gatewayDue: "Pay via PayOS",
+                },
                 checkoutClass: {
                   orderSummary: "Order Summary",
                   unitPrice: "Unit Price",
@@ -107,8 +116,12 @@ describe("OrderSummary modal XSS prevention", () => {
       })
     }
 
-    expect(container.querySelector("img")).toBeNull()
-    expect(document.body.querySelector("img")).toBeNull()
+    // The PayOS provider logo is expected; the injected markup must never
+    // become a live element.
+    expect(container.querySelector('img[src="x"]')).toBeNull()
+    expect(container.querySelector("[onerror]")).toBeNull()
+    expect(document.body.querySelector('img[src="x"]')).toBeNull()
+    expect(document.body.querySelector("[onerror]")).toBeNull()
   })
 
   it("renders without React fullWidth DOM prop warnings and exposes accessible remove dialog", async () => {
@@ -137,6 +150,14 @@ describe("OrderSummary modal XSS prevention", () => {
             isVoucherLoading={false}
             t={{
               billing: {
+                wallet: {
+                  splitTenderTitle: "Split tender",
+                  useWallet: "Use wallet balance for this order",
+                  availableBalance: "Available balance: {{amount}}",
+                  walletEmpty: "No wallet credit is available for this order.",
+                  walletPays: "Wallet credit",
+                  gatewayDue: "Pay via PayOS",
+                },
                 checkoutClass: {
                   orderSummary: "Order Summary",
                   unitPrice: "Unit Price",
@@ -218,6 +239,14 @@ describe("OrderSummary modal XSS prevention", () => {
             isVoucherLoading={false}
             t={{
               billing: {
+                wallet: {
+                  splitTenderTitle: "Split tender",
+                  useWallet: "Use wallet balance for this order",
+                  availableBalance: "Available balance: {{amount}}",
+                  walletEmpty: "No wallet credit is available for this order.",
+                  walletPays: "Wallet credit",
+                  gatewayDue: "Pay via PayOS",
+                },
                 checkoutClass: {
                   orderSummary: "Order Summary",
                   unitPrice: "Unit Price",
@@ -274,5 +303,223 @@ describe("OrderSummary modal XSS prevention", () => {
     expect(classOf(unitPriceLabel.parentElement)).toContain("dark:text-gray-300")
 
     expect(container.innerHTML).not.toMatch(/#00A854|#E8F8F0|#F59F00/i)
+  })
+})
+
+describe("OrderSummary split-tender wallet states", () => {
+  let container
+  let root
+
+  const t = {
+    billing: {
+      wallet: {
+        splitTenderTitle: "Split tender",
+        useWallet: "Use wallet balance for this order",
+        availableBalance: "Available balance: {{amount}}",
+        walletEmpty: "No wallet credit is available for this order.",
+        frozenTitle: "Credit wallet is frozen",
+        walletPays: "Wallet credit",
+        gatewayDue: "Pay via PayOS",
+      },
+      checkoutClass: {
+        orderSummary: "Order Summary",
+        unitPrice: "Unit Price",
+        free: "Free",
+        perPerson: "/person",
+        learnerCount: "Learners",
+        subtotal: "Subtotal",
+        discount: "Discount",
+        maxDiscount: "Max:",
+        tuition: "Tuition",
+        totalPayment: "Total",
+        youSaved: "Saved {{amount}}",
+        processing: "Processing",
+        confirmPayment: "Confirm",
+        removeVoucherTitle: "Remove Voucher",
+        removeVoucherConfirm: "Remove",
+        cancel: "Cancel",
+        removeVoucherDesc:
+          "Remove {{code}} saving {{discountAmount}} from {{totalAmount}}?",
+        voucherCode: "Voucher Code",
+        appliedCount: "{{count}} applied",
+        sponsorInstructor: "Instructor",
+        notCombinableHint: "This code cannot be combined with another voucher.",
+        manualCodeLabel: "Enter a discount code",
+        manualCodePlaceholder: "e.g. CAT-XXXXXX",
+        applyCode: "Apply",
+        applyingCode: "Checking...",
+        manualCodeHint: "Enter a standard voucher code.",
+        noVouchersForClass: "No vouchers available for this class",
+        selectFromMyVouchers: "Select from my vouchers",
+        viewAllOffers: "View all offers",
+      },
+    },
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+  })
+
+  const render = async (props = {}) => {
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <OrderSummary
+            unitPrice={200000}
+            learnersCount={1}
+            vouchers={[]}
+            suggestedTags={[]}
+            selectedVouchers={[]}
+            onToggleVoucher={vi.fn()}
+            onRemoveVoucher={vi.fn()}
+            onOpenModal={vi.fn()}
+            onCheckout={vi.fn()}
+            isProcessing={false}
+            isVoucherLoading={false}
+            wallet={{ paidBalanceVnd: 0, promoBalanceVnd: 0 }}
+            useWallet={false}
+            onToggleWallet={vi.fn()}
+            t={t}
+            {...props}
+          />
+        </Provider>,
+      )
+    })
+    return container
+  }
+
+  it("disables the wallet toggle and shows the frozen notice for a frozen wallet", async () => {
+    const rendered = await render({
+      wallet: {
+        paidBalanceVnd: 200000,
+        promoBalanceVnd: 50000,
+        isFrozen: true,
+      },
+    })
+
+    const toggle = rendered.querySelector('[data-testid="wallet-toggle"]')
+    expect(toggle).toBeTruthy()
+    expect(toggle.disabled).toBe(true)
+    expect(rendered.textContent).toContain("Credit wallet is frozen")
+    expect(rendered.textContent).not.toContain(
+      "No wallet credit is available for this order.",
+    )
+    expect(rendered.textContent).not.toContain("Wallet credit")
+  })
+
+  it("disables the wallet toggle with the empty notice when no balance remains", async () => {
+    const rendered = await render()
+
+    const toggle = rendered.querySelector('[data-testid="wallet-toggle"]')
+    expect(toggle.disabled).toBe(true)
+    expect(rendered.textContent).toContain(
+      "No wallet credit is available for this order.",
+    )
+    expect(rendered.textContent).not.toContain("Credit wallet is frozen")
+  })
+
+  it("hides the split-tender opt-in when a voucher covers the whole order", async () => {
+    const voucher = {
+      id: 9,
+      code: "CAT100",
+      discountType: "Percentage",
+      discountValue: 100,
+    }
+
+    const rendered = await render({
+      vouchers: [voucher],
+      selectedVouchers: [voucher],
+      wallet: { paidBalanceVnd: 200000, promoBalanceVnd: 0 },
+    })
+
+    expect(rendered.querySelector('[data-testid="wallet-toggle"]')).toBeNull()
+    expect(rendered.textContent).not.toContain("Split tender")
+    expect(rendered.textContent).toContain("Free")
+  })
+
+  it("enables the split-tender opt-in when wallet credit is available", async () => {
+    const onToggleWallet = vi.fn()
+
+    const rendered = await render({
+      wallet: { paidBalanceVnd: 200000, promoBalanceVnd: 50000 },
+      onToggleWallet,
+    })
+
+    const toggle = rendered.querySelector('[data-testid="wallet-toggle"]')
+    expect(toggle).toBeTruthy()
+    expect(toggle.disabled).toBe(false)
+    expect(toggle.checked).toBe(false)
+    expect(rendered.textContent).toContain(
+      `Available balance: ${formatCurrency(250000)}`,
+    )
+    expect(toggle.closest("label").className).toContain("min-h-[44px]")
+
+    await act(async () => {
+      toggle.click()
+    })
+    expect(onToggleWallet).toHaveBeenCalledWith(true)
+  })
+
+  it("previews the wallet and gateway split when the opt-in is applied", async () => {
+    const rendered = await render({
+      wallet: { paidBalanceVnd: 200000, promoBalanceVnd: 50000 },
+      useWallet: true,
+    })
+
+    expect(rendered.textContent).toContain("Wallet credit")
+    expect(rendered.textContent).toContain(
+      `-${formatCurrency(200000)}`,
+    )
+    expect(rendered.textContent).toContain("Pay via PayOS")
+  })
+
+  it("keeps Confirm payment enabled when the wallet covers the whole order despite a stale PayPal FX rate", async () => {
+    const staleFxRates = [
+      { currency: "USD", rateToVnd: 25400, isStale: true },
+    ]
+
+    const findConfirm = (node) =>
+      [...node.querySelectorAll("button")].find(
+        (button) => button.textContent.trim() === "Confirm",
+      )
+
+    // gatewayDue === 0: the order never reaches PayPal, so a stale FX
+    // snapshot must not block the checkout button.
+    const covered = await render({
+      wallet: { paidBalanceVnd: 200000, promoBalanceVnd: 0 },
+      useWallet: true,
+      selectedProvider: "PayPal",
+      selectedCurrency: "USD",
+      fxRates: staleFxRates,
+    })
+
+    const coveredConfirm = findConfirm(covered)
+    expect(coveredConfirm).toBeTruthy()
+    expect(coveredConfirm.disabled).toBe(false)
+
+    // gatewayDue > 0: the remainder settles through PayPal, so the stale
+    // snapshot still blocks checkout.
+    const partiallyCovered = await render({
+      wallet: { paidBalanceVnd: 100000, promoBalanceVnd: 0 },
+      useWallet: true,
+      selectedProvider: "PayPal",
+      selectedCurrency: "USD",
+      fxRates: staleFxRates,
+    })
+
+    const blockedConfirm = findConfirm(partiallyCovered)
+    expect(blockedConfirm).toBeTruthy()
+    expect(blockedConfirm.disabled).toBe(true)
   })
 })

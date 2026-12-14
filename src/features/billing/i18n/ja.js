@@ -1,7 +1,130 @@
 export default {
   billing: {
+    wallet: {
+      tabTitle: "クレジットウォレット",
+      pageTitle: "クレジットウォレット",
+      pageSubtitle:
+        "前払いクレジット、プロモクレジットを確認し、PayOS でチャージできます。",
+      headerPillLabel: "ウォレット",
+      headerPillAria: "クレジットウォレットを開く、残高 {{amount}}",
+      paidTitle: "前払いクレジット",
+      paidDesc: "有効期限のない前払い残高です。",
+      promoTitle: "プロモクレジット",
+      promoDesc: "プロモ残高は有効期限が早い順に使用されます。",
+      reservedTitle: "保留中",
+      reservedDesc: "分割決済の保留中の注文に確保された残高です。",
+      frozenTitle: "クレジットウォレットが凍結されています",
+      frozenDesc:
+        "サポートが解除するまでウォレット残高を使用できません。",
+      lotsTitle: "有効なプロモロット",
+      lotsEmpty: "有効なプロモロットはありません。",
+      lotExpires: "有効期限",
+      topUpTitle: "クレジットウォレットにチャージ",
+      topUpDesc: "後の決済をスムーズにするためクレジットを追加します。",
+      oneToOne: "1:1 レート — 1,000₫ の入金 = 1,000₫ のクレジット",
+      customLabel: "任意の金額（VND）",
+      customPlaceholder: "整数の VND 金額を入力",
+      submitTopUp: "PayOS でチャージ",
+      submitTopUpProvider: "{{provider}} でチャージ",
+      processing: "注文を作成中...",
+      invalidAmount: "有効な金額を入力してください。",
+      minimumAmount: "最低チャージ金額は{{amount}}です。",
+      topUpError: "チャージ注文を作成できませんでした。もう一度お試しください。",
+      topUpRestrictions: "チャージの制限",
+      splitTenderLabel: "チャージにウォレット残高を使う",
+      splitTenderDisabled: "WalletTopUp では利用できません",
+      voucherLabel: "プロモバウチャーを適用",
+      voucherDisabled: "チャージでは利用できません",
+      splitTenderTitle: "分割決済",
+      useWallet: "この注文にウォレット残高を使う",
+      availableBalance: "利用可能残高: {{amount}}",
+      walletEmpty: "この注文に利用できるウォレット残高はありません。",
+      walletPays: "ウォレットから充当",
+      gatewayDue: "選択したゲートウェイで支払う",
+      disclosureTitle: "クレジットウォレットの法的開示",
+      disclosureVnd: "ウォレットは VND のみで運用されます。",
+      disclosureNoWithdraw:
+        "ウォレットクレジットはクローズドループであり、現金での引き出しや P2P 送金はできません。",
+      disclosureNoInterest:
+        "プロモおよび返金クレジットは利息を生じず、CatSpeak のサービス支払いにのみ使用できます。",
+      disclosureLegal:
+        "決済仲介サービスに関する政令 52/2024/NĐ-CP および通達 40/2024/TT-NHNN に準拠しています。",
+      ledgerTitle: "最近の残高変動",
+      ledgerEmpty: "残高変動はまだありません。",
+      columns: {
+        date: "日時",
+        type: "取引種別",
+        amount: "金額",
+        balance: "取引後残高",
+      },
+      loading: "読み込み中...",
+      errorTitle: "クレジットウォレットを読み込めません",
+      errorDesc:
+        "ウォレットの読み込み中にエラーが発生しました。もう一度お試しください。",
+      retry: "再試行",
+    },
+    payos: {
+      title: "PayOS 決済",
+      orderCode: "注文コード",
+      expiresIn: "QR の有効期限",
+      paidNotice: "支払いが確認されました。特典が更新されました。",
+      walletSettling: "ウォレット残高で決済を完了しています...",
+      walletSettled:
+        "ウォレット残高で支払い済みです。決済ゲートウェイへの振込は不要です。",
+      expiredNotice:
+        "QR の有効期限が切れました。続けるには新しい注文を作成してください。",
+      pollError:
+        "支払い状況を確認できませんでした。システムが自動的に再試行します。",
+      amount: "振込金額",
+      memo: "振込内容",
+      copy: "コピー",
+      copyAmount: "金額をコピー",
+      copyMemo: "振込内容をコピー",
+      copied: "{{field}}をコピーしました",
+      copyError: "コピーできませんでした。もう一度お試しください。",
+      totalDue: "お支払い総額",
+      paidWallet: "前払いクレジットから充当",
+      promoWallet: "プロモクレジットから充当",
+      qrAlt: "PayOS 支払い QR コード",
+      qrUnavailable: "この注文には QR コードがありません",
+      qrHint: "スキャンすると金額と振込内容が自動入力されます。",
+      status: {
+        pending: "支払い待ち",
+        paid: "支払い済み",
+        expired: "期限切れ",
+        failed: "失敗",
+      },
+      steps: {
+        scanTitle: "QR コードをスキャン",
+        scanSubtitle: "任意の銀行アプリを開く",
+        detailsTitle: "手動振込",
+        detailsSubtitle: "金額と内容をコピー",
+        waitingTitle: "確認待ち",
+        waitingSubtitle: "システムが自動で確認します",
+      },
+      polling: "PayOS の取引確認を待っています...",
+      pollingHint:
+        "このページを開いたままにできます。支払いが成功すると自動で更新されます。",
+      openGateway: "PayOS 決済ページを開く",
+      secure: "取引は PayOS により暗号化および検証されます。",
+      walletOnlySuccess: "ウォレット残高での支払いが完了しました！",
+      depositTitle: "PayOS でバウチャー保証金を支払う",
+      depositDesc:
+        "PayOS の QR をスキャンするかウォレット残高で保証金を完了してください。手動振込は不要です。",
+      depositSecure:
+        "取引は PayOS により検証され、SBV 基準で保護されます。",
+      depositCta: "保証金を支払う",
+      depositAdminNotice:
+        "支払い後、管理者が 24 時間以内に承認します。承認され次第バウチャーが有効になります。",
+    },
     billingHistory: "支払い履歴",
     payouts: {
+      subTabs: {
+        payouts: "出金と履歴",
+        tax: "税務プロフィールと08/CK-TNCN",
+        b2b: "B2B電子インボイス",
+      },
+      subTabsLabel: "出金と請求書のセクション",
       tabTitle: "収益と出金",
       pageTitle: "収益と出金",
       pageSubtitle: "出金履歴を確認し、受取用の銀行口座を管理します。",
@@ -34,6 +157,162 @@ export default {
         Succeeded: "成功",
         Failed: "失敗",
         Rejected: "却下",
+      },
+      tax: {
+        title: "税務プロフィールと 08/CK-TNCN",
+        subtitle:
+          "マスクされた税務情報、08/CK-TNCN の年間上限、出金に適用される所得税（PIT）源泉徴収のプレビューです。",
+        refresh: "更新",
+        loadError: "税務プロフィールを読み込めませんでした",
+        noProfile: "税務プロフィールはまだ提出されていません。",
+        currentProfile: "現在のプロフィール",
+        upcomingProfile: "翌年分の事前承認済みプロフィール",
+        version: "バージョン",
+        verified: "確認済み",
+        preVerified: "事前承認済み",
+        verificationStatuses: {
+          Submitted: "提出済み",
+          NeedsInfo: "追加情報が必要",
+          ReadyForAdminVerify: "管理者確認待ち",
+          Verified: "確認済み",
+          Rejected: "却下",
+          Superseded: "置き換え済み",
+        },
+        taxpayerTypes: {
+          ResidentIndividual: "居住個人",
+          NonResidentIndividual: "非居住個人",
+          HouseholdBusiness: "個人事業世帯",
+          CorporateEntity: "法人",
+        },
+        commitmentStatuses: {
+          None: "08/CK-TNCN のコミットメントなし",
+          PendingReview: "コミットメント審査待ち",
+          Verified: "コミットメント確認済み",
+          RevokedCapExceeded: "コミットメント取消（年間上限超過）",
+          ExpiredAnnual: "コミットメント失効（課税年度終了）",
+        },
+        fields: {
+          taxpayerType: "納税者区分",
+          personalIdNumber: "市民ID（CCCD）",
+          taxCode: "税番号",
+          phoneNumber: "電話番号",
+          registeredAddress: "登録住所",
+          businessName: "事業名",
+          dependentCount: "扶養人数",
+          effectiveFromUtc: "適用開始日",
+          commitmentStatus: "08/CK-TNCN のステータス",
+          commitmentTaxYear: "コミットメントの課税年度",
+          commitmentExpiresOn: "コミットメント有効期限",
+        },
+        reviewNote: "審査メモ",
+        capTitle: "08/CK-TNCN の年間上限",
+        capDesc:
+          "当年の年間上限に対して計上される、出金の課税対象所得です。",
+        ytdLabel: "年間累計の課税所得",
+        capLabel: "年間上限",
+        remainingLabel: "残額",
+        capApproachingWarning:
+          "08/CK-TNCN の年間上限に近づいています。上限に達するとコミットメントは取り消されます。",
+        capExceededWarning:
+          "年間上限に達したため、08/CK-TNCN は適用されず、出金から所得税が源泉徴収されます。",
+        commitmentExpiredWarning:
+          "08/CK-TNCN のコミットメントは前課税年度末に失効しました。今年度分を新たに提出してください。",
+        formTitle: "税務プロフィールを提出",
+        formDesc:
+          "提出ごとに変更できない新しいプロフィールバージョンが作成されます。",
+        prefileNextYear: "課税年度の事前申告",
+        invalidCccd: "市民ID（CCCD）は12桁の数字で入力してください。",
+        submit: "プロフィールを提出",
+        submitting: "送信中...",
+        submitSuccess: "税務プロフィールのバージョンを提出しました。",
+        submitError:
+          "税務プロフィールを提出できませんでした。もう一度お試しください。",
+        uploadTitle: "08/CK-TNCN コミットメントをアップロード",
+        uploadDesc:
+          "PDF、PNG、JPEG、WEBP。書類はプライベート保管庫に保存されます。",
+        uploadFile: "コミットメント書類",
+        upload: "書類をアップロード",
+        uploading: "アップロード中...",
+        uploadRequired: "先にコミットメント書類を選択してください。",
+        uploadSuccess: "コミットメント書類をアップロードしました。",
+        uploadError:
+          "コミットメント書類をアップロードできませんでした。もう一度お試しください。",
+        previewTitle: "所得税（PIT）源泉徴収プレビュー",
+        previewDesc: "総支払額に対して源泉徴収される税額を試算します。",
+        grossPayoutVnd: "総支払額（VND）",
+        previewButton: "計算する",
+        previewing: "計算中...",
+        invalidGrossPayout: "0 より大きい総支払額を入力してください。",
+        previewError:
+          "PIT プレビューを計算できませんでした。もう一度お試しください。",
+        previewPit: "推定 PIT",
+        previewTaxable: "課税対象額",
+        previewRate: "源泉徴収率",
+        previewReason: "理由",
+        previewDisabled:
+          "現在、あなたの出金では PIT の源泉徴収は無効です。",
+        reasons: {
+          PolicyDisabled: "現在のポリシーにより PIT の源泉徴収は無効です。",
+          ProfileMissing: "確認済みの税務プロフィールがありません。",
+          Form08CommitmentActive:
+            "有効な 08/CK-TNCN コミットメントが適用されています。",
+          ResidentWithholding: "居住個人の PIT 源泉徴収が適用されます。",
+          NonResidentWithholding: "非居住者の PIT 源泉徴収が適用されます。",
+          B2BInvoiceVerified:
+            "確認済みの B2B 電子インボイスがこの出金を対象としています。",
+          MissingVerifiedB2BInvoice:
+            "この出金を対象とする確認済みの B2B 電子インボイスがありません。",
+        },
+      },
+      b2b: {
+        title: "B2B電子インボイス",
+        subtitle:
+          "支払期間ごとの電子インボイスを提出し、確認状況を追跡します。",
+        refresh: "更新",
+        loadError: "B2B電子インボイスを読み込めませんでした",
+        retry: "再試行",
+        empty: "提出済みのB2B電子インボイスはありません。",
+        columns: {
+          period: "対象期間",
+          series: "シリーズ",
+          grossAmount: "総額",
+        },
+        reviewNote: "審査メモ",
+        openLookup: "税務当局の照会ページを開く",
+        formTitle: "B2B電子インボイスを提出",
+        formDesc:
+          "署名済みのPDF（XMLがあれば併せて）を添付してください。ファイルはプライベート保管庫に保存されます。",
+        businessOnlyNotice:
+          "B2B電子インボイスは、税務プロフィールが個人事業世帯または法人として確認された後に利用できます。",
+        fields: {
+          payoutPeriodYear: "支払年",
+          payoutPeriodMonth: "支払月",
+          invoiceNumber: "請求書番号",
+          invoiceSeries: "請求書シリーズ",
+          grossAmountVnd: "総額（VND）",
+          invoiceLookupUrl: "照会URL（https）",
+          pdf: "請求書PDF",
+          xml: "請求書XML（任意）",
+        },
+        invalidPeriod:
+          "対象期間は2024〜2100年の範囲の年、1〜12の範囲の月で指定してください。",
+        invoiceNumberRequired: "請求書番号を入力してください。",
+        invalidGrossAmount: "0より大きい総額を入力してください。",
+        lookupUrlInvalid:
+          "照会URLは公開された https:// リンクである必要があります。",
+        pdfRequired: "請求書PDFを添付してください。",
+        submit: "請求書を提出",
+        submitting: "送信中...",
+        submitSuccess: "B2B電子インボイスを提出しました。",
+        submitError:
+          "B2B電子インボイスを提出できませんでした。もう一度お試しください。",
+        statuses: {
+          Submitted: "提出済み",
+          NeedsInfo: "追加情報が必要",
+          ReadyForAdminVerify: "管理者確認待ち",
+          Verified: "確認済み",
+          Rejected: "却下",
+        },
       },
     },
     planCard: {
@@ -119,6 +398,7 @@ export default {
       agreeTerms: "利用規約とプライバシーポリシーに同意します",
       termsOfService: "利用規約",
       privacyPolicy: "プライバシーポリシー",
+      invalidPaymentUrl: "支払いリンクが無効です。もう一度お試しください。",
     },
     history: {
       title: "支払い履歴",
@@ -181,6 +461,9 @@ export default {
       missingOrderCode:
         "注文コードがないため、支払いを確認できません。",
       returnToBilling: "支払い履歴に戻る",
+      presentmentCharged: "決済額: {{amount}}",
+      presentmentVndEquivalent: "≈ {{amount}} (VND)",
+      fxSource: "為替: {{source}}",
     },
     checkoutModal: {
       title: "サブスクリプション決済",
@@ -188,10 +471,41 @@ export default {
       paymentMethod: "支払い方法",
       payosSub: "銀行振込 / QRコード",
       momoSub: "MoMo電子ウォレットで支払う",
+      paypalSub: "海外発行カード & PayPal",
       stripeSub: "クレジット / デビットカード",
       comingSoon: "近日公開",
       cancel: "キャンセル",
       confirm: "確認して支払う",
+    },
+    gatewaySelector: {
+      title: "支払い方法",
+      ariaLabel: "決済ゲートウェイを選択",
+      payosLabel: "PayOS",
+      payosSub: "銀行振込 / VietQR",
+      payosCurrency: "VND",
+      momoLabel: "MoMo",
+      momoSub: "MoMo電子ウォレット",
+      momoCurrency: "VND",
+      momoWindow: "15分以内にお支払いください",
+      paypalLabel: "PayPal",
+      paypalSub: "海外発行カード & PayPal",
+      paypalCurrency: "USD / JPY",
+      paypalWindow: "30分以内にお支払いください",
+      paypalUsdDecimals: "USD · 小数点以下2桁",
+      paypalJpyDecimals: "JPY · 小数点以下0桁",
+      stripeLabel: "Stripe",
+      stripeSub: "海外発行クレジット / デビットカード",
+      comingSoon: "近日公開",
+      currencyLabel: "お支払い通貨",
+      currencyUsd: "USD",
+      currencyJpy: "JPY",
+      estimatedTotal: "概算: {{amount}}",
+      fxSnapshotLabel: "参考レート（{{source}}）: 1 {{currency}} ≈ {{rate}}₫",
+      fxStaleBadge: "一時停止",
+      fxStaleNotice:
+        "参考レートが古いため、PayPalは一時的にご利用いただけません。PayOSとMoMo（VND）は引き続きご利用いただけます。",
+      zhV1UsdNote:
+        "V1では、中国語インターフェースの海外購入者はPayPalでUSD決済となります。CNYはStripe/OnePAYの提供開始後に対応予定です。",
     },
     reportIssueModal: {
       title: "支払いの問題を報告",
@@ -232,6 +546,10 @@ export default {
       fallbackAccountNotFound: "このメールアドレスのアカウントが見つかりません。",
       paymentSuccess: "支払いが完了しました！",
       paymentError: "支払い中にエラーが発生しました。",
+      voucherLoadErrorTitle: "バウチャーを読み込めませんでした",
+      voucherLoadErrorDesc:
+        "バウチャー一覧の読み込み中にエラーが発生しました。再試行して適用可能な特典を確認してください。",
+      retry: "再試行",
       voucherUnavailable:
         "コード{{code}}は利用できなくなったため、注文から自動的に削除されました",
       redirecting: "決済ページにリダイレクト中...",
@@ -273,6 +591,7 @@ export default {
       scheduleConflictTitle: "スケジュールの競合",
       scheduleConflictDesc:
         "このクラスのスケジュールは、現在受講中のクラスと競合しています:",
+      scheduleConflictNames: "次のクラスとスケジュールが競合しています: {{names}}",
       confirmEnroll: "それでも受講する",
       cancel: "キャンセル",
       removeVoucherTitle: "割引コードを削除しますか？",
@@ -348,6 +667,109 @@ export default {
       reasonSpecificInstructorOnly: "このコードは特定の講師にのみ適用されます",
       reasonNotApplicableForClass: "このコードはこのクラスには適用されません",
     },
+    subscriptions: {
+      sectionTitle: "プランファミリーとサブスクリプション",
+      sectionSubtitle:
+        "Platform Core と AI Tutor を個別に管理します。各ファミリーは独自の請求サイクルで更新されます。",
+      freeBadge: "無料",
+      freePlanName: "無料ベースプラン",
+      noLivePlan: "有効なサブスクリプションはありません",
+      status: {
+        active: "有効",
+        pastDue: "支払い遅延",
+        free: "無料",
+      },
+      family: {
+        platformCore: "Platform Core（PRO）",
+        aiTutor: "AI Tutor",
+      },
+      anchorDayLabel: "請求基準日",
+      periodEndLabel: "現在の期間終了",
+      renewalModeLabel: "更新方法",
+      renewalModes: {
+        providerManaged: "決済プロバイダー管理",
+        walletAutoDebit: "クレジットウォレット自動引き落とし",
+        tokenizedAutoDebit: "保存カード自動引き落とし",
+        manualRenewal: "手動更新",
+        none: "なし",
+      },
+      lockedPriceLabel: "固定更新価格",
+      walletAutoDebitToggle: "クレジットウォレットから自動引き落とし",
+      walletAutoDebitAria:
+        "{{family}} のウォレット自動引き落としを切り替える",
+      autoDebitDisabledProvider:
+        "このサブスクリプションは決済プロバイダーが管理しています。",
+      autoDebitDisabledFrozen:
+        "ウォレットが凍結されている間は自動引き落としを利用できません。",
+      autoDebitUpdateError:
+        "ウォレット自動引き落としを更新できませんでした。もう一度お試しください。",
+      insufficientBalanceTitle: "ウォレット残高が更新価格を下回っています",
+      insufficientBalanceDesc:
+        "利用可能残高 {{balance}} は更新価格 {{price}} を下回っています。次回更新前にチャージしてください。",
+      walletFrozenTitle: "ウォレットが凍結されています",
+      walletFrozenDesc:
+        "凍結中のウォレットから自動引き落としはできません。チャージするかサポートにお問い合わせください。",
+      topUpWallet: "ウォレットにチャージ",
+      scheduledDowngradeTitle: "{{plan}} へのダウングレードを予定",
+      scheduledEffective: "{{date}} に適用",
+      cancelAtPeriodEndBadge: "期間終了時に解約",
+      cancelAtPeriodEndEffective: "{{date}} に利用終了",
+      resumeSubscription: "サブスクリプションを再開",
+      cancelAtPeriodEnd: "期間終了時に解約",
+      cancelError:
+        "サブスクリプションを解約できませんでした。もう一度お試しください。",
+      resumeError:
+        "サブスクリプションを再開できませんでした。もう一度お試しください。",
+      upgrade: "アップグレード",
+      upgradeTo: "{{plan}} にアップグレード",
+      subscribeOrCompare: "登録 / プランを比較",
+      pauseNoticeTitle:
+        "V1 ではサブスクリプションの一時停止に対応していません",
+      pauseNoticeDesc:
+        "代わりに「期間終了時に解約」をご利用ください。現在の期間終了までは利用でき、それ以降の更新料金は発生しません。",
+      summary: {
+        title: "統合された特典",
+        platformCorePro: "Platform Core PRO",
+        aiTutor: "AI Tutor",
+        included: "含まれています",
+        notIncluded: "含まれていません",
+        mergedCount: "{{count}} 件の特典を統合",
+      },
+      triage: {
+        pastDueTitle: "{{family}} のお支払いが遅延しています",
+        pastDueDesc:
+          "{{family}} サブスクリプションが支払い遅延です。猶予期間は {{date}} に終了します。ウォレットにチャージするか、今すぐ更新してください。",
+        graceUnknown:
+          "猶予期間の期限情報がありません。ウォレットにチャージするか、今すぐ更新してください。",
+        topUpWallet: "ウォレットにチャージ",
+        renewNow: "今すぐ更新",
+        lowBalanceTitle: "{{family}} のウォレット残高が不足しています",
+        lowBalanceDesc:
+          "ウォレット残高（{{balance}}）が {{family}} の更新価格（{{price}}）を下回っています。次回更新前にチャージしてください。",
+        frozenTitle: "{{family}} の更新がブロックされています",
+        frozenDesc:
+          "ウォレットが凍結されているため、{{family}} を自動更新できません。チャージするかサポートにお問い合わせください。",
+      },
+      modal: {
+        title: "サブスクリプションをアップグレード",
+        subtitle:
+          "確定する前にキャッシュベースの日割り計算を確認してください。",
+        loading: "日割りを計算中...",
+        errorTitle: "アップグレードのプレビューを読み込めませんでした",
+        errorDesc: "ダイアログを閉じて、もう一度お試しください。",
+        newPlanPrice: "新しいプラン価格",
+        prorationCredit: "日割りクレジット",
+        netDue: "本日のお支払い額",
+        surplusToPaid: "前払いウォレットへの返金",
+        excludesNote:
+          "プロモクレジットとバウチャーはキャッシュベースの日割り計算に含まれません。",
+        confirm: "アップグレードを確定",
+        confirming: "アップグレード中...",
+        cancel: "キャンセル",
+        upgradeError:
+          "アップグレードを完了できませんでした。もう一度お試しください。",
+      },
+    },
     errorCodes: {
       // Generic fallback
       COMMON_INTERNAL_SERVER_ERROR: "内部サーバーエラーが発生しました。もう一度お試しください。",
@@ -385,6 +807,36 @@ export default {
       CLASS_ENROLLMENT_CLASS_FULL: "このクラスは現在満員です。",
       CLASS_ENROLLMENT_PERIOD_CLOSED: "このクラスの受付期間は終了しました。",
       CLASS_ENROLLMENT_CLASS_ALREADY_STARTED: "このクラスはすでに開始されています。",
+      BILLING_SCHEDULE_CONFLICT:
+        "受講中のクラスとスケジュールが競合しています。",
+      BILLING_CLASS_FULL: "申し訳ありません、このクラスは現在満員です。",
+      BILLING_ALREADY_ENROLLED: "この学習者はすでにこのクラスに受講登録済みです。",
+      BILLING_LEARNER_INVALID:
+        "学習者情報が無効です。学習者リストを確認してください。",
+      BILLING_ENROLLMENT_UNAVAILABLE:
+        "このクラスは現在受講登録できません。後でもう一度お試しください。",
+      BILLING_VOUCHER_QUOTE_UNAVAILABLE:
+        "バウチャーの見積もりを再計算できませんでした。もう一度お試しください。",
+      BILLING_VOUCHER_RESERVATION_UNAVAILABLE:
+        "適用したバウチャーを確保できませんでした。もう一度お試しください。",
+      BILLING_LOYALTY_POINTS_INVALID:
+        "この注文ではロイヤルティポイントが無効です。",
+      BILLING_HOLDING_POLICY_UNAVAILABLE:
+        "決済保留ポリシーは一時的に利用できません。もう一度お試しください。",
+      WALLET_FROZEN:
+        "クレジットウォレットが凍結されています。サポートにお問い合わせください。",
+      IDEMPOTENCY_IN_PROGRESS:
+        "前回の支払いリクエストを処理中です。しばらく待ってからもう一度お試しください。",
+      BILLING_FX_RATE_STALE:
+        "参考レートが古いため、この支払い方法は一時的にご利用いただけません。PayOSまたはMoMo（VND）をお選びください。",
+      PROVIDER_DISABLED:
+        "この決済ゲートウェイは現在ご利用いただけません。別のゲートウェイをお選びください。",
+      BILLING_TAX_PROFILE_INVALID:
+        "税務プロフィールの内容が無効です。市民ID、税番号、扶養人数を確認してください。",
+      BILLING_VAULT_DOCUMENT_INVALID:
+        "アップロードされた書類が無効です。容量制限内の PDF、PNG、JPEG、WEBP を使用してください。",
+      BILLING_B2B_INVOICE_INVALID:
+        "B2B電子インボイスの内容が無効です。対象期間、金額、添付ファイルを確認してください。",
 
       // Learner validation errors (from gRPC)
       ACCOUNT_NOT_FOUND: "このメールアドレスのCatSpeakアカウントが見つかりません。",

@@ -5,14 +5,17 @@ import OrderSummary from "../checkout-class/components/OrderSummary";
 import VoucherModal from "../checkout-class/components/VoucherModal";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, RotateCw } from "lucide-react";
-import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
+import { useDispatch } from "react-redux";
 import { Breadcrumb } from "@/shared/components/ui/navigation";
 import { useGetVouchersForClassQuery, useLookupVoucherForClassMutation } from "@/store/api/voucherApi";
 import { useGetExploreClassDetailQuery } from "@/store/api/coursesApi";
 import {
-  useCheckoutMutation,
+  useCreateBillingCheckoutMutation,
+  useGetBillingFxRatesQuery,
+  useGetLearnerWalletQuery,
   useLazyLookupLearnerQuery,
 } from "@/store/api/paymentsApi";
+import { baseApi } from "@/store/api/baseApi";
 import { useTimezone } from "@/shared/hooks/useTimezone";
 import { useGetProfileQuery } from "@/store/api/authApi";
 import { useGetFriendsQuery } from "@/store/api/social/friendshipApi";
@@ -21,14 +24,25 @@ import { useEffect } from "react";
 import { toast } from "react-hot-toast";
 import {
   defaultCourseThumbnail,
-  getSafeMediaUrl,
   getClassEnrollmentIssue,
   getClassEnrollmentIssueMessage,
 } from "@/features/courses/utils/courseUtils";
-import { calculateVoucherDiscountsSequential, isVoucherCombinableWithSelection, translateIneligibleReason } from "../utils/checkoutUtils";
+import PayOSQrCheckoutPanel from "../components/PayOSQrCheckoutPanel";
+import {
+  CLASS_ENROLLMENT_SETTLEMENT_INVALIDATION_TAGS,
+  isSettledBillingOrder,
+  normalizeBillingStatus,
+} from "../utils/payosCheckout";
+import { isVoucherCombinableWithSelection, translateIneligibleReason } from "../utils/checkoutUtils";
 import { getLocalizedLanguageName } from "@/features/courses/data/courseFormOptions";
-import { BILLING_ERROR_CODE, VOUCHER_CODE_PREFIX } from "../utils/billingErrorCodes";
+import {
+  BILLING_ERROR_CODE,
+  VOUCHER_CODE_PREFIX,
+  VOUCHER_UNAVAILABLE_ERROR_CODES,
+} from "../utils/billingErrorCodes";
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock";
+import { getDefaultCurrencyForProvider } from "../utils/fxFormatting";
+import { getSafeProviderCheckoutUrl } from "../utils/safeBillingUrl";
 
 const EMPTY_VOUCHER_DATA = {
   availableVouchers: [],
@@ -98,7 +112,6 @@ const CheckoutClassPage = () => {
 
   const [selectedVouchers, setSelectedVouchers] = useState([]);
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
-  const [conflictClasses, setConflictClasses] = useState(null);
 
   // Fetch Class Detail
   const {
@@ -352,8 +365,33 @@ const CheckoutClassPage = () => {
     }
   };
 
-  const [checkout, { isLoading: isCheckoutLoading }] = useCheckoutMutation();
+  const dispatch = useDispatch();
+  const [createBillingCheckout, { isLoading: isCheckoutLoading }] =
+    useCreateBillingCheckoutMutation();
+  const { data: walletResponse } = useGetLearnerWalletQuery();
+  const wallet = walletResponse?.data || walletResponse || {};
+  const [useWallet, setUseWallet] = useState(false);
+  const [checkoutOrder, setCheckoutOrder] = useState(null);
   const { runLocked } = useSubmitLock();
+
+  // Ticket #25: multi-gateway presentation. The FX snapshot is advisory only —
+  // a failing `fx-rates` request must never block PayOS/MoMo checkout.
+  const [selectedProvider, setSelectedProvider] = useState("PayOS");
+  const [selectedCurrency, setSelectedCurrency] = useState(() =>
+    getDefaultCurrencyForProvider("PayOS", language),
+  );
+  const { data: fxRatesResponse } = useGetBillingFxRatesQuery();
+  const fxRates = Array.isArray(fxRatesResponse?.data)
+    ? fxRatesResponse.data
+    : Array.isArray(fxRatesResponse)
+      ? fxRatesResponse
+      : [];
+
+  const handleProviderChange = (nextProvider) => {
+    if (nextProvider === selectedProvider) return;
+    setSelectedProvider(nextProvider);
+    setSelectedCurrency(getDefaultCurrencyForProvider(nextProvider, language));
+  };
 
   const getErrorMessage = (code, fallback) => {
     if (!code) return fallback;
@@ -361,37 +399,54 @@ const CheckoutClassPage = () => {
     return localized || fallback;
   };
 
-  const handleCheckout = async (confirmScheduleConflict = false) => {
+  const settleEnrollment = () => {
+    // Ticket 24D: the gateway leg confirms after the mutation, so settle-time
+    // invalidation is what refreshes the wallet and the enrolled class view.
+    dispatch(
+      baseApi.util.invalidateTags(CLASS_ENROLLMENT_SETTLEMENT_INVALIDATION_TAGS),
+    );
+    setCheckoutOrder(null);
+    toast.success(tc.paymentSuccess);
+    navigate(`/workspace/learning/class/${classId}`);
+  };
+
+  const handlePaid = () => {
+    settleEnrollment();
+  };
+
+  const handleCheckout = async () => {
     await runLocked(async () => {
       try {
-        const subtotal = classData.unitPrice * learners.length;
-        // CS-14: match the backend's sequential application of vouchers.
-        const expectedTotalDiscountVnd = calculateVoucherDiscountsSequential(
-          selectedVouchers,
-          subtotal,
-        ).totalDiscount;
+        // The backend prices every seat/voucher/commission server-side: only
+        // learner and voucher identifiers plus the wallet opt-in are sent.
+        const learnerAccountIds = Array.from(
+          new Set(
+            learners
+              .map((learner) => Number(learner.id))
+              .filter((id) => Number.isInteger(id) && id > 0),
+          ),
+        );
+        const voucherIds = selectedVouchers
+          .map((voucher) => Number(voucher.voucherId || voucher.id))
+          .filter((id) => Number.isInteger(id) && id > 0);
         const idempotencyKey =
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-        const result = await checkout({
+        const result = await createBillingCheckout({
           idempotencyKey,
-          paymentType: "ClassEnrollment",
+          productType: "ClassEnrollment",
           classId: Number(classId),
-          voucherIds: selectedVouchers.map((v) => Number(v.voucherId || v.id)),
-          learnerAccountIds: learners
-            .filter((l) => !l.isPayer)
-            .map((l) => Number(l.id)),
-          expectedTotalDiscountVnd,
-          confirmScheduleConflict,
-          pendingClassData: "",
-          returnUrl: `${window.location.origin}/workspace/learning/class/${classId}`,
-          cancelUrl: window.location.origin + window.location.pathname,
-          planId: 0,
+          learnerAccountIds,
+          voucherIds,
+          useWallet,
+          provider: selectedProvider,
+          preferredCurrency:
+            selectedProvider === "PayPal" ? selectedCurrency : "VND",
         }).unwrap();
 
-        const resultPayload =
+        const order =
           result &&
           typeof result === "object" &&
           !Array.isArray(result) &&
@@ -399,36 +454,72 @@ const CheckoutClassPage = () => {
             ? result.data
             : result;
 
-        if (resultPayload?.checkoutUrl) {
-          const checkoutUrl = getSafeMediaUrl(resultPayload.checkoutUrl);
-          if (!checkoutUrl) throw new Error("Invalid checkout URL");
-          toast.success(
-            tc.redirecting || "Đang chuyển hướng đến trang thanh toán...",
+        const settled =
+          !order ||
+          order.isWalletOnly === true ||
+          Number(order.gatewayDueVnd ?? 0) <= 0 ||
+          isSettledBillingOrder(order) ||
+          normalizeBillingStatus(order.status) === "settled";
+
+        if (!settled) {
+          const orderProvider =
+            typeof order.provider === "string" ? order.provider.trim() : "";
+          const isPayosProvider =
+            !orderProvider || orderProvider.toLowerCase() === "payos";
+          const hasQrPayload =
+            typeof order.qrPayload === "string" &&
+            order.qrPayload.trim().length > 0;
+
+          // PayOS keeps the inline QR panel; it polls the order and only offers
+          // the already-validated gateway link inside the panel.
+          if (isPayosProvider && (hasQrPayload || !order.checkoutUrl)) {
+            setCheckoutOrder(order);
+            return;
+          }
+
+          // MoMo / PayPal (and any external redirect) must leave through a URL
+          // that matches the provider that created the order.
+          const safeUrl = getSafeProviderCheckoutUrl(
+            order.checkoutUrl,
+            orderProvider || "PayOS",
+            { allowSandbox: import.meta.env.DEV },
           );
-          window.location.assign(checkoutUrl);
-        } else {
-          toast.success(tc.paymentSuccess);
-          navigate(`/workspace/learning/class/${classId}`);
+          if (!safeUrl) {
+            toast.error(
+              t.billing?.checkout?.invalidPaymentUrl ||
+                "Invalid payment link. Please try again.",
+            );
+            return;
+          }
+          window.location.assign(safeUrl);
+          return;
         }
+
+        settleEnrollment();
       } catch (error) {
-        const status = error?.status ?? error?.originalStatus;
         const responseData = error?.data?.data || error?.data || {};
         const errorCode = responseData.errorCode || responseData.error;
         const errMsg = responseData.message || error?.error || tc.paymentError;
 
         if (
-          status === 409 ||
-          errorCode === BILLING_ERROR_CODE.scheduleConflict
+          errorCode === BILLING_ERROR_CODE.scheduleConflict ||
+          errorCode === BILLING_ERROR_CODE.billingScheduleConflict
         ) {
           const rawNames = responseData.conflictingClassNames;
           const names = Array.isArray(rawNames)
             ? rawNames.filter(Boolean)
             : [];
-          setConflictClasses({ names });
+          // `v1/billing/checkout` never allows overriding a schedule conflict,
+          // so there is no "enroll anyway" retry any more.
+          toast.error(
+            names.length > 0
+              ? tc.scheduleConflictNames.replace("{{names}}", names.join(", "))
+              : tc.scheduleConflictTitle,
+          );
           return;
         }
 
-        if (errorCode === BILLING_ERROR_CODE.voucherUnavailable) {
+        if (VOUCHER_UNAVAILABLE_ERROR_CODES.includes(errorCode)) {
           const codeMatch = errMsg.match(new RegExp(`${VOUCHER_CODE_PREFIX}([^|]+)`));
           const voucherCode = codeMatch ? codeMatch[1] : "";
 
@@ -444,6 +535,7 @@ const CheckoutClassPage = () => {
           } else {
             toast.error(getErrorMessage(errorCode, errMsg));
           }
+          refetchVouchers();
         } else if (errorCode === BILLING_ERROR_CODE.voucherDiscountChanged) {
           toast.error(getErrorMessage(errorCode, errMsg));
           refetchVouchers();
@@ -530,19 +622,18 @@ const CheckoutClassPage = () => {
                   />
                   <div className="flex-1">
                     <p className="text-sm font-bold text-rose-800 dark:text-rose-200">
-                      {tc.voucherLoadErrorTitle || "Không thể tải voucher"}
+                      {tc.voucherLoadErrorTitle}
                     </p>
                     <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                      {tc.voucherLoadErrorDesc ||
-                        "Đã xảy ra lỗi khi tải danh sách voucher. Vui lòng thử lại để xem ưu đãi áp dụng."}
+                      {tc.voucherLoadErrorDesc}
                     </p>
                     <button
                       type="button"
                       onClick={() => refetchVouchers()}
-                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+                      className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
                     >
                       <RotateCw size={14} />
-                      <span>{tc.retry || "Thử lại"}</span>
+                      <span>{tc.retry}</span>
                     </button>
                   </div>
                 </div>
@@ -551,29 +642,48 @@ const CheckoutClassPage = () => {
             {/* While the voucher request is failing, keep the summary in its
                 loading state instead of a fake "no vouchers" message; the
                 error banner above offers an explicit retry. */}
-            <OrderSummary
-              courseName={classData.courseName}
-              classCode={classData.classCode}
-              className={classData.className}
-              unitPrice={classData.unitPrice}
-              learnersCount={learners.length}
-              vouchers={resolvedVoucherData.availableVouchers}
-              suggestedTags={resolvedVoucherData.suggestedTags}
-              selectedVouchers={selectedVouchers}
-              onToggleVoucher={handleToggleVoucher}
-              onRemoveVoucher={(id) =>
-                setSelectedVouchers(selectedVouchers.filter((v) => v.id !== id))
-              }
-              onApplyCode={handleApplyCode}
-              isApplyingCode={isApplyingVoucher}
-              onOpenModal={() => setIsVoucherModalOpen(true)}
-              onCheckout={handleCheckout}
-              isProcessing={isCheckoutLoading}
-              isVoucherLoading={
-                isLoadingVouchers || isFetchingVouchers || isVouchersError
-              }
-              t={t}
-            />
+            {checkoutOrder ? (
+              <PayOSQrCheckoutPanel
+                order={checkoutOrder}
+                onPaid={handlePaid}
+                onExpired={() => setCheckoutOrder(null)}
+              />
+            ) : (
+              <OrderSummary
+                courseName={classData.courseName}
+                classCode={classData.classCode}
+                className={classData.className}
+                unitPrice={classData.unitPrice}
+                learnersCount={learners.length}
+                vouchers={resolvedVoucherData.availableVouchers}
+                suggestedTags={resolvedVoucherData.suggestedTags}
+                selectedVouchers={selectedVouchers}
+                onToggleVoucher={handleToggleVoucher}
+                onRemoveVoucher={(id) =>
+                  setSelectedVouchers(
+                    selectedVouchers.filter((v) => v.id !== id),
+                  )
+                }
+                onApplyCode={handleApplyCode}
+                isApplyingCode={isApplyingVoucher}
+                onOpenModal={() => setIsVoucherModalOpen(true)}
+                onCheckout={handleCheckout}
+                isProcessing={isCheckoutLoading}
+                wallet={wallet}
+                useWallet={useWallet}
+                onToggleWallet={setUseWallet}
+                isVoucherLoading={
+                  isLoadingVouchers || isFetchingVouchers || isVouchersError
+                }
+                selectedProvider={selectedProvider}
+                onProviderChange={handleProviderChange}
+                selectedCurrency={selectedCurrency}
+                onCurrencyChange={setSelectedCurrency}
+                fxRates={fxRates}
+                language={language}
+                t={t}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -589,45 +699,6 @@ const CheckoutClassPage = () => {
         orderAmount={modalOrderAmount}
         t={t}
       />
-
-      <ConfirmationModal
-        open={!!conflictClasses}
-        onClose={() => setConflictClasses(null)}
-        onConfirm={() => {
-          setConflictClasses(null);
-          handleCheckout(true);
-        }}
-        title={
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle size={22} className="text-amber-500 shrink-0" />
-            <span className="text-lg font-black text-gray-950 dark:text-white">
-              {tc.scheduleConflictTitle || "Lịch học bị trùng"}
-            </span>
-          </div>
-        }
-        cancelText={tc.cancel || "Hủy"}
-        confirmText={tc.confirmEnroll || "Vẫn đăng ký"}
-        confirmVariant="primary"
-      >
-        <div className="flex flex-col gap-4 mt-2">
-          <p className="text-sm text-gray-600 dark:text-neutral-300 font-medium leading-relaxed">
-            {tc.scheduleConflictDesc ||
-              "Lịch học của lớp này trùng với lớp bạn đang học:"}
-          </p>
-          {(conflictClasses?.names || []).length > 0 && (
-            <ul className="flex flex-col gap-1.5">
-              {conflictClasses.names.map((name) => (
-                <li
-                  key={name}
-                  className="text-sm font-bold text-[#b20a1c] dark:text-red-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/40 rounded-xl px-3 py-2"
-                >
-                  {name}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </ConfirmationModal>
     </div>
   );
 };

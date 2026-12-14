@@ -159,6 +159,7 @@ export default {
     underConstruction: "Feature Under Construction",
     description: "The Analytics dashboard is currently under development.",
     returnToWorkspace: "Return to Workspace",
+    fallbackCourseName: "Course",
     tabs: {
       students: "Students",
       studentsSubtitle:
@@ -206,6 +207,7 @@ export default {
       netEarnings: "Net Earnings",
       platformFee: "Platform Fee",
       topRevenueClass: "Top Revenue Class",
+      topRevenueClassNote: "Top class",
       avgRevenuePerClass: "Avg Revenue / Class",
       totalCourses: "Total Courses",
       totalClasses: "Total Classes",
@@ -217,6 +219,8 @@ export default {
       cancellationRate: "Enrollment cancellation rate",
       cancellationRateTooltip: "Cancelled enrollments over all valid enrollments (Confirmed + Cancelled)",
       vsPrevious: "vs previous period",
+      pendingHolds: "Pending Settlement Holds (Held)",
+      pendingHoldsNote: "Released: {{amount}}",
     },
     sections: {
       studentGrowth: "Student Growth Trend",
@@ -248,6 +252,8 @@ export default {
       statusTeaching: "Teaching",
       statusArchived: "Archived",
       statusFinished: "Finished",
+      settlementHolds: "Settlement Hold Schedule (Release)",
+      holdsEmpty: "No settlement holds in this period.",
     },
     tableCols: {
       course: "Course",
@@ -270,6 +276,16 @@ export default {
       cancellation: "Cancellation",
       status: "Status",
       progress: "Progress",
+      held: "Held",
+      netAmount: "Net amount",
+      releaseAt: "Release at",
+      holdStatus: "Hold status",
+    },
+    holdsStatus: {
+      held: "Held",
+      frozen: "Frozen",
+      released: "Released",
+      reversed: "Reversed",
     },
     classDetail: {
       breadcrumbAnalytics: "Analytics",
@@ -1019,6 +1035,7 @@ export default {
     toastRedirectPayment: "Redirecting to payment...",
     toastUpdateFail: "Failed to update class!",
     toastCreateFail: "Failed to create class!",
+    toastInvalidPaymentUrl: "Invalid payment link. Please try again.",
     toastDeleteSuccess: "Class deleted successfully!",
     toastDeleteFail: "Failed to delete class!",
     toastSelectLanguage: "Please select a language!",

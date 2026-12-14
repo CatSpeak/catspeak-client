@@ -1,25 +1,53 @@
+// @vitest-environment happy-dom
+import React, { act } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it, vi } from "vitest"
+import { createRoot } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const apiMocks = vi.hoisted(() => ({
+  checkout: vi.fn(),
+  billingCheckout: vi.fn(),
+  wallet: { paidBalanceVnd: 150000, promoBalanceVnd: 50000 },
+  fxRates: [
+    {
+      currency: "USD",
+      rateToVnd: 25000,
+      source: "VietcombankXml",
+      fetchedAtUtc: "2026-12-14T00:00:00Z",
+      isStale: false,
+    },
+  ],
+}))
+
+const selectorProps = vi.hoisted(() => ({ value: null }))
+
+const navMocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+}))
+
+const locationMocks = vi.hoisted(() => ({
+  state: { plan: { name: "Pro", price: 199000, id: 2 } },
+}))
+
+const toastMocks = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+}))
+
+vi.mock("react-hot-toast", () => ({ toast: toastMocks }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useLocation: () => ({
-    state: { plan: { name: "Pro", price: 199000, id: 2 } },
+    state: locationMocks.state,
   }),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navMocks.navigate,
 }))
 
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({
-    t: {
-      billing: {
-        checkout: { title: "Thanh toán dịch vụ" },
-        pricing: { processing: "Đang xử lý..." },
-      },
-    },
-    language: "vi",
-  }),
-}))
+vi.mock("@/shared/context/LanguageContext", async () => {
+  const en = (await import("@/features/billing/i18n/en")).default
+  return { useLanguage: () => ({ t: en, language: "en" }) }
+})
 
 vi.mock("@/features/auth", () => ({
   useAuth: () => ({ user: { fullName: "Nguyen Van A" } }),
@@ -30,38 +58,314 @@ vi.mock("@/store/api/userApi", () => ({
 }))
 
 vi.mock("@/store/api/paymentsApi", () => ({
-  useCheckoutMutation: () => [vi.fn(), { isLoading: false }],
+  useCheckoutMutation: () => [apiMocks.checkout, { isLoading: false }],
+  useCreateBillingCheckoutMutation: () => [
+    apiMocks.billingCheckout,
+    { isLoading: false },
+  ],
+  useGetBillingFxRatesQuery: () => ({ data: apiMocks.fxRates }),
+  useGetLearnerWalletQuery: () => ({
+    data: apiMocks.wallet,
+  }),
 }))
 
 vi.mock("@/shared/hooks/useSubmitLock", () => ({
-  useSubmitLock: () => ({ runLocked: vi.fn() }),
+  useSubmitLock: () => ({ runLocked: (fn) => fn() }),
 }))
 
 vi.mock("../checkout/components/CheckoutBreadcrumbs", () => ({
   default: () => null,
 }))
-vi.mock("../checkout/components/RecipientInfoBox", () => ({
-  default: () => null,
-}))
 vi.mock("../checkout/components/BuyerInfoBox", () => ({
-  default: () => null,
+  default: () => <div data-testid="buyer-info" />,
 }))
 vi.mock("../checkout/components/PaymentMethodSelector", () => ({
-  default: () => null,
+  default: (props) => {
+    selectorProps.value = props
+    return null
+  },
 }))
 vi.mock("../checkout/components/PaymentSummaryBox", () => ({
-  default: () => null,
+  default: ({ onSubmit }) => (
+    <button type="button" data-testid="summary-submit" onClick={onSubmit}>
+      Pay
+    </button>
+  ),
+}))
+vi.mock("../components/PayOSQrCheckoutPanel", () => ({
+  default: ({ order }) => (
+    <div data-testid="payos-panel">{order?.orderCode}</div>
+  ),
 }))
 
 import CheckoutPage from "./CheckoutPage"
+import en from "@/features/billing/i18n/en"
 
-describe("ISS-56: /checkout mobile spacing", () => {
-  it("uses responsive horizontal padding and heading sizes", () => {
+const originalAssign = window.location.assign
+
+describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    apiMocks.checkout.mockReset()
+    apiMocks.billingCheckout.mockReset()
+    navMocks.navigate.mockReset()
+    toastMocks.success.mockReset()
+    toastMocks.error.mockReset()
+    locationMocks.state = { plan: { name: "Pro", price: 199000, id: 2 } }
+    apiMocks.wallet = { paidBalanceVnd: 150000, promoBalanceVnd: 50000 }
+    apiMocks.checkout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({ paymentId: 9, orderCode: "555", checkoutUrl: null }),
+    })
+    apiMocks.billingCheckout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({ orderCode: "CS20261214001", isWalletOnly: true }),
+    })
+  })
+
+  afterEach(() => {
+    Object.defineProperty(window.location, "assign", {
+      configurable: true,
+      writable: true,
+      value: originalAssign,
+    })
+    if (root) act(() => root.unmount())
+    container?.remove()
+    document.body.innerHTML = ""
+    vi.clearAllMocks()
+  })
+
+  const mount = () => {
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => {
+      root.render(<CheckoutPage />)
+    })
+    return container
+  }
+
+  it("keeps responsive padding, buyer info and split tender without the retired manual transfer box", () => {
     const html = renderToStaticMarkup(<CheckoutPage />)
 
     expect(html).toContain("px-4 sm:px-8 lg:px-12")
     expect(html).not.toContain("mx-auto px-12 pt-6")
     expect(html).toContain("text-2xl sm:text-3xl md:text-4xl")
     expect(html).toContain("rounded-2xl sm:rounded-3xl p-4 sm:p-6")
+    expect(html).toContain('data-testid="buyer-info"')
+    expect(html).toContain("Split tender")
+    expect(html).not.toContain("Transfer Information")
+    expect(html).not.toContain("Thông tin bên nhận")
+    // Minor: the wallet balance uses the active locale (en-US here).
+    expect(html).toContain("200,000₫")
+    expect(html).not.toContain("200.000₫")
+  })
+
+  it("creates the subscription order on v1/Payments/checkout and redirects to the result page", async () => {
+    const rendered = mount()
+
+    const walletToggle = rendered.querySelector('input[type="checkbox"]')
+    expect(walletToggle).toBeTruthy()
+    act(() => {
+      walletToggle.click()
+    })
+
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(apiMocks.checkout).toHaveBeenCalledWith({
+      planId: 2,
+      returnUrl: `${window.location.origin}/billing/result`,
+      cancelUrl: `${window.location.origin}/billing/result?cancel=true`,
+      useWallet: true,
+    })
+    expect(navMocks.navigate).toHaveBeenCalledWith("/billing/result?orderCode=555")
+    expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeNull()
+  })
+
+  it("submits a subscription upgrade through v1/billing/checkout", async () => {
+    locationMocks.state = {
+      subscriptionUpgrade: {
+        targetPlanId: 9,
+        targetPlanCode: "PRO",
+        upgradeFromSubscriptionId: 44,
+        preview: { netDueVnd: 120000 },
+      },
+    }
+
+    const rendered = mount()
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(apiMocks.billingCheckout).toHaveBeenCalledWith({
+      productType: "Subscription",
+      targetReferenceId: 9,
+      upgradeFromSubscriptionId: 44,
+      provider: "PayOS",
+      preferredCurrency: "VND",
+      useWallet: false,
+    })
+    expect(apiMocks.checkout).not.toHaveBeenCalled()
+    expect(navMocks.navigate).toHaveBeenCalledWith(
+      "/billing/result?orderCode=CS20261214001&source=v2",
+    )
+    expect(selectorProps.value.amountVnd).toBe(120000)
+  })
+
+  it("disables the wallet toggle and forces useWallet off when the wallet is frozen", async () => {
+    apiMocks.wallet = {
+      paidBalanceVnd: 150000,
+      promoBalanceVnd: 50000,
+      isFrozen: true,
+    }
+    locationMocks.state = {
+      subscriptionUpgrade: {
+        targetPlanId: 9,
+        targetPlanCode: "PRO",
+        upgradeFromSubscriptionId: 44,
+        preview: { netDueVnd: 120000 },
+      },
+    }
+    apiMocks.billingCheckout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          orderCode: "CS20261214001",
+          qrPayload: "0002010102PAYLOAD",
+          gatewayDueVnd: 120000,
+          provider: "PayOS",
+        }),
+    })
+
+    const rendered = mount()
+    const walletToggle = rendered.querySelector('input[type="checkbox"]')
+    expect(walletToggle.disabled).toBe(true)
+    expect(walletToggle.checked).toBe(false)
+
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(apiMocks.billingCheckout).toHaveBeenCalledWith({
+      productType: "Subscription",
+      targetReferenceId: 9,
+      upgradeFromSubscriptionId: 44,
+      provider: "PayOS",
+      preferredCurrency: "VND",
+      useWallet: false,
+    })
+    expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeTruthy()
+  })
+
+  it("redirects a PayPal order through the provider-pinned URL validator", async () => {
+    const assignMock = vi.fn()
+    Object.defineProperty(window.location, "assign", {
+      configurable: true,
+      writable: true,
+      value: assignMock,
+    })
+    apiMocks.checkout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          orderCode: "CS20261214002",
+          checkoutUrl: "https://www.paypal.com/checkoutnow?token=XYZ",
+          provider: "PayPal",
+          gatewayDueVnd: 199000,
+        }),
+    })
+
+    const rendered = mount()
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(toastMocks.error).not.toHaveBeenCalled()
+    expect(assignMock).toHaveBeenCalledWith(
+      "https://www.paypal.com/checkoutnow?token=XYZ",
+    )
+    expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeNull()
+  })
+
+  it("renders the PayOS QR panel when a billing-shaped order is returned", async () => {
+    apiMocks.checkout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          orderCode: "777",
+          qrPayload: "0002010102PAYLOAD",
+          gatewayDueVnd: 149000,
+          isWalletOnly: false,
+        }),
+    })
+
+    const rendered = mount()
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    const panel = rendered.querySelector('[data-testid="payos-panel"]')
+    expect(panel).toBeTruthy()
+    expect(panel.textContent).toContain("777")
+    expect(navMocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it("forwards the gateway allowlist, FX snapshot, amount and language to the selector", () => {
+    mount()
+
+    expect(selectorProps.value).toBeTruthy()
+    expect(selectorProps.value.allowedProviders).toEqual([
+      "PayOS",
+      "MoMo",
+      "PayPal",
+      "Stripe",
+    ])
+    expect(selectorProps.value.fxRates).toBe(apiMocks.fxRates)
+    expect(selectorProps.value.amountVnd).toBe(199000)
+    expect(selectorProps.value.language).toBe("en")
+  })
+
+  it("rejects a rogue checkoutUrl without redirecting the buyer", async () => {
+    const assignMock = vi.fn()
+    Object.defineProperty(window.location, "assign", {
+      configurable: true,
+      writable: true,
+      value: assignMock,
+    })
+    apiMocks.checkout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          orderCode: "CS20261214ROGUE",
+          checkoutUrl: "https://evil.example/pay",
+          gatewayDueVnd: 149000,
+          isWalletOnly: false,
+        }),
+    })
+
+    const rendered = mount()
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(toastMocks.error).toHaveBeenCalledWith(
+      en.billing.checkout.invalidPaymentUrl,
+    )
+    expect(assignMock).not.toHaveBeenCalled()
+    expect(navMocks.navigate).not.toHaveBeenCalled()
+    expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeNull()
   })
 })

@@ -3,42 +3,54 @@ import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import Step2TeacherDeposit from "./Step2TeacherDeposit"
+import { VOUCHER_DEPOSIT_INVALIDATION_TAGS } from "../../constants/voucherConstants"
 import { PaymentPolicy, getPolicyComponent } from "@/features/auth/components/popups/policies"
 
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({
-    t: {
-      vouchers: {
-        deposit: {
-          qrInstruction: "Quét mã QR",
-          bankName: "Ngân hàng",
-          accountName: "Chủ tài khoản",
-          accountNumber: "Số tài khoản",
-          depositAmount: "Số tiền cọc",
-          transactionContent: "Nội dung chuyển khoản",
-          summaryTitle: "Tóm tắt Voucher",
-          calculationTitle: "Tính toán cọc",
-          termsPrefix: "Tôi đồng ý với",
-          termsLink: "Điều khoản cọc và hoàn tiền",
-          termsSuffix: "của Cat Speak.",
-          confirmDeposit: "Xác nhận đặt cọc",
-        },
-      },
-    },
-  }),
+const apiMocks = vi.hoisted(() => ({
+  createCheckout: vi.fn(),
+  dispatch: vi.fn(),
 }))
+
+vi.mock("react-redux", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useDispatch: () => apiMocks.dispatch,
+}))
+
+vi.mock("@/shared/context/LanguageContext", async () => {
+  const en = (await import("@/features/billing/i18n/en")).default
+  const { en: voucherEn } = await import("@/features/vouchers/i18n/en")
+  return {
+    useLanguage: () => ({
+      t: { ...en, vouchers: voucherEn.vouchers },
+      language: "en",
+    }),
+  }
+})
 
 vi.mock("../../api/vouchersApi", () => ({
   useGetVoucherDepositInfoQuery: () => ({
-    data: {
-      data: mockDepositInfo,
-    },
+    data: { data: { amount: 100000, transactionContent: "VOUCHER-ABC" } },
     isLoading: false,
   }),
-  useSubmitVoucherDepositMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
-let mockDepositInfo = { amount: 100000, transactionContent: "VOUCHER-ABC" }
+vi.mock("@/store/api/paymentsApi", () => ({
+  useCreateBillingCheckoutMutation: () => [
+    apiMocks.createCheckout,
+    { isLoading: false },
+  ],
+}))
+
+vi.mock("@/features/billing/components/PayOSQrCheckoutPanel", () => ({
+  default: ({ order, onPaid }) => (
+    <div data-testid="payos-panel">
+      <span>{order.orderCode}</span>
+      <button type="button" data-testid="simulate-paid" onClick={() => onPaid(order)}>
+        paid
+      </button>
+    </div>
+  ),
+}))
 
 vi.mock("@/features/auth/components/popups/PolicyModal", () => ({
   default: ({ open, title }) =>
@@ -47,6 +59,7 @@ vi.mock("@/features/auth/components/popups/PolicyModal", () => ({
 
 let container
 let root
+let onConfirmSuccess
 
 const render = () => {
   container = document.createElement("div")
@@ -58,6 +71,7 @@ const render = () => {
         voucherId={1}
         form={{ code: "SALE10", title: "Voucher", discountValue: 10 }}
         estimatedDeposit={100000}
+        onConfirmSuccess={onConfirmSuccess}
       />,
     )
   })
@@ -66,55 +80,164 @@ const render = () => {
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  mockDepositInfo = { amount: 100000, transactionContent: "VOUCHER-ABC" }
+  onConfirmSuccess = vi.fn()
+  apiMocks.dispatch.mockReset()
+  apiMocks.createCheckout.mockReset()
+  apiMocks.createCheckout.mockReturnValue({
+    unwrap: () =>
+      Promise.resolve({
+        orderCode: "987654321",
+        status: "Pending",
+        fulfillmentStatus: "Pending",
+        qrPayload: "0002010102PAYLOAD",
+        expiresAtUtc: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        gatewayDueVnd: 100000,
+        totalDueVnd: 100000,
+        isWalletOnly: false,
+      }),
+  })
 })
 
 afterEach(() => {
-  act(() => {
-    root.unmount()
-  })
+  act(() => root.unmount())
   container.remove()
   document.body.innerHTML = ""
+  vi.clearAllMocks()
 })
 
-describe("ISS-76 / ISS-30: Step2TeacherDeposit", () => {
-  it("opens the deposit terms modal without toggling the agreement checkbox", () => {
-    const container = render()
+const click = (element) =>
+  act(() => {
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+  })
 
-    const checkbox = container.querySelector('[role="checkbox"]')
+describe("Ticket 23D: Step2TeacherDeposit unified checkout", () => {
+  it("opens the deposit terms modal without toggling the agreement checkbox", () => {
+    const rendered = render()
+
+    const checkbox = rendered.querySelector('[role="checkbox"]')
     expect(checkbox.getAttribute("aria-checked")).toBe("false")
 
-    const termsButton = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent.includes("Điều khoản cọc và hoàn tiền"),
+    const termsButton = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Deposit and refund terms"),
     )
     expect(termsButton).toBeTruthy()
 
-    act(() => {
-      termsButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    })
+    click(termsButton)
 
-    expect(container.querySelector('[data-testid="policy-modal"]')).toBeTruthy()
+    expect(rendered.querySelector('[data-testid="policy-modal"]')).toBeTruthy()
     expect(checkbox.getAttribute("aria-checked")).toBe("false")
   })
 
-  it("renders the confirm button in the grey disabled state until the terms are accepted", () => {
-    const container = render()
+  it("keeps the pay button disabled until the terms are accepted", () => {
+    const rendered = render()
 
-    const confirmButton = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent.includes("Xác nhận đặt cọc"),
+    const payButton = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Pay deposit"),
     )
 
-    expect(confirmButton.disabled).toBe(true)
-    expect(confirmButton.innerHTML).toContain("bg-[#BFBFBF]")
-    expect(confirmButton.innerHTML).not.toContain("bg-cath-red-700")
+    expect(payButton.disabled).toBe(true)
+    expect(payButton.innerHTML).toContain("bg-[#BFBFBF]")
+    expect(payButton.innerHTML).not.toContain("bg-cath-red-700")
   })
 
-  it("wraps the VietQR image in a white frame so scanners work in dark mode", () => {
-    const container = render()
-    const image = container.querySelector('img[alt="VietQR CatSpeak"]')
+  it("creates a VoucherDeposit PayOS checkout and renders the QR panel", async () => {
+    const rendered = render()
 
-    expect(image).toBeTruthy()
-    expect(image.parentElement.className).toContain("bg-white")
+    click(rendered.querySelector('[role="checkbox"]'))
+
+    const payButton = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Pay deposit"),
+    )
+    await act(async () => {
+      payButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(apiMocks.createCheckout).toHaveBeenCalledWith({
+      productType: "VoucherDeposit",
+      voucherId: 1,
+      useWallet: false,
+    })
+    const panel = rendered.querySelector('[data-testid="payos-panel"]')
+    expect(panel).toBeTruthy()
+    expect(panel.textContent).toContain("987654321")
+    expect(rendered.textContent.toLowerCase()).not.toContain("vietqr")
+    expect(rendered.textContent).not.toContain("Bank account")
+  })
+
+  it("forwards the wallet opt-in and invalidates voucher/wallet caches once the QR settles", async () => {
+    const rendered = render()
+
+    const walletToggle = rendered.querySelector('input[type="checkbox"]')
+    expect(walletToggle).toBeTruthy()
+    expect(walletToggle.parentElement.className).toContain("min-h-[44px]")
+    click(walletToggle)
+    click(rendered.querySelector('[role="checkbox"]'))
+
+    const payButton = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Pay deposit"),
+    )
+    await act(async () => {
+      payButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(apiMocks.createCheckout).toHaveBeenCalledWith({
+      productType: "VoucherDeposit",
+      voucherId: 1,
+      useWallet: true,
+    })
+
+    click(rendered.querySelector('[data-testid="simulate-paid"]'))
+
+    const invalidation = apiMocks.dispatch.mock.calls
+      .map(([action]) => action)
+      .find((action) => String(action?.type || "").endsWith("/invalidateTags"))
+    expect(invalidation).toBeTruthy()
+    expect(invalidation.payload).toEqual(VOUCHER_DEPOSIT_INVALIDATION_TAGS)
+    expect(VOUCHER_DEPOSIT_INVALIDATION_TAGS).toEqual([
+      "Vouchers",
+      "VoucherDetail",
+      "VoucherStats",
+      "Wallet",
+    ])
+  })
+
+  it("settles instantly for wallet-only deposits without a manual submit", async () => {
+    apiMocks.createCheckout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          orderCode: "111222333",
+          status: "Paid",
+          fulfillmentStatus: "Fulfilled",
+          qrPayload: null,
+          gatewayDueVnd: 0,
+          totalDueVnd: 100000,
+          paidWalletVnd: 100000,
+          promoWalletVnd: 0,
+          isWalletOnly: true,
+        }),
+    })
+    const rendered = render()
+
+    click(rendered.querySelector('[role="checkbox"]'))
+
+    const payButton = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Pay deposit"),
+    )
+    await act(async () => {
+      payButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeNull()
+    expect(onConfirmSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: "SALE10",
+        depositAmount: 100000,
+        orderCode: "111222333",
+      }),
+    )
   })
 
   it("maps every deposit-terms title to the real PaymentPolicy content", () => {
@@ -126,25 +249,5 @@ describe("ISS-76 / ISS-30: Step2TeacherDeposit", () => {
     ]) {
       expect(getPolicyComponent(title)).toBe(PaymentPolicy)
     }
-  })
-
-  it("sanitizes unsafe vietQrUrl and renders QrCode fallback without data:image/svg+xml on error", () => {
-    mockDepositInfo = {
-      amount: 100000,
-      transactionContent: "VOUCHER-ABC",
-      vietQrUrl: "javascript:alert(1)",
-    }
-    const c = render()
-    const img = c.querySelector('img[alt="VietQR CatSpeak"]')
-    expect(img).toBeTruthy()
-    expect(img.getAttribute("src")).toContain("https://img.vietqr.io/image/")
-    expect(img.getAttribute("src")).not.toContain("javascript:")
-
-    act(() => {
-      img.dispatchEvent(new Event("error"))
-    })
-    expect(c.querySelector('img[alt="VietQR CatSpeak"]')).toBeNull()
-    expect(c.querySelector('[role="img"][aria-label="VietQR fallback"]')).toBeTruthy()
-    expect(c.innerHTML).not.toContain("data:image/svg+xml")
   })
 })

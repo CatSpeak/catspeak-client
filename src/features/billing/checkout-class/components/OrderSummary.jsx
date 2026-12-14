@@ -6,7 +6,16 @@ import {
   calculateVoucherDiscountsSequential,
 } from "../../utils/checkoutUtils";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Wallet } from "lucide-react";
+import PaymentMethodSelector from "../../checkout/components/PaymentMethodSelector";
+import { isPresentmentCurrencyStale } from "../../utils/fxFormatting";
+
+const PROVIDER_NAME_BY_ID = {
+  payos: "PayOS",
+  momo: "MoMo",
+  paypal: "PayPal",
+  stripe: "Stripe",
+};
 
 const OrderSummary = ({
   // className,
@@ -23,9 +32,19 @@ const OrderSummary = ({
   onCheckout,
   isProcessing,
   isVoucherLoading,
+  wallet,
+  useWallet = false,
+  onToggleWallet,
+  selectedProvider = "PayOS",
+  onProviderChange,
+  selectedCurrency,
+  onCurrencyChange,
+  fxRates = [],
+  language = "vi",
   t,
 }) => {
   const tc = t.billing.checkoutClass;
+  const tw = t.billing.wallet || {};
   const [voucherToRemove, setVoucherToRemove] = useState(null);
   const subtotal = unitPrice * learnersCount;
 
@@ -33,6 +52,28 @@ const OrderSummary = ({
   const { details: discountDetails, totalDiscount } =
     calculateVoucherDiscountsSequential(selectedVouchers, subtotal);
   const totalPayment = Math.max(0, subtotal - totalDiscount);
+
+  // Ticket 24D: split-tender preview. Promo + paid credit both fund the order;
+  // the remainder stays on the PayOS gateway leg.
+  const walletBalance = Math.max(
+    0,
+    Number(wallet?.paidBalanceVnd || 0) + Number(wallet?.promoBalanceVnd || 0),
+  );
+  const walletDisabled = Boolean(wallet?.isFrozen) || walletBalance <= 0;
+  const walletApplied =
+    useWallet && !walletDisabled ? Math.min(totalPayment, walletBalance) : 0;
+  const gatewayDue = Math.max(0, totalPayment - walletApplied);
+
+  // Minor R2: a stale FX snapshot for the currency PayPal would settle in must
+  // block the gateway leg; picking a fresh currency (USD <-> JPY) or another
+  // provider restores checkout without waiting for a new rate.
+  // Only the gateway leg settles through PayPal — when wallet balance covers
+  // the whole order (gatewayDue === 0) a stale FX snapshot is irrelevant.
+  const isPaypalFxStale =
+    gatewayDue > 0 &&
+    selectedProvider === "PayPal" &&
+    isPresentmentCurrencyStale(fxRates, selectedCurrency);
+  const isCheckoutBlocked = isProcessing || isPaypalFxStale;
 
   return (
     <div className="bg-white dark:bg-[#1A1A1A] rounded-xl shadow-faq-card border border-border dark:border-[#3F3F3F] p-6 sticky top-24 space-y-4">
@@ -126,13 +167,92 @@ const OrderSummary = ({
         )}
       </div>
 
+      {/* Ticket 24D: Learner Credit Wallet split-tender opt-in. */}
+      {totalPayment > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            {tw.splitTenderTitle}
+          </p>
+          <label
+            className={`flex min-h-[44px] items-start gap-3 rounded-xl border border-border p-3 dark:border-[#3F3F3F] ${
+              walletDisabled ? "opacity-70" : "cursor-pointer"
+            }`}
+          >
+            <input
+              type="checkbox"
+              data-testid="wallet-toggle"
+              checked={useWallet && !walletDisabled}
+              disabled={walletDisabled}
+              onChange={(event) => onToggleWallet?.(event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0"
+            />
+            <span className="min-w-0 text-sm text-gray-700 dark:text-neutral-200">
+              <span className="flex items-center gap-1.5 font-semibold">
+                <Wallet aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {tw.useWallet}
+              </span>
+              <span className="mt-0.5 block text-xs text-gray-600 dark:text-neutral-400">
+                {wallet?.isFrozen ? tw.frozenTitle : walletDisabled
+                  ? tw.walletEmpty
+                  : tw.availableBalance.replace(
+                      "{{amount}}",
+                      formatCurrency(walletBalance),
+                    )}
+              </span>
+            </span>
+          </label>
+
+          {useWallet && !walletDisabled && (
+            <dl className="space-y-1 rounded-xl bg-[#F8F9FA] p-3 text-sm dark:bg-[#222222]">
+              <div className="flex justify-between gap-3">
+                <dt className="text-gray-600 dark:text-gray-300">
+                  {tw.walletPays}
+                </dt>
+                <dd className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  -{formatCurrency(walletApplied)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-gray-600 dark:text-gray-300">
+                  {tw.gatewayDue}
+                </dt>
+                <dd className="font-semibold text-[#111827] dark:text-white">
+                  {gatewayDue === 0 ? tc.free : formatCurrency(gatewayDue)}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </div>
+      )}
+
+      {/* Ticket #25: gateway choice applies only to the part the wallet does
+          not cover; a fully covered order never reaches a gateway. */}
+      {gatewayDue > 0 && (
+        <PaymentMethodSelector
+          t={t}
+          selectedMethod={selectedProvider}
+          onMethodChange={(providerId) =>
+            onProviderChange?.(
+              PROVIDER_NAME_BY_ID[providerId] || providerId,
+            )
+          }
+          allowedProviders={["PayOS", "MoMo", "PayPal"]}
+          selectedCurrency={selectedCurrency}
+          onCurrencyChange={onCurrencyChange}
+          fxRates={fxRates}
+          amountVnd={gatewayDue}
+          language={language}
+          compact
+        />
+      )}
+
       <PillButton
         fullWidth
         roundedClass="rounded-xl"
         className="flex-1 w-full"
         bgColor={"#B20000"}
         onClick={() => onCheckout(false)}
-        disabled={isProcessing}
+        disabled={isCheckoutBlocked}
         loading={isProcessing}
         loadingText={tc.processing}
       >

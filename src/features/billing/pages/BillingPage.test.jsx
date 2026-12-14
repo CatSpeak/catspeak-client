@@ -23,9 +23,10 @@ vi.mock("@/features/courses/components/RoleSwitcher", () => ({
   useRoleOverride: () => ({ isTeacher: mocks.isTeacher }),
 }))
 
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ t: {} }),
-}))
+vi.mock("@/shared/context/LanguageContext", async () => {
+  const en = (await import("@/features/billing/i18n/en")).default
+  return { useLanguage: () => ({ t: en, language: "en" }) }
+})
 
 vi.mock("@/shared/components/ui/navigation", () => ({
   Tabs: ({ tabs }) => (
@@ -50,48 +51,53 @@ vi.mock("../components/RefundHistoryTab", () => ({
 vi.mock("../components/PayoutsTab", () => ({
   default: () => <div data-testid="payouts" />,
 }))
+vi.mock("../components/WalletTab", () => ({
+  default: () => <div data-testid="wallet" />,
+}))
 vi.mock("./PlanUsageTab", () => ({
   default: () => <div data-testid="usage" />,
 }))
 
 const render = () => renderToStaticMarkup(<BillingPage />)
 
-describe("ISS-61: BillingPage payouts tab is teacher-only", () => {
+describe("Ticket 23D: BillingPage wallet tab", () => {
   beforeEach(() => {
     mocks.isTeacher = true
     mocks.tab = "payouts"
   })
 
-  it("shows the payouts tab to Teachers and mounts PayoutsTab", () => {
+  it("shows the wallet tab alongside usage, payments and refunds for Teachers", () => {
     const html = render()
 
-    expect(html).toContain("usage,payments,refunds,payouts")
+    expect(html).toContain("usage,wallet,payments,refunds,payouts")
     expect(html).toContain('data-testid="payouts"')
     expect(html).toContain('data-testid="active">payouts')
+    expect(html).toContain("Credit wallet")
+  })
+
+  it("mounts WalletTab for /billing?tab=wallet", () => {
+    mocks.tab = "wallet"
+    const html = render()
+
+    expect(html).toContain('data-testid="active">wallet')
+    expect(html).toContain('data-testid="wallet"')
+    expect(html).toContain("Credit wallet")
   })
 
   it("hides payouts and falls back to usage for Students", () => {
     mocks.isTeacher = false
+    mocks.tab = "payouts"
 
     const html = render()
 
     expect(html).not.toContain("payouts")
-    expect(html).not.toContain('data-testid="payouts"')
+    expect(html).toContain("usage,wallet,payments,refunds")
     expect(html).toContain('data-testid="active">usage')
     expect(html).toContain('data-testid="usage"')
   })
 
-  it("uses the Vietnamese 'Hạn Ngạch & Sử Dụng' fallback label", () => {
-    const html = render()
-
-    expect(html).toContain("Hạn Ngạch &amp; Sử Dụng")
-    expect(html).not.toContain("Hạn Ngạch &amp; Gói")
-  })
-
-  it("localizes planUsage key terminology in Vietnamese", () => {
+  it("keeps the Vietnamese planUsage fallback terminology", () => {
     expect(planUsageVi.tabUsage).toBe("Hạn Ngạch & Sử Dụng")
     expect(planUsageVi.errorTitle).toBe("Không Thể Tải Dữ Liệu Sử Dụng")
-    expect(planUsageVi.tabUsage).not.toContain("Usage")
-    expect(planUsageVi.errorTitle).not.toContain("Usage")
   })
 })

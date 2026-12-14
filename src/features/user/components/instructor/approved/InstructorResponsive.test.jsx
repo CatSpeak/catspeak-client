@@ -88,6 +88,63 @@ describe("ISS-27: instructor cards stack on mobile", () => {
     expect(html).toContain("grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5")
   })
 
+  it("VerificationCard shows the masked account number when only the masked field exists", () => {
+    const html = renderToStaticMarkup(
+      <VerificationCard
+        profile={{ email: "catspeakvn@gmail.com" }}
+        bankAccount={{ bankShortName: "ACB", accountNumberMasked: "••••1234" }}
+        t={t}
+      />,
+    )
+
+    expect(html).toContain("ACB")
+    expect(html).toContain("1234")
+    expect(html).toContain("••••")
+
+    const altHtml = renderToStaticMarkup(
+      <VerificationCard
+        profile={{ email: "catspeakvn@gmail.com" }}
+        bankAccount={{ bankShortName: "VCB", maskedAccountNumber: "••••9999" }}
+        t={t}
+      />,
+    )
+
+    expect(altHtml).toContain("VCB")
+    expect(altHtml).toContain("9999")
+  })
+
+  it("VerificationCard renders the masked account number instead of a blank row", () => {
+    const withMasked = renderToStaticMarkup(
+      <VerificationCard
+        profile={{ email: "catspeakvn@gmail.com" }}
+        bankAccount={{ bankShortName: "ACB", accountNumberMasked: "••••1234" }}
+        t={t}
+      />,
+    )
+    expect(withMasked).toContain("ACB")
+    expect(withMasked).toContain("1234")
+
+    const withAltMasked = renderToStaticMarkup(
+      <VerificationCard
+        profile={{ email: "catspeakvn@gmail.com" }}
+        bankAccount={{ bankShortName: "VCB", maskedAccountNumber: "••••9999" }}
+        t={t}
+      />,
+    )
+    expect(withAltMasked).toContain("VCB")
+    expect(withAltMasked).toContain("9999")
+
+    const withPlain = renderToStaticMarkup(
+      <VerificationCard
+        profile={{ email: "catspeakvn@gmail.com" }}
+        bankAccount={{ bankShortName: "MB", accountNumber: "0123456789" }}
+        t={t}
+      />,
+    )
+    expect(withPlain).toContain("6789")
+    expect(withPlain).not.toContain("0123456789")
+  })
+
   it("PersonalInfoCard rows use flex-col then sm:flex-row", () => {
     const html = renderToStaticMarkup(
       <PersonalInfoCard
