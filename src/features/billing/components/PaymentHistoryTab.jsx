@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react"
 import {
+  useGetBillingOrdersQuery,
   useGetPaymentHistoryQuery,
   useRepayMutation,
 } from "@/store/api/paymentsApi"
@@ -9,6 +10,7 @@ import BillingFilters from "./BillingFilters"
 import BillingTable from "./BillingTable"
 import ReportIssueModal from "../invoices/components/ReportIssueModal"
 import RequestRefundModal from "@/features/refunds/components/RequestRefundModal"
+import RequestRefundModalV2 from "./RequestRefundModalV2"
 
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import PaymentHistorySkeleton from "./PaymentHistorySkeleton"
@@ -47,6 +49,12 @@ export default function PaymentHistoryTab() {
   }
 
   const { data: invoices = [], isLoading } = useGetPaymentHistoryQuery()
+  // Ticket #27D: v2 refunds address a `paymentOrderId`, not a legacy
+  // numeric `paymentId`, so settled billing orders are matched by orderCode.
+  const { data: billingOrders = [] } = useGetBillingOrdersQuery({
+    page: 1,
+    pageSize: 20,
+  })
   const [repay] = useRepayMutation()
 
   // State for modals & actions
@@ -61,6 +69,32 @@ export default function PaymentHistoryTab() {
   const [currentPage, setCurrentPage] = useState(1)
 
   // Filter logic
+  const v2OrdersByCode = useMemo(() => {
+    const list = Array.isArray(billingOrders)
+      ? billingOrders
+      : billingOrders?.items || billingOrders?.data || []
+    const map = new Map()
+    list.forEach((order) => {
+      if (order?.orderCode != null) map.set(String(order.orderCode), order)
+    })
+    return map
+  }, [billingOrders])
+
+  const refundV2Order = useMemo(() => {
+    if (!refundTargetInvoice) return null
+    if (refundTargetInvoice.paymentOrderId) {
+      return {
+        paymentOrderId: refundTargetInvoice.paymentOrderId,
+        orderCode: refundTargetInvoice.orderCode,
+        provider: refundTargetInvoice.provider,
+        gatewayDueVnd:
+          refundTargetInvoice.gatewayDueVnd ?? refundTargetInvoice.totalDueVnd,
+      }
+    }
+    if (refundTargetInvoice.orderCode == null) return null
+    return v2OrdersByCode.get(String(refundTargetInvoice.orderCode)) || null
+  }, [refundTargetInvoice, v2OrdersByCode])
+
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
       const searchStr = searchQuery.toLowerCase()
@@ -198,15 +232,23 @@ export default function PaymentHistoryTab() {
         />
       )}
 
-      {/* Request Refund Modal */}
-      {Boolean(refundTargetInvoice) && (
-        <RequestRefundModal
-          isOpen={Boolean(refundTargetInvoice)}
-          paymentId={refundTargetInvoice?.paymentId}
-          orderCode={refundTargetInvoice?.orderCode}
-          onClose={() => setRefundTargetInvoice(null)}
-        />
-      )}
+      {/* Request Refund Modal: v2 (paymentOrderId) or legacy numeric paymentId */}
+      {Boolean(refundTargetInvoice) &&
+        (refundV2Order ? (
+          <RequestRefundModalV2
+            isOpen
+            order={refundV2Order}
+            onClose={() => setRefundTargetInvoice(null)}
+            onSubmitted={() => setRefundTargetInvoice(null)}
+          />
+        ) : (
+          <RequestRefundModal
+            isOpen
+            paymentId={refundTargetInvoice?.paymentId}
+            orderCode={refundTargetInvoice?.orderCode}
+            onClose={() => setRefundTargetInvoice(null)}
+          />
+        ))}
     </div>
   )
 }

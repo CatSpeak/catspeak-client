@@ -19,12 +19,21 @@ const fill = (template, vars) => {
   )
 }
 
-const PriorityActionTriageStrip = ({ overview }) => {
+const PriorityActionTriageStrip = ({
+  overview,
+  refundAlerts = [],
+  onSelectInstantPaidCredit,
+  onOpenRefundDetail,
+  busyRefundId,
+}) => {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
   const subsT = t?.billing?.subscriptions || {}
   const triageT = subsT.triage || {}
   const familyT = subsT.family || {}
+  const refundsT = t?.billing?.refunds || {}
+  const refundTriageT = refundsT.triage || {}
+  const alerts = Array.isArray(refundAlerts) ? refundAlerts : []
 
   const families = Array.isArray(overview?.families) ? overview.families : []
   const wallet = overview?.wallet || {}
@@ -71,13 +80,99 @@ const PriorityActionTriageStrip = ({ overview }) => {
     }
   })
 
-  if (items.length === 0) return null
+  if (items.length === 0 && alerts.length === 0) return null
 
   const goTopUp = () => navigate("/billing?tab=wallet")
   const goRenew = () => navigate("/pricing")
 
   return (
     <div className="space-y-3 mb-4" role="status" aria-live="polite">
+      {alerts.map((refund) => {
+        const id = refund.refundId ?? refund.id
+        const isCorrection = refund.status === "NeedsBankCorrection"
+        const busy = busyRefundId != null && String(busyRefundId) === String(id)
+        return (
+          <div
+            key={`refund-${id}`}
+            data-testid={`refund-triage-${id}`}
+            className={`rounded-xl border p-4 shadow-sm ${
+              isCorrection
+                ? "bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:border-rose-800"
+                : "bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:border-amber-800"
+            }`}
+          >
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${
+                    isCorrection
+                      ? "bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-200"
+                      : "bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-200"
+                  }`}
+                >
+                  {isCorrection ? (
+                    <ShieldAlert className="w-5 h-5" />
+                  ) : (
+                    <Wallet className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className={`text-sm font-bold ${
+                      isCorrection
+                        ? "text-rose-900 dark:text-rose-100"
+                        : "text-amber-900 dark:text-amber-100"
+                    }`}
+                  >
+                    {isCorrection
+                      ? refundTriageT.needsCorrectionTitle
+                      : refundTriageT.awaitingChoiceTitle}
+                  </p>
+                  <p
+                    className={`mt-1 text-sm ${
+                      isCorrection
+                        ? "text-rose-800 dark:text-rose-200"
+                        : "text-amber-800 dark:text-amber-200"
+                    }`}
+                  >
+                    {isCorrection
+                      ? refundTriageT.needsCorrectionDesc
+                      : refundTriageT.awaitingChoiceDesc}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2 lg:pl-4">
+                {!isCorrection && (
+                  <button
+                    type="button"
+                    data-testid={`refund-triage-instant-${id}`}
+                    onClick={() => onSelectInstantPaidCredit?.(id)}
+                    disabled={busy}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:opacity-60"
+                  >
+                    <Wallet className="w-4 h-4" />
+                    {refundTriageT.btnInstantPaidCredit}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid={`refund-triage-open-${id}`}
+                  onClick={() => onOpenRefundDetail?.(id)}
+                  disabled={busy}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-50 disabled:opacity-60 dark:border-amber-700 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-950/40"
+                >
+                  {isCorrection
+                    ? refundTriageT.btnBankDetails
+                    : refundsT.drawer?.chooseBankTransfer}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })}
+
       {items.map(({ key, tone, label, live }) => {
         const isDanger = tone === "danger"
         const graceDate = formatDate(live.graceEndsAtUtc)
@@ -92,7 +187,7 @@ const PriorityActionTriageStrip = ({ overview }) => {
                 : "bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:border-amber-800"
             }`}
           >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="flex items-start gap-3">
                 <div
                   className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${
@@ -148,7 +243,7 @@ const PriorityActionTriageStrip = ({ overview }) => {
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pl-4">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 lg:pl-4">
                 <button
                   type="button"
                   onClick={goTopUp}

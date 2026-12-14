@@ -9,12 +9,17 @@ const mocks = vi.hoisted(() => ({
   previewResult: null,
   triggerPreview: null,
   submitProfile: null,
+  uploadDocument: null,
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
       billing: {
+        errorCodes: {
+          BILLING_TAX_PROFILE_INVALID: "Tax profile invalid (server).",
+          BILLING_VAULT_DOCUMENT_INVALID: "Vault document invalid (server).",
+        },
         payouts: {
           tax: {
             title: "Tax profile & 08/CK-TNCN",
@@ -40,7 +45,13 @@ vi.mock("@/shared/context/LanguageContext", () => ({
             previewDisabled:
               "PIT withholding is currently disabled for your payouts.",
             invalidCccd: "Enter a valid 12-digit citizen ID.",
+            invalidDependentCount:
+              "Dependents must be a whole number between 0 and 20.",
             submitSuccess: "The tax profile was submitted.",
+            submitError: "Could not submit the tax profile. Please try again.",
+            uploadSuccess: "The commitment document was uploaded.",
+            uploadError:
+              "Could not upload the commitment document. Please try again.",
             verificationStatuses: {
               Submitted: "Submitted",
               Verified: "Verified",
@@ -93,7 +104,10 @@ vi.mock("../api/payoutsApi", () => ({
     mocks.submitProfile,
     { isLoading: false },
   ],
-  useUploadTaxCommitmentDocumentMutation: () => [() => {}, { isLoading: false }],
+  useUploadTaxCommitmentDocumentMutation: () => [
+    mocks.uploadDocument,
+    { isLoading: false },
+  ],
   useLazyGetInstructorTaxPreviewQuery: () => [
     mocks.triggerPreview,
     { isFetching: false },
@@ -177,6 +191,9 @@ describe("TeacherTaxProfilePanel (Ticket #30)", () => {
       unwrap: () => Promise.resolve(mocks.previewResult),
     }))
     mocks.submitProfile = vi.fn(() => ({
+      unwrap: () => Promise.resolve({}),
+    }))
+    mocks.uploadDocument = vi.fn(() => ({
       unwrap: () => Promise.resolve({}),
     }))
   })
@@ -344,5 +361,119 @@ describe("TeacherTaxProfilePanel (Ticket #30)", () => {
     expect(rendered.textContent).not.toContain(
       "PIT withholding is currently disabled for your payouts.",
     )
+  })
+
+  it.each(["-1", "21"])(
+    "rejects an out-of-range dependentCount (%s) before calling the API",
+    async (value) => {
+      const rendered = render()
+      const personalIdNumber = rendered.querySelector("#tax-personalIdNumber")
+      const dependentCount = rendered.querySelector("#tax-dependentCount")
+      const form = dependentCount.closest("form")
+
+      act(() => {
+        setInputValue(personalIdNumber, "123456789012")
+        setInputValue(dependentCount, value)
+      })
+
+      await submitForm(form)
+
+      expect(mocks.submitProfile).not.toHaveBeenCalled()
+      expect(rendered.textContent).toContain(
+        "Dependents must be a whole number between 0 and 20.",
+      )
+    },
+  )
+
+  it("submits a valid Resident profile with dependentCount and clears raw PII", async () => {
+    const rendered = render()
+    const personalIdNumber = rendered.querySelector("#tax-personalIdNumber")
+    const taxCode = rendered.querySelector("#tax-taxCode")
+    const dependentCount = rendered.querySelector("#tax-dependentCount")
+
+    act(() => {
+      setInputValue(personalIdNumber, "123456789012")
+      setInputValue(taxCode, "0123456789")
+      setInputValue(dependentCount, "2")
+    })
+
+    await submitForm(dependentCount.closest("form"))
+
+    expect(mocks.submitProfile).toHaveBeenCalledTimes(1)
+    expect(mocks.submitProfile.mock.calls[0][0]).toMatchObject({
+      taxpayerType: "ResidentIndividual",
+      personalIdNumber: "123456789012",
+      dependentCount: 2,
+    })
+    expect(personalIdNumber.value).toBe("")
+    expect(taxCode.value).toBe("")
+    expect(rendered.textContent).toContain("The tax profile was submitted.")
+  })
+
+  it("maps BILLING_TAX_PROFILE_INVALID from the API to the localized error code", async () => {
+    mocks.submitProfile = vi.fn(() => ({
+      unwrap: () =>
+        Promise.reject({ data: { errorCode: "BILLING_TAX_PROFILE_INVALID" } }),
+    }))
+    const rendered = render()
+    const taxpayerType = rendered.querySelector("#tax-taxpayerType")
+
+    act(() => {
+      setSelectValue(taxpayerType, "NonResidentIndividual")
+    })
+
+    await submitForm(taxpayerType.closest("form"))
+
+    expect(rendered.textContent).toContain("Tax profile invalid (server).")
+    expect(rendered.textContent).not.toContain(
+      "Could not submit the tax profile. Please try again.",
+    )
+  })
+
+  it("uploads the Form 08/CK-TNCN commitment document", async () => {
+    const rendered = render()
+    const fileInput = rendered.querySelector("#tax-commitmentFile")
+    const file = new File(["pdf"], "08-CK-TNCN.pdf", {
+      type: "application/pdf",
+    })
+
+    Object.defineProperty(fileInput, "files", {
+      value: [file],
+      configurable: true,
+    })
+    act(() => {
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+
+    await submitForm(fileInput.closest("form"))
+
+    expect(mocks.uploadDocument).toHaveBeenCalledTimes(1)
+    expect(rendered.textContent).toContain(
+      "The commitment document was uploaded.",
+    )
+  })
+
+  it("maps BILLING_VAULT_DOCUMENT_INVALID on commitment upload", async () => {
+    mocks.uploadDocument = vi.fn(() => ({
+      unwrap: () =>
+        Promise.reject({ data: { errorCode: "BILLING_VAULT_DOCUMENT_INVALID" } }),
+    }))
+    const rendered = render()
+    const fileInput = rendered.querySelector("#tax-commitmentFile")
+    const file = new File(["pdf"], "08-CK-TNCN.pdf", {
+      type: "application/pdf",
+    })
+
+    Object.defineProperty(fileInput, "files", {
+      value: [file],
+      configurable: true,
+    })
+    act(() => {
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+
+    await submitForm(fileInput.closest("form"))
+
+    expect(rendered.textContent).toContain("Vault document invalid (server).")
   })
 })

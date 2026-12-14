@@ -141,30 +141,29 @@ const PayoutsTab = () => {
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-[#14171F] dark:text-white">
               <Wallet className="h-4 w-4 text-[#72000D] dark:text-red-400" />
-              {pt.overviewTitle || "Doanh thu & Rút tiền"}
+              {pt.overviewTitle || ""}
             </h2>
             <p className="mt-1 text-sm text-[#6E788C] dark:text-neutral-400">
-              {pt.overviewDesc ||
-                "Theo dõi các yêu cầu rút tiền và quản lý tài khoản ngân hàng nhận chi trả của bạn."}
+              {pt.overviewDesc || ""}
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
               onClick={() => navigate("/workspace/analytics?tab=revenue")}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
             >
               <ReceiptText className="h-4 w-4" />
-              {pt.viewRevenue || "Xem thống kê doanh thu"}
+              {pt.viewRevenue || ""}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => navigate("/setting/instructor")}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#DEE0E5] bg-white px-4 py-2 text-xs font-bold text-[#14171F] transition-colors hover:bg-[#F7F7F8] dark:border-[#3F3F3F] dark:bg-[#202020] dark:text-white dark:hover:bg-[#2A2A2A]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#DEE0E5] bg-white px-4 py-2 text-xs font-bold text-[#14171F] transition-colors hover:bg-[#F7F7F8] dark:border-[#3F3F3F] dark:bg-[#202020] dark:text-white dark:hover:bg-[#2A2A2A]"
             >
               <Landmark className="h-4 w-4" />
-              {pt.manageBankAccount || "Quản lý tài khoản ngân hàng"}
+              {pt.manageBankAccount || ""}
             </button>
           </div>
         </div>
@@ -175,7 +174,7 @@ const PayoutsTab = () => {
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-bold text-[#14171F] dark:text-white">
             <Banknote className="h-4 w-4 text-[#72000D] dark:text-red-400" />
-            {pt.historyTitle || "Lịch sử rút tiền"}
+            {pt.historyTitle || ""}
           </h2>
           {(isFetching || isLoading) && (
             <span
@@ -184,7 +183,7 @@ const PayoutsTab = () => {
               className="inline-flex items-center gap-1 text-xs text-[#6E788C] dark:text-neutral-400"
             >
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {pt.loading || "Đang tải..."}
+              {pt.loading || ""}
             </span>
           )}
         </div>
@@ -205,38 +204,36 @@ const PayoutsTab = () => {
           >
             <span className="flex items-center gap-2 font-semibold">
               <AlertCircle className="h-4 w-4" />
-              {pt.errorTitle || "Không thể tải lịch sử rút tiền"}
+              {pt.errorTitle || ""}
             </span>
             <p>
-              {pt.errorDesc ||
-                "Đã xảy ra lỗi khi tải dữ liệu. Vui lòng thử lại."}
+              {pt.errorDesc || ""}
             </p>
             <button
               type="button"
               onClick={() => refetch()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:text-[#1A1A1A] dark:hover:bg-[#ff8585]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              {pt.retry || "Thử lại"}
+              {pt.retry || ""}
             </button>
           </div>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[#DEE0E5] px-4 py-10 text-center dark:border-[#3F3F3F]">
             <Building2 className="h-8 w-8 text-[#6E788C] dark:text-neutral-400" />
             <h3 className="text-sm font-bold text-[#14171F] dark:text-white">
-              {pt.emptyTitle || "Chưa có yêu cầu rút tiền nào"}
+              {pt.emptyTitle || ""}
             </h3>
             <p className="max-w-md text-xs text-[#6E788C] dark:text-neutral-400">
-              {pt.emptyDesc ||
-                "Khi bạn tạo yêu cầu rút tiền, lịch sử và trạng thái xử lý sẽ hiển thị tại đây."}
+              {pt.emptyDesc || ""}
             </p>
             <button
               type="button"
               onClick={() => navigate("/setting/instructor")}
-              className="inline-flex items-center gap-2 rounded-full border border-[#DEE0E5] px-4 py-2 text-xs font-bold text-[#14171F] transition-colors hover:bg-[#F7F7F8] dark:border-[#3F3F3F] dark:text-white dark:hover:bg-[#2A2A2A]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#DEE0E5] px-4 py-2 text-xs font-bold text-[#14171F] transition-colors hover:bg-[#F7F7F8] dark:border-[#3F3F3F] dark:text-white dark:hover:bg-[#2A2A2A]"
             >
               <Landmark className="h-3.5 w-3.5" />
-              {pt.emptyCta || "Liên kết ngân hàng nhận chi trả"}
+              {pt.emptyCta || ""}
             </button>
           </div>
         ) : (
@@ -247,28 +244,28 @@ const PayoutsTab = () => {
                 <thead>
                   <tr className="border-b border-[#DEE0E5] text-xs uppercase tracking-wide text-[#6E788C] dark:border-[#3F3F3F] dark:text-neutral-400">
                     <th scope="col" className="px-2 py-2 font-semibold">
-                      {pt.columns?.reference || "Mã tham chiếu"}
+                      {pt.columns?.reference || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 font-semibold">
-                      {pt.columns?.bank || "Ngân hàng & STK"}
+                      {pt.columns?.bank || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 text-right font-semibold">
-                      {pt.columns?.requestedAmount || "Số tiền yêu cầu"}
+                      {pt.columns?.requestedAmount || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 text-right font-semibold">
-                      {pt.columns?.platformFee || "Phí nền tảng"}
+                      {pt.columns?.platformFee || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 text-right font-semibold">
-                      {pt.columns?.netAmount || "Thực nhận"}
+                      {pt.columns?.netAmount || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 font-semibold">
-                      {pt.columns?.status || "Trạng thái"}
+                      {pt.columns?.status || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 font-semibold">
-                      {pt.columns?.createdAt || "Ngày tạo"}
+                      {pt.columns?.createdAt || ""}
                     </th>
                     <th scope="col" className="px-2 py-2 font-semibold">
-                      {pt.columns?.completedAt || "Ngày hoàn tất"}
+                      {pt.columns?.completedAt || ""}
                     </th>
                   </tr>
                 </thead>
@@ -334,7 +331,7 @@ const PayoutsTab = () => {
                   </div>
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     <dt className="text-[#6E788C] dark:text-neutral-400">
-                      {pt.columns?.bank || "Ngân hàng & STK"}
+                      {pt.columns?.bank || ""}
                     </dt>
                     <dd className="text-right text-[#14171F] dark:text-neutral-200">
                       {[payout.bankShortName, payout.accountNumber]
@@ -342,31 +339,31 @@ const PayoutsTab = () => {
                         .join(" · ") || "—"}
                     </dd>
                     <dt className="text-[#6E788C] dark:text-neutral-400">
-                      {pt.columns?.requestedAmount || "Số tiền yêu cầu"}
+                      {pt.columns?.requestedAmount || ""}
                     </dt>
                     <dd className="text-right font-semibold tabular-nums text-[#14171F] dark:text-white">
                       {formatCurrency(payout.requestedAmount)}
                     </dd>
                     <dt className="text-[#6E788C] dark:text-neutral-400">
-                      {pt.columns?.platformFee || "Phí nền tảng"}
+                      {pt.columns?.platformFee || ""}
                     </dt>
                     <dd className="text-right tabular-nums text-[#6E788C] dark:text-neutral-400">
                       {formatCurrency(payout.platformFee)}
                     </dd>
                     <dt className="text-[#6E788C] dark:text-neutral-400">
-                      {pt.columns?.netAmount || "Thực nhận"}
+                      {pt.columns?.netAmount || ""}
                     </dt>
                     <dd className="text-right font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                       {formatCurrency(payout.netAmount)}
                     </dd>
                     <dt className="text-[#6E788C] dark:text-neutral-400">
-                      {pt.columns?.createdAt || "Ngày tạo"}
+                      {pt.columns?.createdAt || ""}
                     </dt>
                     <dd className="text-right text-[#6E788C] dark:text-neutral-400">
                       {formatDateTime(payout.createdAt)}
                     </dd>
                     <dt className="text-[#6E788C] dark:text-neutral-400">
-                      {pt.columns?.completedAt || "Ngày hoàn tất"}
+                      {pt.columns?.completedAt || ""}
                     </dt>
                     <dd className="text-right text-[#6E788C] dark:text-neutral-400">
                       {formatDateTime(payout.completedAt)}

@@ -27,24 +27,30 @@ vi.mock("@/features/courses/components/RoleSwitcher", () => ({
   useRoleOverride: () => ({ isTeacher: mocks.isTeacher }),
 }))
 
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({
-    t: {
-      billing: {
-        payouts: {
-          subTabs: {
-            payouts: "Payouts",
-            tax: "Tax profile",
-            b2b: "B2B invoices",
+vi.mock("@/shared/context/LanguageContext", async () => {
+  const billingVi = (await import("@/features/billing/i18n/vi")).default
+  return {
+    useLanguage: () => ({
+      t: {
+        billing: {
+          ...billingVi.billing,
+          payouts: {
+            ...billingVi.billing.payouts,
+            subTabs: {
+              payouts: "Payouts",
+              tax: "Tax profile",
+              b2b: "B2B invoices",
+            },
+            subTabsLabel: "Payout sections",
+            statuses: { Succeeded: "Succeeded" },
+            tax: { title: "Tax profile & 08/CK-TNCN" },
+            b2b: { title: "B2B e-invoices" },
           },
-          subTabsLabel: "Payout sections",
-          tax: { title: "Tax profile & 08/CK-TNCN" },
-          b2b: { title: "B2B e-invoices" },
         },
       },
-    },
-  }),
-}))
+    }),
+  }
+})
 
 vi.mock("../api/payoutsApi", () => ({
   useGetPayoutHistoryQuery: (...args) => {

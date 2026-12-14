@@ -5,6 +5,7 @@ import { Tabs, TabContent } from "@/shared/components/ui/navigation"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import PaymentHistoryTab from "../components/PaymentHistoryTab"
 import RefundHistoryTab from "../components/RefundHistoryTab"
+import BillingRefundTriageBar from "../components/BillingRefundTriageBar"
 import PayoutsTab from "../components/PayoutsTab"
 import WalletTab from "../components/WalletTab"
 import PlanUsageTab from "./PlanUsageTab"
@@ -16,7 +17,11 @@ const BASE_TABS = ["usage", "wallet", "payments", "refunds"]
 const BillingPage = () => {
   const { t } = useLanguage()
   const hist = t.billing?.history || {}
-  const refundT = t.refunds || {}
+  const refundT = t.billing?.refunds || {}
+  const legacyRefundT = t.refunds || {}
+  const refundTitle = refundT.tabTitle || legacyRefundT.title || ""
+  const refundSubtitle =
+    refundT.pageSubtitle || refundT.tabSubtitle || legacyRefundT.subtitle || ""
   const pu = t?.planUsage || {}
   const payoutsT = t.billing?.payouts || {}
   const walletT = t.billing?.wallet || {}
@@ -57,7 +62,7 @@ const BillingPage = () => {
       },
       {
         id: "refunds",
-        label: refundT.title || "Lịch sử hoàn tiền",
+        label: refundTitle,
         icon: RotateCcw,
       },
       ...(isTeacher
@@ -70,7 +75,7 @@ const BillingPage = () => {
           ]
         : []),
     ],
-    [hist.title, isTeacher, payoutsT.tabTitle, pu.tabUsage, refundT.title, walletT.tabTitle],
+    [hist.title, isTeacher, payoutsT.tabTitle, pu.tabUsage, refundTitle, walletT.tabTitle],
   )
 
   const getPageTitle = () => {
@@ -80,7 +85,7 @@ const BillingPage = () => {
       case "payments":
         return hist.title || "Lịch sử thanh toán"
       case "refunds":
-        return refundT.title || "Lịch sử hoàn tiền"
+        return refundTitle
       case "payouts":
         return payoutsT.pageTitle || "Doanh thu & Rút tiền"
       case "usage":
@@ -102,10 +107,7 @@ const BillingPage = () => {
           "Xem lại lịch sử các giao dịch và hóa đơn thanh toán của bạn."
         )
       case "refunds":
-        return (
-          refundT.subtitle ||
-          "Theo dõi tình trạng các yêu cầu hoàn tiền của bạn."
-        )
+        return refundSubtitle
       case "payouts":
         return (
           payoutsT.pageSubtitle ||
@@ -128,6 +130,11 @@ const BillingPage = () => {
         <p className="text-gray-500 dark:text-neutral-400 text-sm">
           {getPageSubtitle()}
         </p>
+      </div>
+
+      {/* Refund destination / bank-correction triage */}
+      <div className="px-4">
+        <BillingRefundTriageBar />
       </div>
 
       {/* Tabs */}

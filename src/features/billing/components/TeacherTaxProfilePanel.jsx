@@ -76,7 +76,7 @@ const SECONDARY_BUTTON_CLASS =
 const MaskedRow = ({ label, value }) => (
   <div className="flex items-start justify-between gap-3 text-xs">
     <dt className="text-[#6E788C] dark:text-neutral-400">{label}</dt>
-    <dd className="text-right font-semibold tabular-nums text-[#14171F] dark:text-neutral-200">
+    <dd className="min-w-0 break-words text-right font-semibold tabular-nums text-[#14171F] dark:text-neutral-200">
       {value || "—"}
     </dd>
   </div>
@@ -278,6 +278,16 @@ const TeacherTaxProfilePanel = () => {
       return
     }
 
+    const dependentCount = Number(form.dependentCount)
+    if (
+      !Number.isInteger(dependentCount) ||
+      dependentCount < 0 ||
+      dependentCount > 20
+    ) {
+      setFormError(tt.invalidDependentCount || "")
+      return
+    }
+
     const payload = {
       taxpayerType: form.taxpayerType,
       personalIdNumber: personalIdNumber || null,
@@ -285,9 +295,7 @@ const TeacherTaxProfilePanel = () => {
       registeredAddress: form.registeredAddress.trim() || null,
       phoneNumber: form.phoneNumber.trim() || null,
       businessName: form.businessName.trim() || null,
-      dependentCount: Number.isFinite(Number(form.dependentCount))
-        ? Number(form.dependentCount)
-        : 0,
+      dependentCount,
     }
 
     if (form.prefileNextYear) {
@@ -307,8 +315,11 @@ const TeacherTaxProfilePanel = () => {
         registeredAddress: "",
         phoneNumber: "",
       }))
-    } catch {
-      setFormError(tt.submitError || "")
+    } catch (err) {
+      const code = err?.data?.errorCode || err?.data?.code
+      setFormError(
+        (code && t?.billing?.errorCodes?.[code]) || tt.submitError || "",
+      )
     }
   }
 
@@ -333,8 +344,11 @@ const TeacherTaxProfilePanel = () => {
       setCommitmentSuccess(tt.uploadSuccess || "")
       setCommitmentFile(null)
       event.target.reset()
-    } catch {
-      setCommitmentError(tt.uploadError || "")
+    } catch (err) {
+      const code = err?.data?.errorCode || err?.data?.code
+      setCommitmentError(
+        (code && t?.billing?.errorCodes?.[code]) || tt.uploadError || "",
+      )
     }
   }
 

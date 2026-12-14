@@ -224,6 +224,8 @@ export default {
         formDesc: "Every submission creates a new immutable profile version.",
         prefileNextYear: "Pre-file for tax year",
         invalidCccd: "The citizen ID (CCCD) must be exactly 12 digits.",
+        invalidDependentCount:
+          "Dependents must be a whole number between 0 and 20.",
         submit: "Submit profile",
         submitting: "Submitting...",
         submitSuccess: "Your tax profile version was submitted.",
@@ -825,6 +827,199 @@ export default {
       ALREADY_ENROLLED: "This learner is already enrolled in this class.",
       CLASS_FULL: "Sorry, this class is currently full.",
       VALIDATION_ERROR: "Invalid input. Please review your details.",
+      REFUND_ORDER_NOT_FOUND: "The payment order to refund was not found.",
+      REFUND_ORDER_NOT_ELIGIBLE: "This order is not eligible for a refund.",
+      REFUND_ITEM_ALREADY_REFUNDING:
+        "One of the items is already being refunded.",
+      REFUND_INVALID_DESTINATION:
+        "The refund destination is invalid for this order.",
+      REFUND_BANK_DETAILS_MISMATCH:
+        "The bank details do not match the verified record.",
+      REFUND_BANK_UNSUPPORTED:
+        "This bank is not supported for refund disbursement.",
+      REFUND_POLICY_VIOLATION:
+        "The request violates the order's locked refund policy.",
+      REFUND_QUOTA_EXCEEDED:
+        "You have exceeded the allowed number of refunds.",
+      REFUND_LIFETIME_CAP_REACHED: "The lifetime refund cap has been reached.",
+      REFUND_ATTENDANCE_RECORDED:
+        "Attendance has already been recorded, so this cannot be refunded.",
+      REFUND_OPENING_FEE_HAS_ENROLLMENTS:
+        "The class opening fee cannot be refunded because learners are already enrolled.",
+      REFUND_WALLET_TOPUP_NOT_REFUNDABLE:
+        "Wallet top-ups are not refundable under this policy.",
+      REFUND_DISPUTE_ACTIVE:
+        "There is an active dispute on this payment, so it cannot be refunded yet.",
+      REFUND_NOT_FOUND: "The refund request was not found.",
+      REFUND_INVALID_STATE_TRANSITION:
+        "This action is not allowed in the refund's current status.",
+      REFUND_SBV_CAP_EXCEEDED:
+        "The refund amount exceeds the State Bank of Vietnam transaction cap.",
+      REFUND_USAGE_EXCEEDED_AFTER_SUBMIT:
+        "The benefit was used after submission, so the refund cannot proceed.",
+    },
+    refunds: {
+      tabTitle: "Refund history",
+      tabSubtitle: "Track refund requests for your settled payment orders.",
+      filtersTitle: "Filters",
+      statusFilterLabel: "Status",
+      allStatuses: "All statuses",
+      searchPlaceholder: "Search by refund code or order code",
+      refresh: "Refresh",
+      emptyTitle: "No refund requests yet",
+      emptyDesc:
+        "Refund requests you submit for an order will appear here.",
+      viewDetails: "View details",
+      columns: {
+        refundCode: "Refund code",
+        order: "Order",
+        amount: "Refund amount",
+        status: "Status",
+        createdAt: "Created",
+      },
+      statuses: {
+        T0Pending: "Pending T+0",
+        AwaitingDestinationChoice: "Awaiting destination choice",
+        PendingApproval: "Pending approval",
+        PendingSecondApproval: "Pending second approval",
+        ApprovedForDisbursement: "Approved for disbursement",
+        Disbursing: "Disbursing",
+        NeedsBankCorrection: "Needs bank correction",
+        Succeeded: "Succeeded",
+        Rejected: "Rejected",
+        CancelledByUser: "Cancelled by user",
+        Failed: "Failed",
+      },
+      destinations: {
+        WalletPaidCredit: "Learner Credit Wallet",
+        OriginalGateway: "Original payment gateway",
+        PayOsBankTransfer: "PayOS bank transfer",
+        autoApprovedInstant: "Auto-Approved Instantly",
+        adminApprovalRequired: "Admin approval required",
+        walletPaidCreditDesc:
+          "Receive instantly as Paid Credit in your Learner Credit Wallet.",
+        originalGatewayDesc:
+          "Refund to the original payment method; this may take several business days.",
+        payosBankTransferDesc:
+          "NAPAS 247 transfer to your verified bank account.",
+      },
+      scopes: {
+        ClassEnrollment: "Class enrollment",
+        MemberSubscription: "Member subscription",
+        ClassOpeningFee: "Class opening fee",
+        WalletTopUp: "Wallet top-up",
+      },
+      triggers: {
+        UserRequest: "User request",
+        ClassCancelled: "Class cancelled",
+        AdminOverride: "Admin override",
+        AutoRefund: "Auto refund",
+      },
+      modal: {
+        title: "Request a refund",
+        subtitle: "Order #{{orderCode}}",
+        step1Title: "Eligibility & seats",
+        step2Title: "Choose destination",
+        stepProgress: "Step {{step}} of {{total}}",
+        loadingPreview: "Checking refund eligibility...",
+        previewError:
+          "Unable to load refund eligibility. Please try again.",
+        seatsTitle: "Select learners to refund",
+        seatsHint:
+          "This group order has {{count}} seats. Select at least one seat to continue.",
+        seatLabel: "Learner #{{accountId}}",
+        seatAlreadyRefunded: "Already refunded or in progress",
+        lockedPolicyLabel: "Locked refund policy",
+        splitTitle: "Refund split",
+        gatewayRefund: "Gateway",
+        paidCreditRefund: "Paid Credit",
+        promoCreditRefund: "Promo Credit",
+        promoExpiredNote: "Promo Credit that has expired is not refunded.",
+        checksTitle: "Eligibility checks",
+        checkFallback: "This request is not eligible for a refund yet.",
+        next: "Continue",
+        back: "Back",
+        cancel: "Cancel",
+        submit: "Submit refund request",
+        submitting: "Submitting...",
+        close: "Close",
+        destinationTitle: "Refund destination",
+        destinationDesc: "Choose how you want to receive the refund.",
+        walletPaidCreditTitle: "Learner Credit Wallet",
+        originalGatewayTitle: "Original payment gateway",
+        payosTitle: "Bank transfer",
+        bankSearchLabel: "Search banks",
+        bankSearchPlaceholder: "Enter bank name or code",
+        bankCatalogLabel: "NAPAS bank catalog",
+        noBanksFound: "No matching banks found.",
+        loadingBanks: "Loading banks...",
+        accountNumber: "Account number",
+        accountNumberPlaceholder: "Enter NAPAS account number",
+        confirmAccountNumber: "Confirm account number",
+        confirmAccountNumberPlaceholder: "Re-enter account number",
+        accountMismatch: "The account numbers do not match.",
+        accountHolderName: "Account holder name",
+        accountHolderPlaceholder: "NGUYEN VAN A",
+        accountHolderNote:
+          "The name is normalized to uppercase ASCII letters without diacritics, as required by banks.",
+        reasonLabel: "Refund reason",
+        reasonPlaceholder:
+          "Describe why you want a refund (at least 5 characters)",
+        requiredSeat: "Please select at least one seat.",
+        reasonTooShort: "The refund reason must be at least 5 characters.",
+        bankRequired: "Please choose a receiving bank.",
+        accountInvalid:
+          "The account number must be 6-19 letters or digits.",
+        holderInvalid:
+          "The account holder name must be 2-70 characters after normalization.",
+        submitError:
+          "Unable to submit the refund request. Please try again.",
+      },
+      drawer: {
+        timelineTitle: "Refund timeline",
+        t0Label: "T+0 · Received",
+        t1Label: "T+1 · Approved",
+        t2Label: "T+2 · Disbursed",
+        t0Desc: "The request is recorded and the refund policy is locked.",
+        t1Desc: "An administrator reviews and approves the request.",
+        t2Desc: "The refund is disbursed to the chosen destination.",
+        bankCardTitle: "Receiving account",
+        bankAccountMasked: "Account number",
+        bankHolder: "Account holder",
+        bankVersion: "Version {{version}}",
+        auditChecklistTitle: "Audit checklist",
+        auditChecklistEmpty: "No checklist items yet.",
+        awaitingChoiceBanner:
+          "Your refund is waiting for you to choose a destination.",
+        receiveInstantPaidCredit: "Receive Paid Credit instantly",
+        chooseBankTransfer: "Choose bank transfer",
+        needsBankCorrectionNote:
+          "The bank details must be corrected before disbursement.",
+        needsBankCorrectionAccessNote:
+          "Your existing class access is unchanged; only the bank disbursement is paused until the details are corrected.",
+        requestedTotal: "Requested total",
+        activeLabel: "In progress",
+        pendingLabel: "Pending",
+        errorLabel: "Action required",
+        withdrawBtn: "Withdraw refund request",
+        withdrawConfirm:
+          "Are you sure you want to withdraw this refund request?",
+        withdrawReasonPlaceholder:
+          "Reason for withdrawing (at least 5 characters)",
+        withdrawnSuccess: "Refund request withdrawn.",
+        destinationSuccess: "Refund destination updated.",
+        auditTrailTitle: "Audit trail",
+      },
+      triage: {
+        awaitingChoiceTitle: "Choose your refund destination",
+        awaitingChoiceDesc:
+          "Receive instantly in your Learner Credit Wallet or choose a bank transfer.",
+        needsCorrectionTitle: "Bank details need correction",
+        needsCorrectionDesc:
+          "Update the account number and holder name so disbursement can continue.",
+        btnInstantPaidCredit: "Get Paid Credit",
+        btnBankDetails: "Update bank details",
+      },
     },
   }
 }

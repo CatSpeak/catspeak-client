@@ -1,0 +1,268 @@
+import React, { useMemo, useState } from "react"
+import { Landmark, Loader2, Search } from "lucide-react"
+import BankLogo from "@/features/bank-accounts/components/BankLogo"
+import { useGetBanksQuery } from "@/features/bank-accounts/api/instructorBankAccountsApi"
+import {
+  REFUND_DESTINATION,
+  isValidNapasAccountNumber,
+  normalizeBankHolderName,
+  useSelectBillingRefundDestinationMutation,
+} from "../api/billingRefundsApi"
+
+const BUTTON_PRIMARY =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-cath-red-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-cath-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+const BUTTON_SECONDARY =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-neutral-800"
+const INPUT_CLASS =
+  "min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-cath-red-700 dark:border-neutral-600 dark:bg-neutral-900 dark:text-white"
+
+/**
+ * Ticket #27D part 2: inline destination picker shown while a refund is
+ * `AwaitingDestinationChoice`. One-click Paid Credit, or a searchable NAPAS
+ * bank catalog with double-entry account validation.
+ */
+export default function RefundDestinationPicker({
+  refundId,
+  dt,
+  mt,
+  errorCodes,
+  onDone,
+}) {
+  const [selectDestination, selectState] =
+    useSelectBillingRefundDestinationMutation()
+  const [bankOpen, setBankOpen] = useState(false)
+  const [bankSearch, setBankSearch] = useState("")
+  const [bankBin, setBankBin] = useState("")
+  const [accountNumber, setAccountNumber] = useState("")
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState("")
+  const [accountHolderName, setAccountHolderName] = useState("")
+  const [formError, setFormError] = useState("")
+
+  const { data: banksData } = useGetBanksQuery(
+    { search: bankSearch, payoutOnly: true },
+    { skip: !bankOpen },
+  )
+  const banks = useMemo(
+    () => (Array.isArray(banksData) ? banksData : []),
+    [banksData],
+  )
+  const normalizedHolder = normalizeBankHolderName(accountHolderName)
+
+  const resolveError = (err, fallback) => {
+    const code = err?.data?.errorCode || err?.data?.code
+    return (code && errorCodes?.[code]) || fallback
+  }
+
+  const handleInstantCredit = async () => {
+    setFormError("")
+    try {
+      await selectDestination({
+        refundId,
+        destinationType: REFUND_DESTINATION.WalletPaidCredit,
+      }).unwrap()
+      onDone(dt.destinationSuccess || "")
+    } catch (err) {
+      setFormError(resolveError(err, mt.submitError || ""))
+    }
+  }
+
+  const handleBankSubmit = async (event) => {
+    event.preventDefault()
+    if (!bankBin) return setFormError(mt.bankRequired || "")
+    if (!isValidNapasAccountNumber(accountNumber)) {
+      return setFormError(mt.accountInvalid || "")
+    }
+    if (accountNumber !== confirmAccountNumber) {
+      return setFormError(mt.accountMismatch || "")
+    }
+    if (normalizedHolder.length < 2 || normalizedHolder.length > 70) {
+      return setFormError(mt.holderInvalid || "")
+    }
+    setFormError("")
+    try {
+      await selectDestination({
+        refundId,
+        destinationType: REFUND_DESTINATION.PayOsBankTransfer,
+        bankBin,
+        accountNumber,
+        confirmAccountNumber,
+        accountHolderName: normalizedHolder,
+      }).unwrap()
+      onDone(dt.destinationSuccess || "")
+    } catch (err) {
+      setFormError(resolveError(err, mt.submitError || ""))
+    }
+  }
+
+  return (
+    <section
+      data-testid="refund-awaiting-choice"
+      className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30"
+    >
+      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+        {dt.awaitingChoiceBanner || ""}
+      </p>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          data-testid="refund-instant-paid-credit"
+          onClick={handleInstantCredit}
+          disabled={selectState.isLoading}
+          className={BUTTON_PRIMARY}
+        >
+          {selectState.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+          {dt.receiveInstantPaidCredit || ""}
+        </button>
+        <button
+          type="button"
+          data-testid="refund-toggle-bank"
+          onClick={() => {
+            setFormError("")
+            setBankOpen((open) => !open)
+          }}
+          aria-expanded={bankOpen}
+          className={BUTTON_SECONDARY}
+        >
+          <Landmark className="h-4 w-4" />
+          {dt.chooseBankTransfer || ""}
+        </button>
+      </div>
+
+      {bankOpen && (
+        <form
+          onSubmit={handleBankSubmit}
+          className="space-y-3 rounded-xl border border-amber-200 bg-white p-3 dark:border-amber-900/60 dark:bg-neutral-900/60"
+        >
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700 dark:text-neutral-200">
+              {mt.bankSearchLabel || ""}
+            </span>
+            <span className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-neutral-600 dark:bg-neutral-900">
+              <Search className="h-4 w-4 text-gray-400" />
+              <input
+                type="search"
+                data-testid="refund-drawer-bank-search"
+                className="min-h-[44px] w-full bg-transparent text-sm text-gray-900 outline-none dark:text-white"
+                placeholder={mt.bankSearchPlaceholder || ""}
+                value={bankSearch}
+                onChange={(event) => setBankSearch(event.target.value)}
+              />
+            </span>
+          </label>
+
+          <div className="max-h-44 overflow-y-auto">
+            <ul className="space-y-1">
+              {banks.map((entry) => {
+                const bin = String(entry.bankBin || entry.bin || "")
+                const name = entry.shortName || entry.name || bin
+                return (
+                  <li key={bin || name}>
+                    <button
+                      type="button"
+                      data-testid={`refund-drawer-bank-${bin}`}
+                      aria-pressed={bankBin === bin}
+                      onClick={() => {
+                        setFormError("")
+                        setBankBin(bin)
+                      }}
+                      className={`flex min-h-[44px] w-full items-center gap-2 rounded-lg border px-2 text-left text-sm ${
+                        bankBin === bin
+                          ? "border-cath-red-700 bg-rose-50 dark:border-red-500 dark:bg-red-950/20"
+                          : "border-transparent hover:bg-gray-50 dark:hover:bg-neutral-800"
+                      }`}
+                    >
+                      <BankLogo
+                        logoKey={entry.logoKey}
+                        logo={entry.logo}
+                        name={name}
+                        size={24}
+                      />
+                      <span className="truncate text-gray-900 dark:text-white">
+                        {name}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+
+          {[
+            {
+              id: "refund-drawer-account",
+              label: mt.accountNumber,
+              placeholder: mt.accountNumberPlaceholder,
+              value: accountNumber,
+              apply: setAccountNumber,
+            },
+            {
+              id: "refund-drawer-confirm",
+              label: mt.confirmAccountNumber,
+              placeholder: mt.confirmAccountNumberPlaceholder,
+              value: confirmAccountNumber,
+              apply: setConfirmAccountNumber,
+            },
+          ].map((field) => (
+            <label key={field.id} className="block space-y-1">
+              <span className="text-sm font-medium text-gray-700 dark:text-neutral-200">
+                {field.label || ""}
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                data-testid={field.id}
+                className={INPUT_CLASS}
+                placeholder={field.placeholder || ""}
+                value={field.value}
+                onChange={(event) => field.apply(event.target.value)}
+              />
+            </label>
+          ))}
+
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700 dark:text-neutral-200">
+              {mt.accountHolderName || ""}
+            </span>
+            <input
+              type="text"
+              data-testid="refund-drawer-holder"
+              className={`${INPUT_CLASS} uppercase`}
+              placeholder={mt.accountHolderPlaceholder || ""}
+              value={accountHolderName}
+              onChange={(event) => setAccountHolderName(event.target.value)}
+            />
+            {normalizedHolder && (
+              <span
+                data-testid="refund-drawer-holder-preview"
+                className="block text-xs font-semibold tabular-nums text-gray-700 dark:text-neutral-200"
+              >
+                {normalizedHolder}
+              </span>
+            )}
+          </label>
+
+          <button
+            type="submit"
+            data-testid="refund-drawer-bank-submit"
+            disabled={selectState.isLoading}
+            className={BUTTON_PRIMARY}
+          >
+            {selectState.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+            {mt.submit || ""}
+          </button>
+        </form>
+      )}
+
+      {formError && (
+        <p
+          role="alert"
+          data-testid="refund-drawer-error"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          {formError}
+        </p>
+      )}
+    </section>
+  )
+}

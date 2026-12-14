@@ -238,8 +238,11 @@ const TeacherB2BInvoicesPanel = () => {
       setPdfFile(null)
       setXmlFile(null)
       event.target.reset()
-    } catch {
-      setFormError(bt.submitError || "")
+    } catch (err) {
+      const code = err?.data?.errorCode || err?.data?.code
+      setFormError(
+        (code && t?.billing?.errorCodes?.[code]) || bt.submitError || "",
+      )
     }
   }
 
@@ -326,7 +329,7 @@ const TeacherB2BInvoicesPanel = () => {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="font-mono text-xs font-semibold text-[#14171F] dark:text-white">
+                      <p className="min-w-0 break-words font-mono text-xs font-semibold text-[#14171F] dark:text-white">
                         {invoice?.invoiceNumber || "—"}
                       </p>
                       <p className="mt-1 text-[11px] text-[#6E788C] dark:text-neutral-400">

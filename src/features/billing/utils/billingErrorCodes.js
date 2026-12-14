@@ -37,6 +37,24 @@ export const BILLING_ERROR_CODE = Object.freeze({
   taxProfileInvalid: "BILLING_TAX_PROFILE_INVALID",
   vaultDocumentInvalid: "BILLING_VAULT_DOCUMENT_INVALID",
   b2bInvoiceInvalid: "BILLING_B2B_INVOICE_INVALID",
+  // Ticket #27D: `v1/billing/refunds` eligibility and lifecycle guards.
+  refundOrderNotFound: "REFUND_ORDER_NOT_FOUND",
+  refundOrderNotEligible: "REFUND_ORDER_NOT_ELIGIBLE",
+  refundItemAlreadyRefunding: "REFUND_ITEM_ALREADY_REFUNDING",
+  refundInvalidDestination: "REFUND_INVALID_DESTINATION",
+  refundBankDetailsMismatch: "REFUND_BANK_DETAILS_MISMATCH",
+  refundBankUnsupported: "REFUND_BANK_UNSUPPORTED",
+  refundPolicyViolation: "REFUND_POLICY_VIOLATION",
+  refundQuotaExceeded: "REFUND_QUOTA_EXCEEDED",
+  refundLifetimeCapReached: "REFUND_LIFETIME_CAP_REACHED",
+  refundAttendanceRecorded: "REFUND_ATTENDANCE_RECORDED",
+  refundOpeningFeeHasEnrollments: "REFUND_OPENING_FEE_HAS_ENROLLMENTS",
+  refundWalletTopUpNotRefundable: "REFUND_WALLET_TOPUP_NOT_REFUNDABLE",
+  refundDisputeActive: "REFUND_DISPUTE_ACTIVE",
+  refundNotFound: "REFUND_NOT_FOUND",
+  refundInvalidStateTransition: "REFUND_INVALID_STATE_TRANSITION",
+  refundSbvCapExceeded: "REFUND_SBV_CAP_EXCEEDED",
+  refundUsageExceededAfterSubmit: "REFUND_USAGE_EXCEEDED_AFTER_SUBMIT",
 })
 
 /** Every backend code that means "one of the applied vouchers is no longer valid". */

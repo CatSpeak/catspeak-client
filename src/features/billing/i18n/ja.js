@@ -222,6 +222,8 @@ export default {
           "提出ごとに変更できない新しいプロフィールバージョンが作成されます。",
         prefileNextYear: "課税年度の事前申告",
         invalidCccd: "市民ID（CCCD）は12桁の数字で入力してください。",
+        invalidDependentCount:
+          "扶養人数は0から20までの整数で入力してください。",
         submit: "プロフィールを提出",
         submitting: "送信中...",
         submitSuccess: "税務プロフィールのバージョンを提出しました。",
@@ -843,6 +845,197 @@ export default {
       ALREADY_ENROLLED: "この学習者はすでにこのクラスに受講登録済みです。",
       CLASS_FULL: "申し訳ありません、このクラスは現在満員です。",
       VALIDATION_ERROR: "無効な入力です。内容を確認してください。",
+      REFUND_ORDER_NOT_FOUND: "返金対象の注文が見つかりません。",
+      REFUND_ORDER_NOT_ELIGIBLE: "この注文は返金対象ではありません。",
+      REFUND_ITEM_ALREADY_REFUNDING:
+        "注文内の項目がすでに返金処理中です。",
+      REFUND_INVALID_DESTINATION:
+        "この注文では返金の受取方法が無効です。",
+      REFUND_BANK_DETAILS_MISMATCH:
+        "銀行情報が確認済みの内容と一致しません。",
+      REFUND_BANK_UNSUPPORTED:
+        "この銀行は返金の支払いに対応していません。",
+      REFUND_POLICY_VIOLATION:
+        "リクエストは注文の固定された返金ポリシーに違反しています。",
+      REFUND_QUOTA_EXCEEDED: "許可された返金回数を超えています。",
+      REFUND_LIFETIME_CAP_REACHED: "生涯返金上限に達しています。",
+      REFUND_ATTENDANCE_RECORDED:
+        "出席が記録済みのため返金できません。",
+      REFUND_OPENING_FEE_HAS_ENROLLMENTS:
+        "受講登録者がいるため、クラス開講手数料は返金できません。",
+      REFUND_WALLET_TOPUP_NOT_REFUNDABLE:
+        "このポリシーではウォレットへのチャージは返金できません。",
+      REFUND_DISPUTE_ACTIVE:
+        "この支払いには係争中があるため、まだ返金できません。",
+      REFUND_NOT_FOUND: "返金リクエストが見つかりません。",
+      REFUND_INVALID_STATE_TRANSITION:
+        "現在の返金ステータスではこの操作を実行できません。",
+      REFUND_SBV_CAP_EXCEEDED:
+        "返金額がベトナム国家銀行の取引上限を超えています。",
+      REFUND_USAGE_EXCEEDED_AFTER_SUBMIT:
+        "送信後に特典が使用されたため、返金を続行できません。",
+    },
+    refunds: {
+      tabTitle: "返金履歴",
+      tabSubtitle: "支払い済み注文の返金リクエストを確認します。",
+      filtersTitle: "フィルター",
+      statusFilterLabel: "ステータス",
+      allStatuses: "すべてのステータス",
+      searchPlaceholder: "返金コードまたは注文コードで検索",
+      refresh: "更新",
+      emptyTitle: "返金リクエストはまだありません",
+      emptyDesc:
+        "注文に対して送信した返金リクエストがここに表示されます。",
+      viewDetails: "詳細を見る",
+      columns: {
+        refundCode: "返金コード",
+        order: "注文",
+        amount: "返金額",
+        status: "ステータス",
+        createdAt: "作成日時",
+      },
+      statuses: {
+        T0Pending: "T+0 確認待ち",
+        AwaitingDestinationChoice: "受取方法の選択待ち",
+        PendingApproval: "承認待ち",
+        PendingSecondApproval: "二次承認待ち",
+        ApprovedForDisbursement: "支払い承認済み",
+        Disbursing: "支払い処理中",
+        NeedsBankCorrection: "銀行情報の修正が必要",
+        Succeeded: "返金完了",
+        Rejected: "却下",
+        CancelledByUser: "ユーザーによりキャンセル",
+        Failed: "失敗",
+      },
+      destinations: {
+        WalletPaidCredit: "学習クレジット",
+        OriginalGateway: "元の決済ゲートウェイ",
+        PayOsBankTransfer: "PayOS 銀行振込",
+        autoApprovedInstant: "即時自動承認",
+        adminApprovalRequired: "管理者の承認が必要",
+        walletPaidCreditDesc:
+          "支払いクレジットとして学習クレジットに即時反映されます。",
+        originalGatewayDesc:
+          "元の支払い方法へ返金されます。数営業日かかる場合があります。",
+        payosBankTransferDesc:
+          "ご登録の銀行口座へ NAPAS 247 で振り込みます。",
+      },
+      scopes: {
+        ClassEnrollment: "クラス受講登録",
+        MemberSubscription: "メンバーシップ",
+        ClassOpeningFee: "クラス開講手数料",
+        WalletTopUp: "ウォレットへのチャージ",
+      },
+      triggers: {
+        UserRequest: "ユーザーからの申請",
+        ClassCancelled: "クラス中止",
+        AdminOverride: "管理者による上書き",
+        AutoRefund: "自動返金",
+      },
+      modal: {
+        title: "返金をリクエスト",
+        subtitle: "注文 #{{orderCode}}",
+        step1Title: "対象条件と受講枠",
+        step2Title: "受取方法を選択",
+        stepProgress: "ステップ {{step}}/{{total}}",
+        loadingPreview: "返金条件を確認しています...",
+        previewError:
+          "返金条件を取得できませんでした。もう一度お試しください。",
+        seatsTitle: "返金対象の学習者を選択",
+        seatsHint:
+          "グループ注文には {{count}} 枠あります。続行するには1枠以上選択してください。",
+        seatLabel: "学習者 #{{accountId}}",
+        seatAlreadyRefunded: "返金済みまたは処理中",
+        lockedPolicyLabel: "適用される返金ポリシー",
+        splitTitle: "返金の内訳",
+        gatewayRefund: "決済ゲートウェイ",
+        paidCreditRefund: "支払いクレジット",
+        promoCreditRefund: "プロモクレジット",
+        promoExpiredNote:
+          "有効期限が切れたプロモクレジットは返金されません。",
+        checksTitle: "対象条件のチェック",
+        checkFallback: "このリクエストはまだ返金対象ではありません。",
+        next: "次へ",
+        back: "戻る",
+        cancel: "キャンセル",
+        submit: "返金リクエストを送信",
+        submitting: "送信中...",
+        close: "閉じる",
+        destinationTitle: "返金の受取方法",
+        destinationDesc: "返金の受け取り方法を選択してください。",
+        walletPaidCreditTitle: "学習クレジット",
+        originalGatewayTitle: "元の決済ゲートウェイ",
+        payosTitle: "銀行振込",
+        bankSearchLabel: "銀行を検索",
+        bankSearchPlaceholder: "銀行名またはコードを入力",
+        bankCatalogLabel: "NAPAS 銀行リスト",
+        noBanksFound: "該当する銀行が見つかりません。",
+        loadingBanks: "銀行リストを読み込み中...",
+        accountNumber: "口座番号",
+        accountNumberPlaceholder: "NAPAS 口座番号を入力",
+        confirmAccountNumber: "口座番号を再入力",
+        confirmAccountNumberPlaceholder: "口座番号をもう一度入力",
+        accountMismatch: "口座番号が一致しません。",
+        accountHolderName: "口座名義",
+        accountHolderPlaceholder: "NGUYEN VAN A",
+        accountHolderNote:
+          "銀行の規定に従い、名前は大文字のアクセント記号なしで正規化されます。",
+        reasonLabel: "返金理由",
+        reasonPlaceholder:
+          "返金を希望する理由を入力してください（5文字以上）",
+        requiredSeat: "少なくとも1枠選択してください。",
+        reasonTooShort: "返金理由は5文字以上で入力してください。",
+        bankRequired: "受取銀行を選択してください。",
+        accountInvalid:
+          "口座番号は英数字6〜19文字で入力してください。",
+        holderInvalid:
+          "口座名義は正規化後に2〜70文字である必要があります。",
+        submitError:
+          "返金リクエストを送信できませんでした。もう一度お試しください。",
+      },
+      drawer: {
+        timelineTitle: "返金の進行状況",
+        t0Label: "T+0 · 受付",
+        t1Label: "T+1 · 承認",
+        t2Label: "T+2 · 支払い",
+        t0Desc: "リクエストが記録され、返金ポリシーが固定されます。",
+        t1Desc: "管理者がリクエストを確認し承認します。",
+        t2Desc: "返金が選択した受取方法へ支払われます。",
+        bankCardTitle: "受取口座",
+        bankAccountMasked: "口座番号",
+        bankHolder: "口座名義",
+        bankVersion: "バージョン {{version}}",
+        auditChecklistTitle: "監査チェックリスト",
+        auditChecklistEmpty: "チェック項目はまだありません。",
+        awaitingChoiceBanner:
+          "返金の受取方法を選択してください。",
+        receiveInstantPaidCredit: "支払いクレジットをすぐに受け取る",
+        chooseBankTransfer: "銀行振込を選択",
+        needsBankCorrectionNote:
+          "支払い前に銀行情報を修正する必要があります。",
+        needsBankCorrectionAccessNote:
+          "既存のクラス受講権限は変更されません。情報を修正するまで銀行振込のみ停止されます。",
+        requestedTotal: "申請合計",
+        activeLabel: "処理中",
+        pendingLabel: "未処理",
+        errorLabel: "対応が必要",
+        withdrawBtn: "返金リクエストを取り下げる",
+        withdrawConfirm: "この返金リクエストを取り下げますか？",
+        withdrawReasonPlaceholder: "取り下げの理由（5文字以上）",
+        withdrawnSuccess: "返金リクエストを取り下げました。",
+        destinationSuccess: "返金の受取方法を更新しました。",
+        auditTrailTitle: "監査ログ",
+      },
+      triage: {
+        awaitingChoiceTitle: "返金の受取方法を選択",
+        awaitingChoiceDesc:
+          "学習クレジットにすぐ受け取るか、銀行振込を選択できます。",
+        needsCorrectionTitle: "銀行情報の修正が必要",
+        needsCorrectionDesc:
+          "支払いを続行するには口座番号と口座名義を更新してください。",
+        btnInstantPaidCredit: "支払いクレジットを受け取る",
+        btnBankDetails: "銀行情報を更新",
+      },
     },
   },
 }
