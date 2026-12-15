@@ -16,6 +16,9 @@ export default {
       frozenTitle: "Credit wallet is frozen",
       frozenDesc:
         "You cannot use your wallet balance until support unfreezes the account.",
+      frozenBadge: "Frozen",
+      frozenActionHint:
+        "Outgoing wallet spends, auto-debit, and user refund actions are paused pending Support/Admin verification.",
       lotsTitle: "Active promo lots",
       lotsEmpty: "You have no active promo lots.",
       lotExpires: "Expires",
@@ -698,6 +701,8 @@ export default {
       autoDebitDisabledFrozen:
         "Wallet auto-debit is unavailable while the wallet is frozen.",
       autoDebitUpdateError:
+        "Could not update wallet auto-debit. Please try again.",
+      autoDebitError:
         "Could not update wallet auto-debit. Please try again.",
       insufficientBalanceTitle: "Wallet balance is below the renewal price",
       insufficientBalanceDesc:

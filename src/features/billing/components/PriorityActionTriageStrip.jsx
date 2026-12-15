@@ -148,7 +148,11 @@ const PriorityActionTriageStrip = ({
                   data-testid={`refund-triage-instant-${id}`}
                   onClick={() => onSelectInstantPaidCredit?.(id)}
                   disabled={busy}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:opacity-60"
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold text-white transition-colors disabled:opacity-60 ${
+                    isCorrection
+                      ? "bg-rose-700 hover:bg-rose-800"
+                      : "bg-amber-700 hover:bg-amber-800"
+                  }`}
                 >
                   <Wallet className="w-4 h-4" />
                   {refundTriageT.btnInstantPaidCredit}
@@ -158,7 +162,11 @@ const PriorityActionTriageStrip = ({
                   data-testid={`refund-triage-open-${id}`}
                   onClick={() => onOpenRefundDetail?.(id)}
                   disabled={busy}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-50 disabled:opacity-60 dark:border-amber-700 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-950/40"
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                    isCorrection
+                      ? "border-rose-300 text-rose-800 hover:bg-rose-50 dark:border-rose-700 dark:text-rose-200 dark:hover:bg-rose-950/40"
+                      : "border-amber-300 bg-white text-amber-800 hover:bg-amber-50 dark:border-amber-700 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-950/40"
+                  }`}
                 >
                   {isCorrection
                     ? refundTriageT.btnBankDetails

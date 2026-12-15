@@ -30,7 +30,7 @@ const hexToRgbA = (hex, alpha = 0.15) => {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
-const PaymentSummaryBox = ({ t, language, plan, isProcessing, onSubmit }) => {
+const PaymentSummaryBox = ({ t, language, plan, isProcessing, onSubmit, children }) => {
   const [agreed, setAgreed] = useState(false);
 
   const cardColor = plan.brandColor || "#7C3AED";
@@ -43,6 +43,8 @@ const PaymentSummaryBox = ({ t, language, plan, isProcessing, onSubmit }) => {
       <h2 className="text-xl font-bold text-gray-900 dark:text-white">
         {t.billing?.checkout?.paymentDetails || "Thông tin thanh toán"}
       </h2>
+
+      {children}
 
       {/* Package Banner */}
       <div

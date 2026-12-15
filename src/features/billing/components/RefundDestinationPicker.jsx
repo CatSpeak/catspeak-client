@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react"
 import { Landmark, Loader2, Search } from "lucide-react"
 import BankLogo from "@/features/bank-accounts/components/BankLogo"
 import { useGetBanksQuery } from "@/features/bank-accounts/api/instructorBankAccountsApi"
+import WalletFrozenBanner from "./WalletFrozenBanner"
+import { isWalletFrozenError } from "../utils/billingErrorCodes"
 import {
   REFUND_DESTINATION,
   isValidNapasAccountNumber,
@@ -45,6 +47,7 @@ export default function RefundDestinationPicker({
   const [confirmAccountNumber, setConfirmAccountNumber] = useState("")
   const [accountHolderName, setAccountHolderName] = useState("")
   const [formError, setFormError] = useState("")
+  const [walletFrozenError, setWalletFrozenError] = useState(false)
 
   const { data: banksData } = useGetBanksQuery(
     { search: bankSearch, payoutOnly: true },
@@ -63,6 +66,7 @@ export default function RefundDestinationPicker({
 
   const handleInstantCredit = async () => {
     setFormError("")
+    setWalletFrozenError(false)
     try {
       if (isCorrection) {
         await convertToWallet({ refundId }).unwrap()
@@ -75,6 +79,7 @@ export default function RefundDestinationPicker({
         onDone(dt.destinationSuccess || "")
       }
     } catch (err) {
+      if (isWalletFrozenError(err)) setWalletFrozenError(true)
       setFormError(resolveError(err, mt.submitError || ""))
     }
   }
@@ -92,6 +97,7 @@ export default function RefundDestinationPicker({
       return setFormError(mt.holderInvalid || "")
     }
     setFormError("")
+    setWalletFrozenError(false)
     try {
       const payload = {
         refundId,
@@ -111,6 +117,7 @@ export default function RefundDestinationPicker({
         onDone(dt.destinationSuccess || "")
       }
     } catch (err) {
+      if (isWalletFrozenError(err)) setWalletFrozenError(true)
       setFormError(resolveError(err, mt.submitError || ""))
     }
   }
@@ -302,6 +309,8 @@ export default function RefundDestinationPicker({
           </button>
         </form>
       )}
+
+      {walletFrozenError && <WalletFrozenBanner compact />}
 
       {formError && (
         <p

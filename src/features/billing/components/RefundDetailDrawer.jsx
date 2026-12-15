@@ -8,6 +8,8 @@ import {
   useWithdrawBillingRefundMutation,
 } from "../api/billingRefundsApi"
 import RefundDestinationPicker from "./RefundDestinationPicker"
+import WalletFrozenBanner from "./WalletFrozenBanner"
+import { isWalletFrozenError } from "../utils/billingErrorCodes"
 import {
   RefundAuditTrail,
   RefundBankSnapshot,
@@ -61,6 +63,7 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
   const [reason, setReason] = useState("")
   const [formError, setFormError] = useState("")
   const [notice, setNotice] = useState("")
+  const [walletFrozenError, setWalletFrozenError] = useState(false)
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -84,6 +87,7 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
 
   const handleWithdraw = async () => {
     setFormError("")
+    setWalletFrozenError(false)
     try {
       await withdrawRefund({
         refundId,
@@ -91,6 +95,7 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
       }).unwrap()
       setNotice(dt.withdrawnSuccess || "")
     } catch (err) {
+      if (isWalletFrozenError(err)) setWalletFrozenError(true)
       const code = err?.data?.errorCode || err?.data?.code
       setFormError((code && errorCodes[code]) || mt.submitError || "")
     }
@@ -238,6 +243,8 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
               />
             </>
           )}
+
+          {walletFrozenError && <WalletFrozenBanner compact />}
 
           {formError && (
             <p

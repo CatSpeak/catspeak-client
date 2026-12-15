@@ -16,6 +16,9 @@ export default {
       frozenTitle: "クレジットウォレットが凍結されています",
       frozenDesc:
         "サポートが解除するまでウォレット残高を使用できません。",
+      frozenBadge: "凍結中",
+      frozenActionHint:
+        "ウォレットからの支出、自動引き落とし、およびユーザーによる返金操作は、サポート/管理者の確認が完了するまで一時停止されます。",
       lotsTitle: "有効なプロモロット",
       lotsEmpty: "有効なプロモロットはありません。",
       lotExpires: "有効期限",
@@ -704,6 +707,8 @@ export default {
       autoDebitDisabledFrozen:
         "ウォレットが凍結されている間は自動引き落としを利用できません。",
       autoDebitUpdateError:
+        "ウォレット自動引き落としを更新できませんでした。もう一度お試しください。",
+      autoDebitError:
         "ウォレット自動引き落としを更新できませんでした。もう一度お試しください。",
       insufficientBalanceTitle: "ウォレット残高が更新価格を下回っています",
       insufficientBalanceDesc:

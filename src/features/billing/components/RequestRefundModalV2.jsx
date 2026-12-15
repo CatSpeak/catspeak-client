@@ -14,6 +14,8 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import BankLogo from "@/features/bank-accounts/components/BankLogo"
 import { useGetBanksQuery } from "@/features/bank-accounts/api/instructorBankAccountsApi"
 import { formatCurrency } from "../utils/checkoutUtils"
+import WalletFrozenBanner from "./WalletFrozenBanner"
+import { isWalletFrozenError } from "../utils/billingErrorCodes"
 import {
   REFUND_DESTINATION,
   isValidNapasAccountNumber,
@@ -86,6 +88,7 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
   const [accountHolderName, setAccountHolderName] = useState("")
   const [reason, setReason] = useState("")
   const [formError, setFormError] = useState("")
+  const [walletFrozenError, setWalletFrozenError] = useState(false)
 
   const [previewBillingRefund, previewState] = usePreviewBillingRefundMutation()
   const [createBillingRefund, createState] = useCreateBillingRefundMutation()
@@ -165,11 +168,13 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
       Object.assign(body, { bankBin, accountNumber, confirmAccountNumber, accountHolderName: normalizedHolder })
     }
     setFormError("")
+    setWalletFrozenError(false)
     try {
       const result = await createBillingRefund(body).unwrap()
       onSubmitted?.(result)
       onClose?.()
     } catch (error) {
+      if (isWalletFrozenError(error)) setWalletFrozenError(true)
       const code = error?.data?.errorCode || error?.data?.code
       setFormError(errorCodes[code] || mt.submitError || "")
     }
@@ -186,21 +191,11 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
             setStep("eligibility")
           }}
           className={`${BTN_SECONDARY} sm:mr-auto`}
-        >
-          {mt.back || "Back"}
-        </button>
+        >{mt.back || "Back"}</button>
       )}
-      <button type="button" onClick={onClose} className={BTN_SECONDARY}>
-        {mt.cancel || "Cancel"}
-      </button>
+      <button type="button" onClick={onClose} className={BTN_SECONDARY}>{mt.cancel || "Cancel"}</button>
       {step === "eligibility" ? (
-        <button
-          type="button"
-          data-testid="refund-next"
-          onClick={handleNext}
-          disabled={!canProceed}
-          className={BTN_PRIMARY}
-        >
+        <button type="button" data-testid="refund-next" onClick={handleNext} disabled={!canProceed} className={BTN_PRIMARY}>
           {mt.next || "Continue"}
           <ArrowRight className="h-4 w-4" />
         </button>
@@ -277,8 +272,7 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
       bodyClassName="px-6 py-4"
       footer={footer}
       footerClassName="border-t border-gray-200 bg-gray-50/70 px-6 py-3.5 dark:border-[#3F3F3F] dark:bg-neutral-900/50"
-      showCloseButton={true}
-      closeLabel={mt.close || "Close"}
+      showCloseButton={true} closeLabel={mt.close || "Close"}
       className="w-full max-w-xl md:h-auto md:max-h-[85vh] rounded-2xl bg-white dark:bg-[#1A1A1A]"
     >
       <div className="space-y-4" data-testid="refund-modal">
@@ -379,9 +373,7 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
                 <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-neutral-700 dark:bg-neutral-900/40">
                   <div className="flex items-center justify-between gap-3 text-sm">
                     <span className="text-gray-600 dark:text-neutral-300">{mt.lockedPolicyLabel}</span>
-                    <span className="font-semibold tabular-nums text-gray-900 dark:text-white">
-                      {Number(preview.refundPercentBps || 0) / 100}%
-                    </span>
+                    <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{Number(preview.refundPercentBps || 0) / 100}%</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-3 border-b border-gray-200 pb-2.5 text-sm dark:border-neutral-700">
                     <span className="font-semibold text-gray-800 dark:text-neutral-100">
@@ -434,9 +426,7 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
         {step === "destination" && (
           <>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-semibold text-gray-900 dark:text-white">
-                {mt.destinationTitle}
-              </legend>
+              <legend className="text-sm font-semibold text-gray-900 dark:text-white">{mt.destinationTitle}</legend>
               <p className="text-xs text-gray-500 dark:text-neutral-400">{mt.destinationDesc}</p>
               {destinations.map((value) => {
                 const selected = destinationType === value
@@ -591,12 +581,10 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
           </>
         )}
 
+        {walletFrozenError && <WalletFrozenBanner compact />}
+
         {formError && (
-          <p
-            role="alert"
-            data-testid="refund-form-error"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
-          >
+          <p role="alert" data-testid="refund-form-error" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             {formError}
           </p>
         )}

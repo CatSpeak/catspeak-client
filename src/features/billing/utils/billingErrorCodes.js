@@ -89,3 +89,24 @@ export const VOUCHER_INELIGIBLE_REASON = Object.freeze({
  * that voucher from the order. Language-independent wire marker.
  */
 export const VOUCHER_CODE_PREFIX = "CODE:"
+
+export const isWalletFrozenError = (err) => {
+  if (err?.data?.errorCode === BILLING_ERROR_CODE.walletFrozen) return true
+  const status = err?.status
+  const code = err?.data?.errorCode || err?.data?.code
+  return (
+    (status === 403 || status === "403") &&
+    code === BILLING_ERROR_CODE.walletFrozen
+  )
+}
+
+export const getBillingErrorText = (err, t, fallback) => {
+  const code = err?.data?.errorCode || err?.data?.code
+  const localized = code ? t?.billing?.errorCodes?.[code] : null
+  return (
+    localized ||
+    err?.data?.message ||
+    err?.data?.data?.message ||
+    fallback
+  )
+}

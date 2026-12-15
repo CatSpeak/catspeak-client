@@ -19,6 +19,11 @@ import {
 import PayOSQrCheckoutPanel from "./PayOSQrCheckoutPanel"
 import PaymentMethodSelector from "../checkout/components/PaymentMethodSelector"
 import { getSafeProviderCheckoutUrl } from "../utils/safeBillingUrl"
+import WalletFrozenBanner from "./WalletFrozenBanner"
+import {
+  getBillingErrorText,
+  isWalletFrozenError,
+} from "../utils/billingErrorCodes"
 
 const TOP_UP_PRESETS = [100000, 200000, 500000, 1000000]
 
@@ -82,6 +87,7 @@ const WalletTab = () => {
   const [amountInput, setAmountInput] = useState(String(TOP_UP_PRESETS[1]))
   const [selectedProvider, setSelectedProvider] = useState("PayOS")
   const [checkoutOrder, setCheckoutOrder] = useState(null)
+  const [walletFrozenFromError, setWalletFrozenFromError] = useState(false)
   const [createBillingCheckout, { isLoading: isCreating }] =
     useCreateBillingCheckoutMutation()
 
@@ -110,6 +116,7 @@ const WalletTab = () => {
       )
       return
     }
+    setWalletFrozenFromError(false)
     try {
       // WalletTopUp is strictly 1:1 VND: split-tender and voucher campaigns are
       // rejected server-side, so never send them from the client either.
@@ -159,11 +166,14 @@ const WalletTab = () => {
 
       setCheckoutOrder(result)
     } catch (error) {
-      const message =
-        error?.data?.message ||
-        error?.data?.data?.message ||
-        wt.topUpError ||
-        "Không thể tạo đơn nạp ví. Vui lòng thử lại."
+      if (isWalletFrozenError(error)) {
+        setWalletFrozenFromError(true)
+      }
+      const message = getBillingErrorText(
+        error,
+        t,
+        wt.topUpError || "Không thể tạo đơn nạp ví. Vui lòng thử lại.",
+      )
       toast.error(message)
     }
   }
@@ -217,22 +227,7 @@ const WalletTab = () => {
 
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
-      {isFrozen && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-900/60 dark:bg-rose-950/30"
-        >
-          <p className="flex items-center gap-2 text-sm font-bold text-rose-700 dark:text-rose-300">
-            <Lock aria-hidden="true" className="h-4 w-4" />
-            {wt.frozenTitle || "Ví tín dụng đang bị tạm khóa"}
-          </p>
-          <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">
-            {wt.frozenDesc ||
-              "Bạn chưa thể sử dụng số dư ví cho đến khi bộ phận hỗ trợ mở khóa."}{" "}
-            <span className="font-mono">WALLET_FROZEN</span>
-          </p>
-        </div>
-      )}
+      {(isFrozen || walletFrozenFromError) && <WalletFrozenBanner />}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <article className="rounded-xl border border-[#DEE0E5] bg-white p-4 shadow-2xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">

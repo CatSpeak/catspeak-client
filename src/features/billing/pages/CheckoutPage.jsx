@@ -18,6 +18,11 @@ import BuyerInfoBox from "../checkout/components/BuyerInfoBox"
 import PaymentMethodSelector from "../checkout/components/PaymentMethodSelector"
 import PaymentSummaryBox from "../checkout/components/PaymentSummaryBox"
 import PayOSQrCheckoutPanel from "../components/PayOSQrCheckoutPanel"
+import WalletFrozenBanner from "../components/WalletFrozenBanner"
+import {
+  getBillingErrorText,
+  isWalletFrozenError,
+} from "../utils/billingErrorCodes"
 import { getSafeProviderCheckoutUrl } from "../utils/safeBillingUrl"
 import { getDefaultCurrencyForProvider } from "../utils/fxFormatting"
 
@@ -82,6 +87,7 @@ const CheckoutPage = () => {
   )
   const [useWallet, setUseWallet] = useState(false)
   const [checkoutOrder, setCheckoutOrder] = useState(null)
+  const [checkoutWalletFrozen, setCheckoutWalletFrozen] = useState(false)
 
   // Ticket #25: advisory FX snapshot for the PayPal presentment estimate.
   const { data: fxRatesResponse } = useGetBillingFxRatesQuery()
@@ -218,11 +224,15 @@ const CheckoutPage = () => {
         // Legacy response without a gateway leg: the order is already settled.
         navigate(buildResultUrl(response?.orderCode))
       } catch (error) {
-        const message =
-          error?.data?.message ||
-          error?.data?.data?.message ||
+        if (isWalletFrozenError(error)) {
+          setCheckoutWalletFrozen(true)
+        }
+        const message = getBillingErrorText(
+          error,
+          t,
           t.billing?.checkout?.invalidPaymentUrl ||
-          "Không thể tạo đơn thanh toán. Vui lòng thử lại."
+            "Không thể tạo đơn thanh toán. Vui lòng thử lại.",
+        )
         toast.error(message)
       }
     })
@@ -342,7 +352,9 @@ const CheckoutPage = () => {
             plan={effectivePlan}
             isProcessing={isCheckoutLoading || isBillingCheckoutLoading}
             onSubmit={handleCheckoutSubmit}
-          />
+          >
+            {(walletFrozen || checkoutWalletFrozen) && <WalletFrozenBanner />}
+          </PaymentSummaryBox>
         </div>
       </div>
     </div>

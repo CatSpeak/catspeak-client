@@ -21,6 +21,7 @@ import {
   useResumeSubscriptionMutation,
   useSetWalletAutoDebitMutation,
 } from "@/store/api/plansApi"
+import { getBillingErrorText } from "../utils/billingErrorCodes"
 
 const FAMILIES = ["PlatformCore", "AiTutor"]
 
@@ -85,6 +86,7 @@ const PlanFamilyCardsGrid = ({ overview, catalog }) => {
 
   const [upgradeTarget, setUpgradeTarget] = useState(null)
   const [activeMutation, setActiveMutation] = useState(null)
+  const [autoDebitError, setAutoDebitError] = useState(null)
   const [setWalletAutoDebit, { isLoading: isTogglingWallet, isError: isToggleError }] =
     useSetWalletAutoDebitMutation()
   const [cancelSubscription, { isLoading: isCanceling, isError: isCancelError }] =
@@ -110,12 +112,26 @@ const PlanFamilyCardsGrid = ({ overview, catalog }) => {
         ? familyT.aiTutor
         : family
 
-  const handleAutoDebit = (enabled, live) => {
+  const handleAutoDebit = async (enabled, live) => {
     setActiveMutation({
       type: "autoDebit",
       subscriptionId: live.subscriptionId,
     })
-    setWalletAutoDebit({ subscriptionId: live.subscriptionId, enabled })
+    setAutoDebitError(null)
+    try {
+      await setWalletAutoDebit({
+        subscriptionId: live.subscriptionId,
+        enabled,
+      }).unwrap()
+    } catch (err) {
+      setAutoDebitError(
+        getBillingErrorText(
+          err,
+          t,
+          subsT.autoDebitError || subsT.autoDebitUpdateError,
+        ),
+      )
+    }
   }
 
   return (
@@ -401,12 +417,15 @@ const PlanFamilyCardsGrid = ({ overview, catalog }) => {
                     </div>
                   )}
 
-                  {isToggleError &&
+                  {(autoDebitError || isToggleError) &&
                     activeMutation?.type === "autoDebit" &&
                     activeMutation?.subscriptionId ===
                       live.subscriptionId && (
-                      <p className="text-xs text-rose-600 dark:text-rose-400">
-                        {subsT.autoDebitUpdateError}
+                      <p
+                        data-testid="auto-debit-error"
+                        className="text-xs text-rose-600 dark:text-rose-400"
+                      >
+                        {autoDebitError || subsT.autoDebitUpdateError}
                       </p>
                     )}
                 </div>

@@ -16,6 +16,9 @@ export default {
       frozenTitle: "Ví tín dụng đang bị tạm khóa",
       frozenDesc:
         "Bạn chưa thể sử dụng số dư ví cho đến khi bộ phận hỗ trợ mở khóa.",
+      frozenBadge: "Đang khóa",
+      frozenActionHint:
+        "Chi tiêu từ ví, tự động trừ ví và các thao tác hoàn tiền của người dùng đang tạm dừng cho đến khi bộ phận hỗ trợ/quản trị xác minh.",
       lotsTitle: "Các lô khuyến mãi đang hoạt động",
       lotsEmpty: "Bạn chưa có lô khuyến mãi nào đang hoạt động.",
       lotExpires: "Hết hạn",
@@ -698,6 +701,8 @@ export default {
       autoDebitDisabledFrozen:
         "Không thể tự động trừ ví khi ví đang bị tạm khóa.",
       autoDebitUpdateError:
+        "Không thể cập nhật tự động trừ ví. Vui lòng thử lại.",
+      autoDebitError:
         "Không thể cập nhật tự động trừ ví. Vui lòng thử lại.",
       insufficientBalanceTitle: "Số dư ví thấp hơn giá gia hạn",
       insufficientBalanceDesc:

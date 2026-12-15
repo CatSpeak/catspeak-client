@@ -14,6 +14,9 @@ export default {
       reservedDesc: "为待处理的分账结账保留的余额。",
       frozenTitle: "信用钱包已被冻结",
       frozenDesc: "在客服解除冻结之前，您无法使用钱包余额。",
+      frozenBadge: "已冻结",
+      frozenActionHint:
+        "在客服/管理员核实之前，钱包支出、自动扣款和用户退款操作均已暂停。",
       lotsTitle: "生效中的促销批次",
       lotsEmpty: "您没有生效中的促销批次。",
       lotExpires: "到期时间",
@@ -663,6 +666,7 @@ export default {
       autoDebitDisabledProvider: "此订阅由支付服务商托管。",
       autoDebitDisabledFrozen: "钱包被冻结期间无法使用自动扣款。",
       autoDebitUpdateError: "无法更新钱包自动扣款，请重试。",
+      autoDebitError: "无法更新钱包自动扣款，请重试。",
       insufficientBalanceTitle: "钱包余额低于续费价格",
       insufficientBalanceDesc:
         "可用余额 {{balance}} 低于续费价格 {{price}}。请在下次续费前充值。",
