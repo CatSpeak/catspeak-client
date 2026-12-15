@@ -4,33 +4,11 @@ import { createRoot } from "react-dom/client"
 import { Provider } from "react-redux"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { store } from "@/store"
+import en from "../../i18n/en"
 import VoucherSection from "./VoucherSection"
 
-const tc = {
-  voucherCode: "Voucher code",
-  appliedCount: "{{count}} applied",
-  sponsorInstructor: "Instructor",
-  pointVoucherBadge: "Point voucher",
-  notCombinableHint: "Cannot combine with another voucher",
-  removeVoucherConfirm: "Remove",
-  removeVoucherTitle: "Remove",
-  manualCodeLabel: "Enter a discount code",
-  manualCodePlaceholder: "Enter code",
-  applyCode: "Apply",
-  applyingCode: "Checking...",
-  manualCodeHint: "Standard or CAT-XXXXXX codes",
-  manualCodeEmpty: "Please enter a code",
-  ineligible: "Not eligible",
-  searchVoucher: "Search",
-  viewAllOffers: "View all",
-  noVouchersForClass: "No vouchers",
-  selectFromMyVouchers: "Select",
-  maxDiscount: "Max",
-  expiry: "Exp",
-  neverExpires: "Never",
-}
-
-const t = { billing: { checkoutClass: tc } }
+const t = en
+const tc = t.billing.checkoutClass
 
 const voucherA = {
   id: 11,
@@ -40,6 +18,7 @@ const voucherA = {
   redeemedCode: "CAT-AAA111",
   discountType: "FixedAmount",
   discountValue: 50000,
+  discountAmount: 50000,
 }
 const voucherB = {
   id: 22,
@@ -48,6 +27,7 @@ const voucherB = {
   isNotCombineOther: true,
   discountType: "Percentage",
   discountValue: 10,
+  discountAmount: 0,
 }
 
 const setInputValue = (input, value) => {
@@ -81,8 +61,6 @@ describe("VoucherSection applied state", () => {
       root.render(
         <Provider store={store}>
           <VoucherSection
-            vouchers={[voucherA, voucherB]}
-            suggestedTags={[]}
             selectedVouchers={[voucherA, voucherB]}
             onToggleVoucher={vi.fn()}
             onRemoveVoucher={vi.fn()}
@@ -100,7 +78,7 @@ describe("VoucherSection applied state", () => {
     const onRemoveVoucher = vi.fn()
     await renderSection({ onRemoveVoucher })
 
-    const removeB = container.querySelector('button[aria-label="Remove GV-BBB222"]')
+    const removeB = container.querySelector(`button[aria-label="${tc.removeVoucherConfirm} ${voucherB.code}"]`)
     expect(removeB).toBeTruthy()
 
     await act(async () => {
@@ -113,19 +91,19 @@ describe("VoucherSection applied state", () => {
     )
   })
 
-  it("renders the point-redemption badge with its redeemed code", async () => {
+  it("shows the voucher code and compatibility warning without a points badge", async () => {
     await renderSection()
 
-    expect(container.textContent).toContain("Point voucher")
+    expect(container.textContent).not.toContain(tc.pointVoucherBadge)
     expect(container.textContent).toContain("CAT-AAA111")
-    expect(container.textContent).toContain("Cannot combine with another voucher")
+    expect(container.textContent).toContain(tc.notCombinableHint)
   })
 
   it("looks up a manually entered code and clears the input on success", async () => {
     const onApplyCode = vi.fn().mockResolvedValue({ success: true })
     await renderSection({ onApplyCode })
 
-    const input = container.querySelector("#voucher-code-input")
+    const input = container.querySelector("input")
     expect(input).toBeTruthy()
 
     await act(async () => {
@@ -138,7 +116,7 @@ describe("VoucherSection applied state", () => {
     })
 
     expect(onApplyCode).toHaveBeenCalledWith("CAT-AB12CD")
-    expect(container.querySelector("#voucher-code-input").value).toBe("")
+    expect(container.querySelector("input").value).toBe("")
   })
 
   it("shows the localized lookup error inline when the code is rejected", async () => {
@@ -147,12 +125,12 @@ describe("VoucherSection applied state", () => {
       .mockResolvedValue({ success: false, message: "Minimum order not met" })
     await renderSection({ onApplyCode })
 
-    const input = container.querySelector("#voucher-code-input")
+    const input = container.querySelector("input")
     await act(async () => {
       setInputValue(input, "GV-NOPE")
     })
     const applyBtn = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent.includes("Apply"),
+      (button) => button.textContent.includes(tc.applyCode),
     )
     await act(async () => {
       applyBtn.click()
@@ -160,6 +138,6 @@ describe("VoucherSection applied state", () => {
 
     const alert = container.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain("Minimum order not met")
-    expect(container.querySelector("#voucher-code-input").value).toBe("GV-NOPE")
+    expect(container.querySelector("input").value).toBe("GV-NOPE")
   })
 })

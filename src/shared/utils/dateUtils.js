@@ -494,7 +494,7 @@ export const formatScheduleDays = (
   days,
   language = "en",
   fallback = "—",
-  separator = " - ",
+  separator = ", ",
   userTimeZone = null,
   startTime = null,
   sourceTimeZone = "UTC",

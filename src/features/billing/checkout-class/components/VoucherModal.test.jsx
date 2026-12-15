@@ -62,6 +62,7 @@ const tc = {
   expiry: "Exp:",
   neverExpires: "Never expires",
   applied: "Applied",
+  removeVoucherConfirm: "Remove",
   use: "Use",
   reasonMinOrder: "Minimum order {{minAmount}} (Subtotal: {{currentAmount}})",
   reasonNotApplicableForClass: "This code does not apply to this class",
@@ -205,6 +206,23 @@ describe("VoucherModal manual lookup, badges and categories", () => {
     )
     expect(useButtons.length).toBeGreaterThan(0)
     expect(useButtons.every((button) => button.disabled)).toBe(true)
+  })
+
+  it("keeps selected vouchers removable when the limit is reached", async () => {
+    const onToggleVoucher = vi.fn()
+    await renderModal({
+      selectedVouchers: [pointVoucher, { ...pointVoucher, id: 99 }],
+      onToggleVoucher,
+    })
+
+    const buttons = Array.from(document.body.querySelectorAll("button"))
+    const use = buttons.find((button) => button.textContent.trim() === "Use")
+    const remove = buttons.find((button) => button.textContent.trim() === "Remove")
+
+    expect(use?.disabled).toBe(true)
+    expect(remove?.disabled).toBe(false)
+    await act(async () => remove.click())
+    expect(onToggleVoucher).toHaveBeenCalledWith(pointVoucher)
   })
 
   it("submits a manual code from the modal", async () => {

@@ -165,7 +165,7 @@ const UpcomingSessionCard = ({
                       ? formatScheduleTime(sessionEndTime)
                       : ""
                     return endFormatted
-                      ? `${startFormatted} - ${endFormatted}`
+                      ? `${startFormatted}–${endFormatted}`
                       : startFormatted
                   })()}
                 </span>

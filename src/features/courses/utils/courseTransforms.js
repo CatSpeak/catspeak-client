@@ -174,8 +174,8 @@ export const mapTeacherClassSummary = (
   const startDateStr = cls.startDate
 
   const scheduleDaysText = formatScheduleDaysFunc
-    ? formatScheduleDaysFunc(cls.schedule?.days, labels.tba, " - ", startTimeStr, startDateStr)
-    : formatScheduleDays(cls.schedule?.days, labels.tba, " - ")
+    ? formatScheduleDaysFunc(cls.schedule?.days, labels.tba, ", ", startTimeStr, startDateStr)
+    : formatScheduleDays(cls.schedule?.days, "en", labels.tba)
 
   const startFormatted = formatScheduleTime && startTimeStr
     ? formatScheduleTime(startTimeStr, startDateStr)
@@ -226,7 +226,7 @@ export const mapTeacherClassSummary = (
     levels: Array.isArray(cls.levels) ? cls.levels : [],
     schedule: scheduleDaysText && scheduleDaysText !== "—" ? scheduleDaysText : (labels.tba || "—"),
     time: startFormatted && endFormatted
-      ? `${startFormatted} - ${endFormatted}`
+      ? `${startFormatted}–${endFormatted}`
       : (labels.tba || "—"),
     students: studentsText,
     studentCount: enrolledCount,
@@ -335,8 +335,8 @@ export const mapClassTableRow = (
   const startDateStr = cls.startDate
 
   const scheduleDaysText = formatScheduleDaysFunc
-    ? formatScheduleDaysFunc(cls.schedule?.days, labels.tba, " - ", startTimeStr, startDateStr)
-    : formatScheduleDays(cls.schedule?.days, labels.tba, " - ")
+    ? formatScheduleDaysFunc(cls.schedule?.days, labels.tba, ", ", startTimeStr, startDateStr)
+    : formatScheduleDays(cls.schedule?.days, "en", labels.tba)
 
   const startFormatted = formatScheduleTime && startTimeStr
     ? formatScheduleTime(startTimeStr, startDateStr)
@@ -371,7 +371,7 @@ export const mapClassTableRow = (
     schedule: scheduleDaysText,
     students: studentsText,
     time: startFormatted && endFormatted
-      ? `${startFormatted} - ${endFormatted}`
+      ? `${startFormatted}–${endFormatted}`
       : labels.tba,
     progress,
     startDate: (() => {
@@ -466,7 +466,7 @@ export const mapUpcomingSession = (
       : (formatScheduleTime ? formatScheduleTime(fallbackEnd, sessionDate) : (fallbackEnd || ""))
 
   const timeStr = startFormatted && endFormatted
-    ? `${startFormatted} - ${endFormatted}`
+    ? `${startFormatted}–${endFormatted}`
     : (startFormatted || endFormatted || "—")
 
   const dateFormatted = (() => {

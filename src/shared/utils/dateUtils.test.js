@@ -57,8 +57,8 @@ describe("dateUtils timezone conversions", () => {
   })
 
   it("localizes full weekday codes in schedule labels", () => {
-    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "en")).toBe("Mon - Wed")
-    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "vi")).toBe("Thứ 2 - Thứ 4")
+    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "en")).toBe("Mon, Wed")
+    expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "vi")).toBe("Thứ 2, Thứ 4")
     expect(formatScheduleDays(["MONDAY", "WEDNESDAY"], "en", "", ", ", "UTC", null, "UTC", "long")).toBe(
       "Monday, Wednesday",
     )
@@ -67,8 +67,8 @@ describe("dateUtils timezone conversions", () => {
   it("localizes Japanese and Chinese weekdays, display locales, and relative time", () => {
     expect(getLocalizedDayName("MON", "ja")).toBe("月")
     expect(getLocalizedDayName("MON", "zh")).toBe("周一")
-    expect(formatScheduleDays(["WED", "FRI"], "ja")).toBe("水 - 金")
-    expect(formatScheduleDays(["WED", "FRI"], "zh")).toBe("周三 - 周五")
+    expect(formatScheduleDays(["WED", "FRI"], "ja")).toBe("水, 金")
+    expect(formatScheduleDays(["WED", "FRI"], "zh")).toBe("周三, 周五")
     expect(
       formatWeeklyScheduleText(
         {

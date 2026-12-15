@@ -85,7 +85,7 @@ describe("BUG-09: mapUpcomingSession timezone handling", () => {
       formatScheduleTime,
     )
 
-    expect(mapped.time).toBe("09:00 - 11:00")
+    expect(mapped.time).toBe("09:00–11:00")
     expect(mapped.date).toBe("10/08/2026")
   })
 
@@ -113,7 +113,7 @@ describe("BUG-09: mapUpcomingSession timezone handling", () => {
       formatScheduleTimeNY,
     )
 
-    expect(mapped.time).toBe("09:00 - 10:30")
+    expect(mapped.time).toBe("09:00–10:30")
     expect(mapped.date).toBe("11/08/2026")
     expect(mapped.date).not.toContain("10/08")
   })

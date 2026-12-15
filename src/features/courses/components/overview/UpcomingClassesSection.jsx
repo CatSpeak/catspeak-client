@@ -86,7 +86,7 @@ const UpcomingClassCardItem = ({
   const sessionEndTime = session?.endTime
   const timeDisplay = sessionStartTime
     ? sessionEndTime
-      ? `${formatScheduleTime(sessionStartTime)} - ${formatScheduleTime(sessionEndTime)}`
+      ? `${formatScheduleTime(sessionStartTime)}–${formatScheduleTime(sessionEndTime)}`
       : formatScheduleTime(sessionStartTime)
     : ui.tba || "TBA"
 

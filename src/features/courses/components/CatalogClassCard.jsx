@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { BookOpen, Clock, Link2, Medal, Users } from "lucide-react"
 import {
-  CLASS_SCHEDULE_SEPARATOR,
   defaultCourseThumbnail,
   getCourseGradientAndIcon,
   getSafeMediaUrl,
@@ -13,6 +12,7 @@ import {
   resolveEnrollmentState,
 } from "../utils/courseUtils"
 import CourseStatusPill from "./CourseStatusPill"
+import ScheduleSeparator from "./ScheduleSeparator"
 import { getLocalizedLanguageName } from "../data/courseFormOptions"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -85,11 +85,19 @@ const CatalogClassCard = ({
   )
   const scheduleTimeText =
     firstSchedule?.startTime && firstSchedule?.endTime
-      ? `${formatScheduleTime(firstSchedule.startTime, cls.startDate)} - ${formatScheduleTime(firstSchedule.endTime, cls.startDate)}`
+      ? `${formatScheduleTime(firstSchedule.startTime, cls.startDate)}–${formatScheduleTime(firstSchedule.endTime, cls.startDate)}`
       : ""
 
   const scheduleText =
-    [scheduleDaysText, scheduleTimeText].filter(Boolean).join(CLASS_SCHEDULE_SEPARATOR) ||
+    (scheduleDaysText && scheduleTimeText ? (
+      <>
+        {scheduleDaysText}
+        <ScheduleSeparator />
+        {scheduleTimeText}
+      </>
+    ) : (
+      scheduleDaysText || scheduleTimeText
+    )) ||
     (cls.startDate && cls.endDate
       ? `${formatDateMonth(cls.startDate, ui.tba, firstSchedule?.startTime)} - ${formatDateMonth(cls.endDate, ui.tba, firstSchedule?.startTime)}`
       : null)
@@ -321,12 +329,18 @@ const CatalogClassCard = ({
             </div>
           )}
           {!isLocked && !thumbError && thumbSrc === thumbnailUrl && (
-            <CourseThumbnailPreview src={thumbnailUrl} name={title} className="inset-0" />
+            <CourseThumbnailPreview
+              src={thumbnailUrl}
+              name={title}
+              className="inset-0"
+            />
           )}
         </div>
 
         {statusBadge && (
-          <div className="pointer-events-none absolute left-2 top-2 z-10">{statusBadge}</div>
+          <div className="pointer-events-none absolute left-2 top-2 z-10">
+            {statusBadge}
+          </div>
         )}
         {languageLabel && (
           <div className="pointer-events-none absolute bottom-0 left-5 z-10 flex translate-y-1/2">
@@ -349,7 +363,7 @@ const CatalogClassCard = ({
           </div>
 
           {/* Hàng 3: 4 dòng thông tin theo thứ tự */}
-          <div className="flex flex-col gap-1 px-4">
+          <div className="flex flex-col px-4">
             {metrics.map(({ icon: Icon, text }) => (
               <div
                 key={Icon.displayName}

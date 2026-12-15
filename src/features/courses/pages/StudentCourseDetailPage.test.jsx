@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
+import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import StudentCourseDetailPage from "./StudentCourseDetailPage"
 
@@ -61,6 +62,10 @@ vi.mock("@/store/api/social/conversationsApi", () => ({
   useCreatePrivateConversationMutation: () => [vi.fn()],
 }))
 
+vi.mock("@/store/api/exploreTeachersApi", () => ({
+  useGetExploreTeacherDetailQuery: () => ({}),
+}))
+
 vi.mock("@/store/api/userApi", () => ({
   useGetUserProfileQuery: () => ({ data: null }),
 }))
@@ -85,7 +90,7 @@ const render = () => {
   const container = document.createElement("div")
   const root = createRoot(container)
   act(() => {
-    root.render(<StudentCourseDetailPage />)
+    root.render(<MemoryRouter><StudentCourseDetailPage /></MemoryRouter>)
   })
   return container
 }
@@ -120,7 +125,7 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
     )
 
     const cta = [...container.querySelectorAll("button")].find((button) =>
-      button.textContent.includes("Khám phá các khóa học khác"),
+      button.textContent.includes("Quay lại danh mục"),
     )
     expect(cta).toBeTruthy()
 
@@ -128,7 +133,7 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
       cta.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
 
-    expect(mocks.navigate).toHaveBeenCalledWith("/explore-courses")
+    expect(mocks.navigate).toHaveBeenCalledWith("/explore-courses", { replace: true })
   })
 
   it("keeps retry and back-to-catalog actions for non-404 errors", () => {
@@ -196,7 +201,8 @@ describe("ISS-73: StudentCourseDetailPage 404 handling", () => {
     const headings = [...container.querySelectorAll("h1, h2")].map((heading) => heading.textContent)
     expect(headings).toEqual(["Course 8", "Teacher", "Lớp học"])
     const titleHeader = container.querySelector("h1").closest("header")
-    expect(titleHeader.querySelector('img[alt=""]')).not.toBeNull()
+    const pageBackdrop = titleHeader.parentElement.querySelector(':scope > [aria-hidden="true"]')
+    expect(pageBackdrop?.querySelector('img[alt=""]')).not.toBeNull()
     const teacherHeading = titleHeader.nextElementSibling?.querySelector("h2")
     expect(teacherHeading?.nextElementSibling?.textContent).toBe("Giảng viên")
     const classesHeading = teacherHeading?.closest("section")?.nextElementSibling?.querySelector("h2")

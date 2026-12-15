@@ -132,7 +132,7 @@ const MyLearningOverview = () => {
 
                 const timeDisplay =
                   startFormatted && endFormatted
-                    ? `${startFormatted} - ${endFormatted}`
+                    ? `${startFormatted}–${endFormatted}`
                     : lo.noTime || "Chưa có giờ"
 
                 const now = dayjs()
@@ -267,12 +267,12 @@ const MyLearningOverview = () => {
                     ? formatScheduleDays(
                         rawDays,
                         lo.noSchedule || "Chưa có lịch",
-                        " - ",
+                        ", ",
                         rawStartTime,
                         cls.startDate,
                       )
                     : rawDays.length > 0
-                      ? rawDays.join(" - ")
+                      ? rawDays.join(", ")
                       : lo.noSchedule || "Chưa có lịch"
 
                 const clsStartFormatted =

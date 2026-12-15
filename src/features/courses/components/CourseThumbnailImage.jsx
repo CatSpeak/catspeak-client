@@ -1,6 +1,6 @@
 import React from "react"
 
-const CourseThumbnailImage = ({ src, alt, onError, contain = false }) => (
+const CourseThumbnailImage = ({ src, alt, onError, onLoad, contain = false }) => (
   <>
     {contain && (
       <img
@@ -16,6 +16,7 @@ const CourseThumbnailImage = ({ src, alt, onError, contain = false }) => (
       src={src}
       alt={alt}
       onError={onError}
+      onLoad={onLoad}
       loading="lazy"
       decoding="async"
       className={`relative h-full w-full ${contain ? "object-contain" : "object-cover"}`}

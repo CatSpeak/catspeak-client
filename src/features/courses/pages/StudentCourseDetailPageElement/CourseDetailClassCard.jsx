@@ -1,5 +1,9 @@
 import React, { useState } from "react"
-import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-motion"
+import {
+  AnimatePresence,
+  motion as Motion,
+  useReducedMotion,
+} from "framer-motion"
 import {
   Users,
   GraduationCap,
@@ -17,8 +21,10 @@ import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 import { accordionVariants } from "@/shared/constants/motion"
+import ScheduleSeparator from "../../components/ScheduleSeparator"
+import useDelayedEnrollmentLoading from "../../hooks/useDelayedEnrollmentLoading"
+import { exploreBackState } from "../../utils/exploreBackNavigation"
 import {
-  CLASS_SCHEDULE_SEPARATOR,
   formatEnrolledCount,
   getClassEnrollmentIssue,
   getClassEnrollmentIssueMessage,
@@ -53,6 +59,8 @@ const CourseDetailClassCard = ({
 }) => {
   const [linkCopied, setLinkCopied] = useState(false)
   const shouldReduceMotion = useReducedMotion()
+  const isEnrollmentPending = enrollingClassId != null && enrollingClassId === cls.id
+  const showEnrollmentLoading = useDelayedEnrollmentLoading(isEnrollmentPending)
   const isWorkspace =
     typeof window !== "undefined" &&
     window.location.pathname.startsWith("/workspace")
@@ -64,7 +72,8 @@ const CourseDetailClassCard = ({
       ? getClassButton(cls)
       : { disabled: false, key: "open", label: "" })
   const startDateText = cls.startDate ? formatDate(cls.startDate) : ""
-  const description = typeof cls.description === "string" ? cls.description.trim() : ""
+  const description =
+    typeof cls.description === "string" ? cls.description.trim() : ""
 
   const enrolledSeats = getEnrolledClassCount(cls)
   const totalSlots = Number(cls.capacity ?? cls.slots ?? cls.maxStudents)
@@ -88,7 +97,8 @@ const CourseDetailClassCard = ({
   const levelsText =
     Array.isArray(cls.levels) && cls.levels.length > 0
       ? cls.levels.join(", ")
-      : cls.level || rawCourse?.level ||
+      : cls.level ||
+        rawCourse?.level ||
         `${scd.levelLabel || c.student?.levelLabel || "Trình độ"} · ${ui.tba || "Chưa xác định"}`
 
   const enrollmentPeriodText =
@@ -100,34 +110,52 @@ const CourseDetailClassCard = ({
           ? `${formatDate(cls.enrollmentEnd)}`
           : ui.tba || "TBA"
 
-  const slotsTemplate = (remainingSlots === 1 && (c.slotRemaining || sc.slotRemaining)) ||
-    c.slotsRemaining || sc.slotsRemaining || "Còn {{count}} chỗ"
-  const seatsText = formatEnrolledCount(enrolledSeats, {
-    courses: c,
-    capacity: hasCapacity ? totalSlots : undefined,
-  }) || (!enrollmentIssue && Number.isFinite(remainingSlots) && remainingSlots > 0
-    ? slotsTemplate.replace("{{count}}", String(remainingSlots))
-    : null) || (hasCapacity
-    ? (c.maxSeats || "Tối đa {{count}} chỗ").replace("{{count}}", String(totalSlots))
-    : scd.seatsUnknown || "Chưa rõ số chỗ")
+  const slotsTemplate =
+    (remainingSlots === 1 && (c.slotRemaining || sc.slotRemaining)) ||
+    c.slotsRemaining ||
+    sc.slotsRemaining ||
+    "Còn {{count}} chỗ"
+  const seatsText =
+    formatEnrolledCount(enrolledSeats, {
+      courses: c,
+      capacity: hasCapacity ? totalSlots : undefined,
+    }) ||
+    (!enrollmentIssue && Number.isFinite(remainingSlots) && remainingSlots > 0
+      ? slotsTemplate.replace("{{count}}", String(remainingSlots))
+      : null) ||
+    (hasCapacity
+      ? (c.maxSeats || "Tối đa {{count}} chỗ").replace(
+          "{{count}}",
+          String(totalSlots),
+        )
+      : scd.seatsUnknown || "Chưa rõ số chỗ")
 
-  const scheduleText = cls.rawSchedule
-    ?.filter(({ startTime, endTime }) => startTime && endTime)
-    .map(({ dayOfWeek, startTime, endTime }) => {
-      const day = dayOfWeek ? formatScheduleDays([dayOfWeek], "", ", ", startTime) : ""
-      const time = `${formatScheduleTime(startTime)} – ${formatScheduleTime(endTime)}`
-      return day ? `${day} ${time}` : time
-    })
-    .join(CLASS_SCHEDULE_SEPARATOR)
+  const scheduleByTime = new Map()
+  for (const { dayOfWeek, startTime, endTime } of cls.rawSchedule || []) {
+    if (!startTime || !endTime) continue
+    const day = dayOfWeek
+      ? formatScheduleDays([dayOfWeek], "", ", ", startTime)
+      : ""
+    const time = `${formatScheduleTime(startTime)}–${formatScheduleTime(endTime)}`
+    if (!scheduleByTime.has(time)) scheduleByTime.set(time, new Set())
+    if (day) scheduleByTime.get(time).add(day)
+  }
+  const scheduleGroups = [...scheduleByTime]
   const rawReviewCount = cls.reviewCount ?? cls.totalReviews
-  const reviewCount = rawReviewCount == null || rawReviewCount === "" ? NaN : Number(rawReviewCount)
-  const rating = cls.rating == null || cls.rating === "" ? NaN : Number(cls.rating)
-  const reviewText = !Number.isInteger(reviewCount) || reviewCount < 0
-    ? scd.reviewsUnavailable || "Chưa có thông tin đánh giá"
-    : reviewCount === 0
-      ? scd.noClassReviews || "Chưa có đánh giá"
-      : `${reviewCount >= 5 && Number.isFinite(rating) ? `${rating.toFixed(1)} · ` : ""}${reviewCount} ${scd.reviewsUnit || "đánh giá"}`
-  const shareLabel = c.classDetail?.shareClass || c.student?.shareClass || "Share"
+  const reviewCount =
+    rawReviewCount == null || rawReviewCount === ""
+      ? NaN
+      : Number(rawReviewCount)
+  const rating =
+    cls.rating == null || cls.rating === "" ? NaN : Number(cls.rating)
+  const reviewText =
+    !Number.isInteger(reviewCount) || reviewCount < 0
+      ? scd.reviewsUnavailable || "Chưa có thông tin đánh giá"
+      : reviewCount === 0
+        ? scd.noClassReviews || "Chưa có đánh giá"
+        : `${reviewCount >= 5 && Number.isFinite(rating) ? `${rating.toFixed(1)} · ` : ""}${reviewCount} ${scd.reviewsUnit || "đánh giá"}`
+  const shareLabel =
+    c.classDetail?.shareClass || c.student?.shareClass || "Share"
 
   const handleShareClick = async (event) => {
     event.stopPropagation()
@@ -161,7 +189,9 @@ const CourseDetailClassCard = ({
     <div className="rounded-xl border border-border bg-white shadow-sm dark:border-darkBorder dark:bg-[#1A1A1A]">
       {/* ─── Accordion Item Header ─── */}
       <div className="flex flex-col">
-        <div className={`relative flex min-w-0 flex-col gap-4 rounded-t-xl p-4 ${regionInteraction}`}>
+        <div
+          className={`relative flex min-w-0 flex-col gap-4 rounded-t-xl p-4 ${regionInteraction}`}
+        >
           <button
             type="button"
             aria-label={cls.title || cls.name}
@@ -170,7 +200,7 @@ const CourseDetailClassCard = ({
               const classPath = isClassEnrolled
                 ? `/workspace/learning/class/${classId}`
                 : `${isWorkspace ? "/workspace" : ""}/explore-courses/class/${classId}`
-              navigate(classPath)
+              navigate(classPath, isClassEnrolled ? undefined : { state: exploreBackState })
             }}
             className={regionButton}
           />
@@ -184,16 +214,34 @@ const CourseDetailClassCard = ({
               </p>
             )}
             {startedNotice && (
-              <p role="status" className="text-sm text-amber-600 dark:text-amber-400">
+              <p
+                role="status"
+                className="text-sm text-amber-600 dark:text-amber-400"
+              >
                 {startedNotice}
               </p>
             )}
           </div>
 
-          <div className="flex flex-col gap-1 text-sm text-secondary dark:text-[#AAAAAA]">
+          <div className="flex flex-col text-sm text-secondary dark:text-[#AAAAAA]">
             <div className="flex min-w-0 items-start gap-2">
               <Clock size={18} aria-hidden="true" className="shrink-0" />
-              <span>{scheduleText || scd.classScheduleTba || "Chưa có lịch học"}</span>
+              <span>
+                {scheduleGroups.length
+                  ? scheduleGroups.map(([time, days], index) => (
+                      <React.Fragment key={time}>
+                        {index > 0 && "; "}
+                        {days.size > 0 && (
+                          <>
+                            {[...days].join(", ")}
+                            <ScheduleSeparator />
+                          </>
+                        )}
+                        {time}
+                      </React.Fragment>
+                    ))
+                  : scd.classScheduleTba || "Chưa có lịch học"}
+              </span>
             </div>
             <div className="flex items-start gap-2">
               <Calendar size={18} aria-hidden="true" className="shrink-0" />
@@ -204,7 +252,11 @@ const CourseDetailClassCard = ({
               </span>
             </div>
             <div className="flex items-start gap-2">
-              <GraduationCap size={18} aria-hidden="true" className="shrink-0" />
+              <GraduationCap
+                size={18}
+                aria-hidden="true"
+                className="shrink-0"
+              />
               <span>{levelsText}</span>
             </div>
 
@@ -221,7 +273,9 @@ const CourseDetailClassCard = ({
         </div>
 
         {/* Tuition and class actions */}
-        <div className={`relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-4 py-3 dark:border-darkBorder ${isExpanded ? "" : "rounded-b-xl"} ${regionInteraction}`}>
+        <div
+          className={`relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-4 py-3 dark:border-darkBorder ${isExpanded ? "" : "rounded-b-xl"} ${regionInteraction}`}
+        >
           <button
             type="button"
             aria-label={scd.aboutClass || c.student?.aboutClass || "Về lớp học"}
@@ -231,7 +285,9 @@ const CourseDetailClassCard = ({
             className={regionButton}
           />
           <div className="flex min-w-0 flex-col">
-            <span className="text-xs text-secondary dark:text-[#AAAAAA]">{c.tuition || "Học phí"}</span>
+            <span className="text-xs text-secondary dark:text-[#AAAAAA]">
+              {c.tuition || "Học phí"}
+            </span>
             <span className="text-base font-bold text-gray-950 dark:text-white">
               {tuitionLabel}
             </span>
@@ -245,7 +301,11 @@ const CourseDetailClassCard = ({
               title={shareLabel}
               className="focus-visible:ring-2 focus-visible:ring-cath-red-700 dark:focus-visible:ring-[#FF6B6B]"
             >
-              {linkCopied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
+              {linkCopied ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <Share2 aria-hidden="true" />
+              )}
             </IconButton>
             {isClassEnrolled ? (
               <PillButton
@@ -262,7 +322,9 @@ const CourseDetailClassCard = ({
               </PillButton>
             ) : (
               <PillButton
-                disabled={classButton.disabled || enrollingClassId === cls.id || isStartedBlocked}
+                disabled={classButton.disabled || isEnrollmentPending || isStartedBlocked}
+                loading={showEnrollmentLoading}
+                loadingText={(scd.processing || sc.processing || "Đang xử lý").replace(/(?:\.{3}|…)\s*$/, "")}
                 onClick={(e) => {
                   e.stopPropagation()
                   if (handleClassRegister) {
@@ -270,11 +332,9 @@ const CourseDetailClassCard = ({
                   }
                 }}
               >
-                {enrollingClassId === cls.id
-                  ? scd.processing || sc.processing || "Đang xử lý..."
-                  : isStartedBlocked
-                    ? scd.enrollmentClosed || c.student?.enrollmentClosed || "Đã đóng đăng ký"
-                    : classButton.label}
+                {isStartedBlocked
+                  ? scd.enrollmentClosed || c.student?.enrollmentClosed || "Đã đóng đăng ký"
+                  : classButton.label}
               </PillButton>
             )}
             <ChevronDown
@@ -302,20 +362,32 @@ const CourseDetailClassCard = ({
                 {(cls.enrollmentStart || cls.enrollmentEnd) && (
                   <div className="flex min-w-0 flex-wrap items-start gap-1">
                     <dt className="flex items-start gap-2">
-                      <Calendar size={18} aria-hidden="true" className="shrink-0" />
-                      {scd.enrollmentPeriod || c.student?.enrollmentPeriod || "Thời gian đăng ký"}
+                      <Calendar
+                        size={18}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                      {scd.enrollmentPeriod ||
+                        c.student?.enrollmentPeriod ||
+                        "Thời gian đăng ký"}
                     </dt>
-                    <dd className="min-w-0 break-words">{enrollmentPeriodText}</dd>
+                    <dd className="min-w-0 break-words">
+                      {enrollmentPeriodText}
+                    </dd>
                   </div>
                 )}
                 <div className="min-w-0">
                   <dt className="sr-only">
-                    {scd.learningMethod || c.student?.virtualClassroom || "Hình thức học"}
+                    {scd.learningMethod ||
+                      c.student?.virtualClassroom ||
+                      "Hình thức học"}
                   </dt>
                   <dd className="flex min-w-0 items-start gap-2">
                     <Video size={18} aria-hidden="true" className="shrink-0" />
                     <span className="min-w-0 break-words">
-                      {cls.roomName || scd.classOnlineFormat || "Học trực tuyến"}
+                      {cls.roomName ||
+                        scd.classOnlineFormat ||
+                        "Học trực tuyến"}
                     </span>
                   </dd>
                 </div>
@@ -326,7 +398,10 @@ const CourseDetailClassCard = ({
                   <Label as="span">
                     {scd.aboutClass || c.student?.aboutClass || "Về lớp học"}
                   </Label>
-                  <RenderHTML html={description} className="text-gray-950 dark:text-white" />
+                  <RenderHTML
+                    html={description}
+                    className="text-gray-950 dark:text-white"
+                  />
                 </div>
               )}
             </div>

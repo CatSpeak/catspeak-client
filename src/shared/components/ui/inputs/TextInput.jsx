@@ -1,6 +1,7 @@
 import React, { useState, forwardRef, useRef, useEffect } from "react"
 import { colors } from "@/shared/utils/colors"
 import { Eye, EyeOff } from "lucide-react"
+import Label from "@/shared/components/ui/Label"
 
 /**
  * TextInput component.
@@ -168,12 +169,14 @@ const TextInput = forwardRef(
     return (
       <div className={`flex flex-col gap-1 ${containerClassName}`}>
         {label && !floatingLabel && (
-          <span
-            className={`text-xs text-secondary dark:text-[#AAAAAA] ${labelClassName}`}
+          <Label
+            as={id ? "label" : "span"}
+            htmlFor={id}
+            required={required}
+            className={labelClassName}
           >
             {label}
-            {required && <span className="text-red-500 ml-0.5">*</span>}
-          </span>
+          </Label>
         )}
 
         {/* Visual Flex Container Box */}

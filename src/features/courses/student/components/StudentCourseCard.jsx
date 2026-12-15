@@ -84,9 +84,10 @@ const StudentCourseCard = ({
     course.remainingSlots != null ? Number(course.remainingSlots) : null
   const isCourseWithoutOpenClasses =
     openClassCount === 0 && (remainingSlots === null || remainingSlots <= 0)
-  const studentCount = hasNoClasses || isCourseWithoutOpenClasses
-    ? null
-    : getEnrolledClassCount(course)
+  const studentCount =
+    hasNoClasses || isCourseWithoutOpenClasses
+      ? null
+      : getEnrolledClassCount(course)
   const minEnrollmentEnd = course.minEnrollmentEnd || course.enrollmentEnd
 
   const languageLabel =
@@ -119,7 +120,8 @@ const StudentCourseCard = ({
         ? c.studentCourseDetail?.classFull || "Hết chỗ"
         : closingSoon
           ? sc.closingSoon || c.closingSoon || "Sắp đóng tuyển sinh"
-          : (Number.isFinite(remainingSlots) && remainingSlots > 0) || openClassCount > 0
+          : (Number.isFinite(remainingSlots) && remainingSlots > 0) ||
+              openClassCount > 0
             ? c.openEnrollmentStatus || "Đang tuyển sinh"
             : null
   const enrollmentStatus = enrollmentText && (
@@ -129,28 +131,38 @@ const StudentCourseCard = ({
   )
 
   const studentLabel = formatEnrolledCount(studentCount, { courses: c })
-  const classLabel = openClassCount != null
-    ? `${openClassCount} ${formatCountUnit(openClassCount, sc.classOpenSingular || "open class", sc.classesOpen || "lớp mở", language)}`
-    : classCount != null
-      ? `${classCount} ${formatCountUnit(classCount, sc.classUnitSingular || "class", sc.classesUnit || "lớp", language)}`
-      : null
+  const classLabel =
+    openClassCount != null
+      ? `${openClassCount} ${formatCountUnit(openClassCount, sc.classOpenSingular || "open class", sc.classesOpen || "lớp mở", language)}`
+      : classCount != null
+        ? `${classCount} ${formatCountUnit(classCount, sc.classUnitSingular || "class", sc.classesUnit || "lớp", language)}`
+        : null
   const detailsNotUpdated = c.detailsNotUpdated || "Chưa cập nhật"
   const metrics = [
     { icon: Clock, text: scheduleText || detailsNotUpdated },
     { icon: Medal, text: levelsText || detailsNotUpdated },
-    { icon: BookOpen, text: hasNoClasses ? c.noClasses || "Chưa có lớp" : classLabel || detailsNotUpdated },
+    {
+      icon: BookOpen,
+      text: hasNoClasses
+        ? c.noClasses || "Chưa có lớp"
+        : classLabel || detailsNotUpdated,
+    },
     { icon: Users, text: studentLabel || detailsNotUpdated },
   ]
 
   const title = course.name || course.title
   const instructorLabel = sc.instructor || c.instructorLabel || "Giảng viên"
-  const typeLabel = showCourseBadge ? sc.courseBadge || c.courseBadge || "Khóa học" : null
+  const typeLabel = showCourseBadge
+    ? sc.courseBadge || c.courseBadge || "Khóa học"
+    : null
   const tuitionLabel = sc.tuition || "Học phí"
   const shareLabel = sc.copyLink || "Copy link"
 
   const { gradient, icon: Icon } = getCourseGradientAndIcon(index)
   const thumbnailUrl = getSafeMediaUrl(course.thumbnailUrl)
-  const teacherAvatar = getSafeMediaUrl(teacher.avatarImageUrl || teacher.avatar || teacher.avatarUrl)
+  const teacherAvatar = getSafeMediaUrl(
+    teacher.avatarImageUrl || teacher.avatar || teacher.avatarUrl,
+  )
   const [thumbSrc, setThumbSrc] = useState(
     thumbnailUrl || defaultCourseThumbnail,
   )
@@ -189,7 +201,6 @@ const StudentCourseCard = ({
       onClick={handleCardClick}
       role="button"
       tabIndex={0}
-
       onKeyDown={handleCardKeyDown}
       className={`relative h-full bg-white dark:bg-[#1A1A1A] rounded-xl border border-border dark:border-darkBorder shadow-sm [&:hover:not(:has([data-card-action]:hover))]:bg-[#F2F2F2] dark:[&:hover:not(:has([data-card-action]:hover))]:bg-[#272727] [&:active:not(:has([data-card-action]:active))]:bg-[#E6E6E6] dark:[&:active:not(:has([data-card-action]:active))]:bg-[#3D3D3D] cursor-pointer flex flex-col justify-between group overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b20a1c] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FF6B6B] dark:focus-visible:ring-offset-[#1A1A1A]`}
     >
@@ -209,9 +220,7 @@ const StudentCourseCard = ({
             >
               {teacherName}
             </span>
-            <span className="text-sm text-secondary">
-              {instructorLabel}
-            </span>
+            <span className="text-sm text-secondary">{instructorLabel}</span>
           </div>
         </div>
 
@@ -264,7 +273,11 @@ const StudentCourseCard = ({
             </div>
           )}
           {!thumbError && thumbSrc === thumbnailUrl && (
-            <CourseThumbnailPreview src={thumbnailUrl} name={title} className="inset-0" />
+            <CourseThumbnailPreview
+              src={thumbnailUrl}
+              name={title}
+              className="inset-0"
+            />
           )}
         </div>
 
@@ -290,9 +303,12 @@ const StudentCourseCard = ({
           </div>
 
           {/* Hàng 3: 4 dòng thông tin theo thứ tự */}
-          <div className="flex flex-col gap-1 px-4">
+          <div className="flex flex-col px-4">
             {metrics.map(({ icon: Icon, text }) => (
-              <div key={Icon.displayName} className="flex min-w-0 items-start gap-2 text-sm text-secondary">
+              <div
+                key={Icon.displayName}
+                className="flex min-w-0 items-start gap-2 text-sm text-secondary"
+              >
                 <Icon size={18} className="shrink-0" />
                 <span className="[overflow-wrap:anywhere]">{text}</span>
               </div>
@@ -302,9 +318,7 @@ const StudentCourseCard = ({
 
         <div className="mt-auto flex items-end justify-between gap-2 p-4">
           <div className="flex min-w-0 flex-col">
-            <span className="text-xs text-secondary">
-              {tuitionLabel}
-            </span>
+            <span className="text-xs text-secondary">{tuitionLabel}</span>
             <span className="text-[color:var(--cath-text-primary)] font-bold text-base line-clamp-2 break-words">
               {priceText}
             </span>

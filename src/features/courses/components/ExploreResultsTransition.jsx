@@ -14,13 +14,16 @@ const ResultsPanel = ({ children }) => {
   return <div inert={!isPresent}>{children}</div>
 }
 
-export default function ExploreResultsTransition({ category, categories, children }) {
+export default function ExploreResultsTransition({ category, categories, children, onTransitionComplete }) {
   const { shouldReduceMotion } = useTabAnimation()
   const [previousCategory, setPreviousCategory] = useState(category)
   const [direction, setDirection] = useState(1)
 
   if (category !== previousCategory) {
-    setDirection(categories.indexOf(category) > categories.indexOf(previousCategory) ? 1 : -1)
+    const forwards = categories
+      ? categories.indexOf(category) > categories.indexOf(previousCategory)
+      : category > previousCategory
+    setDirection(forwards ? 1 : -1)
     setPreviousCategory(category)
   }
 
@@ -36,6 +39,9 @@ export default function ExploreResultsTransition({ category, categories, childre
           initial="enter"
           animate="active"
           exit="exit"
+          onAnimationComplete={(phase) => {
+            if (phase === "active") onTransitionComplete?.()
+          }}
           transition={{ x: M3_MOTION.standard.spatial.fast }}
           className="col-start-1 row-start-1 min-w-0"
         >

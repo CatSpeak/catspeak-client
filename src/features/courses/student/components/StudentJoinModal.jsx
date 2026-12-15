@@ -118,7 +118,7 @@ const StudentJoinModal = ({
     : selectedClass.schedule?.endTime
 
   const scheduleTime = (startFormatted && endFormatted)
-    ? `${startFormatted} - ${endFormatted}`
+    ? `${startFormatted}–${endFormatted}`
     : sc.toBeAnnounced
 
   const modalBody = (
@@ -189,7 +189,7 @@ const StudentJoinModal = ({
                     {formatScheduleDays(
                       selectedClass.schedule?.days,
                       sc.toBeAnnounced,
-                      " - ",
+                      ", ",
                       selectedClass.schedule?.startTime,
                     )}
                   </span>

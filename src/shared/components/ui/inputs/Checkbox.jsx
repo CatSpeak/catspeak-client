@@ -10,6 +10,7 @@ import { Check } from "lucide-react"
  * @param {boolean} disabled - Disabled state.
  * @param {"default" | "white" | "large"} variant - Styling variant.
  * @param {boolean} withWrapper - Optional 48px touch target with 40px hover circle.
+ * @param {boolean} showWrapperHover - Whether the wrapper displays its own hover and press feedback.
  * @param {number | "sm" | "md" | "lg"} size - Indicator box size in px (defaults to 18).
  * @param {"button" | "div"} as - Element type when withWrapper/large is used.
  * @param {string} className - Optional styling overrides for outer wrapper.
@@ -22,6 +23,7 @@ const Checkbox = ({
   disabled = false,
   variant = "default",
   withWrapper = false,
+  showWrapperHover = true,
   size = 18,
   as = "button",
   className = "",
@@ -110,7 +112,7 @@ const Checkbox = ({
       >
         <span
           className={`w-10 h-10 inline-flex items-center justify-center rounded-full transition-colors ${
-            disabled
+            disabled || !showWrapperHover
               ? ""
               : "group-hover/cb:bg-primaryBg dark:group-hover/cb:bg-white/10 hover:bg-primaryBg dark:hover:bg-white/10 active:bg-[#E6E6E6] dark:active:bg-white/15"
           }`}

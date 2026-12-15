@@ -23,6 +23,7 @@ const SearchInput = ({
   inputRef,
   ariaExpanded,
   ariaControls,
+  "aria-label": ariaLabel,
   role,
   id,
   disabled = false,
@@ -48,6 +49,7 @@ const SearchInput = ({
       role={role}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
+      aria-label={ariaLabel}
       type="text"
       placeholder={placeholder}
       value={value}

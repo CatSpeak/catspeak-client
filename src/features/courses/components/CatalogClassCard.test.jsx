@@ -3,7 +3,7 @@ import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import CatalogClassCard from "./CatalogClassCard"
-import PublicClassSidebarCTA from "./public-class/PublicClassSidebarCTA"
+import PublicClassEnrollmentRow from "./public-class/PublicClassEnrollmentRow"
 import CourseDetailClassCard from "../pages/StudentCourseDetailPageElement/CourseDetailClassCard"
 import { defaultCourseThumbnail } from "../utils/courseUtils"
 
@@ -297,7 +297,7 @@ describe("R5-BUG-01/R5-BUG-04: CourseDetailClassCard", () => {
 
     act(() => {
       root.render(
-        <PublicClassSidebarCTA
+        <PublicClassEnrollmentRow
           classData={{
             id: 99,
             status: "OPEN",

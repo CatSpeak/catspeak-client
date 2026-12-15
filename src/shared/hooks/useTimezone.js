@@ -127,7 +127,7 @@ export const useTimezone = () => {
   const formatScheduleDays = (
     days,
     fallback = "—",
-    separator = " - ",
+    separator = ", ",
     startTime = null,
     weekday = "short",
   ) =>

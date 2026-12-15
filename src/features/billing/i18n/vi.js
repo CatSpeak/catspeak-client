@@ -209,6 +209,7 @@ export default {
       done: "Xong"
     },
     checkoutClass: {
+      retry: "Thử lại",
       // Breadcrumb
       breadcrumbHome: "Trang chủ",
       breadcrumbExplore: "Khám phá khóa học",
@@ -248,6 +249,8 @@ export default {
       payer: "(Người thanh toán)",
       totalLearners: "Tổng số người học:",
       addLearnerError: "Có lỗi xảy ra khi thêm người học",
+      noFriends: "Chưa có bạn bè để thêm",
+      noFriendsDescription: "Bạn vẫn có thể thêm học viên bằng địa chỉ email.",
       friendSuggestions: "Gợi ý bạn bè",
       selectedFriendsCount: "Đã chọn {{count}}",
       selectFriendsHint: "Chọn bạn bè để thêm",
@@ -255,32 +258,39 @@ export default {
 
       // OrderSummary
       orderSummary: "Tóm tắt đơn hàng",
-      unitPrice: "Đơn giá",
-      perPerson: "/ người",
-      learnerCount: "Số người học",
+      unitPrice: "Giá mỗi học viên",
+      learnerCount: "Số học viên",
       subtotal: "Tạm tính",
-      discount: "Giảm giá",
       maxDiscount: "Tối đa:",
-      tuition: "Học phí",
-      totalPayment: "Tổng thanh toán",
-      youSaved: "Bạn tiết kiệm được {{amount}}!",
-      processing: "Đang xử lý...",
+      totalPayment: "Tổng cần thanh toán",
+      processing: "Đang xử lý",
       confirmPayment: "Xác nhận thanh toán",
       free: "Miễn phí",
       scheduleConflictTitle: "Lịch học bị trùng",
       scheduleConflictDesc: "Lịch học của lớp này trùng với lớp bạn đang học:",
       confirmEnroll: "Vẫn đăng ký",
       cancel: "Hủy",
-      removeVoucherTitle: "Xóa mã giảm giá?",
-      removeVoucherDesc:
-        "Bạn có chắc muốn xóa mã {{code}}? Tổng thanh toán sẽ trở về {{totalAmount}} và bạn sẽ mất khoản giảm {{discountAmount}}.",
-      removeVoucherConfirm: "Xóa mã",
+      removeVoucherConfirm: "Xóa",
+      yourClass: "Lớp học của bạn",
+      discounts: "Giảm giá",
+      appliedVouchers: "Mã giảm giá đã áp dụng",
+      totalSavings: "Tổng tiết kiệm",
+      haveVoucherCode: "Bạn có mã giảm giá?",
+      addVoucherCode: "Thêm mã giảm giá khác",
+      recommendedVoucher: "Mã giảm giá đề xuất",
+      noAppliedVouchers: "Chưa áp dụng mã giảm giá",
+      noRecommendedVouchers: "Chưa có mã giảm giá đề xuất",
+      voucherOfferValue: "Giảm {{amount}}",
+      originalPrice: "Giá gốc",
+      youSave: "Bạn tiết kiệm",
+      freeClassNote: "Lớp học này miễn phí. Bạn không cần thanh toán.",
+      confirmEnrollment: "Xác nhận đăng ký",
 
       // VoucherSection
       searchVoucher: "Tìm mã...",
       expiry: "HSD:",
       neverExpires: "Không thời hạn",
-      viewAllOffers: "Xem tất cả ưu đãi →",
+      viewAllOffers: "Xem mã giảm giá",
       voucherCode: "Mã giảm giá",
       appliedCount: "Đã áp dụng {{count}} mã",
       change: "Thay đổi",
@@ -305,7 +315,7 @@ export default {
 
       // VoucherModal
       myOffers: "Ưu đãi của tôi",
-      searchOffers: "Tìm ưu đãi...",
+      searchOffers: "Tìm ưu đãi",
       noOffersTitle: "Hiện chưa có ưu đãi nào",
       noOffersDesc: "Bạn chưa có mã giảm giá nào. Hãy quay lại sau hoặc liên hệ giáo viên để biết thêm chương trình ưu đãi.",
 
@@ -321,14 +331,15 @@ export default {
       manualCodeLabel: "Nhập mã giảm giá",
       manualCodePlaceholder: "VD: GV-ABC123, CAT-XXXXXX",
       applyCode: "Áp dụng",
-      applyingCode: "Đang kiểm tra...",
+      applyingCode: "Đang kiểm tra",
+      loadingVouchers: "Đang tải voucher",
       manualCodeHint:
         "Bạn có thể nhập mã voucher thường hoặc mã đổi điểm CAT-XXXXXX.",
       manualCodeEmpty: "Vui lòng nhập mã giảm giá.",
       manualCodeApplied: "Đã áp dụng mã {{code}}.",
       manualCodeDuplicate: "Mã {{code}} đã được áp dụng.",
       maxVouchersReached: "Chỉ áp dụng tối đa 2 voucher cho mỗi đơn hàng.",
-      notCombinableHint: "Mã này không thể dùng chung với voucher khác.",
+      notCombinableHint: "Không thể dùng chung với voucher khác",
       pointVoucherBadge: "Voucher đổi điểm",
 
       // Lookup / eligibility reasons

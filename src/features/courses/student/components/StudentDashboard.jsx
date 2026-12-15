@@ -572,8 +572,8 @@ const StudentDashboard = ({ t }) => {
                       : null
                     const classTitle = cls.title || cls.name || "Untitled class"
                     const scheduleDays = formatScheduleDays
-                      ? formatScheduleDays(cls.schedule?.days, UNKNOWN_VALUE, " - ", cls.schedule?.startTime, cls.startDate)
-                      : (cls.schedule?.days?.join(" - ") || UNKNOWN_VALUE)
+                      ? formatScheduleDays(cls.schedule?.days, UNKNOWN_VALUE, ", ", cls.schedule?.startTime, cls.startDate)
+                      : (cls.schedule?.days?.join(", ") || UNKNOWN_VALUE)
 
                     const startFormatted = formatScheduleTime && cls.schedule?.startTime
                       ? formatScheduleTime(cls.schedule.startTime, cls.startDate)
@@ -584,7 +584,7 @@ const StudentDashboard = ({ t }) => {
                       : cls.schedule?.endTime
 
                     const scheduleTime = startFormatted && endFormatted
-                      ? `${startFormatted} - ${endFormatted}`
+                      ? `${startFormatted}–${endFormatted}`
                       : UNKNOWN_VALUE
                     const statusLabel = cls.status
                       ? (sc.classStatuses?.[cls.status]

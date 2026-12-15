@@ -173,7 +173,7 @@ const UpcomingSessionSection = ({
                 <span>
                   {sessionStartTime
                     ? sessionEndTime
-                      ? `${formatScheduleTime(sessionStartTime)} - ${formatScheduleTime(sessionEndTime)}`
+                      ? `${formatScheduleTime(sessionStartTime)}–${formatScheduleTime(sessionEndTime)}`
                       : formatScheduleTime(sessionStartTime)
                     : ui.tba || "TBA"}
                 </span>

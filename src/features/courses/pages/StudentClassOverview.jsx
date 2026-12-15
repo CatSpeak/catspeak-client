@@ -41,7 +41,7 @@ const StudentClassOverview = ({ classData = {}, onJoinRoom, onChat }) => {
 
   const nextSessionTime = sessionStartTime
     ? sessionEndTime
-      ? `${formatScheduleTime(rawNs.rawStartTime)} - ${formatScheduleTime(rawNs.rawEndTime)}`
+      ? `${formatScheduleTime(rawNs.rawStartTime)}–${formatScheduleTime(rawNs.rawEndTime)}`
       : formatScheduleTime(rawNs.rawStartTime)
     : ui.tba || "TBA";
 

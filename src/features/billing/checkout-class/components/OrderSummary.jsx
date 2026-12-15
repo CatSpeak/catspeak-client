@@ -1,219 +1,78 @@
-import React, { useState } from "react";
-import VoucherSection from "./VoucherSection";
-import { PillButton } from "@/shared/components/ui/buttons";
+import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-motion"
+import { M3_MOTION } from "@/shared/constants/motion"
+import AnimatedAmount from "./AnimatedAmount"
+import CheckoutAction from "./CheckoutAction"
+import ClassPriceBreakdown from "./ClassPriceBreakdown"
+import PaymentBreakdown from "./PaymentBreakdown"
 import {
-  formatCurrency,
   calculateVoucherDiscountsSequential,
-} from "../../utils/checkoutUtils";
-import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
-import { AlertTriangle } from "lucide-react";
+  formatCurrency,
+} from "../../utils/checkoutUtils"
 
 const OrderSummary = ({
-  // className,
   unitPrice,
   learnersCount,
-  vouchers,
-  suggestedTags,
   selectedVouchers,
-  onToggleVoucher,
-  onRemoveVoucher,
-  onApplyCode,
-  isApplyingCode,
-  onOpenModal,
   onCheckout,
   isProcessing,
-  isVoucherLoading,
   t,
 }) => {
-  const tc = t.billing.checkoutClass;
-  const [voucherToRemove, setVoucherToRemove] = useState(null);
-  const subtotal = unitPrice * learnersCount;
-
-  // CS-14: sequential application, exactly like the instructor service.
-  const { details: discountDetails, totalDiscount } =
-    calculateVoucherDiscountsSequential(selectedVouchers, subtotal);
-  const totalPayment = Math.max(0, subtotal - totalDiscount);
+  const tc = t.billing.checkoutClass
+  const reduceMotion = useReducedMotion()
+  const layoutMotion = {
+    layout: reduceMotion ? false : "position",
+    transition: reduceMotion
+      ? { duration: 0 }
+      : {
+          layout: M3_MOTION.standard.spatial.fast,
+          opacity: M3_MOTION.standard.effects.fast,
+        },
+  }
+  const fadeMotion = {
+    ...layoutMotion,
+    initial: { opacity: 0 },
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
+  }
+  const isFreeClass = unitPrice === 0
+  const subtotal = unitPrice * learnersCount
+  const { details, totalDiscount } = calculateVoucherDiscountsSequential(
+    selectedVouchers,
+    subtotal,
+  )
+  const totalPayment = Math.max(0, subtotal - totalDiscount)
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] rounded-xl shadow-faq-card border border-border dark:border-[#3F3F3F] p-6 sticky top-24 space-y-4">
-      <h2 className="text-xl font-bold text-[#111827] dark:text-white">{tc.orderSummary}</h2>
-
-      <div className="space-y-1">
-        {/* <h3 className="font-bold text-[#111827]">{className}</h3> */}
-        {/* <p className="text-sm text-[#6B7280]">Lớp: {classCode}</p> */}
-      </div>
-
-      <div className="space-y-4 text-sm">
-        <div className="flex justify-between text-gray-600 dark:text-gray-300">
-          <span>{tc.unitPrice}</span>
-          <span className="text-[#111827] dark:text-white">
-            {unitPrice === 0
-              ? tc.free
-              : `${formatCurrency(unitPrice)} ${tc.perPerson}`}
-          </span>
-        </div>
-        <div className="flex justify-between text-gray-600 dark:text-gray-300">
-          <span>{tc.learnerCount}</span>
-          <span className="text-[#111827] dark:text-white">{learnersCount}</span>
-        </div>
-      </div>
-
-      <div className="border-border dark:border-[#3F3F3F] border" />
-
-      <div className="space-y-4">
-        <div className="flex justify-between font-bold text-[#111827] dark:text-white">
-          <span>{tc.subtotal}</span>
-          <span>{subtotal === 0 ? tc.free : formatCurrency(subtotal)}</span>
-        </div>
-
-        {discountDetails.map((voucher) => (
-          <div key={voucher.id} className="flex justify-between text-emerald-700 dark:text-emerald-300">
-            <div className="flex flex-col">
-              <span>
-                {tc.discount} ({voucher.code})
-              </span>
-              {voucher.maxDiscountAmount &&
-                voucher.discountType?.toLowerCase() === "percentage" && (
-                  <span className="text-xs">
-                    {tc.maxDiscount} {formatCurrency(voucher.maxDiscountAmount)}
-                  </span>
-                )}
-            </div>
-            <span>-{formatCurrency(voucher.discountAmount)}</span>
-          </div>
-        ))}
-
-        <div className="flex justify-between text-gray-600 dark:text-neutral-300">
-          <span>{tc.tuition}</span>
-          <span>
-            {totalPayment === 0 ? tc.free : formatCurrency(totalPayment)}
-          </span>
-        </div>
-      </div>
-
-      {unitPrice !== 0 && (
-        <>
-          <div className="border-border dark:border-[#3F3F3F] border" />
-
-          <VoucherSection
-            vouchers={vouchers}
-            suggestedTags={suggestedTags}
-            selectedVouchers={selectedVouchers}
-            onToggleVoucher={onToggleVoucher}
-            onRemoveVoucher={setVoucherToRemove}
-            onApplyCode={onApplyCode}
-            isApplyingCode={isApplyingCode}
-            onOpenModal={onOpenModal}
-            isLoading={isVoucherLoading}
-            t={t}
-          />
-        </>
-      )}
-
-      <div className="border-border dark:border-[#3F3F3F] border" />
-
-      <div>
-        <div className="flex justify-between items-end mb-1">
-          <span className="font-bold text-[#111827] dark:text-white">{tc.totalPayment}</span>
-          <span className="text-2xl font-bold text-[#B20000] dark:text-red-400">
-            {totalPayment === 0 ? tc.free : formatCurrency(totalPayment)}
-          </span>
-        </div>
-        {totalDiscount > 0 && (
-          <p className="text-right text-sm text-emerald-700 dark:text-emerald-300">
-            {tc.youSaved.replace("{{amount}}", formatCurrency(totalDiscount))}
-          </p>
+    <section className="relative flex flex-col gap-4 text-foreground dark:text-white">
+      <h2 className="text-base font-bold">{tc.orderSummary}</h2>
+      <ClassPriceBreakdown {...{ unitPrice, learnersCount, tc }} />
+      <AnimatePresence initial={false} mode="popLayout">
+        {!isFreeClass && details.length > 0 && (
+          <Motion.dl key="deductions" {...fadeMotion} className="relative text-sm text-secondary dark:text-[#AAAAAA]">
+            <AnimatePresence initial={false} mode="popLayout">
+              {details.map(({ id, code, discountAmount }) => (
+                <Motion.div key={id} {...fadeMotion} className="flex justify-between gap-2">
+                  <dt className="min-w-0 break-words">{code}</dt>
+                  <dd className="shrink-0 tabular-nums text-black dark:text-white">
+                    <AnimatedAmount waitForLayout value={formatCurrency(discountAmount ? -discountAmount : 0)} />
+                  </dd>
+                </Motion.div>
+              ))}
+            </AnimatePresence>
+          </Motion.dl>
         )}
-      </div>
+      </AnimatePresence>
+      <PaymentBreakdown
+        originalPrice={subtotal}
+        layoutMotion={layoutMotion}
+        fadeMotion={fadeMotion}
+        {...{ totalDiscount, totalPayment, isFreeClass, tc }}
+      />
+      <Motion.div {...layoutMotion}>
+        <CheckoutAction {...{ onCheckout, isProcessing, isFreeClass, tc }} />
+      </Motion.div>
+    </section>
+  )
+}
 
-      <PillButton
-        fullWidth
-        roundedClass="rounded-xl"
-        className="flex-1 w-full"
-        bgColor={"#B20000"}
-        onClick={() => onCheckout(false)}
-        disabled={isProcessing}
-        loading={isProcessing}
-        loadingText={tc.processing}
-      >
-        {tc.confirmPayment}
-      </PillButton>
-
-      <ConfirmationModal
-        open={!!voucherToRemove}
-        onClose={() => setVoucherToRemove(null)}
-        onConfirm={() => {
-          if (voucherToRemove) {
-            onRemoveVoucher(voucherToRemove.id);
-          }
-          setVoucherToRemove(null);
-        }}
-        title={
-          <div className="flex items-center gap-2.5">
-            <div className="bg-red-50 dark:bg-rose-950/40 text-[#B20000] dark:text-red-400 rounded-full p-2 flex items-center justify-center">
-              <AlertTriangle size={20} />
-            </div>
-            <span className="text-lg font-black text-gray-950 dark:text-white">
-              {tc.removeVoucherTitle}
-            </span>
-          </div>
-        }
-        cancelText={tc.cancel}
-        confirmText={tc.removeVoucherConfirm}
-        confirmVariant="destructive"
-      >
-        <div className="flex flex-col gap-4 mt-2 text-sm text-gray-600 dark:text-neutral-300 leading-relaxed">
-          {voucherToRemove && (
-            <p>
-              {(() => {
-                // M2: vouchers apply sequentially, so removing one changes the
-                // discount by its marginal contribution — not by the standalone
-                // amount computed against the full subtotal.
-                const remaining = (selectedVouchers || []).filter(
-                  (voucher) => voucher.id !== voucherToRemove.id,
-                );
-                const discountWithout =
-                  calculateVoucherDiscountsSequential(
-                    remaining,
-                    subtotal,
-                  ).totalDiscount;
-                const discountAmount = Math.max(
-                  0,
-                  totalDiscount - discountWithout,
-                );
-                const template = tc.removeVoucherDesc || "Remove voucher {{code}}?";
-                const parts = template.split(/({{code}}|{{totalAmount}}|{{discountAmount}})/g);
-                return parts.map((part, idx) => {
-                  if (part === "{{code}}") {
-                    return (
-                      <strong key={idx} className="text-gray-900 dark:text-white font-bold">
-                        {voucherToRemove.code}
-                      </strong>
-                    );
-                  }
-                  if (part === "{{totalAmount}}") {
-                    return (
-                      <strong key={idx} className="text-gray-900 dark:text-white font-bold">
-                        {formatCurrency(totalPayment + discountAmount)}
-                      </strong>
-                    );
-                  }
-                  if (part === "{{discountAmount}}") {
-                    return (
-                      <strong key={idx} className="text-gray-900 dark:text-white font-bold">
-                        {formatCurrency(discountAmount)}
-                      </strong>
-                    );
-                  }
-                  return <React.Fragment key={idx}>{part}</React.Fragment>;
-                });
-              })()}
-            </p>
-          )}
-        </div>
-      </ConfirmationModal>
-    </div>
-  );
-};
-
-export default OrderSummary;
+export default OrderSummary

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react"
+import { exploreBackState } from "../utils/exploreBackNavigation"
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom"
 import { Filter, X } from "lucide-react"
 
@@ -55,11 +56,13 @@ const normalizeExploreLanguage = (value) => {
   return "all"
 }
 
+let lastCatalogVisit
+
 const ExploreCoursesPage = () => {
   const { t, language } = useLanguage()
   const { shouldReduceMotion } = useTabAnimation()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, key: catalogEntryKey } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const isWorkspace = pathname.startsWith("/workspace")
   const c = t.courses || {}
@@ -70,7 +73,11 @@ const ExploreCoursesPage = () => {
   const requestedType = searchParams.get("type")
   const contentType = CATALOG_TYPES.includes(requestedType) ? requestedType : "courses"
   const selectedLanguage = normalizeExploreLanguage(searchParams.get("language"))
-  const [categoryFilters, setCategoryFilters] = useState({})
+  const [categoryFilters, setCategoryFilters] = useState(() =>
+    lastCatalogVisit?.key === catalogEntryKey && lastCatalogVisit.pathname === pathname
+      ? lastCatalogVisit.filters
+      : {},
+  )
   const {
     searchInputValue, appliedSearchQuery, selectedStatus, sortOrder,
     minPriceInput, maxPriceInput,
@@ -291,11 +298,10 @@ const ExploreCoursesPage = () => {
   const handleOpenCourseDetail = (course) => {
     if (!course?.id) return
     const courseId = encodeURIComponent(String(course.id))
-    if (isWorkspace) {
-      navigate(`/workspace/explore-courses/details/${courseId}`)
-    } else {
-      navigate(`/explore-courses/details/${courseId}`)
-    }
+    lastCatalogVisit = { key: catalogEntryKey, pathname, filters: categoryFilters }
+    navigate(`${isWorkspace ? "/workspace" : ""}/explore-courses/details/${courseId}`, {
+      state: exploreBackState,
+    })
   }
 
   const handleOpenClassDetail = (cls) => {
@@ -304,8 +310,10 @@ const ExploreCoursesPage = () => {
     if (cls.isEnrolled) {
       navigate(`/workspace/learning/class/${classId}`)
     } else {
+      lastCatalogVisit = { key: catalogEntryKey, pathname, filters: categoryFilters }
       navigate(
         `${isWorkspace ? "/workspace" : ""}/explore-courses/class/${classId}`,
+        { state: exploreBackState },
       )
     }
   }

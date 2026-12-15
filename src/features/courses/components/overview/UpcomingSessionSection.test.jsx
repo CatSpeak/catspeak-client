@@ -83,8 +83,8 @@ describe("UpcomingSessionSection (M3B Future Session Pill)", () => {
       />,
     )
 
-    expect(html).toContain("12:33 - 16:48")
-    expect(html).not.toContain("19:00 - 19:00")
+    expect(html).toContain("12:33–16:48")
+    expect(html).not.toContain("19:00–19:00")
   })
 
   it("falls back to schedule[0] only when nextSession is absent", () => {
@@ -129,6 +129,6 @@ describe("UpcomingSessionSection (M3B Future Session Pill)", () => {
       />,
     )
 
-    expect(html).toContain("13:44 - 17:59")
+    expect(html).toContain("13:44–17:59")
   })
 })

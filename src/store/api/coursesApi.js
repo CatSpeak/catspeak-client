@@ -801,6 +801,19 @@ const buildDashboardQueryParams = (params = {}) => {
   return queryParams
 }
 
+const transformExploreClassDetail = (response) => {
+  const data = response?.data ?? response
+  const transformedClass = transformClass(data)
+  if (!transformedClass) return null
+  return {
+    ...transformedClass,
+    isEnrolled: data.isEnrolled === true,
+    enrolledCount: data.enrolledCount ?? null,
+    nextSession: transformNextSession(data),
+    teachingProgress: transformTeachingProgress(data),
+  }
+}
+
 export const coursesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // Public Explore Endpoints
@@ -1080,20 +1093,7 @@ export const coursesApi = baseApi.injectEndpoints({
         url: `/explore/classes/${encodePathSegment(id)}`,
         method: "GET",
       }),
-      transformResponse: (response) => {
-        const data = response?.data ?? response
-        if (!data || typeof data !== "object" || Array.isArray(data))
-          return null
-        const transformedClass = transformClass(data)
-        if (!transformedClass) return null
-        return {
-          ...transformedClass,
-          isEnrolled: data.isEnrolled === true,
-          enrolledCount: data.enrolledCount ?? null,
-          nextSession: transformNextSession(data),
-          teachingProgress: transformTeachingProgress(data),
-        }
-      },
+      transformResponse: transformExploreClassDetail,
       providesTags: (result, error, id) => [
         { type: "ClassDetail", id: String(id) },
       ],

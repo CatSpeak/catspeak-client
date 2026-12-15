@@ -4,7 +4,6 @@ import defaultCourseThumbnail from "@/shared/assets/backgrounds/background-accou
 import { ensureDate } from "@/shared/utils/dateUtils"
 
 export { defaultCourseThumbnail, defaultCourseThumbnail as DEFAULT_COURSE_THUMBNAIL }
-export const CLASS_SCHEDULE_SEPARATOR = " | "
 
 const CARD_GRADIENTS = [
   "from-[#8B5CF6]/20 to-[#C084FC]/20 text-[#8B5CF6]",
@@ -437,6 +436,16 @@ export const formatEnrolledCount = (count, { courses, capacity } = {}) => {
   const countLabel = capacity == null ? count : `${count} / ${capacity}`
   return (courses?.enrolledCountLabel || "{{count}} đã đăng ký")
     .replace("{{count}}", countLabel)
+}
+
+export const formatClassEnrollment = (classData, courses) => {
+  const capacity = Number(
+    classData?.capacity ?? classData?.slots ?? classData?.maxStudents,
+  )
+  return formatEnrolledCount(getEnrolledClassCount(classData), {
+    courses,
+    capacity: Number.isFinite(capacity) && capacity > 0 ? capacity : undefined,
+  })
 }
 
 export const getClassEnrollmentIssue = ({
