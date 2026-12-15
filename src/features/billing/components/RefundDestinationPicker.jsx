@@ -6,6 +6,8 @@ import {
   REFUND_DESTINATION,
   isValidNapasAccountNumber,
   normalizeBankHolderName,
+  useConvertBillingRefundToWalletMutation,
+  useResubmitBillingRefundBankDetailsMutation,
   useSelectBillingRefundDestinationMutation,
 } from "../api/billingRefundsApi"
 
@@ -27,10 +29,16 @@ export default function RefundDestinationPicker({
   mt,
   errorCodes,
   onDone,
+  mode = "destination",
 }) {
+  const isCorrection = mode === "correction"
   const [selectDestination, selectState] =
     useSelectBillingRefundDestinationMutation()
-  const [bankOpen, setBankOpen] = useState(false)
+  const [convertToWallet, convertState] =
+    useConvertBillingRefundToWalletMutation()
+  const [resubmitBankDetails, resubmitState] =
+    useResubmitBillingRefundBankDetailsMutation()
+  const [bankOpen, setBankOpen] = useState(isCorrection)
   const [bankSearch, setBankSearch] = useState("")
   const [bankBin, setBankBin] = useState("")
   const [accountNumber, setAccountNumber] = useState("")
@@ -56,11 +64,16 @@ export default function RefundDestinationPicker({
   const handleInstantCredit = async () => {
     setFormError("")
     try {
-      await selectDestination({
-        refundId,
-        destinationType: REFUND_DESTINATION.WalletPaidCredit,
-      }).unwrap()
-      onDone(dt.destinationSuccess || "")
+      if (isCorrection) {
+        await convertToWallet({ refundId }).unwrap()
+        onDone(dt.convertedSuccess || dt.destinationSuccess || "")
+      } else {
+        await selectDestination({
+          refundId,
+          destinationType: REFUND_DESTINATION.WalletPaidCredit,
+        }).unwrap()
+        onDone(dt.destinationSuccess || "")
+      }
     } catch (err) {
       setFormError(resolveError(err, mt.submitError || ""))
     }
@@ -80,39 +93,75 @@ export default function RefundDestinationPicker({
     }
     setFormError("")
     try {
-      await selectDestination({
+      const payload = {
         refundId,
-        destinationType: REFUND_DESTINATION.PayOsBankTransfer,
         bankBin,
         accountNumber,
         confirmAccountNumber,
         accountHolderName: normalizedHolder,
-      }).unwrap()
-      onDone(dt.destinationSuccess || "")
+      }
+      if (isCorrection) {
+        await resubmitBankDetails(payload).unwrap()
+        onDone(dt.correctionSubmitSuccess || dt.destinationSuccess || "")
+      } else {
+        await selectDestination({
+          ...payload,
+          destinationType: REFUND_DESTINATION.PayOsBankTransfer,
+        }).unwrap()
+        onDone(dt.destinationSuccess || "")
+      }
     } catch (err) {
       setFormError(resolveError(err, mt.submitError || ""))
     }
   }
 
+  const isBusy =
+    selectState.isLoading || convertState.isLoading || resubmitState.isLoading
+  const shellTone = isCorrection
+    ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/30"
+    : "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/30"
+  const bannerTone = isCorrection
+    ? "text-rose-900 dark:text-rose-200"
+    : "text-amber-900 dark:text-amber-200"
+  const formTone = isCorrection
+    ? "border-rose-200 dark:border-rose-900/60"
+    : "border-amber-200 dark:border-amber-900/60"
+  const instantTestId = isCorrection
+    ? "refund-convert-to-paid-credit"
+    : "refund-instant-paid-credit"
+  const instantLabel = isCorrection
+    ? dt.convertToPaidCredit || dt.receiveInstantPaidCredit
+    : dt.receiveInstantPaidCredit
+
   return (
     <section
-      data-testid="refund-awaiting-choice"
-      className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30"
+      data-testid={isCorrection ? "refund-bank-correction-picker" : "refund-awaiting-choice"}
+      role={isCorrection ? "alert" : undefined}
+      className={`space-y-3 rounded-xl border p-4 ${shellTone}`}
     >
-      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-        {dt.awaitingChoiceBanner || ""}
-      </p>
+      <div className="space-y-1">
+        <p className={`text-sm font-semibold ${bannerTone}`}>
+          {isCorrection
+            ? dt.correctionBanner || ""
+            : dt.awaitingChoiceBanner || ""}
+        </p>
+        {isCorrection && dt.needsBankCorrectionAccessNote && (
+          <p className={`text-xs ${bannerTone}`}>
+            {dt.needsBankCorrectionAccessNote}
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-col gap-2">
         <button
           type="button"
-          data-testid="refund-instant-paid-credit"
+          data-testid={instantTestId}
           onClick={handleInstantCredit}
-          disabled={selectState.isLoading}
+          disabled={isBusy}
           className={`${BUTTON_PRIMARY} w-full`}
         >
-          {selectState.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-          {dt.receiveInstantPaidCredit || ""}
+          {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+          {instantLabel || ""}
         </button>
         <button
           type="button"
@@ -132,7 +181,7 @@ export default function RefundDestinationPicker({
       {bankOpen && (
         <form
           onSubmit={handleBankSubmit}
-          className="space-y-3 rounded-xl border border-amber-200 bg-white p-3 dark:border-amber-900/60 dark:bg-neutral-900/60"
+          className={`space-y-3 rounded-xl border bg-white p-3 dark:bg-neutral-900/60 ${formTone}`}
         >
           <label className="block space-y-1">
             <span className="text-sm font-medium text-gray-700 dark:text-neutral-200">
@@ -245,10 +294,10 @@ export default function RefundDestinationPicker({
           <button
             type="submit"
             data-testid="refund-drawer-bank-submit"
-            disabled={selectState.isLoading}
+            disabled={isBusy}
             className={BUTTON_PRIMARY}
           >
-            {selectState.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
             {mt.submit || ""}
           </button>
         </form>

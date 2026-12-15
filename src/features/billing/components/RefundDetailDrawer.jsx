@@ -194,7 +194,17 @@ export default function RefundDetailDrawer({ isOpen, refundId, onClose }) {
                 />
               )}
               {status === REFUND_STATUS.NeedsBankCorrection && (
-                <RefundNeedsCorrectionNotice dt={dt} />
+                <>
+                  <RefundNeedsCorrectionNotice dt={dt} />
+                  <RefundDestinationPicker
+                    mode="correction"
+                    refundId={refundId}
+                    dt={dt}
+                    mt={mt}
+                    errorCodes={errorCodes}
+                    onDone={setNotice}
+                  />
+                </>
               )}
               {canWithdraw && (
                 <section className="space-y-2 rounded-xl border border-gray-200 p-4 dark:border-neutral-700">

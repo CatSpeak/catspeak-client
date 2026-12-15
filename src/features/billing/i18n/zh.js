@@ -800,6 +800,16 @@ export default {
       REFUND_SBV_CAP_EXCEEDED: "退款金额超过越南国家银行交易限额。",
       REFUND_USAGE_EXCEEDED_AFTER_SUBMIT:
         "提交后权益已被使用，无法继续退款。",
+      REFUND_INSUFFICIENT_FLOAT:
+        "退款备用金不足以完成本次打款。",
+      REFUND_MAKER_CHECKER_SAME_ADMIN:
+        "经办人与复核人必须为不同的管理员。",
+      REFUND_OVERRIDE_EVIDENCE_REQUIRED:
+        "此管理员干预需要提供证据。",
+      REFUND_OVERRIDE_REASON_REQUIRED:
+        "此管理员干预需要填写原因。",
+      REFUND_WALLET_TOPUP_SPENT:
+        "退款所涉钱包充值已被使用。",
     },
     refunds: {
       tabTitle: "退款历史",
@@ -872,6 +882,15 @@ export default {
         AdminOverrideApplied: "已应用管理员干预",
         T1Committed: "T+1 冲正记账完成",
         T2Disbursed: "T+2 打款完成",
+        Previewed: "已预览退款",
+        TriageNote: "已添加分诊备注",
+        MakerApproved: "经办人已审批",
+        CheckerApproved: "复核人已审批",
+        OverrideCreated: "已创建管理员干预",
+        BankCorrectionConfirmed: "已确认银行信息修正",
+        BankCorrectionReminderSent: "已发送银行信息修正提醒",
+        ConvertedToPaidCredit: "已转换为付费学习点",
+        DestinationFallbackToBank: "已回退至银行转账",
       },
       actorRoles: {
         Learner: "学员",
@@ -965,6 +984,11 @@ export default {
         withdrawReasonPlaceholder: "撤回原因（至少 5 个字符）",
         withdrawnSuccess: "退款申请已撤回。",
         destinationSuccess: "退款去向已更新。",
+        correctionBanner:
+          "您可以立即领取付费学习点，或更新银行信息。已撤销的课程访问权限不会因本次退款而恢复，管理员将在打款前重新确认更新后的银行信息。",
+        convertToPaidCredit: "立即领取付费学习点",
+        correctionSubmitSuccess: "更新后的银行信息已提交管理员确认。",
+        convertedSuccess: "退款已转换为付费学习点。",
         auditTrailTitle: "操作日志",
       },
       triage: {

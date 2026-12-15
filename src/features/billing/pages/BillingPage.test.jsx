@@ -61,27 +61,12 @@ vi.mock("./PlanUsageTab", () => ({
   default: () => <div data-testid="usage" />,
 }))
 
-vi.mock("../api/billingRefundsApi", () => ({
-  REFUND_STATUS: {
-    T0Pending: "T0Pending",
-    AwaitingDestinationChoice: "AwaitingDestinationChoice",
-    PendingApproval: "PendingApproval",
-    PendingSecondApproval: "PendingSecondApproval",
-    ApprovedForDisbursement: "ApprovedForDisbursement",
-    Disbursing: "Disbursing",
-    NeedsBankCorrection: "NeedsBankCorrection",
-    Succeeded: "Succeeded",
-    Rejected: "Rejected",
-    CancelledByUser: "CancelledByUser",
-    Failed: "Failed",
-  },
-  REFUND_DESTINATION: {
-    WalletPaidCredit: "WalletPaidCredit",
-    OriginalGateway: "OriginalGateway",
-    PayOsBankTransfer: "PayOsBankTransfer",
-  },
+vi.mock("../api/billingRefundsApi", async (importOriginal) => ({
+  ...(await importOriginal()),
   useGetBillingRefundsQuery: () => ({ data: { items: mocks.alerts } }),
   useSelectBillingRefundDestinationMutation: () => [vi.fn(), { isLoading: false }],
+  useConvertBillingRefundToWalletMutation: () => [vi.fn(), { isLoading: false }],
+  useResubmitBillingRefundBankDetailsMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 const render = () => renderToStaticMarkup(<BillingPage />)

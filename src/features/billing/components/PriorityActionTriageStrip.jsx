@@ -143,18 +143,16 @@ const PriorityActionTriageStrip = ({
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-2 lg:pl-4">
-                {!isCorrection && (
-                  <button
-                    type="button"
-                    data-testid={`refund-triage-instant-${id}`}
-                    onClick={() => onSelectInstantPaidCredit?.(id)}
-                    disabled={busy}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:opacity-60"
-                  >
-                    <Wallet className="w-4 h-4" />
-                    {refundTriageT.btnInstantPaidCredit}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  data-testid={`refund-triage-instant-${id}`}
+                  onClick={() => onSelectInstantPaidCredit?.(id)}
+                  disabled={busy}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:opacity-60"
+                >
+                  <Wallet className="w-4 h-4" />
+                  {refundTriageT.btnInstantPaidCredit}
+                </button>
                 <button
                   type="button"
                   data-testid={`refund-triage-open-${id}`}

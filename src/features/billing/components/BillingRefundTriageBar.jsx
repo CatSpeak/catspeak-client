@@ -6,6 +6,7 @@ import PriorityActionTriageStrip from "./PriorityActionTriageStrip"
 import {
   REFUND_DESTINATION,
   REFUND_STATUS,
+  useConvertBillingRefundToWalletMutation,
   useGetBillingRefundsQuery,
   useSelectBillingRefundDestinationMutation,
 } from "../api/billingRefundsApi"
@@ -25,6 +26,7 @@ export default function BillingRefundTriageBar() {
   const { data } = useGetBillingRefundsQuery({ page: 1, pageSize: 20 })
   const [selectDestination] =
     useSelectBillingRefundDestinationMutation()
+  const [convertToWallet] = useConvertBillingRefundToWalletMutation()
   const [busyRefundId, setBusyRefundId] = useState(null)
 
   const refundAlerts = useMemo(() => {
@@ -44,10 +46,17 @@ export default function BillingRefundTriageBar() {
   const handleInstantPaidCredit = async (refundId) => {
     setBusyRefundId(refundId)
     try {
-      await selectDestination({
-        refundId,
-        destinationType: REFUND_DESTINATION.WalletPaidCredit,
-      }).unwrap()
+      const alert = refundAlerts.find(
+        (row) => String(row.refundId ?? row.id) === String(refundId),
+      )
+      if (alert?.status === REFUND_STATUS.NeedsBankCorrection) {
+        await convertToWallet({ refundId }).unwrap()
+      } else {
+        await selectDestination({
+          refundId,
+          destinationType: REFUND_DESTINATION.WalletPaidCredit,
+        }).unwrap()
+      }
     } catch (err) {
       const code = err?.data?.errorCode || err?.data?.code
       const msg =

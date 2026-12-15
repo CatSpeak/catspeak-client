@@ -111,6 +111,14 @@ const createHandler = ({ detail = detailFor(), posts } = {}) => ({ url, method, 
     posts?.push({ url: target, body: parseBody(body) })
     return json({ ok: true })
   }
+  if (method === "POST" && target.includes("/bank-details")) {
+    posts?.push({ url: target, body: parseBody(body) })
+    return json({ ok: true })
+  }
+  if (method === "POST" && target.includes("/convert-to-wallet")) {
+    posts?.push({ url: target, body: parseBody(body) })
+    return json({ ok: true })
+  }
   if (method === "POST" && target.includes("/withdraw")) {
     posts?.push({ url: target, body: parseBody(body) })
     return json({ ok: true })
@@ -310,6 +318,56 @@ describe("RefundHistoryTab (Ticket #27D part 2)", () => {
     await waitFor(() => expect(byTestId("refund-needs-bank-correction")).toBeTruthy())
     expect(document.body.textContent).toContain(refundsT.drawer.needsBankCorrectionAccessNote)
     expect(byTestId("refund-withdraw")).toBeFalsy()
+    await flushBillingUpdates()
+  })
+
+  it("resubmits bank details and converts to Paid Credit from NeedsBankCorrection", async () => {
+    const posts = []
+    render(
+      "/billing?tab=refunds&refundId=503",
+      createHandler({
+        detail: detailFor({
+          refundId: 503,
+          refundCode: "RF-503",
+          status: "NeedsBankCorrection",
+        }),
+        posts,
+      }),
+    )
+    await waitFor(() => expect(byTestId("refund-needs-bank-correction")).toBeTruthy())
+    await waitFor(() => expect(byTestId("refund-bank-correction-picker")).toBeTruthy())
+    expect(document.body.textContent).toContain(refundsT.drawer.correctionBanner)
+    expect(document.body.textContent).toContain(refundsT.drawer.needsBankCorrectionAccessNote)
+
+    // Correction mode opens the bank form by default.
+    await waitFor(() => expect(byTestId("refund-drawer-bank-970416")).toBeTruthy())
+    await click(byTestId("refund-drawer-bank-970416"))
+    await setValue(byTestId("refund-drawer-account"), "0123456789")
+    await setValue(byTestId("refund-drawer-confirm"), "0123456789")
+    await setValue(byTestId("refund-drawer-holder"), "nguyễn văn a")
+    await click(byTestId("refund-drawer-bank-submit"))
+
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0].url).toContain("/refunds/503/bank-details")
+    expect(posts[0].body).toMatchObject({
+      bankBin: "970416",
+      accountNumber: "0123456789",
+      confirmAccountNumber: "0123456789",
+      accountHolderName: "NGUYEN VAN A",
+    })
+    await waitFor(() =>
+      expect(document.body.textContent).toContain(refundsT.drawer.correctionSubmitSuccess),
+    )
+
+    const convertBtn = byTestId("refund-convert-to-paid-credit")
+    expect(convertBtn).toBeTruthy()
+    await click(convertBtn)
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1].url).toContain("/refunds/503/convert-to-wallet")
+    expect(posts[1].body).toEqual({})
+    await waitFor(() =>
+      expect(document.body.textContent).toContain(refundsT.drawer.convertedSuccess),
+    )
     await flushBillingUpdates()
   })
 })

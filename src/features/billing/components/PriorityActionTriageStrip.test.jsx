@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { renderBillingRoute } from "../test/billingTestUtils"
 import PriorityActionTriageStrip from "./PriorityActionTriageStrip"
 import enBilling from "../i18n/en"
+import viBilling from "../i18n/vi"
+import jaBilling from "../i18n/ja"
+import zhBilling from "../i18n/zh"
 
 vi.mock("@/shared/context/LanguageContext", async () => {
   const en = (await import("../i18n/en")).default
@@ -91,20 +94,30 @@ describe("PriorityActionTriageStrip refund alerts (Ticket #27D part 2)", () => {
     expect(onOpenRefundDetail).toHaveBeenCalledWith(501)
   })
 
-  it("renders a NeedsBankCorrection card without the instant-credit shortcut", () => {
+  it("renders a NeedsBankCorrection card with both 1-click Paid Credit and bank details", async () => {
+    const onSelectInstantPaidCredit = vi.fn()
+    const onOpenRefundDetail = vi.fn()
     render({
       refundAlerts: [correctionRefund],
-      onSelectInstantPaidCredit: vi.fn(),
-      onOpenRefundDetail: vi.fn(),
+      onSelectInstantPaidCredit,
+      onOpenRefundDetail,
     })
 
     expect(document.body.textContent).toContain(
       refundsT.triage.needsCorrectionTitle,
     )
-    expect(byTestId("refund-triage-instant-503")).toBeFalsy()
+    const instant = byTestId("refund-triage-instant-503")
+    expect(instant).toBeTruthy()
+    expect(instant.className).toContain("min-h-[44px]")
+    expect(instant.textContent).toContain(refundsT.triage.btnInstantPaidCredit)
+    await click(instant)
+    expect(onSelectInstantPaidCredit).toHaveBeenCalledWith(503)
+
     const open = byTestId("refund-triage-open-503")
     expect(open.className).toContain("min-h-[44px]")
     expect(open.textContent).toContain(refundsT.triage.btnBankDetails)
+    await click(open)
+    expect(onOpenRefundDetail).toHaveBeenCalledWith(503)
   })
 
   it("keeps the PastDue subscription alert alongside refund alerts", () => {
@@ -133,5 +146,61 @@ describe("PriorityActionTriageStrip refund alerts (Ticket #27D part 2)", () => {
   it("renders nothing when neither alerts nor overview items exist", () => {
     const view = render({ overview: { families: [], wallet: {} } })
     expect(view.container.textContent).toBe("")
+  })
+})
+
+const collectKeys = (value, prefix = "") =>
+  Object.entries(value || {}).flatMap(([key, entry]) =>
+    entry && typeof entry === "object" && !Array.isArray(entry)
+      ? collectKeys(entry, `${prefix}${key}.`)
+      : [`${prefix}${key}`],
+  ).sort()
+
+describe("billing.refunds 4-locale key parity (Ticket #28D)", () => {
+  const locales = { en: enBilling, vi: viBilling, ja: jaBilling, zh: zhBilling }
+  const enKeys = collectKeys(enBilling.billing.refunds)
+
+  it("keeps billing.refunds keys identical across en, vi, ja and zh", () => {
+    Object.entries(locales).forEach(([locale, billing]) => {
+      expect(collectKeys(billing.billing.refunds), locale).toEqual(enKeys)
+    })
+  })
+
+  it("includes the Ticket #28 audit actions and error codes in every locale", () => {
+    const actions = [
+      "Previewed",
+      "TriageNote",
+      "MakerApproved",
+      "CheckerApproved",
+      "OverrideCreated",
+      "BankCorrectionConfirmed",
+      "BankCorrectionReminderSent",
+      "ConvertedToPaidCredit",
+      "DestinationFallbackToBank",
+    ]
+    const errorCodes = [
+      "REFUND_INSUFFICIENT_FLOAT",
+      "REFUND_MAKER_CHECKER_SAME_ADMIN",
+      "REFUND_OVERRIDE_EVIDENCE_REQUIRED",
+      "REFUND_OVERRIDE_REASON_REQUIRED",
+      "REFUND_WALLET_TOPUP_SPENT",
+    ]
+    const drawerKeys = [
+      "correctionBanner",
+      "convertToPaidCredit",
+      "correctionSubmitSuccess",
+      "convertedSuccess",
+    ]
+    Object.entries(locales).forEach(([locale, billing]) => {
+      actions.forEach((key) =>
+        expect(billing.billing.refunds.auditActions[key], `${locale}:${key}`).toBeTruthy(),
+      )
+      drawerKeys.forEach((key) =>
+        expect(billing.billing.refunds.drawer[key], `${locale}:${key}`).toBeTruthy(),
+      )
+      errorCodes.forEach((key) =>
+        expect(billing.billing.errorCodes[key], `${locale}:${key}`).toBeTruthy(),
+      )
+    })
   })
 })

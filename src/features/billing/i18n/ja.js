@@ -874,6 +874,16 @@ export default {
         "返金額がベトナム国家銀行の取引上限を超えています。",
       REFUND_USAGE_EXCEEDED_AFTER_SUBMIT:
         "送信後に特典が使用されたため、返金を続行できません。",
+      REFUND_INSUFFICIENT_FLOAT:
+        "この支払いに必要な返金資金が不足しています。",
+      REFUND_MAKER_CHECKER_SAME_ADMIN:
+        "作成者と確認者は別の管理者である必要があります。",
+      REFUND_OVERRIDE_EVIDENCE_REQUIRED:
+        "この管理者上書きには証拠が必要です。",
+      REFUND_OVERRIDE_REASON_REQUIRED:
+        "この管理者上書きには理由が必要です。",
+      REFUND_WALLET_TOPUP_SPENT:
+        "返金対象のウォレットチャージは既に使用されています。",
     },
     refunds: {
       tabTitle: "返金履歴",
@@ -950,6 +960,15 @@ export default {
         AdminOverrideApplied: "管理者上書きを適用",
         T1Committed: "T+1 仕訳確定",
         T2Disbursed: "T+2 支払い完了",
+        Previewed: "返金をプレビュー",
+        TriageNote: "トリアージメモを追加",
+        MakerApproved: "作成者が承認",
+        CheckerApproved: "確認者が承認",
+        OverrideCreated: "管理者上書きを作成",
+        BankCorrectionConfirmed: "銀行情報の修正を確認",
+        BankCorrectionReminderSent: "銀行情報修正のリマインダーを送信",
+        ConvertedToPaidCredit: "支払いクレジットに変換",
+        DestinationFallbackToBank: "銀行振込へフォールバック",
       },
       actorRoles: {
         Learner: "学習者",
@@ -1052,6 +1071,12 @@ export default {
         withdrawReasonPlaceholder: "取り下げの理由（5文字以上）",
         withdrawnSuccess: "返金リクエストを取り下げました。",
         destinationSuccess: "返金の受取方法を更新しました。",
+        correctionBanner:
+          "支払いクレジットをすぐに受け取るか、銀行情報を更新できます。取り消されたクラス受講権限はこの返金で復元されず、更新された銀行情報は支払い前に管理者が再確認します。",
+        convertToPaidCredit: "支払いクレジットをすぐに受け取る",
+        correctionSubmitSuccess:
+          "更新した銀行情報を管理者確認へ送信しました。",
+        convertedSuccess: "返金を支払いクレジットに変換しました。",
         auditTrailTitle: "監査ログ",
       },
       triage: {

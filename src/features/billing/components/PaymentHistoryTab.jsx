@@ -27,12 +27,16 @@ const V2_STATUS_TO_LEGACY = {
   Pending: 3,
   PendingPayment: 3,
   Failed: 2,
+  Disputed: 2,
   Underpaid: 2,
   Overpaid: 2,
   LatePaymentReceived: 2,
   Cancelled: 0,
   Expired: 0,
 }
+
+const hasOrderCode = (orderCode) =>
+  typeof orderCode === "string" && orderCode.trim() !== ""
 
 const normalizeV2OrderRow = (order) => ({
   paymentOrderId: order.paymentOrderId ?? order.id,
@@ -116,7 +120,9 @@ export default function PaymentHistoryTab() {
   const v2OrdersByCode = useMemo(() => {
     const map = new Map()
     v2OrdersList.forEach((order) => {
-      if (order?.orderCode != null) map.set(String(order.orderCode), order)
+      if (hasOrderCode(order?.orderCode)) {
+        map.set(String(order.orderCode), order)
+      }
     })
     return map
   }, [v2OrdersList])
@@ -125,18 +131,16 @@ export default function PaymentHistoryTab() {
     const byKey = new Map()
     v2OrdersList.forEach((order) => {
       if (!order) return
-      const key =
-        order.orderCode != null
-          ? `code:${String(order.orderCode)}`
-          : `v2:${String(order.paymentOrderId ?? order.id)}`
+      const key = hasOrderCode(order.orderCode)
+        ? `code:${String(order.orderCode)}`
+        : `v2:${String(order.paymentOrderId ?? order.id)}`
       byKey.set(key, normalizeV2OrderRow(order))
     })
     invoices.forEach((inv) => {
       if (!inv) return
-      const key =
-        inv.orderCode != null
-          ? `code:${String(inv.orderCode)}`
-          : `legacy:${String(inv.paymentId)}`
+      const key = hasOrderCode(inv.orderCode)
+        ? `code:${String(inv.orderCode)}`
+        : `legacy:${String(inv.paymentId)}`
       const existing = byKey.get(key)
       if (!existing) {
         byKey.set(key, inv)
@@ -162,7 +166,7 @@ export default function PaymentHistoryTab() {
           refundTargetInvoice.gatewayDueVnd ?? refundTargetInvoice.totalDueVnd,
       }
     }
-    if (refundTargetInvoice.orderCode == null) return null
+    if (!hasOrderCode(refundTargetInvoice.orderCode)) return null
     return v2OrdersByCode.get(String(refundTargetInvoice.orderCode)) || null
   }, [refundTargetInvoice, v2OrdersByCode])
 

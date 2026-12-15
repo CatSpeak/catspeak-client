@@ -854,6 +854,16 @@ export default {
         "Số tiền hoàn vượt hạn mức giao dịch của Ngân hàng Nhà nước.",
       REFUND_USAGE_EXCEEDED_AFTER_SUBMIT:
         "Quyền lợi đã được sử dụng sau khi gửi yêu cầu nên không thể hoàn tiền.",
+      REFUND_INSUFFICIENT_FLOAT:
+        "Quỹ hoàn tiền không đủ cho khoản chi trả này.",
+      REFUND_MAKER_CHECKER_SAME_ADMIN:
+        "Người lập và người kiểm tra phải là hai quản trị viên khác nhau.",
+      REFUND_OVERRIDE_EVIDENCE_REQUIRED:
+        "Cần có bằng chứng cho can thiệp quản trị này.",
+      REFUND_OVERRIDE_REASON_REQUIRED:
+        "Cần có lý do cho can thiệp quản trị này.",
+      REFUND_WALLET_TOPUP_SPENT:
+        "Khoản nạp ví đã được sử dụng nên không thể hoàn.",
     },
     refunds: {
       tabTitle: "Lịch sử hoàn tiền",
@@ -930,6 +940,15 @@ export default {
         AdminOverrideApplied: "Áp dụng can thiệp quản trị",
         T1Committed: "Đã ghi nhận hạch toán hoàn tiền T+1",
         T2Disbursed: "Đã hoàn tất chi trả T+2",
+        Previewed: "Đã xem trước hoàn tiền",
+        TriageNote: "Thêm ghi chú phân loại",
+        MakerApproved: "Người lập đã duyệt",
+        CheckerApproved: "Người kiểm tra đã duyệt",
+        OverrideCreated: "Tạo can thiệp quản trị",
+        BankCorrectionConfirmed: "Xác nhận sửa thông tin ngân hàng",
+        BankCorrectionReminderSent: "Đã gửi nhắc sửa thông tin ngân hàng",
+        ConvertedToPaidCredit: "Đã chuyển thành tín dụng đã trả",
+        DestinationFallbackToBank: "Chuyển dự phòng sang ngân hàng",
       },
       actorRoles: {
         Learner: "Học viên",
@@ -1028,6 +1047,12 @@ export default {
         withdrawReasonPlaceholder: "Lý do rút yêu cầu (ít nhất 5 ký tự)",
         withdrawnSuccess: "Đã rút yêu cầu hoàn tiền.",
         destinationSuccess: "Đã cập nhật nơi nhận tiền hoàn.",
+        correctionBanner:
+          "Bạn có thể nhận ngay tín dụng đã trả hoặc cập nhật thông tin ngân hàng. Quyền truy cập lớp đã bị thu hồi sẽ không được khôi phục bởi khoản hoàn này, và quản trị viên sẽ xác nhận lại thông tin ngân hàng mới trước khi chi trả.",
+        convertToPaidCredit: "Nhận ngay tín dụng đã trả",
+        correctionSubmitSuccess:
+          "Đã gửi thông tin ngân hàng mới để quản trị viên xác nhận.",
+        convertedSuccess: "Đã chuyển khoản hoàn thành tín dụng đã trả.",
         auditTrailTitle: "Lịch sử thao tác",
       },
       triage: {

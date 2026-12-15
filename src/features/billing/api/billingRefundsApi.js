@@ -144,6 +144,45 @@ export const billingRefundsApi = baseApi.injectEndpoints({
         "BillingSubscriptions",
       ],
     }),
+
+    resubmitBillingRefundBankDetails: builder.mutation({
+      query: ({
+        refundId,
+        bankBin,
+        accountNumber,
+        confirmAccountNumber,
+        accountHolderName,
+      }) => ({
+        url: `v1/billing/refunds/${encodeURIComponent(String(refundId))}/bank-details`,
+        method: "POST",
+        body: {
+          bankBin,
+          accountNumber,
+          confirmAccountNumber,
+          accountHolderName,
+        },
+      }),
+      invalidatesTags: [
+        "RefundHistory",
+        "Wallet",
+        "BillingOrders",
+        "BillingSubscriptions",
+      ],
+    }),
+
+    convertBillingRefundToWallet: builder.mutation({
+      query: ({ refundId }) => ({
+        url: `v1/billing/refunds/${encodeURIComponent(String(refundId))}/convert-to-wallet`,
+        method: "POST",
+        body: {},
+      }),
+      invalidatesTags: [
+        "RefundHistory",
+        "Wallet",
+        "BillingOrders",
+        "BillingSubscriptions",
+      ],
+    }),
   }),
   overrideExisting: false,
 })
@@ -155,4 +194,6 @@ export const {
   useGetBillingRefundDetailQuery,
   useWithdrawBillingRefundMutation,
   useSelectBillingRefundDestinationMutation,
+  useResubmitBillingRefundBankDetailsMutation,
+  useConvertBillingRefundToWalletMutation,
 } = billingRefundsApi

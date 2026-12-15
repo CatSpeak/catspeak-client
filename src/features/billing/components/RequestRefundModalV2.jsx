@@ -279,7 +279,7 @@ function RequestRefundModalBody({ isOpen, onClose, order, onSubmitted }) {
       footerClassName="border-t border-gray-200 bg-gray-50/70 px-6 py-3.5 dark:border-[#3F3F3F] dark:bg-neutral-900/50"
       showCloseButton={true}
       closeLabel={mt.close || "Close"}
-      className="w-full max-w-xl md:max-h-[85vh] rounded-2xl bg-white dark:bg-[#1A1A1A]"
+      className="w-full max-w-xl md:h-auto md:max-h-[85vh] rounded-2xl bg-white dark:bg-[#1A1A1A]"
     >
       <div className="space-y-4" data-testid="refund-modal">
 

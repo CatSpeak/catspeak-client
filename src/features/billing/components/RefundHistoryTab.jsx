@@ -152,7 +152,7 @@ export default function RefundHistoryTab() {
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
-          <div className="relative flex min-h-[44px] w-full sm:w-auto sm:min-w-[200px] items-center gap-2 rounded-full border border-gray-300 bg-white px-3.5 text-sm text-gray-700 focus-within:ring-2 focus-within:ring-cath-red-700/30 dark:border-neutral-600 dark:bg-[#1A1A1A] dark:text-neutral-200">
+          <div className="relative flex min-h-[46px] w-full sm:w-auto sm:min-w-[200px] items-center gap-2 rounded-full border border-gray-300 bg-white px-3.5 text-sm text-gray-700 focus-within:ring-2 focus-within:ring-cath-red-700/30 dark:border-neutral-600 dark:bg-[#1A1A1A] dark:text-neutral-200">
             <Filter className="h-4 w-4 shrink-0 text-gray-400" />
             <span
               className="flex-1 truncate text-sm font-semibold text-gray-800 dark:text-white"
@@ -169,7 +169,7 @@ export default function RefundHistoryTab() {
                 setStatusFilter(event.target.value || "all")
                 setCurrentPage(1)
               }}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 dark:bg-[#1A1A1A] dark:text-white"
+              className="absolute inset-0 min-h-[44px] h-full w-full cursor-pointer opacity-0 dark:bg-[#1A1A1A] dark:text-white"
             >
               {statusOptions.map((option) => (
                 <option

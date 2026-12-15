@@ -857,6 +857,16 @@ export default {
         "The refund amount exceeds the State Bank of Vietnam transaction cap.",
       REFUND_USAGE_EXCEEDED_AFTER_SUBMIT:
         "The benefit was used after submission, so the refund cannot proceed.",
+      REFUND_INSUFFICIENT_FLOAT:
+        "The refund float is insufficient for this disbursement.",
+      REFUND_MAKER_CHECKER_SAME_ADMIN:
+        "The maker and checker must be different administrators.",
+      REFUND_OVERRIDE_EVIDENCE_REQUIRED:
+        "Evidence is required for this admin override.",
+      REFUND_OVERRIDE_REASON_REQUIRED:
+        "A reason is required for this admin override.",
+      REFUND_WALLET_TOPUP_SPENT:
+        "The refunded wallet top-up has already been spent.",
     },
     refunds: {
       tabTitle: "Refund history",
@@ -933,6 +943,15 @@ export default {
         AdminOverrideApplied: "Admin override applied",
         T1Committed: "T+1 reversal committed",
         T2Disbursed: "T+2 disbursement settled",
+        Previewed: "Refund previewed",
+        TriageNote: "Triage note added",
+        MakerApproved: "Approved by maker",
+        CheckerApproved: "Approved by checker",
+        OverrideCreated: "Admin override created",
+        BankCorrectionConfirmed: "Bank correction confirmed",
+        BankCorrectionReminderSent: "Bank correction reminder sent",
+        ConvertedToPaidCredit: "Converted to Paid Credit",
+        DestinationFallbackToBank: "Fallback to bank transfer",
       },
       actorRoles: {
         Learner: "Learner",
@@ -1036,6 +1055,12 @@ export default {
           "Reason for withdrawing (at least 5 characters)",
         withdrawnSuccess: "Refund request withdrawn.",
         destinationSuccess: "Refund destination updated.",
+        correctionBanner:
+          "Paid Credit is available immediately, or update your bank details. Revoked class access is never restored by this refund, and an administrator will re-confirm updated bank details before disbursement.",
+        convertToPaidCredit: "Get Paid Credit instantly",
+        correctionSubmitSuccess:
+          "Updated bank details submitted for admin confirmation.",
+        convertedSuccess: "Refund converted to Paid Credit.",
         auditTrailTitle: "Audit trail",
       },
       triage: {
