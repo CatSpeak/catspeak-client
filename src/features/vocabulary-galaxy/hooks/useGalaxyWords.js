@@ -5,7 +5,8 @@ import {
   useGetFlashcardDecksQuery,
 } from "@/features/ai-tutor/api/flashcardApi"
 import { FEATURES } from "@/shared/config/featureFlags"
-import { useGetGalaxyQuery } from "../api/galaxyApi"
+import { galaxyApi, useGetGalaxyQuery } from "../api/galaxyApi"
+import { mapSystemVocabulary } from "../api/systemVocabulary"
 import { toGalaxyState } from "../core/galaxyState"
 
 // Bảng màu cho cụm (xoay vòng nếu nhiều deck hơn số màu).
@@ -26,13 +27,21 @@ const PALETTE = [
   "#86e0b5",
   "#a8d8ff",
   "#d8c3a5",
+  "#7ee0e0",
+  "#f7a8e0",
+  "#c2e07e",
 ]
 const PAGE_SIZE = 100
+// system-vocabulary cho tối đa 200/trang -> ~37 lượt cho 7.298 từ Word Atlas.
+const SYSTEM_VOCAB_PAGE_SIZE = 200
 const MAX_WORDS = 8000
 const EXCLUDED_DECKS = new Set(["all", "recent-wrong"])
 
 /**
- * Lấy từ vựng thật của người dùng từ API flashcard (catspeak-ai) cho Ngân hà.
+ * Dữ liệu cho Ngân hà, chọn nguồn theo cờ (ưu tiên từ trên xuống):
+ *  1. galaxySystemVocab: kho Word Atlas của hệ thống (useSystemVocabGalaxy).
+ *  2. galaxyApi: payload gọn BE-05 (useCompactGalaxy).
+ *  3. Mặc định: gom từ vựng của người dùng từ API flashcard (useDeckGalaxy):
  *  - Mỗi deck chủ đề là một cụm; nếu chưa có deck chủ đề thì dùng các deck HSK.
  *  - Một thẻ thuộc nhiều deck chỉ xuất hiện một lần (deck chủ đề được ưu tiên).
  *  - Đọc theo trang (cursor) để không phụ thuộc giới hạn limit của server.
@@ -40,9 +49,83 @@ const EXCLUDED_DECKS = new Set(["all", "recent-wrong"])
  * @returns {{ words: Array, clusters: Array, status: "loading"|"ready"|"empty"|"error", error: any, retry: () => void }}
  */
 export function useGalaxyWords({ enabled = true } = {}) {
-  const compact = useCompactGalaxy({ enabled: enabled && FEATURES.galaxyApi })
-  const crawled = useDeckGalaxy({ enabled: enabled && !FEATURES.galaxyApi })
-  return FEATURES.galaxyApi ? compact : crawled
+  const useSystem = FEATURES.galaxySystemVocab
+  const useCompact = !useSystem && FEATURES.galaxyApi
+  const system = useSystemVocabGalaxy({ enabled: enabled && useSystem })
+  const compact = useCompactGalaxy({ enabled: enabled && useCompact })
+  const crawled = useDeckGalaxy({
+    enabled: enabled && !useSystem && !useCompact,
+  })
+  if (useSystem) return system
+  return useCompact ? compact : crawled
+}
+
+/**
+ * Kho Word Atlas của hệ thống (GET /v1/system-vocabulary): đọc hết các trang theo cursor,
+ * mỗi topic thành một cụm. Chưa có tiến độ học (UNLEARNED).
+ */
+function useSystemVocabGalaxy({ enabled }) {
+  const dispatch = useDispatch()
+  const [state, setState] = useState({
+    words: [],
+    clusters: [],
+    status: "loading",
+    error: null,
+  })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!enabled) return undefined
+    let cancelled = false
+    setState((s) => ({ ...s, status: "loading", error: null }))
+
+    const loadAll = async () => {
+      const items = []
+      let cursor = null
+      do {
+        const sub = dispatch(
+          galaxyApi.endpoints.getSystemVocabulary.initiate({
+            cursor,
+            limit: SYSTEM_VOCAB_PAGE_SIZE,
+          }),
+        )
+        try {
+          const page = await sub.unwrap()
+          items.push(...(page.items ?? []))
+          cursor = page.hasMore ? page.nextCursor : null
+        } finally {
+          sub.unsubscribe()
+        }
+      } while (cursor && !cancelled && items.length < MAX_WORDS)
+      return items
+    }
+
+    loadAll()
+      .then((items) => {
+        if (cancelled) return
+        const mapped = mapSystemVocabulary(items.slice(0, MAX_WORDS))
+        const clusters = mapped.clusters.map((c, i) => ({
+          ...c,
+          color: PALETTE[i % PALETTE.length],
+        }))
+        setState({
+          words: mapped.words,
+          clusters,
+          status: mapped.words.length ? "ready" : "empty",
+          error: null,
+        })
+      })
+      .catch((error) => {
+        if (!cancelled)
+          setState({ words: [], clusters: [], status: "error", error })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, attempt, dispatch])
+
+  return { ...state, retry: () => setAttempt((n) => n + 1) }
 }
 
 /** Có BE-05: một payload gọn cho cả Ngân hà (có ETag). */

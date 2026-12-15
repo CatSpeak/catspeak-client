@@ -4,6 +4,7 @@ import {
   GALAXY_CLUSTERS,
   generateMockGalaxyWords,
 } from "../src/features/vocabulary-galaxy/mocks/mockGalaxyData.js"
+import { handleInteractiveScriptMock } from "./interactiveScript.mjs"
 
 const DEFAULT_PORT = Number(process.env.MOCK_API_PORT || 4000)
 
@@ -42,6 +43,33 @@ const GALAXY_WORDS = generateMockGalaxyWords(7000).map((w) => ({
   cluster_id: w.clusterId,
   galaxy_state: w.aState,
 }))
+
+// Kho Word Atlas giả cho GET /api/v1/system-vocabulary (cùng shape SystemVocabularyItemDto của Core API).
+const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
+const SYSTEM_VOCAB = GALAXY_WORDS.map((item, i) => ({
+  id: i + 1,
+  word: item.word,
+  normalizedKey: String(item.word).toLowerCase(),
+  reading: item.pinyin,
+  partOfSpeech: "n.",
+  level: CEFR_LEVELS[i % CEFR_LEVELS.length],
+  topic: item.cluster_id,
+  meaningVi: item.meaning,
+  exampleSentence: "",
+  exampleSentenceVi: "",
+  imageUrl: "",
+  audioUrl: "",
+  accent: "us",
+  datasetId: "word-atlas-open",
+}))
+const encodeVocabCursor = (id) => Buffer.from(JSON.stringify({ id })).toString("base64")
+const decodeVocabCursor = (cursor) => {
+  try {
+    return JSON.parse(Buffer.from(cursor, "base64").toString("utf8")).id || 0
+  } catch {
+    return 0
+  }
+}
 
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
@@ -241,6 +269,61 @@ export async function handleMockRequest(req, res) {
     )
     return sendJson(res, 200, { items, next_cursor: nextCursor })
   }
+
+  // Word Atlas system vocabulary (keyset pagination theo id)
+  if (method === "GET" && pathname === "/api/v1/system-vocabulary") {
+    const params = new URL(req.url || "/", "http://127.0.0.1").searchParams
+    const limit = Number(params.get("limit") || 50)
+    
+    if (!(limit > 0 && limit <= 200)) {
+      return sendJson(res, 400, { message: "Limit must be between 1 and 200." })
+    }
+    
+    const level = params.get("level")?.toUpperCase()
+    const topic = params.get("topic")?.toLowerCase()
+    const search = params.get("search")?.toLowerCase()
+    const filtered = SYSTEM_VOCAB.filter((w) =>
+      (!level || w.level === level) &&
+      (!topic || w.topic === topic) &&
+      (!search || w.normalizedKey.includes(search)),
+    )
+    const afterId = params.get("cursor") ? decodeVocabCursor(params.get("cursor")) : 0
+    const rest = filtered.filter((w) => w.id > afterId)
+    const items = rest.slice(0, limit)
+    const hasMore = rest.length > limit
+    
+    console.log(`[MOCK] ${method} ${pathname} -> 200 (${items.length}/${filtered.length} words)`)
+    
+    return sendJson(res, 200, {
+      items,
+      totalCount: filtered.length,
+      limit,
+      nextCursor: hasMore ? encodeVocabCursor(items[items.length - 1].id) : null,
+      hasMore,
+    })
+  }
+
+  const systemVocabWordMatch = pathname.match(/^\/api\/v1\/system-vocabulary\/([^/]+)$/)
+  if (method === "GET" && systemVocabWordMatch) {
+    const word = decodeURIComponent(systemVocabWordMatch[1])
+    const found =
+      SYSTEM_VOCAB.find((w) => w.word === word) ||
+      SYSTEM_VOCAB.find((w) => w.normalizedKey === word.toLowerCase())
+    console.log(`[MOCK] ${method} ${pathname} -> ${found ? 200 : 404}`)
+    return found
+      ? sendJson(res, 200, found)
+      : sendJson(res, 404, { message: `Word '${word}' was not found in the system vocabulary.` })
+  }
+
+  // Interactive Script + Sổ tay từ vựng
+  const handledInteractive = await handleInteractiveScriptMock(req, res, {
+    method,
+    pathname,
+    searchParams: new URL(req.url || "/", "http://127.0.0.1").searchParams,
+    sendJson,
+    readBody,
+  })
+  if (handledInteractive) return
 
   // Fallback for unhandled endpoints so background calls don't trigger 500s
   console.log(`[MOCK] Unhandled ${method} ${pathname} -> 200 {}`)

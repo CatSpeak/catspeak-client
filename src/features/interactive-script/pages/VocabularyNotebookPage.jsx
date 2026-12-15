@@ -10,7 +10,7 @@ import { VocabularyEmptyState } from "../components/vocabulary-notebook/Vocabula
 import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/DeleteWordConfirmModal"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
-const VocabularyNotebookPage = () => {
+const VocabularyNotebookPage = ({ hideTitle = false }) => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
 
@@ -45,7 +45,10 @@ const VocabularyNotebookPage = () => {
 
   return (
     <div className="w-full">
-      <VocabularyNotebookHeader totalWords={allWordsCount} />
+      <VocabularyNotebookHeader
+        totalWords={allWordsCount}
+        hideTitle={hideTitle}
+      />
 
       <div className="px-4 pb-4">
         {isFetching && allWordsCount === 0 ? (

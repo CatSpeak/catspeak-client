@@ -1,6 +1,7 @@
 export const MOCK_SCRIPTS_POOL = [
   {
     id: "script-halloween",
+    language: "English",
     topic: "Halloween",
     tag: "Halloween",
     titlePart1: "Happy",
@@ -123,6 +124,7 @@ export const MOCK_SCRIPTS_POOL = [
   },
   {
     id: "script-coffee",
+    language: "English",
     topic: "Coffee Culture",
     tag: "Coffee Culture",
     titlePart1: "Vietnamese",

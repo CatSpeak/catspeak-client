@@ -91,12 +91,12 @@ export const navSections = [
         icon: Mic,
         lang: "zh",
       },
-      {
-        key: "vocabularyNotebook",
-        path: "/ai-tutor/vocabulary-notebook",
-        icon: Layers,
-        lang: "zh",
-      },
+      // {
+      //   key: "vocabularyNotebook",
+      //   path: "/ai-tutor/vocabulary-notebook",
+      //   icon: Layers,
+      //   lang: "zh",
+      // },
       {
         key: "historyProgress",
         path: "/ai-tutor/history-progress",
@@ -145,17 +145,11 @@ export const navSections = [
           },
           { key: "profile", path: "/workspace/profile", icon: User },
           { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-          {
-            key: "vocabularyNotebook",
-            label: "Sổ từ vựng",
-            path: "/workspace/vocabulary",
-            icon: Bookmark,
-          },
-          ...(FEATURES.vocabPractice
-            ? [{ key: "vocabularyPractice", path: "/workspace/vocabulary-practice", icon: Keyboard, lang: "zh" }]
-            : []),
+          // ...(FEATURES.vocabPractice
+          //   ? [{ key: "vocabularyPractice", path: "/workspace/vocabulary-practice", icon: Keyboard, lang: "zh" }]
+          //   : []),
           ...(FEATURES.vocabGalaxy
-            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit, lang: "zh" }]
+            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit, lang: "en" }]
             : []),
           {
             key: "myCalendar",
@@ -341,12 +335,12 @@ export const navLinks = [
         icon: Mic,
         lang: "zh",
       },
-      {
-        key: "vocabularyNotebook",
-        path: "/ai-tutor/vocabulary-notebook",
-        icon: Layers,
-        lang: "zh",
-      },
+      // {
+      //   key: "vocabularyNotebook",
+      //   path: "/ai-tutor/vocabulary-notebook",
+      //   icon: Layers,
+      //   lang: "zh",
+      // },
       {
         key: "historyProgress",
         path: "/ai-tutor/history-progress",
@@ -416,17 +410,11 @@ export const navLinks = [
           },
           { key: "profile", path: "/workspace/profile", icon: User },
           { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-          {
-            key: "vocabularyNotebook",
-            label: "Sổ từ vựng",
-            path: "/workspace/vocabulary",
-            icon: Bookmark,
-          },
-          ...(FEATURES.vocabPractice
-            ? [{ key: "vocabularyPractice", path: "/workspace/vocabulary-practice", icon: Keyboard, lang: "zh" }]
-            : []),
+          // ...(FEATURES.vocabPractice
+          //   ? [{ key: "vocabularyPractice", path: "/workspace/vocabulary-practice", icon: Keyboard, lang: "zh" }]
+          //   : []),
           ...(FEATURES.vocabGalaxy
-            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit, lang: "zh" }]
+            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit, lang: "en" }]
             : []),
           {
             key: "myCalendar",
