@@ -105,6 +105,8 @@ const PostContent = ({
         "data-hashtag",
         "role",
         "tabindex",
+        "loading",
+        "decoding",
       ],
     })
     return parseContentSegments(sanitized)

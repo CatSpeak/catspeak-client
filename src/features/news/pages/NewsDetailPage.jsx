@@ -1,12 +1,15 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { useParams, useNavigate, Link } from "react-router-dom"
+import { useDispatch, useStore } from "react-redux"
 import NewsDetailActionBar from "../components/NewsDetailActionBar"
 import {
   useGetPostByIdQuery,
-  useGetPostBySlugQuery,
+  useGetPublicPostBySlugQuery,
   useGetSharedPostQuery,
   useGetPostReactionsQuery,
 } from "@/store/api/social/postsApi"
+import { updatePostInCaches } from "@/store/api/social/utils/postsCacheUtils"
+import { useAuth } from "@/features/auth"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import useSharePost from "@/shared/hooks/useSharePost"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -31,6 +34,9 @@ const NewsDetailPage = () => {
   const { lang: paramLang, slug } = useParams()
 
   const navigate = useNavigate()
+  const dispatch = useDispatch()
+  const store = useStore()
+  const { user } = useAuth()
   const { t, language } = useLanguage()
   const lang = paramLang || language || "vi"
   const commentsRef = useRef(null)
@@ -48,7 +54,7 @@ const NewsDetailPage = () => {
     data: slugData,
     isLoading: slugLoading,
     error: slugError,
-  } = useGetPostBySlugQuery(slug, { skip: !isSlug })
+  } = useGetPublicPostBySlugQuery(slug, { skip: !isSlug })
 
   const {
     data: normalData,
@@ -107,6 +113,37 @@ const NewsDetailPage = () => {
   const { data: postReactions } = useGetPostReactionsQuery(postId, {
     skip: !postId,
   })
+
+  // Because getPublicPostBySlug intentionally omits Authorization so Cloudflare can
+  // cache public articles for logged-in users too, hydrate currentUserReaction from
+  // the lightweight authenticated /reactions endpoint once it loads.
+  const currentAccountId = user?.accountId ?? user?.id ?? null
+  useEffect(() => {
+    if (!postId || !postReactions || !currentAccountId) return
+    const reactionGroups = [
+      ["Like", postReactions.like || postReactions.Like || []],
+      ["Love", postReactions.love || postReactions.Love || []],
+      ["Haha", postReactions.haha || postReactions.Haha || []],
+    ]
+    let resolvedReaction = null
+    let totalCount = 0
+    for (const [typeName, users] of reactionGroups) {
+      if (!Array.isArray(users)) continue
+      totalCount += users.length
+      if (
+        !resolvedReaction &&
+        users.some((u) => String(u?.accountId) === String(currentAccountId))
+      ) {
+        resolvedReaction = typeName
+      }
+    }
+
+    updatePostInCaches(store.getState(), dispatch, postId, (draft) => {
+      draft.currentUserReaction = resolvedReaction
+      draft.totalReactions = totalCount
+    })
+  }, [postId, postReactions, currentAccountId, dispatch, store])
+
   const { handleReact } = usePostReaction(newsItem)
 
   const {

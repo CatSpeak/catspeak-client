@@ -166,6 +166,17 @@ export const postsApi = socialApi.injectEndpoints({
         ];
       },
     }),
+    getPublicPostBySlug: builder.query({
+      query: (slug) => `/Post/slug/${slug}`,
+      providesTags: (result, error, slug) => {
+        const pId = result?.data?.postId || result?.postId;
+        return [
+          { type: "Post", id: `public-${String(slug)}` },
+          ...(pId ? [{ type: "Post", id: String(pId) }] : []),
+          "Post",
+        ];
+      },
+    }),
     getSharedPost: builder.query({
       query: (shareToken) => `/Post/shared/${shareToken}`,
       providesTags: (result, error, id) => {
@@ -403,6 +414,7 @@ export const {
   useGetLandingPostsQuery,
   useGetPostByIdQuery,
   useGetPostBySlugQuery,
+  useGetPublicPostBySlugQuery,
   useLazyGetPostByIdQuery,
   useLazyGetPostBySlugQuery,
   useGetSharedPostQuery,
