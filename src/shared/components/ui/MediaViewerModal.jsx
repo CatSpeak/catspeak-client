@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react"
 import { createPortal } from "react-dom"
-import { X, RotateCcw, ChevronLeft, ChevronRight, ImageOff } from "lucide-react"
+import { X, RotateCcw, ChevronLeft, ChevronRight, ImageOff, Loader2 } from "lucide-react"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
@@ -26,6 +26,7 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [currentIndex, setCurrentIndex] = useState(initialIndex)
   const [failedMediaUrl, setFailedMediaUrl] = useState(null)
+  const [loadedMediaUrl, setLoadedMediaUrl] = useState(null)
 
   // Touch swipe gesture refs for mobile/tablet
   const touchStartRef = useRef({ x: 0, y: 0, time: 0 })
@@ -51,11 +52,32 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
         ? rawMediaUrl.trim()
         : getSafeMediaUrl(rawMediaUrl)
   useScrollLock(Boolean(activeMedia && safeMediaUrl))
-  const { url: resolvedMediaUrl, error: authMediaError } =
-    useAuthenticatedMediaUrl(safeMediaUrl || "")
+  const {
+    url: resolvedMediaUrl,
+    isLoading: isAuthMediaLoading,
+    error: authMediaError,
+  } = useAuthenticatedMediaUrl(safeMediaUrl || "")
   const hasMediaError =
     Boolean(authMediaError) ||
     (Boolean(resolvedMediaUrl) && failedMediaUrl === resolvedMediaUrl)
+  const isFetchingMedia =
+    !hasMediaError && (isAuthMediaLoading || !resolvedMediaUrl)
+  const isImageLoaded =
+    Boolean(resolvedMediaUrl) && loadedMediaUrl === resolvedMediaUrl
+  const showLoadingSpinner =
+    !hasMediaError &&
+    (isFetchingMedia || (mediaType === "Image" && !isImageLoaded))
+
+  const handleImgRef = useCallback(
+    (node) => {
+      if (node && resolvedMediaUrl && node.complete && node.naturalWidth > 0) {
+        setLoadedMediaUrl((prev) =>
+          prev === resolvedMediaUrl ? prev : resolvedMediaUrl,
+        )
+      }
+    },
+    [resolvedMediaUrl],
+  )
   const fileName =
     typeof activeMedia === "string"
       ? "Preview Image"
@@ -295,20 +317,36 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
         </div>
       )}
 
+      {showLoadingSpinner && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Loading media"
+          className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
+        >
+          <div className="flex items-center justify-center rounded-2xl bg-neutral-900/80 p-5 text-white border border-white/10 backdrop-blur-md shadow-xl">
+            <Loader2 className="h-8 w-8 animate-spin text-white" aria-hidden="true" />
+          </div>
+          <span className="sr-only">Loading media</span>
+        </div>
+      )}
+
       {hasMediaError ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900/80 px-6 py-8 text-neutral-300">
           <ImageOff className="h-8 w-8 text-neutral-400" />
           <span className="text-sm">{fileName}</span>
         </div>
-      ) : mediaType === "Image" ? (
+      ) : isFetchingMedia ? null : mediaType === "Image" ? (
         <img
-          key={resolvedMediaUrl || safeMediaUrl}
-          src={resolvedMediaUrl || undefined}
+          ref={handleImgRef}
+          key={resolvedMediaUrl}
+          src={resolvedMediaUrl}
           alt={fileName}
-          onError={() => resolvedMediaUrl && setFailedMediaUrl(resolvedMediaUrl)}
-          className={`max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform ${
-            isDragging ? "duration-0" : "duration-100 ease-out"
-          }`}
+          onLoad={() => setLoadedMediaUrl(resolvedMediaUrl)}
+          onError={() => setFailedMediaUrl(resolvedMediaUrl)}
+          className={`max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-[transform,opacity] ${
+            isDragging ? "duration-0" : "duration-150 ease-out"
+          } ${isImageLoaded ? "opacity-100" : "opacity-0 pointer-events-none"}`}
           style={{
             transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
           }}
@@ -316,11 +354,11 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
         />
       ) : (
         <video
-          key={resolvedMediaUrl || safeMediaUrl}
-          src={resolvedMediaUrl || undefined}
+          key={resolvedMediaUrl}
+          src={resolvedMediaUrl}
           controls
           autoPlay
-          onError={() => resolvedMediaUrl && setFailedMediaUrl(resolvedMediaUrl)}
+          onError={() => setFailedMediaUrl(resolvedMediaUrl)}
           className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
           onMouseDown={(e) => e.stopPropagation()}
         />
