@@ -267,6 +267,7 @@ const NewsDetailPage = () => {
                 <PostContent
                   html={newsItem.content}
                   contentUrl={newsItem.contentUrl || newsItem.ContentUrl}
+                  fallback={newsItem.excerpt}
                   className="[&>div:first-child>:first-child]:!mt-0 [&_img]:!shadow-none [&_figure]:max-w-full [&_iframe]:max-w-full [&_video]:max-w-full [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
                 />
 
