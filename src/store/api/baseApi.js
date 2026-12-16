@@ -651,6 +651,7 @@ export const baseApi = createApi({
     "InstructorBankAccounts",
     "InstructorTaxProfile",
     "InstructorB2BInvoices",
+    "InstructorPayouts",
     "RefundHistory",
     "Wallet",
     "BillingOrders",

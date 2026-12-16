@@ -86,10 +86,13 @@ vi.mock("../checkout/components/PaymentMethodSelector", () => ({
   },
 }))
 vi.mock("../checkout/components/PaymentSummaryBox", () => ({
-  default: ({ onSubmit }) => (
-    <button type="button" data-testid="summary-submit" onClick={onSubmit}>
-      Pay
-    </button>
+  default: ({ onSubmit, children }) => (
+    <div>
+      {children}
+      <button type="button" data-testid="summary-submit" onClick={onSubmit}>
+        Pay
+      </button>
+    </div>
   ),
 }))
 vi.mock("../components/PayOSQrCheckoutPanel", () => ({
@@ -265,6 +268,41 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       useWallet: false,
     })
     expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeTruthy()
+  })
+
+  it("clears a prior 403 WALLET_FROZEN banner when a later checkout attempt succeeds", async () => {
+    apiMocks.checkout.mockReturnValueOnce({
+      unwrap: () =>
+        Promise.reject({ status: 403, data: { errorCode: "WALLET_FROZEN" } }),
+    })
+    const rendered = mount()
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(
+      rendered.querySelector('[data-testid="wallet-frozen-banner"]'),
+    ).toBeTruthy()
+
+    apiMocks.checkout.mockReturnValueOnce({
+      unwrap: () =>
+        Promise.resolve({ paymentId: 9, orderCode: "555", checkoutUrl: null }),
+    })
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(
+      rendered.querySelector('[data-testid="wallet-frozen-banner"]'),
+    ).toBeNull()
+    expect(navMocks.navigate).toHaveBeenCalledWith(
+      "/billing/result?orderCode=555",
+    )
   })
 
   it("redirects a PayPal order through the provider-pinned URL validator", async () => {

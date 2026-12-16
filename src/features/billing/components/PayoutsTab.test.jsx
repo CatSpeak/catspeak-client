@@ -8,8 +8,24 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   isTeacher: true,
   queryCalls: [],
+  overviewCalls: [],
+  itemsCalls: [],
   queryResult: {
     data: [],
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  },
+  overviewResult: {
+    data: null,
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  },
+  itemsResult: {
+    data: { items: [], page: 1, pageSize: 10, totalCount: 0 },
     isLoading: false,
     isError: false,
     isFetching: false,
@@ -57,6 +73,16 @@ vi.mock("../api/payoutsApi", () => ({
     mocks.queryCalls.push(args)
     return mocks.queryResult
   },
+  useGetInstructorPayoutOverviewQuery: (...args) => {
+    mocks.overviewCalls.push(args)
+    return mocks.overviewResult
+  },
+  useGetInstructorPayoutItemsQuery: (...args) => {
+    mocks.itemsCalls.push(args)
+    return mocks.itemsResult
+  },
+  useCreateOnDemandPayoutMutation: () => [vi.fn(), { isLoading: false }],
+  useCancelOnDemandPayoutMutation: () => [vi.fn(), { isLoading: false }],
   useGetInstructorTaxProfileQuery: () => ({
     data: null,
     isLoading: false,
@@ -116,8 +142,24 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     mocks.navigate.mockClear()
     mocks.isTeacher = true
     mocks.queryCalls = []
+    mocks.overviewCalls = []
+    mocks.itemsCalls = []
     mocks.queryResult = {
       data: [],
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }
+    mocks.overviewResult = {
+      data: null,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }
+    mocks.itemsResult = {
+      data: { items: [], page: 1, pageSize: 10, totalCount: 0 },
       isLoading: false,
       isError: false,
       isFetching: false,
@@ -130,6 +172,8 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     render()
 
     expect(mocks.queryCalls[0][1]).toEqual({ skip: true })
+    expect(mocks.overviewCalls[0][1]).toEqual({ skip: true })
+    expect(mocks.itemsCalls[0][1]).toEqual({ skip: true })
   })
 
   it("renders payout rows with status and amounts, and links to revenue/bank settings", () => {

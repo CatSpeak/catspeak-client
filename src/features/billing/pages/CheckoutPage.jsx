@@ -138,6 +138,7 @@ const CheckoutPage = () => {
 
   const handleCheckoutSubmit = async () => {
     if (!effectivePlan) return
+    setCheckoutWalletFrozen(false)
     await runLocked(async () => {
       try {
         const origin = window.location.origin

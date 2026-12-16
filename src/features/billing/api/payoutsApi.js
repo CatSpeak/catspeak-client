@@ -19,6 +19,11 @@ export const normalizeB2BInvoices = (response) => normalizePayoutHistory(respons
 
 const TAX_BASE_URL = "v1/billing/instructor"
 
+const generateIdempotencyKey = () =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
 export const payoutsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getPayoutHistory: builder.query({
@@ -65,6 +70,39 @@ export const payoutsApi = baseApi.injectEndpoints({
         params: { grossPayoutVnd },
       }),
     }),
+    // Ticket #31: instructor payout readiness, overview, items, on-demand & self-cancel.
+    getInstructorPayoutOverview: builder.query({
+      query: () => `${TAX_BASE_URL}/payout-overview`,
+      providesTags: [
+        "InstructorPayouts",
+        "InstructorBankAccounts",
+        "InstructorTaxProfile",
+      ],
+    }),
+    getInstructorPayoutItems: builder.query({
+      query: ({ page = 1, pageSize = 20 } = {}) => ({
+        url: `${TAX_BASE_URL}/payout-items`,
+        params: { page, pageSize },
+      }),
+      providesTags: ["InstructorPayouts"],
+    }),
+    createOnDemandPayout: builder.mutation({
+      query: ({ sourceType }) => ({
+        url: `${TAX_BASE_URL}/payouts/on-demand`,
+        method: "POST",
+        body: { sourceType },
+        headers: { "Idempotency-Key": generateIdempotencyKey() },
+      }),
+      invalidatesTags: ["InstructorPayouts"],
+    }),
+    cancelOnDemandPayout: builder.mutation({
+      query: ({ itemId, reason }) => ({
+        url: `${TAX_BASE_URL}/payouts/${encodeURIComponent(itemId)}/cancel`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: ["InstructorPayouts"],
+    }),
   }),
   overrideExisting: false,
 })
@@ -78,4 +116,8 @@ export const {
   useSubmitInstructorB2BInvoiceMutation,
   useGetInstructorTaxPreviewQuery,
   useLazyGetInstructorTaxPreviewQuery,
+  useGetInstructorPayoutOverviewQuery,
+  useGetInstructorPayoutItemsQuery,
+  useCreateOnDemandPayoutMutation,
+  useCancelOnDemandPayoutMutation,
 } = payoutsApi
