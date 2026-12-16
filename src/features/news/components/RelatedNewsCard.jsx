@@ -11,9 +11,11 @@ const RelatedNewsCard = ({ news }) => {
   const { t, language } = useLanguage()
   const labels = t.news?.newsDetail
   const image = news.media?.find(
-    (item) => item.mediaType === "Image" && item.mediaUrl,
+    (item) => item.mediaType === "Image" && (item.mobileUrl || item.desktopUrl || item.mediaUrl),
   )
-  const imageUrl = image ? getImageUrl(image.mediaUrl) : null
+  const imageUrl = image
+    ? getImageUrl(image.mobileUrl || image.desktopUrl || image.mediaUrl)
+    : null
   const [failedImage, setFailedImage] = useState(null)
   const timeAgo = getTranslatedTimeAgo(
     news.createDate,

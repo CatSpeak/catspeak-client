@@ -24,7 +24,22 @@ const NewsArticleHeader = ({ newsItem }) => {
 
   const images = (newsItem.media || [])
     .filter((item) => item.mediaType === "Image" && item.mediaUrl)
-    .map((item) => ({ url: getImageUrl(item.mediaUrl), alt: newsItem.title }))
+    .map((item) => {
+      const fullUrl = getImageUrl(item.mediaUrl)
+      const mobileUrl = item.mobileUrl ? getImageUrl(item.mobileUrl) : null
+      const desktopUrl = item.desktopUrl ? getImageUrl(item.desktopUrl) : null
+      const srcSetParts = []
+      if (mobileUrl) srcSetParts.push(`${mobileUrl} 480w`)
+      if (desktopUrl) srcSetParts.push(`${desktopUrl} 960w`)
+      if (fullUrl) srcSetParts.push(`${fullUrl} 1920w`)
+      const srcSet = srcSetParts.length > 1 ? srcSetParts.join(", ") : undefined
+      return {
+        url: desktopUrl || fullUrl,
+        srcSet,
+        sizes: srcSet ? "(max-width: 767px) 480px, 960px" : undefined,
+        alt: newsItem.title,
+      }
+    })
   const timeAgo = getTranslatedTimeAgo(
     newsItem.createDate,
     t.news?.newsCard?.timeAgo,

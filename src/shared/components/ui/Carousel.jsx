@@ -233,6 +233,8 @@ const Carousel = ({
                   ) : (
                     <img
                       src={slides[currentIndex].url}
+                      srcSet={slides[currentIndex].srcSet}
+                      sizes={slides[currentIndex].sizes}
                       alt={slides[currentIndex].alt || `Slide ${currentIndex}`}
                       loading="lazy"
                       decoding="async"
