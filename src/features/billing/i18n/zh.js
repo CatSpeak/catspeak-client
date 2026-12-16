@@ -203,6 +203,7 @@ export default {
       done: "完成"
     },
     checkoutClass: {
+      retry: "重试",
       // Breadcrumb
       breadcrumbHome: "首页",
       breadcrumbExplore: "探索课程",
@@ -242,6 +243,8 @@ export default {
       payer: "（付款人）",
       totalLearners: "学员总数：",
       addLearnerError: "添加学员时发生错误",
+      noFriends: "没有可添加的好友",
+      noFriendsDescription: "你仍可输入电子邮箱地址来添加学员。",
       friendSuggestions: "好友推荐",
       selectedFriendsCount: "已选 {{count}} 人",
       selectFriendsHint: "选择要添加的好友",
@@ -249,32 +252,39 @@ export default {
 
       // OrderSummary
       orderSummary: "订单摘要",
-      unitPrice: "单价",
-      perPerson: "/ 人",
+      unitPrice: "每位学员的价格",
       learnerCount: "学员人数",
       subtotal: "小计",
-      discount: "折扣",
       maxDiscount: "最高：",
-      tuition: "学费",
       totalPayment: "应付总额",
-      youSaved: "您节省了 {{amount}}!",
-      processing: "处理中...",
+      processing: "处理中",
       confirmPayment: "确认支付",
       free: "免费",
       scheduleConflictTitle: "时间冲突",
       scheduleConflictDesc: "此课程的时间与您当前注册的课程冲突：",
       confirmEnroll: "继续注册",
       cancel: "取消",
-      removeVoucherTitle: "删除优惠码？",
-      removeVoucherDesc:
-        "确定要删除代码 {{code}} 吗？付款总额将恢复为 {{totalAmount}}，您将失去 {{discountAmount}} 的折扣。",
-      removeVoucherConfirm: "删除优惠码",
+      removeVoucherConfirm: "移除",
+      yourClass: "您的课程",
+      discounts: "优惠",
+      appliedVouchers: "已使用的优惠券",
+      totalSavings: "共节省",
+      haveVoucherCode: "有优惠码吗？",
+      addVoucherCode: "添加另一张优惠券",
+      recommendedVoucher: "推荐优惠券",
+      noAppliedVouchers: "尚未使用优惠券",
+      noRecommendedVouchers: "暂无推荐优惠券",
+      voucherOfferValue: "减免 {{amount}}",
+      originalPrice: "原价",
+      youSave: "您节省",
+      freeClassNote: "本课程免费，无需付款。",
+      confirmEnrollment: "确认报名",
 
       // VoucherSection
       searchVoucher: "搜索优惠码...",
       expiry: "有效期：",
       neverExpires: "永久有效",
-      viewAllOffers: "查看所有优惠 →",
+      viewAllOffers: "查看所有优惠券",
       voucherCode: "优惠码",
       appliedCount: "已使用 {{count}} 个优惠码",
       change: "更改",
@@ -299,7 +309,7 @@ export default {
 
       // VoucherModal
       myOffers: "我的优惠",
-      searchOffers: "搜索优惠...",
+      searchOffers: "搜索优惠",
       noOffersTitle: "暂无可用优惠",
       noOffersDesc: "您还没有优惠码。请稍后再来或联系讲师了解优惠活动。",
 
@@ -315,13 +325,14 @@ export default {
       manualCodeLabel: "输入优惠码",
       manualCodePlaceholder: "如 GV-ABC123 / CAT-XXXXXX",
       applyCode: "应用",
-      applyingCode: "验证中...",
+      applyingCode: "验证中",
+      loadingVouchers: "正在加载优惠券",
       manualCodeHint: "可输入普通优惠码或 CAT-XXXXXX 积分兑换码。",
       manualCodeEmpty: "请输入优惠码。",
       manualCodeApplied: "优惠码 {{code}} 已应用。",
       manualCodeDuplicate: "优惠码 {{code}} 已应用。",
       maxVouchersReached: "每个订单最多可使用 2 张优惠券。",
-      notCombinableHint: "此优惠码不能与其他优惠券叠加使用。",
+      notCombinableHint: "不可与其他优惠券同用",
       pointVoucherBadge: "积分优惠券",
 
       // Lookup / eligibility reasons

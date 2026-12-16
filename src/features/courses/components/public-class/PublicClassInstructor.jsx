@@ -1,112 +1,171 @@
-import React, { useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { BadgeCheck, Briefcase } from "lucide-react"
+import React from "react"
+import { Link, useLocation } from "react-router-dom"
+import { BadgeCheck, BookOpen, Briefcase, Clock, GraduationCap, Star } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getSafeMediaUrl } from "../../utils/courseUtils"
+import Avatar from "@/shared/components/ui/Avatar"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
+import { useGetExploreTeacherDetailQuery } from "@/store/api/exploreTeachersApi"
+import {
+  parseLanguages,
+  getLanguageExperienceList,
+  getLocalizedLanguageName,
+} from "@/features/landing/utils/instructorUtils"
 import { getTeacherSlugOrId } from "../../utils/teacherUtils"
-import { parseLanguages, getExperienceBadgeText } from "@/features/landing/utils/instructorUtils"
 
-const PublicClassInstructor = ({ classData }) => {
-  const navigate = useNavigate()
+const PublicClassInstructor = ({ teacher: instructor, onContact, isContacting }) => {
   const { t, language } = useLanguage()
-  const c = t.courses || {}
-  const pc = c.publicClass || {}
-
-  const teacher = classData?.teacher || {}
-  const teacherName =
-    teacher.fullName ||
-    teacher.name ||
-    teacher.title ||
-    c.defaultInstructor ||
-    "CatSpeak Instructor"
-  const teacherTitle = teacher.title || ""
+  const { pathname } = useLocation()
+  const courses = t.courses || {}
+  const pc = courses.publicClass || {}
+  const scd = courses.studentCourseDetail || {}
+  const teacher = instructor || {}
+  const bio = teacher.introduction || teacher.bio || teacher.description
+  const teacherName = teacher.fullName || teacher.name
+  const teacherId = teacher.accountId || teacher.id
   const teacherSlugOrId = getTeacherSlugOrId(teacher)
-  const teacherAvatar = getSafeMediaUrl(
-    teacher.avatar || teacher.avatarImageUrl || teacher.avatarUrl,
+  const { currentData: teacherProfileResponse } = useGetExploreTeacherDetailQuery(
+    teacherSlugOrId == null ? undefined : String(teacherSlugOrId),
+    { skip: !teacherSlugOrId || typeof teacher.isVerified === "boolean" },
   )
-  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
-  const avatarError = Boolean(teacherAvatar) && failedAvatarUrl === teacherAvatar
-  const teacherBio =
-    teacher.introduction ||
-    teacher.description ||
-    pc.defaultTeacherBio ||
-    "Giảng viên giàu kinh nghiệm huấn luyện giao tiếp phản xạ ngôn ngữ chuẩn quốc tế. Hơn 8 năm kinh nghiệm giảng dạy cho các doanh nghiệp và học viên trên toàn quốc."
-  const experienceBadge = getExperienceBadgeText(
+  const teacherProfile = teacherProfileResponse?.data ?? teacherProfileResponse
+  const isVerified = (teacher.isVerified ?? teacherProfile?.isVerified) === true
+  const basePath = pathname.startsWith("/workspace/") ? "/workspace" : ""
+  const teacherLink = teacherSlugOrId
+    ? {
+        to: `${basePath}/explore/teachers/${encodeURIComponent(String(teacherSlugOrId))}`,
+      }
+    : {}
+  const qualification =
+    teacherName && teacher.title !== teacherName ? teacher.title : null
+  const experience = getLanguageExperienceList(
     parseLanguages(
       teacher.teachLanguages ?? teacher.languagesTeach ?? teacher.languages,
     ),
-    t,
-    language || "vi",
-  )
+  ).filter(({ yearsExperience }) => yearsExperience > 0)
+  const reviewCount = Number(teacher.totalReviews ?? teacher.reviewCount ?? 0)
+  const rating = teacher.rating ?? teacher.averageRating
+  const hasRating = reviewCount >= 5 && rating != null
+  const taughtCount = teacher.totalClasses ?? teacher.classCount
+
+  if (!teacherName && !teacherSlugOrId && !bio && experience.length === 0)
+    return null
+
+  const displayName =
+    teacherName ||
+    teacher.title ||
+    courses.defaultInstructor ||
+    "CatSpeak Instructor"
 
   return (
-    <div id="instructor" className="scroll-mt-24">
-      <h2 className="text-lg sm:text-xl font-bold text-slate-950 dark:text-white tracking-tight mb-3">
-        {pc.instructorTitle || "Thông tin giảng viên"}
-      </h2>
-
-      <div className="border border-border dark:border-[#3F3F3F] rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col gap-4 bg-gradient-to-br from-white via-white/80 to-rose-100/30 dark:from-[#1A1A1A] dark:via-[#1A1A1A] dark:to-rose-950/20">
-        {/* Avatar + Teacher Info (Clickable Block) */}
-        <div
-          className="group cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6 w-fit transition-all duration-200"
-          onClick={() => {
-            if (teacherSlugOrId) {
-              const basePath = window.location.pathname.startsWith("/workspace")
-                ? "/workspace"
-                : ""
-              navigate(
-                `${basePath}/explore/teachers/${encodeURIComponent(String(teacherSlugOrId))}`,
-              )
-            }
-          }}
-        >
-          {/* Avatar */}
-          <div className="shrink-0">
-            {teacherAvatar && !avatarError ? (
-              <img
-                src={teacherAvatar}
-                alt={teacherName}
-                onError={() => setFailedAvatarUrl(teacherAvatar)}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-md transition-transform duration-200 group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-[#b20a1c] to-rose-700 text-white font-bold text-2xl sm:text-3xl flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-105">
-                {teacherName.charAt(0).toUpperCase()}
-              </div>
-            )}
-          </div>
-
-          {/* Teacher Name & Title */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5 font-semibold text-[#b20a1c] dark:text-[#FF6B6B] group-hover:text-cath-red-700 dark:group-hover:text-[#FF6B6B] transition-colors tracking-wider mb-1">
-              <BadgeCheck size={20} />
-              {pc.verifiedTeacher || "Giảng viên được xác minh bởi Catspeak"}
-            </div>
-            <h3 className="font-bold text-slate-900 dark:text-white group-hover:text-cath-red-700 dark:group-hover:text-[#FF6B6B] transition-colors leading-tight">
-              {teacherName}
-            </h3>
-            {(teacherTitle || experienceBadge) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {teacherTitle && (
-                  <p className="text-xs font-semibold text-slate-500 dark:text-gray-400 group-hover:text-cath-red-700 dark:group-hover:text-[#FF6B6B] transition-colors">
-                    {teacherTitle}
-                  </p>
-                )}
-                {experienceBadge && (
-                  <span className="inline-flex w-fit items-center gap-1 bg-slate-100 dark:bg-[#2A2A2A] text-slate-600 dark:text-gray-300 border border-slate-200 dark:border-[#3F3F3F] text-xs font-semibold px-2.5 py-1 rounded-full">
-                    <Briefcase size={12} />
-                    {experienceBadge}
-                  </span>
-                )}
-              </div>
-            )}
-            <p className="text-slate-600 dark:text-gray-300 leading-relaxed text-justify">
-              {teacherBio}
+    <section
+      id="instructor"
+      className="flex min-w-0 scroll-mt-24 flex-col gap-4"
+    >
+      {/* Teacher identity: avatar, profile link, verification badge, and role */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex max-w-full items-center gap-4">
+          <Avatar
+            size={40}
+            src={teacher.avatar || teacher.avatarImageUrl || teacher.avatarUrl}
+            name={displayName}
+            alt=""
+            hoverScale={false}
+            className="shrink-0"
+          />
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              {teacherSlugOrId ? (
+                // Expand the name link's touch area to 48px without shifting the layout.
+                <Link
+                  {...teacherLink}
+                  className="relative min-w-0 [overflow-wrap:anywhere] before:absolute before:inset-x-0 before:top-1/2 before:h-12 before:-translate-y-1/2 before:content-[''] hover:text-cath-red-700 active:text-cath-red-700 dark:hover:text-[#FF6B6B] dark:active:text-[#FF6B6B]"
+                >
+                  {displayName}
+                </Link>
+              ) : (
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {displayName}
+                </span>
+              )}
+              {isVerified && (
+                <BadgeCheck
+                  size={18}
+                  role="img"
+                  aria-label={pc.verifiedTeacher || "Giảng viên đã xác minh"}
+                  className="shrink-0 text-cath-red-700 dark:text-[#FF6B6B]"
+                />
+              )}
+            </h2>
+            <p className="text-sm text-secondary dark:text-[#AAAAAA]">
+              {courses.instructorLabel || pc.instructorLabel || "Giảng viên"}
             </p>
           </div>
         </div>
-      </div>
-    </div>
+        {teacherId && onContact && (
+          <PillButton variant="secondary" onClick={() => onContact(teacherId)} loading={isContacting}>
+            {scd.messageTeacher || "Nhắn tin"}
+          </PillButton>
+        )}
+      </header>
+      {/* Teacher bio */}
+      {bio && (
+        <p className="whitespace-pre-line break-words text-base">{bio}</p>
+      )}
+      {/* Qualification and teaching experience by language */}
+      {(qualification || experience.length > 0 || hasRating || taughtCount != null) && (
+        <ul className="flex min-w-0 flex-col text-sm text-secondary dark:text-[#AAAAAA]">
+          {qualification && (
+            <li className="flex min-w-0 items-start gap-2">
+              <Briefcase size={18} aria-hidden="true" className="shrink-0" />
+              <span className="min-w-0 break-words">{qualification}</span>
+            </li>
+          )}
+          {experience.map(({ language: taughtLanguage, yearsExperience }) => {
+            const template =
+              (yearsExperience === 1 &&
+                pc.teachingExperienceDurationSingular) ||
+              pc.teachingExperienceDuration ||
+              "{{years}} năm kinh nghiệm"
+            return (
+              <li key={taughtLanguage} className="flex flex-col">
+                <p className="flex items-start gap-2">
+                  <GraduationCap
+                    size={18}
+                    aria-hidden="true"
+                    className="shrink-0"
+                  />
+                  <span>
+                    {(
+                      pc.teachingLanguageRole || "Giảng viên tiếng {{language}}"
+                    ).replace("{{language}}", () =>
+                      getLocalizedLanguageName(taughtLanguage, t, language),
+                    )}
+                  </span>
+                </p>
+                <p className="flex items-start gap-2">
+                  <Clock size={18} aria-hidden="true" className="shrink-0" />
+                  <span>
+                    {template.replace("{{years}}", String(yearsExperience))}
+                  </span>
+                </p>
+              </li>
+            )
+          })}
+          {hasRating && (
+            <li className="flex items-start gap-2">
+              <Star size={18} aria-hidden="true" className="shrink-0" />
+              <span>{rating} · {reviewCount} {scd.reviewsUnit || "đánh giá"}</span>
+            </li>
+          )}
+          {taughtCount != null && (
+            <li className="flex items-start gap-2">
+              <BookOpen size={18} aria-hidden="true" className="shrink-0" />
+              <span>{(scd.classesCount || "Đã dạy {{count}} lớp").replace("{{count}}", String(taughtCount))}</span>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
   )
 }
 

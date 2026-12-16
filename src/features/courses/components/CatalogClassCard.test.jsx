@@ -2,9 +2,9 @@
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import ClassCard from "./ClassCard"
-import PublicClassSidebarCTA from "./public-class/PublicClassSidebarCTA"
-import StudentCourseDetailClassCard from "../pages/StudentCourseDetailPageElement/ClassCard"
+import CatalogClassCard from "./CatalogClassCard"
+import PublicClassEnrollmentRow from "./public-class/PublicClassEnrollmentRow"
+import CourseDetailClassCard from "../pages/StudentCourseDetailPageElement/CourseDetailClassCard"
 import { defaultCourseThumbnail } from "../utils/courseUtils"
 
 import viCourses from "@/shared/i18n/locales/vi/courses"
@@ -25,7 +25,7 @@ vi.mock("@/shared/hooks/useTimezone", () => ({
   useTimezone: () => ({
     formatDateMonth: () => "01/09",
     formatScheduleTime: () => "19:00",
-    formatScheduleDays: () => "T2, T4",
+    formatScheduleDays: (days, fallback) => days?.length ? "T2, T4" : fallback,
   }),
 }))
 
@@ -39,7 +39,7 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () => {
+describe("M3A CatalogClassCard safe media URL filtering & broken image fallbacks", () => {
   it("rejects unsafe javascript: and protocol-relative // URLs before rendering img src", () => {
     const container = document.createElement("div")
     document.body.appendChild(container)
@@ -47,7 +47,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 1,
             name: "Safe Course Class",
@@ -74,7 +74,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 2,
             name: "Broken Image Class",
@@ -88,7 +88,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
       )
     })
 
-    const coverImg = container.querySelector('img[src="https://cdn.example.com/broken-cover.jpg"]')
+    const coverImg = container.querySelector('img[alt="Broken Image Class"]')
     const avatarImg = container.querySelector('img[src="https://cdn.example.com/broken-avatar.jpg"]')
     expect(coverImg).toBeTruthy()
     expect(avatarImg).toBeTruthy()
@@ -112,7 +112,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 3,
             name: "Singular Slot Class",
@@ -126,7 +126,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 4,
             name: "Plural Slot Class",
@@ -141,7 +141,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
     mocks.t = { courses: viCourses }
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 5,
             name: "Vietnamese Share Class",
@@ -150,7 +150,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
         />,
       )
     })
-    const shareBtn = container.querySelector('button[title="Chia sẻ lớp học"]')
+    const shareBtn = container.querySelector('button[title="Sao chép liên kết"]')
     expect(shareBtn).toBeTruthy()
     expect(container.querySelector('button[title="Share"]')).toBeNull()
   })
@@ -164,7 +164,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 6,
             name: "Public Class 9",
@@ -189,7 +189,7 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
 
     act(() => {
       root.render(
-        <ClassCard
+        <CatalogClassCard
           cls={{
             id: 8,
             type: "Course",
@@ -207,8 +207,8 @@ describe("M3A ClassCard safe media URL filtering & broken image fallbacks", () =
   })
 })
 
-describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => {
-  const renderStudentCard = (cls) => {
+describe("R5-BUG-01/R5-BUG-04: CourseDetailClassCard", () => {
+  const renderStudentCard = (cls, isExpanded = false) => {
     mocks.language = "vi"
     mocks.t = { courses: viCourses }
     const container = document.createElement("div")
@@ -216,8 +216,9 @@ describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => 
     root = createRoot(container)
     act(() => {
       root.render(
-        <StudentCourseDetailClassCard
+        <CourseDetailClassCard
           cls={cls}
+          isExpanded={isExpanded}
           c={viCourses}
           sc={viCourses.student}
           scd={viCourses.studentCourseDetail}
@@ -229,7 +230,7 @@ describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => 
     return container
   }
 
-  it("derives the enrolled seats from capacity - remainingSlots instead of showing 0", () => {
+  it("shows availability and schedule once when the class is expanded", () => {
     const container = renderStudentCard({
       id: 9,
       title: "Class 9",
@@ -237,10 +238,14 @@ describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => 
       remainingSlots: 12,
       studentCount: 0,
       tuitionFee: 1500000,
-    })
+      rawSchedule: [{ dayOfWeek: "MONDAY", startTime: "09:00", endTime: "10:00" }],
+    }, true)
 
-    expect(container.textContent).toContain("3 học viên")
-    expect(container.textContent).not.toContain("0 học viên")
+    expect(container.textContent.match(/3 \/ 15 đã đăng ký/g)).toHaveLength(1)
+    expect(container.textContent.match(/09:00/g)).toHaveLength(1)
+    const details = container.querySelector("#class-details-9")
+    expect(details.textContent).not.toContain("3 / 15 đã đăng ký")
+    expect(details.textContent).not.toContain("09:00")
   })
 
   it("disables the enroll CTA and shows the started notice before checkout", () => {
@@ -292,7 +297,7 @@ describe("R5-BUG-01/R5-BUG-04: StudentCourseDetailPageElement ClassCard", () => 
 
     act(() => {
       root.render(
-        <PublicClassSidebarCTA
+        <PublicClassEnrollmentRow
           classData={{
             id: 99,
             status: "OPEN",
@@ -327,7 +332,7 @@ describe("Wave 2 S2/S8: class status pill, enrollment tone and keyboard access",
     document.body.appendChild(container)
     root = createRoot(container)
     act(() => {
-      root.render(<ClassCard cls={cls} {...props} />)
+      root.render(<CatalogClassCard cls={cls} {...props} />)
     })
     return container
   }
@@ -355,7 +360,7 @@ describe("Wave 2 S2/S8: class status pill, enrollment tone and keyboard access",
       (node) => node.textContent === viCourses.studentCourseDetail.enrollmentClosed,
     )
     expect(slots.className).not.toContain("emerald")
-    expect(slots.className).toContain("text-gray-600")
+    expect(slots.className).toContain("text-secondary")
   })
 
   it("maps FINISHED to a real label instead of 'Không xác định'", () => {
@@ -370,7 +375,7 @@ describe("Wave 2 S2/S8: class status pill, enrollment tone and keyboard access",
     expect(container.textContent).not.toContain(viCourses.statusUnknown)
   })
 
-  it("uses a danger tone for a full class instead of emerald", () => {
+  it("uses a neutral label for a full class", () => {
     const container = renderCard({
       id: 14,
       name: "Full Class",
@@ -378,9 +383,43 @@ describe("Wave 2 S2/S8: class status pill, enrollment tone and keyboard access",
       remainingSlots: 0,
     })
 
-    expect(container.textContent).toContain("Còn 0 chỗ")
-    expect(container.innerHTML).not.toContain("text-emerald-600")
-    expect(container.innerHTML).not.toContain("text-emerald-700")
+    const fullLabel = [...container.querySelectorAll("span")].find(
+      (node) => node.textContent === viCourses.studentCourseDetail.classFull,
+    )
+    expect(fullLabel?.className).toContain("text-secondary")
+  })
+
+  it.each([[4, 8], [12, 0]])("shows enrolled seats out of capacity with %i seats remaining", (remainingSlots, enrolled) => {
+    const container = renderCard({
+      id: 18,
+      name: "Open Class",
+      status: "OPEN",
+      remainingSlots,
+      capacity: 12,
+      totalSessions: 6,
+    })
+    const seatMetric = container.querySelector(".lucide-users")?.parentElement
+    expect(seatMetric?.textContent).toBe(`${enrolled} / 12 đã đăng ký`)
+    const details = container.querySelector(".lucide-clock")?.parentElement.parentElement
+    expect(details?.classList.contains("flex-col")).toBe(true)
+    expect(details?.children).toHaveLength(4)
+
+    const statusLabels = [...container.querySelectorAll("span")].filter(
+      (node) => node.textContent === viCourses.openEnrollmentStatus,
+    )
+    expect(statusLabels).toHaveLength(1)
+    expect(statusLabels[0].parentElement.textContent).toContain(viCourses.tuition)
+  })
+
+  it("keeps all four detail rows when class data is missing", () => {
+    const container = renderCard({ id: 19, name: "Incomplete Class" })
+    const details = container.querySelector(".lucide-clock")?.parentElement.parentElement
+    expect(Array.from(details.children, (row) => row.textContent)).toEqual([
+      viCourses.scheduleNotSet,
+      viCourses.detailsNotUpdated,
+      viCourses.detailsNotUpdated,
+      viCourses.detailsNotUpdated,
+    ])
   })
 
   it("exposes the share control with an accessible label and touch-sized target", () => {
@@ -389,10 +428,11 @@ describe("Wave 2 S2/S8: class status pill, enrollment tone and keyboard access",
       { onShare: vi.fn() },
     )
 
-    const share = container.querySelector('button[aria-label="Chia sẻ lớp học"]')
+    const share = container.querySelector('button[aria-label="Sao chép liên kết"]')
     expect(share).toBeTruthy()
-    expect(share.className).toContain("h-11")
-    expect(share.className).toContain("w-11")
+    expect(share.className).toContain("h-12")
+    expect(share.className).toContain("w-12")
+    expect(share.querySelector(".lucide-link-2")).toBeTruthy()
   })
 
   it("is keyboard-operable (role, tabindex, Enter)", () => {

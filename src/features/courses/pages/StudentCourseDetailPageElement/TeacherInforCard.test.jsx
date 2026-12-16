@@ -1,114 +1,70 @@
 // @vitest-environment happy-dom
-import React, { act } from "react"
-import { createRoot } from "react-dom/client"
+import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import TeacherInforCard from "./TeacherInforCard"
+import { MemoryRouter } from "react-router-dom"
+import { describe, expect, it, vi } from "vitest"
+import PublicClassInstructor from "../../components/public-class/PublicClassInstructor"
 
-vi.mock("@/features/landing/utils/instructorUtils", () => ({
-  parseLanguages: () => ["english"],
-  getLanguageExperienceList: () => [{ language: "english", yearsExperience: 3 }],
+vi.mock("@/store/api/exploreTeachersApi", () => ({
+  useGetExploreTeacherDetailQuery: () => ({ currentData: { isVerified: true } }),
 }))
 
-const scd = {
-  yearsExperience: "Yrs Exp",
-  rating: "Rating",
-  classesCount: "Classes taught",
-  profileBtn: "Profile",
-  messageTeacher: "Message teacher",
-}
+vi.mock("@/shared/context/LanguageContext", () => ({
+  useLanguage: () => ({
+    language: "en",
+    t: {
+      courses: {
+        publicClass: { teachingExperienceDuration: "{{years}} years of experience" },
+        studentCourseDetail: { messageTeacher: "Message", classesCount: "{{count}} classes taught" },
+      },
+    },
+  }),
+}))
 
-const renderCard = (teacher) =>
+const renderCard = (teacher = {}, path = "/explore-courses/details/8") =>
   renderToStaticMarkup(
-    <TeacherInforCard
-      teacher={{ name: "Jane Teacher", totalReviews: 5, rating: 4.9, ...teacher }}
-      classes={[]}
-      rawCourse={{ language: "english" }}
-      scd={scd}
-      handleContactTeacher={vi.fn()}
-      navigate={vi.fn()}
-    />,
+    <MemoryRouter initialEntries={[path]}>
+      <PublicClassInstructor
+        teacher={{
+          id: 77,
+          name: "Jane Teacher",
+          teachLanguages: [{ language: "English", yearsExperience: 3 }],
+          ...teacher,
+        }}
+        onContact={vi.fn()}
+      />
+    </MemoryRouter>,
   )
 
-let mountedRoot = null
-
-afterEach(() => {
-  if (mountedRoot) {
-    act(() => mountedRoot.unmount())
-    mountedRoot = null
-  }
-  document.body.innerHTML = ""
-})
-
-const clickProfile = (pathname) => {
-  window.history.replaceState({}, "", pathname)
-  const navigate = vi.fn()
-  const container = document.createElement("div")
-  document.body.appendChild(container)
-  mountedRoot = createRoot(container)
-  act(() => {
-    mountedRoot.render(
-      <TeacherInforCard
-        teacher={{ id: 77, name: "Guest Teacher", totalReviews: 5, rating: 4.9 }}
-        classes={[]}
-        rawCourse={{ language: "english" }}
-        scd={scd}
-        handleContactTeacher={vi.fn()}
-        navigate={navigate}
-      />,
-    )
+describe("Shared course and class instructor", () => {
+  it("links the instructor name to the public profile and shows a message button", () => {
+    const html = renderCard()
+    expect(html).toMatch(/href="\/explore\/teachers\/77"[^>]*>Jane Teacher<\/a>/)
+    expect(html).toContain("Message")
   })
 
-  const profileButton = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent.includes("Profile"),
-  )
-  act(() => {
-    profileButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+  it("preserves the workspace prefix when linking to the instructor profile", () => {
+    expect(renderCard({}, "/workspace/explore-courses/details/8")).toContain('href="/workspace/explore/teachers/77"')
   })
 
-  return navigate
-}
-
-describe("TASK-187: guest teacher profile navigation", () => {
-  it("opens the public teacher profile outside the workspace", () => {
-    const navigate = clickProfile("/explore-courses/details/8")
-
-    expect(navigate).toHaveBeenCalledWith("/explore/teachers/77")
+  it("spells out the localized experience label", () => {
+    expect(renderCard()).toContain("3 years of experience")
   })
 
-  it("preserves the /workspace prefix inside the workspace", () => {
-    const navigate = clickProfile("/workspace/explore-courses/details/8")
-
-    expect(navigate).toHaveBeenCalledWith("/workspace/explore/teachers/77")
-  })
-})
-
-describe("TeacherInforCard i18n and PII", () => {
-  it("renders the localized experience label", () => {
-    const html = renderCard({})
-
-    expect(html).toContain("3")
-    expect(html).toContain("Yrs Exp")
+  it("uses the teacher profile verification flag when class data omits it", () => {
+    expect(renderCard()).toContain("Giảng viên đã xác minh")
+    expect(renderCard({ isVerified: false })).not.toContain("Giảng viên đã xác minh")
   })
 
-  it("never exposes teacher email addresses or a fake fallback email", () => {
-    const html = renderCard({ email: "secret@example.com" })
-
-    expect(html).not.toContain("secret@example.com")
-    expect(html).not.toContain("teacher@catspeak.com")
-  })
-
-  it("shows the teacher title when there is no introduction", () => {
-    const html = renderCard({ title: "English teacher" })
-
+  it("keeps the teacher title visible without a bio and does not expose their email", () => {
+    const html = renderCard({ title: "English teacher", email: "secret@example.com" })
     expect(html).toContain("English teacher")
+    expect(html).not.toContain("secret@example.com")
   })
 
-  it("uses a solid brand profile CTA instead of the low-contrast pink gradient", () => {
-    const html = renderCard({})
-
-    expect(html).not.toContain("linear-gradient(129deg,#DD2E41")
-    expect(html).toContain("bg-[#990011]")
-    expect(html).toContain("text-white")
+  it("omits rating and classes taught when the instructor has no values", () => {
+    const html = renderCard()
+    expect(html).not.toContain("5.0")
+    expect(html).not.toContain("classes taught")
   })
 })

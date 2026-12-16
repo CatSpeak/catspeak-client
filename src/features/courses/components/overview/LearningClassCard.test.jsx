@@ -3,7 +3,7 @@ import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
-import ClassCard from "./ClassCard"
+import LearningClassCard from "./LearningClassCard"
 import viCourses from "@/shared/i18n/locales/vi/courses"
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -13,7 +13,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 const renderCard = (props = {}) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <ClassCard
+      <LearningClassCard
         title="Lớp IELTS nền tảng"
         subtitle="IELTS Foundation"
         dateRange="01/09 - 30/09"
@@ -27,7 +27,7 @@ const renderCard = (props = {}) =>
     </MemoryRouter>,
   )
 
-describe("overview ClassCard grid parity (W2-FE S1)", () => {
+describe("overview LearningClassCard grid parity (W2-FE S1)", () => {
   it("fills the grid row and pins the actions footer", () => {
     const html = renderCard()
     expect(html).toContain("h-full")

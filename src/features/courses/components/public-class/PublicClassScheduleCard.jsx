@@ -1,15 +1,15 @@
 import React, { useState, useMemo } from "react"
 import dayjs from "dayjs"
-import {
-  ChevronLeft,
-  ChevronRight,
-  Calendar as CalendarIcon,
-  CalendarDays,
-  Clock,
-} from "lucide-react"
+import { AnimatePresence, motion as Motion } from "framer-motion"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import Label from "@/shared/components/ui/Label"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { getShiftedDayOfWeek } from "@/shared/utils/dateUtils"
+import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
+import { M3_MOTION } from "@/shared/constants/motion"
+import { getDisplayLocale, getShiftedDayOfWeek } from "@/shared/utils/dateUtils"
+import ExploreResultsTransition from "../ExploreResultsTransition"
 
 const DAY_INDEX_MAP = {
   SUN: 0,
@@ -20,6 +20,8 @@ const DAY_INDEX_MAP = {
   FRI: 5,
   SAT: 6,
 }
+
+const scheduleLabelClass = "mb-1 px-1 !text-[#707070] dark:!text-[#BBBBBB]"
 
 const PublicClassScheduleCard = ({ classData }) => {
   const { t, language } = useLanguage()
@@ -43,9 +45,9 @@ const PublicClassScheduleCard = ({ classData }) => {
   const rawSchedule = classData?.schedule
   const rawDays = useMemo(() => {
     if (Array.isArray(rawSchedule)) {
-      return rawSchedule.map((s) => s.dayOfWeek).filter(Boolean)
+      return rawSchedule.map((s) => s?.dayOfWeek).filter(Boolean)
     }
-    return rawSchedule?.days || []
+    return Array.isArray(rawSchedule?.days) ? rawSchedule.days : []
   }, [rawSchedule])
 
   const firstSchedule =
@@ -74,27 +76,30 @@ const PublicClassScheduleCard = ({ classData }) => {
     return map
   }, [modifiedSessions, getZoneDateStr])
 
-  // Calculate days of week indices that have class
-  const classDayIndices = useMemo(() => {
-    if (!Array.isArray(rawDays) || rawDays.length === 0) return new Set()
-    const set = new Set()
-    rawDays.forEach((dayStr) => {
-      const shifted = getShiftedDayOfWeek(dayStr, startTime, userTimeZone)
-      const upper = String(shifted || "").toUpperCase()
-      if (DAY_INDEX_MAP[upper] !== undefined) {
-        set.add(DAY_INDEX_MAP[upper])
-      }
-    })
-    return set
-  }, [rawDays, startTime, userTimeZone])
+  const scheduleEntries = Array.isArray(rawSchedule)
+    ? rawSchedule.filter(Boolean)
+    : rawDays.map((dayOfWeek) => ({ dayOfWeek, startTime, endTime }))
+  const scheduleByDay = new Map()
+  for (const entry of scheduleEntries) {
+    const day = getShiftedDayOfWeek(
+      entry.dayOfWeek,
+      entry.startTime,
+      userTimeZone,
+    )
+    const index = DAY_INDEX_MAP[String(day || "").toUpperCase()]
+    if (index === undefined) continue
+    const entries = scheduleByDay.get(index) || []
+    entries.push(entry)
+    scheduleByDay.set(index, entries)
+  }
 
   // 2. Estimate End Date if not directly provided in classData
-  const effectiveEndDate = useMemo(() => {
+  const effectiveEndDate = (() => {
     if (rawEndDate) return rawEndDate
     const total = Number(
       classData?.totalSessions || classData?.sessionsCount || 0,
     )
-    if (!rawStartDate || !total || total <= 1 || classDayIndices.size === 0)
+    if (!rawStartDate || !total || total < 1 || scheduleByDay.size === 0)
       return null
 
     const start = dayjs(rawStartDate)
@@ -104,8 +109,8 @@ const PublicClassScheduleCard = ({ classData }) => {
     let sessionCount = 0
     // Walk forward up to 365 days to find the final session date
     for (let i = 0; i < 365; i++) {
-      if (classDayIndices.has(current.day())) {
-        sessionCount++
+      if (scheduleByDay.has(current.day())) {
+        sessionCount += scheduleByDay.get(current.day()).length
         if (sessionCount >= total) {
           return current.toISOString()
         }
@@ -113,13 +118,7 @@ const PublicClassScheduleCard = ({ classData }) => {
       current = current.add(1, "day")
     }
     return null
-  }, [
-    rawEndDate,
-    rawStartDate,
-    classData?.totalSessions,
-    classData?.sessionsCount,
-    classDayIndices,
-  ])
+  })()
 
   // 3. Compute earliest date and latest date
   const earliestDate = useMemo(() => {
@@ -168,7 +167,9 @@ const PublicClassScheduleCard = ({ classData }) => {
   // Formatted date range strings
   const formattedStartDate = useMemo(() => {
     if (!earliestDate) return null
-    return earliestDate.isValid() ? formatDate(earliestDate.toISOString()) : null
+    return earliestDate.isValid()
+      ? formatDate(earliestDate.toISOString())
+      : null
   }, [earliestDate, formatDate])
 
   const formattedEndDate = useMemo(() => {
@@ -199,21 +200,6 @@ const PublicClassScheduleCard = ({ classData }) => {
     pc.startsOn,
   ])
 
-  // Initial display month
-  const initialDate = useMemo(() => {
-    if (earliestDate && earliestDate.isValid()) {
-      return earliestDate
-    }
-    return dayjs()
-  }, [earliestDate])
-
-  const [currentMonth, setCurrentMonth] = useState(initialDate)
-
-  // Calendar dates generation (Monday first)
-  const startDay = (currentMonth.startOf("month").day() + 6) % 7 // Monday = 0
-  const daysInMonth = currentMonth.daysInMonth()
-  const prevMonthDays = currentMonth.subtract(1, "month").daysInMonth()
-
   const startDayjs =
     rawStartDate && dayjs(rawStartDate).isValid()
       ? dayjs(rawStartDate).startOf("day")
@@ -222,8 +208,73 @@ const PublicClassScheduleCard = ({ classData }) => {
     effectiveEndDate && dayjs(effectiveEndDate).isValid()
       ? dayjs(effectiveEndDate).endOf("day")
       : null
+  const getScheduledEntries = (date) => {
+    if (startDayjs && date.isBefore(startDayjs, "day")) return []
+    if (endDayjs && date.isAfter(endDayjs, "day")) return []
+    return scheduleByDay.get(date.day()) || []
+  }
 
-  const calendarDates = useMemo(() => {
+  const today = dayjs(getZoneDateStr(new Date()) || undefined).startOf("day")
+  const todayKey = today.format("YYYY-MM-DD")
+  const sessionTimes = (entry, date) =>
+    [
+      formatScheduleTime(entry.startTime, date),
+      formatScheduleTime(entry.endTime, date),
+    ]
+      .filter(Boolean)
+      .join("–")
+  const upcoming = new Map()
+  if (startDayjs) {
+    const firstDate = startDayjs.isAfter(today, "day") ? startDayjs : today
+    for (let offset = 0; offset < 42 && upcoming.size < 5; offset++) {
+      const date = firstDate.add(offset, "day")
+      if (endDayjs && date.isAfter(endDayjs, "day")) break
+      const entries = getScheduledEntries(date)
+      if (!entries.length) continue
+      const times = entries
+        .map((entry) => {
+          const dayIndex =
+            DAY_INDEX_MAP[String(entry.dayOfWeek || "").toUpperCase()]
+          const sourceDay = [
+            date,
+            date.subtract(1, "day"),
+            date.add(1, "day"),
+          ].find((candidate) => candidate.day() === dayIndex)
+          return sessionTimes(entry, sourceDay?.format("YYYY-MM-DD"))
+        })
+        .filter(Boolean)
+      upcoming.set(date.format("YYYY-MM-DD"), { times })
+    }
+  }
+  for (const [date, session] of modifiedSessionsByDate) {
+    if (date < todayKey || !dayjs(date).isValid()) continue
+    const time = sessionTimes(session, session.date)
+    upcoming.set(date, { times: time ? [time] : [], modified: true })
+  }
+  const upcomingSessions = [...upcoming.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, 5)
+  const hasDatedSessions =
+    Boolean(startDayjs && scheduleByDay.size > 0) ||
+    modifiedSessionsByDate.size > 0
+  const [selectedMonth, setCurrentMonth] = useState(null)
+  const [isMonthAnimating, setIsMonthAnimating] = useState(false)
+  const { shouldReduceMotion } = useTabAnimation()
+  if (shouldReduceMotion && isMonthAnimating) setIsMonthAnimating(false)
+  const currentMonth =
+    selectedMonth || dayjs(upcomingSessions[0]?.[0] || earliestDate || today)
+  const monthIndex = currentMonth.year() * 12 + currentMonth.month()
+  const displayDate = new Intl.DateTimeFormat(getDisplayLocale(language), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+  const startDay = (currentMonth.startOf("month").day() + 6) % 7
+  const daysInMonth = currentMonth.daysInMonth()
+  const prevMonthDays = currentMonth.subtract(1, "month").daysInMonth()
+
+  const calendarDates = (() => {
     const arr = []
     // Leading previous month days
     for (let i = 0; i < startDay; i++) {
@@ -238,18 +289,8 @@ const PublicClassScheduleCard = ({ classData }) => {
     // Days of current month
     for (let d = 1; d <= daysInMonth; d++) {
       const dateObj = currentMonth.date(d)
-      const dayOfWeek = dateObj.day()
       const dateKey = dateObj.format("YYYY-MM-DD")
-
-      const isWithinDuration =
-        (!startDayjs ||
-          dateObj.isSame(startDayjs, "day") ||
-          dateObj.isAfter(startDayjs, "day")) &&
-        (!endDayjs ||
-          dateObj.isSame(endDayjs, "day") ||
-          dateObj.isBefore(endDayjs, "day"))
-
-      const isClassDay = classDayIndices.has(dayOfWeek) && isWithinDuration
+      const isClassDay = getScheduledEntries(dateObj).length > 0
       const modifiedSession = modifiedSessionsByDate.get(dateKey)
       const isModifiedSession = Boolean(modifiedSession)
 
@@ -263,9 +304,8 @@ const PublicClassScheduleCard = ({ classData }) => {
         modifiedSession,
       })
     }
-    // Trailing days to fill 35 or 42 slots
-    const totalSlots = arr.length > 35 ? 42 : 35
-    const trailingCount = totalSlots - arr.length
+    // Fill six weeks so the grid stays the same height across months.
+    const trailingCount = 42 - arr.length
     for (let i = 1; i <= trailingCount; i++) {
       arr.push({
         day: i,
@@ -274,26 +314,22 @@ const PublicClassScheduleCard = ({ classData }) => {
       })
     }
     return arr
-  }, [
-    currentMonth,
-    startDay,
-    daysInMonth,
-    prevMonthDays,
-    classDayIndices,
-    startDayjs,
-    endDayjs,
-    modifiedSessionsByDate,
-  ])
+  })()
 
-  // Localized Month string
-  const monthNum = currentMonth.format("M")
-  const yearNum = currentMonth.format("YYYY")
-  let localizedMonth = `Tháng ${monthNum}, ${yearNum}`
+  // Keep month, year, and literal text in stable positions for character transitions.
+  const month = { text: currentMonth.format("M"), slots: 2, animateWidth: true }
+  const year = { text: currentMonth.format("YYYY"), slots: 4 }
+  let monthLabelParts = [{ text: "Tháng " }, month, { text: ", " }, year]
   if (language === "en") {
-    localizedMonth = `${currentMonth.locale("en").format("MMMM")} ${yearNum}`
+    monthLabelParts = [
+      { text: currentMonth.locale("en").format("MMMM"), slots: 9 },
+      { text: " " },
+      year,
+    ]
   } else if (language === "zh" || language === "ja") {
-    localizedMonth = `${yearNum}年 ${monthNum}月`
+    monthLabelParts = [year, { text: "年 " }, month, { text: "月" }]
   }
+  const localizedMonth = monthLabelParts.map(({ text }) => text).join("")
 
   // Weekday labels in short localized format (T2, T3... CN)
   const DAY_LABELS = useMemo(() => {
@@ -311,216 +347,333 @@ const PublicClassScheduleCard = ({ classData }) => {
 
   // Schedule text summary
   const defaultScheduleText = pc.flexibleSchedule || "Lịch linh hoạt"
-  const scheduleDaysText = formatScheduleDays(
-    rawDays,
-    defaultScheduleText,
-    " - ",
-    startTime,
-  )
+  const scheduleDaysText =
+    [
+      ...new Set(
+        scheduleEntries
+          .map(({ dayOfWeek, startTime: entryStart }) =>
+            dayOfWeek
+              ? formatScheduleDays([dayOfWeek], "", ", ", entryStart)
+              : "",
+          )
+          .filter(Boolean),
+      ),
+    ].join(", ") || defaultScheduleText
 
   const scheduleDaysWithModifiedText =
     modifiedSessions.length > 0
-      ? (pc.scheduleWithModified || "{{schedule}} và {{count}} buổi ngoại lệ")
-        .replace("{{schedule}}", scheduleDaysText)
-        .replace("{{count}}", modifiedSessions.length)
+      ? (pc.scheduleWithModified || "{{schedule}} ({{count}} buổi học đổi lịch)")
+          .replace("{{schedule}}", scheduleDaysText)
+          .replace("{{count}}", modifiedSessions.length)
       : scheduleDaysText
 
-  const timeFormatted =
-    startTime && endTime
-      ? `${formatScheduleTime(startTime)} - ${formatScheduleTime(endTime)}`
-      : startTime
-        ? formatScheduleTime(startTime)
-        : null
+  const hasCommonTime = scheduleEntries.every(
+    (entry) => entry.startTime === startTime && entry.endTime === endTime,
+  )
+  const timeFormatted = hasCommonTime
+    ? sessionTimes({ startTime, endTime })
+    : ""
 
-  const handlePrevMonth = () => {
-    setCurrentMonth((prev) => prev.subtract(1, "month"))
-  }
-
-  const handleNextMonth = () => {
-    setCurrentMonth((prev) => prev.add(1, "month"))
+  const changeMonth = (offset) => {
+    if (!offset || (isMonthAnimating && !shouldReduceMotion)) return
+    if (!shouldReduceMotion) setIsMonthAnimating(true)
+    setCurrentMonth((month) => (month || currentMonth).add(offset, "month"))
   }
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-5 flex flex-col gap-3.5 shadow-sm">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <CalendarIcon size={18} className="text-[#b20a1c] dark:text-[#FF6B6B]" />
-          <h3 className="text-base font-bold text-slate-950 dark:text-white">
-            {pc.scheduleTitle || "Lịch học"}
-          </h3>
-        </div>
-
-        {/* Month Navigation */}
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handlePrevMonth}
-            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-[#2A2A2A] text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-            aria-label="Previous month"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span className="text-xs font-bold text-slate-800 dark:text-gray-200 min-w-[96px] text-center">
-            {localizedMonth}
-          </span>
-          <button
-            type="button"
-            onClick={handleNextMonth}
-            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-[#2A2A2A] text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-            aria-label="Next month"
-          >
-            <ChevronRight size={16} />
-          </button>
+    <section className="flex flex-col gap-4 text-base">
+      <div className="flex flex-col">
+        <Label as="h2" className={scheduleLabelClass}>
+          {pc.scheduleTitle || "Lịch học"}
+        </Label>
+        <div className="rounded-xl border border-border bg-white p-4 dark:border-darkBorder dark:bg-[#1A1A1A]">
+          <p className="text-base">
+            {[scheduleDaysWithModifiedText, timeFormatted, userTimeZone]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {dateRangeText && (
+            <p className="text-sm text-secondary dark:text-[#AAAAAA]">
+              {dateRangeText}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Quick Jump Buttons */}
-      <div className="flex items-center justify-center gap-1.5 flex-wrap">
-        <button
-          type="button"
-          onClick={() => setCurrentMonth(dayjs())}
-          className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${currentMonth.isSame(dayjs(), "day")
-              ? "bg-slate-900 dark:bg-[#B20514] text-white border-slate-900 dark:border-[#B20514] font-bold"
-              : "bg-slate-50 dark:bg-[#222222] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white"
-            }`}
-        >
-          {pc.jumpToday || "Hôm nay"}
-        </button>
-        {earliestDate && earliestDate.isValid() && (
-          <button
-            type="button"
-            onClick={() => setCurrentMonth(earliestDate)}
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${currentMonth.isSame(earliestDate, "day")
-                ? "bg-slate-900 dark:bg-[#B20514] text-white border-slate-900 dark:border-[#B20514] font-bold"
-                : "bg-slate-50 dark:bg-[#222222] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white"
-              }`}
-          >
-            {pc.jumpStart || "Bắt đầu"}
-          </button>
-        )}
-        {latestDate && latestDate.isValid() && (
-          <button
-            type="button"
-            onClick={() => setCurrentMonth(latestDate)}
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${currentMonth.isSame(latestDate, "day")
-                ? "bg-slate-900 dark:bg-[#B20514] text-white border-slate-900 dark:border-[#B20514] font-bold"
-                : "bg-slate-50 dark:bg-[#222222] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-[#3F3F3F] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] hover:text-slate-900 dark:hover:text-white"
-              }`}
-          >
-            {pc.jumpEnd || "Kết thúc"}
-          </button>
+      <div className="flex flex-col">
+        <Label as="h3" className={scheduleLabelClass}>
+          {pc.upcomingSessions || "Buổi học sắp tới"}
+        </Label>
+        {upcomingSessions.length ? (
+          <ul className="flex flex-col gap-1 text-base text-gray-900 dark:text-white">
+            {upcomingSessions.map(([date, { times, modified }]) => (
+              <li
+                key={date}
+                className="flex min-h-14 flex-col justify-center rounded bg-white px-4 py-3.5 first:rounded-t-xl last:rounded-b-xl dark:bg-[#1A1A1A]"
+              >
+                <time dateTime={date} className="font-medium">
+                  {displayDate.format(new Date(`${date}T00:00:00Z`))}
+                </time>
+                {(times.length > 0 || modified) && (
+                  <div className="flex flex-wrap gap-x-3 text-sm">
+                    {times.length > 0 && (
+                      <span className="text-secondary dark:text-[#AAAAAA]">
+                        {times.join(", ")}
+                      </span>
+                    )}
+                    {modified && (
+                      <span className="font-medium text-amber-800 dark:text-amber-300">
+                        {pc.modifiedSession || "Buổi học đổi lịch"}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="flex min-h-14 items-center justify-center rounded-xl bg-white p-4 text-center text-sm italic text-secondary dark:bg-[#1A1A1A] dark:text-[#AAAAAA]">
+            {pc.noUpcomingSessions || "Chưa có buổi học sắp tới"}
+          </p>
         )}
       </div>
 
-      {/* Weekday Header */}
-      <div className="grid grid-cols-7 gap-1 text-center border-b border-slate-100 dark:border-[#3F3F3F] pb-2">
-        {DAY_LABELS.map((label, idx) => (
-          <div
-            key={idx}
-            className="text-[11px] font-bold text-slate-400 dark:text-gray-400 uppercase tracking-tight"
-          >
-            {label}
-          </div>
-        ))}
-      </div>
-
-      {/* Calendar Grid */}
-      <div className="grid grid-cols-7 gap-1">
-        {calendarDates.map((item, idx) => {
-          if (!item.isCurrentMonth) {
-            return (
-              <div
-                key={`empty-${idx}`}
-                className="h-8 flex items-center justify-center text-xs text-slate-300 dark:text-gray-600 select-none"
+      {/* Full calendar */}
+      {hasDatedSessions && (
+        <div className="flex flex-col">
+          <Label as="h3" className={scheduleLabelClass}>
+            {pc.fullCalendar || "Lịch đầy đủ"}
+          </Label>
+          <div className="flex flex-col rounded-xl border border-border bg-white text-base dark:border-darkBorder dark:bg-[#1A1A1A]">
+            {/* Calendar header and month navigation */}
+            <div className="flex items-center justify-between gap-1 px-1 min-h-16">
+              <IconButton
+                variant="ghost"
+                onClick={() => changeMonth(-1)}
+                aria-disabled={isMonthAnimating && !shouldReduceMotion}
+                aria-label={c.previousMonth || "Previous month"}
               >
-                {item.day}
+                <ChevronLeft aria-hidden="true" />
+              </IconButton>
+              <div className="min-w-[96px] text-center font-bold text-slate-800 dark:text-gray-200">
+                <span aria-live="polite" className="sr-only">
+                  {localizedMonth}
+                </span>
+                <div
+                  aria-hidden="true"
+                  className="flex flex-wrap justify-center whitespace-pre"
+                >
+                  {shouldReduceMotion
+                    ? localizedMonth
+                    : monthLabelParts.map(
+                        ({ text, slots, animateWidth }, partIndex) => (
+                          <span key={partIndex} className="inline-flex">
+                            {slots
+                              ? Array.from(
+                                  { length: slots },
+                                  (_, charIndex) => (
+                                    <Motion.span
+                                      key={charIndex}
+                                      initial={false}
+                                      animate={
+                                        animateWidth
+                                          ? {
+                                              width: text[charIndex]
+                                                ? "1ch"
+                                                : "0ch",
+                                            }
+                                          : undefined
+                                      }
+                                      transition={
+                                        M3_MOTION.standard.spatial.fast
+                                      }
+                                      className="grid overflow-hidden tabular-nums"
+                                    >
+                                      <AnimatePresence initial={false}>
+                                        {text[charIndex] && (
+                                          <Motion.span
+                                            key={text[charIndex]}
+                                            initial={{ y: "100%" }}
+                                            animate={{ y: "0%" }}
+                                            exit={{ y: "-100%" }}
+                                            transition={
+                                              M3_MOTION.standard.spatial.fast
+                                            }
+                                            className="col-start-1 row-start-1"
+                                          >
+                                            {text[charIndex]}
+                                          </Motion.span>
+                                        )}
+                                      </AnimatePresence>
+                                    </Motion.span>
+                                  ),
+                                )
+                              : text}
+                          </span>
+                        ),
+                      )}
+                </div>
               </div>
-            )
-          }
-
-          const isToday =
-            item.day === dayjs().date() && currentMonth.isSame(dayjs(), "month")
-
-          let badgeClass = "text-slate-700 dark:text-gray-300"
-          let titleText = ""
-
-          if (item.isModifiedSession) {
-            const mSession = item.modifiedSession
-            const mTime =
-              mSession?.startTime && mSession?.endTime
-                ? `${formatScheduleTime(mSession.startTime, mSession.date)} - ${formatScheduleTime(mSession.endTime, mSession.date)}`
-                : mSession?.startTime
-                  ? formatScheduleTime(mSession.startTime, mSession.date)
-                  : ""
-            titleText = `${pc.modifiedSession || "Buổi ngoại lệ"}${mTime ? `: ${mTime}` : ""}`
-            badgeClass = isToday
-              ? "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-slate-900 dark:border-white font-bold"
-              : "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold"
-          } else if (item.isClassDay) {
-            titleText = pc.classDayLegend || "Ngày có buổi học"
-            badgeClass = isToday
-              ? "bg-rose-50 dark:bg-rose-950/40 text-[#b20a1c] dark:text-[#FF6B6B] font-bold border border-slate-900 dark:border-white"
-              : "bg-rose-50 dark:bg-rose-950/40 text-[#b20a1c] dark:text-[#FF6B6B] font-bold"
-          } else if (isToday) {
-            titleText = pc.todayLegend || "Hôm nay"
-            badgeClass = "border border-slate-900 dark:border-white text-slate-900 dark:text-white font-bold"
-          }
-
-          return (
-            <div
-              key={`day-${idx}`}
-              className="h-8 flex items-center justify-center relative"
-            >
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold select-none ${badgeClass}`}
-                title={titleText}
+              <IconButton
+                variant="ghost"
+                onClick={() => changeMonth(1)}
+                aria-disabled={isMonthAnimating && !shouldReduceMotion}
+                aria-label={c.nextMonth || "Next month"}
               >
-                {item.day}
-              </div>
+                <ChevronRight aria-hidden="true" />
+              </IconButton>
             </div>
-          )
-        })}
-      </div>
 
-      {/* Schedule & Duration Info Summary */}
-      <div className="pt-3 border-t border-slate-100 dark:border-[#3F3F3F] flex flex-col gap-2.5">
-        {dateRangeText && (
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-gray-300">
-            <CalendarDays size={14} className="text-[#b20a1c] dark:text-[#FF6B6B] shrink-0" />
-            <span>{dateRangeText}</span>
-          </div>
-        )}
-        <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-gray-300">
-          <CalendarIcon size={14} className="text-[#b20a1c] dark:text-[#FF6B6B] shrink-0" />
-          <span>{scheduleDaysWithModifiedText}</span>
-        </div>
-        {timeFormatted && (
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-gray-300">
-            <Clock size={14} className="text-[#b20a1c] dark:text-[#FF6B6B] shrink-0" />
-            <span>{timeFormatted}</span>
-          </div>
-        )}
-      </div>
+            {/* Calendar grid and changes for the selected month */}
+            <ExploreResultsTransition
+              category={monthIndex}
+              onTransitionComplete={() => setIsMonthAnimating(false)}
+            >
+              <div className="flex flex-col gap-4 px-4">
+                <div className="-mx-4 grid grid-cols-7 text-center sm:mx-0">
+                  {DAY_LABELS.map((label, idx) => (
+                    <div
+                      key={idx}
+                      className="flex min-h-12 items-center justify-center font-semibold tracking-tight text-secondary dark:text-[#AAAAAA]"
+                    >
+                      {label}
+                    </div>
+                  ))}
+                  {calendarDates.map((item, idx) => {
+                    if (!item.isCurrentMonth) {
+                      return (
+                        <div
+                          key={`empty-${idx}`}
+                          className="flex min-h-12 select-none items-center justify-center text-secondary"
+                        >
+                          {item.day}
+                        </div>
+                      )
+                    }
 
-      {/* Legend */}
-      <div className="flex items-center gap-3.5 text-[11px] text-slate-500 dark:text-gray-400 font-medium pt-1 flex-wrap">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[#b20a1c] dark:bg-[#FF6B6B]" />
-          <span>{pc.classDayLegend || "Ngày học"}</span>
-        </div>
-        {modifiedSessions.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <span>{pc.modifiedSessionLegend || "Buổi ngoại lệ"}</span>
+                    const isToday = item.dateKey === todayKey
+
+                    const hasSession = item.isClassDay || item.isModifiedSession
+                    const isPastSession = hasSession && item.dateKey < todayKey
+                    const badgeClass = isToday
+                      ? `bg-cath-red-700 text-white ${item.isModifiedSession ? "ring-2 ring-inset ring-amber-300" : ""}`
+                      : item.isModifiedSession
+                        ? `border border-amber-700 text-amber-800 dark:border-amber-300 dark:text-amber-300 ${isPastSession ? "border-dashed" : ""}`
+                        : isPastSession
+                          ? "border border-dashed border-secondary text-secondary"
+                          : hasSession
+                            ? "border border-slate-900 text-slate-950 dark:border-white dark:text-white"
+                            : "bg-transparent text-slate-950 dark:text-white"
+                    let titleText = ""
+
+                    if (item.isModifiedSession) {
+                      const mSession = item.modifiedSession
+                      const mTime =
+                        mSession?.startTime && mSession?.endTime
+                          ? `${formatScheduleTime(mSession.startTime, mSession.date)}–${formatScheduleTime(mSession.endTime, mSession.date)}`
+                          : mSession?.startTime
+                            ? formatScheduleTime(
+                                mSession.startTime,
+                                mSession.date,
+                              )
+                            : ""
+                      titleText = `${pc.modifiedSession || "Buổi học đổi lịch"}${mTime ? `: ${mTime}` : ""}`
+                    } else if (item.isClassDay) {
+                      titleText = pc.classDayLegend || "Ngày có buổi học"
+                    }
+                    if (isToday) {
+                      titleText = [pc.todayLegend || "Hôm nay", titleText]
+                        .filter(Boolean)
+                        .join(", ")
+                    }
+                    if (isPastSession) {
+                      const pastLabel =
+                        pc.pastClassDayLegend || "Ngày học đã qua"
+                      titleText = item.isModifiedSession
+                        ? `${pastLabel}, ${titleText}`
+                        : pastLabel
+                    }
+
+                    return (
+                      <div
+                        key={`day-${idx}`}
+                        className="flex min-h-12 min-w-0 items-center justify-center"
+                      >
+                        <div
+                          className={`relative flex size-10 max-w-full select-none items-center justify-center rounded-full font-semibold ${badgeClass}`}
+                          title={titleText}
+                        >
+                          {item.day}
+                          {isToday &&
+                            item.isClassDay &&
+                            !item.isModifiedSession && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute bottom-1 size-1 rounded-full bg-current"
+                              />
+                            )}
+                          {titleText && (
+                            <span className="sr-only"> {titleText}</span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+              </div>
+            </ExploreResultsTransition>
+
+            {/* Calendar legend */}
+            <div className="flex flex-wrap items-center gap-4 p-4 text-sm text-secondary">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full border border-slate-900 dark:border-white"
+                />
+                <span>{pc.upcomingClassDayLegend || "Ngày học sắp tới"}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full border border-dashed border-secondary"
+                />
+                <span>{pc.pastClassDayLegend || "Ngày học đã qua"}</span>
+              </div>
+              {modifiedSessions.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full border border-amber-700 dark:border-amber-300"
+                  />
+                  <span>{pc.modifiedSessionLegend || "Buổi học đổi lịch"}</span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  changeMonth(
+                    today
+                      .startOf("month")
+                      .diff(currentMonth.startOf("month"), "month"),
+                  )
+                }
+                aria-disabled={isMonthAnimating && !shouldReduceMotion}
+                className="group/today relative flex cursor-pointer items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 before:absolute before:inset-x-0 before:top-1/2 before:h-12 before:-translate-y-1/2 before:content-['']"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-cath-red-700"
+                />
+                <span className="group-hover/today:text-black group-active/today:text-black dark:group-hover/today:text-white dark:group-active/today:text-white">
+                  {pc.todayLegend || "Hôm nay"}
+                </span>
+              </button>
+            </div>
           </div>
-        )}
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full border border-slate-900 dark:border-white" />
-          <span>{pc.todayLegend || "Hôm nay"}</span>
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   )
 }
 

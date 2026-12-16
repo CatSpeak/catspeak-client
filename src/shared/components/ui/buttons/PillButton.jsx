@@ -47,6 +47,7 @@ const PillButton = ({
   loading = false,
   disabled = false,
   loadingText,
+  loadingIndicator = <Loader2 className="animate-spin w-5 h-5 shrink-0" />,
   variant = "primary",
   bgColor,
   textColor,
@@ -144,7 +145,7 @@ const PillButton = ({
       >
         {loading ? (
           <>
-            <Loader2 className="animate-spin w-5 h-5 shrink-0" />
+            {loadingIndicator}
             <span>{loadingText || children}</span>
           </>
         ) : (

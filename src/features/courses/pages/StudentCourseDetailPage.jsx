@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useContext, useMemo } from "react"
-import { useParams, useNavigate } from "react-router-dom"
+import { useParams, useNavigate, useLocation } from "react-router-dom"
+import { exploreBackState, goBackToExploreOrigin } from "../utils/exploreBackNavigation"
+import { ArrowLeft, BookOpen, Check, Globe, SearchX, Share2, Video } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -7,35 +9,37 @@ import {
   useGetStudentCourseDetailQuery,
   useGetExploreCourseDetailQuery,
 } from "@/store/api/coursesApi"
-import { useCreatePrivateConversationMutation } from "@/store/api/social/conversationsApi"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useAuth } from "@/features/auth"
 import AuthModalContext from "@/shared/context/AuthModalContext"
-import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
+import PageTitle from "@/shared/components/ui/PageTitle"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
+import EmptyState from "@/shared/components/ui/indicators/EmptyState"
+import RenderHTML from "@/shared/components/ui/RenderHTML"
+import { getLocalizedLanguageName } from "../data/courseFormOptions"
 import {
   formatCurrencyVND,
-  getSafeMediaUrl,
-  defaultCourseThumbnail,
   getClassEnrollmentIssue,
 } from "../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
-import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import useRoleOverride from "../components/RoleSwitcher"
+import StudentCourseDetailSkeleton from "../components/StudentCourseDetailSkeleton"
 
-import GeneralSection from "./StudentCourseDetailPageElement/GeneralSection"
-import TeacherInforCard from "./StudentCourseDetailPageElement/TeacherInforCard"
+import CourseDetailHeroShell from "../components/CourseDetailHeroShell"
+import CourseDetailBackdrop from "../components/CourseDetailBackdrop"
+import PublicClassInstructor from "../components/public-class/PublicClassInstructor"
+import CourseDetailError from "../components/CourseDetailError"
+import useContactTeacher from "../hooks/useContactTeacher"
 import CourseTab from "./StudentCourseDetailPageElement/CourseTab"
 
 const StudentCourseDetailPage = () => {
   const { id } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { isStudent } = useRoleOverride()
-  const { t, language } = useLanguage()
-  const {
-    formatDate,
-    formatScheduleTime,
-    formatScheduleDays,
-  } = useTimezone()
+  const { t } = useLanguage()
+  const { formatDate, formatScheduleTime, formatScheduleDays } = useTimezone()
   const c = useMemo(() => t.courses || {}, [t])
   const scd = useMemo(() => c.studentCourseDetail || {}, [c])
   const sc = useMemo(() => c.student || {}, [c])
@@ -48,6 +52,8 @@ const StudentCourseDetailPage = () => {
   const exploreHomePath = isWorkspace
     ? "/workspace/explore-courses"
     : "/explore-courses"
+  const handleCatalogBack = () =>
+    goBackToExploreOrigin(navigate, location, exploreHomePath)
 
   // Fetch course details (Use public explore endpoint on explore route)
   const exploreQuery = useGetExploreCourseDetailQuery(id, {
@@ -74,9 +80,9 @@ const StudentCourseDetailPage = () => {
   const [expandedClassIds, setExpandedClassIds] = useState({})
   const [linkCopied, setLinkCopied] = useState(false)
   const [enrollingClassId, setEnrollingClassId] = useState(null)
-  const [activeTab, setActiveTab] = useState("overview")
+  const [selectedTab, setActiveTab] = useState(null)
 
-  const [createPrivateConversation] = useCreatePrivateConversationMutation()
+  const { contactTeacher, isContacting } = useContactTeacher()
 
   const handleCopyLink = async () => {
     const shareUrl = `${window.location.origin}/explore-courses/details/${id}`
@@ -92,9 +98,14 @@ const StudentCourseDetailPage = () => {
   }
 
   const doEnroll = async (classId) => {
+    if (enrollingClassId != null) return
     setEnrollingClassId(classId)
     const basePath = isWorkspace ? "/workspace" : ""
-    navigate(`${basePath}/explore-courses/class/${classId}/checkout`)
+    try {
+      await navigate(`${basePath}/explore-courses/class/${classId}/checkout`, { state: exploreBackState })
+    } finally {
+      setEnrollingClassId(null)
+    }
   }
 
   const handleClassRegister = (cls) => {
@@ -103,7 +114,11 @@ const StudentCourseDetailPage = () => {
     } else if (authModalCtx?.openAuthModal) {
       authModalCtx.openAuthModal("login", window.location.pathname)
     } else {
-      toast.error(scd.loginToEnroll || sc.loginToEnroll || "Vui lòng đăng nhập để đăng ký lớp học.")
+      toast.error(
+        scd.loginToEnroll ||
+          sc.loginToEnroll ||
+          "Vui lòng đăng nhập để đăng ký lớp học.",
+      )
     }
   }
 
@@ -111,7 +126,10 @@ const StudentCourseDetailPage = () => {
     if (cls.enrolledInCourse) {
       return {
         key: "in_course",
-        label: scd.alreadyEnrolledInCourse || sc.alreadyEnrolledInCourse || "Đã đăng ký khóa này",
+        label:
+          scd.alreadyEnrolledInCourse ||
+          sc.alreadyEnrolledInCourse ||
+          "Đã đăng ký khóa này",
         disabled: true,
       }
     }
@@ -138,11 +156,18 @@ const StudentCourseDetailPage = () => {
     if (issue === "unavailable")
       return {
         key: "unavailable",
-        label: scd.enrollmentUnavailable || sc.enrollmentUnavailable || "Chưa mở đăng ký",
+        label:
+          scd.enrollmentUnavailable ||
+          sc.enrollmentUnavailable ||
+          "Chưa mở đăng ký",
         disabled: true,
       }
 
-    return { key: "open", label: scd.register || sc.register || "Đăng ký", disabled: false }
+    return {
+      key: "open",
+      label: scd.register || sc.register || "Đăng ký",
+      disabled: false,
+    }
   }
 
   const isRecord = (value) =>
@@ -186,28 +211,41 @@ const StudentCourseDetailPage = () => {
     )
   }, [classes, upcomingClasses, closedClasses])
 
-  const displayedClasses = useMemo(() => {
-    if (activeTab === "open") return openClasses
-    if (activeTab === "upcoming") return upcomingClasses
-    if (activeTab === "closed") return closedClasses
-    return []
-  }, [activeTab, openClasses, upcomingClasses, closedClasses])
+  const classGroups = {
+    open: openClasses,
+    upcoming: upcomingClasses,
+    closed: closedClasses,
+  }
+  const activeTab =
+    selectedTab ||
+    Object.keys(classGroups).find((tab) => classGroups[tab].length)
+  const displayedClasses = classGroups[activeTab] || []
 
-  const courseDetailTabs = useMemo(() => [
-    { value: "overview", label: scd.tabOverview || "Tổng quan" },
-    {
-      value: "open",
-      label: (scd.tabOpenClasses || "Đang mở đăng ký ({{count}})").replace("{{count}}", String(openClasses.length)),
-    },
-    {
-      value: "upcoming",
-      label: (scd.tabUpcomingClasses || "Chưa mở đăng ký ({{count}})").replace("{{count}}", String(upcomingClasses.length)),
-    },
-    {
-      value: "closed",
-      label: (scd.tabClosedClasses || "Đã đóng đăng ký ({{count}})").replace("{{count}}", String(closedClasses.length)),
-    },
-  ], [scd, openClasses.length, upcomingClasses.length, closedClasses.length])
+  const courseDetailTabs = useMemo(
+    () => [
+      {
+        value: "open",
+        label: (scd.tabOpenClasses || "Đang mở đăng ký ({{count}})").replace(
+          "{{count}}",
+          String(openClasses.length),
+        ),
+      },
+      {
+        value: "upcoming",
+        label: (
+          scd.tabUpcomingClasses || "Chưa mở đăng ký ({{count}})"
+        ).replace("{{count}}", String(upcomingClasses.length)),
+      },
+      {
+        value: "closed",
+        label: (scd.tabClosedClasses || "Đã đóng đăng ký ({{count}})").replace(
+          "{{count}}",
+          String(closedClasses.length),
+        ),
+      },
+    ],
+    [scd, openClasses.length, upcomingClasses.length, closedClasses.length],
+  )
 
   const { data: profileResponse } = useGetUserProfileQuery(undefined, {
     skip: !isWorkspace,
@@ -238,52 +276,8 @@ const StudentCourseDetailPage = () => {
     }))
   }
 
-  const handleContactTeacher = async () => {
-    if (!isAuthenticated) {
-      if (authModalCtx?.openAuthModal) {
-        authModalCtx.openAuthModal("login", window.location.pathname)
-      }
-      return
-    }
-    const teacherId = teacher.accountId || teacher.id
-    if (!teacherId) {
-      toast.error(scd.chatOpenFailed || "Không thể mở hộp thoại.")
-      return
-    }
-    try {
-      const conversation = await createPrivateConversation(teacherId).unwrap()
-      const convId =
-        conversation?.id ??
-        conversation?.conversationId ??
-        conversation?.data?.id
-      if (convId) {
-        navigate(`/chat/${encodeURIComponent(String(convId))}`)
-      } else {
-        toast.error(scd.chatOpenFailed || "Không thể mở hộp thoại.")
-      }
-    } catch {
-      toast.error(scd.chatOpenFailed || "Không thể mở hộp thoại.")
-    }
-  }
-
-  const getStartDateBadge = (startDateStr) => {
-    if (!startDateStr) return { day: "—", month: ui.tba || "TBA" }
-    const d = new Date(startDateStr)
-    if (isNaN(d.getTime())) return { day: "—", month: ui.tba || "TBA" }
-    const day = d.getDate()
-    const month =
-      c.months?.[d.getMonth()] ||
-      d.toLocaleDateString(
-        language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US",
-        { month: "long" },
-      )
-    return { day, month }
-  }
-
   if (isLoading || (isFetching && courseDetail === undefined)) {
-    return (
-      <LoadingSpinner className="flex justify-center items-center min-h-[400px]" />
-    )
+    return <StudentCourseDetailSkeleton isWorkspace={isWorkspace} />
   }
 
   // ISS-73: distinguish a genuinely missing course (404) from transient
@@ -295,157 +289,183 @@ const StudentCourseDetailPage = () => {
 
   if (isNotFound) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 px-4 py-20 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-xl font-bold text-[#b20a1c] dark:bg-rose-950/40 dark:text-[#FF6B6B]">
-          !
-        </div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-          {scd.courseNotFoundTitle || "Không tìm thấy thông tin khóa học"}
-        </h2>
-        <p className="max-w-md text-sm text-slate-500 dark:text-gray-400">
-          {scd.courseNotFoundDesc ||
-            "Khóa học có thể đã bị xóa hoặc đường dẫn không hợp lệ. Hãy khám phá các khóa học khác."}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate(exploreHomePath)}
-          className="mt-2 cursor-pointer rounded-2xl bg-[#b20a1c] px-6 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-[#960817] dark:bg-[#B20514] dark:hover:bg-[#990011]"
-        >
-          {scd.exploreOtherCourses || "Khám phá các khóa học khác"}
-        </button>
-      </div>
+      <EmptyState
+        variant="page"
+        fullPage
+        icon={SearchX}
+        message={scd.courseNotFoundTitle || "Không tìm thấy thông tin khóa học"}
+        description={scd.courseNotFoundDesc || "Khóa học có thể đã bị xóa hoặc đường dẫn không hợp lệ."}
+        action={
+          <PillButton className="mt-4" onClick={handleCatalogBack}>
+            {scd.backToCatalog || "Quay lại danh mục"}
+          </PillButton>
+        }
+      />
     )
   }
 
   if (error || (courseDetail !== undefined && !rawCourse)) {
     return (
-      <div
-        role="alert"
-        className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3"
-      >
-        <span>
-          {scd.courseLoadFailed ||
-            "This course could not be loaded. Please try again."}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={refetch}
-            className="rounded-full bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-black text-white transition-colors cursor-pointer"
-          >
-            {scd.retry || "Try again"}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(exploreHomePath)}
-            className="rounded-full border border-red-300 dark:border-red-800 px-4 py-2 text-xs font-black transition-colors hover:bg-red-100 dark:hover:bg-red-950/50 cursor-pointer"
-          >
-            {scd.backToCatalog || "Quay lại danh mục"}
-          </button>
-        </div>
-      </div>
+      <CourseDetailError
+        title={scd.courseLoadFailed || "This course could not be loaded. Please try again."}
+        onRetry={refetch}
+        retryLabel={scd.retry || "Try again"}
+        onBack={handleCatalogBack}
+        backLabel={scd.backToCatalog || "Quay lại danh mục"}
+      />
     )
   }
 
   if (!rawCourse) {
     return (
-      <div
-        role="status"
-        className="p-8 text-center text-sm font-semibold text-gray-500 dark:text-gray-400"
-      >
-        {scd.courseUnavailable || "Course details are unavailable."}
-      </div>
+      <EmptyState
+        variant="page"
+        fullPage
+        icon={SearchX}
+        message={scd.courseUnavailable || "Course details are unavailable."}
+      />
     )
   }
 
   // Data helpers
-  const thumbnailUrl = getSafeMediaUrl(rawCourse.thumbnailUrl)
-  const teacherAvatarUrl = getSafeMediaUrl(
-    teacher.avatarImageUrl || teacher.avatar || teacher.avatarUrl,
-  )
-
+  const courseTitle = rawCourse.name || rawCourse.title
+  const backLabel = t.back || t.common?.back || "Quay lại"
+  const shareLabel = scd.shareCourse || "Chia sẻ khóa học"
+  const classesLabel = scd.classesHeading || "Lớp học"
+  const description =
+    typeof rawCourse.description === "string"
+      ? rawCourse.description.trim()
+      : ""
+  const classCount = rawCourse.classCount ?? classes.length
+  const courseFacts = [
+    {
+      id: "classes",
+      icon: BookOpen,
+      text: (c.classCount || "{{count}} lớp").replace(
+        "{{count}}",
+        String(classCount),
+      ),
+    },
+    {
+      id: "format",
+      icon: Video,
+      text:
+        rawCourse.teachingMethod ||
+        sc.onlineClassroom ||
+        scd.defaultOnlineClassroom ||
+        "Phòng học trực tuyến Cat Speak",
+    },
+    {
+      id: "language",
+      icon: Globe,
+      label: scd.language || "Ngôn ngữ",
+      text: getLocalizedLanguageName(
+        rawCourse.languageName || rawCourse.language,
+        t,
+      ),
+    },
+  ]
   return (
     <div
-      className={`flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-100 ${isWorkspace ? "" : "p-4 sm:p-6 pb-24 sm:pb-24"}`}
+      className={`relative isolate min-h-screen bg-primaryBg pb-12 text-slate-900 dark:bg-[#0F0F0F] dark:text-gray-100 ${isWorkspace ? "-mx-4 sm:-mx-6 -mt-4 sm:-mt-6" : ""}`}
     >
+      <CourseDetailBackdrop thumbnailUrl={rawCourse.thumbnailUrl} />
       {isFetching && (
         <span className="sr-only" role="status">
           {scd.refreshing || "Refreshing course details"}
         </span>
       )}
 
-      {/* ─── Breadcrumb ─── */}
-      <Breadcrumb
-        items={[
-          {
-            label: isExploreRoute
-              ? t.nav?.exploreCourses || "Khám phá khóa học"
-              : c.student?.dashboardTitle || "Lớp học của tôi",
-            onClick: () =>
-              navigate(
-                isExploreRoute ? exploreHomePath : "/workspace/learning",
-              ),
-          },
-          {
-            label: rawCourse.name || rawCourse.title,
-          },
-        ]}
-      />
-
-      {/* ─── 1. UNIFIED MAIN SECTION (Responsive Order: Mobile = General -> Teacher -> Tabs) ─── */}
-      <section
-        id="generalSection"
-        className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start"
-      >
-        {/* GeneralSection: Order 1 on mobile, col 1..8 row 1 on md */}
-        <GeneralSection
-          rawCourse={rawCourse}
-          thumbnailUrl={thumbnailUrl}
-          defaultCourseThumbnail={defaultCourseThumbnail}
-          linkCopied={linkCopied}
-          handleCopyLink={handleCopyLink}
-          scd={scd}
-          className="order-1 md:order-none md:col-span-8 md:col-start-1 md:row-start-1"
-        />
-
-        {/* TeacherInforCard: Order 2 on mobile, col 9..12 row 1..2 (sticky) on md */}
-        <TeacherInforCard
+      <CourseDetailHeroShell>
+        {/* Back and share actions */}
+        <div className="flex min-w-0 items-center gap-1">
+          <IconButton
+            variant="secondary"
+            title={backLabel}
+            aria-label={backLabel}
+              onClick={() => {
+              if (isExploreRoute) handleCatalogBack()
+              else navigate("/workspace/learning")
+              }}
+            className="focus-visible:ring-2 focus-visible:ring-current"
+          >
+            <ArrowLeft aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            variant="secondary"
+            title={shareLabel}
+            aria-label={shareLabel}
+            onClick={handleCopyLink}
+            className="ml-auto focus-visible:ring-2 focus-visible:ring-current"
+          >
+            {linkCopied ? (
+              <Check aria-hidden="true" />
+            ) : (
+              <Share2 aria-hidden="true" />
+            )}
+          </IconButton>
+        </div>
+        {/* Course title, description, and key facts */}
+        <PageTitle className="min-w-0 line-clamp-none break-words">
+          {courseTitle}
+        </PageTitle>
+        {description && (
+          <section id="about" className="min-w-0 scroll-mt-24">
+            <RenderHTML
+              html={description}
+              className="break-words text-base text-black dark:text-white"
+            />
+          </section>
+        )}
+        <ul className="flex min-w-0 flex-col text-sm text-secondary dark:text-[#AAAAAA]">
+          {courseFacts
+            .filter(({ text }) => text)
+            .map(({ id, icon, label, text }) => {
+              const Icon = icon
+              return (
+                <li key={id} className="flex min-w-0 items-start gap-2">
+                  <Icon aria-hidden="true" size={18} className="shrink-0" />
+                  <span className="[overflow-wrap:anywhere]">
+                    {label && <span className="sr-only">{label} </span>}
+                    {text}
+                  </span>
+                </li>
+              )
+            })}
+        </ul>
+      </CourseDetailHeroShell>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4">
+        <PublicClassInstructor
           teacher={teacher}
-          teacherAvatarUrl={teacherAvatarUrl}
-          rawCourse={rawCourse}
-          classes={classes}
-          scd={scd}
-          handleContactTeacher={handleContactTeacher}
-          navigate={navigate}
-          className="order-2 md:order-none md:col-span-4 md:col-start-9 md:row-start-1 md:row-span-2 md:sticky md:top-24 self-start"
+          onContact={contactTeacher}
+          isContacting={isContacting}
         />
-
-        {/* CourseTab: Order 3 on mobile, col 1..8 row 2 on md */}
-        <CourseTab
-          courseDetailTabs={courseDetailTabs}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          rawCourse={rawCourse}
-          classes={classes}
-          displayedClasses={displayedClasses}
-          expandedClassIds={expandedClassIds}
-          toggleClassExpand={toggleClassExpand}
-          getClassButton={getClassButton}
-          getStartDateBadge={getStartDateBadge}
-          enrollingClassId={enrollingClassId}
-          handleClassRegister={handleClassRegister}
-          formatDate={formatDate}
-          formatScheduleTime={formatScheduleTime}
-          formatScheduleDays={formatScheduleDays}
-          formatCurrencyVND={formatCurrencyVND}
-          navigate={navigate}
-          c={c}
-          sc={sc}
-          scd={scd}
-          ui={ui}
-          className="order-3 md:order-none md:col-span-8 md:col-start-1 md:row-start-2"
-        />
-      </section>
+        <section className="flex min-w-0 flex-col gap-4">
+          <h2 className="sr-only">{classesLabel}</h2>
+          <CourseTab
+            courseDetailTabs={courseDetailTabs}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            rawCourse={rawCourse}
+            hasClasses={classes.length > 0}
+            displayedClasses={displayedClasses}
+            expandedClassIds={expandedClassIds}
+            toggleClassExpand={toggleClassExpand}
+            getClassButton={getClassButton}
+            enrollingClassId={enrollingClassId}
+            handleClassRegister={handleClassRegister}
+            formatDate={formatDate}
+            formatScheduleTime={formatScheduleTime}
+            formatScheduleDays={formatScheduleDays}
+            formatCurrencyVND={formatCurrencyVND}
+            navigate={navigate}
+            c={c}
+            sc={sc}
+            scd={scd}
+            ui={ui}
+          />
+        </section>
+      </div>
     </div>
   )
 }

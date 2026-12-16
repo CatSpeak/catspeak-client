@@ -26,6 +26,7 @@ const mount = (props = {}) => {
         open
         onClose={vi.fn()}
         onApply={vi.fn()}
+        sortOptions={[{ value: "default", label: "Default" }]}
         {...props}
       />,
     )
@@ -51,6 +52,19 @@ const getButton = (label) =>
     (button) => button.textContent.trim() === label,
   )
 
+it.each(["courses", "classes", "teachers"])("labels the %s filter dialog", (category) => {
+  mount({ category, isTeachers: category === "teachers" })
+  const dialog = document.querySelector('[role="dialog"]')
+  const title = document.getElementById(dialog.getAttribute("aria-labelledby"))
+  const student = translations.vi.courses.student
+  const titles = {
+    courses: student.courseFilterModalTitle,
+    classes: student.classFilterModalTitle,
+    teachers: student.teacherFilterModalTitle,
+  }
+  expect(title.textContent.trim()).toBe(titles[category])
+})
+
 afterEach(() => {
   if (root) {
     act(() => root.unmount())
@@ -59,7 +73,43 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
+it("applies teacher language and sort together without showing course price fields", () => {
+  const onApply = vi.fn()
+  mount({
+    onApply,
+    initialLanguage: "english",
+    initialMinPrice: "2000000",
+    initialMaxPrice: "100000",
+    isTeachers: true,
+    sortOptions: [
+      { value: "default", label: "Featured" },
+      { value: "rating", label: "Highest rated" },
+    ],
+  })
+
+  expect(getInputs()).toHaveLength(0)
+  act(() => getButton("Featured").click())
+  act(() => getButton("Highest rated").click())
+  act(() => getButton("Áp dụng").click())
+  expect(onApply).toHaveBeenCalledWith({ language: "english", sort: "rating" })
+})
+
 describe("ISS-49: price range validation inside the filter modal", () => {
+  it("selects a single price preset and updates both price inputs", () => {
+    mount()
+
+    const radios = Array.from(document.querySelectorAll('input[type="radio"]'))
+    expect(radios).toHaveLength(4)
+    expect(radios[0].checked).toBe(true)
+
+    act(() => radios[2].click())
+    expect(radios.filter((radio) => radio.checked)).toEqual([radios[2]])
+    expect(getInputs().map((input) => input.value)).toEqual(["500000", "2000000"])
+
+    setInputValue(getInputs()[1], "2500000")
+    expect(radios.some((radio) => radio.checked)).toBe(false)
+  })
+
   it("blocks minPrice > maxPrice with an inline alert and disabled Apply", () => {
     const onApply = vi.fn()
     mount({ onApply })
@@ -71,9 +121,11 @@ describe("ISS-49: price range validation inside the filter modal", () => {
     const alert = document.querySelector('[role="alert"]')
     expect(alert).toBeTruthy()
     expect(alert.textContent).toContain(
-      "Giá tối thiểu không được lớn hơn giá tối đa.",
+      "Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu.",
     )
-    expect(minInput.getAttribute("aria-invalid")).toBe("true")
+    expect(minInput.hasAttribute("aria-invalid")).toBe(false)
+    expect(maxInput.getAttribute("aria-invalid")).toBe("true")
+    expect(maxInput.getAttribute("aria-describedby")).toBe(alert.id)
 
     const applyButton = getButton("Áp dụng")
     expect(applyButton.disabled).toBe(true)
@@ -107,6 +159,7 @@ describe("ISS-49: price range validation inside the filter modal", () => {
       language: "all",
       minPrice: "2000000",
       maxPrice: "3000000",
+      sort: "default",
     })
     expect(onClose).toHaveBeenCalled()
   })
@@ -140,6 +193,7 @@ describe("ISS-49: price range validation inside the filter modal", () => {
       language: "english",
       minPrice: "",
       maxPrice: "",
+      sort: "default",
     })
   })
 
@@ -154,7 +208,7 @@ describe("ISS-49: price range validation inside the filter modal", () => {
     )
 
     act(() => {
-      getButton("Xóa").dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      getButton("Xóa bộ lọc").dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
 
     expect(document.querySelector('[role="alert"]')).toBeNull()
@@ -181,8 +235,8 @@ describe("ISS-49: price range validation inside the filter modal", () => {
     expect(statusTrigger).toBeTruthy()
 
     const [minInput, maxInput] = getInputs()
-    expect(minInput.getAttribute("aria-label")).toBe("Từ (VNĐ)")
-    expect(maxInput.getAttribute("aria-label")).toBe("Đến (VNĐ)")
+    expect(minInput.labels[0].textContent.trim()).toBe("Từ (VNĐ)")
+    expect(maxInput.labels[0].textContent.trim()).toBe("Đến (VNĐ)")
 
     // Trigger error and verify aria-describedby links to alert
     setInputValue(minInput, "-1")

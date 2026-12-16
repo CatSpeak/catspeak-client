@@ -34,7 +34,7 @@ const formatPoints = (value) => {
   return numericValue.toLocaleString("en-US")
 }
 
-const DockButton = ({ to, onClick, icon: Icon, label, isActive }) => (
+const DockButton = ({ to, onClick, icon: Icon, label, isActive, activeSection }) => (
   <div className="relative group/dock px-2 py-1">
     <Link
       to={to}
@@ -48,6 +48,7 @@ const DockButton = ({ to, onClick, icon: Icon, label, isActive }) => (
       {isActive && (
         <Motion.div
           layoutId="activeDockIndicator"
+          layoutDependency={activeSection}
           className="absolute inset-0 rounded-2xl bg-white shadow-md dark:bg-cath-red-700 dark:shadow-md z-0"
           transition={M3_MOTION.standard.spatial.fast}
         />
@@ -243,6 +244,7 @@ const DesktopSidebar = () => {
       icon={item.icon}
       label={t.nav?.[item.key] || item.key}
       isActive={activeDockSection === item.key}
+      activeSection={activeDockSection}
     />
   )
 
@@ -299,6 +301,7 @@ const DesktopSidebar = () => {
                 icon={item.icon}
                 label={t.nav?.[item.key] || item.key}
                 isActive={activeDockSection === item.key}
+                activeSection={activeDockSection}
               />
             ))}
           </div>

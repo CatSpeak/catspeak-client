@@ -127,8 +127,9 @@ export const useTimezone = () => {
   const formatScheduleDays = (
     days,
     fallback = "—",
-    separator = " - ",
+    separator = ", ",
     startTime = null,
+    weekday = "short",
   ) =>
     formatScheduleDaysUtil(
       days,
@@ -137,6 +138,8 @@ export const useTimezone = () => {
       separator,
       userTimeZone,
       startTime,
+      "UTC",
+      weekday,
     )
 
   /** Format complete weekly schedule text (e.g. "Chủ nhật (03:00 - 06:30)") */

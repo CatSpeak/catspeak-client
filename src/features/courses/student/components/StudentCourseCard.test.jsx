@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 import StudentCourseCard from "./StudentCourseCard"
@@ -15,12 +16,73 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({ language: mockState.language, t: mockState.t }),
 }))
 
+it("copies the link without opening the course", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  const container = document.createElement("div")
+  const root = createRoot(container)
+  const course = { id: 1, title: "Speaking Starter" }
+  const onViewDetails = vi.fn()
+  const onCopyLink = vi.fn()
+  try {
+    act(() => root.render(
+      <StudentCourseCard
+        course={course}
+        index={0}
+        onViewDetails={onViewDetails}
+        onCopyLink={onCopyLink}
+      />,
+    ))
+    act(() => container.querySelector("button[title]").click())
+    expect(onCopyLink).toHaveBeenCalledWith(course)
+    expect(onViewDetails).not.toHaveBeenCalled()
+
+    act(() => container.querySelector('div[role="button"]').click())
+    expect(onViewDetails).toHaveBeenCalledTimes(1)
+  } finally {
+    act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})
+
 describe("StudentCourseCard i18n (M3B)", () => {
-  it("renders singular '1 slot remaining' vs plural '2 slots remaining' in en and localized 'Chia sẻ khóa học' in vi", () => {
+  it("shows the enrolled count and registration status", () => {
+    mockState.language = "vi"
+    mockState.t = { courses: viCourses, common: {} }
+    const html = renderToStaticMarkup(
+      <StudentCourseCard
+        course={{ name: "Speaking Starter", studentCount: 12, remainingSlots: 1 }}
+      />,
+    )
+    expect(html).toContain("12 đã đăng ký")
+    expect(html).toContain(viCourses.openEnrollmentStatus)
+    expect(html).not.toContain("Còn 1 chỗ")
+  })
+
+  it("renders neutral full and unknown availability", () => {
+    mockState.language = "vi"
+    mockState.t = { courses: viCourses, common: {} }
+    const renderCard = (remainingSlots) => renderToStaticMarkup(
+      <StudentCourseCard
+        index={0}
+        course={{ id: 1, name: "Speaking Starter", openClassCount: 1, remainingSlots }}
+      />,
+    )
+
+    const full = renderCard(0)
+    expect(full).toContain(`text-secondary">${viCourses.studentCourseDetail.classFull}</span>`)
+    expect(full).not.toContain("Còn 0 chỗ")
+
+    const unknown = renderCard(null)
+    expect(unknown).toContain(viCourses.detailsNotUpdated)
+    expect(unknown).not.toContain("{{slots}}")
+    expect(unknown).not.toContain(viCourses.slotsAvailable)
+  })
+
+  it("renders a localized copy-link action", () => {
     mockState.language = "en"
     mockState.t = { courses: enCourses, common: {} }
 
-    const singularHtml = renderToStaticMarkup(
+    const enHtml = renderToStaticMarkup(
       <StudentCourseCard
         course={{
           id: 1,
@@ -28,24 +90,10 @@ describe("StudentCourseCard i18n (M3B)", () => {
           remainingSlots: 1,
           language: "ENGLISH",
         }}
-        onShare={vi.fn()}
+        onCopyLink={vi.fn()}
       />,
     )
-    expect(singularHtml).toContain("1 slot remaining")
-    expect(singularHtml).not.toContain("1 slots remaining")
-
-    const pluralHtml = renderToStaticMarkup(
-      <StudentCourseCard
-        course={{
-          id: 2,
-          title: "Speaking Plus",
-          remainingSlots: 2,
-          language: "ENGLISH",
-        }}
-        onShare={vi.fn()}
-      />,
-    )
-    expect(pluralHtml).toContain("2 slots remaining")
+    expect(enHtml).toContain('aria-label="Copy link"')
 
     mockState.language = "vi"
     mockState.t = { courses: viCourses, common: {} }
@@ -58,11 +106,11 @@ describe("StudentCourseCard i18n (M3B)", () => {
           remainingSlots: 3,
           language: "ENGLISH",
         }}
-        onShare={vi.fn()}
+        onCopyLink={vi.fn()}
       />,
     )
-    expect(viHtml).toContain('title="Chia sẻ khóa học"')
-    expect(viHtml).not.toContain('title="Share"')
+    expect(viHtml).toContain('title="Sao chép liên kết"')
+    expect(viHtml).toContain('aria-label="Sao chép liên kết"')
   })
 
   it("S4-BUG-06: hides the student count for a course with no open classes", () => {

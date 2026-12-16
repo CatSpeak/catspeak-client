@@ -16,15 +16,16 @@ const ClassReviewSummary = ({ classId }) => {
   if (!average || count === 0) return null
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-sm font-black text-slate-900 dark:text-white">
+    <div className="flex flex-wrap items-center gap-x-2">
+      <span className="text-sm text-slate-900 dark:text-white">
         {Number(average).toFixed(1)}
       </span>
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
             size={16}
+            aria-hidden="true"
             className={
               star <= Math.round(Number(average))
                 ? "fill-amber-400 text-amber-400"
@@ -33,8 +34,11 @@ const ClassReviewSummary = ({ classId }) => {
           />
         ))}
       </div>
-      <span className="text-xs font-medium text-slate-500 dark:text-gray-400">
-        {(rv.reviewCount || "({count} đánh giá)").replace("{count}", String(count))}
+      <span className="text-xs text-secondary">
+        {(rv.reviewCount || "({count} đánh giá)").replace(
+          "{count}",
+          String(count),
+        )}
       </span>
     </div>
   )

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react"
-import ClassCard from "../components/overview/ClassCard"
+import LearningClassCard from "../components/overview/LearningClassCard"
 import NextSessionCard from "../components/overview/NextSessionCard"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
 import { EmptyState, LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -132,7 +132,7 @@ const MyLearningOverview = () => {
 
                 const timeDisplay =
                   startFormatted && endFormatted
-                    ? `${startFormatted} - ${endFormatted}`
+                    ? `${startFormatted}–${endFormatted}`
                     : lo.noTime || "Chưa có giờ"
 
                 const now = dayjs()
@@ -267,12 +267,12 @@ const MyLearningOverview = () => {
                     ? formatScheduleDays(
                         rawDays,
                         lo.noSchedule || "Chưa có lịch",
-                        " - ",
+                        ", ",
                         rawStartTime,
                         cls.startDate,
                       )
                     : rawDays.length > 0
-                      ? rawDays.join(" - ")
+                      ? rawDays.join(", ")
                       : lo.noSchedule || "Chưa có lịch"
 
                 const clsStartFormatted =
@@ -291,7 +291,7 @@ const MyLearningOverview = () => {
                     : lo.noTime || "Chưa có giờ"
 
                 return (
-                  <ClassCard
+                  <LearningClassCard
                     key={cls.id}
                     instructorId={cls.teacher?.accountId}
                     title={

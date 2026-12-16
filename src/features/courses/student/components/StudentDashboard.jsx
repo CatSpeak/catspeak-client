@@ -4,7 +4,7 @@ import { Calendar, Clock, ArrowRight, RefreshCw, Compass } from "lucide-react"
 import { useGetStudentJoinedClassesQuery } from "../../../../store/api/coursesApi"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { useGetProfileQuery } from "@/features/auth"
-import CourseSearchInput from "../../components/CourseSearchInput"
+import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import CourseSelectFilter from "../../components/CourseSelectFilter"
 import TablePagination from "../../components/shared/TablePagination"
 import { filterStudentClasses } from "../../utils/courseTransforms"
@@ -410,9 +410,12 @@ const StudentDashboard = ({ t }) => {
             <span className="sr-only">
               {sc.searchPlaceholder || "Search classes..."}
             </span>
-            <CourseSearchInput
+            <SearchInput
               value={searchQuery}
               onChange={handleSearchChange}
+              searchLabel={t?.search || t?.common?.search || "Search"}
+              className="h-8"
+              inputClassName="md:text-sm"
               placeholder={sc.searchPlaceholder || "Search classes..."}
             />
           </label>
@@ -569,8 +572,8 @@ const StudentDashboard = ({ t }) => {
                       : null
                     const classTitle = cls.title || cls.name || "Untitled class"
                     const scheduleDays = formatScheduleDays
-                      ? formatScheduleDays(cls.schedule?.days, UNKNOWN_VALUE, " - ", cls.schedule?.startTime, cls.startDate)
-                      : (cls.schedule?.days?.join(" - ") || UNKNOWN_VALUE)
+                      ? formatScheduleDays(cls.schedule?.days, UNKNOWN_VALUE, ", ", cls.schedule?.startTime, cls.startDate)
+                      : (cls.schedule?.days?.join(", ") || UNKNOWN_VALUE)
 
                     const startFormatted = formatScheduleTime && cls.schedule?.startTime
                       ? formatScheduleTime(cls.schedule.startTime, cls.startDate)
@@ -581,7 +584,7 @@ const StudentDashboard = ({ t }) => {
                       : cls.schedule?.endTime
 
                     const scheduleTime = startFormatted && endFormatted
-                      ? `${startFormatted} - ${endFormatted}`
+                      ? `${startFormatted}–${endFormatted}`
                       : UNKNOWN_VALUE
                     const statusLabel = cls.status
                       ? (sc.classStatuses?.[cls.status]

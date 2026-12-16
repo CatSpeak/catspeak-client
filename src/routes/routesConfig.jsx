@@ -1,5 +1,8 @@
 import { lazy } from "react"
 import { MainLayout, VideoCallLayout } from "@layouts"
+import ExploreCoursesPageSkeleton from "@/features/courses/components/ExploreCoursesPageSkeleton"
+import StudentCourseDetailSkeleton from "@/features/courses/components/StudentCourseDetailSkeleton"
+import CheckoutClassSkeleton from "@/features/billing/checkout-class/components/CheckoutClassSkeleton"
 
 // Guest Pages
 const PolicyPage = lazy(() => import("@/features/auth/pages/PolicyPage"))
@@ -435,7 +438,7 @@ const routesConfig = [
           {
             path: "explore-courses",
             element: (
-              <LazyRoute>
+              <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
                 <ExploreCoursesPage />
               </LazyRoute>
             ),
@@ -475,7 +478,7 @@ const routesConfig = [
           {
             path: "explore-courses/details/:id",
             element: (
-              <LazyRoute>
+              <LazyRoute fallback={<StudentCourseDetailSkeleton />}>
                 <StudentCourseDetailPage />
               </LazyRoute>
             ),
@@ -483,7 +486,7 @@ const routesConfig = [
           {
             path: "explore-courses/class/:id",
             element: (
-              <LazyRoute>
+              <LazyRoute fallback={<StudentCourseDetailSkeleton isClass />}>
                 <PublicClassDetailPage />
               </LazyRoute>
             ),
@@ -492,7 +495,7 @@ const routesConfig = [
             path: "explore-courses/class/:id/checkout",
             element: (
               <AuthGuard>
-                <LazyRoute>
+                <LazyRoute fallback={<CheckoutClassSkeleton />}>
                   <CheckoutClassPage />
                 </LazyRoute>
               </AuthGuard>
@@ -1028,7 +1031,7 @@ const routesConfig = [
               {
                 path: "explore-courses",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
                     <ExploreCoursesPage />
                   </LazyRoute>
                 ),
@@ -1068,7 +1071,7 @@ const routesConfig = [
               {
                 path: "explore-courses/details/:id",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<StudentCourseDetailSkeleton isWorkspace />}>
                     <StudentCourseDetailPage />
                   </LazyRoute>
                 ),
@@ -1076,7 +1079,7 @@ const routesConfig = [
               {
                 path: "explore-courses/class/:id",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<StudentCourseDetailSkeleton isWorkspace isClass />}>
                     <PublicClassDetailPage />
                   </LazyRoute>
                 ),
@@ -1210,7 +1213,7 @@ const routesConfig = [
                   {
                     path: "explore-courses/class/:id/checkout",
                     element: (
-                      <LazyRoute>
+                      <LazyRoute fallback={<CheckoutClassSkeleton isWorkspace />}>
                         <CheckoutClassPage />
                       </LazyRoute>
                     ),
@@ -1599,7 +1602,7 @@ const routesConfig = [
                   {
                     path: "learning/details/:id",
                     element: (
-                      <LazyRoute>
+                      <LazyRoute fallback={<StudentCourseDetailSkeleton isWorkspace />}>
                         <StudentCourseDetailPage />
                       </LazyRoute>
                     ),

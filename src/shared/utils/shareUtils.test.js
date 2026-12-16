@@ -1,11 +1,28 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "react-hot-toast"
 
 vi.mock("react-hot-toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-import { copyRoomLink, resolveRoomShareUrl } from "./shareUtils"
+import { copyRoomLink, copyShareLink, resolveRoomShareUrl } from "./shareUtils"
+
+it("shows copy feedback based on the clipboard result", async () => {
+  const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Denied"))
+  vi.stubGlobal("navigator", { clipboard: { writeText } })
+  try {
+    const url = "/explore-courses?type=courses"
+    await expect(copyShareLink({ url })).resolves.toBe(true)
+    expect(writeText).toHaveBeenCalledWith(new URL(url, window.location.origin).href)
+    expect(toast.success).toHaveBeenCalledWith("Link copied!")
+
+    await expect(copyShareLink({ url })).resolves.toBe(false)
+    expect(toast.error).toHaveBeenCalledWith("Failed to copy link")
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 const baseRoom = {
   id: 42,

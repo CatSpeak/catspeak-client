@@ -85,47 +85,41 @@ describe("VoucherCard accessible contrast", () => {
     await renderCard(props)
   }
 
-  it("renders a valid voucher with WCAG emerald tokens and no legacy hex colours", async () => {
+  it("uses distinct surfaces in both themes and checkout row corner radii", async () => {
     await renderCard()
 
     const card = container.firstElementChild
-    expect(classOf(card)).toContain("bg-emerald-50")
-    expect(classOf(card)).toContain("border-emerald-200")
-
-    const icon = container.querySelector("svg")
-    expect(classOf(icon)).toContain("text-emerald-700")
-    expect(classOf(icon)).toContain("dark:text-emerald-300")
-
-    expect(card.innerHTML).not.toMatch(/#00A854|#E8F8F0|#16A34A/i)
+    expect(classOf(card)).toContain("bg-neutral-50")
+    expect(classOf(card)).toContain("dark:bg-[#2B2B2B]")
+    expect(classOf(card)).toContain("border-border")
+    expect(classOf(card)).toContain("dark:border-darkBorder")
+    expect(classOf(card)).toContain("first:rounded-t-xl")
+    expect(classOf(card)).toContain("last:rounded-b-xl")
   })
 
   it("renders an ineligible voucher with readable amber tokens", async () => {
     await renderCard({ category: "ineligible", canUse: false })
 
-    const card = container.firstElementChild
-    expect(classOf(card)).toContain("bg-amber-50")
-    expect(classOf(card)).toContain("border-amber-200")
-
-    const reason = Array.from(container.querySelectorAll("span")).find((el) =>
+    const reason = Array.from(container.querySelectorAll("p")).find((el) =>
       el.textContent.includes("Not eligible"),
     )
     expect(reason).toBeTruthy()
     expect(classOf(reason)).toContain("text-amber-800")
     expect(classOf(reason)).toContain("dark:text-amber-300")
-    expect(card.innerHTML).not.toMatch(/#F59F00|#FFF8E6|#FDE3A7/i)
   })
 
   it("renders an expired voucher with red tokens and no dimming opacity", async () => {
     await renderCard({ category: "expired", canUse: false })
 
     const card = container.firstElementChild
-    expect(classOf(card)).toContain("bg-red-50")
-    expect(classOf(card)).toContain("border-red-200")
+    expect(classOf(card)).toContain("bg-neutral-50")
     expect(classOf(card)).not.toContain("opacity-80")
 
-    const icon = container.querySelector("svg")
-    expect(classOf(icon)).toContain("text-red-700")
-    expect(classOf(icon)).toContain("dark:text-red-300")
+    const reason = Array.from(container.querySelectorAll("p")).find((el) =>
+      el.textContent.includes("Expired"),
+    )
+    expect(classOf(reason)).toContain("text-red-700")
+    expect(classOf(reason)).toContain("dark:text-red-300")
   })
 
   it("renders sponsor badges with accessible on-badge contrast", async () => {
@@ -135,8 +129,8 @@ describe("VoucherCard accessible contrast", () => {
       (el) => el.textContent.trim() === "CATSPEAK",
     )
     expect(catBadge).toBeTruthy()
-    expect(classOf(catBadge)).toContain("bg-amber-400")
-    expect(classOf(catBadge)).toContain("text-amber-950")
+    expect(classOf(catBadge)).toContain("bg-gray-100")
+    expect(classOf(catBadge)).toContain("text-gray-700")
 
     await remount({ voucher: { ...baseVoucher, sponsorType: "Instructor" } })
 
@@ -144,7 +138,7 @@ describe("VoucherCard accessible contrast", () => {
       (el) => el.textContent.trim() === "INSTRUCTOR",
     )
     expect(instructorBadge).toBeTruthy()
-    expect(classOf(instructorBadge)).toContain("bg-blue-200")
-    expect(classOf(instructorBadge)).toContain("text-blue-900")
+    expect(classOf(instructorBadge)).toContain("bg-gray-100")
+    expect(classOf(instructorBadge)).toContain("text-gray-700")
   })
 })

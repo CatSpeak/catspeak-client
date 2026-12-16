@@ -25,6 +25,10 @@ vi.mock("@/features/auth", () => ({
   useAuth: () => ({ isAuthenticated: false }),
 }))
 
+vi.mock("@/store/api/social/conversationsApi", () => ({
+  useCreatePrivateConversationMutation: () => [vi.fn(), {}],
+}))
+
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
@@ -33,7 +37,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
         home: "Trang chủ",
         publicClass: {
           notFoundTitle: "Không tìm thấy thông tin lớp học",
-          exploreOtherBtn: "Khám Phá Các Lớp Học Khác",
+          exploreOtherBtn: "Khám phá các lớp học khác",
           loadErrorTitle: "Không thể tải thông tin lớp học",
           loadErrorDesc: "Đã xảy ra lỗi khi tải dữ liệu. Vui lòng thử lại.",
           retry: "Thử lại",
@@ -60,7 +64,7 @@ vi.mock("../components/public-class/PublicClassHero", () => ({
     return <div data-testid="hero" />
   },
 }))
-vi.mock("../components/public-class/PublicClassSidebarCTA", () => ({
+vi.mock("../components/public-class/PublicClassEnrollmentRow", () => ({
   default: (props) => {
     mocks.sidebarProps = props
     return <div data-testid="sidebar-cta" />
@@ -142,8 +146,8 @@ describe("TASK-187: PublicClassDetailPage error states", () => {
   })
 })
 
-describe("TASK-187: PublicClassDetailPage breadcrumb and enrollment guard", () => {
-  it("renders the catalog breadcrumb and forwards enrolledInCourse to CTAs", () => {
+describe("TASK-187: PublicClassDetailPage navigation and enrollment guard", () => {
+  it("wires the hero back action and forwards enrolledInCourse to the enrollment row", () => {
     mocks.classData = {
       id: 5,
       title: "Class Five",
@@ -151,13 +155,10 @@ describe("TASK-187: PublicClassDetailPage breadcrumb and enrollment guard", () =
       isEnrolled: false,
       teacher: { id: 2, name: "Teacher" },
     }
-    const container = render()
+    render()
 
-    expect(container.textContent).toContain("Trang chủ")
-    expect(container.textContent).toContain("Khám phá khóa học")
-    expect(container.textContent).toContain("Class Five")
-
-    expect(mocks.heroProps.enrolledInCourse).toBe(true)
+    mocks.heroProps.onBack()
+    expect(mocks.navigate).toHaveBeenCalledWith("/explore-courses")
     expect(mocks.sidebarProps.enrolledInCourse).toBe(true)
   })
 })

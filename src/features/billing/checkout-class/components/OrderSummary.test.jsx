@@ -4,10 +4,13 @@ import { createRoot } from "react-dom/client"
 import { Provider } from "react-redux"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { store } from "@/store"
+import en from "../../i18n/en"
+import { formatCurrency } from "../../utils/checkoutUtils"
 import OrderSummary from "./OrderSummary"
+import CheckoutVouchers from "./CheckoutVouchers"
 
 vi.mock("framer-motion", () => {
-  const MOTION_KEYS = new Set(["initial", "animate", "exit", "transition", "whileHover", "whileTap"])
+  const MOTION_KEYS = new Set(["initial", "animate", "exit", "transition", "whileHover", "whileTap", "layout"])
   const createMotionComponent = (tag) =>
     React.forwardRef(({ children, ...props }, ref) => {
       const domProps = Object.fromEntries(Object.entries(props).filter(([k]) => !MOTION_KEYS.has(k)))
@@ -15,6 +18,7 @@ vi.mock("framer-motion", () => {
     })
   return {
     AnimatePresence: ({ children }) => <>{children}</>,
+    useReducedMotion: () => true,
     motion: new Proxy(
       {},
       {
@@ -24,7 +28,7 @@ vi.mock("framer-motion", () => {
   }
 })
 
-describe("OrderSummary modal XSS prevention", () => {
+describe("OrderSummary", () => {
   let container
   let root
 
@@ -43,236 +47,167 @@ describe("OrderSummary modal XSS prevention", () => {
     document.body.innerHTML = ""
   })
 
-  it("renders voucher code as escaped text instead of injecting raw HTML", async () => {
-    const xssCode = "<img src=x onerror=alert(1)>"
-    const voucher = {
-      id: 1,
-      code: xssCode,
-      discountType: "FixedAmount",
-      discountValue: 10000,
-    }
+  const tc = en.billing.checkoutClass
+  const fixed = { id: 1, code: "CAT50", discountType: "FixedAmount", discountValue: 50000 }
+  const percent = { id: 2, code: "CAT10", discountType: "Percentage", discountValue: 10 }
 
+  const renderSummary = async (props = {}) => {
+    const {
+      unitPrice = 200000,
+      learnersCount = 1,
+      selectedVouchers = [],
+      onCheckout = vi.fn(),
+      ...voucherProps
+    } = props
     await act(async () => {
       root.render(
         <Provider store={store}>
-          <OrderSummary
-            unitPrice={100000}
-            learnersCount={1}
-            vouchers={[voucher]}
-            suggestedTags={[]}
-            selectedVouchers={[voucher]}
-            onToggleVoucher={vi.fn()}
-            onRemoveVoucher={vi.fn()}
-            onOpenModal={vi.fn()}
-            onCheckout={vi.fn()}
-            isProcessing={false}
-            isVoucherLoading={false}
-            t={{
-              billing: {
-                checkoutClass: {
-                  orderSummary: "Order Summary",
-                  unitPrice: "Unit Price",
-                  free: "Free",
-                  perPerson: "/person",
-                  learnerCount: "Learners",
-                  subtotal: "Subtotal",
-                  discount: "Discount",
-                  totalPayment: "Total",
-                  youSaved: "Saved {{amount}}",
-                  processing: "Processing",
-                  confirmPayment: "Confirm",
-                  removeVoucherTitle: "Remove Voucher",
-                  cancel: "Cancel",
-                  voucherCode: "Voucher Code",
-                  appliedCount: "{{count}} applied",
-                  sponsorInstructor: "Instructor",
-                  viewAllOffers: "View all offers",
-                  removeVoucherConfirm: "Remove",
-                  removeVoucherDesc:
-                    "Remove {{code}} saving {{discountAmount}} from {{totalAmount}}?",
-                },
-              },
-            }}
-          />
+          {unitPrice !== 0 && (
+            <CheckoutVouchers
+              subtotal={unitPrice * learnersCount}
+              selectedVouchers={selectedVouchers}
+              onToggleVoucher={vi.fn()}
+              onRemoveVoucher={vi.fn()}
+              onOpenModal={vi.fn()}
+              t={en}
+              {...voucherProps}
+            />
+          )}
+          <OrderSummary {...{ unitPrice, learnersCount, selectedVouchers, onCheckout }} t={en} />
         </Provider>,
       )
     })
+  }
 
-    const removeBtn = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.getAttribute("aria-label") || b.textContent.includes(xssCode),
+  const getRemoveButton = (code) => {
+    const trigger = Array.from(container.querySelectorAll("button")).find(
+      button => button.title === tc.removeVoucherConfirm + " " + code,
     )
-    if (removeBtn) {
-      await act(async () => {
-        removeBtn.click()
-      })
-    }
+    expect(trigger).toBeTruthy()
+    return trigger
+  }
 
-    expect(container.querySelector("img")).toBeNull()
+  it("renders voucher codes as text in the summary and removal control", async () => {
+    const code = "<img src=x onerror=alert(1)>"
+    await renderSummary({ selectedVouchers: [{ ...fixed, code }] })
+    expect(container.textContent).toContain(code)
+    expect(getRemoveButton(code).getAttribute("aria-label")).toContain(code)
     expect(document.body.querySelector("img")).toBeNull()
   })
 
-  it("renders without React fullWidth DOM prop warnings and exposes accessible remove dialog", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    const voucher = {
-      id: 2,
-      code: "CAT50",
-      discountType: "FixedAmount",
-      discountValue: 50000,
-    }
+  it("shows the sequential savings and recalculates the total after one-click removal", async () => {
+    const onRemoveVoucher = vi.fn()
+    await renderSummary({ selectedVouchers: [fixed, percent], onRemoveVoucher })
 
-    await act(async () => {
-      root.render(
-        <Provider store={store}>
-          <OrderSummary
-            unitPrice={200000}
-            learnersCount={1}
-            vouchers={[voucher]}
-            suggestedTags={[]}
-            selectedVouchers={[voucher]}
-            onToggleVoucher={vi.fn()}
-            onRemoveVoucher={vi.fn()}
-            onOpenModal={vi.fn()}
-            onCheckout={vi.fn()}
-            isProcessing={false}
-            isVoucherLoading={false}
-            t={{
-              billing: {
-                checkoutClass: {
-                  orderSummary: "Order Summary",
-                  unitPrice: "Unit Price",
-                  free: "Free",
-                  perPerson: "/person",
-                  learnerCount: "Learners",
-                  subtotal: "Subtotal",
-                  discount: "Discount",
-                  totalPayment: "Total",
-                  youSaved: "Saved {{amount}}",
-                  processing: "Processing",
-                  confirmPayment: "Confirm",
-                  removeVoucherTitle: "Remove Voucher",
-                  cancel: "Cancel",
-                  voucherCode: "Voucher Code",
-                  appliedCount: "{{count}} applied",
-                  sponsorInstructor: "Instructor",
-                  viewAllOffers: "View all offers",
-                  removeVoucherConfirm: "Remove",
-                  removeVoucherDesc:
-                    "Remove {{code}} saving {{discountAmount}} from {{totalAmount}}?",
-                },
-              },
-            }}
-          />
-        </Provider>,
-      )
-    })
-
-    const fullWidthWarnings = errorSpy.mock.calls.filter((call) =>
-      String(call[0] || "").toLowerCase().includes("fullwidth"),
+    const percentageRow = Array.from(container.querySelectorAll("li"))
+      .find((row) => row.textContent.includes(percent.code))
+    expect(percentageRow.textContent).toContain(
+      tc.voucherOfferValue.replace("{{amount}}", formatCurrency(15000)),
     )
-    expect(fullWidthWarnings).toEqual([])
-    errorSpy.mockRestore()
+    const percentageLabel = Array.from(container.querySelectorAll("dt"))
+      .find((label) => label.textContent === percent.code)
+    expect(percentageLabel.nextElementSibling.textContent).toBe(formatCurrency(-15000))
+    expect(container.textContent).not.toContain(tc.subtotal)
+    expect(container.textContent).toContain(formatCurrency(135000))
+    expect(container.textContent).not.toContain("Tuition")
+    expect(container.querySelector("button[fullwidth]")).toBeNull()
 
-    const confirmBtn = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent.includes("Confirm"),
-    )
-    expect(confirmBtn).toBeTruthy()
-    expect(confirmBtn.getAttribute("fullwidth")).toBeNull()
+    await act(async () => getRemoveButton(fixed.code).click())
+    expect(onRemoveVoucher).toHaveBeenCalledWith(fixed.id)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
 
-    const removeTrigger = Array.from(container.querySelectorAll("button")).find(
-      (b) => (b.getAttribute("title") || "").startsWith("Remove"),
-    )
-    expect(removeTrigger).toBeTruthy()
-    await act(async () => {
-      removeTrigger.click()
-    })
-
-    const dialog = document.body.querySelector('[role="dialog"][aria-modal="true"]')
-    expect(dialog).toBeTruthy()
-    const labelledBy = dialog.getAttribute("aria-labelledby")
-    expect(labelledBy).toBeTruthy()
-    expect(document.getElementById(labelledBy)?.textContent).toContain("Remove Voucher")
+    await renderSummary({ selectedVouchers: [percent] })
+    const total = Array.from(container.querySelectorAll("dt"))
+      .find(label => label.textContent === tc.totalPayment)
+    expect(total.nextElementSibling.lastElementChild.textContent).toBe(formatCurrency(180000))
   })
 
-  it("uses accessible emerald and gray contrast tokens for discounts and labels", async () => {
-    const voucher = {
-      id: 3,
-      code: "CAT20",
-      discountType: "FixedAmount",
-      discountValue: 20000,
-    }
+  it("shows savings and pairs the original price with the final amount", async () => {
+    await renderSummary({ selectedVouchers: [fixed] })
+    const finalLabel = Array.from(container.querySelectorAll("dt"))
+      .find(label => label.textContent === tc.totalPayment)
+    const [savings, total] = finalLabel.closest("dl").querySelectorAll("dt")
+    expect(savings.textContent).toBe(tc.totalSavings)
+    expect(savings.nextElementSibling.textContent).toBe(formatCurrency(50000))
+    expect(total).toBe(finalLabel)
+    const prices = total.nextElementSibling
+    expect(prices.querySelector("s").textContent).toBe(formatCurrency(200000))
+    expect(prices.lastElementChild.textContent).toBe(formatCurrency(150000))
+  })
 
-    await act(async () => {
-      root.render(
-        <Provider store={store}>
-          <OrderSummary
-            unitPrice={200000}
-            learnersCount={1}
-            vouchers={[]}
-            suggestedTags={[]}
-            selectedVouchers={[voucher]}
-            onToggleVoucher={vi.fn()}
-            onRemoveVoucher={vi.fn()}
-            onOpenModal={vi.fn()}
-            onCheckout={vi.fn()}
-            isProcessing={false}
-            isVoucherLoading={false}
-            t={{
-              billing: {
-                checkoutClass: {
-                  orderSummary: "Order Summary",
-                  unitPrice: "Unit Price",
-                  free: "Free",
-                  perPerson: "/person",
-                  learnerCount: "Learners",
-                  subtotal: "Subtotal",
-                  discount: "Discount",
-                  totalPayment: "Total",
-                  youSaved: "Saved {{amount}}",
-                  processing: "Processing",
-                  confirmPayment: "Confirm",
-                  removeVoucherTitle: "Remove Voucher",
-                  cancel: "Cancel",
-                  voucherCode: "Voucher Code",
-                  appliedCount: "{{count}} applied",
-                  sponsorInstructor: "Instructor",
-                  viewAllOffers: "View all offers",
-                  removeVoucherConfirm: "Remove",
-                  noVouchersForClass: "No vouchers available for this class",
-                  selectFromMyVouchers: "Select from my vouchers",
-                  removeVoucherDesc:
-                    "Remove {{code}} saving {{discountAmount}} from {{totalAmount}}?",
-                },
-              },
-            }}
-          />
-        </Provider>,
-      )
+  it("shows eligible suggestions in order of actual savings", async () => {
+    const capped = { ...percent, discountValue: 50, maxDiscountAmount: 30000 }
+    const onToggleVoucher = vi.fn()
+    const onOpenModal = vi.fn()
+    await renderSummary({
+      vouchers: [capped, fixed],
+      suggestedTags: [capped.code, "UNAVAILABLE", fixed.code],
+      onToggleVoucher,
+      onOpenModal,
     })
 
-    const classOf = (el) => el?.getAttribute("class") || ""
+    expect(Array.from(container.querySelectorAll("li")).find(row => row.textContent.includes(fixed.code)).textContent).toContain(formatCurrency(50000))
+    expect(Array.from(container.querySelectorAll("li")).find(row => row.textContent.includes(capped.code)).textContent).toContain(formatCurrency(30000))
+    expect(container.textContent).not.toContain("UNAVAILABLE")
+    const buttons = Array.from(container.querySelectorAll("button"))
+    const suggestedButtons = buttons.filter(button => button.getAttribute("aria-label")?.startsWith(tc.applyCode))
+    expect(suggestedButtons.map(button => button.getAttribute("aria-label"))).toEqual([
+      tc.applyCode + " " + fixed.code,
+      tc.applyCode + " " + capped.code,
+    ])
+    await act(async () => suggestedButtons[0].click())
+    expect(onToggleVoucher).toHaveBeenCalledWith(expect.objectContaining({ id: fixed.id }))
+    await act(async () => buttons.find(button => button.textContent === tc.viewAllOffers).click())
+    expect(onOpenModal).toHaveBeenCalledOnce()
+  })
 
-    const discountRow = Array.from(container.querySelectorAll("div")).find(
-      (el) =>
-        classOf(el).includes("text-emerald-700") &&
-        el.textContent.includes("CAT20"),
+  it("only recommends compatible vouchers and estimates savings on the remaining balance", async () => {
+    const exclusive = { ...fixed, id: 3, code: "EXCLUSIVE", isNotCombineOther: true }
+    await renderSummary({
+      selectedVouchers: [fixed],
+      vouchers: [fixed, percent, exclusive],
+      suggestedTags: [fixed.code, percent.code, exclusive.code],
+    })
+
+    expect(Array.from(container.querySelectorAll("li")).find(row => row.textContent.includes(percent.code)).textContent).toContain(formatCurrency(15000))
+    expect(container.textContent).not.toContain(exclusive.code)
+    const suggestedButtons = Array.from(container.querySelectorAll("button"))
+      .filter(button => button.getAttribute("aria-label")?.startsWith(tc.applyCode))
+    expect(suggestedButtons.map(button => button.getAttribute("aria-label"))).toEqual([
+      tc.applyCode + " " + percent.code,
+    ])
+  })
+
+  it("keeps voucher discovery visible while eligibility is loading", async () => {
+    await renderSummary({
+      vouchers: [fixed],
+      suggestedTags: [fixed.code],
+      isVoucherLoading: true,
+    })
+
+    expect(container.textContent).toContain(tc.manualCodeLabel)
+    expect(container.textContent).toContain(tc.noAppliedVouchers)
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(tc.loadingVouchers)
+    expect(container.textContent).not.toContain(tc.noRecommendedVouchers)
+    expect(container.textContent).toContain(tc.viewAllOffers)
+    const summary = Array.from(container.querySelectorAll("h2"))
+      .find(heading => heading.textContent === tc.orderSummary).closest("section")
+    expect(summary.textContent).not.toContain(tc.viewAllOffers)
+    expect(container.textContent).not.toContain(fixed.code)
+    expect(container.querySelector("input")).toBeTruthy()
+  })
+
+  it("confirms enrollment for a free class through the checkout action", async () => {
+    const onCheckout = vi.fn()
+    await renderSummary({ unitPrice: 0, onCheckout })
+
+    expect(container.textContent).toContain(tc.freeClassNote)
+    expect(container.textContent).not.toContain(tc.manualCodeLabel)
+    const action = Array.from(container.querySelectorAll("button")).find(
+      button => button.textContent === tc.confirmEnrollment,
     )
-    expect(discountRow).toBeTruthy()
-    expect(classOf(discountRow)).toContain("dark:text-emerald-300")
-
-    const savedLine = Array.from(container.querySelectorAll("p")).find((el) =>
-      el.textContent.includes("Saved"),
-    )
-    expect(savedLine).toBeTruthy()
-    expect(classOf(savedLine)).toContain("text-emerald-700")
-    expect(classOf(savedLine)).toContain("dark:text-emerald-300")
-
-    const unitPriceLabel = Array.from(container.querySelectorAll("span")).find(
-      (el) => el.textContent === "Unit Price",
-    )
-    expect(unitPriceLabel).toBeTruthy()
-    expect(classOf(unitPriceLabel.parentElement)).toContain("text-gray-600")
-    expect(classOf(unitPriceLabel.parentElement)).toContain("dark:text-gray-300")
-
-    expect(container.innerHTML).not.toMatch(/#00A854|#E8F8F0|#F59F00/i)
+    expect(action).toBeTruthy()
+    await act(async () => action.click())
+    expect(onCheckout).toHaveBeenCalledWith(false)
   })
 })

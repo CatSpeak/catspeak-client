@@ -209,6 +209,7 @@ export default {
       done: "Done"
     },
     checkoutClass: {
+      retry: "Try again",
       // Breadcrumb
       breadcrumbHome: "Home",
       breadcrumbExplore: "Explore courses",
@@ -248,6 +249,8 @@ export default {
       payer: "(Payer)",
       totalLearners: "Total learners:",
       addLearnerError: "An error occurred while adding learner",
+      noFriends: "No friends to add",
+      noFriendsDescription: "You can still add a learner by entering their email.",
       friendSuggestions: "Friend suggestions",
       selectedFriendsCount: "{{count}} selected",
       selectFriendsHint: "Select friends to add",
@@ -255,32 +258,39 @@ export default {
 
       // OrderSummary
       orderSummary: "Order summary",
-      unitPrice: "Unit price",
-      perPerson: "/ person",
-      learnerCount: "Number of learners",
+      unitPrice: "Price per student",
+      learnerCount: "Number of students",
       subtotal: "Subtotal",
-      discount: "Discount",
       maxDiscount: "Max:",
-      tuition: "Tuition",
-      totalPayment: "Total payment",
-      youSaved: "You saved {{amount}}!",
-      processing: "Processing...",
+      totalPayment: "Total to pay",
+      processing: "Processing",
       confirmPayment: "Confirm payment",
       free: "Free",
       scheduleConflictTitle: "Schedule Conflict",
       scheduleConflictDesc: "The schedule of this class conflicts with a class you are currently enrolled in:",
       confirmEnroll: "Enroll Anyway",
       cancel: "Cancel",
-      removeVoucherTitle: "Remove discount code?",
-      removeVoucherDesc:
-        "Are you sure you want to remove code {{code}}? Your total payment will return to {{totalAmount}} and you will lose a {{discountAmount}} discount.",
-      removeVoucherConfirm: "Remove code",
+      removeVoucherConfirm: "Remove",
+      yourClass: "Your class",
+      discounts: "Discounts",
+      appliedVouchers: "Applied vouchers",
+      totalSavings: "Total savings",
+      haveVoucherCode: "Have a voucher code?",
+      addVoucherCode: "Add another voucher",
+      recommendedVoucher: "Recommended vouchers",
+      noAppliedVouchers: "No vouchers applied",
+      noRecommendedVouchers: "No recommended vouchers",
+      voucherOfferValue: "{{amount}} off",
+      originalPrice: "Original price",
+      youSave: "You save",
+      freeClassNote: "This class is free. No payment is required.",
+      confirmEnrollment: "Confirm enrollment",
 
       // VoucherSection
       searchVoucher: "Search code...",
       expiry: "Exp:",
       neverExpires: "Never expires",
-      viewAllOffers: "View all offers →",
+      viewAllOffers: "View all vouchers",
       voucherCode: "Voucher code",
       appliedCount: "{{count}} code(s) applied",
       change: "Change",
@@ -305,7 +315,7 @@ export default {
 
       // VoucherModal
       myOffers: "My offers",
-      searchOffers: "Search offers...",
+      searchOffers: "Search offers",
       noOffersTitle: "No offers available",
       noOffersDesc: "You don't have any voucher codes yet. Check back later or contact your instructor for promotions.",
 
@@ -321,14 +331,15 @@ export default {
       manualCodeLabel: "Enter a discount code",
       manualCodePlaceholder: "e.g. GV-ABC123, CAT-XXXXXX",
       applyCode: "Apply",
-      applyingCode: "Checking...",
+      applyingCode: "Checking",
+      loadingVouchers: "Loading vouchers",
       manualCodeHint:
         "You can enter a standard voucher code or a CAT-XXXXXX point-redemption code.",
       manualCodeEmpty: "Please enter a discount code.",
       manualCodeApplied: "Code {{code}} applied.",
       manualCodeDuplicate: "Code {{code}} is already applied.",
       maxVouchersReached: "You can apply at most 2 vouchers per order.",
-      notCombinableHint: "This code cannot be combined with another voucher.",
+      notCombinableHint: "Cannot combine with other vouchers",
       pointVoucherBadge: "Point voucher",
 
       // Lookup / eligibility reasons
