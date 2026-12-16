@@ -161,6 +161,41 @@ export default {
         Failed: "失敗",
         Rejected: "却下",
       },
+      statement: {
+        title: "出金明細",
+        subtitle: "マスクされた出金情報、所得税の源泉徴収内訳、銀行取引の追跡情報です。",
+        close: "閉じる",
+        loading: "出金明細を読み込み中...",
+        error: "出金明細を読み込めませんでした。もう一度お試しください。",
+        retry: "再試行",
+        batchCode: "バッチコード",
+        sourceType: "支払元の種類",
+        gross: "総支払額",
+        pit: "源泉徴収した所得税",
+        net: "実際の送金額",
+        exemptionReason: "源泉徴収免除の理由",
+        taxPeriod: "課税期間",
+        bank: "銀行口座",
+        accountNumber: "口座番号",
+        accountHolder: "口座名義",
+        payosReference: "PayOS 参照番号",
+        copyReference: "PayOS 参照番号をコピー",
+        copied: "PayOS 参照番号をコピーしました。",
+        certificateNumber: "03/TNCN 証明書番号",
+        certificateStatus: "証明書ステータス",
+        paidAt: "支払日時",
+        depositZeroPitNote:
+          "保証金の元本は非課税で返還され、所得として課税されることはありません。",
+        statusHints: {
+          NameMismatchReview:
+            "銀行口座の名義不一致を審査中です。銀行口座情報を確認・更新するか、FinOps の審査完了をお待ちください。",
+          NeedsBankUpdate:
+            "出金用の銀行口座を更新する必要があります。次回の出金前に設定画面で口座を更新し確認してください。",
+          DisbursementException:
+            "この出金で送金例外が発生しました。FinOps チームが確認中です。解決までお待ちいただくか、解決しない場合はサポートにお問い合わせください。",
+        },
+        viewStatement: "明細",
+      },
       tax: {
         title: "税務プロフィールと 08/CK-TNCN",
         subtitle:

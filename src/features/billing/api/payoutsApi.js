@@ -103,6 +103,10 @@ export const payoutsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["InstructorPayouts"],
     }),
+    getInstructorPayoutStatement: builder.query({
+      query: (payoutItemId) => `${TAX_BASE_URL}/payouts/${payoutItemId}/statement`,
+      providesTags: ["InstructorPayouts"],
+    }),
   }),
   overrideExisting: false,
 })
@@ -120,4 +124,5 @@ export const {
   useGetInstructorPayoutItemsQuery,
   useCreateOnDemandPayoutMutation,
   useCancelOnDemandPayoutMutation,
+  useGetInstructorPayoutStatementQuery,
 } = payoutsApi

@@ -164,6 +164,41 @@ export default {
         Failed: "Failed",
         Rejected: "Rejected",
       },
+      statement: {
+        title: "Payout statement",
+        subtitle: "Masked payout details, tax withholding breakdown and bank trace.",
+        close: "Close",
+        loading: "Loading payout statement...",
+        error: "Could not load the payout statement. Please try again.",
+        retry: "Try again",
+        batchCode: "Batch code",
+        sourceType: "Source type",
+        gross: "Gross amount",
+        pit: "PIT withheld",
+        net: "Net transferred",
+        exemptionReason: "Withholding exemption reason",
+        taxPeriod: "Tax period",
+        bank: "Bank & account",
+        accountNumber: "Account number",
+        accountHolder: "Account holder",
+        payosReference: "PayOS reference",
+        copyReference: "Copy PayOS reference",
+        copied: "PayOS reference copied.",
+        certificateNumber: "03/TNCN certificate number",
+        certificateStatus: "Certificate status",
+        paidAt: "Paid at",
+        depositZeroPitNote:
+          "Deposit principal is returned tax-free and is never taxed as income.",
+        statusHints: {
+          NameMismatchReview:
+            "Your bank account holder name is under mismatch review. Verify or update your bank account details, or wait for FinOps to complete the review.",
+          NeedsBankUpdate:
+            "Your payout bank account needs an update. Update and verify it in settings before the next payout.",
+          DisbursementException:
+            "This payout hit a disbursement exception. FinOps is reviewing it; please wait for resolution or contact support if it remains unresolved.",
+        },
+        viewStatement: "Statement",
+      },
       tax: {
         title: "Tax profile & 08/CK-TNCN",
         subtitle:

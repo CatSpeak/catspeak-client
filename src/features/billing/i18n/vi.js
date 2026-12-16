@@ -166,6 +166,41 @@ export default {
         Failed: "Thất bại",
         Rejected: "Bị từ chối",
       },
+      statement: {
+        title: "Sao kê chi trả",
+        subtitle: "Chi tiết chi trả đã che thông tin, phân tách khấu trừ thuế và tra soát ngân hàng.",
+        close: "Đóng",
+        loading: "Đang tải sao kê chi trả...",
+        error: "Không thể tải sao kê chi trả. Vui lòng thử lại.",
+        retry: "Thử lại",
+        batchCode: "Mã lô",
+        sourceType: "Loại nguồn",
+        gross: "Tổng tiền",
+        pit: "Thuế TNCN đã khấu trừ",
+        net: "Thực nhận",
+        exemptionReason: "Lý do miễn khấu trừ",
+        taxPeriod: "Kỳ tính thuế",
+        bank: "Ngân hàng & tài khoản",
+        accountNumber: "Số tài khoản",
+        accountHolder: "Chủ tài khoản",
+        payosReference: "Mã tham chiếu PayOS",
+        copyReference: "Sao chép mã PayOS",
+        copied: "Đã sao chép mã PayOS.",
+        certificateNumber: "Số chứng từ 03/TNCN",
+        certificateStatus: "Trạng thái chứng từ",
+        paidAt: "Thời điểm chi trả",
+        depositZeroPitNote:
+          "Tiền gốc cọc được hoàn không chịu thuế và không bao giờ bị tính là thu nhập.",
+        statusHints: {
+          NameMismatchReview:
+            "Tên chủ tài khoản ngân hàng đang được rà soát lệch tên. Vui lòng xác minh hoặc cập nhật thông tin ngân hàng, hoặc chờ FinOps hoàn tất rà soát.",
+          NeedsBankUpdate:
+            "Tài khoản ngân hàng nhận chi trả cần được cập nhật. Vui lòng cập nhật và xác minh tài khoản trong phần cài đặt trước lần chi trả tiếp theo.",
+          DisbursementException:
+            "Khoản chi trả này gặp ngoại lệ giải ngân. Đội ngũ FinOps đang xử lý; vui lòng chờ kết quả hoặc liên hệ hỗ trợ nếu chưa được giải quyết.",
+        },
+        viewStatement: "Sao kê",
+      },
       tax: {
         title: "Hồ sơ thuế & 08/CK-TNCN",
         subtitle:

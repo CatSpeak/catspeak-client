@@ -153,6 +153,40 @@ export default {
         Failed: "失败",
         Rejected: "已拒绝",
       },
+      statement: {
+        title: "提现对账单",
+        subtitle: "脱敏的提现信息、个人所得税预扣明细与银行流水追踪。",
+        close: "关闭",
+        loading: "正在加载提现对账单...",
+        error: "无法加载提现对账单，请重试。",
+        retry: "重试",
+        batchCode: "批次编号",
+        sourceType: "资金来源类型",
+        gross: "总金额",
+        pit: "已预扣个人所得税",
+        net: "实际到账",
+        exemptionReason: "免予预扣原因",
+        taxPeriod: "纳税期间",
+        bank: "银行与账户",
+        accountNumber: "账号",
+        accountHolder: "开户名",
+        payosReference: "PayOS 参考号",
+        copyReference: "复制 PayOS 参考号",
+        copied: "已复制 PayOS 参考号。",
+        certificateNumber: "03/TNCN 证明编号",
+        certificateStatus: "证明状态",
+        paidAt: "支付时间",
+        depositZeroPitNote: "押金本金免税退还，永不作为收入征税。",
+        statusHints: {
+          NameMismatchReview:
+            "您的银行账户户名正在审核不一致情况。请核实或更新银行账户信息，或等待 FinOps 完成审核。",
+          NeedsBankUpdate:
+            "您的收款银行账户需要更新。请在下一次提现前在设置中更新并验证银行账户。",
+          DisbursementException:
+            "该笔提现出现打款异常。我们的 FinOps 团队正在处理，请等待解决；如长时间未解决请联系客服。",
+        },
+        viewStatement: "对账单",
+      },
       tax: {
         title: "税务资料与 08/CK-TNCN",
         subtitle:

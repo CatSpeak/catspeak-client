@@ -242,6 +242,19 @@ describe("TeacherSettlementOverview: Ticket #31 settlement surface", () => {
     expect(rendered.textContent).toContain("Đã hủy yêu cầu chi trả")
   })
 
+  it("invokes onViewStatement when the Statement button is clicked", async () => {
+    const onViewStatement = vi.fn()
+    const rendered = renderOverview({
+      itemsPage: { items: [holdItem], page: 1, pageSize: 10, totalCount: 1 },
+      onViewStatement,
+    })
+    const button = rendered.querySelector('[data-testid="view-statement-77"]')
+    expect(button).toBeTruthy()
+    expect(button.textContent).toContain("Sao kê")
+    await click(button)
+    expect(onViewStatement).toHaveBeenCalledWith(77)
+  })
+
   it("hides self-cancel when canSelfCancel is false and shows failure reasons", () => {
     const rendered = renderOverview({
       overview: makeOverview({ allowOnDemandPayout: false }),

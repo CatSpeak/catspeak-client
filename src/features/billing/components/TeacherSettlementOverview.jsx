@@ -51,7 +51,7 @@ const ConfirmModal = ({ testId, title, children, cancelLabel, confirmLabel, conf
   </div>
 )
 const TeacherSettlementOverview = ({
-  overview: rawOverview, itemsPage, itemsLoading = false, itemsError = false, onRetryItems, onPageChange,
+  overview: rawOverview, itemsPage, itemsLoading = false, itemsError = false, onRetryItems, onPageChange, onViewStatement,
 }) => {
   const overview = rawOverview || {}
   const navigate = useNavigate()
@@ -61,6 +61,7 @@ const TeacherSettlementOverview = ({
   const od = pt.onDemand || {}
   const dep = pt.depositCard || {}
   const it = pt.items || {}
+  const stmt = pt.statement || {}
   const [showHolds, setShowHolds] = useState(false)
   const [onDemandSource, setOnDemandSource] = useState(null)
   const [cancelItem, setCancelItem] = useState(null)
@@ -111,6 +112,10 @@ const TeacherSettlementOverview = ({
       <button type="button" data-testid={`self-cancel-${item.id}`} onClick={() => { setCancelReason(""); setCancelItem(item) }}
         className={`${SECONDARY_BTN} px-3 text-rose-700 dark:text-rose-300`}>{it.selfCancel || ""}</button>
     ) : null
+  const renderViewStatement = (item) => (
+    <button type="button" data-testid={`view-statement-${item.id}`} onClick={() => onViewStatement?.(item.id)}
+      className={`${SECONDARY_BTN} px-3`}><ReceiptText className="h-3.5 w-3.5" />{stmt.viewStatement || ""}</button>
+  )
   const handleConfirmOnDemand = async () => {
     if (!onDemandSource) return
     setBusy(true); setFeedback(null)
@@ -347,7 +352,7 @@ const TeacherSettlementOverview = ({
                         {renderReasons(item)}
                       </td>
                       <td className="px-2 py-3 font-semibold text-[#14171F] dark:text-neutral-200">{statusLabel(item.status)}</td>
-                      <td className="px-2 py-3">{renderSelfCancel(item)}</td>
+                      <td className="px-2 py-3"><div className="flex flex-wrap gap-2">{renderViewStatement(item)}{renderSelfCancel(item)}</div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -373,7 +378,7 @@ const TeacherSettlementOverview = ({
                     <dd className="text-right font-semibold text-[#14171F] dark:text-neutral-200">{statusLabel(item.status)}</dd>
                   </dl>
                   {renderReasons(item)}
-                  {renderSelfCancel(item) && <div className="mt-2">{renderSelfCancel(item)}</div>}
+                  <div className="mt-2 flex flex-wrap gap-2">{renderViewStatement(item)}{renderSelfCancel(item)}</div>
                 </article>
               ))}
             </div>

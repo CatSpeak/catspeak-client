@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import PayoutsTab from "./PayoutsTab"
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,13 @@ const mocks = vi.hoisted(() => ({
   queryCalls: [],
   overviewCalls: [],
   itemsCalls: [],
+  statementCalls: [],
+  statementResult: {
+    data: null,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  },
   queryResult: {
     data: [],
     isLoading: false,
@@ -81,6 +88,10 @@ vi.mock("../api/payoutsApi", () => ({
     mocks.itemsCalls.push(args)
     return mocks.itemsResult
   },
+  useGetInstructorPayoutStatementQuery: (...args) => {
+    mocks.statementCalls.push(args)
+    return mocks.statementResult
+  },
   useCreateOnDemandPayoutMutation: () => [vi.fn(), { isLoading: false }],
   useCancelOnDemandPayoutMutation: () => [vi.fn(), { isLoading: false }],
   useGetInstructorTaxProfileQuery: () => ({
@@ -118,9 +129,15 @@ const payout = {
   failureReason: null,
 }
 
+let activeRoot
+let activeContainer
+
 const render = () => {
   const container = document.createElement("div")
+  document.body.appendChild(container)
   const root = createRoot(container)
+  activeRoot = root
+  activeContainer = container
   act(() => {
     root.render(<PayoutsTab />)
   })
@@ -144,6 +161,13 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     mocks.queryCalls = []
     mocks.overviewCalls = []
     mocks.itemsCalls = []
+    mocks.statementCalls = []
+    mocks.statementResult = {
+      data: null,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }
     mocks.queryResult = {
       data: [],
       isLoading: false,
@@ -165,6 +189,14 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
       isFetching: false,
       refetch: vi.fn(),
     }
+  })
+
+  afterEach(() => {
+    act(() => activeRoot?.unmount())
+    activeContainer?.remove()
+    activeRoot = null
+    activeContainer = null
+    document.body.innerHTML = ""
   })
 
   it("skips the payout history request for non-teachers", () => {
@@ -212,6 +244,65 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     expect(container.textContent).toContain("Không thể tải lịch sử rút tiền")
     clickByText(container, "Thử lại")
     expect(mocks.queryResult.refetch).toHaveBeenCalled()
+  })
+
+  it("opens PayoutStatementDrawer from a payout item Statement button", async () => {
+    mocks.itemsResult.data = {
+      items: [
+        {
+          id: 77,
+          sourceType: "TaxableEarnings",
+          grossAmountVnd: 1000000,
+          withheldPitAmountVnd: 100000,
+          netAmountVnd: 900000,
+          bankShortName: "VCB",
+          accountNumberLast4: "1234",
+          auditSeverity: "Clean",
+          status: "Succeeded",
+          createdAtUtc: "2026-11-01T01:00:00Z",
+          canSelfCancel: false,
+          auditChecklist: { checks: [] },
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    }
+    mocks.statementResult = {
+      data: {
+        payoutItemId: 77,
+        batchCode: "PB-2026-11",
+        sourceType: "TaxableEarnings",
+        status: "Succeeded",
+        grossAmountVnd: 1000000,
+        withheldPitAmountVnd: 100000,
+        netAmountVnd: 900000,
+        bankShortName: "VCB",
+        bankBin: "970436",
+        accountNumberLast4: "1234",
+        accountHolderNameNormalized: "NGUYEN VAN A",
+        payOsReference: "FT-1",
+        pitCertificateNumber: "03/TNCN - CT/2026T - 0000042",
+        pitCertificateStatus: "Issued",
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }
+    const container = render()
+    const button = container.querySelector('[data-testid="view-statement-77"]')
+    expect(button).toBeTruthy()
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mocks.statementCalls.at(-1)[0]).toBe(77)
+    expect(mocks.statementCalls.at(-1)[1]).toEqual({ skip: false })
+    expect(document.body.querySelector('[data-testid="payout-statement-drawer"]')).toBeTruthy()
+    expect(document.body.textContent).toContain("••••1234")
+    expect(document.body.textContent).toContain("03/TNCN")
   })
 
   it("switches between the Payouts, Tax Profile and B2B E-Invoices sub-tabs", () => {

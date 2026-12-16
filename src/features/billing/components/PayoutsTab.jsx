@@ -22,6 +22,7 @@ import TeacherReadinessStrip from "./TeacherReadinessStrip"
 import TeacherSettlementOverview from "./TeacherSettlementOverview"
 import TeacherTaxProfilePanel from "./TeacherTaxProfilePanel"
 import TeacherB2BInvoicesPanel from "./TeacherB2BInvoicesPanel"
+import PayoutStatementDrawer from "./PayoutStatementDrawer"
 
 const STATUS_STYLES = {
   PendingApproval:
@@ -58,6 +59,7 @@ const PayoutsTab = () => {
   const pt = t.billing?.payouts || {}
   const [activeTab, setActiveTab] = useState("payouts")
   const [itemsPage, setItemsPage] = useState(1)
+  const [selectedStatementItemId, setSelectedStatementItemId] = useState(null)
   const tabs = [
     { id: "payouts", label: pt.subTabs?.payouts || "", Icon: Wallet },
     { id: "tax", label: pt.subTabs?.tax || "", Icon: ShieldCheck },
@@ -143,6 +145,7 @@ const PayoutsTab = () => {
               itemsError={itemsQuery.isError}
               onRetryItems={() => itemsQuery.refetch?.()}
               onPageChange={setItemsPage}
+              onViewStatement={setSelectedStatementItemId}
             />
           )}
 
@@ -260,6 +263,11 @@ const PayoutsTab = () => {
           <TeacherB2BInvoicesPanel />
         </div>
       )}
+      <PayoutStatementDrawer
+        payoutItemId={selectedStatementItemId}
+        isTeacher={isTeacher}
+        onClose={() => setSelectedStatementItemId(null)}
+      />
     </div>
   )
 }
