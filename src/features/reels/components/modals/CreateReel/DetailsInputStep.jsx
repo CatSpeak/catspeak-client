@@ -1,35 +1,109 @@
 import React from "react"
-import { Image, UploadCloud, Trash2, Hash, Loader2 } from "lucide-react"
+import { Image, UploadCloud, Trash2, Hash, Loader2, Scissors, RotateCcw, AlertCircle } from "lucide-react"
 import { TextInput } from "@/shared/components/ui/inputs"
 import Avatar from "@/shared/components/ui/Avatar"
-import { useCreateReelContext, DESCRIPTION_MAX_LENGTH, PRIVACY_OPTIONS, getMentionUsername, getHashtagName, renderHighlightedDescription } from "../../../contexts/CreateReelContext"
+import {
+  useCreateReelContext,
+  DESCRIPTION_MAX_LENGTH,
+  PRIVACY_OPTIONS,
+  getMentionUsername,
+  getHashtagName,
+  renderHighlightedDescription,
+} from "../../../contexts/CreateReelContext"
 
 export const DetailsInputStep = () => {
   const {
     t,
-    title, setTitle,
+    title,
+    setTitle,
     description,
     validationErrors,
+    setValidationErrors,
     mobileTab,
-    privacy, setPrivacy,
-    coverType, setCoverType,
+    privacy,
+    setPrivacy,
+    coverType,
+    handleCoverTypeChange,
+    handleRemoveCustomCover,
     coverPreviewUrl,
-    coverFile, setCoverFile, setCoverPreviewUrl,
-    isCoverDragging, handleCoverDrag, handleCoverDrop, handleCoverSelect,
+    coverFile,
+    isCoverDragging,
+    handleCoverDrag,
+    handleCoverDrop,
+    handleCoverSelect,
     coverInputRef,
-    videoRef, videoPreviewUrl,
-    handleVideoLoadedMetadata, handleVideoSeeked,
-    currentTime, videoDuration, formatTime, isCapturing,
-    handleSliderChange, handleSliderRelease, handleKeyframeSelect,
-    isExtractingFilmstrip, filmstripFrames,
-    descriptionInputRef, descriptionHighlightRef,
-    handleDescriptionChange, handleDescriptionKeyDown, handleDescriptionCursorUpdate,
-    handleDescriptionProtectedClipboard, handleDescriptionScroll,
-    setActiveDescriptionTrigger, setDebouncedDescriptionTrigger,
-    showDescriptionSuggestions, isFetchingDescriptionSuggestions,
-    activeSuggestions, activeSuggestionIndex, applyDescriptionSuggestion,
-    activeDescriptionTrigger
+    videoRef,
+    videoPreviewUrl,
+    videoDimensions,
+    handleVideoLoadedMetadata,
+    handleVideoSeeked,
+    cancelCoverCapture,
+    currentTime,
+    videoDuration,
+    trimStart,
+    trimEnd,
+    isTrimmed,
+    selectedTrimDuration,
+    isTrimming,
+    handleTrimStartChange,
+    handleTrimEndChange,
+    handleTrimCommit,
+    handleTrimReset,
+    formatTime,
+    isCapturing,
+    handleSliderChange,
+    handleSliderRelease,
+    handleKeyframeSelect,
+    isExtractingFilmstrip,
+    filmstripFrames,
+    descriptionInputRef,
+    descriptionHighlightRef,
+    handleDescriptionChange,
+    handleDescriptionKeyDown,
+    handleDescriptionCursorUpdate,
+    handleDescriptionProtectedClipboard,
+    handleDescriptionScroll,
+    setActiveDescriptionTrigger,
+    setDebouncedDescriptionTrigger,
+    showDescriptionSuggestions,
+    isFetchingDescriptionSuggestions,
+    activeSuggestions,
+    activeSuggestionIndex,
+    applyDescriptionSuggestion,
+    activeDescriptionTrigger,
   } = useCreateReelContext()
+
+  const hasKnownDimensions =
+    videoDimensions?.width > 0 && videoDimensions?.height > 0
+  const naturalAspectRatio = hasKnownDimensions
+    ? `${videoDimensions.width} / ${videoDimensions.height}`
+    : "9 / 16"
+  const isLandscapeVideo =
+    hasKnownDimensions && videoDimensions.width > videoDimensions.height
+
+  const effectiveTrimEnd =
+    videoDuration > 0
+      ? trimEnd > trimStart
+        ? Math.min(trimEnd, videoDuration)
+        : videoDuration
+      : 0
+  const startPercent =
+    videoDuration > 0
+      ? Math.min(100, Math.max(0, (trimStart / videoDuration) * 100))
+      : 0
+  const endPercent =
+    videoDuration > 0
+      ? Math.min(100, Math.max(startPercent, (effectiveTrimEnd / videoDuration) * 100))
+      : 100
+  const sliderMin = trimStart
+  const sliderMax = Math.max(
+    trimStart + 0.01,
+    (effectiveTrimEnd || videoDuration || 100) - 0.04,
+  )
+  const clampedCoverSliderValue = Math.min(
+    Math.max(currentTime, sliderMin),
+    sliderMax,
+  )
 
   const renderDescriptionSuggestion = (item, index) => {
     const isActive = index === activeSuggestionIndex
@@ -112,7 +186,16 @@ export const DetailsInputStep = () => {
         label={t?.catSpeak?.reels?.createModal?.title || "Title"}
         placeholder={t?.catSpeak?.reels?.createModal?.titlePlaceholder || "Give your Reel a catchy title..."}
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        onChange={(e) => {
+          setTitle(e.target.value)
+          if (validationErrors.title) {
+            setValidationErrors((prev) => {
+              const next = { ...prev }
+              delete next.title
+              return next
+            })
+          }
+        }}
         variant="square"
         maxLength={100}
         showCount
@@ -146,7 +229,6 @@ export const DetailsInputStep = () => {
               value={description}
               onChange={(e) => {
                 handleDescriptionChange(e)
-                // Auto-resize textarea to fit content
                 const el = e.target
                 el.style.height = "auto"
                 el.style.height = el.scrollHeight + "px"
@@ -234,6 +316,113 @@ export const DetailsInputStep = () => {
         </div>
       </div>
 
+      {/* Video Trimming Section */}
+      <div className="flex flex-col gap-2 pt-2 border-t border-border dark:border-[#3F3F3F]">
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-semibold text-gray-700 dark:text-neutral-300 flex items-center gap-1.5">
+            <Scissors size={15} className="text-gray-500 dark:text-neutral-400" />
+            {t?.catSpeak?.reels?.createModal?.trimVideo || "Trim Video"}
+          </label>
+          {isTrimmed && (
+            <button
+              type="button"
+              disabled={isTrimming}
+              onClick={handleTrimReset}
+              className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg text-cath-red-700 dark:text-red-400 bg-red-50 dark:bg-rose-950/40 hover:bg-red-100 dark:hover:bg-rose-900/50 transition-colors disabled:opacity-50"
+            >
+              <RotateCcw size={11} />
+              <span>{t?.catSpeak?.reels?.createModal?.trimReset || "Reset"}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 p-3.5 bg-gray-50 dark:bg-[#202020] border border-border/60 dark:border-[#3F3F3F] rounded-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-gray-600 dark:text-neutral-300">
+            <div className="flex items-center gap-3 font-mono">
+              <span>
+                {t?.catSpeak?.reels?.createModal?.trimStart || "Start"}:{" "}
+                <strong className="text-gray-900 dark:text-white">{formatTime(trimStart)}</strong>
+              </span>
+              <span>—</span>
+              <span>
+                {t?.catSpeak?.reels?.createModal?.trimEnd || "End"}:{" "}
+                <strong className="text-gray-900 dark:text-white">{formatTime(effectiveTrimEnd)}</strong>
+              </span>
+            </div>
+            <div className="font-mono text-cath-red-700 dark:text-red-400 font-bold">
+              {t?.catSpeak?.reels?.createModal?.trimSelectedDuration || "Selected clip"}:{" "}
+              {formatTime(selectedTrimDuration)} / {formatTime(videoDuration)}
+            </div>
+          </div>
+
+          {/* Dual-Handle Trim Timeline */}
+          <div className="relative h-8 flex items-center select-none">
+            {/* Base Track */}
+            <div className="relative w-full h-3 rounded-lg bg-gray-200 dark:bg-[#2c2c2c] overflow-hidden border border-border/60 dark:border-[#3F3F3F]">
+              {/* Trimmed-out left mask */}
+              <div
+                className="absolute inset-y-0 left-0 bg-gray-400/35 dark:bg-black/50"
+                style={{ width: `${startPercent}%` }}
+              />
+              {/* Active selected segment */}
+              <div
+                className="absolute inset-y-0 bg-cath-red-700/25 dark:bg-red-500/30 border-x-2 border-cath-red-700 dark:border-red-400"
+                style={{
+                  left: `${startPercent}%`,
+                  width: `${Math.max(0, endPercent - startPercent)}%`,
+                }}
+              />
+              {/* Trimmed-out right mask */}
+              <div
+                className="absolute inset-y-0 right-0 bg-gray-400/35 dark:bg-black/50"
+                style={{ width: `${Math.max(0, 100 - endPercent)}%` }}
+              />
+            </div>
+
+            {/* Start Handle Range Input */}
+            <input
+              type="range"
+              aria-label={t?.catSpeak?.reels?.createModal?.trimStart || "Trim start"}
+              data-testid="reel-trim-start-slider"
+              min={0}
+              max={videoDuration || 100}
+              step={0.05}
+              disabled={!videoDuration || isTrimming}
+              value={trimStart}
+              onChange={(e) => handleTrimStartChange(parseFloat(e.target.value))}
+              onMouseUp={handleTrimCommit}
+              onTouchEnd={handleTrimCommit}
+              onKeyUp={handleTrimCommit}
+              className={`trim-dual-range absolute inset-0 w-full h-full appearance-none bg-transparent focus:outline-none ${
+                videoDuration > 0 && trimStart > videoDuration * 0.85 ? "z-30" : "z-20"
+              }`}
+            />
+
+            {/* End Handle Range Input */}
+            <input
+              type="range"
+              aria-label={t?.catSpeak?.reels?.createModal?.trimEnd || "Trim end"}
+              data-testid="reel-trim-end-slider"
+              min={0}
+              max={videoDuration || 100}
+              step={0.05}
+              disabled={!videoDuration || isTrimming}
+              value={effectiveTrimEnd}
+              onChange={(e) => handleTrimEndChange(parseFloat(e.target.value))}
+              onMouseUp={handleTrimCommit}
+              onTouchEnd={handleTrimCommit}
+              onKeyUp={handleTrimCommit}
+              className="trim-dual-range absolute inset-0 w-full h-full appearance-none bg-transparent focus:outline-none z-20"
+            />
+          </div>
+
+          <p className="text-[10px] text-gray-400 dark:text-neutral-400 leading-normal font-medium">
+            {t?.catSpeak?.reels?.createModal?.trimInstruction ||
+              "Drag the start and end handles to trim the desired video segment before posting."}
+          </p>
+        </div>
+      </div>
+
       {/* Cover selection layout */}
       <div className="flex flex-col gap-2 pt-2 border-t border-border dark:border-[#3F3F3F]">
         <div className="flex items-center justify-between">
@@ -244,14 +433,14 @@ export const DetailsInputStep = () => {
           <div className="flex bg-gray-200/85 dark:bg-[#272727] p-1 rounded-xl text-xs font-bold shadow-sm">
             <button
               type="button"
-              onClick={() => setCoverType("frame")}
+              onClick={() => handleCoverTypeChange("frame")}
               className={`px-3 py-1.5 rounded-lg transition-all ${coverType === "frame" ? "bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-white shadow-sm" : "text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-white"}`}
             >
               {t?.catSpeak?.reels?.createModal?.extractFrame || "Extract Frame"}
             </button>
             <button
               type="button"
-              onClick={() => setCoverType("custom")}
+              onClick={() => handleCoverTypeChange("custom")}
               className={`px-3 py-1.5 rounded-lg transition-all ${coverType === "custom" ? "bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-white shadow-sm" : "text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-white"}`}
             >
               {t?.catSpeak?.reels?.createModal?.customImage || "Custom Image"}
@@ -260,18 +449,29 @@ export const DetailsInputStep = () => {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4 p-4 bg-gray-50 dark:bg-[#202020] border border-border/60 dark:border-[#3F3F3F] rounded-2xl mt-1.5 animate-fadeIn">
-          {/* Video Player Container (always mounted, hidden if coverType !== 'frame') */}
-          <div className={`relative aspect-[9/16] h-[160px] sm:h-[180px] rounded-xl overflow-hidden bg-black border border-border/80 shadow-sm shrink-0 flex items-center justify-center mx-auto sm:mx-0 ${coverType !== "frame" ? "absolute -left-[9999px] w-[1px] h-[1px] opacity-0 pointer-events-none" : ""
-            }`}>
+          {/* Video Player Container (preserves natural aspect ratio, always mounted, off-screen if coverType !== 'frame') */}
+          <div
+            style={{ aspectRatio: naturalAspectRatio }}
+            className={`relative rounded-xl overflow-hidden bg-black border border-border/80 shadow-sm shrink-0 flex items-center justify-center mx-auto sm:mx-0 ${
+              isLandscapeVideo
+                ? "w-[180px] sm:w-[200px] max-h-[180px]"
+                : "h-[160px] sm:h-[180px] max-w-[180px]"
+            } ${
+              coverType !== "frame"
+                ? "absolute -left-[9999px] w-[1px] h-[1px] opacity-0 pointer-events-none"
+                : ""
+            }`}
+          >
             <video
               ref={videoRef}
-              src={coverType === "frame" ? videoPreviewUrl : undefined}
+              src={videoPreviewUrl}
               muted
               playsInline
-              preload="metadata"
+              preload="auto"
               onLoadedMetadata={handleVideoLoadedMetadata}
               onDurationChange={handleVideoLoadedMetadata}
               onSeeked={handleVideoSeeked}
+              onError={cancelCoverCapture}
               className="w-full h-full object-contain"
             />
             <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-md text-[9px] font-mono text-white px-1.5 py-0.5 rounded border border-white/10 select-none">
@@ -286,31 +486,34 @@ export const DetailsInputStep = () => {
 
           {coverType === "frame" ? (
             /* Frame Picker Controls & Filmstrip */
-            <div className="flex-1 flex flex-col justify-between gap-3 text-left">
+            <div className="flex-1 flex flex-col justify-between gap-3 text-left min-w-0">
               {/* Title & Scrubbing timeline */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex justify-between items-center text-[10px] font-bold text-gray-500 tracking-wider">
                   <span>{t?.catSpeak?.reels?.createModal?.scrubTimeline || "SCRUB VIDEO TIMELINE"}</span>
                   <span className="font-mono text-cath-red-700">
-                    {formatTime(currentTime)} /{" "}
-                    {formatTime(videoDuration)}
+                    {formatTime(clampedCoverSliderValue)} /{" "}
+                    {formatTime(effectiveTrimEnd || videoDuration)}
                   </span>
                 </div>
 
                 <input
                   type="range"
-                  min="0.1"
-                  max={videoDuration || 100}
+                  data-testid="reel-cover-frame-slider"
+                  min={sliderMin}
+                  max={sliderMax}
                   step="0.01"
-                  value={currentTime}
+                  disabled={!videoDuration || isTrimming}
+                  value={clampedCoverSliderValue}
                   onChange={handleSliderChange}
                   onMouseUp={handleSliderRelease}
                   onTouchEnd={handleSliderRelease}
+                  onKeyUp={handleSliderRelease}
                   className="w-full h-2 bg-gray-200 dark:bg-[#272727] rounded-lg appearance-none cursor-pointer accent-cath-red-700 dark:accent-red-400 focus:outline-none shadow-inner cover-slider-range"
                 />
               </div>
 
-              {/* Quick Keyframes Filmstrip */}
+              {/* Quick Keyframes Filmstrip (preserves natural aspect ratio without cropping) */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-[10px] font-bold text-gray-500 dark:text-neutral-400 tracking-wider uppercase">
                   {t?.catSpeak?.reels?.createModal?.quickKeyframes || "Quick Keyframes"}
@@ -324,15 +527,19 @@ export const DetailsInputStep = () => {
                     </span>
                   </div>
                 ) : filmstripFrames.length > 0 ? (
-                  <div className="grid grid-cols-6 gap-1 bg-white dark:bg-[#1A1A1A] p-1 border border-border dark:border-[#3F3F3F] rounded-xl shadow-sm">
+                  <div className="grid grid-cols-6 gap-1 bg-white dark:bg-[#1A1A1A] p-1 border border-border dark:border-[#3F3F3F] rounded-xl shadow-sm items-center">
                     {filmstripFrames.map((frame, index) => (
                       <button
                         key={index}
                         type="button"
-                        onClick={() =>
-                          handleKeyframeSelect(frame.time)
-                        }
-                        className={`relative aspect-[9/16] rounded-md overflow-hidden bg-gray-100 dark:bg-[#242424] border transition-all duration-200 hover:scale-[1.03] ${
+                        onClick={() => handleKeyframeSelect(frame.time)}
+                        style={{
+                          aspectRatio:
+                            frame.width && frame.height
+                              ? `${frame.width} / ${frame.height}`
+                              : naturalAspectRatio,
+                        }}
+                        className={`relative w-full rounded-md overflow-hidden bg-black border transition-all duration-200 hover:scale-[1.03] ${
                           Math.abs(currentTime - frame.time) < 0.15
                             ? "border-cath-red-700 dark:border-red-400 ring-1 ring-cath-red-700 dark:ring-red-400 scale-[1.01]"
                             : "border-transparent hover:border-gray-300 dark:hover:border-neutral-500"
@@ -341,7 +548,7 @@ export const DetailsInputStep = () => {
                         <img
                           src={frame.url}
                           alt={`Keyframe ${index + 1}`}
-                          className="w-full h-full object-cover select-none"
+                          className="w-full h-full object-contain select-none"
                         />
                         <span className="absolute bottom-0.5 left-0.5 right-0.5 text-[5px] font-mono text-center text-white bg-black/60 rounded p-0.2 select-none">
                           {formatTime(frame.time)}
@@ -365,12 +572,12 @@ export const DetailsInputStep = () => {
           ) : (
             /* Custom Image Selection Controls */
             <div className="flex-1 flex flex-col sm:flex-row gap-4 items-center w-full">
-              <div className="relative w-[84px] h-[120px] rounded-xl overflow-hidden bg-gray-100 dark:bg-[#242424] border border-border/80 dark:border-[#3F3F3F] shadow-sm shrink-0 flex items-center justify-center mx-auto sm:mx-0">
+              <div className="relative min-w-[84px] max-w-[130px] min-h-[96px] max-h-[140px] rounded-xl overflow-hidden bg-gray-100 dark:bg-[#242424] border border-border/80 dark:border-[#3F3F3F] shadow-sm shrink-0 flex items-center justify-center mx-auto sm:mx-0 p-1">
                 {coverPreviewUrl ? (
                   <img
                     src={coverPreviewUrl}
                     alt="Custom Cover Preview"
-                    className="w-full h-full object-cover"
+                    className="max-w-full max-h-[130px] w-auto h-auto object-contain rounded-lg"
                   />
                 ) : (
                   <Image className="text-gray-300 dark:text-neutral-600" size={24} />
@@ -378,7 +585,7 @@ export const DetailsInputStep = () => {
               </div>
 
               <div className="flex-1 text-left flex flex-col justify-center py-1 w-full">
-                {!coverPreviewUrl || coverFile?.name === "cover.jpg" ? (
+                {!coverPreviewUrl || !coverFile ? (
                   <div
                     onDragEnter={handleCoverDrag}
                     onDragOver={handleCoverDrag}
@@ -394,7 +601,11 @@ export const DetailsInputStep = () => {
                     <input
                       type="file"
                       ref={coverInputRef}
-                      onChange={(e) => handleCoverSelect(e.target.files?.[0])}
+                      onChange={(e) => {
+                        const selected = e.target.files?.[0]
+                        e.target.value = ""
+                        handleCoverSelect(selected)
+                      }}
                       accept="image/png,image/jpeg,image/webp,image/jpg"
                       className="hidden"
                     />
@@ -422,16 +633,7 @@ export const DetailsInputStep = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCoverFile(null)
-                        if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl)
-                        setCoverPreviewUrl("")
-                        setCoverType("frame") // Revert back to frame extraction
-                        // Seek back to 0.1 to reset default frame preview
-                        if (videoRef.current?.readyState > 0) {
-                          videoRef.current.currentTime = 0.1
-                        }
-                      }}
+                      onClick={handleRemoveCustomCover}
                       className="mt-2 self-start px-2.5 py-1 text-[10px] bg-red-50 dark:bg-rose-950/40 hover:bg-red-100 dark:hover:bg-rose-900/50 text-red-600 dark:text-red-400 rounded-lg font-bold transition-colors flex items-center gap-1 shadow-sm border border-red-100/50 dark:border-rose-900/40 active:scale-95"
                     >
                       <Trash2 size={11} />
@@ -443,6 +645,13 @@ export const DetailsInputStep = () => {
             </div>
           )}
         </div>
+
+        {validationErrors.cover && (
+          <span className="text-xs text-red-500 flex items-center gap-1 mt-1 font-semibold">
+            <AlertCircle size={12} />
+            {validationErrors.cover}
+          </span>
+        )}
       </div>
     </div>
   )

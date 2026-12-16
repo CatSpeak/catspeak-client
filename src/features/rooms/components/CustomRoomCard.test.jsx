@@ -10,7 +10,11 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
       rooms: {
-        customRooms: { edit: "Chỉnh sửa", delete: "Xóa phòng" },
+        customRooms: {
+          editTitle: "Chỉnh sửa",
+          delete: "Xóa phòng",
+          moreActions: "Thao tác",
+        },
         people: "người",
       },
     },
@@ -19,9 +23,22 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 
 vi.mock("@/features/auth", () => ({
   useAuth: () => authState,
+  useGetProfileQuery: () => ({ data: null }),
 }))
 
-vi.mock("@/features/co-host/CoHostManager", () => ({ default: () => null }))
+vi.mock("@/features/co-host/useCoHostManager", () => ({
+  useCoHostManager: () => ({
+    hasCoHost: false,
+    isPending: false,
+    assignedName: "",
+    assignedAvatar: "",
+    assignedInitials: "",
+    setModalOpen: vi.fn(),
+    setConfirmOpen: vi.fn(),
+  }),
+}))
+
+vi.mock("@/features/co-host/CoHostModals", () => ({ default: () => null }))
 
 vi.mock("@/store/api/roomsApi", () => ({
   useGetRoomCoHostQuery: () => ({ data: null }),
@@ -32,6 +49,15 @@ vi.mock("@/store/api/roomsApi", () => ({
 
 vi.mock("@/shared/components/ui/ConfirmationModal", () => ({
   default: () => null,
+}))
+
+vi.mock("@/shared/components/ui/Popover", () => ({
+  default: ({ trigger, content }) => (
+    <div>
+      {trigger}
+      {typeof content === "function" ? content(() => {}) : content}
+    </div>
+  ),
 }))
 
 const room = {
@@ -56,44 +82,25 @@ const renderCard = (overrides = {}) => {
   return container
 }
 
-describe("ISS-14: CustomRoomCard action affordances", () => {
-  it("marks the outer card as a group/card so hover actions can resolve", () => {
+describe("CustomRoomCard action affordances", () => {
+  it("renders the Popover menu trigger with accessible label", () => {
     const container = renderCard()
 
-    expect(container.innerHTML).toContain("group/card")
-    expect(container.querySelector('div[class*="group/card"]')).toBeTruthy()
+    const triggerButton = container.querySelector(
+      'button[aria-label="Thao tác"]',
+    )
+    expect(triggerButton).toBeTruthy()
+    expect(triggerButton.getAttribute("title")).toBe("Thao tác")
   })
 
-  it("keeps Enter and Delete labelled for every device", () => {
+  it("shows Edit and Delete actions in the menu for the room owner", () => {
     const container = renderCard()
 
-    const editButton = container.querySelector(
-      'button[aria-label="Chỉnh sửa"]',
-    )
-    const deleteButton = container.querySelector(
-      'button[aria-label="Xóa phòng"]',
-    )
+    const editButton = container.querySelector('button[title="Chỉnh sửa"]')
+    const deleteButton = container.querySelector('button[title="Xóa phòng"]')
 
     expect(editButton).toBeTruthy()
-    expect(editButton.getAttribute("title")).toBe("Chỉnh sửa")
     expect(deleteButton).toBeTruthy()
-    expect(deleteButton.getAttribute("title")).toBe("Xóa phòng")
-  })
-
-  it("shows actions on touch media and reveals them on hover/focus for mice", () => {
-    const container = renderCard()
-
-    const actionBar = container.querySelector(
-      'button[aria-label="Chỉnh sửa"]',
-    ).parentElement
-    expect(actionBar).toBeTruthy()
-    expect(actionBar.className).toContain(
-      "[@media(hover:hover)]:group-hover/card:opacity-100",
-    )
-    expect(actionBar.className).toContain(
-      "[@media(hover:hover)]:group-focus-within/card:opacity-100",
-    )
-    expect(actionBar.className).toContain("opacity-100")
   })
 
   it("hides the edit action when the viewer is not the room owner", () => {
@@ -101,8 +108,8 @@ describe("ISS-14: CustomRoomCard action affordances", () => {
 
     const container = renderCard()
 
-    expect(container.querySelector('button[aria-label="Chỉnh sửa"]')).toBeNull()
-    expect(container.querySelector('button[aria-label="Xóa phòng"]')).toBeTruthy()
+    expect(container.querySelector('button[title="Chỉnh sửa"]')).toBeNull()
+    expect(container.querySelector('button[title="Xóa phòng"]')).toBeTruthy()
 
     authState.user = { accountId: 446 }
   })

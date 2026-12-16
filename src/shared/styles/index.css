@@ -17,7 +17,10 @@
 /* CSS Variables */
 :root {
   color-scheme: inherit;
-  --font-primary: "Nunito", "Noto Sans SC", "Noto Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+  --font-primary:
+    "Nunito", "Noto Sans SC", "Noto Sans", -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei",
+    sans-serif;
   --font-nunito: "Nunito", sans-serif;
   --header-height: 72px;
   --cath-red-50: #100002;
@@ -41,12 +44,12 @@
   --cath-text-primary: #111827;
   --cath-text-secondary: #606060;
   --cath-secondary-gray: #606060;
-  --cath-text-muted: #9CA3AF;
+  --cath-text-muted: #9ca3af;
   --cath-red-accessible: #990011;
-  --cath-bg: #F5F5F7;
-  --cath-surface: #FFFFFF;
-  --cath-card: #FFFFFF;
-  --cath-border: #E5E5E5;
+  --cath-bg: #f5f5f7;
+  --cath-surface: #ffffff;
+  --cath-card: #ffffff;
+  --cath-border: #e5e5e5;
 
   /* Shadcn UI Theme HSL Tokens */
   --background: 0 0% 100%;
@@ -68,32 +71,32 @@
 
   /* ── Material Design 3 (M3) Motion Physics System (Springs converted to curves for Web) ── */
   /* Citation: Motion – Material Design 3 (https://m3.material.io/styles/motion/overview/specs) */
-  --motion-expressive-fast-spatial-curve: cubic-bezier(0.42, 1.67, 0.21, 0.90);
+  --motion-expressive-fast-spatial-curve: cubic-bezier(0.42, 1.67, 0.21, 0.9);
   --motion-expressive-fast-spatial-duration: 350ms;
-  --motion-expressive-default-spatial-curve: cubic-bezier(0.38, 1.21, 0.22, 1.00);
+  --motion-expressive-default-spatial-curve: cubic-bezier(0.38, 1.21, 0.22, 1);
   --motion-expressive-default-spatial-duration: 500ms;
   --motion-expressive-slow-spatial-curve: cubic-bezier(0.39, 1.29, 0.35, 0.98);
   --motion-expressive-slow-spatial-duration: 650ms;
 
-  --motion-expressive-fast-effects-curve: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+  --motion-expressive-fast-effects-curve: cubic-bezier(0.31, 0.94, 0.34, 1);
   --motion-expressive-fast-effects-duration: 150ms;
-  --motion-expressive-default-effects-curve: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+  --motion-expressive-default-effects-curve: cubic-bezier(0.34, 0.8, 0.34, 1);
   --motion-expressive-default-effects-duration: 200ms;
-  --motion-expressive-slow-effects-curve: cubic-bezier(0.34, 0.88, 0.34, 1.00);
+  --motion-expressive-slow-effects-curve: cubic-bezier(0.34, 0.88, 0.34, 1);
   --motion-expressive-slow-effects-duration: 300ms;
 
-  --motion-standard-fast-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1.00);
+  --motion-standard-fast-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1);
   --motion-standard-fast-spatial-duration: 350ms;
-  --motion-standard-default-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1.00);
+  --motion-standard-default-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1);
   --motion-standard-default-spatial-duration: 500ms;
-  --motion-standard-slow-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1.00);
+  --motion-standard-slow-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1);
   --motion-standard-slow-spatial-duration: 750ms;
 
-  --motion-standard-fast-effects-curve: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+  --motion-standard-fast-effects-curve: cubic-bezier(0.31, 0.94, 0.34, 1);
   --motion-standard-fast-effects-duration: 150ms;
-  --motion-standard-default-effects-curve: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+  --motion-standard-default-effects-curve: cubic-bezier(0.34, 0.8, 0.34, 1);
   --motion-standard-default-effects-duration: 200ms;
-  --motion-standard-slow-effects-curve: cubic-bezier(0.34, 0.88, 0.34, 1.00);
+  --motion-standard-slow-effects-curve: cubic-bezier(0.34, 0.88, 0.34, 1);
   --motion-standard-slow-effects-duration: 300ms;
 }
 
@@ -115,9 +118,6 @@
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 98%;
 
-
-
-
   --border: 0 0% 24.7%;
   --input: 0 0% 24.7%;
   --ring: 348 100% 50%;
@@ -127,30 +127,15 @@
   --cath-red-700: #990011;
   --cath-red-accessible: #f87171;
   --cath-red-high-contrast: #e7001a;
-  --cath-text-primary: #FFFFFF;
-  --cath-text-secondary: #AAAAAA;
-  --cath-secondary-gray: #AAAAAA;
+  --cath-text-primary: #ffffff;
+  --cath-text-secondary: #aaaaaa;
+  --cath-secondary-gray: #aaaaaa;
   --cath-text-muted: #888888;
-  --cath-bg: #0F0F0F;
-  --cath-surface: #1A1A1A;
-  --cath-card: #1A1A1A;
-  --cath-border: #1D1D1D;
+  --cath-bg: #0f0f0f;
+  --cath-surface: #1a1a1a;
+  --cath-card: #1a1a1a;
+  --cath-border: #1d1d1d;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /* Interactive Navigation Item Tokens (Dark Mode) */
 .dark .bg-itemActive {
@@ -160,16 +145,16 @@
   background-color: #272727 !important;
 }
 .dark .hover\:bg-itemActiveHover:hover {
-  background-color: #3D3D3D !important;
+  background-color: #3d3d3d !important;
 }
 .dark .hover\:bg-itemHover:hover {
   background-color: #272727 !important;
 }
 .dark .active\:bg-itemActiveHover:active {
-  background-color: #3D3D3D !important;
+  background-color: #3d3d3d !important;
 }
 .dark .bg-primaryBg {
-  background-color: #0F0F0F !important;
+  background-color: #0f0f0f !important;
 }
 
 .font-nunito {
@@ -178,19 +163,19 @@
 
 /* Interactive Navigation Item Tokens */
 .bg-itemActive {
-  background-color: #F2F2F2 !important;
+  background-color: #f2f2f2 !important;
 }
 .bg-itemHover {
-  background-color: #F2F2F2 !important;
+  background-color: #f2f2f2 !important;
 }
 .hover\:bg-itemActiveHover:hover {
-  background-color: #E6E6E6 !important;
+  background-color: #e6e6e6 !important;
 }
 .hover\:bg-itemHover:hover {
-  background-color: #F2F2F2 !important;
+  background-color: #f2f2f2 !important;
 }
 .active\:bg-itemActiveHover:active {
-  background-color: #E6E6E6 !important;
+  background-color: #e6e6e6 !important;
 }
 
 * {
@@ -216,7 +201,7 @@ body {
 }
 
 html.dark body {
-  background-color: #0F0F0F;
+  background-color: #0f0f0f;
   color-scheme: dark;
 }
 
@@ -246,11 +231,11 @@ html {
 
 html.dark,
 html.dark body {
-  scrollbar-color: #3F3F3F #0F0F0F;
+  scrollbar-color: #3f3f3f #0f0f0f;
 }
 
 .dark * {
-  scrollbar-color: #3F3F3F transparent;
+  scrollbar-color: #3f3f3f transparent;
 }
 
 ::-webkit-scrollbar {
@@ -263,12 +248,20 @@ html.dark body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--cath-red-700) 0%, var(--cath-primary) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--cath-red-700) 0%,
+    var(--cath-primary) 100%
+  );
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--cath-red-900) 0%, var(--cath-red-700) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--cath-red-900) 0%,
+    var(--cath-red-700) 100%
+  );
 }
 
 ::-webkit-scrollbar-thumb:active {
@@ -277,12 +270,12 @@ html.dark body {
 
 .dark ::-webkit-scrollbar-track,
 html.dark ::-webkit-scrollbar-track {
-  background: #0F0F0F;
+  background: #0f0f0f;
 }
 
 .dark ::-webkit-scrollbar-thumb,
 html.dark ::-webkit-scrollbar-thumb {
-  background: #3F3F3F;
+  background: #3f3f3f;
   border-radius: 9999px;
 }
 
@@ -298,7 +291,7 @@ html.dark ::-webkit-scrollbar-thumb:active {
 
 .dark ::-webkit-scrollbar-corner,
 html.dark ::-webkit-scrollbar-corner {
-  background: #0F0F0F;
+  background: #0f0f0f;
 }
 
 ::-webkit-scrollbar-corner {
@@ -334,7 +327,6 @@ input[type="password"]::-webkit-reveal {
 
 /* Tailwind Scrollbar utilities */
 @layer utilities {
-
   /* Standard thin scrollbar (used in sidebar, lists, etc.) */
   .scrollbar-app {
     scrollbar-width: thin;
@@ -356,15 +348,15 @@ input[type="password"]::-webkit-reveal {
   }
 
   .dark .scrollbar-app {
-    scrollbar-color: #3F3F3F #1A1A1A;
+    scrollbar-color: #3f3f3f #1a1a1a;
   }
 
   .dark .scrollbar-app::-webkit-scrollbar-track {
-    background: #1A1A1A;
+    background: #1a1a1a;
   }
 
   .dark .scrollbar-app::-webkit-scrollbar-thumb {
-    background: #3F3F3F;
+    background: #3f3f3f;
     border-radius: 9999px;
   }
 
@@ -425,15 +417,15 @@ input[type="password"]::-webkit-reveal {
   }
 
   .dark .scrollbar-app-hover:hover::-webkit-scrollbar-track {
-    background: #1A1A1A;
+    background: #1a1a1a;
   }
 
   .dark .scrollbar-app-transparent {
-    scrollbar-color: #3F3F3F transparent;
+    scrollbar-color: #3f3f3f transparent;
   }
 
   .dark .scrollbar-app-transparent::-webkit-scrollbar-thumb {
-    background-color: #3F3F3F;
+    background-color: #3f3f3f;
   }
 
   .dark .scrollbar-app-transparent::-webkit-scrollbar-thumb:hover {
@@ -468,7 +460,6 @@ input[type="password"]::-webkit-reveal {
 
 /* Shaky animation for inputs with error */
 @keyframes shake {
-
   10%,
   90% {
     transform: translateX(-2px);

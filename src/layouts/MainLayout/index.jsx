@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import {
   Outlet,
   useLocation,
+  useMatches,
   useNavigate,
   useSearchParams,
   ScrollRestoration,
@@ -23,6 +24,10 @@ const MainLayout = ({
   showSidebar = true,
 }) => {
   const { isMobileSidebarOpen, setIsMobileSidebarOpen } = useSidebar()
+  const matches = useMatches()
+  const noBottomPadding = matches.some(
+    (match) => match.handle?.noBottomPadding,
+  )
 
   const [authModal, setAuthModal] = useState({
     isOpen: false,
@@ -193,7 +198,7 @@ const MainLayout = ({
 
           <main
             className={`flex-1 flex flex-col min-w-0 overflow-x-clip ${
-              isLandingExperience ? "" : "pb-24 md:pb-20"
+              isLandingExperience || noBottomPadding ? "" : "pb-24 md:pb-20"
             }`}
           >
             <Outlet />

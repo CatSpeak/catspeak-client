@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { checkIsServerHealthy } from "@/shared/utils/healthCheck"
 import { store } from "../index"
 import { decodeJwtPayload, logout, setCredentials } from "../slices/authSlice"
-import { createReauthBaseQuery, fetchWithTimeout, REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_SENTINEL } from "./baseApi"
+import {
+  AI_REQUEST_TIMEOUT_MS,
+  createFetchWithTimeout,
+  createReauthBaseQuery,
+  fetchWithTimeout,
+  REQUEST_TIMEOUT_MS,
+  REQUEST_TIMEOUT_SENTINEL,
+} from "./baseApi"
 
 vi.mock("@/shared/utils/healthCheck", () => ({
   checkIsServerHealthy: vi.fn(async () => true),
@@ -300,5 +307,29 @@ describe("15s request timeout wrapper (no AbortSignal internals)", () => {
 
     expect(result.error.status).toBe("TIMEOUT_ERROR")
     expect(checkIsServerHealthy).not.toHaveBeenCalled()
+  })
+
+  it("uses a dedicated longer ceiling (AI_REQUEST_TIMEOUT_MS) for slow LLM endpoints", async () => {
+    vi.useFakeTimers()
+    expect(AI_REQUEST_TIMEOUT_MS).toBeGreaterThanOrEqual(35000)
+
+    const aiFetch = createFetchWithTimeout(AI_REQUEST_TIMEOUT_MS)
+    const response = new Response(JSON.stringify({ status: "success" }), {
+      status: 200,
+    })
+
+    // Simulate a 20s LLM fallback response (exceeds 15s default REST ceiling)
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(response), 20000)
+        }),
+    )
+
+    const promise = aiFetch("http://ai.test/room-chat/private")
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1000)
+    await vi.advanceTimersByTimeAsync(4000)
+
+    await expect(promise).resolves.toBe(response)
   })
 })

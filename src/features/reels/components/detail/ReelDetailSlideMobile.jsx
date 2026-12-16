@@ -250,7 +250,6 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
             preload={shouldPreload ? "auto" : "metadata"}
             poster={reel.thumbnailUrl || undefined}
             muted={isEffectivelyMuted}
-            autoPlay={isActive}
             loop
             playsInline
             onClick={handlePlayPause}
@@ -267,6 +266,8 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
           {/* Top Header: Back Button & Volume Control */}
           <div className="absolute top-6 left-4 z-20">
             <button
+              data-reel-close="true"
+              aria-label="Back"
               onClick={(e) => {
                 e.stopPropagation();
                 if (typeof onClose === "function") onClose();
