@@ -13,6 +13,13 @@ const mocks = vi.hoisted(() => ({
     isError: false,
     refetch: vi.fn(),
   },
+  certificateCalls: [],
+  certificatesResult: {
+    data: [],
+    isLoading: false,
+    isError: false,
+  },
+  downloadCertificate: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   onClose: vi.fn(),
@@ -33,9 +40,17 @@ vi.mock("../api/payoutsApi", () => ({
     mocks.queryCalls.push(args)
     return mocks.queryResult
   },
+  useGetInstructorPitCertificatesQuery: (...args) => {
+    mocks.certificateCalls.push(args)
+    return mocks.certificatesResult
+  },
+  downloadInstructorPitCertificateXml: (...args) =>
+    mocks.downloadCertificate(...args),
 }))
 
 const viT = viLocale.billing.payouts.statement
+const viTaxReasons = viLocale.billing.payouts.tax.reasons
+const viCertificates = viLocale.billing.payouts.certificates
 
 const taxStatement = {
   payoutItemId: 11,
@@ -98,6 +113,7 @@ const click = async (element) => {
     element.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await Promise.resolve()
     await Promise.resolve()
+    await Promise.resolve()
   })
 }
 
@@ -110,6 +126,15 @@ describe("PayoutStatementDrawer", () => {
       isError: false,
       refetch: vi.fn(),
     }
+    mocks.certificateCalls = []
+    mocks.certificatesResult = { data: [], isLoading: false, isError: false }
+    mocks.downloadCertificate.mockReset()
+    mocks.downloadCertificate.mockResolvedValue(undefined)
+    Object.defineProperty(document, "execCommand", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
     mocks.toastSuccess.mockReset()
     mocks.toastError.mockReset()
     mocks.onClose.mockReset()
@@ -146,9 +171,10 @@ describe("PayoutStatementDrawer", () => {
     expect(bodyText).toContain("250.000")
     expect(bodyText).toContain("2.250.000")
     expect(bodyText).toContain("03/TNCN - CT/2026T - 0000042")
-    expect(bodyText).toContain("Issued")
+    expect(bodyText).toContain(viT.certificateStatuses.Issued)
     expect(bodyText).toContain(viT.certificateNumber)
     expect(document.body.querySelector('[data-testid="statement-certificate"]')).toBeTruthy()
+    expect(mocks.certificateCalls[0]).toEqual([undefined, { skip: false }])
   })
 
   it("shows 0% PIT NonTaxableDepositReturn notice for TeacherDepositRefund", () => {
@@ -157,7 +183,9 @@ describe("PayoutStatementDrawer", () => {
 
     const notice = document.body.querySelector('[data-testid="statement-deposit-notice"]')
     expect(notice).toBeTruthy()
-    expect(notice.textContent).toContain("0% PIT · NonTaxableDepositReturn")
+    expect(notice.textContent).toContain(
+      `0% PIT · ${viTaxReasons.NonTaxableDepositReturn}`,
+    )
     expect(notice.textContent).toContain(viT.depositZeroPitNote)
     expect(
       document.body.querySelector('[data-testid="statement-zero-pit-badge"]').textContent,
@@ -174,6 +202,18 @@ describe("PayoutStatementDrawer", () => {
     expect(hint.textContent).toContain(viT.statusHints.NameMismatchReview)
   })
 
+  it.each([
+    ["NeedsBankUpdate", viT.statusHints.NeedsBankUpdate],
+    ["DisbursementException", viT.statusHints.DisbursementException],
+  ])("shows the %s status hint banner", (status, hintText) => {
+    mocks.queryResult.data = { ...taxStatement, status }
+    renderDrawer()
+
+    const hint = document.body.querySelector('[data-testid="statement-status-hint"]')
+    expect(hint).toBeTruthy()
+    expect(hint.textContent).toContain(hintText)
+  })
+
   it("copies the PayOS reference and toasts success", async () => {
     mocks.queryResult.data = taxStatement
     renderDrawer()
@@ -185,6 +225,76 @@ describe("PayoutStatementDrawer", () => {
 
     expect(mocks.writeText).toHaveBeenCalledWith("FT-2026-000111")
     expect(mocks.toastSuccess).toHaveBeenCalledWith(viT.copied)
+  })
+
+  it("falls back to execCommand copy when the clipboard API is unavailable", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    })
+    const execCommand = vi.fn(() => true)
+    Object.defineProperty(document, "execCommand", {
+      value: execCommand,
+      configurable: true,
+      writable: true,
+    })
+    mocks.queryResult.data = taxStatement
+    renderDrawer()
+
+    await click(document.body.querySelector('[data-testid="copy-payos-reference"]'))
+
+    expect(execCommand).toHaveBeenCalledWith("copy")
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(viT.copied)
+    expect(mocks.toastError).not.toHaveBeenCalled()
+    expect(document.querySelectorAll("textarea")).toHaveLength(0)
+  })
+
+  it("shows an error toast when both clipboard APIs fail", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    })
+    Object.defineProperty(document, "execCommand", {
+      value: vi.fn(() => false),
+      configurable: true,
+      writable: true,
+    })
+    mocks.queryResult.data = taxStatement
+    renderDrawer()
+
+    await click(document.body.querySelector('[data-testid="copy-payos-reference"]'))
+
+    expect(mocks.toastError).toHaveBeenCalledWith(viT.copyError)
+    expect(mocks.toastSuccess).not.toHaveBeenCalled()
+    expect(document.querySelectorAll("textarea")).toHaveLength(0)
+  })
+
+  it("downloads the matching active certificate XML from the drawer", async () => {
+    const activeCert = {
+      id: 501,
+      payoutItemId: 11,
+      seriesSymbol: "CT/2026T",
+      sequentialNumber: 42,
+      status: "Signed",
+    }
+    mocks.queryResult.data = taxStatement
+    mocks.certificatesResult.data = [
+      { ...activeCert, id: 500, status: "Replaced" },
+      activeCert,
+    ]
+    renderDrawer()
+
+    const downloadBtn = document.body.querySelector(
+      '[data-testid="statement-download-certificate"]',
+    )
+    expect(downloadBtn).toBeTruthy()
+    expect(downloadBtn.textContent).toContain(viT.downloadXml)
+    await click(downloadBtn)
+
+    expect(mocks.downloadCertificate).toHaveBeenCalledWith(501, activeCert)
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      viCertificates.downloadSuccess,
+    )
   })
 
   it("closes on Escape key and on the accessible close button", async () => {
@@ -207,6 +317,7 @@ describe("PayoutStatementDrawer", () => {
     renderDrawer({ isTeacher: false })
 
     expect(mocks.queryCalls[0]).toEqual([11, { skip: true }])
+    expect(mocks.certificateCalls[0]).toEqual([undefined, { skip: true }])
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
 
     act(() => {

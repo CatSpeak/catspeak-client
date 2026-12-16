@@ -181,8 +181,18 @@ export default {
         payosReference: "PayOS 参照番号",
         copyReference: "PayOS 参照番号をコピー",
         copied: "PayOS 参照番号をコピーしました。",
+        copyError:
+          "PayOS 参照番号をコピーできませんでした。手動でコピーしてください。",
+        downloadXml: "03/TNCN XML をダウンロード",
         certificateNumber: "03/TNCN 証明書番号",
         certificateStatus: "証明書ステータス",
+        certificateStatuses: {
+          Issued: "発行済み",
+          Pending: "保留中",
+          Exported: "エクスポート済み",
+          Signed: "署名済み",
+          Replaced: "置き換え済み",
+        },
         paidAt: "支払日時",
         depositZeroPitNote:
           "保証金の元本は非課税で返還され、所得として課税されることはありません。",
@@ -302,6 +312,41 @@ export default {
             "確認済みの B2B 電子インボイスがこの出金を対象としています。",
           MissingVerifiedB2BInvoice:
             "この出金を対象とする確認済みの B2B 電子インボイスがありません。",
+          NonTaxableDepositReturn: "非課税の保証金返還",
+        },
+      },
+      certificates: {
+        title: "03/TNCN 所得税源泉徴収証明書",
+        subtitle:
+          "ご自身の年次 03/TNCN 証明書と署名済み XML をダウンロードできます。",
+        yearFilter: "課税年度",
+        allYears: "すべての年度",
+        empty: "03/TNCN 証明書はまだありません。",
+        loadError:
+          "03/TNCN 証明書を読み込めませんでした。もう一度お試しください。",
+        retry: "再試行",
+        downloadXml: "03/TNCN XML をダウンロード",
+        downloading: "ダウンロード中...",
+        downloadSuccess: "03/TNCN 証明書をダウンロードしました。",
+        downloadError:
+          "03/TNCN 証明書をダウンロードできませんでした。もう一度お試しください。",
+        signedBy: "署名者",
+        replacesCert: "置き換え元証明書",
+        replacedByCert: "置き換え先証明書",
+        columns: {
+          certificate: "証明書",
+          period: "課税期間",
+          gross: "総収入",
+          pit: "源泉徴収所得税",
+          net: "実受取額",
+          status: "ステータス",
+          actions: "操作",
+        },
+        statuses: {
+          Issued: "発行済み",
+          Exported: "エクスポート済み",
+          Signed: "署名済み",
+          Replaced: "置き換え済み",
         },
       },
       b2b: {

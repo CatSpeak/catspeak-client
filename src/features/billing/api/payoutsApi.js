@@ -1,4 +1,5 @@
 import { baseApi } from "@/store/api/baseApi"
+import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
 
 /**
  * Normalizes GET /api/v1/payouts/history responses into a plain array.
@@ -23,6 +24,40 @@ const generateIdempotencyKey = () =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+export const buildPitCertificateFileName = (certificate = {}) => {
+  const series = String(certificate?.seriesSymbol || "").replace(/[^A-Za-z0-9]/g, "_")
+  const sequential = Number(certificate?.sequentialNumber)
+  const sequence =
+    Number.isFinite(sequential) && sequential > 0
+      ? String(sequential).padStart(7, "0")
+      : ""
+  return `03_TNCN_${series || "CERT"}_${sequence || certificate?.id || "download"}.xml`
+}
+
+export const downloadInstructorPitCertificateXml = async (certificateId, certificate) => {
+  if (certificateId == null || certificateId === "") {
+    throw new Error("Missing certificate id")
+  }
+  const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "")
+  const token =
+    typeof localStorage !== "undefined" ? localStorage.getItem("token") : null
+  const headers = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+  const response = await fetch(
+    `${baseUrl}/${TAX_BASE_URL}/pit-certificates/${encodeURIComponent(certificateId)}/download`,
+    { method: "GET", headers },
+  )
+  if (!response?.ok) {
+    throw new Error(`PIT certificate download failed (${response?.status || "network"})`)
+  }
+  const blob = await response.blob()
+  triggerFileDownloadFromResult(
+    blob,
+    buildPitCertificateFileName(certificate || { id: certificateId }),
+  )
+  return blob
+}
 
 export const payoutsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -107,6 +142,13 @@ export const payoutsApi = baseApi.injectEndpoints({
       query: (payoutItemId) => `${TAX_BASE_URL}/payouts/${payoutItemId}/statement`,
       providesTags: ["InstructorPayouts"],
     }),
+    getInstructorPitCertificates: builder.query({
+      query: ({ taxYear } = {}) => ({
+        url: `${TAX_BASE_URL}/pit-certificates`,
+        params: taxYear ? { taxYear } : undefined,
+      }),
+      providesTags: ["InstructorTaxProfile", "InstructorPayouts"],
+    }),
   }),
   overrideExisting: false,
 })
@@ -125,4 +167,5 @@ export const {
   useCreateOnDemandPayoutMutation,
   useCancelOnDemandPayoutMutation,
   useGetInstructorPayoutStatementQuery,
+  useGetInstructorPitCertificatesQuery,
 } = payoutsApi

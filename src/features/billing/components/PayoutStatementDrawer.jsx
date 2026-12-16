@@ -1,9 +1,13 @@
-import React, { useEffect, useId } from "react"
+import React, { useEffect, useId, useState } from "react"
 import { createPortal } from "react-dom"
-import { AlertCircle, Copy, Landmark, Loader2, ReceiptText, RefreshCw, X } from "lucide-react"
+import { AlertCircle, Copy, Download, Landmark, Loader2, ReceiptText, RefreshCw, X } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useGetInstructorPayoutStatementQuery } from "../api/payoutsApi"
+import {
+  downloadInstructorPitCertificateXml,
+  useGetInstructorPayoutStatementQuery,
+  useGetInstructorPitCertificatesQuery,
+} from "../api/payoutsApi"
 
 const STATUS_TONES = {
   Succeeded:
@@ -55,6 +59,27 @@ const formatDateTime = (value) => {
     ? date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
     : "—"
 }
+const copyTextFallback = (text) => {
+  if (typeof document === "undefined" || typeof document.execCommand !== "function") {
+    return false
+  }
+  const textarea = document.createElement("textarea")
+  textarea.value = text
+  textarea.setAttribute("readonly", "")
+  textarea.style.position = "fixed"
+  textarea.style.opacity = "0"
+  textarea.style.left = "-9999px"
+  document.body.appendChild(textarea)
+  try {
+    textarea.focus()
+    textarea.select()
+    return document.execCommand("copy") === true
+  } catch {
+    return false
+  } finally {
+    textarea.remove()
+  }
+}
 
 /**
  * Ticket 32E: instructor payout statement drawer. Every value comes from the
@@ -69,9 +94,13 @@ export default function PayoutStatementDrawer({ payoutItemId, isTeacher = false,
   const taxReasons = pt.tax?.reasons || {}
   const titleId = useId()
   const isOpen = Boolean(payoutItemId) && Boolean(isTeacher)
+  const [downloadingCertId, setDownloadingCertId] = useState(null)
 
   const { data, isLoading, isError, refetch } = useGetInstructorPayoutStatementQuery(payoutItemId, {
     skip: !payoutItemId || !isTeacher,
+  })
+  const { data: certificatesData } = useGetInstructorPitCertificatesQuery(undefined, {
+    skip: !isOpen || !(data?.statement || data)?.pitCertificateNumber,
   })
 
   useEffect(() => {
@@ -99,15 +128,57 @@ export default function PayoutStatementDrawer({ payoutItemId, isTeacher = false,
     ? taxReasons[statement.withholdingExemptionReason] || statement.withholdingExemptionReason
     : ""
   const bankLine = [statement?.bankShortName, statement?.bankBin].filter(Boolean).join(" · ")
+  const certificates = Array.isArray(certificatesData)
+    ? certificatesData
+    : Array.isArray(certificatesData?.items)
+      ? certificatesData.items
+      : Array.isArray(certificatesData?.data)
+        ? certificatesData.data
+        : []
+  const sequenceMatch = String(statement?.pitCertificateNumber || "").match(/(\d+)\s*$/)
+  const sequenceNumber = sequenceMatch ? Number(sequenceMatch[1]) : null
+  const activeCertificate =
+    certificates.find(
+      (cert) =>
+        cert?.status !== "Replaced" &&
+        cert?.payoutItemId != null &&
+        String(cert.payoutItemId) === String(statement?.payoutItemId),
+    ) ||
+    (sequenceNumber != null
+      ? certificates.find(
+          (cert) =>
+            cert?.status !== "Replaced" &&
+            Number(cert?.sequentialNumber) === sequenceNumber,
+        )
+      : null) ||
+    null
 
   const handleCopyReference = async () => {
     const reference = statement?.payOsReference
     if (!reference) return
     try {
-      await navigator.clipboard?.writeText(reference)
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(reference)
+      } else if (!copyTextFallback(reference)) {
+        toast.error(st.copyError || st.error || "")
+        return
+      }
       toast.success(st.copied || "")
     } catch {
-      toast.error(st.error || "")
+      toast.error(st.copyError || st.error || "")
+    }
+  }
+
+  const handleDownloadCertificate = async (cert) => {
+    if (!cert?.id) return
+    setDownloadingCertId(cert.id)
+    try {
+      await downloadInstructorPitCertificateXml(cert.id, cert)
+      toast.success(pt.certificates?.downloadSuccess || "")
+    } catch {
+      toast.error(pt.certificates?.downloadError || st.error || "")
+    } finally {
+      setDownloadingCertId(null)
     }
   }
 
@@ -321,7 +392,9 @@ export default function PayoutStatementDrawer({ payoutItemId, isTeacher = false,
                   data-testid="statement-deposit-notice"
                   className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"
                 >
-                  <p className="font-mono font-semibold">0% PIT · NonTaxableDepositReturn</p>
+                  <p className="font-mono font-semibold">
+                    0% PIT · {taxReasons.NonTaxableDepositReturn || "NonTaxableDepositReturn"}
+                  </p>
                   <p className="mt-1">{st.depositZeroPitNote || ""}</p>
                 </div>
               )}
@@ -340,8 +413,29 @@ export default function PayoutStatementDrawer({ payoutItemId, isTeacher = false,
                       <span className="text-xs text-[#6E788C] dark:text-neutral-400">
                         {st.certificateStatus || ""}
                       </span>
-                      <span className={`${BADGE} ${DEFAULT_TONE}`}>{statement.pitCertificateStatus}</span>
+                      <span className={`${BADGE} ${DEFAULT_TONE}`}>
+                        {st.certificateStatuses?.[statement.pitCertificateStatus] ||
+                          statement.pitCertificateStatus}
+                      </span>
                     </div>
+                  )}
+                  {activeCertificate && (
+                    <button
+                      type="button"
+                      data-testid="statement-download-certificate"
+                      onClick={() => handleDownloadCertificate(activeCertificate)}
+                      disabled={downloadingCertId === activeCertificate.id}
+                      className={`${SECONDARY_BTN} mt-3 w-full`}
+                    >
+                      {downloadingCertId === activeCertificate.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      {downloadingCertId === activeCertificate.id
+                        ? pt.certificates?.downloading || ""
+                        : st.downloadXml || ""}
+                    </button>
                   )}
                 </section>
               )}

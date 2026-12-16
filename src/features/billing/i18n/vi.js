@@ -186,8 +186,17 @@ export default {
         payosReference: "Mã tham chiếu PayOS",
         copyReference: "Sao chép mã PayOS",
         copied: "Đã sao chép mã PayOS.",
+        copyError: "Không thể sao chép mã PayOS. Vui lòng sao chép thủ công.",
+        downloadXml: "Tải XML 03/TNCN",
         certificateNumber: "Số chứng từ 03/TNCN",
         certificateStatus: "Trạng thái chứng từ",
+        certificateStatuses: {
+          Issued: "Đã phát hành",
+          Pending: "Chờ phát hành",
+          Exported: "Đã xuất dữ liệu",
+          Signed: "Đã ký số",
+          Replaced: "Đã thay thế",
+        },
         paidAt: "Thời điểm chi trả",
         depositZeroPitNote:
           "Tiền gốc cọc được hoàn không chịu thuế và không bao giờ bị tính là thu nhập.",
@@ -306,6 +315,40 @@ export default {
             "Khoản chi trả đã có hóa đơn điện tử B2B được xác minh.",
           MissingVerifiedB2BInvoice:
             "Khoản chi trả chưa có hóa đơn điện tử B2B được xác minh.",
+          NonTaxableDepositReturn: "Hoàn tiền cọc không chịu thuế",
+        },
+      },
+      certificates: {
+        title: "Chứng từ khấu trừ thuế TNCN 03/TNCN",
+        subtitle:
+          "Danh sách chứng từ 03/TNCN của bạn và tải XML đã ký số.",
+        yearFilter: "Năm tính thuế",
+        allYears: "Tất cả các năm",
+        empty: "Chưa có chứng từ 03/TNCN nào.",
+        loadError: "Không thể tải chứng từ 03/TNCN. Vui lòng thử lại.",
+        retry: "Thử lại",
+        downloadXml: "Tải XML 03/TNCN",
+        downloading: "Đang tải...",
+        downloadSuccess: "Đã tải chứng từ 03/TNCN.",
+        downloadError:
+          "Không thể tải chứng từ 03/TNCN. Vui lòng thử lại.",
+        signedBy: "Người ký",
+        replacesCert: "Thay thế chứng từ",
+        replacedByCert: "Được thay thế bởi",
+        columns: {
+          certificate: "Chứng từ",
+          period: "Kỳ tính thuế",
+          gross: "Tổng thu nhập",
+          pit: "Thuế TNCN đã khấu trừ",
+          net: "Thực nhận",
+          status: "Trạng thái",
+          actions: "Thao tác",
+        },
+        statuses: {
+          Issued: "Đã phát hành",
+          Exported: "Đã xuất dữ liệu",
+          Signed: "Đã ký số",
+          Replaced: "Đã thay thế",
         },
       },
       b2b: {

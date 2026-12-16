@@ -112,6 +112,14 @@ vi.mock("../api/payoutsApi", () => ({
     refetch: () => {},
   }),
   useSubmitInstructorB2BInvoiceMutation: () => [() => {}, { isLoading: false }],
+  useGetInstructorPitCertificatesQuery: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    refetch: () => {},
+  }),
+  downloadInstructorPitCertificateXml: vi.fn(),
 }))
 
 const payout = {

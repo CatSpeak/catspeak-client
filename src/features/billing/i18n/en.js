@@ -184,8 +184,17 @@ export default {
         payosReference: "PayOS reference",
         copyReference: "Copy PayOS reference",
         copied: "PayOS reference copied.",
+        copyError: "Could not copy the PayOS reference. Please copy it manually.",
+        downloadXml: "Download 03/TNCN XML",
         certificateNumber: "03/TNCN certificate number",
         certificateStatus: "Certificate status",
+        certificateStatuses: {
+          Issued: "Issued",
+          Pending: "Pending",
+          Exported: "Exported",
+          Signed: "Signed",
+          Replaced: "Replaced",
+        },
         paidAt: "Paid at",
         depositZeroPitNote:
           "Deposit principal is returned tax-free and is never taxed as income.",
@@ -306,6 +315,40 @@ export default {
             "A verified B2B e-invoice covers this payout.",
           MissingVerifiedB2BInvoice:
             "No verified B2B e-invoice covers this payout.",
+          NonTaxableDepositReturn: "Non-taxable deposit return",
+        },
+      },
+      certificates: {
+        title: "03/TNCN PIT certificates",
+        subtitle:
+          "Your annual 03/TNCN PIT withholding certificates and signed XML downloads.",
+        yearFilter: "Tax year",
+        allYears: "All years",
+        empty: "No 03/TNCN certificates yet.",
+        loadError: "Could not load your 03/TNCN certificates. Please try again.",
+        retry: "Try again",
+        downloadXml: "Download 03/TNCN XML",
+        downloading: "Downloading...",
+        downloadSuccess: "03/TNCN certificate downloaded.",
+        downloadError:
+          "Could not download the 03/TNCN certificate. Please try again.",
+        signedBy: "Signed by",
+        replacesCert: "Replaces certificate",
+        replacedByCert: "Replaced by certificate",
+        columns: {
+          certificate: "Certificate",
+          period: "Tax period",
+          gross: "Gross income",
+          pit: "PIT withheld",
+          net: "Net paid",
+          status: "Status",
+          actions: "Actions",
+        },
+        statuses: {
+          Issued: "Issued",
+          Exported: "Exported",
+          Signed: "Signed",
+          Replaced: "Replaced",
         },
       },
       b2b: {

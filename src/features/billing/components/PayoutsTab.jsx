@@ -21,6 +21,7 @@ import {
 import TeacherReadinessStrip from "./TeacherReadinessStrip"
 import TeacherSettlementOverview from "./TeacherSettlementOverview"
 import TeacherTaxProfilePanel from "./TeacherTaxProfilePanel"
+import TeacherPitCertificatesPanel from "./TeacherPitCertificatesPanel"
 import TeacherB2BInvoicesPanel from "./TeacherB2BInvoicesPanel"
 import PayoutStatementDrawer from "./PayoutStatementDrawer"
 
@@ -254,8 +255,14 @@ const PayoutsTab = () => {
       )}
 
       {activeTab === "tax" && (
-        <div role="tabpanel" id="payouts-panel-tax" aria-labelledby="payouts-tab-tax">
+        <div
+          role="tabpanel"
+          id="payouts-panel-tax"
+          aria-labelledby="payouts-tab-tax"
+          className="space-y-4"
+        >
           <TeacherTaxProfilePanel />
+          <TeacherPitCertificatesPanel />
         </div>
       )}
       {activeTab === "b2b" && (
