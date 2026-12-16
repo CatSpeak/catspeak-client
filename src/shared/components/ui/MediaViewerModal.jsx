@@ -19,7 +19,13 @@ import {
  * @param {number} [props.initialIndex=0] - Initial index to view when mediaList is provided
  * @param {Function} props.onClose - Callback fired when closing the viewer
  */
-const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
+const MediaViewerModal = ({
+  media,
+  mediaList,
+  initialIndex = 0,
+  skipAuthFetch = false,
+  onClose,
+}) => {
   const [scale, setScale] = useState(1)
   const [position, setPosition] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
@@ -51,8 +57,10 @@ const MediaViewerModal = ({ media, mediaList, initialIndex = 0, onClose }) => {
         ? rawMediaUrl.trim()
         : getSafeMediaUrl(rawMediaUrl)
   useScrollLock(Boolean(activeMedia && safeMediaUrl))
-  const { url: resolvedMediaUrl, error: authMediaError } =
-    useAuthenticatedMediaUrl(safeMediaUrl || "")
+  const shouldSkipAuthFetch = Boolean(skipAuthFetch || activeMedia?.skipAuthFetch)
+  const { url: authResolvedUrl, error: authMediaError } =
+    useAuthenticatedMediaUrl(shouldSkipAuthFetch ? null : safeMediaUrl || "")
+  const resolvedMediaUrl = shouldSkipAuthFetch ? safeMediaUrl : authResolvedUrl
   const hasMediaError =
     Boolean(authMediaError) ||
     (Boolean(resolvedMediaUrl) && failedMediaUrl === resolvedMediaUrl)

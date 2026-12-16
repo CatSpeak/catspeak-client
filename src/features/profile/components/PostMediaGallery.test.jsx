@@ -118,4 +118,24 @@ describe("ISS-68: PostMediaGallery public vs protected media", () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  it("opens fullscreen MediaViewerModal for Public posts without triggering authenticated fetch", () => {
+    const { container, root } = mount(
+      <PostMediaGallery media={[publicPost]} isPublicPost />,
+    )
+
+    const img = container.querySelector("img")
+    expect(img).toBeTruthy()
+    act(() => {
+      img.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    const modalImg = document.body.querySelector(".fixed img")
+    expect(modalImg).toBeTruthy()
+    expect(modalImg.getAttribute("src")).toContain("/Post/1/media/2")
+    expect(mocks.authCalls.every((arg) => arg === null)).toBe(true)
+
+    act(() => root.unmount())
+    container.remove()
+  })
 })

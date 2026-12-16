@@ -5,7 +5,7 @@ import IconButton from "@/shared/components/ui/buttons/IconButton"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getImageUrl, getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import {
   downloadAuthenticatedFile,
   isProtectedMediaUrl,
@@ -416,7 +416,7 @@ const PostMediaGallery = ({
                   onClick={(e) => {
                     e.stopPropagation()
                     if (!doc.mediaUrl) return
-                    if (isProtectedMediaUrl(doc.mediaUrl)) {
+                    if (!isPublicPost && isProtectedMediaUrl(doc.mediaUrl)) {
                       downloadAuthenticatedFile(
                         doc.mediaUrl,
                         doc.fileName || "download",
@@ -425,7 +425,9 @@ const PostMediaGallery = ({
                       })
                       return
                     }
-                    const safeDocUrl = getSafeHttpUrlOrRelative(doc.mediaUrl)
+                    const safeDocUrl =
+                      getSafeMediaUrl(doc.mediaUrl) ||
+                      getSafeHttpUrlOrRelative(doc.mediaUrl)
                     if (safeDocUrl) {
                       window.open(safeDocUrl, "_blank", "noopener,noreferrer")
                     }
@@ -463,6 +465,7 @@ const PostMediaGallery = ({
         <MediaViewerModal
           mediaList={visualMedia}
           initialIndex={activeMediaIndex}
+          skipAuthFetch={isPublicPost}
           onClose={() => setActiveMediaIndex(null)}
         />
       )}

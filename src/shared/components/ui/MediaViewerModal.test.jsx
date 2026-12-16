@@ -11,16 +11,20 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/shared/hooks/useScrollLock", () => ({ default: vi.fn() }))
 
-vi.mock("@/shared/utils/authenticatedMedia", () => ({
-  useAuthenticatedMediaUrl: (url) => {
-    mocks.lastAuthArg = url
-    if (!url) return { url: null, isLoading: false, error: null }
-    if (mocks.authResult.error) {
-      return { url: null, isLoading: false, error: mocks.authResult.error }
-    }
-    return { url: mocks.authResult.url || url, isLoading: false, error: null }
-  },
-}))
+vi.mock("@/shared/utils/authenticatedMedia", async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useAuthenticatedMediaUrl: (url) => {
+      mocks.lastAuthArg = url
+      if (!url) return { url: null, isLoading: false, error: null }
+      if (mocks.authResult.error) {
+        return { url: null, isLoading: false, error: mocks.authResult.error }
+      }
+      return { url: mocks.authResult.url || url, isLoading: false, error: null }
+    },
+  }
+})
 
 describe("MediaViewerModal URL sanitization & fallback", () => {
   let container
@@ -105,5 +109,25 @@ describe("MediaViewerModal URL sanitization & fallback", () => {
     const img2 = document.body.querySelector("img")
     expect(img2).toBeTruthy()
     expect(img2.getAttribute("src")).toBe("https://cdn.example.com/b.png")
+  })
+
+  it("bypasses useAuthenticatedMediaUrl when skipAuthFetch is true (ISS-68 public post lightbox)", () => {
+    act(() => {
+      root.render(
+        <MediaViewerModal
+          media={{
+            mediaUrl: "/api/Post/267/media/253",
+            fileName: "news.jpg",
+          }}
+          skipAuthFetch
+          onClose={vi.fn()}
+        />,
+      )
+    })
+
+    expect(mocks.lastAuthArg).toBeNull()
+    const img = document.body.querySelector("img")
+    expect(img).toBeTruthy()
+    expect(img.getAttribute("src")).toContain("/Post/267/media/253")
   })
 })
