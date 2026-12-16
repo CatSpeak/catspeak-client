@@ -7,6 +7,7 @@ import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import ChipFilter from "@/shared/components/ChipFilter"
 import useColumnCount from "@/shared/hooks/useColumnCount"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 const ProfileMediaTab = ({ targetAccountId }) => {
   const { t } = useLanguage()
@@ -114,34 +115,40 @@ const ProfileMediaTab = ({ targetAccountId }) => {
                 key={colIndex}
                 className="flex flex-col flex-1 gap-2 min-w-0"
               >
-                {col.map((media) => (
-                  <div
-                    key={media.postMediaId}
-                    onClick={() => setFullscreenMedia(media)}
-                    className="relative group cursor-pointer rounded-xl overflow-hidden isolate bg-gray-100 dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F]"
-                  >
-                    {media.mediaType === "Image" ? (
-                      <img
-                        src={media.mediaUrl}
-                        alt={media.fileName}
-                        className="block w-full h-auto object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="relative w-full aspect-square flex items-center justify-center bg-black">
-                        <video
-                          src={media.mediaUrl}
-                          className="w-full h-full object-cover opacity-80"
-                          preload="metadata"
+                {col.map((media) => {
+                  const resolvedUrl = getSafeMediaUrl(media.mediaUrl)
+                  return (
+                    <div
+                      key={media.postMediaId}
+                      onClick={() =>
+                        resolvedUrl &&
+                        setFullscreenMedia({ ...media, mediaUrl: resolvedUrl })
+                      }
+                      className="relative group cursor-pointer rounded-xl overflow-hidden isolate bg-gray-100 dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F]"
+                    >
+                      {media.mediaType === "Image" ? (
+                        <img
+                          src={resolvedUrl || undefined}
+                          alt={media.fileName}
+                          className="block w-full h-auto object-cover"
+                          loading="lazy"
                         />
-                        <Play className="absolute w-12 h-12 text-white/80 drop-shadow-md z-10" />
-                      </div>
-                    )}
+                      ) : (
+                        <div className="relative w-full aspect-square flex items-center justify-center bg-black">
+                          <video
+                            src={resolvedUrl || undefined}
+                            className="w-full h-full object-cover opacity-80"
+                            preload="metadata"
+                          />
+                          <Play className="absolute w-12 h-12 text-white/80 drop-shadow-md z-10" />
+                        </div>
+                      )}
 
-                    {/* Hover overlay */}
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/15 transition-colors duration-200 pointer-events-none" />
-                  </div>
-                ))}
+                      {/* Hover overlay */}
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/15 transition-colors duration-200 pointer-events-none" />
+                    </div>
+                  )
+                })}
               </div>
             ))}
           </div>

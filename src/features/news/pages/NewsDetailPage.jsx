@@ -6,10 +6,14 @@ import {
   useGetPostBySlugQuery,
   useGetSharedPostQuery,
   useGetPostReactionsQuery,
+  useReportPostMutation,
 } from "@/store/api/social/postsApi"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import useSharePost from "@/shared/hooks/useSharePost"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import PostContent from "../components/PostContent"
 import CommentsSection from "../components/CommentsSection"
 import NewsArticleHeader from "../components/NewsArticleHeader"
@@ -25,18 +29,22 @@ import {
   isProtectedMediaUrl,
 } from "@/shared/utils/authenticatedMedia"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
-import { ArrowLeft, Download } from "lucide-react"
+import { ArrowLeft, Download, Flag } from "lucide-react"
 
 const NewsDetailPage = () => {
   const { lang: paramLang, slug } = useParams()
 
   const navigate = useNavigate()
   const { t, language } = useLanguage()
+  const { user, isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
+  const [reportPost, { isLoading: isReporting }] = useReportPostMutation()
   const lang = paramLang || language || "vi"
   const commentsRef = useRef(null)
 
   const [trySharedFallback, setTrySharedFallback] = useState(false)
   const [unavailableSidebarPostId, setUnavailableSidebarPostId] = useState(null)
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false)
 
   const isNumeric = !isNaN(Number(slug))
   const isSharedTokenInitially =
@@ -178,6 +186,32 @@ const NewsDetailPage = () => {
   )
   const labels = t.news?.newsDetail
 
+  const currentUserId = user?.accountId ?? user?.id ?? user?.userId
+  const postAuthorId = newsItem?.accountId ?? newsItem?.authorId ?? newsItem?.userId
+  const isPostOwner =
+    currentUserId != null &&
+    postAuthorId != null &&
+    String(currentUserId) === String(postAuthorId)
+
+  const handleOpenReport = () => {
+    if (!isAuthenticated) {
+      openAuthModal("login")
+      return
+    }
+    setIsReportModalOpen(true)
+  }
+
+  const handleSubmitNewsReport = async ({ category, reasonKey, description }) => {
+    const targetPostId = newsItem?.postId || newsItem?.id
+    if (!targetPostId) return
+    await reportPost({
+      postId: targetPostId,
+      category,
+      reasonKey,
+      description,
+    }).unwrap()
+  }
+
   return (
     <div className="min-h-screen w-full bg-primaryBg">
       <div
@@ -186,7 +220,7 @@ const NewsDetailPage = () => {
         }`}
       >
         {/* ── Back Navigation Link ── */}
-        <div className="mb-2 relative z-10">
+        <div className="mb-2 relative z-10 flex items-center justify-between gap-3">
           <Link
             to={backPath}
             className="group relative z-10 inline-flex items-center gap-2 min-h-[48px] min-w-[48px] -my-3 py-3 text-sm text-gray-500 transition-colors hover:text-gray-900 dark:text-[#AAAAAA] dark:hover:text-white focus:outline-none touch-manipulation cursor-pointer"
@@ -199,6 +233,20 @@ const NewsDetailPage = () => {
                 : t.news?.catSpeakNews || "Bản tin CatSpeak"}
             </span>
           </Link>
+
+          {!isPostOwner && (
+            <button
+              type="button"
+              onClick={handleOpenReport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-gray-500 hover:text-cath-red-700 hover:bg-cath-red-50 dark:text-[#AAAAAA] dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              <span>
+                {t?.catSpeak?.reels?.detail?.reportModal?.title ||
+                  (language === "vi" ? "Báo cáo" : "Report")}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* ── Main Layout: Article (Left) & Related News (Right) ── */}
@@ -338,6 +386,18 @@ const NewsDetailPage = () => {
           recordMaterialView={false}
         />
       )}
+
+      <ContentReportModal
+        open={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        onSubmit={handleSubmitNewsReport}
+        isLoading={isReporting}
+        question={
+          language === "vi"
+            ? "Tại sao bạn báo cáo bài viết này?"
+            : "Why are you reporting this post?"
+        }
+      />
     </div>
   )
 }

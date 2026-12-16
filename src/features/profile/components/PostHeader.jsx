@@ -1,6 +1,6 @@
 import React, { useMemo } from "react"
 import { useNavigate } from "react-router-dom"
-import { MoreHorizontal, Edit, Trash2 } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, Flag } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import { IconButton } from "@/shared/components/ui/buttons"
 import Popover from "@/shared/components/ui/Popover"
@@ -42,8 +42,8 @@ const resolveCommunityName = (value) => {
 const isUserTeacher = (user) =>
   Boolean(user?.isTeacher ?? user?.authorIsTeacher)
 
-const PostHeader = ({ post, isOwnProfile, onEdit, onDelete }) => {
-  const { t } = useLanguage()
+const PostHeader = ({ post, isOwnProfile, onEdit, onDelete, canReport = false, onReport }) => {
+  const { t, language } = useLanguage()
   const { formatTimeAgo } = useTimezone()
   const navigate = useNavigate()
   const authorAccountId = post.accountId || post.authorId || post.userId
@@ -147,7 +147,7 @@ const PostHeader = ({ post, isOwnProfile, onEdit, onDelete }) => {
         </div>
       </div>
 
-      {isOwnProfile && (
+      {isOwnProfile ? (
         <Popover
           placement="bottom-right"
           trigger={
@@ -181,7 +181,37 @@ const PostHeader = ({ post, isOwnProfile, onEdit, onDelete }) => {
             </MenuList>
           )}
         />
-      )}
+      ) : canReport && onReport ? (
+        <Popover
+          placement="bottom-right"
+          trigger={
+            <IconButton
+              variant="ghost"
+              aria-label={t?.catSpeak?.reels?.detail?.reportModal?.title || "Report"}
+            >
+              <MoreHorizontal />
+            </IconButton>
+          }
+          content={(close) => (
+            <MenuList className="w-48">
+              <MenuItem
+                icon={<Flag className="text-red-600 dark:text-red-400" />}
+                label={
+                  <span className="text-red-600 dark:text-red-400">
+                    {t?.catSpeak?.reels?.detail?.reportModal?.title ||
+                      (language === "vi" ? "Báo cáo bài viết" : "Report post")}
+                  </span>
+                }
+                hoverBg="hover:bg-red-50 dark:hover:bg-red-950/30 group-hover:bg-red-50 dark:group-hover:bg-red-950/30"
+                onClick={() => {
+                  close()
+                  onReport()
+                }}
+              />
+            </MenuList>
+          )}
+        />
+      ) : null}
     </div>
   )
 }

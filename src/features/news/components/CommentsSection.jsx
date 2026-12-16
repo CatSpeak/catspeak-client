@@ -17,7 +17,9 @@ import {
   useDeletePostCommentMutation,
   useEditPostCommentMutation,
   useReactToCommentMutation,
+  useReportPostCommentMutation,
 } from "@/store/api/social/postsApi"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import { getImageUrl } from "@/shared/utils/imageUtils"
 import CommentItem from "./CommentItem"
 
@@ -50,9 +52,12 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
   const [deleteComment] = useDeletePostCommentMutation()
   const [editComment] = useEditPostCommentMutation()
   const [reactToComment] = useReactToCommentMutation()
+  const [reportPostComment, { isLoading: isReportingComment }] =
+    useReportPostCommentMutation()
   const [content, setContent] = useState("")
   const hasContent = Boolean(content.trim())
   const [commentToDelete, setCommentToDelete] = useState(null)
+  const [reportingComment, setReportingComment] = useState(null)
   const textareaRef = useRef(null)
 
   useEffect(() => {
@@ -375,6 +380,7 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
                 onDelete={handleDelete}
                 onEdit={handleEdit}
                 onReact={handleReact}
+                onReport={setReportingComment}
               />
             ))
         )}
@@ -392,6 +398,24 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
         cancelText={t.news?.newsDetail?.cancel || "Cancel"}
         confirmText={t.news?.newsDetail?.deleteCommentConfirm || "Delete"}
         confirmVariant="destructive"
+      />
+
+      <ContentReportModal
+        open={Boolean(reportingComment)}
+        onClose={() => setReportingComment(null)}
+        isLoading={isReportingComment}
+        onSubmit={async ({ category, reasonKey, description }) => {
+          const targetCommentId =
+            reportingComment?.commentId ?? reportingComment?.id
+          if (!targetCommentId) return
+          await reportPostComment({
+            postId,
+            commentId: targetCommentId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap()
+        }}
       />
     </div>
   )

@@ -394,6 +394,25 @@ export const postsApi = socialApi.injectEndpoints({
         }
       },
     }),
+    reportPost: builder.mutation({
+      query: ({ postId, category, reasonKey, description }) => ({
+        url: `/Post/${postId}/report`,
+        method: "POST",
+        body: { category, reasonKey, description },
+      }),
+      invalidatesTags: ["Post"],
+    }),
+    reportPostComment: builder.mutation({
+      query: ({ postId, commentId, category, reasonKey, description }) => ({
+        url: `/Post/${postId}/comments/${commentId}/report`,
+        method: "POST",
+        body: { category, reasonKey, description },
+      }),
+      invalidatesTags: (result, error, { postId }) => [
+        { type: "PostComment", id: `LIST-${postId}` },
+        "Post",
+      ],
+    }),
   }),
 })
 
@@ -415,4 +434,6 @@ export const {
   useDeletePostCommentMutation,
   useEditPostCommentMutation,
   useReactToCommentMutation,
+  useReportPostMutation,
+  useReportPostCommentMutation,
 } = postsApi
