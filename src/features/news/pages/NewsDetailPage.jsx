@@ -156,7 +156,9 @@ const NewsDetailPage = () => {
     return <NewsDetailSkeleton />
   }
 
-  const isGlobalNews = Number(newsItem?.postType) === 2
+  const isGlobalNews =
+    Number(newsItem?.postType) === 2 ||
+    String(newsItem?.postType || "").toLowerCase() === "socialpost"
 
   if (error || !newsItem || newsItem.privacy !== "Public") {
     return (
@@ -234,7 +236,7 @@ const NewsDetailPage = () => {
             </span>
           </Link>
 
-          {!isPostOwner && (
+          {isGlobalNews && !isPostOwner && (
             <button
               type="button"
               onClick={handleOpenReport}
@@ -387,17 +389,19 @@ const NewsDetailPage = () => {
         />
       )}
 
-      <ContentReportModal
-        open={isReportModalOpen}
-        onClose={() => setIsReportModalOpen(false)}
-        onSubmit={handleSubmitNewsReport}
-        isLoading={isReporting}
-        question={
-          language === "vi"
-            ? "Tại sao bạn báo cáo bài viết này?"
-            : "Why are you reporting this post?"
-        }
-      />
+      {isGlobalNews && (
+        <ContentReportModal
+          open={isReportModalOpen}
+          onClose={() => setIsReportModalOpen(false)}
+          onSubmit={handleSubmitNewsReport}
+          isLoading={isReporting}
+          question={
+            language === "vi"
+              ? "Tại sao bạn báo cáo bài viết này?"
+              : "Why are you reporting this post?"
+          }
+        />
+      )}
     </div>
   )
 }

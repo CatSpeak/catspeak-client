@@ -49,6 +49,9 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
     currentUserId != null &&
     postAuthorId != null &&
     String(currentUserId) === String(postAuthorId)
+  const isOfficialNews =
+    Number(post?.postType) === 1 ||
+    String(post?.postType || "").toLowerCase() === "communityarticle"
   const [isExpanded, setIsExpanded] = useState(false)
   const [isOverflowing, setIsOverflowing] = useState(false)
   const contentRef = useRef(null)
@@ -159,7 +162,7 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
             isOwnProfile={isOwnProfile}
             onEdit={() => setIsEditing(true)}
             onDelete={() => setIsDeleteModalOpen(true)}
-            canReport={!isOwnProfile && !isPostOwner}
+            canReport={!isOwnProfile && !isPostOwner && !isOfficialNews}
             onReport={() => {
               if (!isAuthenticated) {
                 openAuthModal("login")
