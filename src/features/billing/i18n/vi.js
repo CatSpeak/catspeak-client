@@ -739,6 +739,8 @@ export default {
       fxStaleBadge: "Tạm khóa",
       fxStaleNotice:
         "Tỷ giá tham khảo đã cũ nên PayPal tạm thời không khả dụng. PayOS và MoMo (VND) vẫn hoạt động bình thường.",
+      fxLockedNotice:
+        "Tỷ giá được khóa khi tạo đơn thanh toán PayPal.",
       zhV1UsdNote:
         "Trong V1, người mua quốc tế dùng giao diện tiếng Trung thanh toán bằng USD qua PayPal; CNY sẽ được hỗ trợ khi Stripe/OnePAY ra mắt.",
     },
@@ -896,6 +898,18 @@ export default {
       reasonSpecificInstructorOnly:
         "Mã này chỉ áp dụng cho một giảng viên cụ thể",
       reasonNotApplicableForClass: "Mã này không áp dụng cho lớp học này",
+      accordion: {
+        stepLabel: "Bước {{step}}",
+        step1Title: "Đơn hàng, Chỗ học & Voucher",
+        step2Title: "Nguồn tiền & Ví thanh toán kết hợp",
+        step3Title: "Cổng thanh toán & Thanh toán",
+        seatsSummary: "{{count}} chỗ",
+        discountSummary: "giảm {{amount}}",
+        walletAppliedSummary: "Ví: -{{amount}}",
+        walletUnusedSummary: "Không dùng ví · còn {{amount}}",
+        walletFrozenSummary: "Ví đang bị khóa",
+        nextStep: "Tiếp tục",
+      },
     },
     subscriptions: {
       sectionTitle: "Gói dịch vụ theo nhóm & đăng ký",
@@ -1008,6 +1022,7 @@ export default {
       COMMON_FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
       COMMON_RATE_LIMIT_EXCEEDED: "Bạn thao tác quá nhanh. Vui lòng thử lại sau.",
       COMMON_CONFIGURATION_ERROR: "Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.",
+      BILLING_MAINTENANCE: "Chức năng thanh toán đang tạm bảo trì. Vui lòng thử lại sau; phòng học và lớp học vẫn hoạt động bình thường.",
       PAYMENT_PLAN_NOT_FOUND: "Gói đăng ký bạn chọn không còn khả dụng.",
       PAYMENT_CLASS_NOT_FOUND: "Không tìm thấy lớp học hoặc lớp không còn khả dụng.",
       PAYMENT_LEARNER_NOT_FOUND: "Không tìm thấy tài khoản CatSpeak cho email này.",

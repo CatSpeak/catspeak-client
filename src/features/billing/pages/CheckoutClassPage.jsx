@@ -371,6 +371,7 @@ const CheckoutClassPage = () => {
   const { data: walletResponse } = useGetLearnerWalletQuery();
   const wallet = walletResponse?.data || walletResponse || {};
   const [useWallet, setUseWallet] = useState(false);
+  const [activeMobileStep, setActiveMobileStep] = useState(1);
   const [checkoutOrder, setCheckoutOrder] = useState(null);
   const { runLocked } = useSubmitLock();
 
@@ -596,7 +597,11 @@ const CheckoutClassPage = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column */}
-          <div className="lg:col-span-2 space-y-6">
+          <div
+            className={`lg:col-span-2 space-y-6 ${
+              activeMobileStep === 1 ? "block" : "hidden lg:block"
+            }`}
+          >
             <ClassInfoSection classData={classData} t={t} />
             <LearnerSection
               learners={learners}
@@ -681,6 +686,8 @@ const CheckoutClassPage = () => {
                 onCurrencyChange={setSelectedCurrency}
                 fxRates={fxRates}
                 language={language}
+                activeStep={activeMobileStep}
+                onStepChange={setActiveMobileStep}
                 t={t}
               />
             )}

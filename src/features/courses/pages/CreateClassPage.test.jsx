@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { createRoot } from "react-dom/client"
 import { act } from "react"
 import { Provider } from "react-redux"
-import { MemoryRouter, Route, Routes } from "react-router-dom"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CommissionNotice } from "./CreateClassPage"
@@ -74,7 +74,17 @@ const CheckoutHarness = ({ payload }) => {
         type="button"
         data-testid="start-opening-fee-checkout"
         onClick={() => {
-          startClassOpeningFeeCheckout(payload).catch(() => {})
+          startClassOpeningFeeCheckout(payload)
+            .then((order) => {
+              if (String(order?.status || "").toLowerCase() === "paid") {
+                settleClassOpeningFee("/workspace/classes/all-classes")
+                return
+              }
+              if (order?.isWalletOnly) {
+                settleClassOpeningFee()
+              }
+            })
+            .catch(() => {})
         }}
       >
         start
@@ -86,6 +96,11 @@ const CheckoutHarness = ({ payload }) => {
       />
     </div>
   )
+}
+
+const AllClassesRouteProbe = () => {
+  const { pathname } = useLocation()
+  return <div data-testid="all-classes">{pathname}</div>
 }
 
 function renderBillingHarness(payload = classPayload()) {
@@ -106,7 +121,7 @@ function renderBillingHarness(payload = classPayload()) {
             />
             <Route
               path="/workspace/classes/all-classes"
-              element={<div data-testid="all-classes" />}
+              element={<AllClassesRouteProbe />}
             />
           </Routes>
         </MemoryRouter>
@@ -275,5 +290,49 @@ describe("Ticket 23D: paid ClassOpeningFee checkout", () => {
       "VoucherDetail",
       "CourseDetail",
     ])
+  })
+
+  it("settles a 0-VND opening fee through v1/billing/checkout without showing PayOS QR", async () => {
+    const freePayload = { ...classPayload(), tuitionFee: 0, slots: 5 }
+    fetchStub = createFetchStub(({ url }) => {
+      if (url.includes("/v1/billing/checkout")) {
+        return {
+          status: 200,
+          body: {
+            orderCode: "CS_FREE_001",
+            productType: "ClassOpeningFee",
+            status: "Paid",
+            fulfillmentStatus: "Fulfilled",
+            totalDueVnd: 0,
+            gatewayDueVnd: 0,
+            isWalletOnly: false,
+            qrPayload: null,
+          },
+        }
+      }
+      return { status: 404, body: { message: "Not found" } }
+    })
+
+    rendered = renderBillingHarness(freePayload)
+    await startCheckout()
+
+    await waitFor(() =>
+      Boolean(
+        rendered.container.querySelector('[data-testid="all-classes"]'),
+      ),
+    )
+    const checkoutCall = fetchStub.calls.find((call) =>
+      call.url.includes("/v1/billing/checkout"),
+    )
+    expect(checkoutCall).toBeTruthy()
+    expect(JSON.parse(checkoutCall.body)).toMatchObject({
+      productType: "ClassOpeningFee",
+      classSlotCount: 5,
+      useWallet: false,
+    })
+    expect(rendered.container.querySelector('[data-testid="payos-qr-svg"]')).toBeNull()
+    expect(
+      rendered.container.querySelector('[data-testid="all-classes"]')?.textContent,
+    ).toBe("/workspace/classes/all-classes")
   })
 })

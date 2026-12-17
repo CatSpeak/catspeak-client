@@ -707,4 +707,27 @@ describe("Ticket #25: provider selection and safe gateway redirects", () => {
     await clickAsync(currencyButton(rendered, "JPY"))
     expect(confirmButton(rendered).disabled).toBe(false)
   })
+
+  it("coordinates the < lg 3-step progressive accordion while preserving lg: 2-column layout", async () => {
+    const rendered = mount()
+
+    const step1Btn = rendered.querySelector('[data-testid="checkout-accordion-step-1"]')
+    const step2Btn = rendered.querySelector('[data-testid="checkout-accordion-step-2"]')
+    const step3Btn = rendered.querySelector('[data-testid="checkout-accordion-step-3"]')
+    const learnerSection = rendered.querySelector('[data-testid="learner-section"]')
+    const leftColumn = learnerSection.parentElement
+
+    expect(step1Btn.getAttribute("aria-expanded")).toBe("true")
+    expect(leftColumn.className).toContain("lg:col-span-2")
+    expect(leftColumn.className).toContain("block")
+
+    await clickAsync(rendered.querySelector('[data-testid="checkout-accordion-next-1"]'))
+    expect(step1Btn.getAttribute("aria-expanded")).toBe("false")
+    expect(step2Btn.getAttribute("aria-expanded")).toBe("true")
+    expect(leftColumn.className).toContain("hidden lg:block")
+
+    await clickAsync(rendered.querySelector('[data-testid="checkout-accordion-next-2"]'))
+    expect(step2Btn.getAttribute("aria-expanded")).toBe("false")
+    expect(step3Btn.getAttribute("aria-expanded")).toBe("true")
+  })
 })

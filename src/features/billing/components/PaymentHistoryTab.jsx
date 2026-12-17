@@ -1,22 +1,17 @@
 import React, { useState, useMemo } from "react"
+import { useNavigate } from "react-router-dom"
 import {
   useGetBillingOrdersQuery,
   useGetPaymentHistoryQuery,
-  useRepayMutation,
 } from "@/store/api/paymentsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { Pagination } from "@/shared/components/ui/navigation"
 import BillingFilters from "./BillingFilters"
 import BillingTable from "./BillingTable"
-import ReportIssueModal from "../invoices/components/ReportIssueModal"
-import RequestRefundModal from "@/features/refunds/components/RequestRefundModal"
 import RequestRefundModalV2 from "./RequestRefundModalV2"
 
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import PaymentHistorySkeleton from "./PaymentHistorySkeleton"
-import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
-import { toast } from "react-hot-toast"
-import { getSafeGatewayCheckoutUrl } from "../utils/safeBillingUrl"
 
 const ITEMS_PER_PAGE = 5
 
@@ -58,6 +53,7 @@ const normalizeV2OrderRow = (order) => ({
 })
 
 export default function PaymentHistoryTab() {
+  const navigate = useNavigate()
   const { t } = useLanguage()
   const { parseIsoToZoneDate } = useTimezone()
   const hist = t.billing?.history || {}
@@ -95,12 +91,9 @@ export default function PaymentHistoryTab() {
       page: 1,
       pageSize: 50,
     })
-  const [repay] = useRepayMutation()
 
   // State for modals & actions
-  const [reportTargetPaymentId, setReportTargetPaymentId] = useState(null)
   const [refundTargetInvoice, setRefundTargetInvoice] = useState(null)
-  const [repayingId, setRepayingId] = useState(null)
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("")
@@ -225,46 +218,23 @@ export default function PaymentHistoryTab() {
     setCurrentPage(1)
   }
 
-  const handleReport = (invoice) => {
-    setReportTargetPaymentId(invoice.paymentId || invoice.orderCode)
-  }
-
   const handleRefund = (invoice) => {
     setRefundTargetInvoice(invoice)
   }
 
-  const { runLocked } = useSubmitLock()
-
-  const handleRepay = async (invoice) => {
-    await runLocked(async () => {
-      try {
-        setRepayingId(invoice.paymentId)
-        const res = await repay({
-          paymentId: invoice.paymentId,
-          returnUrl: `${window.location.origin}/billing/result`,
-          cancelUrl: `${window.location.origin}/billing/result`,
-        }).unwrap()
-
-        const checkoutUrl = res?.checkoutUrl || res?.data?.checkoutUrl
-        if (checkoutUrl) {
-          const safeCheckoutUrl = getSafeGatewayCheckoutUrl(checkoutUrl, {
-            allowSandbox: import.meta.env.DEV,
-          })
-          if (!safeCheckoutUrl) {
-            toast.error(
-              t?.billing?.checkout?.invalidPaymentUrl ||
-                "Invalid payment link. Please try again.",
-            )
-          } else {
-            window.location.href = safeCheckoutUrl
-          }
-        }
-      } catch (err) {
-        console.error("Failed to repay order:", err)
-      } finally {
-        setRepayingId(null)
-      }
-    })
+  // Ticket #38: legacy `v1/Payments/repay/{id}` is retired. Pending v2 orders
+  // resume on the billing result page (which polls the order); expired orders
+  // return to billing so the learner can create a fresh checkout.
+  const handleRepay = (invoice) => {
+    if (!invoice?.isV2Order) return
+    if (invoice.v2Status === "Expired") {
+      navigate("/billing")
+      return
+    }
+    if (!hasOrderCode(invoice.orderCode)) return
+    navigate(
+      `/billing/result?orderCode=${encodeURIComponent(String(invoice.orderCode))}&source=v2`,
+    )
   }
 
   if (
@@ -291,10 +261,8 @@ export default function PaymentHistoryTab() {
       <BillingTable
         invoices={paginatedInvoices}
         statusMap={STATUS_MAP}
-        onReport={handleReport}
         onRepay={handleRepay}
         onRefund={handleRefund}
-        repayingId={repayingId}
         t={t}
       />
 
@@ -307,32 +275,15 @@ export default function PaymentHistoryTab() {
         />
       )}
 
-      {/* Report Issue Modal */}
-      {Boolean(reportTargetPaymentId) && (
-        <ReportIssueModal
-          isOpen={Boolean(reportTargetPaymentId)}
-          paymentId={reportTargetPaymentId}
-          onClose={() => setReportTargetPaymentId(null)}
+      {/* Request Refund Modal (v2 billing orders only) */}
+      {Boolean(refundTargetInvoice) && refundV2Order && (
+        <RequestRefundModalV2
+          isOpen
+          order={refundV2Order}
+          onClose={() => setRefundTargetInvoice(null)}
+          onSubmitted={() => setRefundTargetInvoice(null)}
         />
       )}
-
-      {/* Request Refund Modal: v2 (paymentOrderId) or legacy numeric paymentId */}
-      {Boolean(refundTargetInvoice) &&
-        (refundV2Order ? (
-          <RequestRefundModalV2
-            isOpen
-            order={refundV2Order}
-            onClose={() => setRefundTargetInvoice(null)}
-            onSubmitted={() => setRefundTargetInvoice(null)}
-          />
-        ) : (
-          <RequestRefundModal
-            isOpen
-            paymentId={refundTargetInvoice?.paymentId}
-            orderCode={refundTargetInvoice?.orderCode}
-            onClose={() => setRefundTargetInvoice(null)}
-          />
-        ))}
     </div>
   )
 }

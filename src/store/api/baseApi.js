@@ -469,8 +469,14 @@ export function createReauthBaseQuery(queryResolver) {
     const isAborted = api.signal.aborted || result.error?.name === "AbortError"
 
     const status = result.error?.status
+    // Ticket #38: a billing-maintenance 503 is a scoped, expected maintenance
+    // response. Do not flag the whole platform as down or queue crash reports;
+    // learning rooms/classes remain online.
+    const isBillingMaintenance =
+      status === 503 && result.error?.data?.code === "BILLING_MAINTENANCE"
     const isServerError =
-      status === "FETCH_ERROR" || (typeof status === "number" && status >= 500)
+      !isBillingMaintenance &&
+      (status === "FETCH_ERROR" || (typeof status === "number" && status >= 500))
 
     if (!isAborted && isServerError && !isBrowserOffline()) {
       const isHealthy = await checkIsServerHealthy()

@@ -7,15 +7,23 @@ import BankCardBackground from "./BankCardBackground"
 import { maskBankAccountNumber } from "../utils/bankAccountUtils"
 
 const STATUS_KEYS = {
-  verified: { labelKey: "verified", icon: ShieldCheck },
-  unverified: { labelKey: "unverified", icon: ShieldAlert },
-  suspended: { labelKey: "suspended", icon: ShieldX },
+  verified: { labelKey: "verified", icon: ShieldCheck, color: "white" },
+  unverified: { labelKey: "unverified", icon: ShieldAlert, color: "white" },
+  suspended: { labelKey: "suspended", icon: ShieldX, color: "white" },
+  nameMismatchReview: {
+    labelKey: "nameMismatchReview",
+    icon: ShieldAlert,
+    color: "amber",
+  },
 }
 
 const resolveVerificationStatus = (raw) => {
   const value = String(raw || "").trim().toLowerCase()
   if (value === "verified") return "verified"
   if (value === "suspended") return "suspended"
+  if (value === "namemismatchreview" || value === "name_mismatch_review") {
+    return "nameMismatchReview"
+  }
   return "unverified"
 }
 
@@ -84,15 +92,25 @@ export default function BankAccountCard({ account }) {
           </div>
 
           <div className="flex flex-col items-end gap-1.5 shrink-0">
-            <Badge color="white">
+            <Badge
+              color={status.color}
+              className={
+                status.color === "amber"
+                  ? "border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-200"
+                  : ""
+              }
+            >
               <span className="inline-flex items-center gap-1">
                 <StatusIcon className="h-3 w-3" aria-hidden="true" />
                 {t?.bankAccounts?.[status.labelKey] ||
-                  (status.labelKey === "verified"
-                    ? "Đã xác thực"
-                    : status.labelKey === "suspended"
-                      ? "Tạm khóa"
-                      : "Chưa xác thực")}
+                  (status.labelKey === "nameMismatchReview"
+                    ? t?.billing?.payouts?.readiness?.bankStates
+                        ?.NameMismatchReview || "Đang rà soát lệch tên"
+                    : status.labelKey === "verified"
+                      ? "Đã xác thực"
+                      : status.labelKey === "suspended"
+                        ? "Tạm khóa"
+                        : "Chưa xác thực")}
               </span>
             </Badge>
             {effectiveIsPrimary && (

@@ -11,7 +11,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import PolicyModal from "@/features/auth/components/popups/PolicyModal"
 import { useCreateBillingCheckoutMutation } from "@/store/api/paymentsApi"
 import { baseApi } from "@/store/api/baseApi"
-import { useGetVoucherDepositInfoQuery } from "../../api/vouchersApi"
+import { useGetVoucherByIdQuery } from "../../api/vouchersApi"
 import { formatCurrency } from "../../utils/voucherTransforms"
 import { DISCOUNT_TYPES, VOUCHER_DEPOSIT_INVALIDATION_TAGS } from "../../constants/voucherConstants"
 import PayOSQrCheckoutPanel from "@/features/billing/components/PayOSQrCheckoutPanel"
@@ -19,6 +19,8 @@ import PayOSQrCheckoutPanel from "@/features/billing/components/PayOSQrCheckoutP
 const Step2TeacherDeposit = ({
   voucherId,
   voucherStatus,
+  voucher = null,
+  formValues = null,
   form = {},
   estimatedDeposit = 0,
   onConfirmSuccess,
@@ -39,23 +41,29 @@ const Step2TeacherDeposit = ({
   const invalidateDepositCaches = () =>
     dispatch(baseApi.util.invalidateTags(VOUCHER_DEPOSIT_INVALIDATION_TAGS))
 
-  // The backend remains the source of truth for the deposit amount.
-  const { data: depositInfoData } =
-    useGetVoucherDepositInfoQuery(voucherId, {
-      skip: !voucherId,
-    })
+  // The voucher record is the source of truth for the deposit amount; no
+  // `/vouchers/{id}/deposit-info` call is made (Ticket #38).
+  const { data: voucherResponse } = useGetVoucherByIdQuery(voucherId, {
+    skip: !voucherId,
+  })
 
   const [createBillingCheckout] = useCreateBillingCheckoutMutation()
 
-  const depositInfo = depositInfoData?.data || depositInfoData || {}
-
-  // Deposit amount (prefer backend amount, fallback to live estimatedDeposit)
+  const voucherSource =
+    voucher || formValues || voucherResponse?.data || voucherResponse || {}
+  const depositRequiredRaw =
+    voucherSource.depositRequired ??
+    voucherSource.depositAmount ??
+    voucherSource.depositInfo?.amount
   const depositAmount =
-    depositInfo.amount !== undefined && depositInfo.amount !== null
-      ? Number(depositInfo.amount)
+    depositRequiredRaw !== undefined &&
+    depositRequiredRaw !== null &&
+    Number.isFinite(Number(depositRequiredRaw))
+      ? Number(depositRequiredRaw)
       : estimatedDeposit
 
-  const transactionContent = depositInfo.transactionContent || form.code || ""
+  const transactionContent =
+    voucherSource.transactionContent || voucherSource.code || form.code || ""
 
   // A voucher that already exists in PendingDeposit must NOT be PUT-ed again
   // (only Draft/Rejected are updatable); it only needs the deposit checkout.
@@ -92,12 +100,16 @@ const Step2TeacherDeposit = ({
         useWallet,
       }).unwrap()
 
-      if (order?.isWalletOnly) {
+      const isPaid = String(order?.status || "").toLowerCase() === "paid"
+      if (order && (order.isWalletOnly || isPaid)) {
         invalidateDepositCaches()
         toast.success(
-          pt.walletOnlySuccess ||
-            t?.vouchers?.deposit?.submitSuccess ||
-            "Thanh toán tiền cọc thành công bằng số dư ví!",
+          order.isWalletOnly
+            ? pt.walletOnlySuccess ||
+                t?.vouchers?.deposit?.submitSuccess ||
+                "Thanh toán tiền cọc thành công bằng số dư ví!"
+            : t?.vouchers?.deposit?.submitSuccess ||
+                "Thanh toán tiền cọc thành công! Admin sẽ duyệt kích hoạt voucher trong 24h.",
         )
         onConfirmSuccess?.({
           code: form.code || transactionContent,

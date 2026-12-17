@@ -523,3 +523,151 @@ describe("OrderSummary split-tender wallet states", () => {
     expect(blockedConfirm.disabled).toBe(true)
   })
 })
+
+describe("M-13: OrderSummary < lg 3-step progressive accordion", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+  })
+
+  it("renders 3 min-h-[44px] accordion steps with 1-line collapsed summaries and desktop lg:block preservation", async () => {
+    const voucher = {
+      id: 10,
+      code: "SAVE50",
+      discountType: "FixedAmount",
+      discountValue: 50000,
+    }
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <OrderSummary
+            unitPrice={200000}
+            learnersCount={2}
+            vouchers={[voucher]}
+            suggestedTags={[]}
+            selectedVouchers={[voucher]}
+            onToggleVoucher={vi.fn()}
+            onRemoveVoucher={vi.fn()}
+            onOpenModal={vi.fn()}
+            onCheckout={vi.fn()}
+            isProcessing={false}
+            isVoucherLoading={false}
+            wallet={{ paidBalanceVnd: 100000, promoBalanceVnd: 50000 }}
+            useWallet={true}
+            onToggleWallet={vi.fn()}
+            selectedProvider="PayOS"
+            t={{
+              billing: {
+                wallet: {
+                  splitTenderTitle: "Split tender",
+                  useWallet: "Use wallet balance",
+                  availableBalance: "Available: {{amount}}",
+                  walletEmpty: "Empty",
+                  walletPays: "Wallet credit",
+                  gatewayDue: "Gateway due",
+                },
+                payos: {
+                  promoWallet: "Promo credit",
+                  paidWallet: "Paid credit",
+                },
+                checkoutClass: {
+                  orderSummary: "Order summary",
+                  unitPrice: "Unit price",
+                  free: "Free",
+                  perPerson: "/person",
+                  learnerCount: "Learners",
+                  subtotal: "Subtotal",
+                  discount: "Discount",
+                  tuition: "Tuition",
+                  totalPayment: "Total payment",
+                  youSaved: "Saved {{amount}}",
+                  processing: "Processing",
+                  confirmPayment: "Confirm",
+                  removeVoucherTitle: "Remove",
+                  removeVoucherConfirm: "Remove",
+                  cancel: "Cancel",
+                  voucherCode: "Voucher",
+                  appliedCount: "{{count}} applied",
+                  sponsorInstructor: "Instructor",
+                  viewAllOffers: "All",
+                  noVouchersForClass: "None",
+                  selectFromMyVouchers: "Select",
+                  accordion: {
+                    step1Title: "Order, Seats & Vouchers",
+                    step2Title: "Funding & Split-Tender Wallet",
+                    step3Title: "Gateway & Pay",
+                    seatsSummary: "{{count}} seat(s)",
+                    discountSummary: "-{{amount}}",
+                    walletAppliedSummary: "Wallet: -{{amount}}",
+                    walletUnusedSummary: "No wallet · {{amount}} due",
+                    walletFrozenSummary: "Wallet frozen",
+                    nextStep: "Continue",
+                  },
+                },
+              },
+            }}
+          />
+        </Provider>,
+      )
+    })
+
+    const step1 = container.querySelector('[data-testid="checkout-accordion-step-1"]')
+    const step2 = container.querySelector('[data-testid="checkout-accordion-step-2"]')
+    const step3 = container.querySelector('[data-testid="checkout-accordion-step-3"]')
+    const panel1 = container.querySelector('[data-testid="checkout-accordion-panel-1"]')
+    const panel2 = container.querySelector('[data-testid="checkout-accordion-panel-2"]')
+    const panel3 = container.querySelector('[data-testid="checkout-accordion-panel-3"]')
+
+    expect(step1.className).toContain("min-h-[44px]")
+    expect(step2.className).toContain("min-h-[44px]")
+    expect(step3.className).toContain("min-h-[44px]")
+    expect(step1.className).toContain("lg:hidden")
+    expect(step1.getAttribute("aria-expanded")).toBe("true")
+    expect(step2.getAttribute("aria-expanded")).toBe("false")
+    expect(step3.getAttribute("aria-expanded")).toBe("false")
+    expect(panel1.className).toContain("block")
+    expect(panel2.className).toContain("hidden lg:block")
+    expect(panel3.className).toContain("hidden lg:block")
+
+    expect(
+      container.querySelector('[data-testid="checkout-accordion-summary-2"]').textContent,
+    ).toContain(`Wallet: -${formatCurrency(150000)}`)
+    expect(
+      container.querySelector('[data-testid="checkout-accordion-summary-3"]').textContent,
+    ).toContain(`PayOS · ${formatCurrency(200000)}`)
+
+    await act(async () => {
+      container.querySelector('[data-testid="checkout-accordion-next-1"]').click()
+    })
+    expect(step1.getAttribute("aria-expanded")).toBe("false")
+    expect(step2.getAttribute("aria-expanded")).toBe("true")
+    expect(panel1.className).toContain("hidden lg:block")
+    expect(panel2.className).toContain("block")
+    expect(
+      container.querySelector('[data-testid="checkout-accordion-summary-1"]').textContent,
+    ).toContain("2 seat(s)")
+    expect(
+      container.querySelector('[data-testid="checkout-accordion-summary-1"]').textContent,
+    ).toContain(formatCurrency(350000))
+
+    await act(async () => {
+      container.querySelector('[data-testid="checkout-accordion-next-2"]').click()
+    })
+    expect(step2.getAttribute("aria-expanded")).toBe("false")
+    expect(step3.getAttribute("aria-expanded")).toBe("true")
+    expect(panel3.className).toContain("block")
+  })
+})

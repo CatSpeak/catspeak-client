@@ -9,6 +9,7 @@ export default {
     verified: "已验证",
     unverified: "未验证",
     suspended: "已暂停",
+    nameMismatchReview: "户名不一致审核中",
     primaryBadge: "默认",
     accountNumber: "账号",
     accountHolder: "开户人",

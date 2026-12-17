@@ -704,6 +704,8 @@ export default {
       fxStaleBadge: "暂停",
       fxStaleNotice:
         "参考汇率已过期，PayPal 暂时不可用。PayOS 和 MoMo（VND）仍可正常使用。",
+      fxLockedNotice:
+        "创建 PayPal 结账订单时将锁定参考汇率。",
       zhV1UsdNote:
         "在 V1 阶段，使用中文界面的国际买家通过 PayPal 以 USD 结账；CNY 将在 Stripe/OnePAY 上线后开放。",
     },
@@ -856,6 +858,18 @@ export default {
       reasonInternalCourseOnly: "此优惠码仅适用于内部课程班级",
       reasonSpecificInstructorOnly: "此优惠码仅适用于指定讲师",
       reasonNotApplicableForClass: "此优惠码不适用于此班级",
+      accordion: {
+        stepLabel: "第 {{step}} 步",
+        step1Title: "订单、名额与优惠券",
+        step2Title: "资金与钱包组合支付",
+        step3Title: "支付网关与付款",
+        seatsSummary: "{{count}} 个名额",
+        discountSummary: "优惠 {{amount}}",
+        walletAppliedSummary: "钱包: -{{amount}}",
+        walletUnusedSummary: "未使用钱包 · 应付 {{amount}}",
+        walletFrozenSummary: "钱包已冻结",
+        nextStep: "下一步",
+      },
     },
     subscriptions: {
       sectionTitle: "方案系列与订阅",
@@ -963,6 +977,7 @@ export default {
       COMMON_FORBIDDEN: "您没有权限执行此操作。",
       COMMON_RATE_LIMIT_EXCEEDED: "您的操作过于频繁，请稍后重试。",
       COMMON_CONFIGURATION_ERROR: "服务暂时不可用，请稍后重试。",
+      BILLING_MAINTENANCE: "计费功能正在临时维护中。请稍后重试；学习室和班级仍可正常使用。",
       PAYMENT_PLAN_NOT_FOUND: "所选的订阅方案已不可用。",
       PAYMENT_CLASS_NOT_FOUND: "未找到该班级，或该班级已不可用。",
       PAYMENT_LEARNER_NOT_FOUND: "未找到该邮箱对应的 CatSpeak 账号。",

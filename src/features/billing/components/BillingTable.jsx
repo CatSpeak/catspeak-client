@@ -7,21 +7,13 @@ import { IconButton } from "@/shared/components/ui/buttons"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import BillingMobileCard from "./BillingMobileCard"
 import { formatOrderCode } from "../utils/formatOrderCode"
-import {
-  RotateCcw,
-  AlertCircle,
-  Loader2,
-  Undo2,
-  MoreVertical,
-} from "lucide-react"
+import { RotateCcw, Undo2, MoreVertical } from "lucide-react"
 
 const BillingTable = ({
   invoices,
   statusMap,
-  onReport,
   onRepay,
   onRefund,
-  repayingId,
   t,
 }) => {
   const { formatDateTime } = useTimezone()
@@ -96,7 +88,12 @@ const BillingTable = ({
           row.status === 1 ||
           row.status === "1" ||
           String(row.status).toLowerCase() === "success"
-        const isRepayingThis = repayingId === row.paymentId
+        const hasRepayCode =
+          typeof row.orderCode === "string" && row.orderCode.trim() !== ""
+        const canRepayV2 =
+          row.isV2Order === true &&
+          hasRepayCode &&
+          (isPending || row.v2Status === "Expired")
 
         return (
           <div className="flex items-center justify-end">
@@ -113,16 +110,10 @@ const BillingTable = ({
               }
               content={(close) => (
                 <MenuList className="!border-border dark:!border-[#3F3F3F] shadow-lg min-w-[150px]">
-                  {isPending && Boolean(row.paymentId) && (
+                  {canRepayV2 && (
                     <MenuItem
                       label={actionsText.repay || "Thanh toán lại"}
-                      icon={
-                        isRepayingThis ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-cath-red-700 dark:text-red-400" />
-                        ) : (
-                          <RotateCcw className="w-4 h-4 text-cath-red-700 dark:text-red-400" />
-                        )
-                      }
+                      icon={<RotateCcw className="w-4 h-4 text-cath-red-700 dark:text-red-400" />}
                       hoverBg="hover:bg-red-50 dark:hover:bg-red-950/30"
                       className="font-semibold text-cath-red-700 dark:text-red-400"
                       onClick={() => {
@@ -132,7 +123,7 @@ const BillingTable = ({
                     />
                   )}
 
-                  {(isSuccess || row.canRefund === true) && (
+                  {row.isV2Order === true && (isSuccess || row.canRefund === true) && (
                     <MenuItem
                       label={actionsText.refund || "Hoàn tiền"}
                       icon={<Undo2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />}
@@ -144,15 +135,6 @@ const BillingTable = ({
                       }}
                     />
                   )}
-
-                  <MenuItem
-                    label={actionsText.report || "Báo lỗi"}
-                    icon={<AlertCircle className="w-4 h-4 text-gray-500" />}
-                    onClick={() => {
-                      close()
-                      onReport && onReport(row)
-                    }}
-                  />
                 </MenuList>
               )}
             />
@@ -187,10 +169,8 @@ const BillingTable = ({
             actionsText={actionsText}
             formatDate={formatDateTime}
             formatAmount={formatAmount}
-            onReport={onReport}
             onRepay={onRepay}
             onRefund={onRefund}
-            repayingId={repayingId}
           />
         )
       }}

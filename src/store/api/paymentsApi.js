@@ -52,44 +52,8 @@ export const paymentsApi = baseApi.injectEndpoints({
     getBillingFxRates: builder.query({
       query: () => "v1/billing/fx-rates",
     }),
-    checkout: builder.mutation({
-      query: ({ idempotencyKey, ...body }) => ({
-        url: "v1/Payments/checkout",
-        method: "POST",
-        body,
-        headers: {
-          "X-Idempotency-Key":
-            idempotencyKey ||
-            (typeof crypto !== "undefined" && crypto.randomUUID
-              ? crypto.randomUUID()
-              : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
-        },
-      }),
-    }),
-    repay: builder.mutation({
-      query: ({ paymentId, idempotencyKey, ...body }) => ({
-        url: `v1/Payments/repay/${paymentId}`,
-        method: "POST",
-        body,
-        headers: {
-          "X-Idempotency-Key":
-            idempotencyKey ||
-            (typeof crypto !== "undefined" && crypto.randomUUID
-              ? crypto.randomUUID()
-              : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
-        },
-      }),
-    }),
-    cancelPayment: builder.mutation({
-      query: (paymentId) => ({
-        url: `v1/Payments/cancel/${paymentId}`,
-        method: "POST",
-      }),
-      invalidatesTags: ["PaymentHistory"],
-    }),
     getPaymentHistory: builder.query({
       query: () => "v1/Payments/history",
-      // Provide tags so we can invalidate this query after a successful checkout/repay/report
       providesTags: ["PaymentHistory"],
     }),
     getPaymentResult: builder.query({
@@ -97,16 +61,6 @@ export const paymentsApi = baseApi.injectEndpoints({
         url: "v1/Payments/result",
         params: { orderCode },
       }),
-    }),
-    reportPaymentIssue: builder.mutation({
-      query: (formData) => ({
-        url: "v1/Payments/report",
-        method: "POST",
-        // When sending FormData, DO NOT set the Content-Type header manually.
-        // The browser will automatically set it with the correct boundary.
-        body: formData,
-      }),
-      invalidatesTags: ["PaymentHistory"],
     }),
     lookupLearner: builder.query({
       query: ({ email, classId, currentAccountIds }) => {
@@ -131,12 +85,8 @@ export const {
   useGetBillingOrdersQuery,
   useGetLearnerWalletQuery,
   useGetBillingFxRatesQuery,
-  useCheckoutMutation,
-  useRepayMutation,
-  useCancelPaymentMutation,
   useGetPaymentHistoryQuery,
   useGetPaymentResultQuery,
-  useReportPaymentIssueMutation,
   useLookupLearnerQuery,
   useLazyLookupLearnerQuery,
 } = paymentsApi

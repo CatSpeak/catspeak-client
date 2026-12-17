@@ -59,7 +59,6 @@ vi.mock("@/store/api/userApi", () => ({
 }))
 vi.mock("@/store/api/paymentsApi", () => ({
   useGetLearnerWalletQuery: () => ({ data: state.wallet }),
-  useCheckoutMutation: () => [state.checkout, { isLoading: false }],
   useCreateBillingCheckoutMutation: () => [
     state.billingCheckout,
     { isLoading: false },
@@ -212,7 +211,7 @@ describe("HeaderUserControls frozen wallet pill", () => {
 
 describe("CheckoutPage WALLET_FROZEN handling", () => {
   it("sets checkoutWalletFrozen and toasts localized message on 403 WALLET_FROZEN", async () => {
-    state.checkout.mockReturnValue({
+    state.billingCheckout.mockReturnValue({
       unwrap: () =>
         Promise.reject({ status: 403, data: { errorCode: "WALLET_FROZEN" } }),
     })

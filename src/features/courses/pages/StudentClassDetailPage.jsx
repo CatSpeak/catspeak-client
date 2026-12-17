@@ -1,23 +1,18 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from "react"
+import React, { lazy, Suspense, useEffect } from "react"
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { toast } from "react-hot-toast"
-import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { MessageSquare, Video } from "lucide-react"
 
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
-import {
-  useGetStudentClassDetailQuery,
-  useEnrollInCourseMutation
-} from "@/store/api/coursesApi"
+import { useGetStudentClassDetailQuery } from "@/store/api/coursesApi"
 import {
   formatCurrency,
   getClassEnrollmentIssue,
   getClassEnrollmentIssueLabel,
   getClassEnrollmentIssueMessage,
 } from "../utils/courseUtils"
-import { getSafeGatewayCheckoutUrl } from "@/features/billing/utils/safeBillingUrl"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 import { useRoleOverride } from "../components/RoleSwitcher"
@@ -87,7 +82,6 @@ const StudentClassDetailPage = () => {
     skip: !id,
     refetchOnMountOrArgChange: true,
   })
-  const [enrollInCourse, { isLoading: isEnrolling }] = useEnrollInCourseMutation()
 
   // Process data for rendering
   const classData = (
@@ -147,13 +141,10 @@ const StudentClassDetailPage = () => {
     isStudent
   ])
 
-  // State Management for UI Actions
-  const [showEnrollConfirm, setShowEnrollConfirm] = useState(false)
-  const enrollmentGuardRef = useRef(false)
-
-  // Enroll in class handler
-  const handleEnroll = async () => {
-    if (enrollmentGuardRef.current || isEnrolling || !classData?.id) return
+  // Enroll in class handler: route directly into the unified v2 checkout page
+  // (`CheckoutClassPage`), retiring the legacy `POST /v1/Payments/checkout` call.
+  const handleEnroll = () => {
+    if (!classData?.id) return
     if (isOwner) {
       toast.error(c.student?.cannotEnrollOwn || "You cannot enroll in your own course or class.")
       return
@@ -162,49 +153,7 @@ const StudentClassDetailPage = () => {
       toast.error(getClassEnrollmentIssueMessage(enrollmentIssue, c.student))
       return
     }
-    enrollmentGuardRef.current = true
-    try {
-      const result = await enrollInCourse({
-        classId: id,
-        courseId: classData.courseId,
-      }).unwrap()
-      const resultPayload = (
-        result
-        && typeof result === "object"
-        && !Array.isArray(result)
-        && Object.prototype.hasOwnProperty.call(result, "data")
-      )
-        ? result.data
-        : result
-      if (!resultPayload || typeof resultPayload !== "object" || Array.isArray(resultPayload)) {
-        throw new Error("Unexpected enrollment response")
-      }
-      if (resultPayload.checkoutUrl) {
-        const checkoutUrl = getSafeGatewayCheckoutUrl(
-          resultPayload.checkoutUrl,
-          { allowSandbox: import.meta.env.DEV },
-        )
-        if (!checkoutUrl) throw new Error("Invalid checkout URL")
-        toast.success(
-          cd.toastRedirectingToPayment || "Redirecting to payment..."
-        )
-        window.location.assign(checkoutUrl)
-      } else if (resultPayload.classId || resultPayload.enrollmentId) {
-        toast.success(
-          cd.toastEnrollSuccess
-            ? cd.toastEnrollSuccess.replace("{{title}}", classData.title || "")
-            : `Successfully enrolled in ${classData.title || ""}!`
-        )
-        refetchDetail()
-      } else {
-        throw new Error("Missing enrollment confirmation")
-      }
-    } catch {
-      toast.error(scd.enrollFailed || "Enrollment could not be completed. Please try again.")
-    } finally {
-      enrollmentGuardRef.current = false
-      setShowEnrollConfirm(false)
-    }
+    navigate(`/explore-courses/class/${id}/checkout`)
   }
 
   const handleLockedTabSelect = (tab) => {
@@ -302,11 +251,7 @@ const StudentClassDetailPage = () => {
               <button
                 type="button"
                 onClick={handleEnroll}
-                disabled={
-                  isEnrolling
-                  || isOwner
-                  || Boolean(enrollmentIssue)
-                }
+                disabled={isOwner || Boolean(enrollmentIssue)}
                 title={
                   isOwner
                     ? (
@@ -453,23 +398,6 @@ const StudentClassDetailPage = () => {
         )}
       </Suspense>
 
-      {/* Confirmation Modals */}
-      <ConfirmationModal
-        open={showEnrollConfirm}
-        onClose={() => {
-          if (!isEnrolling) setShowEnrollConfirm(false)
-        }}
-        onConfirm={handleEnroll}
-        isPending={isEnrolling}
-        title={c.student?.confirmEnrollment || "Confirm Class Enrollment"}
-        message={
-          c.student?.enrollmentConfirmRedirectMsg
-            ? c.student.enrollmentConfirmRedirectMsg.replace("{{className}}", classData.title || "")
-            : `Are you sure you want to enroll in ${classData.title || ""}? You will be redirected to the tuition payment gateway.`
-        }
-        confirmText={c.student?.payAndEnroll || "Pay & Enroll"}
-        cancelText={c.student?.cancel || "Cancel"}
-      />
     </div>
   )
 }

@@ -4,7 +4,6 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuth } from "@/features/auth"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
 import {
-  useCheckoutMutation,
   useCreateBillingCheckoutMutation,
   useGetBillingFxRatesQuery,
   useGetLearnerWalletQuery,
@@ -24,7 +23,11 @@ import {
   isWalletFrozenError,
 } from "../utils/billingErrorCodes"
 import { getSafeProviderCheckoutUrl } from "../utils/safeBillingUrl"
-import { getDefaultCurrencyForProvider } from "../utils/fxFormatting"
+import {
+  getDefaultCurrencyForProvider,
+  isPresentmentCurrencyStale,
+} from "../utils/fxFormatting"
+import { computeSplitTender, resolveWalletPromoLots } from "../utils/billingMath"
 
 const CheckoutPage = () => {
   const location = useLocation()
@@ -48,7 +51,6 @@ const CheckoutPage = () => {
   const { user: authUser } = useAuth()
   const { data: profileResponse, isLoading: isProfileLoading } =
     useGetUserProfileQuery()
-  const [checkout, { isLoading: isCheckoutLoading }] = useCheckoutMutation()
   const [createBillingCheckout, { isLoading: isBillingCheckoutLoading }] =
     useCreateBillingCheckoutMutation()
   const { data: walletResponse } = useGetLearnerWalletQuery()
@@ -129,15 +131,39 @@ const CheckoutPage = () => {
   if (!effectivePlan) return null
 
   const buildResultUrl = (orderCode) =>
-    `/billing/result?orderCode=${encodeURIComponent(orderCode || "")}${
-      // Ticket #26: `source=v2` marks a unified `v1/billing/checkout` order so
-      // PaymentResultPage accepts alphanumeric `CS...` codes and queries
-      // `v1/billing/orders/{orderCode}`.
-      subscriptionUpgrade ? "&source=v2" : ""
-    }`
+    `/billing/result?orderCode=${encodeURIComponent(orderCode || "")}&source=v2`
+
+  const selectedProvider =
+    selectedMethod === "paypal"
+      ? "PayPal"
+      : selectedMethod === "momo"
+        ? "MoMo"
+        : selectedMethod === "stripe"
+          ? "Stripe"
+          : "PayOS"
+
+  const orderPriceVnd = Math.max(0, Number(effectivePlan?.price || 0))
+  const splitTenderPreview = computeSplitTender(
+    orderPriceVnd,
+    resolveWalletPromoLots(wallet),
+    Math.max(0, Number(wallet?.paidBalanceVnd || 0)),
+    useWallet && !walletFrozen,
+    false,
+  )
 
   const handleCheckoutSubmit = async () => {
     if (!effectivePlan) return
+    if (
+      splitTenderPreview.gatewayDueVnd > 0 &&
+      selectedProvider === "PayPal" &&
+      isPresentmentCurrencyStale(fxRates, selectedCurrency)
+    ) {
+      toast.error(
+        t.billing?.gatewaySelector?.fxStaleNotice ||
+          "Tỷ giá tham khảo đã cũ nên PayPal tạm thời không khả dụng. PayOS và MoMo (VND) vẫn hoạt động bình thường.",
+      )
+      return
+    }
     setCheckoutWalletFrozen(false)
     await runLocked(async () => {
       try {
@@ -171,14 +197,23 @@ const CheckoutPage = () => {
             useWallet: applyWallet,
           }).unwrap()
         } else {
-          // Ticket #23 keeps non-upgrade plan checkout on the legacy endpoint:
-          // `v1/billing/checkout` intentionally rejects `Subscription`
-          // (BILLING_PRODUCT_UNSUPPORTED) for the plain plan flow.
-          response = await checkout({
-            planId: effectivePlan.id,
+          // Ticket #38: plain plan checkout also settles through the unified
+          // v1/billing/checkout endpoint; the legacy POST v1/Payments/checkout
+          // endpoint is retired.
+          const idempotencyKey =
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+          response = await createBillingCheckout({
+            idempotencyKey,
+            productType: "Subscription",
+            targetReferenceId: effectivePlan.id,
+            provider: resolvedProvider || "PayOS",
+            preferredCurrency:
+              resolvedProvider === "PayPal" ? selectedCurrency : "VND",
+            useWallet: applyWallet,
             returnUrl: `${origin}/billing/result`,
             cancelUrl: `${origin}/billing/result?cancel=true`,
-            useWallet: applyWallet,
           }).unwrap()
         }
 
@@ -340,7 +375,7 @@ const CheckoutPage = () => {
             selectedCurrency={selectedCurrency}
             onCurrencyChange={setSelectedCurrency}
             fxRates={fxRates}
-            amountVnd={effectivePlan?.price}
+            amountVnd={splitTenderPreview.gatewayDueVnd}
             language={language}
           />
         </div>
@@ -351,7 +386,12 @@ const CheckoutPage = () => {
             t={t}
             language={language}
             plan={effectivePlan}
-            isProcessing={isCheckoutLoading || isBillingCheckoutLoading}
+            wallet={wallet}
+            useWallet={useWallet}
+            selectedProvider={selectedProvider}
+            selectedCurrency={selectedCurrency}
+            fxRates={fxRates}
+            isProcessing={isBillingCheckoutLoading}
             onSubmit={handleCheckoutSubmit}
           >
             {(walletFrozen || checkoutWalletFrozen) && <WalletFrozenBanner />}

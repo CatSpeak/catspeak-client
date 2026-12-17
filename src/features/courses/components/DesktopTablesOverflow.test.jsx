@@ -2,8 +2,10 @@
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
+import { Provider } from "react-redux"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { createBillingTestStore } from "@/features/billing/test/billingTestUtils"
 import CourseTable from "./CourseTable"
 import ClassTable from "./ClassTable"
 import BulletinBoardTable from "./lecture-hall/components/ui/BulletinBoardTable"
@@ -46,7 +48,6 @@ vi.mock("@/features/vouchers/api/vouchersApi", () => ({
   useStopVoucherMutation: () => [vi.fn(), { isLoading: false }],
   useDeleteVoucherMutation: () => [vi.fn(), { isLoading: false }],
   useUpdateVoucherTargetsMutation: () => [vi.fn(), { isLoading: false }],
-  useGetVoucherDepositInfoQuery: () => ({ data: null, isLoading: false }),
 }))
 
 describe("M3A Desktop 1280px tables fit container without excess clipping", () => {
@@ -176,21 +177,23 @@ describe("M3A Desktop 1280px tables fit container without excess clipping", () =
 
     act(() => {
       root.render(
-        <MemoryRouter>
-          <VoucherTable
-            vouchers={[
-              {
-                id: 5,
-                code: "CAT50",
-                discountType: "Fixed",
-                discountValue: 50000,
-                status: 3,
-                startDate: "2026-09-01T00:00:00Z",
-                endDate: "2026-09-30T00:00:00Z",
-              },
-            ]}
-          />
-        </MemoryRouter>,
+        <Provider store={createBillingTestStore()}>
+          <MemoryRouter>
+            <VoucherTable
+              vouchers={[
+                {
+                  id: 5,
+                  code: "CAT50",
+                  discountType: "Fixed",
+                  discountValue: 50000,
+                  status: 3,
+                  startDate: "2026-09-01T00:00:00Z",
+                  endDate: "2026-09-30T00:00:00Z",
+                },
+              ]}
+            />
+          </MemoryRouter>
+        </Provider>,
       )
     })
 

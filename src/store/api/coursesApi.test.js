@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { coursesApi, executeBlobDownloadQuery, fetchPaginatedInstructorCollection } from "./coursesApi"
-import { conversationsApi } from "./social/conversationsApi"
 import { store } from "@/store"
 import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
 
@@ -9,73 +8,6 @@ describe("coursesApi instructor bounded pagination", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
-  })
-
-  const stubCheckoutResponse = (body) => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input) => {
-        const url = typeof input === "string" ? input : input?.url || ""
-        if (url.includes("/v1/Payments/checkout")) {
-          return new Response(JSON.stringify(body), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          })
-        }
-        return new Response(JSON.stringify({}), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        })
-      }),
-    )
-  }
-
-  it("invalidates the Social Conversations tag after a successful createClass checkout without chatGroupId", async () => {
-    stubCheckoutResponse({
-      data: {
-        paymentId: 77,
-        checkoutUrl: "https://pay.example/checkout",
-        orderCode: 123456,
-        classId: 9,
-        amount: 500000,
-        status: "Pending",
-      },
-    })
-    const invalidateSpy = vi.spyOn(conversationsApi.util, "invalidateTags")
-
-    await store
-      .dispatch(
-        coursesApi.endpoints.createClass.initiate({
-          title: "New class",
-          courseId: 1,
-          slots: 6,
-          totalSessions: 1,
-          schedule: [{ dayOfWeek: "MON", startTime: "10:00", endTime: "11:00" }],
-        }),
-      )
-      .unwrap()
-
-    expect(invalidateSpy).toHaveBeenCalledWith(["Conversations"])
-  })
-
-  it("invalidates the Social Conversations tag after a successful enrollInCourse checkout", async () => {
-    stubCheckoutResponse({
-      data: {
-        paymentId: 88,
-        checkoutUrl: "https://pay.example/checkout",
-        orderCode: 654321,
-        classId: 12,
-        amount: 300000,
-        status: "Pending",
-      },
-    })
-    const invalidateSpy = vi.spyOn(conversationsApi.util, "invalidateTags")
-
-    await store
-      .dispatch(coursesApi.endpoints.enrollInCourse.initiate({ classId: 12 }))
-      .unwrap()
-
-    expect(invalidateSpy).toHaveBeenCalledWith(["Conversations"])
   })
 
   it("clamps pageSize to 100 and fetches all pages when fetchAll is true", async () => {

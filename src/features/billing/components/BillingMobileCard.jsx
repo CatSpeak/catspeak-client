@@ -5,13 +5,7 @@ import MenuItem from "@/shared/components/ui/MenuItem"
 import MenuList from "@/shared/components/ui/MenuList"
 import { IconButton } from "@/shared/components/ui/buttons"
 import { formatOrderCode } from "../utils/formatOrderCode"
-import {
-  RotateCcw,
-  AlertCircle,
-  Loader2,
-  Undo2,
-  MoreVertical,
-} from "lucide-react"
+import { RotateCcw, Undo2, MoreVertical } from "lucide-react"
 
 const BillingMobileCard = ({
   invoice,
@@ -20,10 +14,8 @@ const BillingMobileCard = ({
   actionsText = {},
   formatDate,
   formatAmount,
-  onReport,
   onRepay,
   onRefund,
-  repayingId,
 }) => {
   const isPending =
     invoice.status === 3 ||
@@ -33,7 +25,12 @@ const BillingMobileCard = ({
     invoice.status === 1 ||
     invoice.status === "1" ||
     String(invoice.status).toLowerCase() === "success"
-  const isRepayingThis = repayingId === invoice.paymentId
+  const hasRepayCode =
+    typeof invoice.orderCode === "string" && invoice.orderCode.trim() !== ""
+  const canRepayV2 =
+    invoice.isV2Order === true &&
+    hasRepayCode &&
+    (isPending || invoice.v2Status === "Expired")
 
   return (
     <FluentCard padding="p-4">
@@ -88,16 +85,10 @@ const BillingMobileCard = ({
           }
           content={(close) => (
             <MenuList className="!border-border dark:!border-[#3F3F3F] shadow-lg min-w-[150px]">
-              {isPending && Boolean(invoice.paymentId) && (
+              {canRepayV2 && (
                 <MenuItem
                   label={actionsText.repay || "Thanh toán lại"}
-                  icon={
-                    isRepayingThis ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-cath-red-700 dark:text-red-400" />
-                    ) : (
-                      <RotateCcw className="w-4 h-4 text-cath-red-700 dark:text-red-400" />
-                    )
-                  }
+                  icon={<RotateCcw className="w-4 h-4 text-cath-red-700 dark:text-red-400" />}
                   hoverBg="hover:bg-red-50 dark:hover:bg-red-950/30"
                   className="font-semibold text-cath-red-700 dark:text-red-400"
                   onClick={() => {
@@ -107,7 +98,7 @@ const BillingMobileCard = ({
                 />
               )}
 
-              {(isSuccess || invoice.canRefund === true) && (
+              {invoice.isV2Order === true && (isSuccess || invoice.canRefund === true) && (
                 <MenuItem
                   label={actionsText.refund || "Hoàn tiền"}
                   icon={<Undo2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />}
@@ -119,15 +110,6 @@ const BillingMobileCard = ({
                   }}
                 />
               )}
-
-              <MenuItem
-                label={actionsText.report || "Báo lỗi"}
-                icon={<AlertCircle className="w-4 h-4 text-gray-500" />}
-                onClick={() => {
-                  close()
-                  onReport && onReport(invoice)
-                }}
-              />
             </MenuList>
           )}
         />

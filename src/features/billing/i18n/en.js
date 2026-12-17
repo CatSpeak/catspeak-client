@@ -739,6 +739,8 @@ export default {
       fxStaleBadge: "Paused",
       fxStaleNotice:
         "The reference FX rate is stale, so PayPal is temporarily unavailable. PayOS and MoMo (VND) remain active.",
+      fxLockedNotice:
+        "The FX rate is locked when your PayPal checkout order is created.",
       zhV1UsdNote:
         "In V1, international buyers using the Chinese interface check out in USD via PayPal; CNY will be available once Stripe/OnePAY launches.",
     },
@@ -896,6 +898,18 @@ export default {
       reasonSpecificInstructorOnly:
         "This code only applies to a specific instructor",
       reasonNotApplicableForClass: "This code does not apply to this class",
+      accordion: {
+        stepLabel: "Step {{step}}",
+        step1Title: "Order, Seats & Vouchers",
+        step2Title: "Funding & Split-Tender Wallet",
+        step3Title: "Gateway & Pay",
+        seatsSummary: "{{count}} seat(s)",
+        discountSummary: "-{{amount}}",
+        walletAppliedSummary: "Wallet: -{{amount}}",
+        walletUnusedSummary: "No wallet · {{amount}} due",
+        walletFrozenSummary: "Wallet frozen",
+        nextStep: "Continue",
+      },
     },
     subscriptions: {
       sectionTitle: "Plan families & subscriptions",
@@ -1007,6 +1021,7 @@ export default {
       COMMON_FORBIDDEN: "You do not have permission to perform this action.",
       COMMON_RATE_LIMIT_EXCEEDED: "You are acting too fast. Please try again later.",
       COMMON_CONFIGURATION_ERROR: "The service is temporarily unavailable. Please try again later.",
+      BILLING_MAINTENANCE: "Billing writes are temporarily under maintenance. Please try again later; learning rooms and classes remain online.",
       PAYMENT_PLAN_NOT_FOUND: "The selected subscription plan is no longer available.",
       PAYMENT_CLASS_NOT_FOUND: "The class was not found or is no longer available.",
       PAYMENT_LEARNER_NOT_FOUND: "No CatSpeak account was found for this email address.",

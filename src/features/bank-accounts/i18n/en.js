@@ -9,6 +9,7 @@ export default {
     verified: "Verified",
     unverified: "Unverified",
     suspended: "Suspended",
+    nameMismatchReview: "Name mismatch review",
     primaryBadge: "Primary",
     accountNumber: "Account number",
     accountHolder: "Account holder",

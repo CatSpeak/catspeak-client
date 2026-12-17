@@ -9,6 +9,7 @@ export default {
     verified: "Đã xác thực",
     unverified: "Chưa xác thực",
     suspended: "Tạm khóa",
+    nameMismatchReview: "Đang rà soát lệch tên",
     primaryBadge: "Mặc định",
     accountNumber: "Số tài khoản",
     accountHolder: "Chủ tài khoản",

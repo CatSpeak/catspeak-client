@@ -11,9 +11,9 @@ import {
 } from "@/features/billing/utils/payosCheckout"
 
 /**
- * Paid ClassOpeningFee checkout. Free classes (`openingFee <= 0`) keep calling
- * `createClass` (`v1/Payments/checkout`) because `BillingCheckoutService`
- * rejects a 0 VND opening fee; paid classes are priced server-side here.
+ * Unified ClassOpeningFee checkout. Paid, wallet-only, and 0 VND/free classes
+ * all settle through `v1/billing/checkout`; `BillingCheckoutService` returns a
+ * Paid order for 0 VND fees and fulfills class creation asynchronously.
  */
 export const useClassOpeningFeeCheckout = () => {
   const dispatch = useDispatch()
@@ -23,12 +23,16 @@ export const useClassOpeningFeeCheckout = () => {
   const [order, setOrder] = useState(null)
   const createSuccess = t?.courses?.createClass?.toastCreateSuccess
 
-  const settleClassOpeningFee = useCallback(() => {
+  const settleClassOpeningFee = useCallback((targetPath) => {
     dispatch(
       coursesApi.util.invalidateTags(CLASS_OPENING_FEE_INVALIDATION_TAGS),
     )
     toast.success(createSuccess || "Class created successfully!")
-    navigate("/workspace/classes/all-classes")
+    navigate(
+      typeof targetPath === "string" && targetPath
+        ? targetPath
+        : "/workspace/classes/all-classes",
+    )
   }, [dispatch, navigate, createSuccess])
 
   const startClassOpeningFeeCheckout = useCallback(
@@ -40,7 +44,8 @@ export const useClassOpeningFeeCheckout = () => {
       const order = await createBillingCheckout(
         buildClassOpeningFeeCheckoutBody(payload),
       ).unwrap()
-      if (order && !order.isWalletOnly) {
+      const isSettledPaid = String(order?.status || "").toLowerCase() === "paid"
+      if (order && !order.isWalletOnly && !isSettledPaid) {
         setOrder(order)
       }
       return order

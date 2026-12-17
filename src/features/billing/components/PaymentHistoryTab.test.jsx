@@ -232,7 +232,7 @@ describe("PaymentHistoryTab (Ticket #27D v2 order merge)", () => {
     await flushBillingUpdates()
   })
 
-  it("hides repay for Pending orders without a paymentId", async () => {
+  it("shows repay for pending v2 orders with an orderCode and retires the report action", async () => {
     renderTab(({ url, method }) => {
       const target = String(url).toLowerCase()
       if (method === "GET" && target.includes("/payments/history")) {
@@ -278,12 +278,12 @@ describe("PaymentHistoryTab (Ticket #27D v2 order merge)", () => {
       )
       expect(
         items.some((el) =>
-          el.textContent?.includes(enBilling.billing.history.actions.report),
+          el.textContent?.includes(enBilling.billing.history.actions.repay),
         ),
       ).toBe(true)
       expect(
         items.some((el) =>
-          el.textContent?.includes(enBilling.billing.history.actions.repay),
+          el.textContent?.includes(enBilling.billing.history.actions.report),
         ),
       ).toBe(false)
     })

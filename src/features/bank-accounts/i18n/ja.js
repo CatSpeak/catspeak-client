@@ -10,6 +10,7 @@ export default {
     verified: "確認済み",
     unverified: "未確認",
     suspended: "一時停止",
+    nameMismatchReview: "名義不一致審査中",
     primaryBadge: "メイン",
     accountNumber: "口座番号",
     accountHolder: "口座名義人",

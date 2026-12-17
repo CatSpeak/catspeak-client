@@ -56,6 +56,10 @@ import zhPointsAndOffers from "@/features/points-and-offers/i18n/zh"
 import jaPointsAndOffers from "@/features/points-and-offers/i18n/ja"
 import { billingTranslations } from "@/features/billing/i18n"
 import { profileTranslations } from "@/features/profile/i18n"
+import viBankAccounts from "@/features/bank-accounts/i18n/vi"
+import enBankAccounts from "@/features/bank-accounts/i18n/en"
+import jaBankAccounts from "@/features/bank-accounts/i18n/ja"
+import zhBankAccounts from "@/features/bank-accounts/i18n/zh"
 
 const dicts = {
   rooms: { vi: viRooms, en: enRooms, zh: zhRooms, ja: jaRooms },
@@ -112,6 +116,13 @@ const dicts = {
     en: enPointsAndOffers.pointsAndOffers,
     zh: zhPointsAndOffers.pointsAndOffers,
     ja: jaPointsAndOffers.pointsAndOffers,
+  },
+  billing: billingTranslations,
+  bankAccounts: {
+    vi: viBankAccounts,
+    en: enBankAccounts,
+    zh: zhBankAccounts,
+    ja: jaBankAccounts,
   },
 }
 
@@ -519,6 +530,21 @@ describe("Teacher profile & personal bio i18n parity", () => {
     ]
     for (const bundle of allBundles) {
       expect(JSON.stringify(bundle)).not.toContain("\uFFFD")
+    }
+  })
+
+  it("enforces full 4-locale (vi, en, zh, ja) key parity across billing and bankAccounts", () => {
+    assertParity("billing")
+    assertParity("bankAccounts")
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      const bankDict = dicts.bankAccounts[lang].bankAccounts
+      expect(bankDict.nameMismatchReview, `${lang}.bankAccounts.nameMismatchReview`).toBeTruthy()
+      const billingAcc = dicts.billing[lang].billing.checkoutClass.accordion
+      expect(billingAcc.step1Title, `${lang}.accordion.step1Title`).toBeTruthy()
+      expect(billingAcc.step2Title, `${lang}.accordion.step2Title`).toBeTruthy()
+      expect(billingAcc.step3Title, `${lang}.accordion.step3Title`).toBeTruthy()
+      const reportModal = dicts.billing[lang].billing.reportIssueModal
+      expect(reportModal.title, `${lang}.reportIssueModal.title`).toBeTruthy()
     }
   })
 })

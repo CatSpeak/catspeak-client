@@ -1,18 +1,16 @@
 ﻿// @vitest-environment happy-dom
-import React from "react"
+import React, { act } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { createRoot } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   search: "?orderCode=12345",
   navigate: vi.fn(),
   result: { data: null, isLoading: true, isError: false },
-  billingOrder: { data: undefined, isLoading: false, isError: false },
-  history: { data: [], isLoading: false },
-  historyOptions: undefined,
+  billingOrder: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() },
   resultOptions: undefined,
   billingOrderOptions: undefined,
-  cancelPayment: vi.fn(),
 }))
 
 const langState = vi.hoisted(() => ({ language: "en" }))
@@ -32,10 +30,6 @@ vi.mock("@/store/api/plansApi", () => ({
 }))
 
 vi.mock("@/store/api/paymentsApi", () => ({
-  useGetPaymentHistoryQuery: (_arg, options) => {
-    mocks.historyOptions = options
-    return mocks.history
-  },
   useGetPaymentResultQuery: (orderCode, options) => {
     mocks.resultOptions = { orderCode, options }
     return mocks.result
@@ -44,7 +38,6 @@ vi.mock("@/store/api/paymentsApi", () => ({
     mocks.billingOrderOptions = { orderCode, options }
     return mocks.billingOrder
   },
-  useCancelPaymentMutation: () => [mocks.cancelPayment, { isLoading: false }],
 }))
 
 vi.mock("@/shared/context/LanguageContext", async () => {
@@ -71,26 +64,76 @@ const viResult = viLocale.billing.result
 
 describe("PaymentResultPage state machine", () => {
   beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
     langState.language = "en"
     mocks.search = "?orderCode=12345"
     mocks.result = { data: null, isLoading: true, isError: false }
-    mocks.billingOrder = { data: undefined, isLoading: false, isError: false }
-    mocks.history = { data: [], isLoading: false }
-    mocks.historyOptions = undefined
+    mocks.billingOrder = {
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }
     mocks.resultOptions = undefined
     mocks.billingOrderOptions = undefined
-    mocks.cancelPayment.mockReset()
   })
 
-  it("skips the payment-history query unless cancelling with an order code", () => {
-    render()
-    expect(mocks.historyOptions).toEqual({ skip: true })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it("loads payment history only when cancelling with an order code", () => {
-    mocks.search = "?orderCode=12345&cancel=true"
+  it("skips the v2 billing order query on legacy routes and cancelled v2 redirects", () => {
     render()
-    expect(mocks.historyOptions).toEqual({ skip: false })
+    expect(mocks.billingOrderOptions).toEqual({
+      orderCode: "12345",
+      options: { skip: true },
+    })
+
+    mocks.search = "?source=v2&orderCode=CS20261214001&cancel=true"
+    render()
+    expect(mocks.billingOrderOptions).toEqual({
+      orderCode: "CS20261214001",
+      options: { skip: true },
+    })
+  })
+
+  it("polls useGetBillingOrderQuery every 5s while a v2 order is Pending and stops on unmount", () => {
+    vi.useFakeTimers()
+    const refetch = vi.fn()
+    mocks.search = "?source=v2&orderCode=CS20261214001"
+    mocks.billingOrder = {
+      data: { orderCode: "CS20261214001", status: "Pending" },
+      isLoading: false,
+      isError: false,
+      refetch,
+    }
+
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(<PaymentResultPage />)
+    })
+
+    expect(mocks.billingOrderOptions).toEqual({
+      orderCode: "CS20261214001",
+      options: { skip: false },
+    })
+
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(refetch).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it("skips the result query when the payment was cancelled", () => {
@@ -255,7 +298,6 @@ describe("PaymentResultPage state machine", () => {
 describe("PaymentResultPage Ticket #25 billing orders", () => {
   beforeEach(() => {
     langState.language = "en"
-    mocks.historyOptions = undefined
     mocks.resultOptions = undefined
     mocks.billingOrderOptions = undefined
     mocks.result = { data: null, isLoading: true, isError: false }

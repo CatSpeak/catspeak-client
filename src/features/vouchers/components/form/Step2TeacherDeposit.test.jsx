@@ -28,8 +28,8 @@ vi.mock("@/shared/context/LanguageContext", async () => {
 })
 
 vi.mock("../../api/vouchersApi", () => ({
-  useGetVoucherDepositInfoQuery: () => ({
-    data: { data: { amount: 100000, transactionContent: "VOUCHER-ABC" } },
+  useGetVoucherByIdQuery: () => ({
+    data: { data: { depositRequired: 100000, code: "VOUCHER-ABC" } },
     isLoading: false,
   }),
 }))

@@ -7,7 +7,6 @@ import PayoutsTab from "./PayoutsTab"
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   isTeacher: true,
-  queryCalls: [],
   overviewCalls: [],
   itemsCalls: [],
   statementCalls: [],
@@ -15,13 +14,6 @@ const mocks = vi.hoisted(() => ({
     data: null,
     isLoading: false,
     isError: false,
-    refetch: vi.fn(),
-  },
-  queryResult: {
-    data: [],
-    isLoading: false,
-    isError: false,
-    isFetching: false,
     refetch: vi.fn(),
   },
   overviewResult: {
@@ -76,10 +68,6 @@ vi.mock("@/shared/context/LanguageContext", async () => {
 })
 
 vi.mock("../api/payoutsApi", () => ({
-  useGetPayoutHistoryQuery: (...args) => {
-    mocks.queryCalls.push(args)
-    return mocks.queryResult
-  },
   useGetInstructorPayoutOverviewQuery: (...args) => {
     mocks.overviewCalls.push(args)
     return mocks.overviewResult
@@ -122,19 +110,19 @@ vi.mock("../api/payoutsApi", () => ({
   downloadInstructorPitCertificateXml: vi.fn(),
 }))
 
-const payout = {
-  id: "p-1",
-  referenceId: "PAYOUT-001",
+const payoutItem = {
+  id: 77,
+  sourceType: "TaxableEarnings",
+  grossAmountVnd: 1000000,
+  withheldPitAmountVnd: 100000,
+  netAmountVnd: 900000,
   bankShortName: "VCB",
-  accountNumber: "0123456789",
-  accountHolderName: "Nguyen Van A",
-  requestedAmount: 1000000,
-  platformFee: 100000,
-  netAmount: 900000,
+  accountNumberLast4: "1234",
+  auditSeverity: "Clean",
   status: "Succeeded",
-  createdAt: "2026-11-01T10:00:00Z",
-  completedAt: "2026-11-02T10:00:00Z",
-  failureReason: null,
+  createdAtUtc: "2026-11-01T01:00:00Z",
+  canSelfCancel: false,
+  auditChecklist: { checks: [] },
 }
 
 let activeRoot
@@ -162,11 +150,11 @@ const clickByText = (container, text) => {
   })
 }
 
-describe("ISS-61: PayoutsTab teacher payout history", () => {
+describe("ISS-61: PayoutsTab teacher settlement overview & items", () => {
   beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
     mocks.navigate.mockClear()
     mocks.isTeacher = true
-    mocks.queryCalls = []
     mocks.overviewCalls = []
     mocks.itemsCalls = []
     mocks.statementCalls = []
@@ -174,13 +162,6 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
       data: null,
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
-    }
-    mocks.queryResult = {
-      data: [],
-      isLoading: false,
-      isError: false,
-      isFetching: false,
       refetch: vi.fn(),
     }
     mocks.overviewResult = {
@@ -207,22 +188,26 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     document.body.innerHTML = ""
   })
 
-  it("skips the payout history request for non-teachers", () => {
+  it("skips the payout overview and items requests for non-teachers", () => {
     mocks.isTeacher = false
-    render()
-
-    expect(mocks.queryCalls[0][1]).toEqual({ skip: true })
-    expect(mocks.overviewCalls[0][1]).toEqual({ skip: true })
-    expect(mocks.itemsCalls[0][1]).toEqual({ skip: true })
-  })
-
-  it("renders payout rows with status and amounts, and links to revenue/bank settings", () => {
-    mocks.queryResult.data = [payout]
     const container = render()
 
-    expect(container.textContent).toContain("PAYOUT-001")
-    expect(container.textContent).toContain("VCB")
-    expect(container.textContent).toContain("Succeeded")
+    expect(mocks.overviewCalls[0][1]).toEqual({ skip: true })
+    expect(mocks.itemsCalls[0][1]).toEqual({ skip: true })
+    expect(container.querySelector('[data-testid="payout-items-section"]')).toBeNull()
+  })
+
+  it("renders payout item rows with status and amounts, and links to revenue/bank settings", () => {
+    mocks.itemsResult.data = {
+      items: [payoutItem],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    }
+    const container = render()
+
+    expect(container.textContent).toContain("VCB ••••1234")
+    expect(container.textContent).toContain("Thành công")
     expect(container.textContent).toContain("900.000")
 
     clickByText(container, "Xem thống kê doanh thu")
@@ -234,24 +219,24 @@ describe("ISS-61: PayoutsTab teacher payout history", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("/setting/instructor")
   })
 
-  it("shows the empty state with a bank-account CTA", () => {
+  it("shows the empty payout items state and a bank-account navigation CTA", () => {
     const container = render()
 
-    expect(container.textContent).toContain("Chưa có yêu cầu rút tiền nào")
-    clickByText(container, "Liên kết ngân hàng nhận chi trả")
+    expect(container.textContent).toContain("Chưa có khoản chi trả nào.")
+    clickByText(container, "Quản lý tài khoản ngân hàng")
     expect(mocks.navigate).toHaveBeenCalledWith("/setting/instructor")
   })
 
-  it("shows an error state and retries the query", () => {
-    mocks.queryResult = {
-      ...mocks.queryResult,
+  it("shows an error state and retries the payout items query", () => {
+    mocks.itemsResult = {
+      ...mocks.itemsResult,
       isError: true,
     }
     const container = render()
 
-    expect(container.textContent).toContain("Không thể tải lịch sử rút tiền")
+    expect(container.textContent).toContain("Không thể tải các khoản chi trả.")
     clickByText(container, "Thử lại")
-    expect(mocks.queryResult.refetch).toHaveBeenCalled()
+    expect(mocks.itemsResult.refetch).toHaveBeenCalled()
   })
 
   it("opens PayoutStatementDrawer from a payout item Statement button", async () => {

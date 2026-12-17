@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 import { useLocation, useSearchParams } from "react-router-dom"
 import { afterEach, describe, expect, it } from "vitest"
 import {
-  useCheckoutMutation,
+  useCreateBillingCheckoutMutation,
   useGetPaymentHistoryQuery,
 } from "@/store/api/paymentsApi"
 import {
@@ -46,19 +46,20 @@ function read(container, testId) {
 }
 
 function CheckoutProbe() {
-  const [checkout] = useCheckoutMutation()
+  const [createBillingCheckout] = useCreateBillingCheckoutMutation()
   const firedRef = useRef(false)
 
   useEffect(() => {
     if (firedRef.current) return
     firedRef.current = true
-    checkout({
+    createBillingCheckout({
       idempotencyKey: "smoke-key",
-      planId: 2,
+      productType: "Subscription",
+      targetReferenceId: 2,
       returnUrl: "https://catspeak.com.vn/billing/result",
       cancelUrl: "https://catspeak.com.vn/billing/result",
     })
-  }, [checkout])
+  }, [createBillingCheckout])
 
   return <span data-testid="checkout-probe">probe</span>
 }
@@ -153,7 +154,7 @@ describe("billingTestUtils network-stubbed Redux + Router smoke", () => {
 
   it("captures POST mutation bodies sent through RTK Query", async () => {
     const stub = createFetchStub(({ url }) => {
-      if (url.includes("/v1/Payments/checkout")) {
+      if (url.includes("/v1/billing/checkout")) {
         return {
           status: 200,
           body: { checkoutUrl: "https://pay.payos.vn/web/checkout" },
@@ -170,11 +171,12 @@ describe("billingTestUtils network-stubbed Redux + Router smoke", () => {
 
     await waitFor(() => expect(stub.calls).toHaveLength(1))
     expect(stub.calls[0].method).toBe("POST")
-    expect(stub.calls[0].url).toContain("/v1/Payments/checkout")
+    expect(stub.calls[0].url).toContain("/v1/billing/checkout")
 
     const body = JSON.parse(stub.calls[0].body)
     expect(body).toMatchObject({
-      planId: 2,
+      productType: "Subscription",
+      targetReferenceId: 2,
       returnUrl: "https://catspeak.com.vn/billing/result",
     })
 

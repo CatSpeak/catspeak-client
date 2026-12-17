@@ -200,9 +200,6 @@ const WorkspaceReelDetailPage = lazy(
   () => import("@/features/reels/pages/WorkspaceReelDetailPage"),
 )
 const BillingFeature = lazy(() => import("@/features/billing/index.jsx"))
-const RefundHistoryPage = lazy(
-  () => import("@/features/refunds/pages/RefundHistoryPage.jsx"),
-)
 const MyLearningPage = lazy(
   () => import("@/features/courses/pages/MyLearningPage"),
 )

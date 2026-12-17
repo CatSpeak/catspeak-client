@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react"
 import {
+  AlertTriangle,
   ChevronDown,
   CreditCard,
   Info,
@@ -569,18 +570,45 @@ const BankAccountDrawer = ({
           )}
 
           {currentBank?.verificationStatus ? (
-            <div className="flex items-center gap-2 text-[11px] text-[#667085] dark:text-neutral-400">
-              <ShieldCheck size={14} className="shrink-0" />
-              <span>
-                {String(currentBank.verificationStatus).toLowerCase() ===
-                "verified"
-                  ? t?.bankAccounts?.verified || "Đã xác thực"
-                  : String(currentBank.verificationStatus).toLowerCase() ===
-                      "suspended"
-                    ? t?.bankAccounts?.suspended || "Tạm khóa"
-                    : t?.bankAccounts?.unverified || "Chưa xác thực"}
-              </span>
-            </div>
+            (() => {
+              const normalizedStatus = String(
+                currentBank.verificationStatus,
+              )
+                .trim()
+                .toLowerCase()
+              if (
+                normalizedStatus === "namemismatchreview" ||
+                normalizedStatus === "name_mismatch_review"
+              ) {
+                return (
+                  <div
+                    role="status"
+                    data-testid="bank-drawer-name-mismatch-badge"
+                    className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+                  >
+                    <AlertTriangle size={14} className="shrink-0" />
+                    <span>
+                      {t?.bankAccounts?.nameMismatchReview ||
+                        t?.billing?.payouts?.readiness?.bankStates
+                          ?.NameMismatchReview ||
+                        "Đang rà soát lệch tên"}
+                    </span>
+                  </div>
+                )
+              }
+              return (
+                <div className="flex items-center gap-2 text-[11px] text-[#667085] dark:text-neutral-400">
+                  <ShieldCheck size={14} className="shrink-0" />
+                  <span>
+                    {normalizedStatus === "verified"
+                      ? t?.bankAccounts?.verified || "Đã xác thực"
+                      : normalizedStatus === "suspended"
+                        ? t?.bankAccounts?.suspended || "Tạm khóa"
+                        : t?.bankAccounts?.unverified || "Chưa xác thực"}
+                  </span>
+                </div>
+              )
+            })()
           ) : null}
         </div>
       )}

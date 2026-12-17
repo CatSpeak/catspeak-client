@@ -12,9 +12,7 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { useDispatch } from "react-redux"
 import { plansApi } from "@/store/api/plansApi"
 import {
-  useGetPaymentHistoryQuery,
   useGetPaymentResultQuery,
-  useCancelPaymentMutation,
   useGetBillingOrderQuery,
 } from "@/store/api/paymentsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -55,12 +53,6 @@ const PaymentResultPage = () => {
           : "vi-VN"
 
   const dispatch = useDispatch()
-  const { data: invoices = [], isLoading: isHistoryLoading } =
-    useGetPaymentHistoryQuery(undefined, {
-      skip: !isCancelled || !hasOrderCode || isBillingSource,
-    })
-  const [cancelPayment, { isLoading: isCancelling }] =
-    useCancelPaymentMutation()
   const {
     data: resultResponse,
     isLoading: isResultLoading,
@@ -72,6 +64,7 @@ const PaymentResultPage = () => {
     data: billingOrderResponse,
     isLoading: isBillingOrderLoading,
     isError: isBillingOrderError,
+    refetch: refetchBillingOrder,
   } = useGetBillingOrderQuery(rawOrderCode, {
     skip: !isBillingSource || !hasOrderCode || isCancelled,
   })
@@ -127,25 +120,16 @@ const PaymentResultPage = () => {
     }
   }, [view, dispatch])
 
+  // Poll pending v2 billing orders until they settle or expire. The legacy
+  // `v1/Payments/cancel/{paymentId}` mutation was deleted, so cancellation is
+  // no longer triggered from the result page.
   useEffect(() => {
-    if (!isCancelled || isBillingSource || isHistoryLoading || !hasOrderCode) return
-    const payment = invoices.find(
-      (inv) => String(inv.orderCode) === String(orderCode),
-    )
-    if (payment && payment.status === 3) {
-      cancelPayment(payment.paymentId)
-        .unwrap()
-        .catch((error) => console.error("Failed to cancel payment", error))
-    }
-  }, [
-    isCancelled,
-    isBillingSource,
-    isHistoryLoading,
-    hasOrderCode,
-    orderCode,
-    invoices,
-    cancelPayment,
-  ])
+    if (!isBillingSource || view !== "pending") return undefined
+    const timer = setInterval(() => {
+      refetchBillingOrder?.()
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [isBillingSource, view, refetchBillingOrder])
 
   const handleReturn = () => {
     navigate("/billing")
@@ -249,9 +233,7 @@ const PaymentResultPage = () => {
     iconClass =
       "w-20 h-20 bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 rounded-full flex items-center justify-center mb-6"
     title = resultT.cancelledTitle || "Thanh toán đã bị hủy"
-    subtitle = isCancelling
-      ? resultT.cancelling
-      : resultT.cancelledSubtitle || "Giao dịch đã bị hủy."
+    subtitle = resultT.cancelledSubtitle || "Giao dịch đã bị hủy."
   } else if (view === "refunded") {
     icon = <RotateCcw size={40} />
     iconClass =

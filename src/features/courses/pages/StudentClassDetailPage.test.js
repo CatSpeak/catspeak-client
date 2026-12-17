@@ -38,7 +38,6 @@ new Function("require", "module", "exports", code)((name) => {
       fixture.queryOptions = options
       return { currentData: fixture.data, refetch: () => {}, ...fixture.query }
     },
-    useEnrollInCourseMutation: () => [() => {}, {}],
   }
   if (name === "@/store/api/userApi") return { useGetUserProfileQuery: () => ({ data: { id: 2 } }) }
   if (name === "@/shared/context/LanguageContext") return {

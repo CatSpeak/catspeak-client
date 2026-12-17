@@ -1,5 +1,4 @@
 import { baseApi } from "./baseApi"
-import { conversationsApi } from "./social/conversationsApi"
 import { normalizeClassCreationParticipants } from "@/features/courses/utils/classCreationParticipants"
 import {
   buildQuizFormData,
@@ -688,8 +687,8 @@ const parseNumberOrNull = (value) => {
 
 /**
  * Ticket 23D: the pending-class payload forwarded to the backend as
- * `classDataJson`. Exported so the legacy `createClass` free flow and the
- * unified `v1/billing/checkout` ClassOpeningFee flow send byte-identical data.
+ * `classDataJson`. Shared with the unified `v1/billing/checkout`
+ * ClassOpeningFee flow.
  */
 export const buildPendingClassData = (data = {}) => ({
   courseId: parseIntegerOrNull(data.courseId),
@@ -1196,55 +1195,6 @@ export const coursesApi = baseApi.injectEndpoints({
       ],
     }),
 
-    enrollInCourse: builder.mutation({
-      async queryFn({ classId, confirmScheduleConflict }, _queryApi, _extraOptions, baseQuery) {
-        const numericClassId = Number(classId)
-
-        if (!Number.isSafeInteger(numericClassId) || numericClassId <= 0) {
-          return {
-            error: {
-              status: "CUSTOM_ERROR",
-              error: "A valid class ID is required to enroll.",
-            },
-          }
-        }
-
-        return baseQuery({
-          url: "/v1/Payments/checkout",
-          method: "POST",
-          body: {
-            paymentType: "ClassEnrollment",
-            classId: numericClassId,
-            pendingClassData: "",
-            confirmScheduleConflict: confirmScheduleConflict === true,
-            returnUrl:
-              window.location.origin +
-              `/workspace/learning/class/${encodePathSegment(numericClassId)}`,
-            cancelUrl: window.location.origin + window.location.pathname,
-            planId: 0,
-          },
-        })
-      },
-      invalidatesTags: (result, error, { classId, courseId }) => [
-        "StudentCourses",
-        "StudentClasses",
-        { type: "ClassDetail", id: String(classId) },
-        ...(courseId == null
-          ? []
-          : [{ type: "CourseDetail", id: String(courseId) }]),
-      ],
-      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
-        try {
-          await queryFulfilled
-          // The Social API is a separate RTK Query slice, so invalidate its
-          // Conversations tag after a successful enrollment checkout.
-          dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
-        } catch {
-          // Checkout errors are surfaced by the mutation consumer.
-        }
-      },
-    }),
-
     // 2. Get All Courses
     getAllCourses: builder.query({
       queryFn: (params = {}, _queryApi, _extraOptions, baseQuery) =>
@@ -1402,70 +1352,6 @@ export const coursesApi = baseApi.injectEndpoints({
         method: "DELETE",
       }),
       invalidatesTags: ["Courses"],
-    }),
-
-    // 10. Create Class via Payment Checkout (ClassOpeningFee)
-    // The old POST /teacher/classes endpoint is removed.
-    // Class creation now goes through the PayOS payment checkout flow.
-    // - capacity <= 6: free → class created immediately (response has classId)
-    // - capacity > 6: paid → response has checkoutUrl for PayOS redirect
-    createClass: builder.mutation({
-      query: (data) => {
-        const fallbackCancelUrl =
-          window.location.origin + window.location.pathname
-        let cancelUrl = fallbackCancelUrl
-        if (typeof data.cancelUrl === "string" && data.cancelUrl.trim()) {
-          try {
-            const parsedCancelUrl = new URL(
-              data.cancelUrl,
-              window.location.origin,
-            )
-            if (parsedCancelUrl.origin === window.location.origin) {
-              cancelUrl = parsedCancelUrl.href
-            }
-          } catch {
-            // Fall back to the current same-origin form URL.
-          }
-        }
-        return {
-          url: "/v1/Payments/checkout",
-          method: "POST",
-          body: {
-            paymentType: "ClassOpeningFee",
-            pendingClassData: JSON.stringify(buildPendingClassData(data)),
-            returnUrl:
-              window.location.origin + "/workspace/classes/all-classes",
-            cancelUrl,
-            planId: 0,
-            classId: 0,
-          },
-        }
-      },
-      invalidatesTags: (result, error, data) => [
-        "Classes",
-        "Courses",
-        "Schedule",
-        ...(data.voucherId
-          ? [
-            { type: "Vouchers", id: data.voucherId },
-            { type: "Vouchers", id: "LIST" },
-            { type: "VoucherDetail", id: data.voucherId },
-          ]
-          : []),
-        { type: "CourseDetail", id: String(data.courseId) },
-      ],
-      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
-        try {
-          await queryFulfilled
-          // Class chat groups live in the Social API slice, so invalidate
-          // that slice's Conversations tag (baseApi's util cannot reach it).
-          // Checkout responses never include chatGroupId, so this must run
-          // unconditionally after a successful createClass call.
-          dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
-        } catch {
-          // Checkout/fetch errors are surfaced by the mutation consumer.
-        }
-      },
     }),
 
     // 11. Update Class
@@ -3122,7 +3008,6 @@ export const {
   useGetStudentCourseDetailQuery,
   useGetStudentClassDetailQuery,
   useLazyGetStudentClassDetailQuery,
-  useEnrollInCourseMutation,
   useGetAllCoursesQuery,
   useGetCommissionTiersQuery,
   useGetPublicCommissionTiersQuery,
@@ -3135,7 +3020,6 @@ export const {
   useCreateCourseMutation,
   useUpdateCourseMutation,
   useDeleteCourseMutation,
-  useCreateClassMutation,
   useUpdateClassMutation,
   useDeleteClassMutation,
 

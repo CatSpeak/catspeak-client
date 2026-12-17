@@ -741,6 +741,8 @@ export default {
       fxStaleBadge: "一時停止",
       fxStaleNotice:
         "参考レートが古いため、PayPalは一時的にご利用いただけません。PayOSとMoMo（VND）は引き続きご利用いただけます。",
+      fxLockedNotice:
+        "PayPal注文の作成時に為替レートが固定されます。",
       zhV1UsdNote:
         "V1では、中国語インターフェースの海外購入者はPayPalでUSD決済となります。CNYはStripe/OnePAYの提供開始後に対応予定です。",
     },
@@ -903,6 +905,18 @@ export default {
         "このコードは内部コースのクラスにのみ適用されます",
       reasonSpecificInstructorOnly: "このコードは特定の講師にのみ適用されます",
       reasonNotApplicableForClass: "このコードはこのクラスには適用されません",
+      accordion: {
+        stepLabel: "ステップ {{step}}",
+        step1Title: "注文・座席・バウチャー",
+        step2Title: "資金と分割決済ウォレット",
+        step3Title: "決済方法とお支払い",
+        seatsSummary: "{{count}}名",
+        discountSummary: "割引 {{amount}}",
+        walletAppliedSummary: "ウォレット: -{{amount}}",
+        walletUnusedSummary: "ウォレット未使用 · 残 {{amount}}",
+        walletFrozenSummary: "ウォレット凍結中",
+        nextStep: "次へ進む",
+      },
     },
     subscriptions: {
       sectionTitle: "プランファミリーとサブスクリプション",
@@ -1021,6 +1035,7 @@ export default {
       COMMON_FORBIDDEN: "この操作を行う権限がありません。",
       COMMON_RATE_LIMIT_EXCEEDED: "操作が速すぎます。後でもう一度お試しください。",
       COMMON_CONFIGURATION_ERROR: "サービスは一時的に利用できません。後でもう一度お試しください。",
+      BILLING_MAINTENANCE: "課金機能は現在メンテナンス中です。しばらくしてから再度お試しください。学習ルームとクラスは引き続き利用できます。",
 
       // Payment errors
       PAYMENT_PLAN_NOT_FOUND: "選択したサブスクリプションプランは利用できなくなりました。",

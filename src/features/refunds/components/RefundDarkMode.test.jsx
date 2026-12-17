@@ -2,40 +2,84 @@
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
 import RefundEligibleModal from "./RefundEligibleModal"
 import RefundIneligibleModal from "./RefundIneligibleModal"
-import RequestRefundModal from "./RequestRefundModal"
 import RefundSuccessModal from "./RefundSuccessModal"
+import RequestRefundModalV2 from "@/features/billing/components/RequestRefundModalV2"
+import viBilling from "@/features/billing/i18n/vi"
+
+vi.mock("framer-motion", () => {
+  const MotionElement = ({ children, ...rest }) => <div {...rest}>{children}</div>
+  return {
+    AnimatePresence: ({ children }) => <>{children}</>,
+    motion: new Proxy({}, { get: () => MotionElement }),
+  }
+})
 
 const mocks = vi.hoisted(() => ({
-  eligibility: {
+  previewTrigger: vi.fn(),
+  previewState: {
     data: undefined,
     isLoading: true,
     isError: false,
-    refetch: vi.fn(),
+    error: undefined,
   },
   banks: { data: [], isLoading: false },
 }))
 
-vi.mock("../api/refundsApi", () => ({
-  useCheckRefundEligibilityQuery: () => mocks.eligibility,
-  useRequestRefundMutation: () => [
-    vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
-    { isLoading: false },
-  ],
-}))
+vi.mock("@/features/billing/api/billingRefundsApi", async () => {
+  const actual = await vi.importActual("@/features/billing/api/billingRefundsApi")
+  return {
+    ...actual,
+    usePreviewBillingRefundMutation: () => [
+      mocks.previewTrigger,
+      mocks.previewState,
+    ],
+    useCreateBillingRefundMutation: () => [
+      vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
+      { isLoading: false },
+    ],
+  }
+})
 
 vi.mock("@/features/bank-accounts/api/instructorBankAccountsApi", () => ({
   useGetBanksQuery: () => mocks.banks,
 }))
 
-vi.mock("@/shared/hooks/useSubmitLock", () => ({
-  useSubmitLock: () => ({ runLocked: (fn) => fn() }),
+vi.mock("@/shared/context/LanguageContext", () => ({
+  useLanguage: () => ({ t: viBilling, language: "vi" }),
 }))
 
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ t: {} }),
-}))
+const ORDER = {
+  paymentOrderId: 1,
+  orderCode: "ORD-1",
+  provider: "PayOS",
+  gatewayDueVnd: 500000,
+}
+
+const PREVIEW_ELIGIBLE = {
+  paymentOrderId: 1,
+  refundPercentBps: 10000,
+  requestedTotalVnd: 500000,
+  gatewayRefundVnd: 500000,
+  paidWalletRefundVnd: 0,
+  promoWalletRefundVnd: 0,
+  seats: [
+    {
+      enrollmentId: 10,
+      learnerAccountId: 20,
+      grossLineVnd: 500000,
+      alreadyRefundedOrActive: false,
+    },
+  ],
+  checklist: {
+    allPassed: true,
+    autoApproveEligible: false,
+    checks: [{ checkCode: "REFUND_POLICY_OK", passed: true, isWarning: false }],
+  },
+}
 
 const hasClass = (needle) =>
   [...document.body.querySelectorAll("*")].some(
@@ -62,11 +106,14 @@ describe("ISS-58: refund surfaces are readable in dark mode", () => {
   }
 
   beforeEach(() => {
-    mocks.eligibility = {
+    mocks.previewTrigger = vi.fn(() => ({
+      unwrap: () => Promise.resolve(mocks.previewState.data),
+    }))
+    mocks.previewState = {
       data: undefined,
       isLoading: true,
       isError: false,
-      refetch: vi.fn(),
+      error: undefined,
     }
     mocks.banks = { data: [], isLoading: false }
   })
@@ -137,94 +184,98 @@ describe("ISS-58: refund surfaces are readable in dark mode", () => {
     expect(copy.className).toContain("dark:text-neutral-300")
   })
 
-  it("styles the request modal step 1 loader for dark mode", () => {
-    mount(<RequestRefundModal isOpen onClose={vi.fn()} paymentId={1} />)
+  it("styles the request modal V2 step 1 loader for dark mode", () => {
+    mount(<RequestRefundModalV2 isOpen onClose={vi.fn()} order={ORDER} />)
 
+    expect(hasClass("dark:bg-[#1A1A1A]")).toBe(true)
     expect(hasClass("dark:text-red-400")).toBe(true)
 
-    const loading = findByText("p", "Đang kiểm tra điều kiện hoàn tiền")
-    expect(loading.className).toContain("dark:text-neutral-300")
+    const loading = document.body.querySelector('[data-testid="refund-modal"] > div')
+    expect(loading?.textContent).toContain("Đang tính toán điều kiện hoàn tiền...")
+    expect(loading.className).toContain("dark:text-neutral-400")
   })
 
-  it("styles the request modal step 1 error box for dark mode", () => {
-    mocks.eligibility = {
+  it("styles the request modal V2 step 1 error box for dark mode", () => {
+    mocks.previewTrigger = vi.fn(() => ({
+      unwrap: () => Promise.reject(new Error("preview failed")),
+    }))
+    mocks.previewState = {
       data: undefined,
       isLoading: false,
       isError: true,
-      refetch: vi.fn(),
+      error: { data: { errorCode: "UNKNOWN" } },
     }
 
-    mount(<RequestRefundModal isOpen onClose={vi.fn()} paymentId={1} />)
+    mount(<RequestRefundModalV2 isOpen onClose={vi.fn()} order={ORDER} />)
 
-    expect(hasClass("dark:bg-rose-950/35")).toBe(true)
-    expect(hasClass("dark:border-rose-800/70")).toBe(true)
-    expect(hasClass("dark:text-rose-400")).toBe(true)
+    expect(hasClass("dark:bg-rose-950/40")).toBe(true)
+    expect(hasClass("dark:border-rose-800")).toBe(true)
 
-    const error = findByText("p", "Không thể kiểm tra điều kiện hoàn tiền")
+    const error = findByText("p", "Không thể tải điều kiện hoàn tiền")
     expect(error.className).toContain("dark:text-rose-200")
   })
 
-  it("styles the request modal bank form and dropdown for dark mode", () => {
-    mocks.eligibility = {
-      data: { isEligible: true, maxRefundAmount: 500000 },
+  it("styles the request modal V2 bank form and catalog for dark mode", async () => {
+    mocks.previewState = {
+      data: PREVIEW_ELIGIBLE,
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
+      error: undefined,
     }
     mocks.banks = {
       data: [{ bin: "970436", name: "Vietcombank", shortName: "VCB" }],
       isLoading: false,
     }
 
-    mount(<RequestRefundModal isOpen onClose={vi.fn()} paymentId={1} />)
-
-    const continueButton = findByText("button", "Tiếp tục nhập thông tin")
-    act(() => {
-      continueButton.click()
+    mount(<RequestRefundModalV2 isOpen onClose={vi.fn()} order={ORDER} />)
+    await act(async () => {
+      await Promise.resolve()
     })
 
-    expect(hasClass("dark:bg-[#242424]")).toBe(true)
+    const nextButton = document.body.querySelector('[data-testid="refund-next"]')
+    act(() => {
+      nextButton.click()
+    })
+
+    const bankDestButton = document.body.querySelector(
+      '[data-testid="refund-destination-PayOsBankTransfer"]',
+    )
+    act(() => {
+      bankDestButton.click()
+    })
+
     expect(hasClass("dark:border-[#3F3F3F]")).toBe(true)
+    expect(hasClass("dark:border-neutral-700")).toBe(true)
 
-    const backButton = findByText("button", "Quay lại")
-    expect(backButton.className).toContain("dark:text-neutral-400")
-    expect(backButton.className).toContain("dark:hover:text-white")
+    const backButton = document.body.querySelector('[data-testid="refund-back"]')
+    expect(backButton.className).toContain("dark:border-neutral-600")
+    expect(backButton.className).toContain("dark:text-neutral-200")
+    expect(backButton.className).toContain("dark:hover:bg-neutral-800")
 
-    const labels = [...document.body.querySelectorAll("label")]
-    expect(labels.length).toBeGreaterThanOrEqual(4)
-    for (const label of labels) {
+    const labelSpans = [...document.body.querySelectorAll("label > span.text-sm")]
+    expect(labelSpans.length).toBeGreaterThanOrEqual(4)
+    for (const label of labelSpans) {
       expect(label.className).toContain("dark:text-neutral-200")
     }
 
-    const textarea = document.body.querySelector("textarea")
-    expect(textarea.className).toContain("dark:bg-[#242424]")
-    expect(textarea.className).toContain("dark:border-[#3F3F3F]")
-    expect(textarea.className).toContain("dark:placeholder:text-neutral-500")
+    const textarea = document.body.querySelector('[data-testid="refund-reason"]')
+    expect(textarea.className).toContain("dark:bg-neutral-900")
+    expect(textarea.className).toContain("dark:border-neutral-600")
+    expect(textarea.className).toContain("dark:text-white")
 
-    const search = document.body.querySelector(
-      'input[placeholder="Tìm kiếm ngân hàng..."]',
-    )
-    act(() => {
-      search.focus()
-    })
-
-    expect(hasClass("dark:bg-[#1E1E1E]")).toBe(true)
-    expect(hasClass("dark:divide-[#2E2E2E]")).toBe(true)
-    expect(hasClass("dark:hover:bg-[#2A2A2A]")).toBe(true)
+    const bankButton = document.body.querySelector('[data-testid="refund-bank-970436"]')
+    expect(bankButton.className).toContain("dark:hover:bg-neutral-800")
 
     const shortName = findByText("span", "VCB")
     expect(shortName.className).toContain("dark:text-white")
-
-    const fullName = findByText("span", "Vietcombank")
-    expect(fullName.className).toContain("dark:text-neutral-400")
   })
 
-  it("renders internal bank logos and never a raw external logo URL", () => {
-    mocks.eligibility = {
-      data: { isEligible: true, maxRefundAmount: 500000 },
+  it("renders internal bank logos and never a raw external logo URL", async () => {
+    mocks.previewState = {
+      data: PREVIEW_ELIGIBLE,
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
+      error: undefined,
     }
     mocks.banks = {
       data: [
@@ -239,17 +290,18 @@ describe("ISS-58: refund surfaces are readable in dark mode", () => {
       isLoading: false,
     }
 
-    mount(<RequestRefundModal isOpen onClose={vi.fn()} paymentId={1} />)
-
-    act(() => {
-      findByText("button", "Tiếp tục nhập thông tin").click()
+    mount(<RequestRefundModalV2 isOpen onClose={vi.fn()} order={ORDER} />)
+    await act(async () => {
+      await Promise.resolve()
     })
 
-    const search = document.body.querySelector(
-      'input[placeholder="Tìm kiếm ngân hàng..."]',
-    )
     act(() => {
-      search.focus()
+      document.body.querySelector('[data-testid="refund-next"]').click()
+    })
+    act(() => {
+      document.body
+        .querySelector('[data-testid="refund-destination-PayOsBankTransfer"]')
+        .click()
     })
 
     const logo = document.body.querySelector("img")
@@ -257,9 +309,7 @@ describe("ISS-58: refund surfaces are readable in dark mode", () => {
     expect(logo.getAttribute("src")).toBe("/images/banks/vcb.svg")
     expect(document.body.innerHTML).not.toContain("evil.example")
 
-    const option = [...document.body.querySelectorAll("button")].find(
-      (button) => button.textContent.includes("Vietcombank"),
-    )
+    const option = document.body.querySelector('[data-testid="refund-bank-970436"]')
     act(() => {
       option.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })

@@ -244,6 +244,44 @@ describe("baseApi auth revocation, rate-limit, and logout reset", () => {
     expect(pending.createdAt).toBeTypeOf("number")
     expect(pending.description).toContain("502")
   })
+
+  it("does not trigger setServerDown, health check, or crash report on 503 BILLING_MAINTENANCE", async () => {
+    vi.mocked(checkIsServerHealthy).mockClear()
+    vi.mocked(checkIsServerHealthy).mockResolvedValue(false)
+    const dispatch = vi.fn()
+
+    const queryResolver = vi.fn(async () => ({
+      error: {
+        status: 503,
+        data: {
+          code: "BILLING_MAINTENANCE",
+          message: "Billing writes are temporarily under maintenance.",
+        },
+      },
+    }))
+
+    const wrappedQuery = createReauthBaseQuery(queryResolver)
+    const result = await wrappedQuery(
+      { url: "/v1/billing/checkout", method: "POST" },
+      {
+        dispatch,
+        getState: () => ({
+          auth: { token: null },
+          serverStatus: { isServerDown: false },
+        }),
+        signal: new AbortController().signal,
+      },
+      {},
+    )
+
+    expect(result.error.status).toBe(503)
+    expect(result.error.data.code).toBe("BILLING_MAINTENANCE")
+    expect(checkIsServerHealthy).not.toHaveBeenCalled()
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "serverStatus/setServerDown" }),
+    )
+    expect(localStorage.getItem("pending_auto_bug_report")).toBeNull()
+  })
 })
 
 describe("15s request timeout wrapper (no AbortSignal internals)", () => {

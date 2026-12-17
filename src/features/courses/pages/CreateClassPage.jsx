@@ -27,7 +27,6 @@ import {
 
 import {
   useGetAllCoursesQuery,
-  useCreateClassMutation,
   useGetClassDetailQuery,
   useUpdateClassMutation,
   useDeleteClassMutation,
@@ -49,7 +48,6 @@ import {
   formatCurrency,
   formatCurrencyVND,
 } from "../utils/courseUtils"
-import { getSafeGatewayCheckoutUrl } from "@/features/billing/utils/safeBillingUrl"
 import PayOSQrCheckoutPanel from "@/features/billing/components/PayOSQrCheckoutPanel"
 import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 import { parseLocalDateString, toLocalDateString } from "../utils/dateUtils"
@@ -139,7 +137,6 @@ const CreateClassPage = () => {
     { page: 1, pageSize: 100 },
     { skip: isEditMode || isRecoverMode }
   )
-  const [createClass, { isLoading: isCreating }] = useCreateClassMutation()
   const [updateClass, { isLoading: isUpdating }] = useUpdateClassMutation()
 
   const {
@@ -355,7 +352,7 @@ const CreateClassPage = () => {
     resetKey: formInstanceKey,
   })
   const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
-    enabled: !isCreating && !isUpdating && !isDeleting && !showDeleteModal,
+    enabled: !isUpdating && !isDeleting && !showDeleteModal,
     message:
       cc.unsavedChangesPrompt ||
       "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
@@ -565,7 +562,7 @@ const CreateClassPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (submitGuardRef.current || isCreating || isUpdating) return
+    if (submitGuardRef.current || isUpdating) return
 
     const newErrors = {}
     if (!className.trim()) newErrors.className = true
@@ -804,77 +801,31 @@ const CreateClassPage = () => {
         toast.success(cc.toastUpdateSuccess || "Class updated successfully!")
         navigate("/workspace/classes/all-classes")
       } else {
-        // Ticket 23D: a paid ClassOpeningFee is priced server-side by
-        // `v1/billing/checkout`; free classes still provision immediately
-        // through `createClass` (`v1/Payments/checkout`).
-        if (Number(feeDetails?.openingFee) > 0) {
-          const billingOrder = await startClassOpeningFeeCheckout(payload)
-          if (
-            !mountedRef.current
-            || activeFormInstanceKeyRef.current !== submittedFormKey
-          ) {
-            return
-          }
-          if (billingOrder?.isWalletOnly) {
-            settleClassOpeningFee()
-            return
-          }
-          setPayosOrder(billingOrder)
-          toast.success(
-            cc.toastRedirectPayment ||
-              "Quét mã QR để thanh toán phí mở lớp.",
-          )
-          return
-        }
-
-        request = createClass(payload)
-        activeMutationRequestRef.current = request
-        const result = await request.unwrap()
+        // Ticket #38: ALL ClassOpeningFee submissions (paid, 0 VND, or
+        // wallet-only) settle through the unified `v1/billing/checkout` flow.
+        // The backend now handles 0 VND fees by returning a Paid PaymentOrder
+        // and immediately fulfilling class creation via the outbox.
+        const billingOrder = await startClassOpeningFeeCheckout(payload)
         if (
           !mountedRef.current
           || activeFormInstanceKeyRef.current !== submittedFormKey
         ) {
           return
         }
-        const resultPayload = result?.data ?? result
-        if (
-          !resultPayload
-          || typeof resultPayload !== "object"
-          || Array.isArray(resultPayload)
-        ) {
-          throw new Error("Unexpected create-class response")
-        }
-
-        const rawCheckoutUrl = resultPayload.checkoutUrl || resultPayload.paymentUrl || resultPayload.checkout_url
-
-        // Ticket 23D: the unified checkout returns a PayOS order with a QR
-        // payload; render it inline instead of leaving the page.
-        if (resultPayload.orderCode && (resultPayload.qrPayload || resultPayload.isWalletOnly || resultPayload.gatewayDueVnd === 0)) {
-          setPayosOrder(resultPayload)
-          toast.success(cc.toastRedirectPayment || "Quét mã QR để thanh toán phí mở lớp.")
+        if (String(billingOrder?.status || "").toLowerCase() === "paid") {
+          settleClassOpeningFee("/workspace/classes/all-classes")
           return
         }
-
-        if (rawCheckoutUrl) {
-          const checkoutUrl = getSafeGatewayCheckoutUrl(rawCheckoutUrl, {
-            allowSandbox: import.meta.env.DEV,
-          })
-          if (!checkoutUrl) {
-            toast.error(
-              cc.toastInvalidPaymentUrl || "Invalid payment link. Please try again.",
-            )
-            return
-          }
-          toast.success(cc.toastRedirectPayment || "Redirecting to payment...")
-          window.location.assign(checkoutUrl)
-        } else {
-          // Class created (free flow or direct creation)
-          toast.success(cc.toastCreateSuccess || "Class created successfully!")
-          if (resultPayload.warnings?.includes("CLASS_INVITATION_DELIVERY_FAILED")) {
-            toast(cc.toastInvitationsFailed || "Class created, but some invitations could not be sent. Send them again from the class page.", { icon: "⚠️", duration: 8000 })
-          }
-          navigate("/workspace/classes/all-classes")
+        if (billingOrder?.isWalletOnly) {
+          settleClassOpeningFee()
+          return
         }
+        setPayosOrder(billingOrder)
+        toast.success(
+          cc.toastRedirectPayment ||
+            "Quét mã QR để thanh toán phí mở lớp.",
+        )
+        return
       }
     } catch (error) {
       if (
@@ -934,7 +885,7 @@ const CreateClassPage = () => {
     }
   }
 
-  const isFormBusy = isCreating || isUpdating || isDeleting
+  const isFormBusy = isUpdating || isDeleting
 
   if (
     isDetailsLoading

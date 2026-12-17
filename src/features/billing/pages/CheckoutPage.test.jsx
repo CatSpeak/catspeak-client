@@ -5,7 +5,6 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const apiMocks = vi.hoisted(() => ({
-  checkout: vi.fn(),
   billingCheckout: vi.fn(),
   wallet: { paidBalanceVnd: 150000, promoBalanceVnd: 50000 },
   fxRates: [
@@ -58,7 +57,6 @@ vi.mock("@/store/api/userApi", () => ({
 }))
 
 vi.mock("@/store/api/paymentsApi", () => ({
-  useCheckoutMutation: () => [apiMocks.checkout, { isLoading: false }],
   useCreateBillingCheckoutMutation: () => [
     apiMocks.billingCheckout,
     { isLoading: false },
@@ -112,17 +110,12 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    apiMocks.checkout.mockReset()
     apiMocks.billingCheckout.mockReset()
     navMocks.navigate.mockReset()
     toastMocks.success.mockReset()
     toastMocks.error.mockReset()
     locationMocks.state = { plan: { name: "Pro", price: 199000, id: 2 } }
     apiMocks.wallet = { paidBalanceVnd: 150000, promoBalanceVnd: 50000 }
-    apiMocks.checkout.mockReturnValue({
-      unwrap: () =>
-        Promise.resolve({ paymentId: 9, orderCode: "555", checkoutUrl: null }),
-    })
     apiMocks.billingCheckout.mockReturnValue({
       unwrap: () =>
         Promise.resolve({ orderCode: "CS20261214001", isWalletOnly: true }),
@@ -167,7 +160,7 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
     expect(html).not.toContain("200.000₫")
   })
 
-  it("creates the subscription order on v1/Payments/checkout and redirects to the result page", async () => {
+  it("creates the subscription order on v1/billing/checkout and redirects to the result page", async () => {
     const rendered = mount()
 
     const walletToggle = rendered.querySelector('input[type="checkbox"]')
@@ -182,13 +175,21 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       await Promise.resolve()
     })
 
-    expect(apiMocks.checkout).toHaveBeenCalledWith({
-      planId: 2,
-      returnUrl: `${window.location.origin}/billing/result`,
-      cancelUrl: `${window.location.origin}/billing/result?cancel=true`,
-      useWallet: true,
-    })
-    expect(navMocks.navigate).toHaveBeenCalledWith("/billing/result?orderCode=555")
+    expect(apiMocks.billingCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: expect.any(String),
+        productType: "Subscription",
+        targetReferenceId: 2,
+        provider: "WalletOnly",
+        preferredCurrency: "VND",
+        useWallet: true,
+        returnUrl: `${window.location.origin}/billing/result`,
+        cancelUrl: `${window.location.origin}/billing/result?cancel=true`,
+      }),
+    )
+    expect(navMocks.navigate).toHaveBeenCalledWith(
+      "/billing/result?orderCode=CS20261214001&source=v2",
+    )
     expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeNull()
   })
 
@@ -217,7 +218,7 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       preferredCurrency: "VND",
       useWallet: false,
     })
-    expect(apiMocks.checkout).not.toHaveBeenCalled()
+    expect(apiMocks.billingCheckout).toHaveBeenCalledTimes(1)
     expect(navMocks.navigate).toHaveBeenCalledWith(
       "/billing/result?orderCode=CS20261214001&source=v2",
     )
@@ -271,7 +272,7 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
   })
 
   it("clears a prior 403 WALLET_FROZEN banner when a later checkout attempt succeeds", async () => {
-    apiMocks.checkout.mockReturnValueOnce({
+    apiMocks.billingCheckout.mockReturnValueOnce({
       unwrap: () =>
         Promise.reject({ status: 403, data: { errorCode: "WALLET_FROZEN" } }),
     })
@@ -287,9 +288,9 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       rendered.querySelector('[data-testid="wallet-frozen-banner"]'),
     ).toBeTruthy()
 
-    apiMocks.checkout.mockReturnValueOnce({
+    apiMocks.billingCheckout.mockReturnValueOnce({
       unwrap: () =>
-        Promise.resolve({ paymentId: 9, orderCode: "555", checkoutUrl: null }),
+        Promise.resolve({ orderCode: "CS20261214001", isWalletOnly: true }),
     })
     await act(async () => {
       submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
@@ -301,7 +302,7 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       rendered.querySelector('[data-testid="wallet-frozen-banner"]'),
     ).toBeNull()
     expect(navMocks.navigate).toHaveBeenCalledWith(
-      "/billing/result?orderCode=555",
+      "/billing/result?orderCode=CS20261214001&source=v2",
     )
   })
 
@@ -312,7 +313,7 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       writable: true,
       value: assignMock,
     })
-    apiMocks.checkout.mockReturnValue({
+    apiMocks.billingCheckout.mockReturnValue({
       unwrap: () =>
         Promise.resolve({
           orderCode: "CS20261214002",
@@ -337,10 +338,11 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
   })
 
   it("renders the PayOS QR panel when a billing-shaped order is returned", async () => {
-    apiMocks.checkout.mockReturnValue({
+    apiMocks.billingCheckout.mockReturnValue({
       unwrap: () =>
         Promise.resolve({
           orderCode: "777",
+          provider: "PayOS",
           qrPayload: "0002010102PAYLOAD",
           gatewayDueVnd: 149000,
           isWalletOnly: false,
@@ -375,6 +377,42 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
     expect(selectorProps.value.language).toBe("en")
   })
 
+  it("keeps provider as PayOS when useWallet only partially covers the subscription price", async () => {
+    apiMocks.wallet = { paidBalanceVnd: 50000, promoBalanceVnd: 0 }
+    apiMocks.billingCheckout.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          orderCode: "CS20261214PARTIAL",
+          provider: "PayOS",
+          qrPayload: "0002010102PAYLOAD",
+          gatewayDueVnd: 149000,
+          isWalletOnly: false,
+        }),
+    })
+
+    const rendered = mount()
+    const walletToggle = rendered.querySelector('input[type="checkbox"]')
+    act(() => {
+      walletToggle.click()
+    })
+
+    const submit = rendered.querySelector('[data-testid="summary-submit"]')
+    await act(async () => {
+      submit.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    expect(apiMocks.billingCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        productType: "Subscription",
+        targetReferenceId: 2,
+        provider: "PayOS",
+        useWallet: true,
+      }),
+    )
+    expect(rendered.querySelector('[data-testid="payos-panel"]')).toBeTruthy()
+  })
+
   it("rejects a rogue checkoutUrl without redirecting the buyer", async () => {
     const assignMock = vi.fn()
     Object.defineProperty(window.location, "assign", {
@@ -382,7 +420,7 @@ describe("Ticket 23D / Blocker R1: /checkout subscription checkout", () => {
       writable: true,
       value: assignMock,
     })
-    apiMocks.checkout.mockReturnValue({
+    apiMocks.billingCheckout.mockReturnValue({
       unwrap: () =>
         Promise.resolve({
           orderCode: "CS20261214ROGUE",
