@@ -324,6 +324,7 @@ export default {
         empty: "03/TNCN 証明書はまだありません。",
         loadError:
           "03/TNCN 証明書を読み込めませんでした。もう一度お試しください。",
+        refresh: "更新",
         retry: "再試行",
         downloadXml: "03/TNCN XML をダウンロード",
         downloading: "ダウンロード中...",
@@ -343,6 +344,7 @@ export default {
           actions: "操作",
         },
         statuses: {
+          Pending: "保留中",
           Issued: "発行済み",
           Exported: "エクスポート済み",
           Signed: "署名済み",

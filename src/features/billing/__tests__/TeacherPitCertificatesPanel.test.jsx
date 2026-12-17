@@ -217,4 +217,33 @@ describe("TeacherPitCertificatesPanel", () => {
     await click(retryBtn)
     expect(mocks.result.refetch).toHaveBeenCalled()
   })
+
+  it("uses the dedicated refresh label on the header refresh button", async () => {
+    const rendered = render()
+    const refreshBtn = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent.includes(ct.refresh),
+    )
+    expect(refreshBtn).toBeTruthy()
+    expect(refreshBtn.textContent).not.toContain(ct.retry)
+    await click(refreshBtn)
+    expect(mocks.result.refetch).toHaveBeenCalled()
+  })
+
+  it("renders the Pending status badge", () => {
+    mocks.result.data = [
+      {
+        ...signedCert,
+        id: 502,
+        status: "Pending",
+        signedAtUtc: null,
+      },
+    ]
+    const rendered = render()
+    const badge = rendered.querySelector(
+      '[data-testid="pit-certificate-status-Pending"]',
+    )
+    expect(badge).toBeTruthy()
+    expect(badge.textContent).toContain(ct.statuses.Pending)
+    expect(badge.className).toContain("amber")
+  })
 })

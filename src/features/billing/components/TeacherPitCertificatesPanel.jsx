@@ -11,6 +11,8 @@ import PitCertificatesList from "./PitCertificatesList"
 const YEAR_OPTIONS = [2024, 2025, 2026, 2027]
 
 const STATUS_TONES = {
+  Pending:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300",
   Issued:
     "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300",
   Exported:
@@ -130,7 +132,7 @@ export default function TeacherPitCertificatesPanel() {
             <RefreshCw
               className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
             />
-            {ct.retry || ""}
+            {ct.refresh || ""}
           </button>
         </div>
       </div>

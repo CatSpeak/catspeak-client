@@ -1,5 +1,7 @@
-import { baseApi } from "@/store/api/baseApi"
+import { store } from "@/store"
+import { baseApi, ensureRefresh } from "@/store/api/baseApi"
 import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
+import { isTrustedApiOrigin } from "@/shared/utils/authenticatedMedia"
 
 /**
  * Normalizes GET /api/v1/payouts/history responses into a plain array.
@@ -32,7 +34,18 @@ export const buildPitCertificateFileName = (certificate = {}) => {
     Number.isFinite(sequential) && sequential > 0
       ? String(sequential).padStart(7, "0")
       : ""
-  return `03_TNCN_${series || "CERT"}_${sequence || certificate?.id || "download"}.xml`
+  const safeId = String(certificate?.id ?? "").replace(/[^A-Za-z0-9_-]/g, "")
+  return `03_TNCN_${series || "CERT"}_${sequence || safeId || "certificate"}.xml`
+}
+
+const getAccessToken = () => {
+  const reduxToken = store.getState?.()?.auth?.token
+  if (reduxToken) return reduxToken
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem("token") : null
+  } catch {
+    return null
+  }
 }
 
 export const downloadInstructorPitCertificateXml = async (certificateId, certificate) => {
@@ -40,14 +53,33 @@ export const downloadInstructorPitCertificateXml = async (certificateId, certifi
     throw new Error("Missing certificate id")
   }
   const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "")
-  const token =
-    typeof localStorage !== "undefined" ? localStorage.getItem("token") : null
-  const headers = {}
-  if (token) headers.Authorization = `Bearer ${token}`
-  const response = await fetch(
-    `${baseUrl}/${TAX_BASE_URL}/pit-certificates/${encodeURIComponent(certificateId)}/download`,
-    { method: "GET", headers },
-  )
+  const targetUrl = `${baseUrl}/${TAX_BASE_URL}/pit-certificates/${encodeURIComponent(certificateId)}/download`
+  if (!isTrustedApiOrigin(targetUrl)) {
+    throw new Error("Untrusted API origin for PIT certificate download")
+  }
+  const performFetch = async () => {
+    const token = getAccessToken()
+    const headers = {}
+    if (token) headers.Authorization = `Bearer ${token}`
+    return fetch(targetUrl, {
+      method: "GET",
+      headers,
+      credentials: "include",
+    })
+  }
+  const initialToken = getAccessToken()
+  let response = await performFetch()
+  if (response?.status === 401 && initialToken) {
+    const refreshed = await ensureRefresh(
+      { getState: store.getState, dispatch: store.dispatch },
+      {},
+      "pit-certificate-401",
+      initialToken,
+    )
+    if (refreshed) {
+      response = await performFetch()
+    }
+  }
   if (!response?.ok) {
     throw new Error(`PIT certificate download failed (${response?.status || "network"})`)
   }

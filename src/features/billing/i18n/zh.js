@@ -301,6 +301,7 @@ export default {
         allYears: "全部年度",
         empty: "暂无 03/TNCN 证明。",
         loadError: "无法加载您的 03/TNCN 证明，请重试。",
+        refresh: "刷新",
         retry: "重试",
         downloadXml: "下载 03/TNCN XML",
         downloading: "下载中...",
@@ -319,6 +320,7 @@ export default {
           actions: "操作",
         },
         statuses: {
+          Pending: "待处理",
           Issued: "已开具",
           Exported: "已导出",
           Signed: "已签署",

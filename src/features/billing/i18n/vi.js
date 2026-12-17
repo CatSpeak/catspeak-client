@@ -326,6 +326,7 @@ export default {
         allYears: "Tất cả các năm",
         empty: "Chưa có chứng từ 03/TNCN nào.",
         loadError: "Không thể tải chứng từ 03/TNCN. Vui lòng thử lại.",
+        refresh: "Làm mới",
         retry: "Thử lại",
         downloadXml: "Tải XML 03/TNCN",
         downloading: "Đang tải...",
@@ -345,6 +346,7 @@ export default {
           actions: "Thao tác",
         },
         statuses: {
+          Pending: "Chờ xử lý",
           Issued: "Đã phát hành",
           Exported: "Đã xuất dữ liệu",
           Signed: "Đã ký số",

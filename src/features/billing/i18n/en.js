@@ -326,6 +326,7 @@ export default {
         allYears: "All years",
         empty: "No 03/TNCN certificates yet.",
         loadError: "Could not load your 03/TNCN certificates. Please try again.",
+        refresh: "Refresh",
         retry: "Try again",
         downloadXml: "Download 03/TNCN XML",
         downloading: "Downloading...",
@@ -345,6 +346,7 @@ export default {
           actions: "Actions",
         },
         statuses: {
+          Pending: "Pending",
           Issued: "Issued",
           Exported: "Exported",
           Signed: "Signed",
