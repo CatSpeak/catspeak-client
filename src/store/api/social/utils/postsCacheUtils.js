@@ -24,6 +24,7 @@ export const updatePostInCaches = (state, dispatch, postId, updateFn) => {
     } else if (
       endpoint === "getPostById" ||
       endpoint === "getPostBySlug" ||
+      endpoint === "getPublicPostBySlug" ||
       endpoint === "getSharedPost"
     ) {
       const patch = dispatch(

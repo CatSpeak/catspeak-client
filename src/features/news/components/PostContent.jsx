@@ -9,6 +9,65 @@ import { CONTENT_CLASSES } from "../constants/contentClasses"
 import { normalizeContent } from "../utils/contentNormalizer"
 import { processContentHtml } from "../utils/contentHighlighter"
 
+const MAX_CACHED_POST_BODIES = 50
+const postBodyMemoryCache = new Map()
+
+const rememberPostBody = (url, htmlValue) => {
+  if (!url || !htmlValue) return
+  if (postBodyMemoryCache.has(url)) {
+    postBodyMemoryCache.delete(url)
+  } else if (postBodyMemoryCache.size >= MAX_CACHED_POST_BODIES) {
+    const oldestKey = postBodyMemoryCache.keys().next().value
+    if (oldestKey) postBodyMemoryCache.delete(oldestKey)
+  }
+  postBodyMemoryCache.set(url, htmlValue)
+}
+
+const resolvePostContentFetchUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
+
+  const normalizedRel = trimmed.replace(/^\/+/, "")
+  if (
+    !/^https?:\/\//i.test(trimmed) &&
+    normalizedRel.toLowerCase().startsWith("posts/")
+  ) {
+    const socialBase = import.meta.env.VITE_SOCIAL_API_BASE_URL || ""
+    if (/^https?:\/\//i.test(socialBase)) {
+      try {
+        const origin = new URL(socialBase).origin
+        return getSafeHttpUrlOrRelative(`${origin}/${normalizedRel}`)
+      } catch {
+        // Fall through to standard media URL resolution
+      }
+    }
+  }
+
+  return getSafeHttpUrlOrRelative(getImageUrl(trimmed))
+}
+
+const extractHtmlFromStoredPayload = (rawText, contentType, requestUrl) => {
+  if (!rawText) return ""
+  const cleanUrl = String(requestUrl || "").split(/[?#]/)[0].toLowerCase()
+  const isJsonPayload =
+    cleanUrl.endsWith(".json") ||
+    String(contentType || "").toLowerCase().includes("application/json")
+
+  if (isJsonPayload) {
+    try {
+      const parsed = JSON.parse(rawText)
+      if (parsed && typeof parsed.html === "string") {
+        return parsed.html
+      }
+    } catch {
+      return ""
+    }
+  }
+
+  return rawText
+}
+
 const PostContent = ({
   html,
   contentUrl,
@@ -22,13 +81,17 @@ const PostContent = ({
   // H5: normalize stored paths (relative `/api/...`, MinIO keys, ...) through
   // getImageUrl, then enforce a safe http(s)/same-origin-relative URL before it
   // can ever reach `fetch()`.
-  const safeContentUrl = useMemo(() => {
-    if (!contentUrl) return null
-    return getSafeHttpUrlOrRelative(getImageUrl(contentUrl))
-  }, [contentUrl])
+  const safeContentUrl = useMemo(
+    () => resolvePostContentFetchUrl(contentUrl),
+    [contentUrl],
+  )
+
+  const cachedMemoryHtml = safeContentUrl
+    ? postBodyMemoryCache.get(safeContentUrl) || null
+    : null
 
   useEffect(() => {
-    if (html || !safeContentUrl) return
+    if (html || !safeContentUrl || cachedMemoryHtml) return
 
     let isSubscribed = true
     const controller = new AbortController()
@@ -36,16 +99,25 @@ const PostContent = ({
     fetch(safeContentUrl, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
-        return res.text()
+        const contentType = res.headers.get("content-type") || ""
+        return res.text().then((text) => ({ text, contentType }))
       })
-      .then((text) => {
+      .then(({ text, contentType }) => {
+        const extractedHtml = extractHtmlFromStoredPayload(
+          text,
+          contentType,
+          safeContentUrl,
+        )
+        if (extractedHtml) {
+          rememberPostBody(safeContentUrl, extractedHtml)
+        }
         if (isSubscribed) {
-          setFetchedData({ url: safeContentUrl, html: text })
+          setFetchedData({ url: safeContentUrl, html: extractedHtml })
         }
       })
       .catch((err) => {
         if (err.name !== "AbortError") {
-          console.error("Error loading HTML from MinIO:", err)
+          console.error("Error loading post content file from storage:", err)
           if (isSubscribed) {
             // Mark the URL as resolved so the skeleton stops, but keep `html`
             // empty so the caller-provided `fallback` (excerpt) stays visible.
@@ -58,14 +130,18 @@ const PostContent = ({
       isSubscribed = false
       controller.abort()
     }
-  }, [html, safeContentUrl])
+  }, [html, safeContentUrl, cachedMemoryHtml])
 
   const fetchedHtml =
-    fetchedData.url === safeContentUrl && fetchedData.html
+    cachedMemoryHtml ||
+    (fetchedData.url === safeContentUrl && fetchedData.html
       ? fetchedData.html
-      : null
+      : null)
   const isLoading =
-    !html && Boolean(safeContentUrl) && fetchedData.url !== safeContentUrl
+    !html &&
+    Boolean(safeContentUrl) &&
+    !cachedMemoryHtml &&
+    fetchedData.url !== safeContentUrl
   const displayHtml = html || fetchedHtml || fallback || ""
 
   const segments = useMemo(() => {
@@ -105,6 +181,8 @@ const PostContent = ({
         "data-hashtag",
         "role",
         "tabindex",
+        "loading",
+        "decoding",
       ],
     })
     return parseContentSegments(sanitized)
