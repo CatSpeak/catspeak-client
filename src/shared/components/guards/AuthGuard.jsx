@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { useStore } from "react-redux"
 import { useAuth } from "@/features/auth"
 import { ensureRefresh } from "@/store/api/baseApi"
+import { getAuthItem } from "@/shared/utils/authStorage"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 
 const AuthGuard = ({ allowedRoles, children }) => {
@@ -12,7 +13,7 @@ const AuthGuard = ({ allowedRoles, children }) => {
 
   const isInMeetRoute = location.pathname.includes("/meet/")
   const hasLocalCredentials = Boolean(
-    localStorage.getItem("token") || localStorage.getItem("refreshToken"),
+    getAuthItem("token") || getAuthItem("refreshToken"),
   )
 
   const [isRecoveringCallAuth, setIsRecoveringCallAuth] = useState(

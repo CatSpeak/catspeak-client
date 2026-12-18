@@ -23,7 +23,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const [apiError, setApiError] = useState(null)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [remember, setRemember] = useState(false)
+  const [remember, setRemember] = useState(true)
   const [emailError, setEmailError] = useState("")
   const [passwordError, setPasswordError] = useState("")
   const [isNotActivatedError, setIsNotActivatedError] = useState(false)
@@ -36,7 +36,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const handleClose = () => {
     setEmail("")
     setPassword("")
-    setRemember(false)
+    setRemember(true)
     setEmailError("")
     setPasswordError("")
     setApiError(null)
@@ -70,7 +70,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
       if (emailErr || passwordErr) return
 
       try {
-        await login({ email: trimmedEmail, password }).unwrap()
+        await login({ email: trimmedEmail, password, remember }).unwrap()
 
         handleClose()
         if (redirectAfterLogin) navigate(redirectAfterLogin, { replace: true })

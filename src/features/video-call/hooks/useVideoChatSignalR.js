@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useStore } from "react-redux"
 import * as signalR from "@microsoft/signalr"
 import { roomsApi } from "@/store/api/roomsApi"
+import { getAuthItem } from "@/shared/utils/authStorage"
 
 /**
  * Pure cache patch for the SignalR `GameSessionStarted` event. Handles both the
@@ -58,9 +59,9 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
         accessTokenFactory: () =>
+          getAuthItem("token") ||
           store.getState()?.auth?.token ||
           token ||
-          localStorage.getItem("token") ||
           "",
       })
       .withAutomaticReconnect()

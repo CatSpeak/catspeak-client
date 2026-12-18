@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({
   params: { id: "42", lang: "vi" },
   location: { search: "", state: {}, pathname: "/vi/meet/42" },
   roomData: null,
+  roomExpired: false,
+  userProfile: { data: { accountId: 7 }, isLoading: false },
+  navigate: vi.fn(),
   getToken: vi.fn(),
   isTeacher: false,
   studentClass: { data: null, isLoading: false },
@@ -25,7 +28,7 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useParams: () => state.params,
   useLocation: () => state.location,
-  useNavigate: () => () => {},
+  useNavigate: () => state.navigate,
   Navigate: ({ to }) => <div data-testid="navigate">{to}</div>,
 }))
 
@@ -50,7 +53,7 @@ vi.mock("@/features/auth", () => ({
 }))
 
 vi.mock("@/store/api/userApi", () => ({
-  useGetUserProfileQuery: () => ({ data: { accountId: 7 }, isLoading: false }),
+  useGetUserProfileQuery: () => state.userProfile,
 }))
 
 vi.mock("@/store/api/livekitApi", () => ({
@@ -148,7 +151,9 @@ vi.mock("@/shared/components/VideoCallErrorBoundary", () => ({
   default: ({ children }) => <div>{children}</div>,
 }))
 
-vi.mock("@/shared/utils/dateUtils", () => ({ isRoomExpired: () => false }))
+vi.mock("@/shared/utils/dateUtils", () => ({
+  isRoomExpired: () => state.roomExpired,
+}))
 vi.mock("@/features/video-call/utils/roomTypeHelpers", () => ({
   isRoomHost: () => false,
 }))
@@ -172,6 +177,9 @@ const resetState = () => {
   state.params = { id: "42", lang: "vi" }
   state.location = { search: "", state: {}, pathname: "/vi/meet/42" }
   state.roomData = null
+  state.roomExpired = false
+  state.userProfile = { data: { accountId: 7 }, isLoading: false }
+  state.navigate = vi.fn()
   state.getToken = vi.fn()
   state.isTeacher = false
   state.studentClass = { data: null, isLoading: false }
@@ -375,5 +383,70 @@ describe("RC-01: queue-matched session reuse", () => {
       roomId: 42,
       sessionId: 55,
     })
+  })
+})
+
+describe("Bug 1 room call stability — VideoCallProvider guards", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    resetState()
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+    vi.clearAllMocks()
+  })
+
+  it("does not kick an active caller out to community when an overtime room reports isRoomExpired", async () => {
+    state.isInCall = true
+    state.isCallReady = true
+    state.lkRoom = { name: "lk-room" }
+    state.callInfo = { roomId: "42", sessionId: "s1" }
+    state.roomData = { id: 42, name: "Overtime Room" }
+    state.roomExpired = true
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div data-testid="call-children">active-call</div>
+        </VideoCallProvider>,
+      )
+    })
+
+    expect(state.navigate).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(container.textContent).toContain("active-call")
+  })
+
+  it("falls back to Redux auth user instead of redirecting to login when getUserProfile fails transiently", async () => {
+    state.isInCall = false
+    state.callInfo = null
+    state.userProfile = { data: undefined, isLoading: false }
+    state.roomData = {
+      id: 42,
+      name: "Normal Room",
+      maxParticipants: 5,
+      currentParticipantCount: 0,
+    }
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+
+    expect(container.querySelector('[data-testid="navigate"]')).toBeNull()
   })
 })

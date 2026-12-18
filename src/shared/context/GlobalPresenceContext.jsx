@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetProfileQuery, useAuth } from "@/features/auth"
 import { store } from "@/store"
+import { getAuthItem } from "@/shared/utils/authStorage"
 import {
   useGetPresenceConfigQuery,
   useSendHeartbeatMutation,
@@ -117,7 +118,7 @@ export const GlobalPresenceProvider = ({ children }) => {
     const sendAuthenticatedLeave = () => {
       const token =
         store.getState()?.auth?.token ||
-        (typeof localStorage !== "undefined" ? localStorage.getItem("token") : null)
+        getAuthItem("token")
       if (!token) return
       fetch(`${baseUrl}/v1/Presence/leave`, {
         method: "POST",
