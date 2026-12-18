@@ -25,6 +25,7 @@ const PROTECTED_PATH_PREFIXES = [
   "/api/instructor-profile/media/",
   "/api/payments/reports/",
   "/api/post/",
+  "/api/livekit/recordings/",
 ]
 
 // CS-15: Never attach `Authorization: Bearer` to an absolute URL that is not a
