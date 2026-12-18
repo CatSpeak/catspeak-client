@@ -93,7 +93,6 @@ const UpcomingSessionSection = ({
         s?.name ??
         s?.fullName ??
         s?.studentName ??
-        s?.nickname ??
         s?.username ??
         s?.displayName ??
         s?.email ??

@@ -74,7 +74,6 @@ const ChatBubble = ({
       if (m.username) names.push(m.username)
       if (m.fullName) names.push(m.fullName)
       if (m.name) names.push(m.name)
-      if (m.nickname) names.push(m.nickname)
     })
     if (sender?.name) names.push(sender.name)
     if (sender?.username) names.push(sender.username)

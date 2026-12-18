@@ -5,7 +5,6 @@ export const useProfileState = (profileData) => {
   const [formData, setFormData] = useState({
     fullName: "",
     username: "",
-    nickname: "",
     email: "",
     accountType: "Student",
     level: "HSK3",
@@ -16,7 +15,6 @@ export const useProfileState = (profileData) => {
     timeZone: "Asia/Ho_Chi_Minh",
     dateOfBirth: "",
     avatarImageUrl: "",
-    meetingAvatarUrl: "",
     bio: "",
     currentPassword: "",
   })
@@ -31,7 +29,6 @@ export const useProfileState = (profileData) => {
       setFormData({
         fullName: profileData.fullName || "",
         username: profileData.username || "",
-        nickname: profileData.nickname || "",
         email: profileData.email || "",
         accountType: profileData.roleName || "Student",
         level: profileData.level || "HSK3",
@@ -42,7 +39,6 @@ export const useProfileState = (profileData) => {
         timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
         dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
         avatarImageUrl: profileData.avatarImageUrl || "",
-        meetingAvatarUrl: profileData.meetingAvatarUrl || "",
         bio: profileData.bio || "",
         currentPassword: "",
       })
@@ -63,7 +59,6 @@ export const useProfileState = (profileData) => {
         ...prev,
         fullName: profileData.fullName || "",
         username: profileData.username || "",
-        nickname: profileData.nickname || "",
         email: profileData.email || "",
         address: profileData.address || "",
         phoneNumber: phoneNumber,

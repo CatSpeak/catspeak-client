@@ -166,7 +166,7 @@ const MessageBubble = ({
   }
 
   const currentUserName =
-    user?.fullName || user?.username || user?.nickname || user?.email || ""
+    user?.fullName || user?.username || user?.email || ""
   const isMe = msg.from?.isLocal ?? false
 
   const renderFormattedMessage = (text) => {

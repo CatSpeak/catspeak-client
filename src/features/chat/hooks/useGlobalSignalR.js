@@ -487,7 +487,7 @@ export const useGlobalSignalR = () => {
           (typeof data === "object" ? data : null)
 
         // If payload lacks details, fetch latest pending request from API
-        if (!sender?.nickname && !sender?.username && !friendshipId) {
+        if (!sender?.fullName && !sender?.username && !friendshipId) {
           try {
             const result = await dispatch(
               friendshipApi.endpoints.getPendingFriendRequests.initiate(

@@ -17,7 +17,6 @@ export const validateRoomName = (
 export const resolveDefaultRoomName = (user, t, maxLength = 100) => {
   const displayName =
     user?.fullName?.trim() ||
-    user?.nickname?.trim() ||
     user?.username?.trim() ||
     t?.rooms?.createRoom?.defaultUserFallback ||
     "người dùng"

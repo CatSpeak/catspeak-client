@@ -10,7 +10,7 @@ export default function HelpChatBox({ open, onClose, onExplore, onReportProblem,
   const { t } = useLanguage()
   const user = useSelector((s) => s.auth?.user)
   const lang = t.helpBox || {}
-  const displayName = user?.nickname || user?.fullName || user?.username || null
+  const displayName = user?.fullName || user?.username || null
 
   if (!open) return null
 

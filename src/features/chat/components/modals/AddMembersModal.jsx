@@ -97,7 +97,7 @@ const AddMembersModal = ({
     return addableFriends.filter(
       (f) =>
         f.username?.toLowerCase().includes(q) ||
-        f.nickname?.toLowerCase().includes(q),
+        f.fullName?.toLowerCase().includes(q),
     )
   }, [addableFriends, searchQuery])
 
@@ -225,7 +225,7 @@ const AddMembersModal = ({
                 leftContent={
                   <Avatar
                     src={friend.avatarImageUrl}
-                    name={friend.nickname || friend.username}
+                    name={friend.fullName || friend.username}
                     size={40}
                     className={theme.avatarClass}
                   />
@@ -234,7 +234,7 @@ const AddMembersModal = ({
                   <Checkbox checked={isChecked} variant="large" as="div" />
                 }
               >
-                <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.nickname || friend.username}</p>
+                <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.fullName || friend.username}</p>
                 <p className="text-sm text-[#606060] dark:text-[#AAAAAA]">
                   {friend.isTeacher
                     ? t?.chat?.userPanel?.teacher || "Giảng viên"

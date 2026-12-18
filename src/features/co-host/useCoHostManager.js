@@ -14,12 +14,11 @@ const mapFriendCandidate = (item) => {
   return {
     accountId,
     name:
-      friend.username || friend.name || friend.nickname || friend.email || "",
+      friend.fullName || friend.username || friend.name || friend.email || "",
     email: friend.email || "",
     avatar:
       friend.avatarImageUrl ||
       friend.avatarUrl ||
-      friend.meetingAvatarUrl ||
       "",
   }
 }
@@ -120,7 +119,7 @@ export const useCoHostManager = ({
       add({
         accountId: p?.accountId,
         name:
-          p?.name ?? p?.fullName ?? p?.nickname ?? p?.username ?? p?.email ?? "",
+          p?.name ?? p?.fullName ?? p?.username ?? p?.email ?? "",
         email: p?.email ?? "",
         avatar: p?.avatar ?? p?.avatarUrl ?? "",
         inRoom: true,

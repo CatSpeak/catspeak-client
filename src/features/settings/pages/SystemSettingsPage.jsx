@@ -102,7 +102,7 @@ const SystemSettingsPage = () => {
   const dispatch = useDispatch()
   const [updateUserProfile] = userApi.useUpdateUserProfileMutation()
 
-  // Credentials (username, nickname) moved from /setting/account.
+  // Credentials (username, fullName) moved from /setting/account.
   const { data: privateProfileData } = useGetUserProfileQuery(undefined, {
     skip: !isAuthenticated,
   })

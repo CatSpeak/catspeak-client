@@ -111,19 +111,13 @@ describe("BA-BUG-03: room name optional with default fallback", () => {
   })
 
   describe("resolveDefaultRoomName", () => {
-    it("prefers fullName, then nickname, then username, then fallback", () => {
+    it("prefers fullName, then username, then fallback", () => {
       expect(
         resolveDefaultRoomName(
-          { fullName: " Full ", nickname: "Nick", username: "user" },
+          { fullName: " Full ", username: "user" },
           { rooms: viRooms },
         ),
       ).toBe("Phòng họp của Full")
-      expect(
-        resolveDefaultRoomName(
-          { nickname: "Nick", username: "user" },
-          { rooms: viRooms },
-        ),
-      ).toBe("Phòng họp của Nick")
       expect(
         resolveDefaultRoomName({ username: "user" }, { rooms: viRooms }),
       ).toBe("Phòng họp của user")

@@ -8,7 +8,7 @@ const renderForm = (props = {}) =>
   renderToStaticMarkup(
     <MemoryRouter>
       <AccountCredentialsForm
-        formData={{ username: "learner", nickname: "Lee", email: "a@example.com" }}
+        formData={{ username: "learner", fullName: "Lee", email: "a@example.com" }}
         editingField={null}
         isUpdating={false}
         onEdit={vi.fn()}

@@ -64,12 +64,11 @@ const InviteParticipantModal = ({ open, onClose, roomId }) => {
         return {
           ...userObj,
           accountId,
-          username: userObj.username || userObj.name || userObj.nickname,
+          username: userObj.fullName || userObj.username || userObj.name,
           email: userObj.email,
           avatarImageUrl:
             userObj.avatarImageUrl ||
-            userObj.avatarUrl ||
-            userObj.meetingAvatarUrl,
+            userObj.avatarUrl,
         }
       })
       .filter((u) => u && u.accountId != null)

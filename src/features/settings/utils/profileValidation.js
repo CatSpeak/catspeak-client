@@ -19,7 +19,6 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
   const payload = {
     fullName: null,
     username: null,
-    nickname: null,
     country: null,
     timeZone: null,
     dateOfBirth: null,
@@ -34,7 +33,6 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
     payload.username = formData.username;
     payload.currentPassword = formData.currentPassword || null;
   }
-  if (editingField === "nickname") payload.nickname = formData.nickname;
   if (editingField === "country") payload.country = formData.country;
   if (editingField === "timeZone") payload.timeZone = formData.timeZone;
   if (editingField === "dateOfBirth")
@@ -45,7 +43,6 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
   if (editingField === "personalInfo") {
     payload.fullName = formData.fullName;
     payload.username = formData.username;
-    payload.nickname = formData.nickname;
     payload.currentPassword = formData.currentPassword || null;
     payload.country = formData.country;
     payload.timeZone = formData.timeZone;

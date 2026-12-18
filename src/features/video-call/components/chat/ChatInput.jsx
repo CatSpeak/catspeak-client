@@ -110,7 +110,7 @@ const ChatInput = ({
       const meta = parseMetadata(p.metadata)
       const name = (
         p.name ||
-        meta.nickname ||
+        meta.fullName ||
         meta.username ||
         p.identity ||
         ""
@@ -258,7 +258,7 @@ const ChatInput = ({
       const meta = parseMetadata(participant.metadata)
       displayName =
         participant.name ||
-        meta.nickname ||
+        meta.fullName ||
         meta.username ||
         participant.identity ||
         t.rooms?.videoCall?.participantList?.membersTab ||

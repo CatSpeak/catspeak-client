@@ -96,7 +96,6 @@ const ScreenShareTile = ({
     authorName:
       user?.fullName ||
       user?.username ||
-      user?.nickname ||
       "Guest",
     allowAnnotation,
     moderatorAccountIds,

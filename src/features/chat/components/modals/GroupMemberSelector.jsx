@@ -56,7 +56,7 @@ const GroupMemberSelector = ({
                 leftContent={
                   <Avatar
                     src={friend.avatarImageUrl}
-                    name={friend.nickname || friend.username}
+                    name={friend.fullName || friend.username}
                     size={40}
                     className={theme.avatarClass}
                   />
@@ -69,7 +69,7 @@ const GroupMemberSelector = ({
                   />
                 }
               >
-                <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.nickname || friend.username}</p>
+                <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.fullName || friend.username}</p>
                 <p className="text-sm text-[#606060] dark:text-[#AAAAAA]">
                   {friend.isTeacher
                     ? (t?.chat?.userPanel?.teacher || "Giảng viên")

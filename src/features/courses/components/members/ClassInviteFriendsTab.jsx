@@ -66,7 +66,7 @@ const ClassInviteFriendsTab = ({ classData, cd = {} }) => {
     if (!searchQuery.trim()) return friendsList
     const query = searchQuery.toLowerCase().trim()
     return friendsList.filter((f) => {
-      const name = (f.name || f.nickname || f.username || "").toLowerCase()
+      const name = (f.fullName || f.name || f.username || "").toLowerCase()
       const email = (f.email || "").toLowerCase()
       return name.includes(query) || email.includes(query)
     })
@@ -99,7 +99,7 @@ const ClassInviteFriendsTab = ({ classData, cd = {} }) => {
         toast.success(
           t.courses?.inviteSuccess ||
             `Đã gửi lời mời đến ${
-              friend.nickname || friend.username || friend.name || "bạn bè"
+              friend.fullName || friend.username || friend.name || "bạn bè"
             }`,
         )
       } else if (status === "already_enrolled") {
@@ -297,7 +297,7 @@ const ClassInviteFriendsTab = ({ classData, cd = {} }) => {
                   friendId != null && existingMembers.has(String(friendId))
                 const isInvited = Boolean(invitedMap[friendId])
                 const name =
-                  friend.nickname || friend.username || friend.name || "Bạn bè"
+                  friend.fullName || friend.username || friend.name || "Bạn bè"
 
                 return (
                   <div

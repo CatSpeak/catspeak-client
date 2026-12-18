@@ -54,7 +54,7 @@ const ProfileAvatarNCover = ({
 }) => {
   const profileData = profile ?? formData ?? user ?? {}
   const displayAvatarUrl = getSafeMediaUrl(
-    profileData?.avatarImageUrl || profileData?.avatarUrl || null,
+    profileData?.avatarImageUrl || null,
   )
   const safeCoverUrl = getSafeMediaUrl(
     profileData?.coverImageUrl ||

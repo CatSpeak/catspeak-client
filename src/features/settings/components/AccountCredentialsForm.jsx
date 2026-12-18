@@ -143,18 +143,18 @@ const AccountCredentialsForm = ({
             )}
 
             <div className="flex flex-col gap-1">
-              <Label>{t.profile?.personalInfo?.nickname || "Biệt danh"}</Label>
+              <Label>{t.profile?.personalInfo?.fullName || "Họ và tên"}</Label>
               <TextInput
-                name="nickname"
-                value={formData.nickname}
+                name="fullName"
+                value={formData.fullName}
                 onChange={onChange}
                 disabled={!isEditing || isUpdating}
                 placeholder={
-                  t.profile?.personalInfo?.enterNickname || "Nhập biệt danh..."
+                  t.profile?.personalInfo?.enterFullName || "Nhập họ và tên..."
                 }
-                error={errors?.nickname}
+                error={errors?.fullName}
                 className={`!rounded bg-gray-50/50 dark:bg-[#242424] border px-3 ${
-                  errors?.nickname
+                  errors?.fullName
                     ? "border-red-500"
                     : "border-border dark:border-[#3F3F3F]"
                 }`}

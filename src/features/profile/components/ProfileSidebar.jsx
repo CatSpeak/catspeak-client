@@ -113,13 +113,13 @@ const ProfileSidebar = ({ isOwnProfile, onNavigateToFriends }) => {
                       onClick={() => {
                         navigate(`/workspace/profile/${user.accountId}`)
                       }}
-                      aria-label={user.nickname || user.username || "User"}
+                      aria-label={user.fullName || user.username || "User"}
                       className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-[#990011]/40"
                     >
                       <Avatar
                         size={40}
                         src={user.avatarImageUrl}
-                        name={user.nickname || user.username}
+                        name={user.fullName || user.username}
                         clickable={false}
                       />
                     </button>
