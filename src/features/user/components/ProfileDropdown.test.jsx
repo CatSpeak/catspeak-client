@@ -276,7 +276,7 @@ describe("[BA-BUG-12] instructor registration entry", () => {
     expect(document.body.textContent).toContain("Thông tin tài khoản")
   })
 
-  it("hides Account Info from teachers but keeps Teacher Profile", () => {
+  it("keeps both Account Info and Teacher Profile for teachers", () => {
     roleState.isTeacherProfile = true
     roleState.isTeacher = true
     roleState.isStudent = false
@@ -293,7 +293,7 @@ describe("[BA-BUG-12] instructor registration entry", () => {
     })
 
     expect(document.body.textContent).toContain("Hồ sơ giáo viên")
-    expect(document.body.textContent).not.toContain("Thông tin tài khoản")
+    expect(document.body.textContent).toContain("Thông tin tài khoản")
   })
 })
 

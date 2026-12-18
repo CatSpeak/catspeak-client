@@ -40,10 +40,13 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
   if (editingField === "address") payload.address = formData.address;
   if (editingField === "email") payload.email = formData.email;
 
-  if (editingField === "personalInfo") {
+  if (editingField === "credentials") {
     payload.fullName = formData.fullName;
     payload.username = formData.username;
     payload.currentPassword = formData.currentPassword || null;
+  }
+
+  if (editingField === "personalInfo") {
     payload.country = formData.country;
     payload.timeZone = formData.timeZone;
     payload.dateOfBirth = formData.dateOfBirth || null;

@@ -389,15 +389,14 @@ const ProfileDropdown = () => {
               isFirst: false,
               isLast: false,
             })}
-            {!isTeacher &&
-              renderItem({
-                key: "accountInfo",
-                icon: <User />,
-                label: t.nav?.accountInfo || "Thông tin tài khoản",
-                onClick: handleAccountClick,
-                isFirst: false,
-                isLast: false,
-              })}
+            {renderItem({
+              key: "accountInfo",
+              icon: <User />,
+              label: t.nav?.accountInfo || "Thông tin tài khoản",
+              onClick: handleAccountClick,
+              isFirst: false,
+              isLast: false,
+            })}
             {renderItem({
               key: "instructor",
               icon: <GraduationCap />,

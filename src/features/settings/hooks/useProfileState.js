@@ -45,31 +45,37 @@ export const useProfileState = (profileData) => {
     }
   }, [profileData])
 
+  const resetFormToProfile = () => {
+    if (!profileData) return
+    const { phonePrefix, phoneNumber } = parsePhoneData(profileData.phoneNumber)
+    setFormData((prev) => ({
+      ...prev,
+      fullName: profileData.fullName || "",
+      username: profileData.username || "",
+      email: profileData.email || "",
+      address: profileData.address || "",
+      phoneNumber: phoneNumber,
+      phonePrefix: phonePrefix,
+      country: profileData.country || "",
+      timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
+      dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
+      bio: profileData.bio || "",
+      currentPassword: "",
+    }))
+  }
+
   const handleEdit = (field) => {
+    if (editingField && editingField !== field) {
+      resetFormToProfile()
+    }
     setEditingField(field)
-    setErrors((prev) => ({ ...prev, [field]: "" }))
+    setErrors({})
   }
 
   const handleCancel = () => {
     setEditingField(null)
     setErrors({})
-    if (profileData) {
-      const { phonePrefix, phoneNumber } = parsePhoneData(profileData.phoneNumber)
-      setFormData((prev) => ({
-        ...prev,
-        fullName: profileData.fullName || "",
-        username: profileData.username || "",
-        email: profileData.email || "",
-        address: profileData.address || "",
-        phoneNumber: phoneNumber,
-        phonePrefix: phonePrefix,
-        country: profileData.country || "",
-        timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
-        dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
-        bio: profileData.bio || "",
-        currentPassword: "",
-      }))
-    }
+    resetFormToProfile()
   }
 
   const handleChange = (e) => {

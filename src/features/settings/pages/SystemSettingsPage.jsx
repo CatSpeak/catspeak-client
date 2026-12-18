@@ -9,7 +9,6 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTheme } from "@/shared/context/ThemeContext"
 import { VietNam, China, UK, Japan } from "@/shared/assets/icons/flags"
 import { useAuth } from "@/features/auth"
-import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import PageTitle from "@/shared/components/ui/PageTitle"
@@ -18,11 +17,7 @@ import {
   getTimezoneOptions,
   getBrowserTimeZone,
 } from "@/shared/constants/timezones"
-import { userApi, useGetUserProfileQuery } from "@/store/api/userApi"
-import { useProfileState } from "@/features/settings/hooks/useProfileState"
-import { useProfileMutations } from "@/features/settings/hooks/useProfileMutations"
-import AccountCredentialsForm from "@/features/settings/components/AccountCredentialsForm"
-import ChangePasswordSection from "@/features/settings/components/ChangePasswordSection"
+import { userApi } from "@/store/api/userApi"
 import { setCredentials } from "@/store/slices/authSlice"
 import {
   resolveCoreApiBase,
@@ -96,30 +91,10 @@ const SystemSettingsPage = () => {
     useTabAnimation()
   const [searchParams] = useSearchParams()
   const { isAuthenticated } = useAuth()
-  const { isTeacher } = useRoleOverride()
   const user = useSelector((state) => state.auth?.user)
   const token = useSelector((state) => state.auth?.token)
   const dispatch = useDispatch()
   const [updateUserProfile] = userApi.useUpdateUserProfileMutation()
-
-  // Credentials (username, fullName) moved from /setting/account.
-  const { data: privateProfileData } = useGetUserProfileQuery(undefined, {
-    skip: !isAuthenticated,
-  })
-  const profile = privateProfileData?.data ?? privateProfileData ?? null
-  const stateHooks = useProfileState(profile)
-  const mutationHooks = useProfileMutations(t, profile, stateHooks)
-
-  const {
-    formData,
-    editingField,
-    errors,
-    handleEdit,
-    handleCancel,
-    handleChange,
-  } = stateHooks
-
-  const { isUpdating, handleSave } = mutationHooks
 
   const currentTz = user?.timeZone || getBrowserTimeZone()
   const [selectedTz, setSelectedTz] = useState(currentTz)
@@ -243,32 +218,7 @@ const SystemSettingsPage = () => {
         {t.nav?.systemConfig || "Thiết lập hệ thống"}
       </PageTitle>
 
-      {isAuthenticated ? (
-        <div className="flex flex-col gap-4 w-full mb-4">
-          <AccountCredentialsForm
-            formData={formData}
-            editingField={editingField}
-            isUpdating={isUpdating}
-            onEdit={handleEdit}
-            onCancel={handleCancel}
-            onSave={handleSave}
-            onChange={handleChange}
-            errors={errors}
-            t={t}
-            isTeacher={isTeacher}
-          />
-
-          <ChangePasswordSection t={t} />
-        </div>
-      ) : null}
-
       <div>
-        {isAuthenticated && (
-          <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">
-            {t.nav?.otherSettings || "Khác"}
-          </h2>
-        )}
-
         <div className="flex flex-col gap-2">
           {/* Language Preference */}
           <FluentCard>
