@@ -207,7 +207,9 @@ export function useRecording(lkRoom = null, syncState = {}) {
         if (setEgressId) setEgressId(result.egressId)
         if (setIsRecording) setIsRecording(true)
         if (setStartedByAccountId)
-          setStartedByAccountId(lkRoom?.localParticipant?.identity)
+          setStartedByAccountId(
+            syncState?.accountId ?? lkRoom?.localParticipant?.identity,
+          )
 
         toast.success(
           t.recordings?.actions?.startSuccess || "Recording started",
@@ -284,20 +286,20 @@ export function useRecording(lkRoom = null, syncState = {}) {
     isTeacher,
     showProUpgradeToast,
   ])
-  const confirmStopRecording = async () => {
+  const confirmStopRecording = useCallback(async () => {
     setShowStopModal(false)
     setIsTogglingRecording(true)
     try {
       if (egressId) {
-        const targetEgressId = egressId;
+        const targetEgressId = egressId
         startTask({
           id: targetEgressId,
           title: t?.uploadWidget?.recordingTitle || "Bản ghi hình cuộc họp",
           taskType: "VideoRecording",
           taskFn: async () => {
-            return await stopRecording(targetEgressId).unwrap();
+            return await stopRecording(targetEgressId).unwrap()
           },
-        });
+        })
       }
       if (setEgressId) setEgressId(null)
       if (setIsRecording) setIsRecording(false)
@@ -339,7 +341,16 @@ export function useRecording(lkRoom = null, syncState = {}) {
     } finally {
       setIsTogglingRecording(false)
     }
-  }
+  }, [
+    egressId,
+    startTask,
+    stopRecording,
+    setEgressId,
+    setIsRecording,
+    setStartedByAccountId,
+    dispatch,
+    t,
+  ])
 
   const cancelStopRecording = () => {
     setShowStopModal(false)

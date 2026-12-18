@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { useSelector, useStore } from "react-redux"
 import { ensureRefresh, tokenSecondsRemaining } from "@/store/api/baseApi"
+import { getAuthItem } from "@/shared/utils/authStorage"
 
 const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000 // Run check every 2 minutes
 const TOKEN_REFRESH_THRESHOLD_SECONDS = 10 * 60 // Refresh if less than 10 minutes remain
@@ -22,7 +23,7 @@ export function useVideoCallAuthHeartbeat() {
       if (isRefreshingRef.current) return
 
       const state = store.getState()
-      const token = state.auth?.token || localStorage.getItem("token")
+      const token = getAuthItem("token") || state.auth?.token
       if (!token) return
 
       const remaining = tokenSecondsRemaining(token)

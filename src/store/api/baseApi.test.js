@@ -7,6 +7,7 @@ import {
   AI_REQUEST_TIMEOUT_MS,
   createFetchWithTimeout,
   createReauthBaseQuery,
+  ensureRefresh,
   fetchWithTimeout,
   REQUEST_TIMEOUT_MS,
   REQUEST_TIMEOUT_SENTINEL,
@@ -331,5 +332,197 @@ describe("15s request timeout wrapper (no AbortSignal internals)", () => {
     await vi.advanceTimersByTimeAsync(4000)
 
     await expect(promise).resolves.toBe(response)
+  })
+})
+
+describe("Bug 2 session persistence & cross-tab refresh hardening", () => {
+  const EXPIRED_JWT = "header.eyJleHAiOjF9.sig"
+  const VALID_JWT = "header.eyJleHAiOjk5OTk5OTk5OTl9.sig"
+
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(checkIsServerHealthy).mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it("adopts a fresher rotated token from localStorage instead of sending stale Redux refreshToken", async () => {
+    localStorage.setItem("token", VALID_JWT)
+    localStorage.setItem("refreshToken", "rt-fresh-from-tab-1")
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ message: "401" }), { status: 401 }),
+      )
+    const dispatch = vi.fn()
+    const api = {
+      dispatch,
+      getState: () => ({
+        auth: { token: EXPIRED_JWT, refreshToken: "rt-stale-in-redux" },
+        videoCall: { isInCall: false },
+      }),
+    }
+
+    const ok = await ensureRefresh(api, {}, "visibilitychange/focus", EXPIRED_JWT)
+
+    expect(ok).toBe(true)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(dispatch).toHaveBeenCalledWith(
+      setCredentials({
+        token: VALID_JWT,
+        refreshToken: "rt-fresh-from-tab-1",
+      }),
+    )
+  })
+
+  it("prefers localStorage refreshToken over stale Redux refreshToken when refresh request is needed", async () => {
+    localStorage.setItem("token", EXPIRED_JWT)
+    localStorage.setItem("refreshToken", "rt-latest-storage")
+
+    let sentBody = null
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const text =
+        input instanceof Request ? await input.clone().text() : init?.body
+      sentBody = JSON.parse(text)
+      return new Response(
+        JSON.stringify({ token: VALID_JWT, refreshToken: "rt-rotated" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )
+    })
+
+    const dispatch = vi.fn()
+    const api = {
+      dispatch,
+      getState: () => ({
+        auth: { token: EXPIRED_JWT, refreshToken: "rt-stale-redux" },
+        videoCall: { isInCall: false },
+      }),
+    }
+
+    const ok = await ensureRefresh(api, {}, "401 on /Account/profile", EXPIRED_JWT)
+
+    expect(ok).toBe(true)
+    expect(sentBody?.refreshToken).toBe("rt-latest-storage")
+  })
+
+  it("coordinates refresh via navigator.locks and skips HTTP call if another tab rotated while waiting", async () => {
+    localStorage.setItem("token", EXPIRED_JWT)
+    localStorage.setItem("refreshToken", "rt-before-lock")
+
+    const lockRequest = vi.fn(async (_name, callback) => {
+      // Simulate Tab 1 completing rotation just before Tab 2 enters the lock
+      localStorage.setItem("token", VALID_JWT)
+      localStorage.setItem("refreshToken", "rt-rotated-by-tab-1")
+      return callback()
+    })
+    const originalLocks = navigator.locks
+    Object.defineProperty(navigator, "locks", {
+      value: { request: lockRequest },
+      configurable: true,
+    })
+
+    try {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(
+          new Response(JSON.stringify({ message: "401" }), { status: 401 }),
+        )
+      const dispatch = vi.fn()
+      const api = {
+        dispatch,
+        getState: () => ({
+          auth: { token: EXPIRED_JWT, refreshToken: "rt-before-lock" },
+          videoCall: { isInCall: false },
+        }),
+      }
+
+      const ok = await ensureRefresh(api, {}, "401 on /Account/profile", EXPIRED_JWT)
+
+      expect(lockRequest).toHaveBeenCalledWith(
+        "catspeak_auth_refresh_lock",
+        expect.any(Function),
+      )
+      expect(ok).toBe(true)
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(dispatch).toHaveBeenCalledWith(
+        setCredentials({
+          token: VALID_JWT,
+          refreshToken: "rt-rotated-by-tab-1",
+        }),
+      )
+    } finally {
+      Object.defineProperty(navigator, "locks", {
+        value: originalLocks,
+        configurable: true,
+      })
+    }
+  })
+
+  it("never logs out when refresh returns HTTP 429 even if access token is expired", async () => {
+    localStorage.setItem("token", EXPIRED_JWT)
+    localStorage.setItem("refreshToken", "rt-still-valid")
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          errorCode: "RATE_LIMIT_EXCEEDED",
+          message: "Too many requests",
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": "1",
+          },
+        },
+      ),
+    )
+
+    const dispatch = vi.fn()
+    const api = {
+      dispatch,
+      getState: () => ({
+        auth: { token: EXPIRED_JWT, refreshToken: "rt-still-valid" },
+        videoCall: { isInCall: false },
+      }),
+    }
+
+    const ok = await ensureRefresh(api, {}, "visibilitychange/focus", EXPIRED_JWT)
+
+    expect(ok).toBe(false)
+    expect(dispatch).not.toHaveBeenCalledWith(logout())
+    expect(localStorage.getItem("refreshToken")).toBe("rt-still-valid")
+  })
+
+  it("never logs out when refresh times out (REQUEST_TIMEOUT_SENTINEL) even with expired token", async () => {
+    vi.useFakeTimers()
+    localStorage.setItem("token", EXPIRED_JWT)
+    localStorage.setItem("refreshToken", "rt-still-valid")
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new Error(`${REQUEST_TIMEOUT_SENTINEL}:${REQUEST_TIMEOUT_MS}`),
+    )
+
+    const dispatch = vi.fn()
+    const api = {
+      dispatch,
+      getState: () => ({
+        auth: { token: EXPIRED_JWT, refreshToken: "rt-still-valid" },
+        videoCall: { isInCall: false },
+      }),
+    }
+
+    const okPromise = ensureRefresh(api, {}, "401 on /Account/profile", EXPIRED_JWT)
+    await vi.advanceTimersByTimeAsync(10000)
+    const ok = await okPromise
+
+    expect(ok).toBe(false)
+    expect(dispatch).not.toHaveBeenCalledWith(logout())
+    expect(localStorage.getItem("refreshToken")).toBe("rt-still-valid")
   })
 })

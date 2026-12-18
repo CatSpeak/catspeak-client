@@ -1,6 +1,7 @@
 import { baseApi } from "./baseApi"
 import { socialApi } from "./social/socialApi"
 import { setCredentials, logout } from "../slices/authSlice"
+import { getAuthItem } from "@/shared/utils/authStorage"
 import {
   clearRegistrationCorrectionToken,
   extractRegistrationCorrectionToken,
@@ -19,16 +20,20 @@ function rememberRegistrationCorrectionToken(payload) {
 export const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     login: builder.mutation({
-      query: (credentials) => ({
-        url: "/Auth/login",
-        method: "POST",
-        body: credentials,
-      }),
+      query: (credentials) => {
+        const { remember: _remember, ...body } = credentials || {}
+        return {
+          url: "/Auth/login",
+          method: "POST",
+          body,
+        }
+      },
 
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
-          dispatch(setCredentials(data))
+          const remember = arg?.remember !== undefined ? arg.remember : true
+          dispatch(setCredentials({ ...data, remember }))
         } catch (error) {
           // CS-10: RTK Query rejects with `{ error: FetchBaseQueryError }`;
           // Track 1 nests the token in `body.data.registrationCorrectionToken`.
@@ -127,10 +132,17 @@ export const authApi = baseApi.injectEndpoints({
     }),
 
     logout: builder.mutation({
-      query: () => ({
-        url: "/Auth/logout",
-        method: "POST",
-      }),
+      query: (options) => {
+        const refreshToken = options?.refreshToken ?? getAuthItem("refreshToken")
+        const body = {}
+        if (refreshToken) body.refreshToken = refreshToken
+        if (options?.allDevices) body.allDevices = true
+        return {
+          url: "/Auth/logout",
+          method: "POST",
+          ...(Object.keys(body).length > 0 ? { body } : {}),
+        }
+      },
 
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
         try {
@@ -200,12 +212,10 @@ export const authApi = baseApi.injectEndpoints({
           ]
 
           // R1-2: Redux may still hold the user after another tab cleared
-          // `localStorage.user`. Re-dispatch so the cached identity is restored.
+          // cached user storage. Re-dispatch so the cached identity is restored.
           let isStorageUserMissing = false
           try {
-            isStorageUserMissing =
-              typeof localStorage === "undefined" ||
-              !localStorage.getItem("user")
+            isStorageUserMissing = !getAuthItem("user")
           } catch {
             isStorageUserMissing = true
           }
