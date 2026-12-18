@@ -29,7 +29,7 @@ const useStories = (languageCommunity) => {
   const [createStory, { isLoading: isCreating }] = useCreateStoryMutation()
   const [interactWithStory] = useInteractWithStoryMutation()
   const [deleteStory] = useDeleteStoryMutation()
-  const [reportStory] = useReportStoryMutation()
+  const [reportStory, { isLoading: isReporting } = {}] = useReportStoryMutation()
 
   // Data Extraction (unwrapped by baseApi, guaranteed Array to prevent .map()/.filter() errors)
   const storiesRaw = Array.isArray(storiesData) ? storiesData : []
@@ -121,13 +121,13 @@ const useStories = (languageCommunity) => {
     }
   }
 
-  const handleReport = async (storyId) => {
+  const handleReport = async (storyId, payload) => {
     if (!isAuthenticated) {
       openAuthModal("login")
       return
     }
     try {
-      await reportStory(storyId).unwrap()
+      await reportStory({ storyId, ...payload }).unwrap()
     } catch (error) {
       console.error("Report failed:", error)
       throw error // Throw to let UI handle toast
@@ -146,6 +146,7 @@ const useStories = (languageCommunity) => {
     loadingStories,
     loadingMyStories,
     isCreating,
+    isReporting,
   }
 }
 

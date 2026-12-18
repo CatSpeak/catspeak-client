@@ -55,9 +55,10 @@ export const storiesApi = socialApi.injectEndpoints({
 
     // Report a story
     reportStory: builder.mutation({
-      query: (storyId) => ({
+      query: ({ storyId, category, reasonKey, description }) => ({
         url: `/stories/${storyId}/report`,
         method: "POST",
+        body: { category, reasonKey, description },
       }),
       invalidatesTags: ["Stories"],
     }),

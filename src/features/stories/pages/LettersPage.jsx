@@ -15,6 +15,7 @@ import StoryInputBar from "../components/StoryInputBar"
 import StoryDetailModal from "../components/StoryDetailModal"
 import MyStoryModal from "../components/MyStoryModal"
 import ShowStory from "../components/ShowStory"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 
 // Normalize URL lang codes to canonical backend community names
 const LANG_TO_COMMUNITY = {
@@ -50,13 +51,15 @@ export default function LettersPage() {
     handleReport,
     loadingStories,
     loadingMyStories,
+    isReporting,
   } = useStories(languageCommunity)
 
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const isAuthenticated = useSelector(selectIsAuthenticated)
   const { openAuthModal } = useAuthModal()
   const [selectedStory, setSelectedStory] = useState(null)
   const [selectedMyStory, setSelectedMyStory] = useState(null)
+  const [reportingStory, setReportingStory] = useState(null)
 
   const [sortOrder, setSortOrder] = useState("newest") // "newest" | "oldest"
   const [displayMode, setDisplayMode] = useState("float") // "grid" | "float"
@@ -115,24 +118,22 @@ export default function LettersPage() {
     handleInteract(story.storyId, 1)
   }
 
-  const handleReportAction = async (story) => {
+  const handleReportAction = (story) => {
     if (!isAuthenticated) {
       setSelectedStory(null)
       openAuthModal("login")
       return
     }
-    try {
-      await handleReport(story.storyId)
-      toast.success(t.catSpeak?.reportSuccess || "Story reported successfully.")
-    } catch (error) {
-      if (error?.status === 404) {
-        toast.error(t.catSpeak?.storyNotFound || "Story not found or has expired.")
-      } else if (error?.status === 400) {
-        toast.error(t.catSpeak?.cannotReportOwn || "You cannot report your own story.")
-      } else {
-        toast.error(t.catSpeak?.reportFailed || "Failed to report story.")
-      }
-    }
+    setReportingStory(story)
+  }
+
+  const handleSubmitStoryReport = async ({ category, reasonKey, description }) => {
+    if (!reportingStory) return
+    await handleReport(reportingStory.storyId, {
+      category,
+      reasonKey,
+      description,
+    })
   }
 
   return (
@@ -191,6 +192,20 @@ export default function LettersPage() {
           story={selectedMyStory}
           onClose={() => setSelectedMyStory(null)}
           onDelete={handleDelete}
+        />
+        <ContentReportModal
+          open={!!reportingStory}
+          onClose={() => setReportingStory(null)}
+          onSubmit={handleSubmitStoryReport}
+          isLoading={isReporting}
+          question={
+            language === "vi"
+              ? "Tại sao bạn báo cáo bức thư này?"
+              : "Why are you reporting this letter?"
+          }
+          ownContentErrorMessage={
+            t.catSpeak?.cannotReportOwn || "You cannot report your own story."
+          }
         />
       </div>
     </div>

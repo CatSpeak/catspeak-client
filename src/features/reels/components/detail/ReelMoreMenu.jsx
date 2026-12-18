@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, createElement, memo } 
 import { useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 import { useNotInterestedReelMutation } from "@/store/api/reelsApi"
 import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
 import { getCommunityLang } from "@/shared/utils/navigation"
@@ -33,9 +34,21 @@ const MENU_ITEMS_KEYS = [
  */
 const ReelMoreMenu = memo(function ReelMoreMenu({ isMobile, showMenu, onClose, reel }) {
   const { t, language } = useLanguage()
+  const { user } = useAuth()
   const [internalIsOpen, setInternalIsOpen] = useState(false)
   const menuRef = useRef(null)
   const navigate = useNavigate()
+
+  const currentUserId = user?.accountId ?? user?.id ?? user?.userId
+  const reelAuthorId = reel?.accountId ?? reel?.author?.id ?? reel?.author?.accountId
+  const isOwner =
+    currentUserId != null &&
+    reelAuthorId != null &&
+    String(currentUserId) === String(reelAuthorId)
+
+  const visibleMenuItems = isOwner
+    ? MENU_ITEMS_KEYS.filter((item) => item.key !== "report")
+    : MENU_ITEMS_KEYS
 
   const [notInterestedReel] = useNotInterestedReelMutation()
 
@@ -121,7 +134,7 @@ const ReelMoreMenu = memo(function ReelMoreMenu({ isMobile, showMenu, onClose, r
     } catch {
       toast.error(t?.catSpeak?.reels?.detail?.moreMenu?.actionFailed || "Failed to perform action.")
     }
-  }, [showMenu, onClose, reel, notInterestedReel, language, navigate, t])
+  }, [showMenu, onClose, reel, notInterestedReel, language, navigate, t, setShowReport, setShowPlaylist])
 
   /* Close on outside click or Escape */
   useEffect(() => {
@@ -156,7 +169,7 @@ const ReelMoreMenu = memo(function ReelMoreMenu({ isMobile, showMenu, onClose, r
 
   const menuContent = (
     <div className={`w-48 bg-white dark:bg-[#1A1A1A] rounded-xl py-2 z-50 shadow-xl border border-border dark:border-[#3F3F3F] text-gray-800 dark:text-neutral-200 font-medium animate-in fade-in zoom-in-95 duration-100 ${isMobile ? 'w-full' : 'absolute top-10 right-0'}`} role="menu">
-      {MENU_ITEMS_KEYS.map((item) => (
+      {visibleMenuItems.map((item) => (
         <button
           key={item.key}
           className="w-full text-left px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-[#272727] active:bg-gray-100 dark:active:bg-[#3D3D3D] transition-colors flex items-center gap-3 cursor-pointer border-none bg-transparent outline-none"
@@ -187,7 +200,7 @@ const ReelMoreMenu = memo(function ReelMoreMenu({ isMobile, showMenu, onClose, r
             </div>
             
             <div className="py-2 pb-safe px-2 pb-8">
-              {MENU_ITEMS_KEYS.map((item) => (
+              {visibleMenuItems.map((item) => (
                 <button
                   key={item.key}
                   className="w-full text-left px-4 py-3.5 text-[15px] font-semibold text-gray-800 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-[#272727] active:bg-gray-100 dark:active:bg-[#3D3D3D] transition-colors flex items-center gap-3 cursor-pointer border-none bg-transparent outline-none rounded-xl"

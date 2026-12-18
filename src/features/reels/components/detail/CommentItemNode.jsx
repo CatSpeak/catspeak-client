@@ -14,6 +14,7 @@ const CommentItemNode = React.memo(function CommentItemNode({
   currentUser,
   onReply,
   onDelete,
+  onReport,
 }) {
   const { t } = useLanguage()
   const { formatRelative } = useTimezone()
@@ -80,6 +81,15 @@ const CommentItemNode = React.memo(function CommentItemNode({
                 {t?.catSpeak?.reels?.detail?.delete || "Delete"}
               </button>
             )}
+            {!isOwner && onReport && (
+              <button
+                type="button"
+                onClick={() => onReport(comment)}
+                className="text-xs font-semibold text-lighttextGray dark:text-neutral-400 hover:text-cath-red-700 dark:hover:text-red-400 cursor-pointer bg-transparent border-none outline-none p-0 transition-colors duration-200"
+              >
+                {t?.catSpeak?.reels?.detail?.reportModal?.title || "Report"}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -110,6 +120,7 @@ const CommentItemNode = React.memo(function CommentItemNode({
                     currentUser={currentUser}
                     onReply={onReply}
                     onDelete={onDelete}
+                    onReport={onReport}
                   />
                 ))}
               </div>

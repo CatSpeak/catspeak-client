@@ -7,7 +7,11 @@ import {
 import {
   useLazyGetPostBySlugQuery,
   useLazyGetPostByIdQuery,
+  useReportPostMutation,
 } from "@/store/api/social/postsApi"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import useSharePost from "@/shared/hooks/useSharePost"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import FluentCard from "@/shared/components/ui/FluentCard"
@@ -33,7 +37,21 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   const currentLang = paramLang || language || "vi"
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
+  const { user, isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
+  const [reportPost, { isLoading: isReporting }] = useReportPostMutation()
+
+  const currentUserId = user?.accountId ?? user?.id ?? user?.userId
+  const postAuthorId = post?.accountId ?? post?.authorId ?? post?.userId
+  const isPostOwner =
+    currentUserId != null &&
+    postAuthorId != null &&
+    String(currentUserId) === String(postAuthorId)
+  const isOfficialNews =
+    Number(post?.postType) === 1 ||
+    String(post?.postType || "").toLowerCase() === "communityarticle"
   const [isExpanded, setIsExpanded] = useState(false)
   const [isOverflowing, setIsOverflowing] = useState(false)
   const contentRef = useRef(null)
@@ -144,6 +162,14 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
             isOwnProfile={isOwnProfile}
             onEdit={() => setIsEditing(true)}
             onDelete={() => setIsDeleteModalOpen(true)}
+            canReport={!isOwnProfile && !isPostOwner && !isOfficialNews}
+            onReport={() => {
+              if (!isAuthenticated) {
+                openAuthModal("login")
+                return
+              }
+              setIsReportModalOpen(true)
+            }}
           />
 
           {post.title && post.title !== "Untitled" && (
@@ -305,6 +331,27 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
           isPending={isDeleting}
         />
       )}
+
+      <ContentReportModal
+        open={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        isLoading={isReporting}
+        question={
+          language === "vi"
+            ? "Tại sao bạn báo cáo bài viết này?"
+            : "Why are you reporting this post?"
+        }
+        onSubmit={async ({ category, reasonKey, description }) => {
+          const targetPostId = post?.postId || post?.id
+          if (!targetPostId) return
+          await reportPost({
+            postId: targetPostId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap()
+        }}
+      />
     </>
   )
 }

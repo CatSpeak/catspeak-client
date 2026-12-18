@@ -9,7 +9,8 @@ import ReelPlaylistModal from "../modals/ReelPlaylistModal"
 import useFullscreen from "../../hooks/useFullscreen"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation } from "@/store/api/reelsApi"
+import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation, useReportReelCommentMutation } from "@/store/api/reelsApi"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import { useReelInteractions } from "../../hooks/useReelInteractions"
 import { useVideoPlayback } from "../../hooks/useVideoPlayback"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
@@ -47,6 +48,8 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
   const [commentText, setCommentText] = useState("")
   const [showPlaylistModal, setShowPlaylistModal] = useState(false)
   const [replyTarget, setReplyTarget] = useState(null)
+  const [reportingComment, setReportingComment] = useState(null)
+  const [reportReelComment, { isLoading: isReportingComment }] = useReportReelCommentMutation()
   const { isFullscreen, toggleFullscreen } = useFullscreen()
 
   const {
@@ -137,6 +140,14 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
   }, [])
 
   const handleDelete = (commentId) => handleCommentDelete(commentId)
+
+  const handleReportComment = useCallback((comment) => {
+    if (!isAuthenticated) {
+      openAuthModal()
+      return
+    }
+    setReportingComment(comment)
+  }, [isAuthenticated, openAuthModal, setReportingComment])
 
   const handlePostComment = (e) => {
     e.preventDefault()
@@ -286,6 +297,7 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
                     currentUser={currentUser}
                     onReply={handleReply}
                     onDelete={handleDelete}
+                    onReport={handleReportComment}
                   />
                 ))}
               </div>
@@ -364,6 +376,22 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
           onClose={() => setShowPlaylistModal(false)}
         />
       )}
+
+      <ContentReportModal
+        open={Boolean(reportingComment)}
+        onClose={() => setReportingComment(null)}
+        isLoading={isReportingComment}
+        onSubmit={async ({ category, reasonKey, description }) => {
+          if (!reportingComment?.reelCommentId) return
+          await reportReelComment({
+            reelId: reel.id,
+            commentId: reportingComment.reelCommentId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap()
+        }}
+      />
     </div>
   )
 })

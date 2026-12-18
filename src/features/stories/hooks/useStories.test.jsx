@@ -27,7 +27,7 @@ vi.mock("../api/storiesApi", () => ({
   useCreateStoryMutation: () => [vi.fn(), { isLoading: false }],
   useInteractWithStoryMutation: () => [vi.fn()],
   useDeleteStoryMutation: () => [vi.fn()],
-  useReportStoryMutation: () => [vi.fn()],
+  useReportStoryMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 const Probe = () => {

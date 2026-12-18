@@ -17,7 +17,8 @@ import ReelMoreMenu from "./ReelMoreMenu";
 import toast from "react-hot-toast";
 
 import { useLanguage } from "@/shared/context/LanguageContext";
-import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation } from "@/store/api/reelsApi";
+import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation, useReportReelCommentMutation } from "@/store/api/reelsApi";
+import ContentReportModal from "@/shared/components/modals/ContentReportModal";
 import { useReelInteractions } from "../../hooks/useReelInteractions";
 import { useVideoPlayback } from "../../hooks/useVideoPlayback";
 import { useAuthModal } from "@/shared/context/AuthModalContext";
@@ -93,6 +94,8 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
   const [viewportOffset, setViewportOffset] = useState(0);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
+  const [reportingComment, setReportingComment] = useState(null);
+  const [reportReelComment, { isLoading: isReportingComment }] = useReportReelCommentMutation();
 
   // Track iOS Safari visual viewport offset to counteract keyboard push-up
   useEffect(() => {
@@ -189,6 +192,14 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
   }, []);
 
   const handleDelete = (commentId) => handleCommentDelete(commentId);
+
+  const handleReportComment = useCallback((comment) => {
+    if (!isAuthenticated) {
+      openAuthModal();
+      return;
+    }
+    setReportingComment(comment);
+  }, [isAuthenticated, openAuthModal, setReportingComment]);
 
   const handlePostComment = (e) => {
     e.preventDefault();
@@ -520,6 +531,7 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
                   currentUser={currentUser}
                   onReply={handleReply}
                   onDelete={handleDelete}
+                  onReport={handleReportComment}
                 />
               ))}
             </div>
@@ -624,6 +636,22 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
           onClose={() => setShowPlaylistModal(false)}
         />
       )}
+
+      <ContentReportModal
+        open={Boolean(reportingComment)}
+        onClose={() => setReportingComment(null)}
+        isLoading={isReportingComment}
+        onSubmit={async ({ category, reasonKey, description }) => {
+          if (!reportingComment?.reelCommentId) return;
+          await reportReelComment({
+            reelId: reel.id,
+            commentId: reportingComment.reelCommentId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap();
+        }}
+      />
     </div>
   );
 });

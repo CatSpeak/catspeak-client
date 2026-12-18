@@ -1,11 +1,17 @@
 import React from "react"
-import { Pencil, Trash, MoreVertical } from "lucide-react"
+import { Pencil, Trash, Flag, MoreVertical } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Popover from "@/shared/components/ui/Popover"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import MenuItem, { MenuList } from "@/shared/components/ui/MenuItem"
 
-const CommentMoreMenu = ({ onEdit, onDelete, className = "" }) => {
+const CommentMoreMenu = ({
+  isOwner = true,
+  onEdit,
+  onDelete,
+  onReport,
+  className = "",
+}) => {
   const { t } = useLanguage()
 
   return (
@@ -23,22 +29,40 @@ const CommentMoreMenu = ({ onEdit, onDelete, className = "" }) => {
       }
       content={(close) => (
         <MenuList>
-          <MenuItem
-            icon={<Pencil size={18} />}
-            label={t.news?.newsDetail?.editComment || "Edit"}
-            onClick={() => {
-              close()
-              onEdit()
-            }}
-          />
-          <MenuItem
-            icon={<Trash size={18} />}
-            label={t.news?.newsDetail?.deleteComment || "Delete"}
-            onClick={() => {
-              close()
-              onDelete()
-            }}
-          />
+          {isOwner && (
+            <>
+              <MenuItem
+                icon={<Pencil size={18} />}
+                label={t.news?.newsDetail?.editComment || "Edit"}
+                onClick={() => {
+                  close()
+                  onEdit?.()
+                }}
+              />
+              <MenuItem
+                icon={<Trash size={18} />}
+                label={t.news?.newsDetail?.deleteComment || "Delete"}
+                onClick={() => {
+                  close()
+                  onDelete?.()
+                }}
+              />
+            </>
+          )}
+          {!isOwner && onReport && (
+            <MenuItem
+              icon={<Flag size={18} />}
+              label={
+                t.catSpeak?.reels?.detail?.reportModal?.title ||
+                t.news?.newsDetail?.reportComment ||
+                "Report"
+              }
+              onClick={() => {
+                close()
+                onReport()
+              }}
+            />
+          )}
         </MenuList>
       )}
     />
