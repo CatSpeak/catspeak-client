@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest"
 import { Navigate } from "react-router-dom"
-import routesConfig, { workspaceRoomsLangLoader } from "./routesConfig"
+import routesConfig, {
+  workspaceRoomsLangLoader,
+  exploreCoursesLangLoader,
+} from "./routesConfig"
 import { AuthGuard, RoleGuard } from "@/shared/components"
 import { AuthRedirectRoute, LazyRoute } from "./RouteShells"
 import WorkspaceGuestGate from "@/features/navigation/components/WorkspaceGuestGate"
@@ -152,5 +155,41 @@ describe("ISS-22/ISS-45/ISS-61: routesConfig structure", () => {
     for (const lang of ["xx", "fr", "vn", "VI", ""]) {
       expect(workspaceRoomsLangLoader({ params: { lang } })).toBeNull()
     }
+  })
+
+  it("redirects legacy /:lang/explore-courses and /:lang/explore/teachers routes to canonical paths", () => {
+    expect(findByPath("/:lang/explore-courses")).toHaveLength(1)
+    expect(findByPath("/:lang/explore-courses/*")).toHaveLength(1)
+    expect(findByPath("/:lang/explore/teachers/*")).toHaveLength(1)
+
+    const rootRes = exploreCoursesLangLoader({
+      params: { lang: "zh" },
+      request: new Request("https://catspeak.com.vn/zh/explore-courses?type=courses"),
+    })
+    expect(rootRes.status).toBe(302)
+    expect(rootRes.headers.get("Location")).toBe(
+      "/explore-courses?type=courses",
+    )
+
+    const detailRes = exploreCoursesLangLoader({
+      params: { lang: "en", "*": "class/42" },
+      request: new Request("https://catspeak.com.vn/en/explore-courses/class/42"),
+    })
+    expect(detailRes.status).toBe(302)
+    expect(detailRes.headers.get("Location")).toBe("/explore-courses/class/42")
+
+    const teacherRes = exploreCoursesLangLoader({
+      params: { lang: "vn", "*": "alice" },
+      request: new Request("https://catspeak.com.vn/vn/explore/teachers/alice"),
+    })
+    expect(teacherRes.status).toBe(302)
+    expect(teacherRes.headers.get("Location")).toBe("/explore/teachers/alice")
+
+    expect(
+      exploreCoursesLangLoader({
+        params: { lang: "xx" },
+        request: new Request("https://catspeak.com.vn/xx/explore-courses"),
+      }),
+    ).toBeNull()
   })
 })

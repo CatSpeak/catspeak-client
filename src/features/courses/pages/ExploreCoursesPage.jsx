@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react"
 import { exploreBackState } from "../utils/exploreBackNavigation"
-import { useNavigate, useSearchParams, useLocation, useParams } from "react-router-dom"
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom"
 import { Filter, X } from "lucide-react"
 
 import { useGetExploreCoursesQuery } from "@/store/api/coursesApi"
@@ -76,7 +76,6 @@ const ExploreCoursesPage = () => {
   const { t, language } = useLanguage()
   const { shouldReduceMotion } = useTabAnimation()
   const navigate = useNavigate()
-  const { lang } = useParams()
   const { pathname, key: catalogEntryKey } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const isWorkspace = pathname.startsWith("/workspace")
@@ -166,11 +165,7 @@ const ExploreCoursesPage = () => {
   ])
 
   // Explore Teachers API Query
-  const routeCommunityLanguage = normalizeExploreLanguage(lang)
-  const communityLanguage =
-    routeCommunityLanguage !== "all"
-      ? routeCommunityLanguage
-      : getStoredCommunityLanguage()
+  const communityLanguage = getStoredCommunityLanguage()
   const apiLanguage =
     selectedLanguage !== "all"
       ? selectedLanguage
@@ -375,9 +370,7 @@ const ExploreCoursesPage = () => {
 
   const exploreBasePath = isWorkspace
     ? "/workspace/explore-courses"
-    : lang
-      ? `/${lang}/explore-courses`
-      : "/explore-courses"
+    : "/explore-courses"
 
   const handleOpenCourseDetail = (course) => {
     if (!course?.id) return
@@ -447,8 +440,7 @@ const ExploreCoursesPage = () => {
   }
 
   const handleCopyCourseLink = (item) => {
-    const prefix = lang ? `/${lang}` : ""
-    const path = `${prefix}/explore-courses/details/${encodeURIComponent(String(item.id || item._id))}`
+    const path = `/explore-courses/details/${encodeURIComponent(String(item.id || item._id))}`
     return copyShareLink({
       url: path,
       successMessage: c.courseDetail?.linkCopied || "Link copied!",
@@ -457,8 +449,7 @@ const ExploreCoursesPage = () => {
   }
 
   const handleShareClass = (item) => {
-    const prefix = lang ? `/${lang}` : ""
-    const shareUrl = `${prefix}/explore-courses/class/${encodeURIComponent(String(item.id || item._id))}`
+    const shareUrl = `/explore-courses/class/${encodeURIComponent(String(item.id || item._id))}`
     return copyShareLink({
       url: shareUrl,
       successMessage: c.courseDetail?.linkCopied || "Link copied!",

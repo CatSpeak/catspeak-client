@@ -374,23 +374,6 @@ describe("ExploreCoursesPage communityLanguage default filter", () => {
     expect(mocks.modalProps.at(-1).initialLanguage).toBe("all")
   })
 
-  it("prefers the /:lang route param over localStorage when localStorage is empty or different", () => {
-    mocks.params = { lang: "ja" }
-    localStorage.setItem("communityLanguage", "zh")
-    const container = mount()
-
-    expect(mocks.catalogCalls.at(-1)).toMatchObject({
-      type: "courses",
-      language: "japanese",
-    })
-    expect(mocks.modalProps.at(-1).initialLanguage).toBe("all")
-
-    clickByText(container, "Teachers")
-    expect(mocks.teacherCalls.at(-1)).toMatchObject({
-      language: "japanese",
-    })
-  })
-
   it("honours an explicit ?language= query param and updates when filter modal applies a language", () => {
     localStorage.setItem("communityLanguage", "zh")
     mocks.searchParams = new URLSearchParams("type=all&language=en")

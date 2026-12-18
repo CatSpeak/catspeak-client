@@ -117,8 +117,7 @@ import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
 import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
-import { Navigate, redirect, useLocation } from "react-router-dom"
-import { getCommunityLang } from "@/shared/utils/navigation"
+import { Navigate, redirect } from "react-router-dom"
 import { AuthGuard, CommunityGuard, RoleGuard } from "@/shared/components"
 import RouteErrorBoundary from "@/shared/components/RouteErrorBoundary"
 import WorkspaceGuestGate from "@/features/navigation/components/WorkspaceGuestGate"
@@ -348,10 +347,21 @@ export const workspaceRoomsLangLoader = ({ params } = {}) => {
   return redirect("/workspace/rooms")
 }
 
-const CommunityExploreRedirect = () => {
-  const { pathname, search, hash } = useLocation()
-  const lang = getCommunityLang()
-  return <Navigate to={`/${lang}${pathname}${search}${hash}`} replace />
+// Legacy `/:lang/explore-courses/*` and `/:lang/explore/teachers/*` aliases →
+// canonical `/explore-courses/*` and `/explore/teachers/*` routes.
+const EXPLORE_LANG_ALIASES = new Set(["zh", "en", "ja", "vi", "vn"])
+
+export const exploreCoursesLangLoader = ({ params, request } = {}) => {
+  const lang = String(params?.lang || "").toLowerCase()
+  if (!EXPLORE_LANG_ALIASES.has(lang)) return null
+
+  const url = request?.url ? new URL(request.url, "http://localhost") : null
+  const rest = params?.["*"] ? `/${params["*"]}` : ""
+  const basePath = url?.pathname.includes("/explore/teachers")
+    ? `/explore/teachers${rest}`
+    : `/explore-courses${rest}`
+
+  return redirect(`${basePath}${url?.search || ""}`)
 }
 
 const routesConfig = [
@@ -444,35 +454,69 @@ const routesConfig = [
           },
           {
             path: "explore-courses",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
+                <ExploreCoursesPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore/teachers/:slugOrId",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute>
+                <TeacherPublicProfilePage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore-courses/teachers/:slugOrId",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute>
+                <TeacherPublicProfilePage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore/teachers/:slugOrId/competency",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute>
+                <TeacherCompetencyPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore-courses/teachers/:slugOrId/competency",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute>
+                <TeacherCompetencyPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore-courses/details/:id",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute fallback={<StudentCourseDetailSkeleton />}>
+                <StudentCourseDetailPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore-courses/class/:id",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <LazyRoute fallback={<StudentCourseDetailSkeleton isClass />}>
+                <PublicClassDetailPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "explore-courses/class/:id/checkout",
-            element: <CommunityExploreRedirect />,
+            element: (
+              <AuthGuard>
+                <LazyRoute fallback={<CheckoutClassSkeleton />}>
+                  <CheckoutClassPage />
+                </LazyRoute>
+              </AuthGuard>
+            ),
           },
           {
             path: "resources",
@@ -502,83 +546,21 @@ const routesConfig = [
         ],
       },
 
-      // Language-prefixed explore-courses routes
+      // Legacy language-prefixed explore-courses aliases → canonical routes.
       {
-        path: "/:lang",
-        element: <LanguageLayout />,
-        children: [
-          {
-            element: <MainLayout />,
-            children: [
-              {
-                path: "explore-courses",
-                element: (
-                  <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
-                    <ExploreCoursesPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore/teachers/:slugOrId",
-                element: (
-                  <LazyRoute>
-                    <TeacherPublicProfilePage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore-courses/teachers/:slugOrId",
-                element: (
-                  <LazyRoute>
-                    <TeacherPublicProfilePage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore/teachers/:slugOrId/competency",
-                element: (
-                  <LazyRoute>
-                    <TeacherCompetencyPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore-courses/teachers/:slugOrId/competency",
-                element: (
-                  <LazyRoute>
-                    <TeacherCompetencyPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore-courses/details/:id",
-                element: (
-                  <LazyRoute fallback={<StudentCourseDetailSkeleton />}>
-                    <StudentCourseDetailPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore-courses/class/:id",
-                element: (
-                  <LazyRoute fallback={<StudentCourseDetailSkeleton isClass />}>
-                    <PublicClassDetailPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "explore-courses/class/:id/checkout",
-                element: (
-                  <AuthGuard>
-                    <LazyRoute fallback={<CheckoutClassSkeleton />}>
-                      <CheckoutClassPage />
-                    </LazyRoute>
-                  </AuthGuard>
-                ),
-              },
-            ],
-          },
-        ],
+        path: "/:lang/explore-courses/*",
+        loader: exploreCoursesLangLoader,
+        element: <PageNotFound />,
+      },
+      {
+        path: "/:lang/explore-courses",
+        loader: exploreCoursesLangLoader,
+        element: <PageNotFound />,
+      },
+      {
+        path: "/:lang/explore/teachers/*",
+        loader: exploreCoursesLangLoader,
+        element: <PageNotFound />,
       },
 
       // Language-prefixed community route
