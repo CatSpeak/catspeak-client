@@ -7,7 +7,7 @@ import PostEditorModal from "./PostEditorModal"
 const mocks = vi.hoisted(() => ({
   user: {
     accountId: 12,
-    nickname: "Meo Con",
+    fullName: "Meo Con",
     avatarImageUrl: "",
   },
   editorCopy: {

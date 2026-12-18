@@ -104,12 +104,11 @@ const InvititeDropdown = ({
       return {
         ...userObj,
         accountId,
-        username: userObj.username || userObj.name || userObj.nickname,
+        username: userObj.fullName || userObj.username || userObj.name,
         email: userObj.email,
         avatarImageUrl:
           userObj.avatarImageUrl ||
-          userObj.avatarUrl ||
-          userObj.meetingAvatarUrl,
+          userObj.avatarUrl,
       }
     })
   }, [friendsResponse, activeMode])
@@ -140,12 +139,11 @@ const InvititeDropdown = ({
       return {
         ...userObj,
         accountId,
-        username: userObj.username || userObj.name || userObj.nickname,
+        username: userObj.fullName || userObj.username || userObj.name,
         email: userObj.email,
         avatarImageUrl:
           userObj.avatarImageUrl ||
-          userObj.avatarUrl ||
-          userObj.meetingAvatarUrl,
+          userObj.avatarUrl,
       }
     })
   }, [recResponse, activeMode, isRecMode])
@@ -265,7 +263,7 @@ const InvititeDropdown = ({
       <div className="w-full px-3 py-2 flex items-center justify-between rounded-xl text-left text-sm bg-transparent">
         <div className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0">
           <Avatar
-            src={user.avatarImageUrl || user.avatarUrl || user.meetingAvatarUrl}
+            src={user.avatarImageUrl || user.avatarUrl}
             name={user.username || user.name || option.label}
             size={32}
             clickable={false}

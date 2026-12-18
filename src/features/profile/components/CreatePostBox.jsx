@@ -166,8 +166,8 @@ const CreatePostBox = ({
         <div className="flex items-center gap-4 p-4">
           <Avatar
             size={40}
-            src={currentUser?.avatarImageUrl || currentUser?.avatarUrl}
-            name={currentUser?.nickname || currentUser?.username || "U"}
+            src={currentUser?.avatarImageUrl}
+            name={currentUser?.fullName || currentUser?.username || "U"}
           />
 
           <button

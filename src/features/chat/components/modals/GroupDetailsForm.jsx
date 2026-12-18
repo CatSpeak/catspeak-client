@@ -68,7 +68,7 @@ const GroupDetailsForm = ({
                 leftContent={
                   <Avatar
                     src={friend.avatarImageUrl}
-                    name={friend.nickname || friend.username}
+                    name={friend.fullName || friend.username}
                     size={40}
                     className={theme.avatarClass}
                   />
@@ -82,14 +82,14 @@ const GroupDetailsForm = ({
                     size="sm"
                     variant="transparent"
                     className="text-[#606060] dark:text-[#AAAAAA] hover:text-[#990011] dark:hover:text-red-400 hover:bg-[#E5E5E5] dark:hover:bg-[#272727] rounded-full shrink-0"
-                    aria-label={`Remove ${friend.nickname || friend.username}`}
+                    aria-label={`Remove ${friend.fullName || friend.username}`}
                   >
                     <Trash2 />
                   </IconButton>
                 }
               >
                 <p className="font-medium text-black dark:text-white truncate">
-                  {friend.nickname || friend.username}
+                  {friend.fullName || friend.username}
                 </p>
                 <p className="text-sm text-[#606060] dark:text-[#AAAAAA]">
                   {friend.level || t?.chat?.userPanel?.student || "Student"}

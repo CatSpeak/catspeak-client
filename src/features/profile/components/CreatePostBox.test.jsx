@@ -6,7 +6,7 @@ import CreatePostBox from "./CreatePostBox"
 
 const mocks = vi.hoisted(() => ({
   isAuthenticated: false,
-  user: { nickname: "Meo Con" },
+  user: { fullName: "Meo Con" },
   openAuthModal: vi.fn(),
 }))
 

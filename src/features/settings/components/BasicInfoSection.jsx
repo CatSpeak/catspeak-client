@@ -45,12 +45,12 @@ const BasicInfoSection = ({
           editLabel={t.profile?.personalInfo?.edit || "Edit"}
         />
 
-        {/* Nickname */}
+        {/* Full Name */}
         <EditableField
-          label={t.profile?.personalInfo?.nickname || "Nickname"}
-          value={formData.nickname}
-          name="nickname"
-          isEditing={editingField === "nickname"}
+          label={t.profile?.personalInfo?.fullName || "Họ và tên"}
+          value={formData.fullName}
+          name="fullName"
+          isEditing={editingField === "fullName"}
           isUpdating={isUpdating}
           onEdit={onEdit}
           onCancel={onCancel}

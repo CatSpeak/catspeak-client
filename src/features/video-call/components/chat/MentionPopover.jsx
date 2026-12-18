@@ -59,7 +59,7 @@ const MentionPopover = ({
           const meta = parseMetadata(p.metadata)
           const name =
             p.name ||
-            meta.nickname ||
+            meta.fullName ||
             meta.username ||
             p.identity ||
             "Thành viên"

@@ -196,7 +196,7 @@ export const authApi = baseApi.injectEndpoints({
             "roleName",
             "username",
             "fullName",
-            "avatarUrl",
+            "avatarImageUrl",
           ]
 
           // R1-2: Redux may still hold the user after another tab cleared

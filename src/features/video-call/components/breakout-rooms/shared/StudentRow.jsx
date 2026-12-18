@@ -32,12 +32,12 @@ const StudentRow = ({
     String(currentUser?.accountId) === String(studentId)
 
   const displayName =
-    student?.nickname ||
+    student?.fullName ||
     student?.username ||
     student?.name ||
     `User #${studentId}`
   const avatarSrc =
-    student?.meetingAvatarUrl || student?.avatarUrl || student?.avatarImageUrl
+    student?.avatarImageUrl || student?.avatarUrl
 
   const handleDragStart = (e) => {
     e.dataTransfer.setData(

@@ -173,7 +173,6 @@ const CommentItem = ({
   const authorName =
     comment.authorName ||
     comment.fullName ||
-    comment.nickname ||
     comment.username ||
     comment.author?.fullName ||
     comment.author?.username ||

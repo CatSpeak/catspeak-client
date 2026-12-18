@@ -14,7 +14,7 @@ const FriendRequestToast = ({
   const { t } = useLanguage()
   const [loadingAction, setLoadingAction] = useState(null) // "accept" | "decline" | null
 
-  const displayName = sender?.nickname || sender?.username || "Ai đó"
+  const displayName = sender?.fullName || sender?.username || "Ai đó"
   const avatarUrl = sender?.avatarImageUrl || sender?.avatarUrl
 
   const handleAction = async (action) => {

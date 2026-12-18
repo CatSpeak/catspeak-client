@@ -1772,14 +1772,9 @@ const routesConfig = [
                     path: "account",
                     element: (
                       <AuthGuard>
-                        <RoleGuard
-                          allowedRoles={["Student", "Admin"]}
-                          fallbackPath="/setting/system"
-                        >
-                          <LazyRoute>
-                            <AccountInfoPage />
-                          </LazyRoute>
-                        </RoleGuard>
+                        <LazyRoute>
+                          <AccountInfoPage />
+                        </LazyRoute>
                       </AuthGuard>
                     ),
                   },

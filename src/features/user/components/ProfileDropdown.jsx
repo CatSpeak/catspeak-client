@@ -389,15 +389,14 @@ const ProfileDropdown = () => {
               isFirst: false,
               isLast: false,
             })}
-            {!isTeacher &&
-              renderItem({
-                key: "accountInfo",
-                icon: <User />,
-                label: t.nav?.accountInfo || "Thông tin tài khoản",
-                onClick: handleAccountClick,
-                isFirst: false,
-                isLast: false,
-              })}
+            {renderItem({
+              key: "accountInfo",
+              icon: <User />,
+              label: t.nav?.accountInfo || "Thông tin tài khoản",
+              onClick: handleAccountClick,
+              isFirst: false,
+              isLast: false,
+            })}
             {renderItem({
               key: "instructor",
               icon: <GraduationCap />,
@@ -558,20 +557,21 @@ const ProfileDropdown = () => {
               <Avatar
                 size={40}
                 src={user?.avatarImageUrl}
-                alt={user?.username || "User"}
-                name={user?.nickname || user?.fullName || user?.username}
+                alt={user?.fullName || user?.username || "User"}
+                name={user?.fullName || user?.username}
               />
 
               <div className="min-w-0 flex flex-col justify-center">
                 <p className="m-0 truncate text-base font-semibold text-gray-900 dark:text-white">
                   {user?.fullName || user?.username || "User"}
                 </p>
-                {user?.nickname && (
-                  <p className="m-0 truncate text-sm text-gray-500 dark:text-[#AAAAAA] mt-0.5">
-                    {user.nickname} (
-                    {t.profile?.personalInfo?.nickname || "Biệt danh"})
-                  </p>
-                )}
+                {user?.fullName &&
+                  user?.username &&
+                  user.fullName.toLowerCase() !== user.username.toLowerCase() && (
+                    <p className="m-0 truncate text-xs text-gray-500 dark:text-[#AAAAAA] mt-0.5">
+                      @{user.username}
+                    </p>
+                  )}
               </div>
             </button>
           </div>
@@ -734,8 +734,8 @@ const ProfileDropdown = () => {
           <Avatar
             size={40}
             src={user?.avatarImageUrl}
-            alt={user?.username || "User"}
-            name={user?.nickname || user?.fullName || user?.username}
+            alt={user?.fullName || user?.username || "User"}
+            name={user?.fullName || user?.username}
           />
         </IconButton>
       )}

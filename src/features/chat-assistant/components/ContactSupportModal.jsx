@@ -33,7 +33,7 @@ export default function ContactSupportModal({ open, question, onClose }) {
 
   // Điền sẵn từ hồ sơ. Vẫn cho sửa: người dùng có thể muốn nhận trả lời ở hộp thư khác.
   const [email, setEmail] = useState(user?.email || "")
-  const [name, setName] = useState(user?.fullName || user?.nickname || user?.username || "")
+  const [name, setName] = useState(user?.fullName || user?.username || "")
   const [message, setMessage] = useState(
     question ? `${S.prefill || ""}\n\n"${question}"\n\n` : "",
   )

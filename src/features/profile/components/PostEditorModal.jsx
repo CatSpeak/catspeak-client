@@ -253,12 +253,11 @@ const PostEditorModal = ({
 
   const authorName =
     user?.fullName ||
-    user?.nickname ||
     user?.username ||
     user?.email?.split("@")[0] ||
     t.profile?.post?.editor?.authorFallback ||
     "CatSpeak"
-  const authorAvatarUrl = user?.avatarImageUrl || user?.avatarUrl || ""
+  const authorAvatarUrl = user?.avatarImageUrl || ""
   const selectedCommunityLabel =
     COMMUNITY_OPTIONS.find((option) => option.value === languageCommunity)
       ?.label || languageCommunity

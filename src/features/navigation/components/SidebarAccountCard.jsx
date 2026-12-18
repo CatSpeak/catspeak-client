@@ -2,6 +2,7 @@ import React from "react"
 import { Link, useLocation } from "react-router-dom"
 import { LogIn, UserRound } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
+import { getUserAvatarUrl, getUserDisplayName } from "@/shared/utils/userIdentity"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useAuth } from "@/features/auth"
@@ -48,8 +49,8 @@ const SidebarAccountCard = () => {
   }
 
   const accountId = user?.accountId ?? user?.id ?? user?.userId ?? ""
-  const displayName =
-    user?.nickname || user?.fullName || user?.username || nav.account || "User"
+  const displayName = getUserDisplayName(user, nav.account || "User")
+  const avatarUrl = getUserAvatarUrl(user)
   const profilePath = accountId
     ? `/workspace/profile/${accountId}`
     : "/workspace/profile"
@@ -76,8 +77,8 @@ const SidebarAccountCard = () => {
       <span className="relative inline-flex shrink-0">
         <Avatar
           size={40}
-          src={user?.avatarImageUrl || user?.avatarUrl}
-          name={user?.nickname || user?.fullName || user?.username}
+          src={avatarUrl}
+          name={displayName}
           alt={displayName}
           clickable={false}
           hoverScale={false}
