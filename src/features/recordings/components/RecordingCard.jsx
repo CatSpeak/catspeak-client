@@ -18,6 +18,8 @@ import toast from "react-hot-toast"
 import { RECORDING_STATUS } from "../constants/recordingStatus"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+import { downloadAuthenticatedFile } from "@/shared/utils/authenticatedMedia"
 
 /**
  * RecordingCard — displays a single recording with metadata and action buttons.
@@ -79,65 +81,28 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
     },
   })
 
-  // In dev, rewrite R2 URLs to go through Vite's proxy to avoid CORS issues.
-  // e.g. https://<account>.r2.cloudflarestorage.com/bucket/path → /r2/bucket/path
-  const proxyR2Url = (url) => {
-    if (!url || import.meta.env.PROD) return url
-    try {
-      const parsed = new URL(url)
-      if (parsed.host.includes("r2.cloudflarestorage.com")) {
-        return `/r2${parsed.pathname}${parsed.search}`
-      }
-    } catch {
-      /* not a valid URL, pass through */
-    }
-    return url
-  }
-
   const handleDownload = async (e) => {
     e.stopPropagation()
-    if (!fileUrl) return
+    const safeUrl = getSafeMediaUrl(fileUrl)
+    if (!safeUrl) return
 
-    const fetchUrl = proxyR2Url(fileUrl)
+    const dateStr = createdAt
+      ? new Date(createdAt).toISOString().slice(0, 10)
+      : "recording"
+    const fallbackName = `recording-${meetingId || recordingId}-${dateStr}.mp4`
 
     try {
-      const response = await fetch(fetchUrl)
-
-      if (!response.ok) {
-        console.error(
-          `[Recording] Download failed: ${response.status} ${response.statusText}`,
-        )
-        const safeUrl = getSafeExternalHttpUrl(fileUrl)
-        if (safeUrl) {
-          window.open(safeUrl, "_blank", "noopener,noreferrer")
-        }
-        return
-      }
-
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
-
-      let extension = "mp4" // Fallback extension
-      try {
-        const match = new URL(fileUrl).pathname.match(/\.([a-z0-9]+)$/i)
-        if (match) extension = match[1]
-      } catch {
-        console.warn("[Recording] Could not extract extension from fileUrl")
-      }
-
-      const link = document.createElement("a")
-      link.href = url
-      link.download = `recording-${meetingId || recordingId}-${new Date(createdAt).toISOString().slice(0, 10)}.${extension}`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
+      await downloadAuthenticatedFile(safeUrl, fallbackName)
     } catch (err) {
-      console.error("[Recording Debug] Network error:", err.message)
-      // Fallback: open in new tab (only for absolute http(s) URLs)
-      const safeUrl = getSafeExternalHttpUrl(fileUrl)
-      if (safeUrl) {
-        window.open(safeUrl, "_blank", "noopener,noreferrer")
+      console.error("[Recording] Download failed:", err?.message || err)
+      const externalUrl = getSafeExternalHttpUrl(fileUrl)
+      if (externalUrl) {
+        window.open(externalUrl, "_blank", "noopener,noreferrer")
+      } else {
+        toast.error(
+          t?.recordings?.actions?.downloadFailed ||
+            "Failed to download recording.",
+        )
       }
     }
   }

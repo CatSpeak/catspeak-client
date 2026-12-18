@@ -1,33 +1,28 @@
-import React from "react"
+import React, { useMemo } from "react"
 import Modal from "@/shared/components/ui/Modal"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
 
 /**
- * RecordingPlayer — modal video player using the presigned URL.
+ * RecordingPlayer — modal video player for call recordings.
  *
- * Uses a modal overlay which works well on both desktop and mobile.
- * The presigned URL is passed directly to <video src> — it expires
- * after 60 minutes, so this component should not persist the URL.
+ * Resolves protected `/api/livekit/recordings/...` paths to the API origin
+ * with Bearer auth via `useAuthenticatedMediaUrl`, and validates URLs via
+ * `getSafeMediaUrl`.
  */
 const RecordingPlayer = ({ open, onClose, recording, t }) => {
+  const fileUrl = recording?.fileUrl
+  const meetingId = recording?.meetingId
+  const recordingId = recording?.recordingId
+
+  const safeVideoUrl = useMemo(() => getSafeMediaUrl(fileUrl), [fileUrl])
+  const {
+    url: resolvedVideoUrl,
+    isLoading: isMediaLoading,
+    error: mediaAuthError,
+  } = useAuthenticatedMediaUrl(open ? safeVideoUrl : null)
+
   if (!recording) return null
-
-  const { fileUrl, meetingId, recordingId } = recording
-
-  // In dev, rewrite R2 URLs to go through Vite's proxy to avoid CORS issues.
-  const proxyR2Url = (url) => {
-    if (!url || import.meta.env.PROD) return url
-    try {
-      const parsed = new URL(url)
-      if (parsed.host.includes("r2.cloudflarestorage.com")) {
-        return `/r2${parsed.pathname}${parsed.search}`
-      }
-    } catch {
-      /* pass through */
-    }
-    return url
-  }
-
-  const videoSrc = proxyR2Url(fileUrl)
 
   return (
     <Modal
@@ -38,9 +33,36 @@ const RecordingPlayer = ({ open, onClose, recording, t }) => {
       bodyClassName="px-4 sm:px-6 pb-4 sm:pb-6 flex flex-col gap-2"
     >
       <div className="relative w-full bg-black rounded-xl overflow-hidden flex items-center justify-center min-h-[300px] max-h-[65vh]">
-        {fileUrl ? (
+        {!safeVideoUrl ? (
+          <div className="flex h-64 items-center justify-center text-gray-400">
+            <p>
+              {t?.recordings?.player?.videoNotAvailable ||
+                "Video file is not available."}
+            </p>
+          </div>
+        ) : isMediaLoading ? (
+          <div
+            role="status"
+            className="flex h-64 flex-col items-center justify-center gap-3 text-gray-300"
+          >
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/80 border-t-transparent" />
+            <p className="text-sm">
+              {t?.recordings?.player?.loadingVideo || "Loading video..."}
+            </p>
+          </div>
+        ) : mediaAuthError || !resolvedVideoUrl ? (
+          <div
+            role="alert"
+            className="flex h-64 items-center justify-center text-gray-300"
+          >
+            <p>
+              {t?.recordings?.player?.videoLoadError ||
+                "Unable to load recording video."}
+            </p>
+          </div>
+        ) : (
           <video
-            src={videoSrc}
+            src={resolvedVideoUrl}
             controls
             autoPlay
             playsInline
@@ -50,13 +72,6 @@ const RecordingPlayer = ({ open, onClose, recording, t }) => {
             {t?.recordings?.player?.browserNotSupported ||
               "Your browser does not support the video tag."}
           </video>
-        ) : (
-          <div className="flex h-64 items-center justify-center text-gray-400">
-            <p>
-              {t?.recordings?.player?.videoNotAvailable ||
-                "Video file is not available."}
-            </p>
-          </div>
         )}
       </div>
 

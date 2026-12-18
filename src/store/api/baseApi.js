@@ -4,6 +4,7 @@ import { setServerDown, setServerUp } from "../slices/serverStatusSlice"
 import { checkIsServerHealthy } from "@/shared/utils/healthCheck"
 import { isBrowserOffline } from "@/shared/utils/networkStatus"
 import { getBrowserTimeZone } from "@/shared/constants/timezones"
+import { getAuthItem } from "@/shared/utils/authStorage"
 import { defaultParamsSerializer } from "./utils/paramsSerializer"
 import {
   buildRateLimitErrorData,
@@ -144,6 +145,23 @@ const aiBaseQuery = fetchBaseQuery({
 
 // ─── Refresh logic ──────────────────────────────────────────────────
 let refreshPromise = null
+const CROSS_TAB_REFRESH_LOCK = "catspeak_auth_refresh_lock"
+
+async function withCrossTabRefreshLock(fn) {
+  if (typeof navigator !== "undefined" && typeof navigator.locks?.request === "function") {
+    return navigator.locks.request(CROSS_TAB_REFRESH_LOCK, () => fn())
+  }
+  return fn()
+}
+
+function isTimeoutFetchError(err) {
+  return (
+    err?.status === "TIMEOUT_ERROR" ||
+    (err?.status === "FETCH_ERROR" &&
+      typeof err?.error === "string" &&
+      err.error.includes(REQUEST_TIMEOUT_SENTINEL))
+  )
+}
 
 /** Expose the in-flight refresh promise so other modules (e.g. SignalR) can wait for it */
 export function getRefreshPromise() {
@@ -152,9 +170,9 @@ export function getRefreshPromise() {
 
 /**
  * Attempt to refresh the token. Returns true on success.
- * Uses a mutex so only one refresh happens at a time.
- * If requestToken is provided and the token in Redux has already changed,
- * it returns true immediately without calling the backend refresh endpoint.
+ * Uses an in-tab mutex + cross-tab Web Lock (`navigator.locks`) so only one
+ * tab refreshes at a time, and always prefers the latest credentials from
+ * browser storage over potentially stale in-memory Redux state.
  */
 export async function ensureRefresh(
   api,
@@ -180,194 +198,267 @@ export async function ensureRefresh(
     return refreshPromise
   }
 
-  // Snapshot the credentials RIGHT NOW — before any concurrent call can
-  // update them — so we send a matched token + refreshToken pair.
-  const { token, refreshToken } = api.getState().auth
-  const lsToken = token || localStorage.getItem("token")
-  const lsRefreshToken = refreshToken || localStorage.getItem("refreshToken")
-  const isInCall = Boolean(
-    api.getState?.().videoCall?.isInCall ||
-    (typeof window !== "undefined" && window.location.pathname.includes("/meet/")),
-  )
+  const tryAdoptFresherStorageCredentials = (baselineToken, baselineRefreshToken) => {
+    const latestStorageToken = getAuthItem("token")
+    const latestStorageRefresh = getAuthItem("refreshToken")
+    if (!latestStorageToken) return false
 
-  if (!lsRefreshToken || !lsToken) {
-    if (isInCall) {
-      console.warn(
+    const tokenChangedFromRequest =
+      Boolean(requestToken) && latestStorageToken !== requestToken
+    const tokenChangedFromBaseline =
+      Boolean(baselineToken) && latestStorageToken !== baselineToken
+    const refreshChangedFromBaseline =
+      Boolean(baselineRefreshToken) &&
+      Boolean(latestStorageRefresh) &&
+      latestStorageRefresh !== baselineRefreshToken
+
+    const isStorageTokenFresh =
+      tokenSecondsRemaining(latestStorageToken) > PROACTIVE_REFRESH_BUFFER
+
+    if (
+      (tokenChangedFromRequest && isStorageTokenFresh) ||
+      ((tokenChangedFromBaseline || refreshChangedFromBaseline) && isStorageTokenFresh)
+    ) {
+      api.dispatch(
+        setCredentials({
+          token: latestStorageToken,
+          ...(latestStorageRefresh ? { refreshToken: latestStorageRefresh } : {}),
+        }),
+      )
+      console.info(
         AUTH_LOG,
-        "No refresh token available during active call — suppressing immediate logout",
+        "Adopted newer credentials rotated by another tab — skipping refresh HTTP call",
         { reason },
       )
-      return false
+      return true
     }
-    console.warn(AUTH_LOG, "No refresh token available — logging out")
-    api.dispatch(logout())
+
     return false
   }
 
-  console.info(
-    AUTH_LOG,
-    `Starting token refresh (reason: ${reason}, isInCall: ${isInCall})`,
-    `token prefix: ${lsToken?.substring(0, 12)}...`,
-    `refreshPrefix: ${lsRefreshToken?.substring(0, 12)}...`,
-  )
+  const initialAuth = api.getState?.().auth || {}
+  const initialToken = initialAuth.token
+  const initialRefreshToken = initialAuth.refreshToken
 
-  refreshPromise = (async () => {
+  // Fast path before acquiring cross-tab lock: another tab may already have rotated tokens
+  if (tryAdoptFresherStorageCredentials(initialToken, initialRefreshToken)) {
+    return true
+  }
+
+  refreshPromise = withCrossTabRefreshLock(async () => {
+    // Re-check inside cross-tab lock in case another tab rotated while we waited
+    if (tryAdoptFresherStorageCredentials(initialToken, initialRefreshToken)) {
+      return true
+    }
+
+    // Always prefer browser storage (shared across tabs) over in-memory Redux state
+    const latestAuth = api.getState?.().auth || {}
+    const lsToken = getAuthItem("token") || latestAuth.token
+    const lsRefreshToken = getAuthItem("refreshToken") || latestAuth.refreshToken
+    const isInCall = Boolean(
+      api.getState?.().videoCall?.isInCall ||
+        (typeof window !== "undefined" &&
+          window.location.pathname.includes("/meet/")),
+    )
+
+    if (!lsRefreshToken || !lsToken) {
+      if (isInCall) {
+        console.warn(
+          AUTH_LOG,
+          "No refresh token available during active call — suppressing immediate logout",
+          { reason },
+        )
+        return false
+      }
+      console.warn(AUTH_LOG, "No refresh token available — logging out")
+      api.dispatch(logout())
+      return false
+    }
+
+    console.info(
+      AUTH_LOG,
+      `Starting token refresh (reason: ${reason}, isInCall: ${isInCall})`,
+      `token prefix: ${lsToken?.substring(0, 12)}...`,
+      `refreshPrefix: ${lsRefreshToken?.substring(0, 12)}...`,
+    )
+
     const MAX_RETRIES = 2
     let attempt = 0
 
-    try {
-      while (attempt <= MAX_RETRIES) {
-        try {
-          const refreshResult = await baseQuery(
-            {
-              url: "/Auth/refresh-token",
-              method: "POST",
-              body: { token: lsToken, refreshToken: lsRefreshToken },
-            },
-            api,
-            { ...extraOptions, skipAuthHeader: true },
-          )
+    while (attempt <= MAX_RETRIES) {
+      try {
+        const refreshResult = await baseQuery(
+          {
+            url: "/Auth/refresh-token",
+            method: "POST",
+            body: { token: lsToken, refreshToken: lsRefreshToken },
+          },
+          api,
+          { ...extraOptions, skipAuthHeader: true },
+        )
 
-          if (refreshResult.error) {
-            const status = refreshResult.error.status
-            const errData = refreshResult.error.data
+        if (refreshResult.error) {
+          const status = refreshResult.error.status
+          const errData = refreshResult.error.data
 
-            const isServerError =
-              status === "FETCH_ERROR" ||
-              (typeof status === "number" && status >= 500)
+          // Timeout and HTTP 429 are transient contention/network issues:
+          // NEVER log the user out or wipe refreshToken.
+          if (isTimeoutFetchError(refreshResult.error) || status === 429) {
+            console.warn(
+              AUTH_LOG,
+              `Refresh encountered transient ${status === 429 ? "HTTP 429" : "timeout"} — preserving session`,
+              { reason, isInCall },
+            )
+            return false
+          }
 
-            // Mạng của người học đang rớt: không thử lại, không gắn cờ máy chủ lỗi.
-            if (isServerError && isBrowserOffline()) {
+          const isServerError =
+            status === "FETCH_ERROR" ||
+            (typeof status === "number" && status >= 500)
+
+          // Mạng của người học đang rớt: không thử lại, không gắn cờ máy chủ lỗi.
+          if (isServerError && isBrowserOffline()) {
+            console.warn(
+              AUTH_LOG,
+              `Refresh failed offline (${status}) — client network down, skipping server-down flag`,
+            )
+            return false
+          }
+
+          if (isServerError && attempt < MAX_RETRIES) {
+            attempt++
+            console.warn(
+              AUTH_LOG,
+              `Refresh attempt ${attempt} failed with ${status}. Retrying in ${attempt * 1000}ms...`,
+            )
+            await new Promise((res) => setTimeout(res, attempt * 1000))
+            continue
+          }
+
+          if (isServerError) {
+            const isHealthy = await checkIsServerHealthy()
+            if (!isHealthy) {
               console.warn(
                 AUTH_LOG,
-                `Refresh failed offline (${status}) — client network down, skipping server-down flag`,
-              )
-              return false
-            }
-
-            if (isServerError && attempt < MAX_RETRIES) {
-              attempt++
-              console.warn(
-                AUTH_LOG,
-                `Refresh attempt ${attempt} failed with ${status}. Retrying in ${attempt * 1000}ms...`,
-              )
-              await new Promise((res) => setTimeout(res, attempt * 1000))
-              continue
-            }
-
-            if (isServerError) {
-              const isHealthy = await checkIsServerHealthy()
-              if (!isHealthy) {
-                console.warn(
-                  AUTH_LOG,
-                  `Refresh failed with server/network error (${status}) — server down, skipping logout`,
-                  { reason },
-                )
-                api.dispatch(setServerDown())
-                return false
-              }
-
-              console.warn(
-                AUTH_LOG,
-                `Refresh failed with server error (${status}) but server is healthy`,
-                { reason, isInCall },
-              )
-              if (isInCall || reason === "call-heartbeat" || reason === "proactive") {
-                return false
-              }
-              api.dispatch(logout())
-              return false
-            }
-
-            // Only keep active call alive for transient errors; force logout on fatal revocation
-            const isFatalRevocation = isFatalTokenRevocationError(errData)
-
-            if (isInCall && !isFatalRevocation) {
-              console.warn(
-                AUTH_LOG,
-                `Refresh returned status ${status} while in active call — suppressing logout to protect call`,
-                { reason, errData },
-              )
-              return false
-            }
-
-            if (isFatalRevocation) {
-              console.error(
-                AUTH_LOG,
-                "Fatal token revocation/reuse detected during refresh — logging out",
-                { reason, errData },
-              )
-              api.dispatch(logout())
-              return false
-            }
-
-            const remaining = tokenSecondsRemaining(lsToken)
-            // If token is still valid or it's a proactive / heartbeat refresh, NEVER logout
-            if (reason === "proactive" || reason === "call-heartbeat" || remaining > 0) {
-              console.warn(
-                AUTH_LOG,
-                `Refresh returned status ${status} during ${reason} check, but access token is still valid (${Math.round(remaining)}s remaining) — skipping premature logout`,
+                `Refresh failed with server/network error (${status}) — server down, skipping logout`,
                 { reason },
               )
+              api.dispatch(setServerDown())
               return false
             }
 
+            console.warn(
+              AUTH_LOG,
+              `Refresh failed with server error (${status}) but server is healthy`,
+              { reason, isInCall },
+            )
+            if (isInCall || reason === "call-heartbeat" || reason === "proactive") {
+              return false
+            }
+            api.dispatch(logout())
+            return false
+          }
+
+          // Only keep active call alive for transient errors; force logout on fatal revocation
+          const isFatalRevocation = isFatalTokenRevocationError(errData)
+
+          if (isInCall && !isFatalRevocation) {
+            console.warn(
+              AUTH_LOG,
+              `Refresh returned status ${status} while in active call — suppressing logout to protect call`,
+              { reason, errData },
+            )
+            return false
+          }
+
+          if (isFatalRevocation) {
             console.error(
               AUTH_LOG,
-              `Refresh failed with status ${status} — logging out`,
+              "Fatal token revocation/reuse detected during refresh — logging out",
               { reason, errData },
             )
             api.dispatch(logout())
             return false
           }
 
-          const payload = refreshResult.data?.data || refreshResult.data
-          if (payload?.token) {
-            api.dispatch(setCredentials(payload))
-            console.info(
-              AUTH_LOG,
-              "Token refresh successful — new credentials stored",
-            )
-            return true
-          }
-
-          console.error(AUTH_LOG, "Refresh returned no data", {
-            reason,
-            isInCall,
-          })
-          if (!isInCall) {
-            api.dispatch(logout())
-          }
-          return false
-        } catch (err) {
-          if (attempt < MAX_RETRIES) {
-            attempt++
+          const remaining = tokenSecondsRemaining(lsToken)
+          // If token is still valid or it's a proactive / heartbeat refresh, NEVER logout
+          if (reason === "proactive" || reason === "call-heartbeat" || remaining > 0) {
             console.warn(
               AUTH_LOG,
-              `Refresh threw exception on attempt ${attempt}. Retrying in ${attempt * 1000}ms...`,
-              err,
+              `Refresh returned status ${status} during ${reason} check, but access token is still valid (${Math.round(remaining)}s remaining) — skipping premature logout`,
+              { reason },
             )
-            await new Promise((res) => setTimeout(res, attempt * 1000))
-            continue
+            return false
           }
 
-          console.error(AUTH_LOG, "Refresh threw an exception — logging out", {
-            reason,
-            err,
-            isInCall,
-          })
-          if (!isInCall && reason !== "proactive" && reason !== "call-heartbeat") {
-            api.dispatch(logout())
-          }
+          console.error(
+            AUTH_LOG,
+            `Refresh failed with status ${status} — logging out`,
+            { reason, errData },
+          )
+          api.dispatch(logout())
           return false
         }
-      }
 
-      return false
-    } finally {
-      refreshPromise = null
+        const payload = refreshResult.data?.data || refreshResult.data
+        if (payload?.token) {
+          api.dispatch(setCredentials(payload))
+          console.info(
+            AUTH_LOG,
+            "Token refresh successful — new credentials stored",
+          )
+          return true
+        }
+
+        console.error(AUTH_LOG, "Refresh returned no data", {
+          reason,
+          isInCall,
+        })
+        if (!isInCall) {
+          api.dispatch(logout())
+        }
+        return false
+      } catch (err) {
+        if (
+          typeof err?.message === "string" &&
+          err.message.includes(REQUEST_TIMEOUT_SENTINEL)
+        ) {
+          console.warn(
+            AUTH_LOG,
+            "Refresh timed out — preserving session without logout",
+            { reason, isInCall },
+          )
+          return false
+        }
+
+        if (attempt < MAX_RETRIES) {
+          attempt++
+          console.warn(
+            AUTH_LOG,
+            `Refresh threw exception on attempt ${attempt}. Retrying in ${attempt * 1000}ms...`,
+            err,
+          )
+          await new Promise((res) => setTimeout(res, attempt * 1000))
+          continue
+        }
+
+        console.error(AUTH_LOG, "Refresh threw an exception — logging out", {
+          reason,
+          err,
+          isInCall,
+        })
+        if (!isInCall && reason !== "proactive" && reason !== "call-heartbeat") {
+          api.dispatch(logout())
+        }
+        return false
+      }
     }
-  })()
+
+    return false
+  }).finally(() => {
+    refreshPromise = null
+  })
 
   return refreshPromise
 }

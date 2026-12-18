@@ -860,10 +860,20 @@ const GlobalCallContent = ({
     allowMemberRecording,
   })
 
+  const isRecordingStarter = Boolean(
+    isRecording &&
+      startedByAccountId != null &&
+      ((user?.accountId != null &&
+        String(startedByAccountId) === String(user.accountId)) ||
+        (localParticipant?.identity != null &&
+          String(startedByAccountId) === String(localParticipant.identity))),
+  )
+
   const recordingStatus = useRecordingStatus(
     isRecording,
     recordingState.confirmStopRecording,
     sessionId,
+    { isRecordingStarter },
   )
 
   const subtitleControls = useSubtitleControls({

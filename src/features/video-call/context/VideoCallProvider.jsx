@@ -98,15 +98,29 @@ export const VideoCallProvider = ({ children }) => {
   )
   const isNumericRoomId = !isNaN(Number(roomId)) && Number(roomId) > 0
 
+  // Check if there's already an active global call for this room BEFORE running
+  // direct-URL expiration checks (server policy: active occupants in overtime
+  // rooms are never kicked).
+  const { isInCall, callInfo } = useSelector((s) => s.videoCall)
+  const isReturningToCall =
+    isInCall && callInfo?.roomId && String(callInfo.roomId) === String(roomId)
+
   // ── Room Expiration Check for Direct URL Access ──
   const { data: rawRoomData, isLoading: isLoadingRoomDataCheck } =
     useGetRoomByIdQuery(roomId, {
-      skip: !roomId || !user || isClassRoom || isLearningPathRoom || !isNumericRoomId,
+      skip:
+        !roomId ||
+        !user ||
+        isClassRoom ||
+        isLearningPathRoom ||
+        !isNumericRoomId ||
+        isReturningToCall,
     })
 
   const currentRoomObj = rawRoomData?.data || rawRoomData
 
   useEffect(() => {
+    if (isReturningToCall || isInCall) return
     if (!currentRoomObj || isLoadingRoomDataCheck) return
 
     if (isRoomExpired(currentRoomObj)) {
@@ -117,12 +131,15 @@ export const VideoCallProvider = ({ children }) => {
       const communityLang = getCommunityLang(language)
       navigate(`/${communityLang}/community`, { replace: true })
     }
-  }, [currentRoomObj, isLoadingRoomDataCheck, language, navigate, t])
-
-  // Check if there's already an active global call for this room
-  const { isInCall, callInfo } = useSelector((s) => s.videoCall)
-  const isReturningToCall =
-    isInCall && callInfo?.roomId && String(callInfo.roomId) === String(roomId)
+  }, [
+    isReturningToCall,
+    isInCall,
+    currentRoomObj,
+    isLoadingRoomDataCheck,
+    language,
+    navigate,
+    t,
+  ])
 
   // If returning to an active call, exit PiP and render children directly.
   // The global provider already has LiveKitRoom + context running.
@@ -220,7 +237,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
   const [verifyJoinRoom, { isLoading: isVerifying }] =
     useVerifyJoinRoomMutation()
 
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user: authUser } = useAuth()
   const { isTeacher: isRoleTeacher, isRoleResolved } = useRoleOverride()
 
   // --- User data ---
@@ -228,7 +245,9 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     undefined,
     { skip: !isAuthenticated },
   )
-  const user = userData?.data ?? userData ?? null
+  // Fallback to cached Redux auth user so a transient /api/user-profile error
+  // never bounces an authenticated caller back to login.
+  const user = userData?.data ?? userData ?? authUser ?? null
 
   const isClassRoom = roomId && roomId.startsWith("class-")
   const classId = isClassRoom ? roomId.replace("class-", "") : null
@@ -930,7 +949,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
   )
 
   // Loading user data
-  if (isLoadingUser) {
+  if (isLoadingUser && !user) {
     return (
       <VideoCallLoading
         message={t?.rooms?.waitingScreen?.loadingRoom || "Loading room..."}

@@ -47,7 +47,6 @@ const CheckoutPage = () => {
     currentUser?.fullName ||
     currentUser?.fullname ||
     currentUser?.username ||
-    currentUser?.nickname ||
     currentUser?.name ||
     ""
 
@@ -79,7 +78,6 @@ const CheckoutPage = () => {
         user.fullName ||
         user.fullname ||
         user.username ||
-        user.nickname ||
         user.name ||
         ""
       const userEmail = user.email || ""

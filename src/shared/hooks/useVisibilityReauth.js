@@ -12,6 +12,7 @@ import {
   tokenSecondsRemaining,
   PROACTIVE_REFRESH_BUFFER,
 } from "@/store/api/baseApi"
+import { getAuthStorageMode } from "@/shared/utils/authStorage"
 
 /**
  * Hook to proactively refresh authentication token when tab becomes visible or receives focus,
@@ -41,6 +42,8 @@ export function useVisibilityReauth() {
     }
 
     const handleStorageChange = (e) => {
+      if (getAuthStorageMode() === "session") return
+
       if (e.key === "token" || e.key === "refreshToken" || e.key === "user") {
         const lsToken = localStorage.getItem("token")
         const lsRefreshToken = localStorage.getItem("refreshToken")
@@ -49,7 +52,10 @@ export function useVisibilityReauth() {
         if (!lsToken) {
           console.info("[AuthVisibilitySync] Token removed in another tab — syncing logout")
           store.dispatch(logout())
-        } else if (lsToken !== store.getState().auth?.token) {
+        } else if (
+          lsToken !== store.getState().auth?.token ||
+          (lsRefreshToken && lsRefreshToken !== store.getState().auth?.refreshToken)
+        ) {
           console.info("[AuthVisibilitySync] Token updated in another tab — syncing credentials")
           try {
             const user = userStr ? JSON.parse(userStr) : store.getState().auth?.user

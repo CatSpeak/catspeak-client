@@ -47,7 +47,7 @@ const NewChatModal = ({ open, onClose, onConversationCreated }) => {
     return arr.filter(
       (f) =>
         f.username?.toLowerCase().includes(q) ||
-        f.nickname?.toLowerCase().includes(q),
+        f.fullName?.toLowerCase().includes(q),
     )
   }, [friendsResponse, newChatSearch])
 
@@ -177,13 +177,13 @@ const NewChatModal = ({ open, onClose, onConversationCreated }) => {
                       leftContent={
                         <Avatar
                           src={friend.avatarImageUrl}
-                          name={friend.nickname || friend.username}
+                          name={friend.fullName || friend.username}
                           size={40}
                           className={theme.avatarClass}
                         />
                       }
                     >
-                      <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.nickname || friend.username}</p>
+                      <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.fullName || friend.username}</p>
                       <p className="text-sm text-[#606060] dark:text-[#AAAAAA]">
                         {friend.isTeacher
                           ? (t?.chat?.userPanel?.teacher || "Giảng viên")

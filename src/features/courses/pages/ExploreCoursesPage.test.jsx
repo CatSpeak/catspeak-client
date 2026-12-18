@@ -27,12 +27,17 @@ const mocks = vi.hoisted(() => ({
   refetchCatalog: vi.fn(),
   copyShareLink: vi.fn(),
   pathname: "/",
+  params: {},
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => {
   const router = await importOriginal()
   return {
     ...router,
+    useParams: () => ({
+      ...router.useParams(),
+      ...(mocks.params || {}),
+    }),
     useSearchParams: () => {
       const [params, setParams] = router.useSearchParams()
       return [params, (...args) => {
@@ -211,6 +216,7 @@ beforeEach(() => {
   mocks.refetchCatalog.mockClear()
   mocks.copyShareLink.mockClear()
   mocks.pathname = "/explore-courses"
+  mocks.params = {}
   localStorage.removeItem("communityLanguage")
   vi.stubGlobal("IntersectionObserver", MockIntersectionObserver)
 })
@@ -337,16 +343,56 @@ describe("Explore Courses category tabs", () => {
   })
 })
 
-describe("BUG-13: ExploreCoursesPage language filter defaults to all", () => {
-  it("omits language when no URL language is selected, even if communityLanguage is set", () => {
-    localStorage.setItem("communityLanguage", "zh")
+describe("ExploreCoursesPage communityLanguage default filter", () => {
+  it("omits language when neither URL language nor communityLanguage is set", () => {
     renderToStaticMarkup(renderPage())
 
     expect(mocks.catalogCalls[0].language).toBeUndefined()
     expect(mocks.teacherCalls[0].language).toBeUndefined()
   })
 
+  it("filters courses, classes, and teachers by communityLanguage by default without pre-selecting it in the modal", () => {
+    localStorage.setItem("communityLanguage", "zh")
+    const container = mount()
+
+    expect(mocks.catalogCalls.at(-1)).toMatchObject({
+      type: "courses",
+      language: "chinese",
+    })
+    expect(mocks.modalProps.at(-1).initialLanguage).toBe("all")
+
+    clickByText(container, "Classes")
+    expect(mocks.catalogCalls.at(-1)).toMatchObject({
+      type: "classes",
+      language: "chinese",
+    })
+
+    clickByText(container, "Teachers")
+    expect(mocks.teacherCalls.at(-1)).toMatchObject({
+      language: "chinese",
+    })
+    expect(mocks.modalProps.at(-1).initialLanguage).toBe("all")
+  })
+
+  it("prefers the /:lang route param over localStorage when localStorage is empty or different", () => {
+    mocks.params = { lang: "ja" }
+    localStorage.setItem("communityLanguage", "zh")
+    const container = mount()
+
+    expect(mocks.catalogCalls.at(-1)).toMatchObject({
+      type: "courses",
+      language: "japanese",
+    })
+    expect(mocks.modalProps.at(-1).initialLanguage).toBe("all")
+
+    clickByText(container, "Teachers")
+    expect(mocks.teacherCalls.at(-1)).toMatchObject({
+      language: "japanese",
+    })
+  })
+
   it("honours an explicit ?language= query param and updates when filter modal applies a language", () => {
+    localStorage.setItem("communityLanguage", "zh")
     mocks.searchParams = new URLSearchParams("type=all&language=en")
     const container = mount()
 
@@ -362,7 +408,7 @@ describe("BUG-13: ExploreCoursesPage language filter defaults to all", () => {
     expect(mocks.setSearchParams).toHaveBeenCalled()
   })
 
-  it("resets language back to undefined when clearing filters", () => {
+  it("resets language back to communityLanguage (or undefined if unset) when clearing filters", () => {
     const container = mount()
 
     clickByText(container, "apply-english-language")

@@ -420,4 +420,68 @@ describe("TASK-185 / TASK-183 registration trigger flag", () => {
     expect(sessionStorage.getItem("catspeak_just_registered")).toBeNull()
     expect(store.getState().auth.token).toBe(token)
   })
+
+  it("sends current refreshToken in POST /Auth/logout body for single-session logout", async () => {
+    const store = buildStore()
+    const token = makeJwt("logout-session")
+    store.dispatch(
+      setCredentials({ token, refreshToken: "rt-current-device" }),
+    )
+
+    let sentBody = null
+    globalThis.fetch = vi.fn(async (input, init) => {
+      const text =
+        input instanceof Request ? await input.clone().text() : init?.body
+      sentBody = text ? JSON.parse(text) : null
+      return new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    })
+
+    await store.dispatch(authApi.endpoints.logout.initiate()).unwrap()
+
+    expect(sentBody).toEqual({ refreshToken: "rt-current-device" })
+    expect(localStorage.getItem("refreshToken")).toBeNull()
+  })
+
+  it("strips remember flag from login request body and uses sessionStorage when remember is false", async () => {
+    const store = buildStore()
+    const token = makeJwt("session-only")
+
+    let sentBody = null
+    globalThis.fetch = vi.fn(async (input, init) => {
+      const text =
+        input instanceof Request ? await input.clone().text() : init?.body
+      sentBody = text ? JSON.parse(text) : null
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            token,
+            refreshToken: "rt-session-only",
+            user: { accountId: 5, accountType: "Student" },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )
+    })
+
+    await store
+      .dispatch(
+        authApi.endpoints.login.initiate({
+          email: "quang@catspeak.vn",
+          password: "secret",
+          remember: false,
+        }),
+      )
+      .unwrap()
+
+    expect(sentBody).toEqual({
+      email: "quang@catspeak.vn",
+      password: "secret",
+    })
+    expect(localStorage.getItem("token")).toBeNull()
+    expect(sessionStorage.getItem("token")).toBe(token)
+  })
 })

@@ -87,7 +87,6 @@ const PlacementResultPage = () => {
     user?.fullName ||
     user?.name ||
     user?.username ||
-    user?.nickname ||
     copy.studentFallback
 
   const handleShare = useCallback(() => {

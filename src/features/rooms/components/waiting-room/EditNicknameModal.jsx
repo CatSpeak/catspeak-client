@@ -12,13 +12,12 @@ const EditNicknameModal = ({ open, onClose, user, t }) => {
 
   useEffect(() => {
     if (open) {
-      const initialName =
-        user?.nickname || user?.fullName || user?.username || ""
+      const initialName = user?.fullName || user?.username || ""
       queueMicrotask(() => {
         setTempName(initialName)
       })
     }
-  }, [open, user?.nickname, user?.fullName, user?.username])
+  }, [open, user?.fullName, user?.username])
 
   const handleSaveName = async () => {
     if (!tempName.trim()) {
@@ -26,15 +25,15 @@ const EditNicknameModal = ({ open, onClose, user, t }) => {
       return
     }
     try {
-      await updateProfile({ nickname: tempName.trim() }).unwrap()
+      await updateProfile({ fullName: tempName.trim() }).unwrap()
       toast.success(
         t?.rooms?.waitingScreen?.updateNameSuccess ||
-          "Nickname updated successfully",
+          "Name updated successfully",
       )
       onClose()
     } catch {
       toast.error(
-        t?.rooms?.waitingScreen?.updateNameError || "Failed to update nickname",
+        t?.rooms?.waitingScreen?.updateNameError || "Failed to update name",
       )
     }
   }
@@ -75,7 +74,9 @@ const EditNicknameModal = ({ open, onClose, user, t }) => {
         value={tempName}
         onChange={(e) => setTempName(e.target.value)}
         placeholder={
-          t?.rooms?.waitingScreen?.namePlaceholder || "Enter nickname"
+          t?.rooms?.waitingScreen?.fullNamePlaceholder ||
+          t?.profile?.personalInfo?.enterFullName ||
+          "Enter your name"
         }
         autoFocus
         onKeyDown={(e) => {

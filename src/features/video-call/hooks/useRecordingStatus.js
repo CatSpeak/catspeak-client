@@ -2,32 +2,55 @@ import { useState, useEffect, useRef } from "react"
 import { useGetStorageQuery } from "@/store/api/recordingsApi"
 import toast from "react-hot-toast"
 
-export const useRecordingStatus = (isRecording, onStopRecording, sessionId) => {
+// Live Egress encoding is 2500 kbps video + 128 kbps audio = 2628 kbps
+// 2628 kbps = 328.5 KB/sec ≈ 0.3208 MB/sec (aligned with backend EgressService & RecordingLimitWorker)
+const MB_PER_SECOND = 328.5 / 1024
+
+export const useRecordingStatus = (
+  isRecording,
+  onStopRecording,
+  sessionId,
+  options = {},
+) => {
+  const { isRecordingStarter = true } = options
+  const shouldMonitorQuota = Boolean(isRecording && isRecordingStarter)
+
   const { data: storage } = useGetStorageQuery(sessionId ?? undefined, {
-    skip: !isRecording,
+    skip: !shouldMonitorQuota,
   })
 
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [prevIsRecording, setPrevIsRecording] = useState(isRecording)
   const timerRef = useRef(null)
+  const hasAutoStoppedRef = useRef(false)
+  const onStopRecordingRef = useRef(onStopRecording)
+
+  // Reset elapsed timer synchronously on recording toggle (avoids setState in effect)
+  if (isRecording !== prevIsRecording) {
+    setPrevIsRecording(isRecording)
+    setElapsedSeconds(0)
+  }
+
+  useEffect(() => {
+    onStopRecordingRef.current = onStopRecording
+  }, [onStopRecording])
 
   // Timer logic
   useEffect(() => {
+    hasAutoStoppedRef.current = false
     if (isRecording) {
-      setElapsedSeconds(0)
       timerRef.current = setInterval(() => {
         setElapsedSeconds((prev) => prev + 1)
       }, 1000)
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current)
-        timerRef.current = null
-      }
-      setElapsedSeconds(0)
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
     }
 
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current)
+        timerRef.current = null
       }
     }
   }, [isRecording])
@@ -38,10 +61,6 @@ export const useRecordingStatus = (isRecording, onStopRecording, sessionId) => {
     const secs = totalSecs % 60
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
   }
-
-  // Live Egress bitrate is ~564 kbps (500 kbps video + 64 kbps audio)
-  // 564 kbps = 70.5 KB/sec = 0.0688 MB/sec
-  const MB_PER_SECOND = 70.5 / 1024
 
   const baseUsedMb = storage?.usedMb ?? 0
 
@@ -65,16 +84,23 @@ export const useRecordingStatus = (isRecording, onStopRecording, sessionId) => {
   const isDanger = usagePercent >= 90
   const isWarning = usagePercent >= 80 && usagePercent < 90
 
-  // Quota auto-stop safety guard — only fire when there is a real limit > 0
+  // Quota auto-stop safety guard — only fire once on the recording starter when limit > 0
   useEffect(() => {
-    if (isRecording && limitMb != null && limitMb > 0 && totalUsedMb >= limitMb) {
+    if (
+      shouldMonitorQuota &&
+      !hasAutoStoppedRef.current &&
+      limitMb != null &&
+      limitMb > 0 &&
+      totalUsedMb >= limitMb
+    ) {
+      hasAutoStoppedRef.current = true
       toast.error(
         `Recording stopped automatically. CatSpeak storage limit (${limitMb}MB) reached.`,
         { icon: "⚠️", duration: 5000 },
       )
-      onStopRecording?.()
+      onStopRecordingRef.current?.()
     }
-  }, [isRecording, totalUsedMb, limitMb, onStopRecording])
+  }, [shouldMonitorQuota, totalUsedMb, limitMb])
 
   return {
     elapsedSeconds,

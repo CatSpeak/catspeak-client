@@ -1,26 +1,23 @@
 import { createSlice } from "@reduxjs/toolkit"
 import { clearPlacementCache } from "@/features/placement-test/utils/sessionStorage"
 import { clearRoomAiChatStorage } from "@/features/video-call/hooks/useAiMessages"
+import {
+  clearAuthCredentialsStorage,
+  getAuthItem,
+  persistAuthCredentials,
+} from "@/shared/utils/authStorage"
 
-// Helper to safely parse user from localStorage
+// Helper to safely parse user from active auth storage (localStorage or sessionStorage)
 const getUserFromStorage = () => {
   try {
-    if (typeof localStorage === "undefined") return null
-    const userStr = localStorage.getItem("user")
+    const userStr = getAuthItem("user")
     return userStr ? JSON.parse(userStr) : null
   } catch {
     return null
   }
 }
 
-const getStorageItem = (key) => {
-  try {
-    if (typeof localStorage === "undefined") return null
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
+const getStorageItem = (key) => getAuthItem(key)
 
 const initialState = {
   user: getUserFromStorage(),
@@ -59,23 +56,22 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials: (state, action) => {
-      const { user, token, refreshToken } = action.payload
+      const { user, token, refreshToken, remember } = action.payload
 
       if (user !== undefined) state.user = user
       if (token) state.token = token
       if (refreshToken) state.refreshToken = refreshToken
       state.status = "succeeded"
 
-      if (typeof localStorage !== "undefined") {
-        // TODO(security) — Phase 2B (D2-01 / CS-21): migrate refreshToken (and
-        // ideally the access token) to HttpOnly; Secure; SameSite cookies and
-        // keep only a short-lived access token in memory. localStorage is kept
-        // in Phase 2A on purpose; the XSS sinks on this origin are closed.
-        if (state.user) localStorage.setItem("user", JSON.stringify(state.user))
-        if (state.token) localStorage.setItem("token", state.token)
-        if (state.refreshToken)
-          localStorage.setItem("refreshToken", state.refreshToken)
-      }
+      // TODO(security) — Phase 2B (D2-01 / CS-21): migrate refreshToken (and
+      // ideally the access token) to HttpOnly; Secure; SameSite cookies and
+      // keep only a short-lived access token in memory.
+      persistAuthCredentials({
+        user: state.user,
+        token: state.token,
+        refreshToken: state.refreshToken,
+        remember,
+      })
 
       // Diagnostic: log token expiry so we can correlate with 401 events
       const exp = decodeJwtExp(state.token)
@@ -93,25 +89,7 @@ const authSlice = createSlice({
       state.refreshToken = null
       state.status = "idle"
 
-      if (typeof localStorage !== "undefined") {
-        try {
-          localStorage.removeItem("user")
-          localStorage.removeItem("token")
-          localStorage.removeItem("refreshToken")
-          localStorage.removeItem("ai_guest_token")
-          localStorage.removeItem("ai_guest_id")
-        } catch {
-          /* ignore storage errors */
-        }
-      }
-      if (typeof sessionStorage !== "undefined") {
-        try {
-          sessionStorage.removeItem("catspeak_active_inchat_call_session")
-          sessionStorage.removeItem("catspeak_just_registered")
-        } catch {
-          /* ignore storage errors */
-        }
-      }
+      clearAuthCredentialsStorage()
       clearPlacementCache()
       // Wipe AI chat history from every room/session bucket, regardless of the
       // route that triggered logout.

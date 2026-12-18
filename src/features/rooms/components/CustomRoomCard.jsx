@@ -85,7 +85,6 @@ const CustomRoomCard = ({
           name:
             p?.name ??
             p?.fullName ??
-            p?.nickname ??
             p?.username ??
             p?.email ??
             "",
@@ -230,7 +229,6 @@ const CustomRoomCard = ({
                   src={currentUserProfile?.avatarImageUrl}
                   alt={currentUserProfile?.username || "User"}
                   name={
-                    currentUserProfile?.nickname ||
                     currentUserProfile?.fullName ||
                     currentUserProfile?.username
                   }
@@ -240,13 +238,11 @@ const CustomRoomCard = ({
                     className="truncate text-base font-bold text-gray-800 dark:text-neutral-100"
                     title={
                       currentUserProfile?.fullName ||
-                      currentUserProfile?.nickname ||
                       currentUserProfile?.username ||
                       undefined
                     }
                   >
                     {currentUserProfile?.fullName ||
-                      currentUserProfile?.nickname ||
                       currentUserProfile?.username ||
                       t.rooms?.coHost?.youAreCoHost ||
                       "Bạn là Co-host"}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { useDispatch, useSelector } from "react-redux"
+import { useDispatch, useSelector, useStore } from "react-redux"
 import { RoomEvent, DisconnectReason } from "livekit-client"
 import { toast } from "react-hot-toast"
 import {
@@ -22,6 +22,22 @@ import { livekitApi } from "@/store/api/livekitApi"
 import { Megaphone, X } from "lucide-react"
 import { IconButton, PillButton } from "@/shared/components/ui/buttons"
 
+const MAX_AUTO_REJOIN_ATTEMPTS = 3
+const AUTO_REJOIN_BACKOFF_MS = [1000, 2000, 4000]
+const TERMINAL_TOKEN_STATUSES = new Set([401, 403, 404, 409, 410])
+
+export function isTerminalDisconnectReason(reason) {
+  return (
+    reason === DisconnectReason.CLIENT_INITIATED ||
+    reason === DisconnectReason.DUPLICATE_IDENTITY ||
+    reason === DisconnectReason.PARTICIPANT_REMOVED ||
+    reason === DisconnectReason.ROOM_DELETED ||
+    reason === DisconnectReason.ROOM_CLOSED ||
+    reason === DisconnectReason.USER_REJECTED ||
+    reason === DisconnectReason.SIP_TRUNK_FAILURE
+  )
+}
+
 export const useRoomLifecycle = ({
   lkRoom,
   activeSessionId,
@@ -31,6 +47,7 @@ export const useRoomLifecycle = ({
   isSignalingConnected = false,
 }) => {
   const dispatch = useDispatch()
+  const store = useStore()
   const parentSessionId = useSelector((s) => s.videoCall.parentSessionId)
   const isBreakoutActive = useSelector((s) => s.videoCall.isBreakoutActive)
   const isBreakoutActiveRef = useRef(isBreakoutActive)
@@ -54,6 +71,10 @@ export const useRoomLifecycle = ({
   const broadcastAudioCtxRef = useRef(null)
   const activeSessionIdRef = useRef(activeSessionId)
   const callInfoSessionRef = useRef(callInfo?.sessionId)
+  const mountedSessionIdRef = useRef(activeSessionId ?? callInfo?.sessionId)
+  const isUnmountedRef = useRef(false)
+  const isRejoiningRef = useRef(false)
+  const rejoinTimerRef = useRef(null)
   const authToken = useSelector((s) => s.auth?.token)
   const authTokenRef = useRef(authToken)
 
@@ -210,6 +231,7 @@ export const useRoomLifecycle = ({
       })
       dispatch(roomsApi.util.invalidateTags([{ type: "Breakout" }]))
       if (parentSessionId && subSessionId === parentSessionId) {
+        sessionEndReasonRef.current = "breakout_transition"
         toast.success(
           t?.rooms?.breakoutRooms?.returnToMainSuccess ??
             "Đang quay trở lại phòng chính...",
@@ -218,6 +240,7 @@ export const useRoomLifecycle = ({
         dispatch(exitBreakout())
         dispatch(updateLivekitToken(token))
       } else {
+        sessionEndReasonRef.current = "breakout_transition"
         toast.success(
           t?.rooms?.breakoutRooms?.joinedRoomSuccess
             ? `${t.rooms.breakoutRooms.joinedRoomSuccess} ${roomName || ""}`
@@ -242,6 +265,7 @@ export const useRoomLifecycle = ({
         return
       }
 
+      sessionEndReasonRef.current = "breakout_transition"
       toast.success(
         t?.rooms?.breakoutRooms?.roomsClosedReturnMain ??
           "Phòng thảo luận đã kết thúc. Đang quay trở lại phòng chính...",
@@ -537,12 +561,18 @@ export const useRoomLifecycle = ({
   useEffect(() => {
     if (!lkRoom) return
 
-    const handleDisconnected = (reason) => {
-      // The client that tapped "End live" already got its own success toast.
-      const endedByThisClient = consumeLocalEndLive()
-      if (endedByThisClient && !sessionEndReasonRef.current) {
-        sessionEndReasonRef.current = "host_ended"
+    const clearRejoinTimer = () => {
+      if (rejoinTimerRef.current) {
+        clearTimeout(rejoinTimerRef.current)
+        rejoinTimerRef.current = null
       }
+    }
+
+    const finalizeDisconnect = (reason, endedByThisClient, { skipExplicitLeave = false } = {}) => {
+      clearRejoinTimer()
+      isRejoiningRef.current = false
+      toast.dismiss("livekit-auto-rejoin")
+
       const endReason = sessionEndReasonRef.current
       dispatch(leaveCall())
       dispatch(roomsApi.util.invalidateTags(["Rooms"]))
@@ -605,7 +635,9 @@ export const useRoomLifecycle = ({
 
       const endedByHost =
         !endedByThisClient &&
-        (reason === DisconnectReason.ROOM_DELETED || endReason === "host_ended")
+        (reason === DisconnectReason.ROOM_DELETED ||
+          reason === DisconnectReason.ROOM_CLOSED ||
+          endReason === "host_ended")
       if (endedByHost) {
         sessionEndReasonRef.current = "host_ended"
         // Host/co-host ended the live for everyone: the backend deleted the
@@ -623,6 +655,11 @@ export const useRoomLifecycle = ({
         return
       }
 
+      if (skipExplicitLeave) {
+        sessionEndReasonRef.current = "connection_lost"
+        return
+      }
+
       // Voluntary leave: report it explicitly so the participant cache and the
       // session row close immediately instead of waiting for the worker.
       if (!sessionEndReasonRef.current) {
@@ -633,16 +670,144 @@ export const useRoomLifecycle = ({
       }
     }
 
+    const attemptAutoRejoin = async (reason) => {
+      if (isRejoiningRef.current || isUnmountedRef.current) return
+      const targetRoomId =
+        callInfo?.apiRoomId ?? (Number(roomId) > 0 ? Number(roomId) : null)
+      const targetSessionId = Number(
+        activeSessionIdRef.current ?? callInfoSessionRef.current,
+      )
+      const hasValidSession = Number.isInteger(targetSessionId) && targetSessionId > 0
+      if (!targetRoomId && !hasValidSession) {
+        finalizeDisconnect(reason, false, { skipExplicitLeave: true })
+        return
+      }
+
+      isRejoiningRef.current = true
+      toast.loading(
+        t?.rooms?.videoCall?.reconnecting ??
+          "Mất kết nối tạm thời. Đang tự động kết nối lại...",
+        { id: "livekit-auto-rejoin" },
+      )
+
+      const waitDelay = (ms) =>
+        new Promise((resolve) => {
+          clearRejoinTimer()
+          rejoinTimerRef.current = setTimeout(() => {
+            rejoinTimerRef.current = null
+            resolve()
+          }, ms)
+        })
+
+      for (let attempt = 0; attempt < MAX_AUTO_REJOIN_ATTEMPTS; attempt++) {
+        await waitDelay(AUTO_REJOIN_BACKOFF_MS[attempt] ?? 4000)
+        if (isUnmountedRef.current || sessionEndReasonRef.current) {
+          toast.dismiss("livekit-auto-rejoin")
+          isRejoiningRef.current = false
+          return
+        }
+        if (lkRoom.state === "connected") {
+          toast.dismiss("livekit-auto-rejoin")
+          isRejoiningRef.current = false
+          return
+        }
+
+        try {
+          const tokenReq = {}
+          if (targetRoomId) tokenReq.roomId = Number(targetRoomId)
+          if (hasValidSession) tokenReq.sessionId = targetSessionId
+
+          const res = await dispatch(
+            livekitApi.endpoints.getLivekitToken.initiate(tokenReq),
+          ).unwrap()
+
+          const freshToken =
+            res?.participantToken ||
+            res?.token ||
+            res?.cathspeak?.participant_token
+
+          if (freshToken && !isUnmountedRef.current && !sessionEndReasonRef.current) {
+            dispatch(updateLivekitToken(freshToken))
+            isRejoiningRef.current = false
+            return
+          }
+        } catch (err) {
+          const status = err?.status ?? err?.originalStatus
+          console.warn(
+            `[RoomLifecycle] Auto-rejoin attempt ${attempt + 1}/${MAX_AUTO_REJOIN_ATTEMPTS} failed:`,
+            err,
+          )
+          if (typeof status === "number" && TERMINAL_TOKEN_STATUSES.has(status)) {
+            break
+          }
+        }
+      }
+
+      if (isUnmountedRef.current || sessionEndReasonRef.current) {
+        toast.dismiss("livekit-auto-rejoin")
+        isRejoiningRef.current = false
+        return
+      }
+
+      toast.dismiss("livekit-auto-rejoin")
+      toast.error(
+        t?.rooms?.videoCall?.reconnectFailed ??
+          "Không thể tự động kết nối lại phòng gọi. Vui lòng thử vào lại.",
+        { id: "livekit-rejoin-failed", duration: 5000 },
+      )
+      finalizeDisconnect(reason, false, { skipExplicitLeave: true })
+    }
+
+    const handleConnected = () => {
+      clearRejoinTimer()
+      isRejoiningRef.current = false
+      toast.dismiss("livekit-auto-rejoin")
+    }
+
+    const handleDisconnected = (reason) => {
+      // The client that tapped "End live" already got its own success toast.
+      const endedByThisClient = consumeLocalEndLive()
+      if (endedByThisClient && !sessionEndReasonRef.current) {
+        sessionEndReasonRef.current = "host_ended"
+      }
+
+      const endReason = sessionEndReasonRef.current
+      if (endReason === "breakout_transition") {
+        return
+      }
+
+      const isRecoverable =
+        !endedByThisClient &&
+        !endReason &&
+        !isTerminalDisconnectReason(reason)
+
+      if (isRecoverable) {
+        console.warn(
+          "[RoomLifecycle] Recoverable LiveKit disconnect detected — attempting auto-rejoin:",
+          { reason },
+        )
+        void attemptAutoRejoin(reason)
+        return
+      }
+
+      finalizeDisconnect(reason, endedByThisClient)
+    }
+
+    lkRoom.on(RoomEvent.Connected, handleConnected)
     lkRoom.on(RoomEvent.Disconnected, handleDisconnected)
     return () => {
+      clearRejoinTimer()
+      lkRoom.off(RoomEvent.Connected, handleConnected)
       lkRoom.off(RoomEvent.Disconnected, handleDisconnected)
     }
-  }, [lkRoom, dispatch, language, t, callInfo, sendExplicitLeave])
+  }, [lkRoom, dispatch, language, t, callInfo, roomId, sendExplicitLeave])
 
   // Explicit leave on tab close / unload and on hook unmount. Host-ended,
-  // kicked, banned, expired and duplicate-identity paths already recorded a
-  // non-voluntary reason, so they never hit the leave endpoint.
+  // kicked, banned, expired, duplicate-identity and breakout-transition paths
+  // never hit the leave endpoint.
   useEffect(() => {
+    isUnmountedRef.current = false
+    const mountedSessionId = mountedSessionIdRef.current
     if (typeof window === "undefined") return undefined
 
     const handlePageHide = () => {
@@ -654,13 +819,32 @@ export const useRoomLifecycle = ({
 
     window.addEventListener("pagehide", handlePageHide)
     return () => {
+      isUnmountedRef.current = true
+      if (rejoinTimerRef.current) {
+        clearTimeout(rejoinTimerRef.current)
+        rejoinTimerRef.current = null
+      }
+      toast.dismiss("livekit-auto-rejoin")
       window.removeEventListener("pagehide", handlePageHide)
+
+      const latestVideoCall = store.getState?.()?.videoCall
+      const isBreakoutSwap =
+        Boolean(latestVideoCall?.isInCall) &&
+        latestVideoCall?.callInfo?.sessionId != null &&
+        mountedSessionId != null &&
+        String(latestVideoCall.callInfo.sessionId) !== String(mountedSessionId)
+
+      if (isBreakoutSwap) {
+        sessionEndReasonRef.current = "breakout_transition"
+        return
+      }
+
       const reason = sessionEndReasonRef.current
       if (!reason || reason === "voluntary") {
         sendExplicitLeave()
       }
     }
-  }, [sendExplicitLeave])
+  }, [sendExplicitLeave, store])
 
   return {
     closingRemainingSeconds,

@@ -506,7 +506,6 @@ export const settingNavLinks = [
     key: "accountInfo",
     path: "/setting/account",
     icon: User,
-    roles: ["Student", "Admin"],
     isPrivate: true,
   },
   {

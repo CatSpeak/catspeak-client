@@ -10,9 +10,9 @@ const EditNickname = ({ user, onEditName, className = "" }) => {
       className={`h-14 items-center gap-2 text-sm text-secondary dark:text-[#AAAAAA] ${className}`}
     >
       <p className="flex flex-wrap items-center gap-x-1.5">
-        <span>{t?.rooms?.waitingScreen?.joinedAsNickname || "Joined as nickname"}:</span>
+        <span>{t?.rooms?.waitingScreen?.joinedAs || t?.rooms?.waitingScreen?.joinedAsNickname || "Tham gia với tên"}:</span>
         <span className="font-bold text-black dark:text-white">
-          {user?.nickname || user?.fullName || user?.username}
+          {user?.fullName || user?.username}
         </span>
       </p>
       <span className="text-secondary dark:text-neutral-500" aria-hidden="true">|</span>
