@@ -10,7 +10,6 @@ import {
   useReportPostMutation,
 } from "@/store/api/social/postsApi"
 import { updatePostInCaches } from "@/store/api/social/utils/postsCacheUtils"
-import { useAuth } from "@/features/auth"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import useSharePost from "@/shared/hooks/useSharePost"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -40,7 +39,6 @@ const NewsDetailPage = () => {
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const store = useStore()
-  const { user } = useAuth()
   const { t, language } = useLanguage()
   const { user, isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()
