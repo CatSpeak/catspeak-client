@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react"
 import { exploreBackState } from "../utils/exploreBackNavigation"
-import { useNavigate, useSearchParams, useLocation } from "react-router-dom"
+import { useNavigate, useSearchParams, useLocation, useParams } from "react-router-dom"
 import { Filter, X } from "lucide-react"
 
 import { useGetExploreCoursesQuery } from "@/store/api/coursesApi"
@@ -17,7 +17,10 @@ import Tabs from "@/shared/components/ui/navigation/Tabs"
 import ExploreCatalogResults from "../components/ExploreCatalogResults"
 import ExploreTeacherResults from "../components/ExploreTeacherResults"
 import ExploreResultsTransition from "../components/ExploreResultsTransition"
-import { getExploreEnrollmentStatusOptions, getExploreLanguageOptions } from "../data/exploreFilterOptions"
+import {
+  getExploreEnrollmentStatusOptions,
+  getExploreLanguageOptions,
+} from "../data/exploreFilterOptions"
 import { getExploreTeachersTotal } from "../utils/teacherUtils"
 import { formatCurrencyVND } from "../utils/courseUtils"
 import { formatCountUnit } from "@/shared/utils/pluralize"
@@ -56,12 +59,24 @@ const normalizeExploreLanguage = (value) => {
   return "all"
 }
 
+const getStoredCommunityLanguage = () => {
+  if (typeof window === "undefined") return "all"
+  try {
+    return normalizeExploreLanguage(
+      window.localStorage.getItem("communityLanguage"),
+    )
+  } catch {
+    return "all"
+  }
+}
+
 let lastCatalogVisit
 
 const ExploreCoursesPage = () => {
   const { t, language } = useLanguage()
   const { shouldReduceMotion } = useTabAnimation()
   const navigate = useNavigate()
+  const { lang } = useParams()
   const { pathname, key: catalogEntryKey } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const isWorkspace = pathname.startsWith("/workspace")
@@ -71,21 +86,32 @@ const ExploreCoursesPage = () => {
 
   // Filter States
   const requestedType = searchParams.get("type")
-  const contentType = CATALOG_TYPES.includes(requestedType) ? requestedType : "courses"
-  const selectedLanguage = normalizeExploreLanguage(searchParams.get("language"))
+  const contentType = CATALOG_TYPES.includes(requestedType)
+    ? requestedType
+    : "courses"
+  const selectedLanguage = normalizeExploreLanguage(
+    searchParams.get("language"),
+  )
   const [categoryFilters, setCategoryFilters] = useState(() =>
-    lastCatalogVisit?.key === catalogEntryKey && lastCatalogVisit.pathname === pathname
+    lastCatalogVisit?.key === catalogEntryKey &&
+    lastCatalogVisit.pathname === pathname
       ? lastCatalogVisit.filters
       : {},
   )
   const {
-    searchInputValue, appliedSearchQuery, selectedStatus, sortOrder,
-    minPriceInput, maxPriceInput,
+    searchInputValue,
+    appliedSearchQuery,
+    selectedStatus,
+    sortOrder,
+    minPriceInput,
+    maxPriceInput,
   } = categoryFilters[contentType] || DEFAULT_CATEGORY_FILTERS
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
   const pageParam = searchParams.get("page")
-  const pageNumber = pageParam && /^\d+$/.test(pageParam) ? Number(pageParam) : 1
-  const page = Number.isSafeInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1
+  const pageNumber =
+    pageParam && /^\d+$/.test(pageParam) ? Number(pageParam) : 1
+  const page =
+    Number.isSafeInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1
   const pageRef = useRef(null)
   const previousPage = useRef(page)
 
@@ -93,8 +119,13 @@ const ExploreCoursesPage = () => {
     if (previousPage.current === page) return
     previousPage.current = page
 
-    for (let ancestor = pageRef.current?.parentElement; ancestor; ancestor = ancestor.parentElement) {
-      if (ancestor.scrollTop !== 0) ancestor.scrollTo({ top: 0, behavior: "instant" })
+    for (
+      let ancestor = pageRef.current?.parentElement;
+      ancestor;
+      ancestor = ancestor.parentElement
+    ) {
+      if (ancestor.scrollTop !== 0)
+        ancestor.scrollTo({ top: 0, behavior: "instant" })
     }
     window.scrollTo({ top: 0, behavior: "instant" })
   }, [page])
@@ -102,7 +133,10 @@ const ExploreCoursesPage = () => {
   const updateCategory = (changes) => {
     setCategoryFilters((previous) => ({
       ...previous,
-      [contentType]: { ...(previous[contentType] || DEFAULT_CATEGORY_FILTERS), ...changes },
+      [contentType]: {
+        ...(previous[contentType] || DEFAULT_CATEGORY_FILTERS),
+        ...changes,
+      },
     }))
   }
 
@@ -122,10 +156,27 @@ const ExploreCoursesPage = () => {
       }
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [searchInputValue, appliedSearchQuery, contentType, pageParam, searchParams, setSearchParams])
+  }, [
+    searchInputValue,
+    appliedSearchQuery,
+    contentType,
+    pageParam,
+    searchParams,
+    setSearchParams,
+  ])
 
   // Explore Teachers API Query
-  const apiLanguage = selectedLanguage !== "all" ? selectedLanguage : undefined
+  const routeCommunityLanguage = normalizeExploreLanguage(lang)
+  const communityLanguage =
+    routeCommunityLanguage !== "all"
+      ? routeCommunityLanguage
+      : getStoredCommunityLanguage()
+  const apiLanguage =
+    selectedLanguage !== "all"
+      ? selectedLanguage
+      : communityLanguage !== "all"
+        ? communityLanguage
+        : undefined
 
   const teacherParams = {
     page,
@@ -134,11 +185,13 @@ const ExploreCoursesPage = () => {
     language: apiLanguage,
     sort: sortOrder !== "default" ? sortOrder : undefined,
   }
-  const liveTeachersQuery = useGetExploreTeachersQuery(
-    teacherParams,
-    { skip: contentType !== "teachers" },
-  )
-  const exploreTeachersQuery = { ...liveTeachersQuery, data: liveTeachersQuery.currentData }
+  const liveTeachersQuery = useGetExploreTeachersQuery(teacherParams, {
+    skip: contentType !== "teachers",
+  })
+  const exploreTeachersQuery = {
+    ...liveTeachersQuery,
+    data: liveTeachersQuery.currentData,
+  }
 
   const isTeachersLoading = exploreTeachersQuery.isLoading
   const isTeachersFetching = exploreTeachersQuery.isFetching
@@ -154,7 +207,11 @@ const ExploreCoursesPage = () => {
   const totalTeachers = getExploreTeachersTotal(exploreTeachersQuery.data)
   const teacherTotalPages = Math.max(
     1,
-    Number(teacherPagination.totalPages || Math.ceil(totalTeachers / TEACHER_PAGE_SIZE) || 1),
+    Number(
+      teacherPagination.totalPages ||
+        Math.ceil(totalTeachers / TEACHER_PAGE_SIZE) ||
+        1,
+    ),
   )
 
   const sortOptions = [
@@ -173,7 +230,8 @@ const ExploreCoursesPage = () => {
     { value: "newest", label: sc.sortNewest || "Mới tham gia" },
   ]
 
-  const activeSortOptions = contentType === "teachers" ? teacherSortOptions : sortOptions
+  const activeSortOptions =
+    contentType === "teachers" ? teacherSortOptions : sortOptions
 
   const categoryLabels = {
     courses: sc.tabCourses || "Khóa học",
@@ -206,11 +264,13 @@ const ExploreCoursesPage = () => {
     maxPrice: maxPriceNum,
     language: apiLanguage,
   }
-  const liveCatalogQuery = useGetExploreCoursesQuery(
-    catalogParams,
-    { skip: contentType === "teachers" },
-  )
-  const exploreCatalogQuery = { ...liveCatalogQuery, data: liveCatalogQuery.currentData }
+  const liveCatalogQuery = useGetExploreCoursesQuery(catalogParams, {
+    skip: contentType === "teachers",
+  })
+  const exploreCatalogQuery = {
+    ...liveCatalogQuery,
+    data: liveCatalogQuery.currentData,
+  }
 
   const isLoading = exploreCatalogQuery.isLoading
   const isFetching = exploreCatalogQuery.isFetching
@@ -225,8 +285,10 @@ const ExploreCoursesPage = () => {
   }, [exploreCatalogQuery.data])
 
   const catalogPagination = exploreCatalogQuery.data?.pagination || {}
-  const catalogResultTotal = catalogPagination.totalItems ??
-    exploreCatalogQuery.data?.total ?? exploreCatalogQuery.data?.count
+  const catalogResultTotal =
+    catalogPagination.totalItems ??
+    exploreCatalogQuery.data?.total ??
+    exploreCatalogQuery.data?.count
   const totalCatalogItems = Math.max(
     0,
     Number(catalogResultTotal ?? catalogItems.length) || 0,
@@ -239,18 +301,34 @@ const ExploreCoursesPage = () => {
   )
 
   const isTeacherCategory = contentType === "teachers"
-  const activeQuery = isTeacherCategory ? exploreTeachersQuery : exploreCatalogQuery
-  const activeTotalPages = isTeacherCategory ? teacherTotalPages : catalogTotalPages
-  const activePagination = isTeacherCategory ? teacherPagination : catalogPagination
+  const activeQuery = isTeacherCategory
+    ? exploreTeachersQuery
+    : exploreCatalogQuery
+  const activeTotalPages = isTeacherCategory
+    ? teacherTotalPages
+    : catalogTotalPages
+  const activePagination = isTeacherCategory
+    ? teacherPagination
+    : catalogPagination
   const activeResultTotal = isTeacherCategory
-    ? teacherPagination.total ?? exploreTeachersQuery.data?.total
+    ? (teacherPagination.total ?? exploreTeachersQuery.data?.total)
     : catalogResultTotal
-  const hasPaginationTotals = [activePagination.totalPages, activeResultTotal].some(
-    (value) => value != null && value !== "" && Number.isSafeInteger(Number(value)) && Number(value) >= 0,
+  const hasPaginationTotals = [
+    activePagination.totalPages,
+    activeResultTotal,
+  ].some(
+    (value) =>
+      value != null &&
+      value !== "" &&
+      Number.isSafeInteger(Number(value)) &&
+      Number(value) >= 0,
   )
   const isCorrectingPage = Boolean(
-    page > activeTotalPages && hasPaginationTotals && activeQuery.data &&
-      !activeQuery.isFetching && !activeQuery.error,
+    page > activeTotalPages &&
+    hasPaginationTotals &&
+    activeQuery.data &&
+    !activeQuery.isFetching &&
+    !activeQuery.error,
   )
 
   useEffect(() => {
@@ -295,13 +373,26 @@ const ExploreCoursesPage = () => {
     })
   }
 
+  const exploreBasePath = isWorkspace
+    ? "/workspace/explore-courses"
+    : lang
+      ? `/${lang}/explore-courses`
+      : "/explore-courses"
+
   const handleOpenCourseDetail = (course) => {
     if (!course?.id) return
     const courseId = encodeURIComponent(String(course.id))
-    lastCatalogVisit = { key: catalogEntryKey, pathname, filters: categoryFilters }
-    navigate(`${isWorkspace ? "/workspace" : ""}/explore-courses/details/${courseId}`, {
-      state: exploreBackState,
-    })
+    lastCatalogVisit = {
+      key: catalogEntryKey,
+      pathname,
+      filters: categoryFilters,
+    }
+    navigate(
+      `${exploreBasePath}/details/${courseId}`,
+      {
+        state: exploreBackState,
+      },
+    )
   }
 
   const handleOpenClassDetail = (cls) => {
@@ -310,9 +401,13 @@ const ExploreCoursesPage = () => {
     if (cls.isEnrolled) {
       navigate(`/workspace/learning/class/${classId}`)
     } else {
-      lastCatalogVisit = { key: catalogEntryKey, pathname, filters: categoryFilters }
+      lastCatalogVisit = {
+        key: catalogEntryKey,
+        pathname,
+        filters: categoryFilters,
+      }
       navigate(
-        `${isWorkspace ? "/workspace" : ""}/explore-courses/class/${classId}`,
+        `${exploreBasePath}/class/${classId}`,
         { state: exploreBackState },
       )
     }
@@ -352,7 +447,8 @@ const ExploreCoursesPage = () => {
   }
 
   const handleCopyCourseLink = (item) => {
-    const path = `/explore-courses/details/${encodeURIComponent(String(item.id || item._id))}`
+    const prefix = lang ? `/${lang}` : ""
+    const path = `${prefix}/explore-courses/details/${encodeURIComponent(String(item.id || item._id))}`
     return copyShareLink({
       url: path,
       successMessage: c.courseDetail?.linkCopied || "Link copied!",
@@ -361,7 +457,8 @@ const ExploreCoursesPage = () => {
   }
 
   const handleShareClass = (item) => {
-    const shareUrl = `/explore-courses/class/${encodeURIComponent(String(item.id || item._id))}`
+    const prefix = lang ? `/${lang}` : ""
+    const shareUrl = `${prefix}/explore-courses/class/${encodeURIComponent(String(item.id || item._id))}`
     return copyShareLink({
       url: shareUrl,
       successMessage: c.courseDetail?.linkCopied || "Link copied!",
@@ -374,7 +471,9 @@ const ExploreCoursesPage = () => {
   if (selectedLanguage !== "all") {
     activeFilterChips.push({
       key: "language",
-      label: getExploreLanguageOptions(sc).find((option) => option.value === selectedLanguage)?.label,
+      label: getExploreLanguageOptions(sc).find(
+        (option) => option.value === selectedLanguage,
+      )?.label,
       accessiblePrefix: sc.languagePrefix || "Ngôn ngữ:",
       onRemove: () => handleSelectLanguage("all"),
     })
@@ -382,7 +481,9 @@ const ExploreCoursesPage = () => {
   if (contentType !== "teachers" && selectedStatus !== "all") {
     activeFilterChips.push({
       key: "status",
-      label: getExploreEnrollmentStatusOptions(sc).find((option) => option.value === selectedStatus)?.label,
+      label: getExploreEnrollmentStatusOptions(sc).find(
+        (option) => option.value === selectedStatus,
+      )?.label,
       accessiblePrefix: sc.enrollmentStatusLabel || "Trạng thái đăng ký",
       onRemove: () => {
         updateCategory({ selectedStatus: "all" })
@@ -395,9 +496,12 @@ const ExploreCoursesPage = () => {
     const maxLabel = maxPriceNum == null ? "" : formatCurrencyVND(maxPriceNum)
     activeFilterChips.push({
       key: "price",
-      label: minLabel && maxLabel
-        ? `${minLabel}–${maxLabel}`
-        : minLabel ? `≥ ${minLabel}` : `≤ ${maxLabel}`,
+      label:
+        minLabel && maxLabel
+          ? `${minLabel}–${maxLabel}`
+          : minLabel
+            ? `≥ ${minLabel}`
+            : `≤ ${maxLabel}`,
       accessiblePrefix: sc.pricePrefix || "Giá:",
       onRemove: handleClearPriceFilter,
     })
@@ -405,7 +509,8 @@ const ExploreCoursesPage = () => {
   if (sortOrder !== "default") {
     activeFilterChips.push({
       key: "sort",
-      label: activeSortOptions.find((option) => option.value === sortOrder)?.label,
+      label: activeSortOptions.find((option) => option.value === sortOrder)
+        ?.label,
       accessiblePrefix: sc.catalogSortLabel || "Sắp xếp theo",
       onRemove: () => {
         updateCategory({ sortOrder: "default" })
@@ -418,16 +523,22 @@ const ExploreCoursesPage = () => {
 
   // Check if we are loading initial page or after filter changes
   const isInitialLoading =
-    isCorrectingPage || isLoading || (isFetching && (page === 1 || catalogItems.length === 0))
+    isCorrectingPage ||
+    isLoading ||
+    (isFetching && (page === 1 || catalogItems.length === 0))
   const isInitialTeachersLoading =
-    isCorrectingPage || isTeachersLoading || (isTeachersFetching && (page === 1 || teachersList.length === 0))
+    isCorrectingPage ||
+    isTeachersLoading ||
+    (isTeachersFetching && (page === 1 || teachersList.length === 0))
 
-  const searchResultCount = contentType === "teachers"
-    ? totalTeachers || teachersList.length
-    : totalCatalogItems
-  const searchResultSummary = appliedSearchQuery && activeQuery.data && !activeQuery.error
-    ? formatResultSummary(searchResultCount, sc, language)
-    : null
+  const searchResultCount =
+    contentType === "teachers"
+      ? totalTeachers || teachersList.length
+      : totalCatalogItems
+  const searchResultSummary =
+    appliedSearchQuery && activeQuery.data && !activeQuery.error
+      ? formatResultSummary(searchResultCount, sc, language)
+      : null
 
   const handleCategoryChange = (type) => {
     if (type === contentType) return
@@ -470,9 +581,11 @@ const ExploreCoursesPage = () => {
 
       <div className="-mx-4">
         <Tabs
-          tabs={CATALOG_TYPES.map((value) => ({ value, label: categoryLabels[value] }))}
+          tabs={CATALOG_TYPES.map((value) => ({
+            value,
+            label: categoryLabels[value],
+          }))}
           activeTab={contentType}
-          height="h-12"
           fullWidth="responsive"
           onChange={handleCategoryChange}
         />
@@ -522,22 +635,29 @@ const ExploreCoursesPage = () => {
         {(activeFilterChips.length > 0 || !shouldReduceMotion) && (
           <ChipFilter
             animateItems={!shouldReduceMotion}
-            items={activeFilterChips.map(({ key, label, accessiblePrefix }) => ({
-              key,
-              label: (
-                <>
-                  <span className="sr-only">
-                    {sc.clear || "Xóa"} {accessiblePrefix}{" "}
-                  </span>
-                  {label}
-                </>
-              ),
-              endIcon: <X aria-hidden="true" />,
-            }))}
-            onChange={(key) => activeFilterChips.find((chip) => chip.key === key)?.onRemove()}
+            items={activeFilterChips.map(
+              ({ key, label, accessiblePrefix }) => ({
+                key,
+                label: (
+                  <>
+                    <span className="sr-only">
+                      {sc.clear || "Xóa"} {accessiblePrefix}{" "}
+                    </span>
+                    {label}
+                  </>
+                ),
+                endIcon: <X aria-hidden="true" />,
+              }),
+            )}
+            onChange={(key) =>
+              activeFilterChips.find((chip) => chip.key === key)?.onRemove()
+            }
           />
         )}
-        <ExploreResultsTransition category={contentType} categories={CATALOG_TYPES}>
+        <ExploreResultsTransition
+          category={contentType}
+          categories={CATALOG_TYPES}
+        >
           {isTeacherCategory ? (
             <ExploreTeacherResults
               teachers={teachersList}

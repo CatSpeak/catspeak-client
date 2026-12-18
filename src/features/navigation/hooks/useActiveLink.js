@@ -14,7 +14,8 @@ export const useActiveLink = () => {
       p.startsWith("/community") ||
       p.startsWith("/cat-speak") ||
       p.startsWith("/ai-tutor") ||
-      p.startsWith("/learning-path")
+      p.startsWith("/learning-path") ||
+      p.startsWith("/explore-courses")
     ) {
       return `/${currentLang}${p}`
     }
