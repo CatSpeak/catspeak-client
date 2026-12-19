@@ -60,6 +60,35 @@ const withIsolatedModule = async (fn) => {
   }
 }
 
+const MOBILE_BG_MAX_DIM = 640
+const MOBILE_BG_MIN_FRAME_INTERVAL_MS = 66 // ~15 fps cap on mobile when background is active
+
+const detectMobileDevice = () => {
+  try {
+    if (typeof navigator === "undefined") return false
+    const ua = navigator.userAgent || ""
+    if (/iPhone|iPad|iPod|Android|Mobile/i.test(ua)) return true
+    // iPadOS 13+ reports Macintosh with touch points
+    if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true
+    return false
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Downscales (w, h) preserving aspect ratio so the longest side <= maxDim.
+ */
+export const capMaxDimension = (w, h, maxDim) => {
+  const longest = Math.max(w, h)
+  if (!maxDim || longest <= maxDim) return { w, h }
+  const scale = maxDim / longest
+  return {
+    w: Math.max(2, Math.round((w * scale) / 2) * 2),
+    h: Math.max(2, Math.round((h * scale) / 2) * 2),
+  }
+}
+
 /**
  * A single VideoTransformer that handles beauty effects (Canvas 2D filters +
  * face-aware targeted effects via MediaPipe Face Mesh) as a pre-processing step,
@@ -119,6 +148,13 @@ export class CombinedVideoTransformer extends VideoTransformer {
   // EMA of landmark positions across frames. Reduces per-frame jitter that
   // makes effect boundaries flicker and appear as a visible shape on the face.
   _smoothedLandmarks = null
+
+  // ── Mobile Safari / DOM perf caches ───────────────────────────────────────
+  _isMobile = detectMobileDevice()
+  _lastBgFrameTimeMs = 0
+  _outputCanvasNodes = null
+  _lastSyncedW = 0
+  _lastSyncedH = 0
 
   async init(opts) {
     await super.init(opts)
@@ -817,10 +853,21 @@ export class CombinedVideoTransformer extends VideoTransformer {
         this.canvas.height = h
       }
     } catch { /* ignore */ }
+    if (this._lastSyncedW === w && this._lastSyncedH === h && this._outputCanvasNodes?.length) {
+      return
+    }
     try {
       if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
-        const nodes = document.querySelectorAll("canvas[data-livekit-processor]")
-        nodes.forEach((c) => {
+        const needsQuery =
+          !this._outputCanvasNodes ||
+          this._outputCanvasNodes.length === 0 ||
+          this._outputCanvasNodes.some((c) => !c?.isConnected)
+        if (needsQuery) {
+          this._outputCanvasNodes = Array.from(
+            document.querySelectorAll("canvas[data-livekit-processor]"),
+          )
+        }
+        this._outputCanvasNodes.forEach((c) => {
           try {
             if (c.width !== w || c.height !== h) {
               c.width = w
@@ -828,6 +875,10 @@ export class CombinedVideoTransformer extends VideoTransformer {
             }
           } catch { /* ignore per-canvas */ }
         })
+        if (this._outputCanvasNodes.length > 0) {
+          this._lastSyncedW = w
+          this._lastSyncedH = h
+        }
       }
     } catch { /* ignore */ }
   }
@@ -902,7 +953,40 @@ export class CombinedVideoTransformer extends VideoTransformer {
     // is stored upright regardless of source orientation. The fallback
     // displayCanvas (iOS Safari) must follow the same size or it stretches
     // the portrait frame back into landscape (wide faces).
-    const { w, h } = resolveOrientedSize(fw, fh, effectiveRotation)
+    const oriented = resolveOrientedSize(fw, fh, effectiveRotation)
+    const isMobileBg = this._isMobile && hasBg
+
+    // Mobile Safari / mobile virtual background throttle: cap segmentation work
+    // to ~15 fps so audio and WebRTC pacing never starve the main thread.
+    if (isMobileBg) {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now()
+      if (
+        this._lastBgFrameTimeMs > 0 &&
+        now - this._lastBgFrameTimeMs < MOBILE_BG_MIN_FRAME_INTERVAL_MS
+      ) {
+        try { frame.close() } catch { /* ignore */ }
+        return
+      }
+      this._lastBgFrameTimeMs = now
+    }
+
+    // Fast-path: when only virtual background is active on desktop with no
+    // rotation fix needed, pass the VideoFrame straight to BackgroundTransformer
+    // to avoid an extra full-resolution canvas draw + VideoFrame copy.
+    if (!hasBeauty && effectiveRotation === 0 && hasBg && !isMobileBg) {
+      await this._ensureBgTransformer()
+      if (this._bgTransformerReady) {
+        this._syncOutputCanvasSize(oriented.w, oriented.h)
+        await this._bgTransformer.transform(frame, controller)
+        return
+      }
+    }
+
+    // On mobile with virtual background, downscale working canvas to max 640px
+    // (e.g. 1280x720 -> 640x360 = 4x fewer pixels for MediaPipe + WebGL2).
+    const { w, h } = isMobileBg
+      ? capMaxDimension(oriented.w, oriented.h, MOBILE_BG_MAX_DIM)
+      : oriented
     this._syncOutputCanvasSize(w, h)
 
     // Ensure canvases are the correct size
@@ -1099,6 +1183,10 @@ export class CombinedVideoTransformer extends VideoTransformer {
       this._bgUnsupported = false
       this._initOpts = null
       this._smoothedLandmarks = null
+      this._outputCanvasNodes = null
+      this._lastSyncedW = 0
+      this._lastSyncedH = 0
+      this._lastBgFrameTimeMs = 0
       await super.destroy()
       // Double-lose after super.destroy in case it recreated gl
       try {
