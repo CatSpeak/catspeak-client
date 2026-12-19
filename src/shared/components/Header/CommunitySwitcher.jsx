@@ -71,6 +71,9 @@ const CommunitySwitcher = () => {
     }
   }
 
+  const promptText =
+    t.header?.whichLanguagePrompt || "Bạn muốn học ngôn ngữ nào?"
+
   return (
     <div className="relative flex items-center h-12" ref={dropdownRef}>
       <button
@@ -78,14 +81,17 @@ const CommunitySwitcher = () => {
         onClick={() => setIsOpen((p) => !p)}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        className="flex items-center gap-2 px-4 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer focus:outline-none"
+        className="flex items-center gap-2 px-3 xl:px-4 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer focus:outline-none whitespace-nowrap"
       >
-        <span className="text-cath-red-700 dark:text-white text-sm font-semibold">
+        <span className="hidden xl:inline text-sm font-medium text-gray-800 dark:text-gray-200">
+          {promptText}
+        </span>
+        <span className="text-cath-red-700 dark:text-[#FF7A8A] text-sm font-semibold">
           {selectedLabel}
         </span>
         <ChevronDown
-          size={20}
-          className={`text-cath-red-700 dark:text-white transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+          size={18}
+          className={`text-gray-700 dark:text-gray-300 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
 

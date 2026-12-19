@@ -19,17 +19,14 @@ const LanguageMenuItem = ({
       if (disabled) e.preventDefault()
       else onSelect(code, label)
     }}
-    className={`relative flex w-full items-center gap-2 rounded-xl px-3 h-11 text-left transition-colors ${
+    className={`relative flex w-full items-center gap-2.5 rounded-xl px-3 h-11 text-left transition-colors ${
       disabled
         ? "cursor-not-allowed text-gray-400"
         : isActive
-          ? "text-cath-red-800 dark:text-white font-medium bg-gray-50/60 dark:bg-white/10"
+          ? "text-cath-red-700 dark:text-[#FF7A8A] font-semibold bg-[#FDF2F2] dark:bg-[#B91C1C]/15"
           : "text-gray-700 dark:text-[#AAAAAA] hover:bg-gray-50 dark:hover:bg-[#272727] dark:hover:text-white"
     }`}
   >
-    {isActive && (
-      <div className="absolute inset-0 rounded-xl bg-gray-500/5 pointer-events-none" />
-    )}
     <span className="flex h-5 w-5 shrink-0 overflow-hidden rounded-full border border-border">
       <img
         src={flag}
@@ -46,8 +43,8 @@ const LanguageMenuItem = ({
         {soonLabel}
       </span>
     ) : isActive ? (
-      <div className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[2px] border-cath-red-800 dark:border-white">
-        <div className="h-2 w-2 rounded-full bg-cath-red-800 dark:bg-white" />
+      <div className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[2px] border-cath-red-700 dark:border-[#FF7A8A]">
+        <div className="h-2 w-2 rounded-full bg-cath-red-700 dark:bg-[#FF7A8A]" />
       </div>
     ) : (
       <div className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[2px] border-border dark:border-[#3F3F3F]" />

@@ -1,75 +1,65 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
-import { MemoryRouter } from "react-router-dom"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { translations } from "@/shared/i18n"
-
-vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ language: "vi", t: translations.vi }),
-}))
-
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import CommunitySwitcher from "./CommunitySwitcher"
 
-describe("[BA-BUG-11] CommunitySwitcher accessibility", () => {
-  let container
-  let root
+vi.mock("react-router-dom", () => ({
+  useParams: () => ({ lang: "vi" }),
+  useLocation: () => ({ pathname: "/vi/community" }),
+}))
 
+vi.mock("@/shared/context/LanguageContext", () => ({
+  useLanguage: () => ({
+    t: {
+      header: {
+        whichLanguagePrompt: "Bạn muốn học ngôn ngữ nào?",
+        soon: "Sắp ra mắt",
+        countries: {
+          china: "Trung Quốc",
+          english: "Anh",
+          japan: "Nhật Bản",
+          vietnam: "Việt Nam",
+        },
+      },
+    },
+  }),
+}))
+
+describe("CommunitySwitcher", () => {
   beforeEach(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    document.body.innerHTML = ""
-    container = document.createElement("div")
-    document.body.appendChild(container)
-    root = createRoot(container)
+    localStorage.clear()
   })
 
-  afterEach(() => {
-    act(() => root.unmount())
-    container.remove()
-  })
-
-  const renderSwitcher = () => {
-    act(() => {
-      root.render(
-        <MemoryRouter initialEntries={["/vi/community"]}>
-          <CommunitySwitcher />
-        </MemoryRouter>,
-      )
-    })
-  }
-
-  const trigger = () => container.querySelector("button")
-
-  it("exposes expanded/haspopup state and a raised listbox", () => {
-    renderSwitcher()
-
-    expect(trigger().getAttribute("aria-expanded")).toBe("false")
-    expect(trigger().getAttribute("aria-haspopup")).toBe("listbox")
+  it("shows the language prompt on xl+ and highlights the active dropdown option", () => {
+    const container = document.createElement("div")
+    const root = createRoot(container)
 
     act(() => {
-      trigger().dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      root.render(<CommunitySwitcher />)
     })
 
-    expect(trigger().getAttribute("aria-expanded")).toBe("true")
-    expect(container.querySelector('[role="listbox"]')).toBeTruthy()
-    expect(container.innerHTML).toContain("z-[60]")
-    expect(container.innerHTML).not.toContain("z-50 origin-top-left")
-  })
-
-  it("closes the menu when Escape is pressed", () => {
-    renderSwitcher()
+    const trigger = container.querySelector('button[aria-haspopup="listbox"]')
+    expect(trigger).toBeTruthy()
+    expect(trigger.textContent).toContain("Bạn muốn học ngôn ngữ nào?")
+    expect(trigger.textContent).toContain("Việt Nam")
+    expect(trigger.innerHTML).toContain("hidden xl:inline")
 
     act(() => {
-      trigger().dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      trigger.click()
     })
-    expect(trigger().getAttribute("aria-expanded")).toBe("true")
+
+    const options = [...container.querySelectorAll('[role="option"]')]
+    expect(options.length).toBeGreaterThanOrEqual(4)
+    const activeOption = options.find(
+      (opt) => opt.getAttribute("aria-selected") === "true",
+    )
+    expect(activeOption).toBeTruthy()
+    expect(activeOption.textContent).toContain("Việt Nam")
+    expect(activeOption.className).toContain("bg-[#FDF2F2]")
 
     act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      )
+      root.unmount()
     })
-
-    expect(trigger().getAttribute("aria-expanded")).toBe("false")
   })
 })

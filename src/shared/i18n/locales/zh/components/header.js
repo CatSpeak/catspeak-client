@@ -8,6 +8,8 @@ export default {
   soon: "敬请期待",
   language: "语言",
   community: "社区",
+  whichLanguagePrompt: "你想学习哪种语言？",
+  enterCommunity: "进入{{language}}社区",
   notifications: "通知",
   noNewNotifications: "没有新通知",
   markAllRead: "标记全部已读",

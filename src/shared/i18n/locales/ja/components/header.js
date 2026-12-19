@@ -8,6 +8,8 @@ export default {
   soon: "近日公開",
   language: "言語",
   community: "コミュニティ",
+  whichLanguagePrompt: "どの言語を学びたいですか？",
+  enterCommunity: "{{language}}コミュニティに入る",
   notifications: "通知",
   noNewNotifications: "新しい通知はありません",
   markAllRead: "すべて既読にする",

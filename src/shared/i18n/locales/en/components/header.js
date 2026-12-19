@@ -8,6 +8,8 @@ export default {
   soon: "Soon",
   language: "Language",
   community: "Community",
+  whichLanguagePrompt: "Which language do you want to learn?",
+  enterCommunity: "Enter {{language}} community",
   notifications: "Notifications",
   noNewNotifications: "No new notifications",
   markAllRead: "Mark all as read",

@@ -8,6 +8,8 @@ export default {
   soon: "Sắp ra mắt",
   language: "Ngôn ngữ",
   community: "Cộng đồng",
+  whichLanguagePrompt: "Bạn muốn học ngôn ngữ nào?",
+  enterCommunity: "Vào cộng đồng {{language}}",
   notifications: "Thông báo",
   noNewNotifications: "Không có thông báo mới",
   markAllRead: "Đánh dấu tất cả đã đọc",
