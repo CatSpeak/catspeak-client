@@ -1,35 +1,127 @@
 import { useState, useEffect, useMemo } from "react"
-import DOMPurify from "dompurify"
+import { sanitizeHtml } from "@/shared/utils/sanitizeHtml"
+import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 import Skeleton from "@/shared/components/ui/indicators/Skeleton"
 import { CmsCarousel } from "./CmsCarousel"
 import { parseContentSegments } from "../utils/parseContentSegments"
 import { CONTENT_CLASSES } from "../constants/contentClasses"
 import { normalizeContent } from "../utils/contentNormalizer"
+import { processContentHtml } from "../utils/contentHighlighter"
 
-const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
+const MAX_CACHED_POST_BODIES = 50
+const postBodyMemoryCache = new Map()
+
+const rememberPostBody = (url, htmlValue) => {
+  if (!url || !htmlValue) return
+  if (postBodyMemoryCache.has(url)) {
+    postBodyMemoryCache.delete(url)
+  } else if (postBodyMemoryCache.size >= MAX_CACHED_POST_BODIES) {
+    const oldestKey = postBodyMemoryCache.keys().next().value
+    if (oldestKey) postBodyMemoryCache.delete(oldestKey)
+  }
+  postBodyMemoryCache.set(url, htmlValue)
+}
+
+const resolvePostContentFetchUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
+
+  const normalizedRel = trimmed.replace(/^\/+/, "")
+  if (
+    !/^https?:\/\//i.test(trimmed) &&
+    normalizedRel.toLowerCase().startsWith("posts/")
+  ) {
+    const socialBase = import.meta.env.VITE_SOCIAL_API_BASE_URL || ""
+    if (/^https?:\/\//i.test(socialBase)) {
+      try {
+        const origin = new URL(socialBase).origin
+        return getSafeHttpUrlOrRelative(`${origin}/${normalizedRel}`)
+      } catch {
+        // Fall through to standard media URL resolution
+      }
+    }
+  }
+
+  return getSafeHttpUrlOrRelative(getImageUrl(trimmed))
+}
+
+const extractHtmlFromStoredPayload = (rawText, contentType, requestUrl) => {
+  if (!rawText) return ""
+  const cleanUrl = String(requestUrl || "").split(/[?#]/)[0].toLowerCase()
+  const isJsonPayload =
+    cleanUrl.endsWith(".json") ||
+    String(contentType || "").toLowerCase().includes("application/json")
+
+  if (isJsonPayload) {
+    try {
+      const parsed = JSON.parse(rawText)
+      if (parsed && typeof parsed.html === "string") {
+        return parsed.html
+      }
+    } catch {
+      return ""
+    }
+  }
+
+  return rawText
+}
+
+const PostContent = ({
+  html,
+  contentUrl,
+  className = "",
+  fallback = null,
+  searchKeyword = "",
+  onHashtagClick = null,
+}) => {
   const [fetchedData, setFetchedData] = useState({ url: null, html: "" })
 
+  // H5: normalize stored paths (relative `/api/...`, MinIO keys, ...) through
+  // getImageUrl, then enforce a safe http(s)/same-origin-relative URL before it
+  // can ever reach `fetch()`.
+  const safeContentUrl = useMemo(
+    () => resolvePostContentFetchUrl(contentUrl),
+    [contentUrl],
+  )
+
+  const cachedMemoryHtml = safeContentUrl
+    ? postBodyMemoryCache.get(safeContentUrl) || null
+    : null
+
   useEffect(() => {
-    if (html || !contentUrl) return
+    if (html || !safeContentUrl || cachedMemoryHtml) return
 
     let isSubscribed = true
     const controller = new AbortController()
 
-    fetch(contentUrl, { signal: controller.signal })
+    fetch(safeContentUrl, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
-        return res.text()
+        const contentType = res.headers.get("content-type") || ""
+        return res.text().then((text) => ({ text, contentType }))
       })
-      .then((text) => {
+      .then(({ text, contentType }) => {
+        const extractedHtml = extractHtmlFromStoredPayload(
+          text,
+          contentType,
+          safeContentUrl,
+        )
+        if (extractedHtml) {
+          rememberPostBody(safeContentUrl, extractedHtml)
+        }
         if (isSubscribed) {
-          setFetchedData({ url: contentUrl, html: text })
+          setFetchedData({ url: safeContentUrl, html: extractedHtml })
         }
       })
       .catch((err) => {
         if (err.name !== "AbortError") {
-          console.error("Error loading HTML from MinIO:", err)
+          console.error("Error loading post content file from storage:", err)
           if (isSubscribed) {
-            setFetchedData({ url: contentUrl, html: "" })
+            // Mark the URL as resolved so the skeleton stops, but keep `html`
+            // empty so the caller-provided `fallback` (excerpt) stays visible.
+            setFetchedData({ url: safeContentUrl, html: "" })
           }
         }
       })
@@ -38,18 +130,31 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
       isSubscribed = false
       controller.abort()
     }
-  }, [html, contentUrl])
+  }, [html, safeContentUrl, cachedMemoryHtml])
 
+  const fetchedHtml =
+    cachedMemoryHtml ||
+    (fetchedData.url === safeContentUrl && fetchedData.html
+      ? fetchedData.html
+      : null)
   const isLoading =
-    !html && Boolean(contentUrl) && fetchedData.url !== contentUrl
-  const displayHtml =
-    html || (fetchedData.url === contentUrl ? fetchedData.html : fallback || "")
+    !html &&
+    Boolean(safeContentUrl) &&
+    !cachedMemoryHtml &&
+    fetchedData.url !== safeContentUrl
+  const displayHtml = html || fetchedHtml || fallback || ""
 
   const segments = useMemo(() => {
     if (!displayHtml) return []
     const normalizedHtml = normalizeContent(displayHtml)
-    const sanitized = DOMPurify.sanitize(normalizedHtml, {
-      ADD_TAGS: [
+    // Hashtag/keyword enrichment must happen BEFORE sanitization so DOMPurify
+    // always sanitizes the final HTML that is rendered.
+    const enrichedHtml =
+      searchKeyword || onHashtagClick
+        ? processContentHtml(normalizedHtml, searchKeyword || "")
+        : normalizedHtml
+    const sanitized = sanitizeHtml(enrichedHtml, {
+      extraTags: [
         "mark",
         "sub",
         "sup",
@@ -58,9 +163,9 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
         "s",
         "u",
         "strike",
-        "iframe",
+        "span",
       ],
-      ADD_ATTR: [
+      extraAttrs: [
         "style",
         "width",
         "height",
@@ -73,10 +178,26 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
         "rel",
         "colspan",
         "rowspan",
+        "data-hashtag",
+        "role",
+        "tabindex",
+        "loading",
+        "decoding",
       ],
     })
     return parseContentSegments(sanitized)
-  }, [displayHtml])
+  }, [displayHtml, searchKeyword, onHashtagClick])
+
+  const handleContentClick = (event) => {
+    if (!onHashtagClick) return
+    const hashtagEl = event.target?.closest?.(
+      ".hashtag-token[data-hashtag]",
+    )
+    if (!hashtagEl) return
+    event.preventDefault()
+    event.stopPropagation()
+    onHashtagClick(hashtagEl.getAttribute("data-hashtag"))
+  }
 
   if (isLoading && !displayHtml) {
     return (
@@ -89,7 +210,10 @@ const PostContent = ({ html, contentUrl, className = "", fallback = null }) => {
   }
 
   return (
-    <div className={`${CONTENT_CLASSES} ${className}`}>
+    <div
+      className={`${CONTENT_CLASSES} ${className}`}
+      onClick={onHashtagClick ? handleContentClick : undefined}
+    >
       {segments.map((seg, i) =>
         seg.type === "carousel" && seg.images ? (
           <CmsCarousel key={`carousel-${i}`} images={seg.images} />

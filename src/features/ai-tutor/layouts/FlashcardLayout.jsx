@@ -27,7 +27,12 @@ const prefetchScreens = () =>
  * Đăng nhập do AuthGuard ở routesConfig chặn trước (CHK-103, CHK-105).
  */
 const FlashcardLayout = () => {
-  const { lang = "vi" } = useParams()
+  const { lang: routeLang } = useParams()
+  const lang =
+    routeLang ||
+    (typeof localStorage !== "undefined" &&
+      localStorage.getItem("communityLanguage")) ||
+    "zh"
   const { pathname } = useLocation()
   const isOnline = useOnlineStatus()
   // Màn ôn và màn kết quả có banner riêng (nói về kết quả ôn), không hiện hai banner.

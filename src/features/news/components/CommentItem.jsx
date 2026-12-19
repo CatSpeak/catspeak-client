@@ -41,6 +41,7 @@ const CommentItem = ({
   onDelete,
   onEdit,
   onReact,
+  onReport,
   isNested = false,
 }) => {
   const { user: authUser, isAuthenticated } = useAuth()
@@ -172,7 +173,6 @@ const CommentItem = ({
   const authorName =
     comment.authorName ||
     comment.fullName ||
-    comment.nickname ||
     comment.username ||
     comment.author?.fullName ||
     comment.author?.username ||
@@ -363,13 +363,25 @@ const CommentItem = ({
                 )}
               </div>
             </div>
-            {isOwner && !isEditing && (
+            {!isEditing && (isOwner || onReport) && (
               <CommentMoreMenu
+                isOwner={isOwner}
                 onEdit={() => {
                   setEditContent(comment.content || "")
                   setIsEditing(true)
                 }}
                 onDelete={() => onDelete(commentId)}
+                onReport={
+                  onReport
+                    ? () => {
+                        if (!isAuthenticated) {
+                          openAuthModal("login")
+                          return
+                        }
+                        onReport(comment)
+                      }
+                    : undefined
+                }
               />
             )}
           </div>
@@ -716,6 +728,7 @@ const CommentItem = ({
                   onDelete={onDelete}
                   onEdit={onEdit}
                   onReact={onReact}
+                  onReport={onReport}
                   isNested={true}
                 />
               ))}

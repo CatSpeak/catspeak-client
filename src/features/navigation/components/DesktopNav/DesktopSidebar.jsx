@@ -15,9 +15,12 @@ import {
   dockNavGroups,
   getActiveDockSection,
   isNavItemVisible,
+  isNavGroupVisible,
 } from "../../config/navigation"
 import { Settings } from "lucide-react"
 import DesktopNavItem from "./DesktopNavItem"
+import SidebarAccountCard from "../SidebarAccountCard"
+import { useSidebarBadges } from "../../hooks/useSidebarBadges"
 import ListItem from "@/shared/components/ui/ListItem"
 
 const normalizePath = (path) => {
@@ -25,12 +28,18 @@ const normalizePath = (path) => {
   return path.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
 }
 
-const DockButton = ({ to, onClick, icon: Icon, label, isActive }) => (
+const formatPoints = (value) => {
+  const numericValue = Number(value)
+  if (!Number.isFinite(numericValue)) return null
+  return numericValue.toLocaleString("en-US")
+}
+
+const DockButton = ({ to, onClick, icon: Icon, label, isActive, activeSection }) => (
   <div className="relative group/dock px-2 py-1">
     <Link
       to={to}
       onClick={onClick}
-      className={`w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer outline-none transition-colors duration-150 relative ${
+      className={`w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer outline-none relative ${
         isActive
           ? "text-cath-red-700 dark:text-white"
           : "text-white/80 hover:text-white hover:bg-white/15 active:bg-white/25 dark:text-[#AAAAAA] dark:hover:text-white dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D]"
@@ -39,6 +48,7 @@ const DockButton = ({ to, onClick, icon: Icon, label, isActive }) => (
       {isActive && (
         <Motion.div
           layoutId="activeDockIndicator"
+          layoutDependency={activeSection}
           className="absolute inset-0 rounded-2xl bg-white shadow-md dark:bg-cath-red-700 dark:shadow-md z-0"
           transition={M3_MOTION.standard.spatial.fast}
         />
@@ -68,6 +78,26 @@ const DesktopSidebar = () => {
     lastSublinks,
     setLastSublink,
   } = useSidebar()
+  const badges = useSidebarBadges({ isAuthenticated, isTeacher })
+
+  const resolveItemBadge = (item) => {
+    if (!isAuthenticated || !item?.badge) return null
+    const value = badges[item.badge]
+    if (value === null || value === undefined) return null
+    if (item.badgeFormat === "points") {
+      const formatted = formatPoints(value)
+      return formatted ? `${formatted} ${t.nav?.pointsUnit || "xu"}` : null
+    }
+    return String(value)
+  }
+
+  const resolveItemIndicator = (item) =>
+    Boolean(isAuthenticated && item?.indicator && badges[item.indicator])
+
+  const getGroupLabel = (group) => {
+    if (!group?.labelKey) return null
+    return t.nav?.groups?.[group.labelKey] || group.defaultLabel || null
+  }
 
   const activeDockSection = getActiveDockSection(pathname)
 
@@ -154,12 +184,7 @@ const DesktopSidebar = () => {
 
       if (sectionData.groups) {
         return sectionData.groups
-          .filter((group) => {
-            if (group.roles && group.roles.includes("Teacher") && !isTeacher) {
-              return false
-            }
-            return true
-          })
+          .filter((group) => isNavGroupVisible(group, { isTeacher }))
           .map((group) => ({
             ...group,
             items: group.items.filter(isSubVisible),
@@ -219,6 +244,7 @@ const DesktopSidebar = () => {
       icon={item.icon}
       label={t.nav?.[item.key] || item.key}
       isActive={activeDockSection === item.key}
+      activeSection={activeDockSection}
     />
   )
 
@@ -228,12 +254,12 @@ const DesktopSidebar = () => {
       data-tour="main-sidebar"
     >
       {/* 1. PRIMARY SLIM DOCK (ALWAYS DOCKED - 72px) */}
-      <div className="h-full w-[72px] bg-cath-red-700 dark:bg-[#0F0F0F] text-white flex flex-col items-center shrink-0 shadow-lg relative z-20 transition-colors duration-200 border-r border-border dark:border-darkBorder">
+      <div className="h-full w-[72px] bg-cath-red-700 dark:bg-[#0F0F0F] text-white flex flex-col items-center shrink-0 shadow-lg relative z-20 border-r border-border dark:border-darkBorder">
         {/* Brand Icon */}
         <div className="py-4 flex items-center justify-center relative z-10">
           <Link
             to="/"
-            className="w-12 h-12 rounded-2xl flex items-center justify-center outline-none select-none cursor-pointer transition-colors duration-150 hover:bg-white/15 active:bg-white/25 dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D]"
+            className="w-12 h-12 rounded-2xl flex items-center justify-center outline-none select-none cursor-pointer hover:bg-white/15 active:bg-white/25 dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D]"
             title="CatSpeak Home"
           >
             <img
@@ -275,6 +301,7 @@ const DesktopSidebar = () => {
                 icon={item.icon}
                 label={t.nav?.[item.key] || item.key}
                 isActive={activeDockSection === item.key}
+                activeSection={activeDockSection}
               />
             ))}
           </div>
@@ -316,11 +343,21 @@ const DesktopSidebar = () => {
 
               {/* Content Sub-Links: Stable, instant list without stagger flicker or duplicate-key collisions */}
               <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
+                {currentSectionKey === "workspace" && <SidebarAccountCard />}
                 {getVisibleGroupsForSection(currentSectionKey).map(
                   (group, groupIdx) => (
                     <React.Fragment key={`${currentSectionKey}-${group.key}`}>
-                      {groupIdx > 0 && (
+                      {groupIdx > 0 && !group.labelKey && (
                         <div className="my-1 mx-2 h-px bg-border dark:bg-darkBorder shrink-0" />
+                      )}
+                      {group.labelKey && (
+                        <div
+                          data-testid="sidebar-group-header"
+                          data-group-key={group.key}
+                          className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-gray-400 select-none dark:text-neutral-500"
+                        >
+                          {getGroupLabel(group)}
+                        </div>
                       )}
                       {group.items.map((item) => {
                         const label =
@@ -339,6 +376,9 @@ const DesktopSidebar = () => {
                             img={item.img}
                             isDocked={false}
                             sectionId={currentSectionKey}
+                            badge={resolveItemBadge(item)}
+                            indicator={resolveItemIndicator(item)}
+                            indicatorLabel={label}
                           />
                         )
                       })}

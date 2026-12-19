@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react"
 import { createPortal } from "react-dom"
 import { ChevronDown, Search, Check, Loader2 } from "lucide-react"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion as Motion } from "framer-motion"
 import useClickOutside from "@/shared/hooks/useClickOutside"
 import colors from "@/shared/utils/colors"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -47,6 +47,7 @@ const Dropdown = ({
   searchDebounceMs = 300, // Debounce delay in ms for handleSearch
   closeOnSelect, // Optional boolean override for closing dropdown on select
   ariaLabel, // Optional accessible name for the default trigger
+  placement = "auto", // "auto" | "down" | "up" - force the portal direction
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -138,8 +139,15 @@ const Dropdown = ({
         const spaceBelow = window.innerHeight - rect.bottom
         const spaceAbove = rect.top
 
-        // Flip up if there's less than ~300px below and more space above
-        const flipUp = spaceBelow < 300 && spaceAbove > spaceBelow
+        // Flip up if there's less than ~300px below and more space above.
+        // `placement` can force the direction for callers that know the menu
+        // must not cover the fields above it.
+        const flipUp =
+          placement === "up"
+            ? true
+            : placement === "down"
+              ? false
+              : spaceBelow < 300 && spaceAbove > spaceBelow
 
         // Viewport width excluding scrollbar
         const viewportWidth =
@@ -172,11 +180,16 @@ const Dropdown = ({
           alignRight = rect.right > viewportWidth - rect.left
         }
 
-        const newTop = rect.top + window.scrollY
+        // `getBoundingClientRect` already returns viewport coordinates, so the
+        // portal must be `position: fixed` and must NOT add the page scroll
+        // offset. Adding `scrollY`/`scrollX` (the old absolute strategy) put
+        // menus in the wrong place when the trigger lived inside a fixed Modal
+        // while the page behind it was scrolled.
+        const newTop = rect.top
         const newWidth = Math.min(rect.width, viewportWidth - 16)
         const newLeft = Math.max(
           8,
-          Math.min(rect.left + window.scrollX, viewportWidth - newWidth - 8),
+          Math.min(rect.left, viewportWidth - newWidth - 8),
         )
 
         setPortalCoords((prev) => {
@@ -229,7 +242,7 @@ const Dropdown = ({
         observer?.disconnect()
       }
     }
-  }, [isOpen, align])
+  }, [isOpen, align, placement])
 
   // Filter options: if handleSearch is provided, parent/API controls options
   const filteredOptions = useMemo(() => {
@@ -449,7 +462,7 @@ const Dropdown = ({
     dropdownClassName !== undefined
       ? dropdownClassName
       : fullWidth
-        ? "w-full"
+        ? "!w-full !min-w-0 !max-w-none"
         : fitContent
           ? "w-max min-w-[200px] max-w-[min(480px,calc(100vw-32px))]"
           : "min-w-[260px] max-w-[260px]"
@@ -491,7 +504,7 @@ const Dropdown = ({
                 {...{ [CAPTURE_IGNORE_ATTR]: "true" }}
                 className="dropdown-portal"
                 style={{
-                  position: "absolute",
+                  position: "fixed",
                   top: portalCoords.top,
                   left: portalCoords.left,
                   width: portalCoords.width,
@@ -502,7 +515,7 @@ const Dropdown = ({
                 }}
               >
                 <div className="relative w-full h-full">
-                  <motion.div
+                  <Motion.div
                     ref={menuRef}
                     initial={{
                       opacity: 0,
@@ -525,13 +538,13 @@ const Dropdown = ({
                     }}
                     style={{
                       transformOrigin,
-                      maxWidth: "calc(100vw - 24px)",
+                      maxWidth: fullWidth ? "100%" : "calc(100vw - 24px)",
                     }}
                     className={`absolute ${
                       portalCoords.flipUp
                         ? "bottom-full mb-1"
                         : "top-full mt-1"
-                    } pointer-events-auto ${alignClass}`}
+                    } pointer-events-auto ${fullWidth ? "w-full" : ""} ${alignClass}`}
                     data-dropdown-portal="true"
                   >
                     <MenuList
@@ -679,7 +692,7 @@ const Dropdown = ({
                         )}
                       </div>
                     </MenuList>
-                  </motion.div>
+                  </Motion.div>
                 </div>
               </div>
             )}

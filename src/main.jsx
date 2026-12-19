@@ -6,12 +6,17 @@ import { createRoot } from "react-dom/client"
 import "@styles/index.css"
 import App from "./App.jsx"
 import { GoogleOAuthProvider } from "@react-oauth/google"
+import {
+  GOOGLE_CLIENT_ID,
+  isGoogleAuthEnabled,
+} from "@/features/auth/utils/googleAuth"
 
 // Initialize telemetry loggers to capture console & network diagnostics
 initConsoleLogger()
 initNetworkLogger()
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_GOOGLE_CLIENT_ID_HERE"
+// TASK-185: only wrap the app when Google Sign-In is actually configured.
+export { isGoogleAuthEnabled }
 
 // Dynamically load Eruda mobile console overlay if ?debug=true or ?eruda=true is in the URL
 if (
@@ -26,10 +31,14 @@ if (
   document.head.appendChild(script)
 }
 
+const app = <App />
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-      <App />
-    </GoogleOAuthProvider>
+    {isGoogleAuthEnabled ? (
+      <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{app}</GoogleOAuthProvider>
+    ) : (
+      app
+    )}
   </StrictMode>,
 )

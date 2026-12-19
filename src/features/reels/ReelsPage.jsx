@@ -44,6 +44,7 @@ const ReelsPage = () => {
   })
   const [showMobileDetail, setShowMobileDetail] = useState(false)
   const isLg = useMediaQuery("(min-width: 1024px)")
+  const isSm = useMediaQuery("(min-width: 640px)")
 
   const handleReelClick = useCallback(
     (reel) => {
@@ -108,6 +109,7 @@ const ReelsPage = () => {
           activeTab={activeTab}
           onChange={handleSelectTab}
           fullWidth={false}
+          iconSize={isSm ? 24 : 18}
         />
       )}
 

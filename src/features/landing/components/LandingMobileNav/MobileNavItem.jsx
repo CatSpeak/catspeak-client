@@ -11,10 +11,8 @@ const MobileNavItem = ({ navKey, onClose }) => {
 
   const currentLang =
     lang ||
-    (localStorage.getItem("communityLanguage") &&
-    localStorage.getItem("communityLanguage") !== "vi"
-      ? localStorage.getItem("communityLanguage")
-      : "zh");
+    localStorage.getItem("communityLanguage") ||
+    "zh";
 
   let href;
   if (navKey === "catSpeak") {

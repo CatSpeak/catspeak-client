@@ -586,6 +586,18 @@ test("known API errors are localized and unknown details are never exposed", () 
     getQuizErrorMessage(unsafeError, "vi", "Vui lòng thử lại sau."),
     "Vui lòng thử lại sau."
   )
+  assert.equal(
+    getQuizErrorMessage({ data: { errorCode: "QUIZ_NO_QUESTIONS" } }, "vi"),
+    "Vui lòng thêm ít nhất một câu hỏi trước khi đăng bài kiểm tra."
+  )
+  assert.equal(
+    getQuizErrorMessage({ data: { errorCode: "QUIZ_INVALID_CLOSE_TIME" } }, "en"),
+    "Choose a closing time after the opening time and the current time."
+  )
+  assert.equal(
+    getQuizErrorMessage({ data: { errorCode: "CLASS_ARCHIVED" } }, "ja"),
+    "クラスがアーカイブされているため、この操作を実行できません。"
+  )
 })
 
 test("result question merge enriches only matching returned questions", () => {

@@ -1,5 +1,4 @@
 import React from "react"
-import { useParams } from "react-router-dom"
 import { useSelector } from "react-redux"
 import {
   Gamepad2,
@@ -16,11 +15,18 @@ import {
   Clapperboard,
   AlertTriangle,
   Languages,
+  Lock,
+  Sun,
+  Moon,
+  SunMoon,
 } from "lucide-react"
+import { useTheme } from "@/shared/context/ThemeContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGameControlStatus } from "@/features/games/hooks/useGameControlStatus"
+import { getCommunityPath } from "@/shared/utils/navigation"
 import {
+  canViewSpeakingTimeBalance,
   isBreakoutSupported,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -34,14 +40,13 @@ const MoreMenuDesktopView = ({
   setShowGameHistory,
   setShowSubtitlePicker,
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const { theme, setTheme } = useTheme()
   const {
     showParticipants,
     setShowParticipants,
     showSpeakingTimeBalance,
     setShowSpeakingTimeBalance,
-    showStudentSpeakingWidget,
-    setShowStudentSpeakingWidget,
     showVirtualBackground,
     setShowVirtualBackground,
     showAvatarPicker,
@@ -51,12 +56,15 @@ const MoreMenuDesktopView = ({
     isAISession,
     enterPiP,
     isPiPSupported,
+    isPiP,
+    exitPiP,
     room,
     user,
     showBreakout,
     setShowBreakout,
     isRecording,
     isTogglingRecording,
+    hasPersonalRecordPrivilege = true,
     handleToggleRecording,
     confirmStopRecording,
     recordingStatus,
@@ -118,14 +126,12 @@ const MoreMenuDesktopView = ({
         label={t.rooms?.videoCall?.controls?.participants || "Participants"}
       />
 
-      {!isAISession && isSpeakingTimeBalanceSupported(room) && (
+      {!isAISession &&
+        isSpeakingTimeBalanceSupported(room) &&
+        canViewSpeakingTimeBalance(user, isHost) && (
         <MenuItem
           onClick={() => {
-            if (isHost) {
-              setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
-            } else {
-              setShowStudentSpeakingWidget(!showStudentSpeakingWidget)
-            }
+            setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
             setShowMoreMenu(false)
           }}
           icon={<BarChart2 size={20} />}
@@ -184,7 +190,16 @@ const MoreMenuDesktopView = ({
                 className="text-red-600 fill-red-600 animate-pulse"
               />
             ) : (
-              <Circle size={20} />
+              <span className="relative inline-flex">
+                <Circle size={20} />
+                {!hasPersonalRecordPrivilege && (
+                  <Lock
+                    size={11}
+                    className="absolute -top-1 -right-1 text-[#990011] dark:text-red-400"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
             )
           }
           label={
@@ -195,6 +210,10 @@ const MoreMenuDesktopView = ({
           rightText={
             isRecording ? (
               <span className="font-semibold">{formattedTime}</span>
+            ) : !hasPersonalRecordPrivilege ? (
+              <span className="text-[11px] font-semibold text-[#990011] dark:text-red-400">
+                {t?.recordings?.proBadge || t?.billing?.pricing?.proBadge || "Pro"}
+              </span>
             ) : undefined
           }
         />
@@ -317,7 +336,11 @@ const MoreMenuDesktopView = ({
       {(isPiPSupported ?? "documentPictureInPicture" in window) && (
         <MenuItem
           onClick={() => {
-            enterPiP?.()
+            if (isPiP) {
+              exitPiP?.()
+            } else {
+              enterPiP?.(getCommunityPath(language))
+            }
             setShowMoreMenu(false)
           }}
           icon={<MonitorUp size={20} />}
@@ -326,6 +349,65 @@ const MoreMenuDesktopView = ({
       )}
 
       {/* Q10: troubleshoot đã move ra RoomHeader, xóa khỏi More menu */}
+
+      {/* RC-11: Dark / Light / System theme toggle directly inside the menu. */}
+      <div className="border-t border-border dark:border-[#3F3F3F] my-[2px]"></div>
+
+      <div
+        className="px-4 py-2"
+        role="group"
+        aria-label={t?.nav?.themeTitle || "Giao diện"}
+      >
+        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
+          {t?.nav?.themeTitle || "Giao diện"}
+        </div>
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-[#272727]">
+          {[
+            {
+              key: "light",
+              icon: Sun,
+              label: t?.nav?.themeLight || "Sáng",
+              iconClass: "text-amber-500",
+            },
+            {
+              key: "dark",
+              icon: Moon,
+              label: t?.nav?.themeDark || "Tối",
+              iconClass: "text-amber-400",
+            },
+            {
+              key: "system",
+              icon: SunMoon,
+              label: t?.nav?.themeSystem || "Hệ thống",
+              iconClass: "text-slate-500 dark:text-neutral-400",
+            },
+          ].map((option) => {
+            const OptionIcon = option.icon
+            const isActive = theme === option.key
+            return (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setTheme(option.key)}
+                aria-pressed={isActive}
+                className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-md px-1 text-[11px] font-semibold transition-colors ${
+                  isActive
+                    ? "bg-white text-neutral-900 shadow-sm dark:bg-[#3D3D3D] dark:text-white"
+                    : "text-neutral-600 hover:text-neutral-900 dark:text-[#AAAAAA] dark:hover:text-white"
+                }`}
+              >
+                <OptionIcon
+                  size={14}
+                  className={`shrink-0 ${option.iconClass}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{option.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       <MenuItem
         onClick={() => {
           setActiveSettingsTab?.("audio-video")

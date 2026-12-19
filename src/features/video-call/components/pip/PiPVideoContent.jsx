@@ -102,7 +102,7 @@ const DominantVideo = ({ participant }) => {
       {/* Bottom Controls Overlay */}
       <div className={getVideoTileOverlayBarClass()}>
         {/* Status icons and Name */}
-        <div className={getVideoTileOverlayPillClass()}>
+        <div className={`${getVideoTileOverlayPillClass()} flex-1 min-w-0 overflow-hidden`}>
           {(screenShareOn || !micOn || !webcamOn) && (
             <div className="flex flex-shrink-0 items-center gap-1">
               {screenShareOn && <MonitorUp size={18} />}
@@ -118,9 +118,9 @@ const DominantVideo = ({ participant }) => {
           </div>
         </div>
 
-        {/* Raised Hand Icon */}
+        {/* Raised Hand Icon — compact so it never overlaps the name pill */}
         {isHandRaised && (
-          <div className="flex shrink-0 h-10 w-10 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-auto">
+          <div className="ml-1 flex shrink-0 h-7 w-7 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-auto">
             <motion.div
               animate={{ rotate: [0, 20, -10, 20, -10, 0] }}
               transition={{
@@ -132,7 +132,7 @@ const DominantVideo = ({ participant }) => {
               style={{ originX: 0.7, originY: 0.7 }}
               className="flex flex-shrink-0 items-center justify-center"
             >
-              <Hand />
+              <Hand size={14} />
             </motion.div>
           </div>
         )}

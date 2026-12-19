@@ -1,6 +1,44 @@
 export default {
   billing: {
     billingHistory: "Billing History",
+    payouts: {
+      tabTitle: "Revenue & Payouts",
+      pageTitle: "Revenue & Payouts",
+      pageSubtitle:
+        "Track your payout history and manage the bank account that receives your payouts.",
+      overviewTitle: "Revenue & Payouts",
+      overviewDesc:
+        "Track payout requests and manage the bank account that receives your payouts.",
+      viewRevenue: "View revenue analytics",
+      manageBankAccount: "Manage bank account",
+      historyTitle: "Payout history",
+      loading: "Loading...",
+      retry: "Try again",
+      errorTitle: "Could not load payout history",
+      errorDesc: "Something went wrong while loading data. Please try again.",
+      emptyTitle: "No payout requests yet",
+      emptyDesc:
+        "Once you request a payout, its history and processing status will appear here.",
+      emptyCta: "Link a payout bank account",
+      columns: {
+        reference: "Reference",
+        bank: "Bank & account",
+        requestedAmount: "Requested",
+        platformFee: "Platform fee",
+        netAmount: "Net amount",
+        status: "Status",
+        createdAt: "Created",
+        completedAt: "Completed",
+      },
+      statuses: {
+        PendingApproval: "Pending approval",
+        Approved: "Approved",
+        Processing: "Processing",
+        Succeeded: "Succeeded",
+        Failed: "Failed",
+        Rejected: "Rejected",
+      },
+    },
     planCard: {
       suffixes: {
         MAX_ACTIVE_ROOMS: " rooms",
@@ -22,6 +60,11 @@ export default {
       currentPlan: "Current Plan",
       included: "Included in your plan",
       upgradeTo: "Upgrade to {{planName}}",
+      upgradeToPro: "Upgrade to Pro",
+      requiredBadge: "Required",
+      proBadge: "Pro",
+      unlocksFeature: "Unlocks {{featureName}}",
+      startFree: "Get started free",
       planFree: "Free Plan",
       planPro: "Room Pro Plan",
       activated: "Activated",
@@ -119,11 +162,24 @@ export default {
       }
     },
     result: {
+    refundedTitle: "Refunded",
+    refundedSubtitle: "Your payment has been refunded. The balance will update within a few business days.",
       cancelling: "Cancelling payment...",
       successTitle: "Payment successful!",
       successSubtitle: "Thank you for your purchase. Your plan has been successfully upgraded.",
       redirecting: "Redirecting...",
       processing: "Verifying payment status...",
+      pendingTitle: "Payment pending",
+      pendingSubtitle:
+        "The transaction has been recorded and is awaiting confirmation from the payment gateway. Please check your billing history again later.",
+      cancelledTitle: "Payment cancelled",
+      cancelledSubtitle:
+        "The transaction was cancelled. You can try paying again at any time.",
+      failedTitle: "Unable to verify payment",
+      failedSubtitle:
+        "The transaction could not be found or its status is invalid. Please check your billing history.",
+      missingOrderCode:
+        "The order code is missing, so the payment cannot be verified.",
       returnToBilling: "Return to billing history",
     },
     checkoutModal: {
@@ -153,6 +209,7 @@ export default {
       done: "Done"
     },
     checkoutClass: {
+      retry: "Try again",
       // Breadcrumb
       breadcrumbHome: "Home",
       breadcrumbExplore: "Explore courses",
@@ -185,12 +242,15 @@ export default {
 
       // LearnerSection
       addLearner: "Add learner",
+      removeLearner: "Remove learner {{name}}",
       emailPlaceholder: "Enter learner email",
       adding: "Adding",
       add: "Add",
       payer: "(Payer)",
       totalLearners: "Total learners:",
       addLearnerError: "An error occurred while adding learner",
+      noFriends: "No friends to add",
+      noFriendsDescription: "You can still add a learner by entering their email.",
       friendSuggestions: "Friend suggestions",
       selectedFriendsCount: "{{count}} selected",
       selectFriendsHint: "Select friends to add",
@@ -198,32 +258,39 @@ export default {
 
       // OrderSummary
       orderSummary: "Order summary",
-      unitPrice: "Unit price",
-      perPerson: "/ person",
-      learnerCount: "Number of learners",
+      unitPrice: "Price per student",
+      learnerCount: "Number of students",
       subtotal: "Subtotal",
-      discount: "Discount",
       maxDiscount: "Max:",
-      tuition: "Tuition",
-      totalPayment: "Total payment",
-      youSaved: "You saved {{amount}}!",
-      processing: "Processing...",
+      totalPayment: "Total to pay",
+      processing: "Processing",
       confirmPayment: "Confirm payment",
       free: "Free",
       scheduleConflictTitle: "Schedule Conflict",
       scheduleConflictDesc: "The schedule of this class conflicts with a class you are currently enrolled in:",
       confirmEnroll: "Enroll Anyway",
       cancel: "Cancel",
-      removeVoucherTitle: "Remove discount code?",
-      removeVoucherDesc:
-        "Are you sure you want to remove code {{code}}? Your total payment will return to {{totalAmount}} and you will lose a {{discountAmount}} discount.",
-      removeVoucherConfirm: "Remove code",
+      removeVoucherConfirm: "Remove",
+      yourClass: "Your class",
+      discounts: "Discounts",
+      appliedVouchers: "Applied vouchers",
+      totalSavings: "Total savings",
+      haveVoucherCode: "Have a voucher code?",
+      addVoucherCode: "Add another voucher",
+      recommendedVoucher: "Recommended vouchers",
+      noAppliedVouchers: "No vouchers applied",
+      noRecommendedVouchers: "No recommended vouchers",
+      voucherOfferValue: "{{amount}} off",
+      originalPrice: "Original price",
+      youSave: "You save",
+      freeClassNote: "This class is free. No payment is required.",
+      confirmEnrollment: "Confirm enrollment",
 
       // VoucherSection
       searchVoucher: "Search code...",
       expiry: "Exp:",
       neverExpires: "Never expires",
-      viewAllOffers: "View all offers →",
+      viewAllOffers: "View all vouchers",
       voucherCode: "Voucher code",
       appliedCount: "{{count}} code(s) applied",
       change: "Change",
@@ -248,7 +315,7 @@ export default {
 
       // VoucherModal
       myOffers: "My offers",
-      searchOffers: "Search offers...",
+      searchOffers: "Search offers",
       noOffersTitle: "No offers available",
       noOffersDesc: "You don't have any voucher codes yet. Check back later or contact your instructor for promotions.",
 
@@ -259,6 +326,33 @@ export default {
       categoryExpired: "Expired",
       categoryExhausted: "Out of uses",
       voucherCountSuffix: "code(s)",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "Enter a discount code",
+      manualCodePlaceholder: "e.g. GV-ABC123, CAT-XXXXXX",
+      applyCode: "Apply",
+      applyingCode: "Checking",
+      loadingVouchers: "Loading vouchers",
+      manualCodeHint:
+        "You can enter a standard voucher code or a CAT-XXXXXX point-redemption code.",
+      manualCodeEmpty: "Please enter a discount code.",
+      manualCodeApplied: "Code {{code}} applied.",
+      manualCodeDuplicate: "Code {{code}} is already applied.",
+      maxVouchersReached: "You can apply at most 2 vouchers per order.",
+      notCombinableHint: "Cannot combine with other vouchers",
+      pointVoucherBadge: "Point voucher",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "This code is not active yet",
+      reasonNotCombinable: "This code cannot be combined with another voucher",
+      reasonPointRedemptionRequired:
+        "Redeem points for this code before using it",
+      reasonPointAlreadyUsed: "This point voucher has already been used",
+      reasonInternalCourseOnly:
+        "This code only applies to classes in an internal course",
+      reasonSpecificInstructorOnly:
+        "This code only applies to a specific instructor",
+      reasonNotApplicableForClass: "This code does not apply to this class",
     },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "An internal server error occurred. Please try again.",

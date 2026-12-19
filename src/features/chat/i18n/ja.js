@@ -24,6 +24,15 @@ export default {
     title: "チャット",
     yourMessages: "あなたのメッセージ",
     selectConversationPrompt: "サイドバーから会話を選択してチャットを開始してください",
+    conversationNotFound: "会話が見つかりません",
+    conversationNotFoundDesc:
+      "この会話は存在しないか、アクセス権がありません。",
+    backToChats: "メッセージに戻る",
+    backToClass: "クラスに戻る",
+    classChat: {
+      openFailed:
+        "クラスのグループチャットを開けませんでした。もう一度お試しください。",
+    },
     sidebar: {
       all: "すべて",
       unread: "未読",

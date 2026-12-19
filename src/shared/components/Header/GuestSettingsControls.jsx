@@ -10,7 +10,7 @@ import GuestSettingsDropdown from "./GuestSettingsDropdown"
  */
 const GuestSettingsControls = ({ className = "" }) => {
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex shrink-0 items-center gap-2 ${className}`}>
       {/* On sm and above: also display individual 1-click LanguageSwitcher and ThemeToggle */}
       <div className="hidden sm:flex items-center gap-2">
         <LanguageSwitcher />

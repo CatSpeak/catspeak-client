@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react"
 import { isAllowedInstructorLevel } from "../../../utils/instructorLevels"
+import { getInstructorLevelLabel } from "../../../utils/instructorLevelLabels"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
   useGetInstructorLanguagesQuery,
@@ -71,9 +72,9 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
     () =>
       toList(levelsData).map((item) => {
         const name = pick(item, "name", "Name")
-        return { value: name, label: name }
+        return { value: name, label: getInstructorLevelLabel(name, ins) }
       }).filter((option) => isAllowedInstructorLevel(option.value)),
-    [levelsData],
+    [levelsData, ins],
   )
 
   const [submitLanguageRequest, { isLoading }] =
@@ -124,7 +125,7 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828]">
+          <span className="text-xs font-semibold text-[#101828] dark:text-white">
             {ins.approvedLanguageCol || "Ngôn ngữ"}
           </span>
           <FormSelect
@@ -137,7 +138,7 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828]">
+          <span className="text-xs font-semibold text-[#101828] dark:text-white">
             {ins.approvedLevelCol || "Trình độ"}
           </span>
           <FormSelect
@@ -150,14 +151,14 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828]">
+          <span className="text-xs font-semibold text-[#101828] dark:text-white">
             {ins.languageCertificateLabel || "Chứng chỉ / Bằng cấp"}
           </span>
           <CertificateField onChange={setCertificate} t={t} />
         </div>
 
         {submitError && (
-          <p role="alert" className="text-xs text-red-500">
+          <p role="alert" className="text-xs text-red-500 dark:text-red-400">
             {submitError}
           </p>
         )}

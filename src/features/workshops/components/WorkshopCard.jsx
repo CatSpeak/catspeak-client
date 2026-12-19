@@ -40,14 +40,15 @@ const WorkshopCard = ({
           alt={slide.title || "Workshop"}
           loading="eager"
           decoding="async"
-          className="h-full w-full object-cover blur-sm"
+          className="h-full w-full object-cover"
         />
         {isCarousel && (
           <div className="hidden sm:block absolute inset-0 pointer-events-none" aria-hidden="true">
-            {/* Base gradient */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/30 to-transparent" />
+            {/* Base gradient: keep the photo sharp with the light scrim behind text */}
+            <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-black/15 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent dark:from-black/50" />
             {/* Hover overlay: slightly darker and longer reach, smoothly fades in */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 via-55% to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-m3-expressive-default-spatial" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 via-60% to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-m3-expressive-default-spatial" />
           </div>
         )}
       </div>
@@ -57,7 +58,7 @@ const WorkshopCard = ({
           isCarousel
             ? "relative z-10 p-4 items-start text-left sm:justify-center gap-2 sm:gap-4 bg-transparent sm:bg-transparent sm:dark:bg-transparent sm:h-full"
             : isHorizontal
-              ? "flex-1 md:p-8 md:gap-4 justify-center"
+              ? "flex-1 p-4 md:p-8 gap-3 md:gap-4 justify-center"
               : "flex-1 p-4"
         }`}
       >

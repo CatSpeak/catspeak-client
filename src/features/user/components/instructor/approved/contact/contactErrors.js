@@ -22,6 +22,13 @@ export const resolveContactError = (err, ins, { field, fallback }) => {
         target: "value",
         message: ins.contactPhoneExists || message,
       })
+    case "ACCOUNT_INVALID_CURRENT_PASSWORD":
+      return withCode({
+        target: "value",
+        message:
+          ins.contactInvalidCurrentPassword ||
+          "Mật khẩu hiện tại không chính xác. Nếu bạn đăng ký bằng Google, hãy dùng Quên mật khẩu để đặt mật khẩu trước.",
+      })
     case "ACCOUNT_INVALID_PHONE_NUMBER":
       return withCode({
         target: "value",

@@ -22,7 +22,7 @@ const HeroSection = ({ openAuthModal }) => {
     }
 
     const savedLanguage = localStorage.getItem("communityLanguage")
-    const community = savedLanguage && savedLanguage !== "vi" ? savedLanguage : "zh"
+    const community = savedLanguage || "zh"
     navigate(`/${community}/community`)
   }
 
@@ -31,19 +31,19 @@ const HeroSection = ({ openAuthModal }) => {
       id="problem"
       className="w-full scroll-mt-[72px] bg-white px-5 py-8 transition-colors sm:px-8 sm:py-10 dark:bg-[#0F0F0F] lg:px-8 lg:py-0"
     >
-      <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 lg:min-h-[560px] lg:grid-cols-[minmax(0,1.35fr)_minmax(420px,0.95fr)] lg:gap-8 xl:gap-10">
-        <div className="flex flex-col justify-center lg:py-10">
+      <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 lg:min-h-[560px] lg:grid-cols-[minmax(0,1.2fr)_minmax(420px,1fr)] lg:gap-8 xl:gap-10">
+        <div className="relative z-10 flex min-w-0 flex-col justify-center lg:py-10">
           <Motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={getScrollTransition("default", 0.08)}
-            className="mb-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#990011] sm:text-sm"
+            className="mb-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#990011] dark:text-[#FF7A8A] sm:text-sm"
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#70D6B2]" />
             <span>
               {heroT.subtitle ||
                 homeT.subtitle ||
-                "Cộng đồng luyện nói 3 ngôn ngữ Anh · Trung · Nhật · hoạt động 24/7"}
+                "Cộng đồng luyện nói 4 ngôn ngữ Anh · Trung · Nhật · Việt · hoạt động 24/7"}
             </span>
           </Motion.div>
 
@@ -54,7 +54,7 @@ const HeroSection = ({ openAuthModal }) => {
             className="max-w-[720px] text-[clamp(2.35rem,4.2vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.045em] text-[#171717] dark:text-white"
           >
             {heroT.titlePrefix || homeT.heroTitle1 || "Tự tin luyện nói ngoại ngữ cùng"}{" "}
-            <span className="text-[#A90016]">
+            <span className="text-[#A90016] dark:text-[#FF7A8A]">
               {heroT.titleHighlight || homeT.heroTitle2 || "cộng đồng"}
             </span>{" "}
             {heroT.titleSuffix || "và AI"}
@@ -103,8 +103,8 @@ const HeroSection = ({ openAuthModal }) => {
                 value: summaryT.roomValue || "Room 1–1 & Nhóm",
               },
               {
-                label: summaryT.languagesLabel || "3 Ngôn ngữ trọng tâm",
-                value: summaryT.languagesValue || "Anh · Trung · Nhật",
+                label: summaryT.languagesLabel || "4 Ngôn ngữ trọng tâm",
+                value: summaryT.languagesValue || "Anh · Trung · Nhật · Việt",
               },
               {
                 label: summaryT.aiLabel || "Trợ lý đồng hành",
@@ -112,7 +112,7 @@ const HeroSection = ({ openAuthModal }) => {
               },
             ].map(({ label, value }, index) => (
               <div key={label} className="min-w-0 pr-2 sm:pr-4">
-                <p className="text-xs leading-5 text-[#777] dark:text-gray-400 sm:text-sm">{label}</p>
+                <p className="text-xs leading-5 text-[#595959] dark:text-gray-400 sm:text-sm">{label}</p>
                 <p
                   className={`mt-0.5 text-xs font-semibold leading-5 sm:text-sm ${
                     index === 1

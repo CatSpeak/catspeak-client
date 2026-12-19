@@ -11,7 +11,6 @@ import {
   useGetStudentClassDetailQuery,
   useEnrollInCourseMutation
 } from "@/store/api/coursesApi"
-import { useGetUserProfileQuery } from "@/store/api/userApi"
 import {
   formatCurrency,
   getClassEnrollmentIssue,
@@ -22,6 +21,7 @@ import {
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 import { useRoleOverride } from "../components/RoleSwitcher"
+import useOpenClassChat from "@/features/chat/hooks/useOpenClassChat"
 
 import ClassDetailTabs from "../components/ClassDetailTabs"
 import StudentClassOverviewTab from "../components/overview/StudentClassOverviewTab"
@@ -52,6 +52,7 @@ const StudentClassDetailPage = () => {
   const navigate = useNavigate()
   const { isStudent } = useRoleOverride()
   const { language, t } = useLanguage()
+  const openClassChat = useOpenClassChat()
   const { formatWeeklySchedule } = useTimezone()
   const c = t.courses || {}
   const cd = c.classDetail || {}
@@ -87,13 +88,6 @@ const StudentClassDetailPage = () => {
     refetchOnMountOrArgChange: true,
   })
   const [enrollInCourse, { isLoading: isEnrolling }] = useEnrollInCourseMutation()
-  const { data: profileResponse } = useGetUserProfileQuery()
-  const profile = profileResponse?.data || profileResponse || {}
-  const currentUserId = (
-    profile.accountId
-    ?? profile.id
-    ?? ""
-  ).toString()
 
   // Process data for rendering
   const classData = (
@@ -105,17 +99,13 @@ const StudentClassDetailPage = () => {
     ? detailResponse
     : null
   const isEnrolled = classData?.isEnrolled === true
+  const isOwner = classData?.isOwner === true
+  // Owners (teachers previewing their own class) may open every classroom tab
+  // even before/without a student enrollment row.
+  const canAccessClassroom = isEnrolled || isOwner
   const enrollmentIssue = isEnrolled
     ? null
     : getClassEnrollmentIssue({ classData })
-  const isOwner = Boolean(
-    currentUserId
-    && [
-      classData?.instructorId,
-      classData?.instructor?.id,
-      classData?.teacherId,
-    ].some((ownerId) => ownerId != null && String(ownerId) === currentUserId)
-  )
 
   useEffect(() => {
     if (isOwner && id && !isStudent) {
@@ -124,7 +114,7 @@ const StudentClassDetailPage = () => {
   }, [isOwner, id, navigate, isStudent])
 
   // Enrollment Status
-  const activeTab = isEnrolled
+  const activeTab = canAccessClassroom
     ? (hasGradingDeepLink ? "grading" : requestedTab)
     : (isStudent ? "lecture-hall" : "overview")
 
@@ -134,7 +124,7 @@ const StudentClassDetailPage = () => {
       isDetailFetching ||
       detailError ||
       !classData ||
-      isEnrolled ||
+      canAccessClassroom ||
       (!hasGradingDeepLink && !hasLockedTabDeepLink)
     ) {
       return
@@ -151,7 +141,7 @@ const StudentClassDetailPage = () => {
     hasLockedTabDeepLink,
     isDetailFetching,
     isDetailLoading,
-    isEnrolled,
+    canAccessClassroom,
     searchParams,
     setSearchParams,
     isStudent
@@ -215,6 +205,7 @@ const StudentClassDetailPage = () => {
   }
 
   const handleLockedTabSelect = (tab) => {
+    if (isOwner) return
     const messages = {
       members: c.student?.toastEnrollToViewClassmates || "Please enroll and pay tuition to view classmates!",
       "lecture-hall": scd.toastEnrollToViewLectureHall || c.student?.toastEnrollToViewFeed || "Please enroll and pay tuition to view lecture hall!",
@@ -226,10 +217,10 @@ const StudentClassDetailPage = () => {
 
   const tabs = [
     ...(!isStudent ? [{ value: "overview", label: c.student?.overview || "Overview" }] : []),
-    ...(!isStudent ? [{ value: "members", label: c.student?.classmates || "Classmates", locked: !isEnrolled }] : []),
-    { value: "lecture-hall", label: c.student?.lectureHall || "Lecture Hall", locked: !isEnrolled },
-    { value: "grading", label: c.student?.myGrades || "My Grades", locked: !isEnrolled },
-    { value: "recordings", label: cd.recordings || "Video bài giảng", locked: !isEnrolled },
+    ...(!isStudent ? [{ value: "members", label: c.student?.classmates || "Classmates", locked: !canAccessClassroom }] : []),
+    { value: "lecture-hall", label: c.student?.lectureHall || "Lecture Hall", locked: !canAccessClassroom },
+    { value: "grading", label: c.student?.myGrades || "My Grades", locked: !canAccessClassroom },
+    { value: "recordings", label: cd.recordings || "Video bài giảng", locked: !canAccessClassroom },
   ]
 
   const getWeeklyScheduleText = () => formatWeeklySchedule(classData || {}, ui.tba)
@@ -246,7 +237,7 @@ const StudentClassDetailPage = () => {
       <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
         <span>{scd.classLoadFailed || "This class could not be loaded. Please try again."}</span>
         {id && (
-          <button type="button" onClick={refetchDetail} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer">
+          <button type="button" onClick={refetchDetail} className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer">
             {scd.retry || "Try again"}
           </button>
         )}
@@ -289,13 +280,13 @@ const StudentClassDetailPage = () => {
         <StudentClassOverview
           classData={classData}
           onJoinRoom={() => navigate(`/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`)}
-          onChat={() => {
-            if (classData?.chatGroupId) {
-              navigate(`/chat/${classData.chatGroupId}`)
-            } else {
-              navigate("/chat")
-            }
-          }}
+          onChat={() =>
+            openClassChat({
+              classId: id,
+              chatGroupId: classData?.chatGroupId,
+              isTeacher: false,
+            })
+          }
         />
       ) : (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -344,7 +335,7 @@ const StudentClassDetailPage = () => {
                 <button
                   type="button"
                   onClick={() => navigate(`/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`)}
-                  className="h-10 px-5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
+                  className="h-10 px-5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   <Video size={14} className="fill-white" />
                   <span>{c.student?.joinRoom || c.joinRoom || "Vào phòng học"}</span>
@@ -352,14 +343,14 @@ const StudentClassDetailPage = () => {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    if (classData?.chatGroupId) {
-                      navigate(`/chat/${classData.chatGroupId}`)
-                    } else {
-                      navigate("/chat")
-                    }
-                  }}
-                  className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-xs cursor-pointer"
+                  onClick={() =>
+                    openClassChat({
+                      classId: id,
+                      chatGroupId: classData?.chatGroupId,
+                      isTeacher: false,
+                    })
+                  }
+                  className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   <MessageSquare size={14} className="fill-[#990011] dark:fill-[#FF6B6B]" />
                   <span>{c.student?.chat || "Chat"}</span>
@@ -371,6 +362,19 @@ const StudentClassDetailPage = () => {
       )}
 
       {/* ─── Navigation Tabs ─── */}
+      {isOwner && !isEnrolled && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+          <span>
+            {c.student?.teacherPreviewNotice ||
+              "Bạn đang xem trước lớp với tư cách giảng viên. Một số thao tác của học viên có thể bị hạn chế."}
+          </span>
+        </div>
+      )}
+
       <ClassDetailTabs
         tabs={tabs}
         activeTab={activeTab}
@@ -379,7 +383,7 @@ const StudentClassDetailPage = () => {
       />
 
       {/* ─── Tab Contents ─── */}
-      {!isEnrolled && ENROLLED_ONLY_TABS.has(activeTab) && (
+      {!canAccessClassroom && ENROLLED_ONLY_TABS.has(activeTab) && (
         <div role="status" className="flex flex-col items-start gap-3 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 text-sm text-slate-800 dark:text-gray-200">
           <p>{scd.enrollmentAccessNotice}</p>
           <div className="flex flex-wrap gap-3">
@@ -387,7 +391,7 @@ const StudentClassDetailPage = () => {
               type="button"
               onClick={refetchDetail}
               disabled={isDetailFetching}
-              className="rounded-full bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 font-semibold text-white disabled:opacity-50 cursor-pointer"
+              className="rounded-full bg-cath-red-700 hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
               {isDetailFetching ? scd.refreshingClass : scd.recheckEnrollment}
             </button>
@@ -418,27 +422,27 @@ const StudentClassDetailPage = () => {
           />
         )}
 
-        {activeTab === "members" && isEnrolled && (
+        {activeTab === "members" && (isEnrolled || isOwner) && (
           <ClassMembersTab
             classData={classData}
             isStudent={true}
           />
         )}
 
-        {activeTab === "lecture-hall" && isEnrolled && (
+        {activeTab === "lecture-hall" && (isEnrolled || isOwner) && (
           <ClassLectureHallPage
             id={id}
             isStudent={true}
           />
         )}
 
-        {activeTab === "grading" && isEnrolled && (
+        {activeTab === "grading" && (isEnrolled || isOwner) && (
           <StudentGradingTab
             id={id}
           />
         )}
 
-        {activeTab === "recordings" && isEnrolled && (
+        {activeTab === "recordings" && (isEnrolled || isOwner) && (
           <StudentClassRecordingsTab
             classId={id}
             classData={classData}

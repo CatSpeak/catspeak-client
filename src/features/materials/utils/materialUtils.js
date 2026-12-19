@@ -1,3 +1,5 @@
+import { downloadAuthenticatedFile } from "@/shared/utils/authenticatedMedia"
+
 export const formatSize = (bytes) => {
   if (bytes === 0 || !bytes) return '0 B';
   const k = 1024;
@@ -26,27 +28,29 @@ export const flattenFolders = (nodes, parentId = null) => {
   return flat;
 };
 
+/**
+ * F8: personal-material downloads must explicitly request download=true so the
+ * API can enforce AllowDownload=false. Preview URLs stay unchanged.
+ */
+export const withDownloadParam = (url) => {
+  if (typeof url !== "string" || !url.includes("/api/media/personal/")) return url
+  if (/[?&]download=true(?:&|$)/.test(url)) return url
+  return `${url}${url.includes("?") ? "&" : "?"}download=true`
+}
+
 export const downloadFile = async (file, recordDownloadFn = null) => {
-  if (!file.fileUrl) return;
-  
-  if (recordDownloadFn && typeof recordDownloadFn === 'function') {
-    recordDownloadFn(file.id || file.materialId);
+  if (!file?.fileUrl) return
+
+  if (recordDownloadFn && typeof recordDownloadFn === "function") {
+    recordDownloadFn(file.id || file.materialId)
   }
-  
+
   try {
-    const response = await fetch(file.fileUrl);
-    if (!response.ok) throw new Error('Network response was not ok');
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = file.name || file.fileName || 'download';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
+    await downloadAuthenticatedFile(
+      withDownloadParam(file.fileUrl),
+      file.name || file.fileName || "download",
+    )
   } catch (error) {
-    console.error('Download failed:', error);
-    window.open(file.fileUrl, '_blank');
+    console.error("Download failed:", error)
   }
-};
+}

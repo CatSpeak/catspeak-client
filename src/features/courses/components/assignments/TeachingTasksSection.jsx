@@ -153,7 +153,7 @@ const TeachingTasksSection = ({
     emptyLabel || grading.noTeachingTasks || "Hiện chưa có nhiệm vụ giảng dạy."
 
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-xs p-4 sm:p-5 flex flex-col gap-3.5 h-fit">
+    <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-sm p-4 sm:p-5 flex flex-col gap-3.5 h-fit">
       {/* Section Header */}
       <div className="flex justify-between items-center">
         <h3

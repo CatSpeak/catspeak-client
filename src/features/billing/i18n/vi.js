@@ -1,6 +1,44 @@
 export default {
   billing: {
     billingHistory: "Lịch sử thanh toán",
+    payouts: {
+      tabTitle: "Doanh thu & Rút tiền",
+      pageTitle: "Doanh thu & Rút tiền",
+      pageSubtitle:
+        "Theo dõi lịch sử rút tiền và quản lý tài khoản ngân hàng nhận chi trả của bạn.",
+      overviewTitle: "Doanh thu & Rút tiền",
+      overviewDesc:
+        "Theo dõi các yêu cầu rút tiền và quản lý tài khoản ngân hàng nhận chi trả của bạn.",
+      viewRevenue: "Xem thống kê doanh thu",
+      manageBankAccount: "Quản lý tài khoản ngân hàng",
+      historyTitle: "Lịch sử rút tiền",
+      loading: "Đang tải...",
+      retry: "Thử lại",
+      errorTitle: "Không thể tải lịch sử rút tiền",
+      errorDesc: "Đã xảy ra lỗi khi tải dữ liệu. Vui lòng thử lại.",
+      emptyTitle: "Chưa có yêu cầu rút tiền nào",
+      emptyDesc:
+        "Khi bạn tạo yêu cầu rút tiền, lịch sử và trạng thái xử lý sẽ hiển thị tại đây.",
+      emptyCta: "Liên kết ngân hàng nhận chi trả",
+      columns: {
+        reference: "Mã tham chiếu",
+        bank: "Ngân hàng & STK",
+        requestedAmount: "Số tiền yêu cầu",
+        platformFee: "Phí nền tảng",
+        netAmount: "Thực nhận",
+        status: "Trạng thái",
+        createdAt: "Ngày tạo",
+        completedAt: "Ngày hoàn tất",
+      },
+      statuses: {
+        PendingApproval: "Chờ duyệt",
+        Approved: "Đã duyệt",
+        Processing: "Đang xử lý",
+        Succeeded: "Thành công",
+        Failed: "Thất bại",
+        Rejected: "Bị từ chối",
+      },
+    },
     planCard: {
       suffixes: {
         MAX_ACTIVE_ROOMS: " phòng",
@@ -22,6 +60,11 @@ export default {
       currentPlan: "Gói hiện tại",
       included: "Đã bao gồm trong gói của bạn",
       upgradeTo: "Nâng cấp lên {{planName}}",
+      upgradeToPro: "Nâng cấp Pro",
+      requiredBadge: "Bắt buộc",
+      proBadge: "Pro",
+      unlocksFeature: "Mở khóa {{featureName}}",
+      startFree: "Bắt đầu miễn phí",
       planFree: "Gói Free",
       planPro: "Gói Room Pro",
       activated: "Đã kích hoạt",
@@ -119,11 +162,24 @@ export default {
       }
     },
     result: {
+    refundedTitle: "Đã hoàn tiền",
+    refundedSubtitle: "Khoản thanh toán đã được hoàn lại về tài khoản của bạn. Số dư sẽ được cập nhật trong vài ngày làm việc.",
       cancelling: "Đang hủy thanh toán...",
       successTitle: "Thanh toán thành công!",
       successSubtitle: "Cảm ơn bạn đã mua hàng. Gói của bạn đã được nâng cấp thành công.",
       redirecting: "Đang chuyển hướng...",
       processing: "Đang xác minh trạng thái thanh toán...",
+      pendingTitle: "Thanh toán đang chờ xử lý",
+      pendingSubtitle:
+        "Giao dịch đã được ghi nhận và đang chờ cổng thanh toán xác nhận. Vui lòng kiểm tra lại lịch sử thanh toán sau.",
+      cancelledTitle: "Thanh toán đã bị hủy",
+      cancelledSubtitle:
+        "Giao dịch đã bị hủy. Bạn có thể thử thanh toán lại bất cứ lúc nào.",
+      failedTitle: "Không thể xác minh thanh toán",
+      failedSubtitle:
+        "Không tìm thấy giao dịch hoặc trạng thái thanh toán không hợp lệ. Vui lòng kiểm tra lại lịch sử thanh toán.",
+      missingOrderCode:
+        "Thiếu mã đơn hàng nên không thể xác minh thanh toán.",
       returnToBilling: "Quay lại lịch sử thanh toán",
     },
     checkoutModal: {
@@ -153,6 +209,7 @@ export default {
       done: "Xong"
     },
     checkoutClass: {
+      retry: "Thử lại",
       // Breadcrumb
       breadcrumbHome: "Trang chủ",
       breadcrumbExplore: "Khám phá khóa học",
@@ -185,12 +242,15 @@ export default {
 
       // LearnerSection
       addLearner: "Thêm người học",
+      removeLearner: "Xóa người học {{name}}",
       emailPlaceholder: "Nhập email người học",
       adding: "Đang thêm",
       add: "Thêm",
       payer: "(Người thanh toán)",
       totalLearners: "Tổng số người học:",
       addLearnerError: "Có lỗi xảy ra khi thêm người học",
+      noFriends: "Chưa có bạn bè để thêm",
+      noFriendsDescription: "Bạn vẫn có thể thêm học viên bằng địa chỉ email.",
       friendSuggestions: "Gợi ý bạn bè",
       selectedFriendsCount: "Đã chọn {{count}}",
       selectFriendsHint: "Chọn bạn bè để thêm",
@@ -198,32 +258,39 @@ export default {
 
       // OrderSummary
       orderSummary: "Tóm tắt đơn hàng",
-      unitPrice: "Đơn giá",
-      perPerson: "/ người",
-      learnerCount: "Số người học",
+      unitPrice: "Giá mỗi học viên",
+      learnerCount: "Số học viên",
       subtotal: "Tạm tính",
-      discount: "Giảm giá",
       maxDiscount: "Tối đa:",
-      tuition: "Học phí",
-      totalPayment: "Tổng thanh toán",
-      youSaved: "Bạn tiết kiệm được {{amount}}!",
-      processing: "Đang xử lý...",
+      totalPayment: "Tổng cần thanh toán",
+      processing: "Đang xử lý",
       confirmPayment: "Xác nhận thanh toán",
       free: "Miễn phí",
       scheduleConflictTitle: "Lịch học bị trùng",
       scheduleConflictDesc: "Lịch học của lớp này trùng với lớp bạn đang học:",
       confirmEnroll: "Vẫn đăng ký",
       cancel: "Hủy",
-      removeVoucherTitle: "Xóa mã giảm giá?",
-      removeVoucherDesc:
-        "Bạn có chắc muốn xóa mã {{code}}? Tổng thanh toán sẽ trở về {{totalAmount}} và bạn sẽ mất khoản giảm {{discountAmount}}.",
-      removeVoucherConfirm: "Xóa mã",
+      removeVoucherConfirm: "Xóa",
+      yourClass: "Lớp học của bạn",
+      discounts: "Giảm giá",
+      appliedVouchers: "Mã giảm giá đã áp dụng",
+      totalSavings: "Tổng tiết kiệm",
+      haveVoucherCode: "Bạn có mã giảm giá?",
+      addVoucherCode: "Thêm mã giảm giá khác",
+      recommendedVoucher: "Mã giảm giá đề xuất",
+      noAppliedVouchers: "Chưa áp dụng mã giảm giá",
+      noRecommendedVouchers: "Chưa có mã giảm giá đề xuất",
+      voucherOfferValue: "Giảm {{amount}}",
+      originalPrice: "Giá gốc",
+      youSave: "Bạn tiết kiệm",
+      freeClassNote: "Lớp học này miễn phí. Bạn không cần thanh toán.",
+      confirmEnrollment: "Xác nhận đăng ký",
 
       // VoucherSection
       searchVoucher: "Tìm mã...",
       expiry: "HSD:",
       neverExpires: "Không thời hạn",
-      viewAllOffers: "Xem tất cả ưu đãi →",
+      viewAllOffers: "Xem mã giảm giá",
       voucherCode: "Mã giảm giá",
       appliedCount: "Đã áp dụng {{count}} mã",
       change: "Thay đổi",
@@ -248,7 +315,7 @@ export default {
 
       // VoucherModal
       myOffers: "Ưu đãi của tôi",
-      searchOffers: "Tìm ưu đãi...",
+      searchOffers: "Tìm ưu đãi",
       noOffersTitle: "Hiện chưa có ưu đãi nào",
       noOffersDesc: "Bạn chưa có mã giảm giá nào. Hãy quay lại sau hoặc liên hệ giáo viên để biết thêm chương trình ưu đãi.",
 
@@ -259,6 +326,33 @@ export default {
       categoryExpired: "Hết hạn",
       categoryExhausted: "Hết lượt",
       voucherCountSuffix: "mã",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "Nhập mã giảm giá",
+      manualCodePlaceholder: "VD: GV-ABC123, CAT-XXXXXX",
+      applyCode: "Áp dụng",
+      applyingCode: "Đang kiểm tra",
+      loadingVouchers: "Đang tải voucher",
+      manualCodeHint:
+        "Bạn có thể nhập mã voucher thường hoặc mã đổi điểm CAT-XXXXXX.",
+      manualCodeEmpty: "Vui lòng nhập mã giảm giá.",
+      manualCodeApplied: "Đã áp dụng mã {{code}}.",
+      manualCodeDuplicate: "Mã {{code}} đã được áp dụng.",
+      maxVouchersReached: "Chỉ áp dụng tối đa 2 voucher cho mỗi đơn hàng.",
+      notCombinableHint: "Không thể dùng chung với voucher khác",
+      pointVoucherBadge: "Voucher đổi điểm",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "Mã này chưa đến thời gian sử dụng",
+      reasonNotCombinable: "Mã này không thể kết hợp với voucher khác",
+      reasonPointRedemptionRequired:
+        "Bạn cần đổi điểm để nhận mã này trước khi sử dụng",
+      reasonPointAlreadyUsed: "Mã đổi điểm này đã được sử dụng",
+      reasonInternalCourseOnly:
+        "Mã này chỉ áp dụng cho lớp thuộc khóa học nội bộ",
+      reasonSpecificInstructorOnly:
+        "Mã này chỉ áp dụng cho một giảng viên cụ thể",
+      reasonNotApplicableForClass: "Mã này không áp dụng cho lớp học này",
     },
     errorCodes: {
       COMMON_INTERNAL_SERVER_ERROR: "Đã xảy ra lỗi máy chủ nội bộ. Vui lòng thử lại.",

@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
 import { formatLocation } from "../utils/eventFormatters";
+import { formatEventDateTimeLocalized } from "../utils/calendarLocaleFormat";
 import {
   Clock,
   Globe,
@@ -10,24 +13,47 @@ import {
   Tag,
 } from "lucide-react";
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation";
+import {
+  isGoogleMapsUrl,
+  isUrl,
+  normalizeUrl,
+} from "@/shared/utils/locationLink";
 import EventCardDetails from "./EventCardDetails";
 import CommunityBadge from "./CommunityBadge";
+import EventCreatorRow from "./EventCreatorRow";
 
 const DEFAULT_COLOR = "#990011";
 
 const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
-  const { t } = useLanguage();
-  const { formatDateTime } = useTimezone();
+  const { t, language } = useLanguage();
+  const { userTimeZone } = useTimezone();
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null);
+  const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl);
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
 
-  const startTime = event.startTime ? formatDateTime(event.startTime) : "";
-  const endTime = event.endTime ? formatDateTime(event.endTime) : "";
+  const startTime = event.startTime
+    ? formatEventDateTimeLocalized(event.startTime, userTimeZone, language)
+    : "";
+  const endTime = event.endTime
+    ? formatEventDateTimeLocalized(event.endTime, userTimeZone, language)
+    : "";
   const timeStr =
     startTime && endTime ? `${startTime} - ${endTime}` : startTime;
 
   const location =
     formatLocation(event.location, event.cityName, event.countryName) ||
     event.address ||
-    "";
+    ""
+  const locationIsUrl = isUrl(event.location)
+  const normalizedLocationUrl = locationIsUrl
+    ? normalizeUrl(event.location)
+    : ""
+  const locationLabel = locationIsUrl
+    ? isGoogleMapsUrl(event.location)
+      ? t.calendar?.openMaps || "Mở Google Maps"
+      : t.calendar?.openThisLink || "Mở liên kết này"
+    : location;
 
   return (
     <div
@@ -47,10 +73,11 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
           className="w-12 h-12 md:w-14 md:h-14 rounded-full shrink-0 flex items-center justify-center overflow-hidden"
           style={{ backgroundColor: event.color || DEFAULT_COLOR }}
         >
-          {event.thumbnailUrl ? (
+          {safeThumbnailUrl && !thumbnailError ? (
             <img
-              src={event.thumbnailUrl}
+              src={safeThumbnailUrl}
               alt={event.title}
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -66,6 +93,12 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
             {event.title || t.calendar?.event || "Sự kiện"}
           </span>
           <CommunityBadge languageCommunity={event.languageCommunity} />
+          <EventCreatorRow
+            creatorId={event.creatorId}
+            creatorName={event.creatorName}
+            creatorAvatarUrl={event.creatorAvatarUrl}
+            size={18}
+          />
           {timeStr && (
             <div className="flex items-center gap-2 text-sm text-black/75 dark:text-neutral-300">
               <Clock size={14} className="shrink-0 text-black/75 dark:text-neutral-300" />
@@ -79,10 +112,26 @@ const EventCard = ({ event, onClick, isSelected, onActionComplete }) => {
               ) : (
                 <MapPin size={14} className="shrink-0 text-black/75 dark:text-neutral-300" />
               )}
-              <span className="truncate leading-none flex-1">
-                {event.isOnline ? "Online" : ""}
-                {event.isOnline && location ? ` - ${location}` : location || ""}
-              </span>
+              {event.isOnline ? (
+                <span className="truncate leading-none flex-1">
+                  {t.calendar?.online || "Online"}
+                  {location ? ` - ${location}` : ""}
+                </span>
+              ) : normalizedLocationUrl ? (
+                <a
+                  href={normalizedLocationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="truncate leading-none flex-1 text-[#990011] dark:text-red-400 hover:underline"
+                >
+                  {locationLabel}
+                </a>
+              ) : (
+                <span className="truncate leading-none flex-1">
+                  {locationLabel}
+                </span>
+              )}
             </div>
           )}
         </div>

@@ -19,6 +19,16 @@ export const vi = {
       redeemNow: "Đổi Voucher ngay",
     },
 
+    // Guest CTA
+    guest: {
+      ctaTitle: "Đăng nhập để tích điểm & đổi ưu đãi",
+      ctaDescription:
+        "Tạo tài khoản CatSpeak để tích điểm từ việc học, đánh giá khóa học và đổi những voucher học phí hấp dẫn.",
+      login: "Đăng nhập",
+      register: "Đăng ký ngay",
+      offersTitle: "Ưu đãi đang có",
+    },
+
     // Overview Tab
     overview: {
       stats: {
@@ -97,6 +107,9 @@ export const vi = {
         exploreAction: "Khám phá kho ưu đãi",
       },
       item: {
+        badgeUnused: "Chưa dùng",
+        badgeUsed: "Đã dùng",
+        badgeExpired: "Hết hạn",
         copyCode: "Sao chép mã",
         useNow: "Dùng ngay",
         copyTooltip: "Sao chép mã",

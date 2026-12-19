@@ -35,6 +35,10 @@ const DatePicker = ({
   maxDate,
   showIcon = true,
   icon,
+  error = false,
+  size = "default",
+  id,
+  "aria-describedby": ariaDescribedBy,
 }) => {
   const { language } = useLanguage() || { language: "vi" }
   const [isOpen, setIsOpen] = useState(false)
@@ -428,14 +432,23 @@ const DatePicker = ({
     <div ref={dropdownRef} className={`relative inline-block ${className}`}>
       <button
         type="button"
+        id={id}
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={ariaDescribedBy || undefined}
         onClick={() => {
           if (!disabled) setIsOpen((prev) => !prev)
         }}
         disabled={disabled}
-        className={`flex items-center justify-between border rounded-xl whitespace-nowrap text-base pl-4 pr-3 h-14 bg-white dark:bg-[#1A1A1A] outline-none w-full transition-all duration-200 ${
+        className={`flex items-center justify-between border whitespace-nowrap bg-white dark:bg-[#1A1A1A] outline-none w-full transition-all duration-200 ${
+          size === "compact"
+            ? "rounded-lg text-sm pl-3 pr-2.5 h-10"
+            : "rounded-xl text-base pl-4 pr-3 h-14"
+        } ${
           isOpen
             ? "border-[#990011] dark:border-cath-red-500 ring-2 ring-red-100 dark:ring-red-950/40"
-            : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-neutral-600 hover:bg-gray-50/80 dark:hover:bg-[#272727]"
+            : error
+              ? "border-red-500 dark:border-red-500 ring-2 ring-red-200 dark:ring-red-900/30 hover:border-red-600 dark:hover:border-red-400"
+              : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-neutral-600 hover:bg-gray-50/80 dark:hover:bg-[#272727]"
         } ${disabled ? "cursor-not-allowed opacity-80 bg-gray-50 dark:bg-neutral-800" : ""}`}
       >
         <span
@@ -532,7 +545,7 @@ const DatePicker = ({
                               {/* Wheel Tumbler */}
                               <div className="relative flex items-center justify-center h-[200px] select-none bg-gray-50/50 dark:bg-black/20 rounded-xl overflow-hidden touch-pan-y">
                                 {/* Center highlight row banner */}
-                                <div className="absolute top-1/2 -translate-y-1/2 left-3 right-3 h-10 bg-white dark:bg-[#2A2A2A] border-y border-border dark:border-[#3F3F3F] shadow-2xs rounded-lg pointer-events-none" />
+                                <div className="absolute top-1/2 -translate-y-1/2 left-3 right-3 h-10 bg-white dark:bg-[#2A2A2A] border-y border-border dark:border-[#3F3F3F] shadow-sm rounded-lg pointer-events-none" />
 
                                 <div className="flex items-center justify-center w-full z-10 px-4 h-[200px]">
                                   {/* Hours Wheel */}
@@ -610,7 +623,7 @@ const DatePicker = ({
                             <button
                               type="button"
                               onClick={handleConfirmTime}
-                              className="w-full py-2 rounded-xl text-xs font-bold text-white transition-all active:scale-95 shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="w-full py-2 rounded-xl text-xs font-bold text-white transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                               style={{ backgroundColor: color }}
                             >
                               <Check size={14} />
@@ -819,7 +832,7 @@ const DatePicker = ({
                                     trigger={
                                       <button
                                         type="button"
-                                        className="h-8 w-[58px] px-2 bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] border border-gray-200 dark:border-[#3F3F3F] rounded-lg text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center justify-between transition-colors shadow-2xs cursor-pointer"
+                                        className="h-8 w-[58px] px-2 bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] border border-gray-200 dark:border-[#3F3F3F] rounded-lg text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center justify-between transition-colors shadow-sm cursor-pointer"
                                       >
                                         <span>
                                           {String(tempHour).padStart(2, "0")}
@@ -852,7 +865,7 @@ const DatePicker = ({
                                     trigger={
                                       <button
                                         type="button"
-                                        className="h-8 w-[58px] px-2 bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] border border-gray-200 dark:border-[#3F3F3F] rounded-lg text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center justify-between transition-colors shadow-2xs cursor-pointer"
+                                        className="h-8 w-[58px] px-2 bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] border border-gray-200 dark:border-[#3F3F3F] rounded-lg text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center justify-between transition-colors shadow-sm cursor-pointer"
                                       >
                                         <span>
                                           {String(tempMinute).padStart(2, "0")}
@@ -868,7 +881,7 @@ const DatePicker = ({
                                 <button
                                   type="button"
                                   onClick={handleConfirmTime}
-                                  className="h-8 px-3 text-white text-xs font-bold rounded-lg shadow-2xs hover:brightness-95 transition-all flex items-center justify-center shrink-0 cursor-pointer"
+                                  className="h-8 px-3 text-white text-xs font-bold rounded-lg shadow-sm hover:brightness-95 transition-all flex items-center justify-center shrink-0 cursor-pointer"
                                   style={{ backgroundColor: color }}
                                 >
                                   {language === "en" ? "Confirm" : "Xác nhận"}

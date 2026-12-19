@@ -1,12 +1,23 @@
 import { baseApi } from "./baseApi"
 
+/**
+ * F2: only server-resolved identifiers may be sent. Free-form roomName tokens
+ * are rejected by the API with 400.
+ */
+export const buildLivekitTokenRequest = ({ roomId, sessionId } = {}) => {
+  const body = {}
+  if (roomId !== undefined && roomId !== null) body.roomId = roomId
+  if (sessionId !== undefined && sessionId !== null) body.sessionId = sessionId
+  return body
+}
+
 export const livekitApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getLivekitToken: builder.mutation({
-      query: ({ roomId, roomName }) => ({
+      query: (args) => ({
         url: "/livekit/token",
         method: "POST",
-        body: { roomId, roomName },
+        body: buildLivekitTokenRequest(args),
       }),
       transformResponse: (response) => ({
         serverUrl: response.server_url,

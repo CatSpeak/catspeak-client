@@ -10,19 +10,22 @@ import {
 } from "@/store/api/recordingsApi"
 
 import { usePlanFeatures } from "@/shared/hooks/usePlanFeatures"
-import { PlanRequiredState } from "@/shared/components/ui/indicators"
+import { Video } from "lucide-react"
+import {
+  EmptyState,
+  ErrorState,
+  PlanRequiredState,
+} from "@/shared/components/ui/indicators"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import StorageBar from "../components/StorageBar"
 import RecordingCard from "../components/RecordingCard"
 import RecordingPlayer from "../components/RecordingPlayer"
-import RecordingsEmptyState from "../components/RecordingsEmptyState"
-import RecordingsErrorState from "../components/RecordingsErrorState"
 import RecordingsListSkeleton from "../components/RecordingsListSkeleton"
 import Label from "@/shared/components/ui/Label"
 
-const RecordingsPage = () => {
+export default function RecordingsPage() {
   const { t } = useLanguage()
   const { limits, isLoading: isPlanLoading } = usePlanFeatures()
 
@@ -44,7 +47,7 @@ const RecordingsPage = () => {
   const [deleteRecording, { isLoading: isDeleting }] =
     useDeleteRecordingMutation()
 
-  // ── Local state ──
+  const isLoading = isPlanLoading || isLoadingStorage || isLoadingRecordings
   const [playerRecording, setPlayerRecording] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
@@ -105,7 +108,7 @@ const RecordingsPage = () => {
           t?.recordings?.planRequired ||
           "Call recording requires a plan with recording privileges. Upgrade to CatSpeak Pro to record calls and manage your recordings!"
         }
-        featureName="Recordings"
+        featureName={t?.recordings?.title || "Recordings"}
         animationKey="recordings-plan-required"
       />
     )
@@ -162,7 +165,7 @@ const RecordingsPage = () => {
         <FluentAnimation
           animationKey="recordings-page"
           direction="up"
-          className="w-full flex flex-col gap-4"
+          className="mx-auto flex w-full max-w-5xl flex-col gap-4"
         >
           {/* Page header */}
           <div className="px-4 pt-4">
@@ -177,7 +180,7 @@ const RecordingsPage = () => {
                 limitMb={maxStorageMb}
                 usagePercent={usagePercent}
                 isQuotaExceeded={isQuotaExceeded}
-                isLoading={isLoadingStorage || isPlanLoading}
+                isLoading={isLoading}
                 t={t}
               />
             </FluentCard>
@@ -185,24 +188,33 @@ const RecordingsPage = () => {
 
           <div className="px-4 pb-24">
             {/* Recordings list */}
-            {isLoadingRecordings ? (
+            {isLoading ? (
               <RecordingsListSkeleton />
             ) : recordingsError ? (
-              <RecordingsErrorState onRetry={refetchRecordings} t={t} />
+              <ErrorState
+                title={t?.recordings?.list?.error || "Failed to load recordings."}
+                onRetry={refetchRecordings}
+                retryText={t?.recordings?.list?.retry || "Retry"}
+              />
             ) : recordings.length === 0 ? (
-              <RecordingsEmptyState t={t} />
+              <EmptyState
+                icon={Video}
+                title={t?.recordings?.list?.emptyTitle || "No recordings yet"}
+                description={
+                  t?.recordings?.list?.emptyDescription ||
+                  "When you record your calls, they will appear here."
+                }
+              />
             ) : (
               <div>
-                <div className="mb-1">
-                  <Label>
-                    {recordings.length === 1
-                      ? t?.recordings?.list?.count_one || "1 recording"
-                      : t?.recordings?.list?.count_other?.replace(
-                          "{{count}}",
-                          recordings.length,
-                        ) || `${recordings.length} recordings`}
-                  </Label>
-                </div>
+                <Label as="div" className="mb-1">
+                  {recordings.length === 1
+                    ? t?.recordings?.list?.count_one || "1 recording"
+                    : t?.recordings?.list?.count_other?.replace(
+                        "{{count}}",
+                        recordings.length,
+                      ) || `${recordings.length} recordings`}
+                </Label>
 
                 <div className="flex flex-col gap-1">
                   {recordings.map((rec) => (
@@ -223,5 +235,3 @@ const RecordingsPage = () => {
     </>
   )
 }
-
-export default RecordingsPage

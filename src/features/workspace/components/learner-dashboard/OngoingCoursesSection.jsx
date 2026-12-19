@@ -5,8 +5,9 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 const OngoingCoursesSection = ({ courses = [] }) => {
   const navigate = useNavigate()
-  const { language } = useLanguage()
+  const { t, language } = useLanguage()
   const isEn = language === "en"
+  const ld = t?.learnerDashboard?.ongoingCourses || {}
 
   return (
     <section
@@ -19,11 +20,11 @@ const OngoingCoursesSection = ({ courses = [] }) => {
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#72000D] dark:text-red-400" />
             <h2 id="ongoing-courses-heading" className="text-base font-bold text-[#14171F] dark:text-white">
-              {isEn ? "Ongoing Courses" : "Khóa học đang học"}
+              {ld.title || (isEn ? "Ongoing Courses" : "Khóa học đang học")}
             </h2>
           </div>
           <p className="text-xs text-[#6E788C] dark:text-neutral-400 mt-0.5">
-            {isEn ? "Resume where you left off" : "Tiếp tục bài giảng và theo dõi tiến độ hoàn thành"}
+            {ld.subtitle || (isEn ? "Resume where you left off" : "Tiếp tục bài giảng và theo dõi tiến độ hoàn thành")}
           </p>
         </div>
 
@@ -32,7 +33,7 @@ const OngoingCoursesSection = ({ courses = [] }) => {
           onClick={() => navigate("/workspace/explore-courses")}
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#B80514] dark:text-red-400 hover:underline cursor-pointer"
         >
-          <span>{isEn ? "All Courses" : "Tất cả khóa học"}</span>
+          <span>{ld.allCourses || (isEn ? "All Courses" : "Tất cả khóa học")}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -40,7 +41,17 @@ const OngoingCoursesSection = ({ courses = [] }) => {
       {/* Courses List */}
       {courses && courses.length > 0 ? (
         <div className="space-y-3">
-          {courses.map((course) => (
+          {courses.map((course) => {
+            const classStatus = String(course.classStatus || "").trim().toUpperCase()
+            const isEnded = classStatus === "FINISHED" || classStatus === "ARCHIVED"
+            const statusLabel =
+              t?.courses?.student?.classStatuses?.[classStatus] ||
+              (classStatus === "ARCHIVED" ? null : t?.courses?.student?.classStatuses?.COMPLETED) ||
+              (classStatus === "ARCHIVED"
+                ? (isEn ? "Archived" : "Đã lưu trữ")
+                : (isEn ? "Finished" : "Đã kết thúc"))
+
+            return (
             <article
               key={course.id}
               className="border border-[#DEE0E5] dark:border-[#333333] rounded-xl p-3 sm:p-3.5 hover:border-[#72000D]/40 dark:hover:border-red-400/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#202020]"
@@ -53,7 +64,7 @@ const OngoingCoursesSection = ({ courses = [] }) => {
                     </span>
                   )}
                   <span className="text-xs text-[#6E788C] dark:text-neutral-400">
-                    {isEn ? "Studied: " : "Đã học: "}
+                    {ld.studied || (isEn ? "Studied:" : "Đã học:")}{" "}
                     <strong className="text-[#14171F] dark:text-white font-semibold">{course.learnedDuration}</strong>
                     {course.totalDuration ? ` / ${course.totalDuration}` : ""}
                   </span>
@@ -79,22 +90,32 @@ const OngoingCoursesSection = ({ courses = [] }) => {
 
               {/* Action Button */}
               <div className="shrink-0 self-end sm:self-center">
-                <button
-                  type="button"
-                  onClick={() => navigate(course.targetUrl || "/workspace/explore-courses")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#72000D] hover:bg-[#85000F] active:bg-[#5E000A] rounded-lg shadow-2xs transition-colors cursor-pointer"
-                >
-                  <Play className="w-3 h-3 fill-white" />
-                  <span>{isEn ? "Continue" : "Tiếp tục học"}</span>
-                </button>
+                {isEnded ? (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 dark:text-neutral-300 bg-gray-100 dark:bg-neutral-700/60 border border-gray-200 dark:border-neutral-600 rounded-lg"
+                  >
+                    {statusLabel}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate(course.targetUrl || "/workspace/explore-courses")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#72000D] hover:bg-[#85000F] active:bg-[#5E000A] rounded-lg shadow-2xs transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3 h-3 fill-white" />
+                    <span>{ld.continue || (isEn ? "Continue" : "Tiếp tục học")}</span>
+                  </button>
+                )}
               </div>
             </article>
-          ))}
+            )
+          })}
         </div>
       ) : (
         <div className="py-8 text-center text-gray-400 dark:text-neutral-500 text-xs">
           <CheckCircle2 className="w-8 h-8 text-gray-300 dark:text-neutral-600 mx-auto mb-2" />
-          <p>{isEn ? "No courses in progress." : "Bạn chưa tham gia khóa học nào."}</p>
+          <p>{ld.empty || (isEn ? "No courses in progress." : "Hiện chưa có khóa học nào đang học.")}</p>
         </div>
       )}
     </section>

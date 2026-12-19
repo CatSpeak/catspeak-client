@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import React from "react"
+import { useSearchParams } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { Breadcrumb, Tabs } from "@/shared/components/ui/navigation"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -12,7 +12,6 @@ import Pagination from "@/shared/components/ui/navigation/Pagination"
 const AllTeachingTasksPage = () => {
   const { t } = useLanguage()
   const c = t.courses || {}
-  const navigate = useNavigate()
 
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = searchParams.get("tab") || "urgent"
@@ -34,9 +33,7 @@ const AllTeachingTasksPage = () => {
   const data = pagedResult?.items || []
   const totalPages = pagedResult?.totalPages || 0
 
-  const tasks = useMemo(() => {
-    return Array.isArray(data) ? data : []
-  }, [data])
+  const tasks = Array.isArray(data) ? data : []
 
   const tabs = [
     { value: "urgent", label: c.taskTabUrgent || "Urgent" },
@@ -86,7 +83,7 @@ const AllTeachingTasksPage = () => {
       ) : error ? (
         <div role="alert" className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 p-4 rounded-xl text-sm font-semibold flex flex-col items-start gap-3">
           <span>{c.taskLoadError || "Failed to load teaching tasks. Please try again."}</span>
-          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]">
+          <button type="button" onClick={refetch} className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white">
             {c.taskRetry || "Try again"}
           </button>
         </div>
@@ -104,7 +101,7 @@ const AllTeachingTasksPage = () => {
           )}
         </div>
       ) : (
-        <div className="text-center py-12 text-sm text-gray-400 dark:text-gray-500 font-semibold bg-gray-50/50 dark:bg-[#1A1A1A] rounded-2xl border border-dashed border-border dark:border-[#3F3F3F] mt-4">
+        <div className="text-center py-12 text-sm text-gray-600 dark:text-neutral-300 font-semibold bg-gray-50/50 dark:bg-[#1A1A1A] rounded-2xl border border-dashed border-border dark:border-[#3F3F3F] mt-4">
           {c.taskNoResults || "No tasks found."}
         </div>
       )}

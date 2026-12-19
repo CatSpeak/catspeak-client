@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useRef, useState, useEffect } from "react"
 import { useDispatch } from "react-redux"
 import { useNavigate } from "react-router-dom"
 import {
@@ -14,6 +14,7 @@ import {
   Gauge,
   AlertTriangle,
   PhoneOff,
+  Pencil,
 } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -26,7 +27,6 @@ import {
   resetLocalEndLive,
 } from "@/features/video-call/utils/endLiveIntent"
 import {
-  getRoomSetting,
   setRoomSetting,
   ROOM_SETTING_KEYS,
 } from "@/features/video-call/utils/roomSettingHelpers"
@@ -40,15 +40,18 @@ import {
   useEndLiveSessionMutation,
   useUpdateStudentSharePolicyMutation,
   useUpdateMemberRecordingPolicyMutation,
+  useUpdateAnnotationPolicyMutation,
   useUpdateGamePolicyMutation,
   useUpdateHighQualityPolicyMutation,
   useUpdateRequireApprovalPolicyMutation,
+  useUpdateMemberPrivateAiPolicyMutation,
 } from "@/store/api/roomsApi"
 import {
   hasCoHostPermission,
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+import { canManageAnnotationPolicy } from "@/features/video-call/utils/annotationPolicy"
 
 /**
  * Tab 4: Room Policies & Host Settings.
@@ -105,13 +108,11 @@ const RoomPoliciesTab = ({ coHost }) => {
   const canEndLive =
     isHost ||
     hasCoHostPermission(coHost, user?.accountId, CO_HOST_PERMISSIONS.END_CLASS)
-  const canManageStudentShare =
-    isHost ||
-    hasCoHostPermission(
-      coHost,
-      user?.accountId,
-      CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE
-    )
+  const canManageStudentShare = canManageAnnotationPolicy({
+    isHost,
+    coHost,
+    accountId: user?.accountId,
+  })
   const canManageMemberRecording =
     isHost ||
     hasCoHostPermission(
@@ -124,19 +125,28 @@ const RoomPoliciesTab = ({ coHost }) => {
   const canManageGame = isHost
   const canManageHighQuality = isHost
 
-  // Room state cache
-  const { data: roomState } = useGetRoomStateQuery(roomId, {
-    skip: !roomId,
+  // Room state cache. Every getRoomState cache key must be a positive integer
+  // (class rooms carry "class-{id}" in the URL but a numeric RoomId upstream).
+  // The context `id` is already canonical, so prefer it over room.id.
+  const rawRoomId = roomId ?? room?.id
+  const numericRoomId = Number(rawRoomId)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const roomStatePayload = roomState?.data ?? roomState
   const allowSelfUnmute = roomStatePayload?.settings?.allowSelfUnmute ?? true
   const allowSelfCamera = roomStatePayload?.settings?.allowSelfCamera ?? true
   const allowStudentShare = roomStatePayload?.settings?.allowStudentShare ?? true
+  const allowAnnotation = roomStatePayload?.settings?.allowAnnotation ?? true
   const allowMemberRecording =
     roomStatePayload?.settings?.allowMemberRecording ?? true
   const isLocked = roomStatePayload?.settings?.roomLocked ?? false
   const requireApproval = roomStatePayload?.settings?.requireApproval ?? false
   const serverAllowGame = roomStatePayload?.settings?.allowGame ?? true
+  const allowMemberPrivateAi =
+    roomStatePayload?.settings?.allowMemberPrivateAi ?? true
 
   // Mutations
   const [updateSelfUnmute, { isLoading: isTogglingSelfUnmute }] =
@@ -145,6 +155,8 @@ const RoomPoliciesTab = ({ coHost }) => {
     useUpdateSelfCameraPolicyMutation()
   const [updateStudentShare, { isLoading: isTogglingStudentShare }] =
     useUpdateStudentSharePolicyMutation()
+  const [updateAnnotationPolicy, { isLoading: isTogglingAnnotation }] =
+    useUpdateAnnotationPolicyMutation()
   const [updateMemberRecording, { isLoading: isTogglingMemberRecording }] =
     useUpdateMemberRecordingPolicyMutation()
   const [updateRoomLock, { isLoading: isTogglingLock }] =
@@ -155,7 +167,12 @@ const RoomPoliciesTab = ({ coHost }) => {
     useUpdateGamePolicyMutation()
   const [updateHighQualityPolicy, { isLoading: isTogglingHighQuality }] =
     useUpdateHighQualityPolicyMutation()
+  const [updateMemberPrivateAiPolicy, { isLoading: isTogglingPrivateAi }] =
+    useUpdateMemberPrivateAiPolicyMutation()
   const [endLiveApi, { isLoading: isEndingLive }] = useEndLiveSessionMutation()
+  // Anti double-click: two rapid PUTs would race and flip the server value
+  // back to the previous state (mirrors the toastBridge 700ms dedup intent).
+  const privateAiInFlightRef = useRef(false)
 
   // Local state for toggles
   const [endLiveConfirmOpen, setEndLiveConfirmOpen] = useState(false)
@@ -163,27 +180,6 @@ const RoomPoliciesTab = ({ coHost }) => {
   useEffect(() => {
     setAllowGame(serverAllowGame)
   }, [serverAllowGame])
-
-  const [memberPrivateAiAllowed, setMemberPrivateAiAllowed] = useState(() =>
-    getRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI)
-  )
-
-  useEffect(() => {
-    const handlePrivateAiChange = () => {
-      setMemberPrivateAiAllowed(
-        getRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI)
-      )
-    }
-    window.addEventListener(
-      "catspeak_member_private_ai_allowed_changed",
-      handlePrivateAiChange
-    )
-    return () =>
-      window.removeEventListener(
-        "catspeak_member_private_ai_allowed_changed",
-        handlePrivateAiChange
-      )
-  }, [roomId])
 
   // Handlers
   const handleToggleSelfUnmute = async () => {
@@ -276,25 +272,65 @@ const RoomPoliciesTab = ({ coHost }) => {
     }
   }
 
-  const handleToggleMemberPrivateAi = () => {
-    const next = !memberPrivateAiAllowed
-    setMemberPrivateAiAllowed(next)
-    setRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
-    window.dispatchEvent(new Event("catspeak_member_private_ai_allowed_changed"))
+  const handleToggleAnnotation = async () => {
+    if (!roomId) return
     try {
-      const payload = new TextEncoder().encode(
-        JSON.stringify({
-          action: "TOGGLE_MEMBER_PRIVATE_AI",
-          allowed: next,
-          roomId,
-        })
+      const next = !allowAnnotation
+      await updateAnnotationPolicy({ id: roomId, allow: next }).unwrap()
+      toast.success(
+        next
+          ? pl.annotationOn || "Đã cho phép vẽ chú thích màn hình."
+          : pl.annotationOff || "Đã tắt quyền vẽ chú thích màn hình."
       )
-      lkRoom?.localParticipant?.publishData(payload, {
-        topic: "moderation",
-        reliable: true,
-      })
-    } catch {
-      /* ignore broadcast errors */
+    } catch (err) {
+      toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenAnnotation))
+    }
+  }
+
+  const handleToggleMemberPrivateAi = async () => {
+    if (!apiRoomId || privateAiInFlightRef.current) return
+    privateAiInFlightRef.current = true
+    const next = !allowMemberPrivateAi
+    try {
+      await updateMemberPrivateAiPolicy({ id: apiRoomId, allow: next }).unwrap()
+      // Mirror the server value into the legacy session store so existing
+      // clients (ChatInput / useAiSend) stay in lockstep until they read
+      // RoomState directly.
+      setRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
+      window.dispatchEvent(new Event("catspeak_member_private_ai_allowed_changed"))
+      try {
+        const payload = new TextEncoder().encode(
+          JSON.stringify({
+            action: "TOGGLE_MEMBER_PRIVATE_AI",
+            allowed: next,
+            roomId,
+          })
+        )
+        lkRoom?.localParticipant?.publishData(payload, {
+          topic: "moderation",
+          reliable: true,
+        })
+      } catch {
+        /* ignore broadcast errors */
+      }
+      toast.success(
+        next
+          ? gt.allowMemberPrivateAiOn ||
+              "Members can now use private AI chat."
+          : gt.allowMemberPrivateAiOff ||
+              "Members can no longer use private AI chat."
+      )
+    } catch (err) {
+      toast.error(
+        resolveCoHostErrorMessage(
+          err,
+          t,
+          pl.forbiddenPrivateAi ||
+            "You do not have permission to change the private AI policy."
+        )
+      )
+    } finally {
+      privateAiInFlightRef.current = false
     }
   }
 
@@ -311,7 +347,7 @@ const RoomPoliciesTab = ({ coHost }) => {
         resolveCoHostErrorMessage(
           err,
           t,
-          pl.forbiddenGame || "Bạn không có quyền thay đổi chính sách trò chơi."
+          pl.forbiddenGame || "You do not have permission to change the game policy."
         )
       )
       return
@@ -358,8 +394,8 @@ const RoomPoliciesTab = ({ coHost }) => {
       await updateRequireApproval({ id: roomId, requireApproval: next }).unwrap()
       toast.success(
         next
-          ? pl.requireApprovalOn || "Đã bật duyệt thủ công khi vào phòng."
-          : pl.requireApprovalOff || "Đã tắt duyệt thủ công khi vào phòng."
+          ? pl.requireApprovalOn || "Manual approval for joining the room is now on."
+          : pl.requireApprovalOff || "Manual approval for joining the room is now off."
       )
     } catch (err) {
       toast.error(
@@ -416,7 +452,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           err,
           t,
           t?.rooms?.videoCall?.participantList?.forbiddenHighQuality ||
-            "Chỉ chủ phòng mới có quyền bật/tắt chế độ chất lượng cao."
+            "Only the room host can toggle high-quality mode."
         )
       )
       return
@@ -493,7 +529,8 @@ const RoomPoliciesTab = ({ coHost }) => {
         <div className="flex items-center gap-2 rounded-xl bg-red-50/60 dark:bg-red-950/30 border border-cath-red-700/20 dark:border-red-900/50 px-3 py-2 text-xs font-semibold text-cath-red-700 dark:text-red-400">
           <Lock size={14} className="shrink-0 text-cath-red-700 dark:text-red-400" />
           <span>
-            Phòng đang được khóa. Người dùng mới sẽ vào hàng đợi chờ duyệt.
+            {pl.lockedBanner ||
+              "The room is locked. New users will wait in the approval queue."}
           </span>
         </div>
       )}
@@ -504,8 +541,8 @@ const RoomPoliciesTab = ({ coHost }) => {
           {isCustom
             ? pl.groupStudentPermissionsRoom ||
               pl.groupStudentPermissions ||
-              "Quyền thành viên"
-            : pl.groupStudentPermissions || "Quyền học viên"}
+              "Member permissions"
+            : pl.groupStudentPermissions || "Student permissions"}
         </span>
         <div className="flex flex-col gap-1.5">
           {canToggleSelfUnmute && (
@@ -515,7 +552,7 @@ const RoomPoliciesTab = ({ coHost }) => {
                 isCustom
                   ? pl.allowSelfUnmuteRoom ||
                     pl.allowSelfUnmute ||
-                    "Cho phép thành viên tự bật mic"
+                    "Allow members to unmute themselves"
                   : pl.allowSelfUnmute
               }
               checked={allowSelfUnmute}
@@ -530,7 +567,7 @@ const RoomPoliciesTab = ({ coHost }) => {
                 isCustom
                   ? pl.allowSelfCameraRoom ||
                     pl.allowSelfCamera ||
-                    "Cho phép thành viên tự bật camera"
+                    "Allow members to enable camera"
                   : pl.allowSelfCamera
               }
               checked={allowSelfCamera}
@@ -545,7 +582,7 @@ const RoomPoliciesTab = ({ coHost }) => {
                 isCustom
                   ? pl.allowStudentShareRoom ||
                     pl.allowStudentShare ||
-                    "Cho phép thành viên chia sẻ màn hình"
+                    "Allow members to share their screen"
                   : pl.allowStudentShare
               }
               checked={allowStudentShare}
@@ -553,22 +590,35 @@ const RoomPoliciesTab = ({ coHost }) => {
               onChange={handleToggleStudentShare}
             />
           )}
+          {canManageStudentShare && (
+            <PolicyRow
+              icon={<Pencil size={15} aria-hidden="true" />}
+              label={
+                pl.allowAnnotation ||
+                "Cho phép vẽ chú thích khi chia sẻ màn hình"
+              }
+              checked={allowAnnotation}
+              disabled={isTogglingAnnotation}
+              onChange={handleToggleAnnotation}
+            />
+          )}
           {canManagePrivateAi && (
             <PolicyRow
               icon={<MessageSquareOff size={15} aria-hidden="true" />}
               label={
                 gt.allowMemberPrivateAi ||
-                "Cho phép thành viên sử dụng AI Chat riêng tư"
+                "Allow members to use private AI chat"
               }
               description={gt.allowMemberPrivateAiDesc}
-              checked={memberPrivateAiAllowed}
+              checked={allowMemberPrivateAi}
+              disabled={isTogglingPrivateAi}
               onChange={handleToggleMemberPrivateAi}
             />
           )}
           {canManageGame && (
             <PolicyRow
               icon={<Gamepad2 size={15} aria-hidden="true" />}
-              label={gt.allowGame || "Cho phép trò chơi trong phòng"}
+              label={gt.allowGame || "Allow games in the room"}
               description={gt.allowGameDesc}
               checked={allowGame}
               disabled={isTogglingGame}
@@ -607,7 +657,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           {canManageRequireApproval && (
             <PolicyRow
               icon={<UserCheck size={15} aria-hidden="true" />}
-              label={pl.requireApproval || "Yêu cầu duyệt khi vào phòng"}
+              label={pl.requireApproval || "Require approval to join the room"}
               description={pl.requireApprovalDesc}
               checked={requireApproval}
               disabled={isTogglingRequireApproval}
@@ -621,7 +671,7 @@ const RoomPoliciesTab = ({ coHost }) => {
                 isCustom
                   ? pl.allowMemberRecordingRoom ||
                     pl.allowMemberRecording ||
-                    "Cho phép thành viên ghi hình"
+                    "Allow members to record"
                   : pl.allowMemberRecording
               }
               description={gt.allowMemberRecordingDesc}
@@ -633,7 +683,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           {canManageHighQuality && (
             <PolicyRow
               icon={<Gauge size={15} aria-hidden="true" />}
-              label={gt.allowHighQuality || "Chế độ chất lượng cao (720p)"}
+              label={gt.allowHighQuality || "High-quality mode (720p)"}
               description={gt.allowHighQualityDesc}
               checked={roomHighQuality === true}
               disabled={isTogglingHighQuality}
@@ -663,9 +713,9 @@ const RoomPoliciesTab = ({ coHost }) => {
                 <span className="text-[11px] text-neutral-600 dark:text-[#AAAAAA] leading-relaxed">
                   {isCustom
                     ? pl.endLiveDescRoom ||
-                      "Đóng phòng và kết thúc phiên hoạt động cho toàn bộ thành viên."
+                      "Close the room and end the session for every member."
                     : pl.endLiveDesc ||
-                      "Đóng phiên họp trực tiếp cho toàn bộ học viên và người tham gia."}
+                      "End the live session for all students and participants."}
                 </span>
               </div>
             </div>

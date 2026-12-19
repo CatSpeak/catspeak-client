@@ -15,6 +15,10 @@ export function buildRoomOptions(callPolicy, { simulcast = true } = {}) {
       callPolicy.publish.simulcastPresets.map((preset) => VideoPresets[preset])
   }
 
+  if (callPolicy.publish.videoEncoding) {
+    publishDefaults.videoEncoding = callPolicy.publish.videoEncoding
+  }
+
   if (callPolicy.publish.screenShareEncoding) {
     publishDefaults.screenShareEncoding = callPolicy.publish.screenShareEncoding
   }

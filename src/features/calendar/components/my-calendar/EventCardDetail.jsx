@@ -8,10 +8,12 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useTimezone } from '@/shared/hooks/useTimezone'
 import { getClassLanguageCode, getCommunityLang } from '@/shared/utils/navigation'
 import MediaViewerModal from '@/shared/components/ui/MediaViewerModal'
-import { getAddressHref } from '@/shared/utils/locationLink'
+import { getAddressHref, buildAddressQuery, googleMapsSearchUrl } from '@/shared/utils/locationLink'
 import SharePopover from '../EventDetailModal/SharePopover'
 import CommunityBadge from '../CommunityBadge'
+import MapView from '../Mapview'
 import { getIsCreator } from '../../utils/eventPermissions'
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 
 const EventCardDetail = ({ event, onBack }) => {
   const navigate = useNavigate()
@@ -19,8 +21,13 @@ const EventCardDetail = ({ event, onBack }) => {
   const { user } = useAuth()
   const { formatDate, formatTime } = useTimezone()
   const [isViewerOpen, setIsViewerOpen] = useState(false)
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
 
   if (!event) return null;
+
+  const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl)
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl
 
   const handleNavigate = (event) => {
     switch (event.eventType) {
@@ -42,13 +49,18 @@ const EventCardDetail = ({ event, onBack }) => {
 
     return (
       <div>
-        {['registered-event', 'my-event'].includes(event.eventType) && event.thumbnailUrl ? (
+        {['registered-event', 'my-event'].includes(event.eventType) && safeThumbnailUrl && !thumbnailError ? (
           <button
             type="button"
             onClick={() => setIsViewerOpen(true)}
             className="w-full h-48 bg-neutral-100 dark:bg-[#242424] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0 cursor-zoom-in"
           >
-            <img src={event.thumbnailUrl} alt="thumbnail" className="w-full h-full object-contain" />
+            <img
+              src={safeThumbnailUrl}
+              alt="thumbnail"
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
+              className="w-full h-full object-contain"
+            />
           </button>
         ) : (
           <div className="w-full h-48 bg-[#F8F9FA] dark:bg-[#242424] text-[#7B7979] dark:text-[#AAAAAA] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0">
@@ -87,7 +99,7 @@ const EventCardDetail = ({ event, onBack }) => {
               {statusLabel}
             </PillButton>
             <SharePopover
-              eventId={event.id || event._id}
+              eventId={event.eventId || event.occurrenceId}
               occurrenceId={event.occurrenceId}
               visibilityScope={event.visibilityScope}
               isCreator={getIsCreator(user, event)}
@@ -116,6 +128,24 @@ const EventCardDetail = ({ event, onBack }) => {
         )
     }
 
+  }
+
+  const renderLocationMap = (event) => {
+    if (event.isOnline || !(event.location || event.cityName)) return null
+
+    return (
+      <div className="flex flex-col gap-2">
+        <MapView compact dayEvents={[event]} selectedEvent={event} />
+        <a
+          href={googleMapsSearchUrl(buildAddressQuery(event))}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="self-start text-sm font-medium text-[#990011] dark:text-red-400 hover:underline"
+        >
+          {t.calendar?.openMaps || 'Mở Google Maps'}
+        </a>
+      </div>
+    )
   }
 
   return (
@@ -183,14 +213,17 @@ const EventCardDetail = ({ event, onBack }) => {
 
         {/* Image */}
         {renderImage(event)}
+
+        {/* Offline map */}
+        {renderLocationMap(event)}
       </div>
 
       {/* Footer */}
       {renderFooter(event)}
 
-      {isViewerOpen && event.thumbnailUrl && (
+      {isViewerOpen && safeThumbnailUrl && !thumbnailError && (
         <MediaViewerModal
-          media={event.thumbnailUrl}
+          media={safeThumbnailUrl}
           onClose={() => setIsViewerOpen(false)}
         />
       )}

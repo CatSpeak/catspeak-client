@@ -22,9 +22,12 @@ const TeacherClassesModal = ({
     data: classesData,
     isLoading,
     isError,
-  } = useGetExploreTeacherClassesQuery(slugOrId, {
-    skip: !isOpen || !slugOrId,
-  })
+  } = useGetExploreTeacherClassesQuery(
+    { slugOrId, enrollingOnly: true },
+    {
+      skip: !isOpen || !slugOrId,
+    },
+  )
 
   const classesList = classesData || initialClasses || []
   const count = classesList.length
@@ -33,9 +36,12 @@ const TeacherClassesModal = ({
     <div className="flex items-center gap-2">
       <span className="w-2.5 h-2.5 rounded-full bg-[#990011] shrink-0" />
       <span className="font-extrabold text-slate-900 dark:text-white text-lg sm:text-xl">
-        {t.courses?.openClassesOfTeacher
+        {t.courses?.student?.openClassesOfTeacher
           ?.replace("{{name}}", teacherName)
           ?.replace("{{count}}", count) ||
+          t.courses?.openClassesOfTeacher
+            ?.replace("{{name}}", teacherName)
+            ?.replace("{{count}}", count) ||
           `Lớp học đang mở của ${teacherName} (${count})`}
       </span>
     </div>
@@ -67,7 +73,8 @@ const TeacherClassesModal = ({
         </div>
       ) : classesList.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-[#3F3F3F] text-slate-500 dark:text-gray-400 text-sm">
-          {t.courses?.noClassesOpen ||
+          {t.courses?.student?.noClassesOpen ||
+            t.courses?.noClassesOpen ||
             "Hiện tại giảng viên chưa có lớp học nào đang mở."}
         </div>
       ) : (

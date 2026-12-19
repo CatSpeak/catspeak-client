@@ -1,16 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react"
+import { getSharedAudioContext } from "@/shared/utils/audioUnlockUtils"
 
-// ─── Shared AudioContext singleton ───────────────────────────────────────────
-let sharedAudioContext = null
-
-const getAudioContext = () => {
-  if (!sharedAudioContext || sharedAudioContext.state === "closed") {
-    sharedAudioContext = new (
-      window.AudioContext || window.webkitAudioContext
-    )()
-  }
-  return sharedAudioContext
-}
+// ─── Shared AudioContext ─────────────────────────────────────────────────────
+// Unified with audioUnlockUtils so capture/playback and the level meters share
+// one context (see getSharedAudioContext), instead of two competing singletons.
+const getAudioContext = () => getSharedAudioContext()
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 const useAudioLevel = (audioTrack) => {
@@ -54,6 +48,7 @@ const useAudioLevel = (audioTrack) => {
       if (!track) return
 
       const audioContext = getAudioContext()
+      if (!audioContext) return
 
       // If still suspended we can't wire yet — the statechange listener
       // below will call us back once the user interacts.
@@ -122,6 +117,10 @@ const useAudioLevel = (audioTrack) => {
 
     // ── Kick off + listen for AudioContext resuming after user gesture ─────
     const audioContext = getAudioContext()
+    if (!audioContext) {
+      cleanup()
+      return
+    }
 
     // Try to resume (will only succeed after a user gesture)
     if (audioContext.state === "suspended") {

@@ -17,7 +17,7 @@ import {
 } from '@/store/api/materialApi';
 import { downloadFolderAsZip } from '../../utils/zipDownloader';
 import { useTimezone } from "@/shared/hooks/useTimezone";
-import { formatSize } from "../../utils/materialUtils";
+import { downloadFile, formatSize } from "../../utils/materialUtils";
 
 
 const PublicMaterialModal = ({ open, onClose, item, isOwner, onDelete, onMove }) => {
@@ -59,23 +59,7 @@ const PublicMaterialModal = ({ open, onClose, item, isOwner, onDelete, onMove })
 
   const handleDownload = async () => {
     if (item.fileUrl) {
-      recordDownload(item.id);
-      try {
-        const response = await fetch(item.fileUrl);
-        if (!response.ok) throw new Error('Network response was not ok');
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = item.fileName || item.name || 'download';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-      } catch (error) {
-        console.error('Download failed, falling back to new tab:', error);
-        window.open(item.fileUrl, '_blank');
-      }
+      await downloadFile(item, recordDownload);
     } else if (isFolder) {
       recordFolderDownload(item.id);
       await downloadFolderAsZip(item, true, item.ownerId || item.owner?.id, t, false);
@@ -127,7 +111,11 @@ const PublicMaterialModal = ({ open, onClose, item, isOwner, onDelete, onMove })
         <div className="flex-1 bg-gray-50 dark:bg-[#141414] flex flex-col overflow-hidden min-h-0 relative">
           {!isFolder ? (
             <div className="flex-1 flex items-center justify-center h-full w-full">
-              <FilePreview url={item.fileUrl} fileName={item.fileName || item.name} />
+              <FilePreview
+                url={item.fileUrl}
+                fileName={item.fileName || item.name}
+                allowDownload={item.allowDownload !== false && item.downloadAllowed !== false}
+              />
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-4 md:p-6">
@@ -297,8 +285,7 @@ const PublicMaterialModal = ({ open, onClose, item, isOwner, onDelete, onMove })
                   variant="outline"
                   className="flex-1 !text-sm"
                   roundedClass="rounded-xl"
-                  textColor="#5B403E"
-                  borderColor="#E3BEBA"
+                  innerClassName="text-[#5B403E] border-[#E3BEBA] dark:text-neutral-200 dark:border-[#3F3F3F] dark:hover:bg-[#272727] dark:group-hover/pill:bg-[#272727]"
                   onClick={handleSave}
                 >
                   {t.materials.bookmark || "Lưu"}

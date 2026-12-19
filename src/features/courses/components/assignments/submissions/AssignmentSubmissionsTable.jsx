@@ -4,6 +4,7 @@ import { IconButton } from "@/shared/components/ui/buttons"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useGetPublicProfileQuery } from "@/store/api/userApi"
 import TableColumnFilter from "@/features/courses/components/grading/TableColumnFilter"
+import { getSafeMediaUrl } from "@/features/courses/utils/courseUtils"
 
 const interpolate = (template, values) =>
   Object.entries(values).reduce(
@@ -21,7 +22,6 @@ const getInitials = (name, fallback = "HV") => {
 }
 
 const StudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
-  const [hasError, setHasError] = useState(false)
   const targetId =
     student?.studentId ||
     (typeof student?.id === "number" ||
@@ -33,11 +33,14 @@ const StudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
     skip: Boolean(student?.avatar) || !targetId,
   })
   const profile = profileResponse?.data || profileResponse
-  const avatarUrl =
+  const rawAvatarUrl =
     student?.avatar ||
     profile?.avatarUrl ||
     profile?.avatar ||
     profile?.meetingAvatarUrl
+  const avatarUrl = getSafeMediaUrl(rawAvatarUrl)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
+  const hasError = Boolean(avatarUrl) && failedAvatarUrl === avatarUrl
 
   const studentName =
     student?.name || profile?.fullName || profile?.name || fallbackInitials
@@ -51,7 +54,7 @@ const StudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
       <img
         src={avatarUrl}
         alt={studentName}
-        onError={() => setHasError(true)}
+        onError={() => setFailedAvatarUrl(avatarUrl)}
         className={`${sizeClasses} rounded-full object-cover shrink-0 border border-border dark:border-[#3F3F3F]`}
       />
     )
@@ -59,7 +62,7 @@ const StudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
 
   return (
     <div
-      className={`${sizeClasses} rounded-full bg-[#990011] text-white font-bold flex items-center justify-center shrink-0 shadow-2xs`}
+      className={`${sizeClasses} rounded-full bg-[#990011] text-white font-bold flex items-center justify-center shrink-0 shadow-sm`}
     >
       {initials}
     </div>
@@ -69,24 +72,58 @@ const StudentAvatar = ({ student, size = "md", fallbackInitials = "HV" }) => {
 const getSubmissionStatusBadge = (student, qg) => {
   const status = String(student.status || "").toLowerCase()
   if (status.includes("late") || status.includes("muộn")) {
-    return { label: qg.submissionLate || "Nộp muộn", style: "bg-[#FDF2F2] dark:bg-pink-950/30 text-[#E02424] dark:text-pink-400 border border-pink-100 dark:border-pink-900/40" }
+    return { label: qg.submissionLate || "Nộp muộn", style: "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/40" }
   }
   if (status.includes("not") || status.includes("chưa") || status === "not_submitted") {
-    return { label: qg.submissionNotSubmitted || "Chưa nộp", style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+    return { label: qg.submissionNotSubmitted || "Chưa nộp", style: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40" }
   }
-  return { label: qg.submissionSubmitted || "Đã nộp", style: "bg-[#ECFDF5] dark:bg-emerald-950/30 text-[#059669] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40" }
+  return { label: qg.submissionSubmitted || "Đã nộp", style: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40" }
 }
 
+const GRADING_PILL_STYLES = {
+  neutral:
+    "bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F]",
+  amber:
+    "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40",
+  blue:
+    "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40",
+  emerald:
+    "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40",
+}
 const getGradingStatusBadge = (student, qg) => {
-  const status = String(student.status || "").toLowerCase()
-  if (
-    status === "graded" ||
-    status === "returned" ||
-    (student.score !== null && student.score !== undefined && student.score !== "" && student.score !== "–")
-  ) {
-    return { label: qg.gradingGraded || "Đã chấm", style: "bg-[#ECFDF5] dark:bg-emerald-950/30 text-[#059669] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40" }
+  const gradingRaw = String(student.gradingStatus || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "")
+
+  if (gradingRaw === "notsubmitted") {
+    return {
+      label: qg.submissionNotSubmitted || qg.gradingNotGraded || "Chưa nộp",
+      style: GRADING_PILL_STYLES.neutral,
+    }
   }
-  return { label: qg.gradingNotGraded || "Chưa chấm", style: "bg-[#FFFBEB] dark:bg-amber-950/30 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/40" }
+  if (gradingRaw === "pendingmanualgrading") {
+    return {
+      label: qg.gradingPendingManual || "Chờ chấm tự luận",
+      style: GRADING_PILL_STYLES.amber,
+    }
+  }
+  if (gradingRaw === "pendingrelease") {
+    return {
+      label: qg.gradingPendingRelease || qg.notPublishedLabel || "Chưa công bố",
+      style: GRADING_PILL_STYLES.blue,
+    }
+  }
+  if (gradingRaw === "graded") {
+    return { label: qg.gradingGraded || "Đã chấm", style: GRADING_PILL_STYLES.emerald }
+  }
+
+  // Legacy fallback for rows without the server gradingStatus field.
+  const status = String(student.status || "").toLowerCase()
+  if (status === "graded" || status === "returned") {
+    return { label: qg.gradingGraded || "Đã chấm", style: GRADING_PILL_STYLES.emerald }
+  }
+  return { label: qg.gradingNotGraded || "Chưa chấm", style: GRADING_PILL_STYLES.amber }
 }
 
 const AssignmentSubmissionsTable = ({
@@ -140,7 +177,7 @@ const AssignmentSubmissionsTable = ({
   }
 
   return (
-    <>
+    <div className="pb-24">
       {/* Mobile Card List View (hidden md:block) */}
       <div className="space-y-3 md:hidden">
         {students.length > 0 ? (
@@ -149,7 +186,6 @@ const AssignmentSubmissionsTable = ({
             const gradStatus = getGradingStatusBadge(st, qg)
             const hasSubmitted = subStatus.label !== (qg.submissionNotSubmitted || "Chưa nộp")
             const studentName = st.name || `Học viên ${idx + 1}`
-            const initials = getInitials(studentName, qg.studentInitials || "HV")
             const timeAgo = getTimeAgo(st)
             const submittedDT = formatSubmissionDateTime(st.submittedAt, st.time)
             const displayScore =
@@ -160,7 +196,7 @@ const AssignmentSubmissionsTable = ({
             return (
               <div
                 key={st.id || idx}
-                className="bg-white dark:bg-[#1A1A1A] rounded-2xl p-3.5 border border-border dark:border-[#3F3F3F] shadow-2xs space-y-2.5 hover:border-gray-300 dark:hover:border-gray-600 transition-colors"
+                className="bg-white dark:bg-[#1A1A1A] rounded-2xl p-3.5 border border-border dark:border-[#3F3F3F] shadow-sm space-y-2.5 hover:border-gray-300 dark:hover:border-gray-600 transition-colors"
               >
                 {/* Top Row: Avatar, Name, Time & Eye Action Button */}
                 <div className="flex items-center justify-between gap-3">
@@ -196,7 +232,7 @@ const AssignmentSubmissionsTable = ({
                     title={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                     aria-label={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                   >
-                    <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-[#FF6B6B]" />
+                    <Eye className="w-4 h-4 text-[#990011] dark:text-[#FF6B6B]" />
                   </IconButton>
                 </div>
 
@@ -240,17 +276,17 @@ const AssignmentSubmissionsTable = ({
       </div>
 
       {/* Desktop Table View (hidden on mobile, visible md and up) */}
-      <div className="hidden md:block overflow-x-auto rounded-2xl border border-border dark:border-[#3F3F3F] shadow-2xs">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-border dark:border-[#3F3F3F] shadow-sm">
+        <table className="w-full min-w-[820px] text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-border dark:border-[#3F3F3F] bg-gray-50/80 dark:bg-[#222222] text-gray-600 dark:text-gray-300 font-bold text-[11px] uppercase tracking-wider">
               {/* Col 1: Student info */}
-              <th className="py-3 px-5 border-r border-border dark:border-[#3F3F3F] min-w-[200px]">
+              <th className="py-3 px-3.5 border-r border-border dark:border-[#3F3F3F] min-w-[170px]">
                 <span>{qg.thStudentInfo || qg.studentInformation || "Thông tin học viên"}</span>
               </th>
 
               {/* Col 2: Submission status */}
-              <th className="py-3 px-5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[140px]">
+              <th className="py-3 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[120px]">
                 <TableColumnFilter
                   title={qg.thSubmissionStatus || qg.submissionStatus || "Trạng thái nộp"}
                   filterTitle={qg.filterSubmissionStatus || qg.submissionStatus || "Lọc trạng thái nộp"}
@@ -266,7 +302,7 @@ const AssignmentSubmissionsTable = ({
               </th>
 
               {/* Col 3: Submitted Time (Thời gian nộp) */}
-              <th className="py-3 px-5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[140px]">
+              <th className="py-3 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[120px]">
                 <TableColumnFilter
                   title={qg.thSubmittedTime || qg.submittedTime || "Thời gian nộp"}
                   filterTitle={qg.filterSubmittedTime || "Sắp xếp thời gian nộp"}
@@ -282,7 +318,7 @@ const AssignmentSubmissionsTable = ({
               </th>
 
               {/* Col 4: Grading status */}
-              <th className="py-3 px-5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[140px]">
+              <th className="py-3 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[120px]">
                 <TableColumnFilter
                   title={qg.thGradingStatus || qg.gradingStatus || "Trạng thái chấm"}
                   filterTitle={qg.filterGradingStatus || qg.gradingStatus || "Lọc trạng thái chấm"}
@@ -298,7 +334,7 @@ const AssignmentSubmissionsTable = ({
               </th>
 
               {/* Col 5: Score */}
-              <th className="py-3 px-5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[110px]">
+              <th className="py-3 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center min-w-[90px]">
                 <TableColumnFilter
                   title={qg.thScore || qg.score || "Điểm"}
                   filterTitle={qg.sortScore || "Sắp xếp / Lọc điểm"}
@@ -314,7 +350,7 @@ const AssignmentSubmissionsTable = ({
               </th>
 
               {/* Col 6: Actions */}
-              <th className="py-3 px-5 text-center min-w-[90px]">
+              <th className="sticky right-0 z-20 py-3 pl-3.5 pr-12 text-center min-w-[128px] bg-gray-50 dark:bg-[#222222] border-l border-border dark:border-[#3F3F3F] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.18)]">
                 <span>{qg.thAction || qg.actions || "Hành động"}</span>
               </th>
             </tr>
@@ -326,7 +362,6 @@ const AssignmentSubmissionsTable = ({
                 const gradStatus = getGradingStatusBadge(st, qg)
                 const hasSubmitted = subStatus.label !== (qg.submissionNotSubmitted || "Chưa nộp")
                 const studentName = st.name || `Học viên ${idx + 1}`
-                const initials = getInitials(studentName, qg.studentInitials || "HV")
                 const timeAgo = getTimeAgo(st)
                 const submittedDT = formatSubmissionDateTime(st.submittedAt, st.time)
                 const displayScore =
@@ -337,23 +372,23 @@ const AssignmentSubmissionsTable = ({
                 return (
                   <tr
                     key={st.id || idx}
-                    className="hover:bg-gray-50/60 dark:hover:bg-[#222222] transition-colors"
+                    className="group hover:bg-gray-50/60 dark:hover:bg-[#222222] transition-colors"
                   >
                     {/* Col 1: Student info */}
-                    <td className="py-4 px-5 border-r border-border dark:border-[#3F3F3F]">
-                      <div className="flex items-center gap-3">
+                    <td className="py-3.5 px-3.5 border-r border-border dark:border-[#3F3F3F]">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <StudentAvatar
                           student={st}
                           size="md"
                           fallbackInitials={qg.studentInitials || "HV"}
                         />
-                        <div>
-                          <h5 className="font-bold text-gray-900 dark:text-white text-sm">
+                        <div className="min-w-0">
+                          <h5 className="font-bold text-gray-900 dark:text-white text-sm truncate max-w-[160px]" title={studentName}>
                             {studentName}
                           </h5>
                           <div className="text-xs text-gray-400 font-medium flex items-center gap-1 mt-0.5">
-                            <Clock className="w-3.5 h-3.5 text-gray-400" />
-                            <span>
+                            <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                            <span className="truncate">
                               {interpolate(qg.lastUpdateAt || "Cập nhật lần cuối: {{time}}", { time: timeAgo })}
                             </span>
                           </div>
@@ -362,16 +397,16 @@ const AssignmentSubmissionsTable = ({
                     </td>
 
                     {/* Col 2: Submission status */}
-                    <td className="py-4 px-5 border-r border-border dark:border-[#3F3F3F] text-center">
+                    <td className="py-3.5 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center whitespace-nowrap">
                       <span
-                        className={`text-xs font-semibold px-3.5 py-1.5 rounded-full inline-block ${subStatus.style}`}
+                        className={`text-xs font-semibold px-3 py-1 rounded-full inline-block whitespace-nowrap ${subStatus.style}`}
                       >
                         {subStatus.label}
                       </span>
                     </td>
 
                     {/* Col 3: Submitted Time (Thời gian nộp) */}
-                    <td className="py-4 px-5 border-r border-border dark:border-[#3F3F3F] text-center">
+                    <td className="py-3.5 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center whitespace-nowrap">
                       {submittedDT ? (
                         <div className="flex flex-col items-center justify-center">
                           <span className="font-bold text-gray-900 dark:text-white text-xs sm:text-sm">
@@ -389,21 +424,21 @@ const AssignmentSubmissionsTable = ({
                     </td>
 
                     {/* Col 4: Grading status */}
-                    <td className="py-4 px-5 border-r border-border dark:border-[#3F3F3F] text-center">
+                    <td className="py-3.5 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center whitespace-nowrap">
                       <span
-                        className={`text-xs font-semibold px-3.5 py-1.5 rounded-full inline-block ${gradStatus.style}`}
+                        className={`text-xs font-semibold px-3 py-1 rounded-full inline-block whitespace-nowrap ${gradStatus.style}`}
                       >
                         {gradStatus.label}
                       </span>
                     </td>
 
                     {/* Col 5: Score */}
-                    <td className="py-4 px-5 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    <td className="py-3.5 px-3.5 border-r border-border dark:border-[#3F3F3F] text-center text-sm font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">
                       {displayScore}
                     </td>
 
                     {/* Col 6: Action */}
-                    <td className="py-4 px-5 text-center">
+                    <td className="sticky right-0 z-10 py-3.5 pl-3.5 pr-12 text-center whitespace-nowrap min-w-[128px] bg-white dark:bg-[#1A1A1A] group-hover:bg-gray-50 dark:group-hover:bg-[#222222] border-l border-border dark:border-[#3F3F3F] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.18)]">
                       <IconButton
                         size="xs"
                         variant="transparent"
@@ -416,7 +451,7 @@ const AssignmentSubmissionsTable = ({
                         title={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                         aria-label={hasSubmitted ? (qg.viewAttempt || "Xem bài nộp") : (qg.studentHasNotSubmitted || "Học viên chưa nộp bài")}
                       >
-                        <Eye className="w-4.5 h-4.5 text-[#990011] dark:text-[#FF6B6B]" />
+                        <Eye className="w-4 h-4 text-[#990011] dark:text-[#FF6B6B]" />
                       </IconButton>
                     </td>
                   </tr>
@@ -435,7 +470,7 @@ const AssignmentSubmissionsTable = ({
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   )
 }
 

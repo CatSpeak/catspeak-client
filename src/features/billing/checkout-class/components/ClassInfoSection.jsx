@@ -1,65 +1,90 @@
-import React from 'react'
-import { CalendarDays, Clock, User } from 'lucide-react'
-import { defaultCourseThumbnail } from '@/features/courses/utils/courseUtils'
+import React, { useState } from "react"
+import { BookOpen, CalendarDays, Clock, Globe, Medal, User, Users } from "lucide-react"
+import CourseThumbnailImage from "@/features/courses/components/CourseThumbnailImage"
+import CourseThumbnailPreview from "@/features/courses/components/CourseThumbnailPreview"
+import { defaultCourseThumbnail } from "@/features/courses/utils/courseUtils"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const ClassThumbnail = ({ src, name }) => {
+  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const hasClassImage = Boolean(src && src !== defaultCourseThumbnail && !failed)
+  const imageUrl = hasClassImage ? src : defaultCourseThumbnail
+
+  return (
+    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-100 sm:max-w-[calc(200px*16/9)] dark:bg-[#2A2A2A]">
+      <CourseThumbnailImage
+        src={imageUrl}
+        alt={name}
+        contain={hasClassImage}
+        onError={() => setFailed(true)}
+        onLoad={() => setLoaded(true)}
+      />
+      {hasClassImage && loaded && (
+        <CourseThumbnailPreview src={imageUrl} name={name} className="inset-0" />
+      )}
+    </div>
+  )
+}
 
 const ClassInfoSection = ({ classData, t }) => {
   const tc = t.billing.checkoutClass
+  const thumbnailUrl = getSafeMediaUrl(classData.thumbnailUrl)
   return (
-    <div className="bg-white dark:bg-[#1A1A1A] rounded-xl shadow-faq-card border border-border dark:border-[#3F3F3F] p-6">
-      <h2 className="text-xl font-bold mb-4 text-[#111827] dark:text-white">{tc.classInfo}</h2>
+    <section className="flex w-full flex-col gap-4 text-foreground dark:text-white">
+      <ClassThumbnail
+        key={thumbnailUrl}
+        src={thumbnailUrl}
+        name={classData.className}
+      />
 
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Placeholder for Class Image */}
-        <div className="w-full md:w-48 h-48 bg-[#d9d9d9] dark:bg-[#272727] rounded-xl shrink-0">
-          <img
-            src={classData.thumbnailUrl || defaultCourseThumbnail}
-            alt={classData.className}
-            width={192}
-            height={192}
-            className="w-full h-full object-cover rounded-xl"
-          />
-        </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="break-words text-base font-bold">{classData.className}</p>
 
-        <div className="flex-1 space-y-4">
-          <div>
-            <h3 className="text-xl font-bold text-[#111827] dark:text-white mb-3">{classData.className}</h3>
-            <p className="text-sm font-semibold text-black dark:text-neutral-200">
-              {tc.slotsAvailable.replace('{{available}}', classData.availableSlots).replace('{{max}}', classData.maxSlots)}
-            </p>
+        <div className="text-sm text-secondary">
+          {classData.languageLabel && (
+            <div className="flex items-start gap-2">
+              <Globe size={18} className="shrink-0" aria-hidden="true" />
+              <span>{classData.languageLabel}</span>
+            </div>
+          )}
+          {classData.levelLabel && (
+            <div className="flex items-start gap-2">
+              <Medal size={18} className="shrink-0" aria-hidden="true" />
+              <span>{classData.levelLabel}</span>
+            </div>
+          )}
+          <div className="flex items-start gap-2">
+            <Clock size={18} className="shrink-0" aria-hidden="true" />
+            <span>{classData.schedule}</span>
           </div>
-
-          <div className="space-y-2 text-sm text-[#6B7280] dark:text-neutral-400">
-            {/* <div className="flex items-center gap-2">
-              <Calendar size={16} className="text-[#6B7280] dark:text-neutral-400" />
-              <span>Lớp: {classData.classCode}</span>
-            </div> */}
-
-            <div className="flex items-center gap-2">
-              <Clock size={16} className="text-[#6B7280] dark:text-neutral-400" />
-              <span>{classData.schedule}</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <CalendarDays size={16} className="text-[#6B7280] dark:text-neutral-400" />
-              <span>{classData.dateRange} • {classData.totalSessions} {tc.sessions}</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <User size={16} className="text-[#6B7280] dark:text-neutral-400" />
-              <span>{tc.instructor} {classData.teacher}</span>
-            </div>
+          <div className="flex items-start gap-2">
+            <CalendarDays size={18} className="shrink-0" aria-hidden="true" />
+            <span>{classData.dateRange}</span>
           </div>
-
-          <div className="flex items-center gap-2">
-            {classData.tags?.map(tag => (
-              <span key={tag} className="px-3 py-1 bg-[#F3F4F6] dark:bg-[#272727] text-[#6B7280] dark:text-neutral-300 text-xs rounded-full font-medium">
-                {tag}
+          {classData.totalSessions != null && (
+            <div className="flex items-start gap-2">
+              <BookOpen size={18} className="shrink-0" aria-hidden="true" />
+              <span>{classData.totalSessions} {tc.sessions}</span>
+            </div>
+          )}
+          {classData.enrollmentLabel && (
+            <div className="flex items-start gap-2">
+              <Users size={18} className="shrink-0" aria-hidden="true" />
+              <span>{classData.enrollmentLabel}</span>
+            </div>
+          )}
+          {classData.teacher && (
+            <div className="flex items-start gap-2">
+              <User size={18} className="shrink-0" aria-hidden="true" />
+              <span>
+                {tc.instructor} {classData.teacher}
               </span>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </section>
   )
 }
 

@@ -1,6 +1,6 @@
 /**
  * Mock Dataset 21 chủ đề gợi ý câu hội thoại trong phòng học (SRS v0.3.0 - Mục 4).
- * Mỗi chủ đề gồm các câu song ngữ (VI + EN + ZH), phân loại cấp độ simple / complex.
+ * Mỗi chủ đề gồm các câu song ngữ (VI + EN + ZH + JA), phân loại cấp độ simple / complex.
  */
 
 export const TOPIC_SUGGESTIONS_DATASET = {
@@ -8,6 +8,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "psychology",
     nameVi: "Tâm lý học",
     nameEn: "Psychology",
+    nameJa: "心理学",
     icon: "🧠",
     questions: [
       {
@@ -16,6 +17,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thường làm gì để giải tỏa căng thẳng sau một ngày dài?",
         en: "What do you usually do to relieve stress after a long day?",
         zh: "漫长的一天过后，你通常做什么来缓解压力？",
+        ja: "長い一日の後、ストレスを解消するために普段何をしますか？",
       },
       {
         id: "psychology_02",
@@ -23,6 +25,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn nghĩ điều gì là quan trọng nhất để giữ tâm trạng tích cực?",
         en: "What do you think is most important for staying positive?",
         zh: "你认为保持积极心态最重要的是什么？",
+        ja: "前向きな気持ちを保つために最も大切なことは何だと思いますか？",
       },
       {
         id: "psychology_03",
@@ -30,6 +33,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Theo bạn, ngôn ngữ cơ thể ảnh hưởng thế nào đến cách người khác nhìn nhận bạn?",
         en: "In your opinion, how does body language affect how others perceive you?",
         zh: "在你看来，肢体语言如何影响别人对你的看法？",
+        ja: "相手にどう見られるかに、ボディランゲージはどのように影響すると思いますか？",
       },
     ],
   },
@@ -37,6 +41,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "history",
     nameVi: "Lịch sử",
     nameEn: "History",
+    nameJa: "歴史",
     icon: "🏛️",
     questions: [
       {
@@ -45,6 +50,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích tìm hiểu về giai đoạn lịch sử nào nhất?",
         en: "Which historical period do you enjoy learning about the most?",
         zh: "你最喜欢了解哪个历史时期？",
+        ja: "どの時代の歴史を学ぶのが一番好きですか？",
       },
       {
         id: "history_02",
@@ -52,6 +58,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Nhân vật lịch sử nào truyền cảm hứng cho bạn nhiều nhất?",
         en: "Which historical figure inspires you the most?",
         zh: "哪位历史人物给你的启发最大？",
+        ja: "あなたに最も刺激を与えてくれる歴史上の人物は誰ですか？",
       },
       {
         id: "history_03",
@@ -59,6 +66,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bài học lịch sử quan trọng nhất mà nhân loại cần ghi nhớ là gì?",
         en: "What is the most critical lesson of history that humanity should remember?",
         zh: "人类最应该铭记的历史教训是什么？",
+        ja: "人類が心に留めておくべき最も重要な歴史の教訓は何ですか？",
       },
     ],
   },
@@ -66,6 +74,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "science",
     nameVi: "Khoa học",
     nameEn: "Science",
+    nameJa: "科学",
     icon: "🔬",
     questions: [
       {
@@ -74,6 +83,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Phát minh khoa học nào bạn thấy có ích nhất trong cuộc sống hằng ngày?",
         en: "Which scientific invention do you find most useful in daily life?",
         zh: "你觉得哪项科学发明在日常生活中最有用？",
+        ja: "日常生活で最も役立つと思う科学的な発明は何ですか？",
       },
       {
         id: "science_02",
@@ -81,6 +91,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có hứng thú với trí tuệ nhân tạo (AI) không?",
         en: "Are you interested in Artificial Intelligence (AI)?",
         zh: "你对人工智能（AI）感兴趣吗？",
+        ja: "人工知能（AI）に興味がありますか？",
       },
       {
         id: "science_03",
@@ -88,6 +99,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Theo bạn, công nghệ nào sẽ thay đổi thế giới mạnh mẽ nhất trong 10 năm tới?",
         en: "Which technology do you think will reshape the world most dramatically in the next decade?",
         zh: "你认为未来十年哪项技术对世界的改变最大？",
+        ja: "今後10年で世界を最も大きく変える技術は何だと思いますか？",
       },
     ],
   },
@@ -95,6 +107,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "philosophy",
     nameVi: "Triết học",
     nameEn: "Philosophy",
+    nameJa: "哲学",
     icon: "💭",
     questions: [
       {
@@ -103,6 +116,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Hạnh phúc đối với bạn có ý nghĩa như thế nào?",
         en: "What does happiness mean to you?",
         zh: "对你来说，幸福意味着什么？",
+        ja: "あなたにとって幸せとはどういう意味ですか？",
       },
       {
         id: "philosophy_02",
@@ -110,6 +124,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có câu châm ngôn sống nào tâm đắc không?",
         en: "Do you have a favorite life motto or quote?",
         zh: "你有人生座右铭或最喜欢的格言吗？",
+        ja: "お気に入りの座右の銘や格言はありますか？",
       },
       {
         id: "philosophy_03",
@@ -117,6 +132,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn nghĩ thành công được đo bằng sự bình yên nội tâm hay thành tựu bên ngoài?",
         en: "Do you believe success is measured by inner peace or external achievements?",
         zh: "你认为成功的衡量标准是内心的平静还是外在的成就？",
+        ja: "成功は内面の平穏と外面的な達成のどちらで測られるべきだと思いますか？",
       },
     ],
   },
@@ -124,6 +140,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "politics",
     nameVi: "Chính trị",
     nameEn: "Politics",
+    nameJa: "政治",
     icon: "⚖️",
     questions: [
       {
@@ -132,6 +149,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn quan tâm đến những vấn đề xã hội nào hiện nay?",
         en: "Which social issues are you currently interested in?",
         zh: "你目前最关注哪些社会议题？",
+        ja: "今、どのような社会問題に関心がありますか？",
       },
     ],
   },
@@ -139,6 +157,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "space",
     nameVi: "Không gian",
     nameEn: "Space",
+    nameJa: "宇宙",
     icon: "🚀",
     questions: [
       {
@@ -147,6 +166,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Nếu có cơ hội du hành vũ trụ một lần, bạn có sẵn sàng đi không?",
         en: "If you had the chance to travel into space, would you go?",
         zh: "如果有机会去太空旅行，你愿意去吗？",
+        ja: "一度宇宙旅行に行ける機会があれば、行きますか？",
       },
       {
         id: "space_02",
@@ -154,6 +174,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích ngắm sao đêm hay quan sát các hành tinh hơn?",
         en: "Do you prefer stargazing at night or observing planets?",
         zh: "你更喜欢看夜空中的星星还是观察行星？",
+        ja: "夜空の星を眺めるのと惑星を観察するのと、どちらが好きですか？",
       },
       {
         id: "space_03",
@@ -161,6 +182,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có tin rằng con người sẽ định cư trên sao Hỏa trong tương lai không?",
         en: "Do you believe humans will eventually colonize Mars in the future?",
         zh: "你相信人类未来能够在火星上定居吗？",
+        ja: "将来、人類が火星に定住できると思いますか？",
       },
     ],
   },
@@ -168,6 +190,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "movies",
     nameVi: "Phim",
     nameEn: "Movies",
+    nameJa: "映画",
     icon: "🎬",
     questions: [
       {
@@ -176,6 +199,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bộ phim gần đây nhất bạn xem là gì?",
         en: "What is the latest movie you watched?",
         zh: "你最近看的一部电影是什么？",
+        ja: "最近見た映画は何ですか？",
       },
       {
         id: "movies_02",
@@ -183,6 +207,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích xem phim rạp hay xem ở nhà hơn?",
         en: "Do you prefer watching movies in the cinema or at home?",
         zh: "你喜欢去电影院看电影还是在家里看？",
+        ja: "映画は映画館で見るのと家で見るのと、どちらが好きですか？",
       },
       {
         id: "movies_03",
@@ -190,6 +215,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bộ phim nào đã thay đổi suy nghĩ hoặc cảm xúc của bạn nhiều nhất?",
         en: "Which movie has had the deepest impact on your thoughts or emotions?",
         zh: "哪部电影对你的思想或情感产生了最深的影响？",
+        ja: "あなたの考えや感情に最も大きな影響を与えた映画は何ですか？",
       },
     ],
   },
@@ -197,6 +223,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "music",
     nameVi: "Âm nhạc",
     nameEn: "Music",
+    nameJa: "音楽",
     icon: "🎵",
     questions: [
       {
@@ -205,6 +232,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Thể loại nhạc yêu thích của bạn là gì?",
         en: "What is your favorite genre of music?",
         zh: "你最喜欢的音乐流派是什么？",
+        ja: "好きな音楽のジャンルは何ですか？",
       },
       {
         id: "music_02",
@@ -212,6 +240,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có chơi được nhạc cụ nào không?",
         en: "Can you play any musical instruments?",
         zh: "你会弹奏什么乐器吗？",
+        ja: "何か楽器を演奏できますか？",
       },
       {
         id: "music_03",
@@ -219,6 +248,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Âm nhạc ảnh hưởng thế nào đến năng suất làm việc và học tập của bạn?",
         en: "How does music affect your productivity when working or studying?",
         zh: "音乐如何影响你工作或学习的效率？",
+        ja: "音楽は仕事や勉強の効率にどのように影響しますか？",
       },
     ],
   },
@@ -226,6 +256,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "art",
     nameVi: "Nghệ thuật",
     nameEn: "Art",
+    nameJa: "芸術",
     icon: "🎨",
     questions: [
       {
@@ -234,6 +265,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích phong cách hội họa hoặc nhiếp ảnh nào?",
         en: "What style of painting or photography do you appreciate?",
         zh: "你欣赏什么样的绘画或摄影风格？",
+        ja: "どんな絵画や写真のスタイルが好きですか？",
       },
       {
         id: "art_02",
@@ -241,6 +273,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn đã từng đến triển lãm nghệ thuật nào chưa?",
         en: "Have you ever visited an art exhibition?",
         zh: "你去参观过艺术展吗？",
+        ja: "美術展に行ったことはありますか？",
       },
       {
         id: "art_03",
@@ -248,6 +281,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Theo bạn, nghệ thuật truyền thống và nghệ thuật số có sự giao thoa như thế nào?",
         en: "In your opinion, how do traditional and digital art intersect today?",
         zh: "在你看来，传统艺术与数字艺术如今是如何融合的？",
+        ja: "伝統芸術とデジタル芸術は現代どのように交差していると思いますか？",
       },
     ],
   },
@@ -255,6 +289,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "fashion",
     nameVi: "Thời trang",
     nameEn: "Fashion",
+    nameJa: "ファッション",
     icon: "👗",
     questions: [
       {
@@ -263,6 +298,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Phong cách ăn mặc hằng ngày của bạn là gì?",
         en: "How would you describe your daily dressing style?",
         zh: "你平时的穿搭风格是怎样的？",
+        ja: "普段の服装のスタイルはどのような感じですか？",
       },
       {
         id: "fashion_02",
@@ -270,6 +306,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn ưu tiên sự thoải mái hay tính thời trang hơn khi chọn trang phục?",
         en: "Do you prioritize comfort or fashion when choosing outfits?",
         zh: "选衣服时，你更看重舒适还是时尚？",
+        ja: "服を選ぶとき、快適さとおしゃれさのどちらを優先しますか？",
       },
       {
         id: "fashion_03",
@@ -277,6 +314,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Xu hướng thời trang bền vững (sustainable fashion) có ý nghĩa gì với bạn?",
         en: "What does the sustainable fashion trend mean to you?",
         zh: "可持续时尚对你来说有什么意义？",
+        ja: "サステナブルファッションの流れをどう思いますか？",
       },
     ],
   },
@@ -284,6 +322,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "culture",
     nameVi: "Văn hóa",
     nameEn: "Culture",
+    nameJa: "文化",
     icon: "🏮",
     questions: [
       {
@@ -292,6 +331,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Lễ hội truyền thống nào ở quê hương bạn là náo nhiệt nhất?",
         en: "Which traditional festival in your hometown is the most vibrant?",
         zh: "你家乡哪个传统节日最热闹？",
+        ja: "あなたの地元で最もにぎやかな伝統的な祭りは何ですか？",
       },
       {
         id: "culture_02",
@@ -299,6 +339,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích nét văn hóa nào nhất khi học ngôn ngữ mới?",
         en: "What cultural aspect do you enjoy most when learning a new language?",
         zh: "学外语时，你最喜欢了解哪方面的文化？",
+        ja: "新しい言語を学ぶとき、文化のどんな面が一番好きですか？",
       },
       {
         id: "culture_03",
@@ -306,6 +347,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Làm thế nào để giữ gìn bản sắc văn hóa trong thời đại toàn cầu hóa?",
         en: "How can we preserve cultural identity in an era of globalization?",
         zh: "在时代全球化背景下，我们该如何保持文化特色？",
+        ja: "グローバル化の時代に文化的アイデンティティを守るにはどうすればよいでしょうか？",
       },
     ],
   },
@@ -313,6 +355,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "books",
     nameVi: "Sách",
     nameEn: "Books",
+    nameJa: "本",
     icon: "📚",
     questions: [
       {
@@ -321,6 +364,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Cuốn sách gần đây bạn tâm đắc nhất là gì?",
         en: "What is the best book you have read recently?",
         zh: "你最近读过的最棒的一本书是什么？",
+        ja: "最近読んで最も感銘を受けた本は何ですか？",
       },
       {
         id: "books_02",
@@ -328,6 +372,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích đọc sách giấy hay sách điện tử (e-book)?",
         en: "Do you prefer physical books or e-books?",
         zh: "你喜欢读纸质书还是电子书？",
+        ja: "紙の本と電子書籍のどちらが好きですか？",
       },
       {
         id: "books_03",
@@ -335,6 +380,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Thói quen đọc sách mỗi ngày đã thay đổi tư duy của bạn ra sao?",
         en: "How has a daily reading habit transformed your mindset?",
         zh: "每天读书的习惯是如何改变你的思维方式的？",
+        ja: "毎日の読書習慣はあなたの考え方をどう変えましたか？",
       },
     ],
   },
@@ -342,6 +388,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "food",
     nameVi: "Ẩm thực",
     nameEn: "Food",
+    nameJa: "料理",
     icon: "🍜",
     questions: [
       {
@@ -350,6 +397,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Món ăn yêu thích nhất của bạn là gì?",
         en: "What is your favorite dish?",
         zh: "你最喜欢的菜是什么？",
+        ja: "一番好きな料理は何ですか？",
       },
       {
         id: "food_02",
@@ -357,6 +405,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có thích tự nấu ăn ở nhà không?",
         en: "Do you enjoy cooking at home?",
         zh: "你喜欢在家自己做饭吗？",
+        ja: "家で料理をするのは好きですか？",
       },
       {
         id: "food_03",
@@ -364,6 +413,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Văn hóa ẩm thực đường phố ở nước bạn có gì độc đáo nhất?",
         en: "What is the most unique aspect of street food culture in your country?",
         zh: "你们国家的街头美食文化有什么最独特的地方？",
+        ja: "あなたの国の屋台料理文化で最もユニークな点は何ですか？",
       },
     ],
   },
@@ -371,6 +421,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "nature",
     nameVi: "Thiên nhiên",
     nameEn: "Nature",
+    nameJa: "自然",
     icon: "🌿",
     questions: [
       {
@@ -379,6 +430,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích đi dạo ở biển hay đi leo núi hơn?",
         en: "Do you prefer walking along the beach or hiking in the mountains?",
         zh: "你更喜欢在海边散步还是去爬山？",
+        ja: "海辺を散歩するのと山をハイキングするのと、どちらが好きですか？",
       },
       {
         id: "nature_02",
@@ -386,6 +438,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có nuôi thú cưng hay trồng cây trong nhà không?",
         en: "Do you keep pets or grow indoor plants?",
         zh: "你在家里养宠物或者种植物吗？",
+        ja: "ペットを飼っていますか、それとも室内で植物を育てていますか？",
       },
       {
         id: "nature_03",
@@ -393,6 +446,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Chúng ta có thể làm những hành động nhỏ nào hằng ngày để bảo vệ môi trường?",
         en: "What small everyday actions can we take to protect our environment?",
         zh: "在日常生活中，我们能做些什么微小的行动来保护环境？",
+        ja: "環境を守るために毎日できる小さな行動は何ですか？",
       },
     ],
   },
@@ -400,6 +454,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "relationships",
     nameVi: "Mối quan hệ",
     nameEn: "Relationships",
+    nameJa: "人間関係",
     icon: "🤝",
     questions: [
       {
@@ -408,6 +463,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Phẩm chất nào bạn trân trọng nhất ở một người bạn thân?",
         en: "What quality do you value most in a close friend?",
         zh: "在密友身上，你最看重什么品质？",
+        ja: "親しい友人に最も大切だと思う資質は何ですか？",
       },
       {
         id: "relationships_02",
@@ -415,6 +471,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thường giữ liên lạc với bạn bè ở xa bằng cách nào?",
         en: "How do you stay connected with long-distance friends?",
         zh: "你平时如何与远方的朋友保持联系？",
+        ja: "遠くに住む友人とどうやって連絡を取り合っていますか？",
       },
       {
         id: "relationships_03",
@@ -422,6 +479,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Làm thế nào để xây dựng sự tin tưởng và lắng nghe hiệu quả trong giao tiếp?",
         en: "How do you cultivate deep trust and active listening in relationships?",
         zh: "在人际交往中，如何建立深厚的信任和有效的倾听？",
+        ja: "人間関係の中で深い信頼と積極的な傾聴をどう築きますか？",
       },
     ],
   },
@@ -429,6 +487,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "sports",
     nameVi: "Thể thao",
     nameEn: "Sports",
+    nameJa: "スポーツ",
     icon: "⚽",
     questions: [
       {
@@ -437,6 +496,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có thường xuyên tập luyện môn thể thao nào không?",
         en: "Do you regularly practice any sport?",
         zh: "你平时经常做哪项体育运动？",
+        ja: "何かスポーツを定期的にしていますか？",
       },
       {
         id: "sports_02",
@@ -444,6 +504,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Môn thể thao nào bạn thích xem nhất trên TV?",
         en: "Which sport do you like watching the most on TV?",
         zh: "你最喜欢在电视上看哪项体育比赛？",
+        ja: "テレビで見るのが一番好きなスポーツは何ですか？",
       },
       {
         id: "sports_03",
@@ -451,6 +512,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Thể thao rèn luyện tính kiên trì và tinh thần đồng đội cho bạn như thế nào?",
         en: "How has sports shaped your perseverance and teamwork spirit?",
         zh: "体育运动是如何锻炼你的毅力和团队合作精神的？",
+        ja: "スポーツはあなたの忍耐力やチームワークをどう育てましたか？",
       },
     ],
   },
@@ -458,6 +520,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "finance",
     nameVi: "Tài chính",
     nameEn: "Finance",
+    nameJa: "お金・家計",
     icon: "💰",
     questions: [
       {
@@ -466,6 +529,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có mẹo quản lý chi tiêu cá nhân nào hiệu quả không?",
         en: "Do you have any practical tips for managing personal expenses?",
         zh: "你有什么实用的个人财务管理小技巧吗？",
+        ja: "個人の支出管理に役立つコツはありますか？",
       },
       {
         id: "finance_02",
@@ -473,6 +537,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn có thích đặt mục tiêu tiết kiệm cho các chuyến đi chơi không?",
         en: "Do you like setting savings goals for your trips?",
         zh: "你喜欢为旅行设立储蓄目标吗？",
+        ja: "旅行のために貯金の目標を立てるのは好きですか？",
       },
       {
         id: "finance_03",
@@ -480,6 +545,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Theo bạn, tự do tài chính mang lại giá trị lớn nhất là gì cho cuộc sống?",
         en: "In your view, what is the greatest value financial independence brings to life?",
         zh: "在你看来，财务自由给生活带来的最大价值是什么？",
+        ja: "経済的自由が人生にもたらす最大の価値は何だと思いますか？",
       },
     ],
   },
@@ -487,6 +553,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "startups",
     nameVi: "Khởi nghiệp",
     nameEn: "Startups",
+    nameJa: "起業",
     icon: "💡",
     questions: [
       {
@@ -495,6 +562,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Nếu mở một dự án kinh doanh riêng, bạn muốn làm về lĩnh vực gì?",
         en: "If you started your own business, what field would you choose?",
         zh: "如果自己创业，你想选择什么领域？",
+        ja: "自分でビジネスを始めるなら、どの分野を選びますか？",
       },
       {
         id: "startups_02",
@@ -502,6 +570,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn nghĩ kỹ năng quan trọng nhất của người sáng lập là gì?",
         en: "What do you consider the most essential skill for a founder?",
         zh: "你认为创始人最重要的技能是什么？",
+        ja: "創業者に最も必要なスキルは何だと思いますか？",
       },
       {
         id: "startups_03",
@@ -509,6 +578,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Thất bại trong khởi nghiệp mang lại bài học giá trị như thế nào?",
         en: "How do failures in entrepreneurship provide invaluable lessons?",
         zh: "创业中的失败能带来怎样宝贵的教训？",
+        ja: "起業の失敗はどのように貴重な教訓をもたらしますか？",
       },
     ],
   },
@@ -516,6 +586,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "productivity",
     nameVi: "Năng suất",
     nameEn: "Productivity",
+    nameJa: "生産性",
     icon: "⚡",
     questions: [
       {
@@ -524,6 +595,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thường quản lý thời gian và to-do list như thế nào?",
         en: "How do you usually manage your time and to-do lists?",
         zh: "你平时如何管理时间和待办清单？",
+        ja: "普段、時間ややることリストをどう管理していますか？",
       },
       {
         id: "productivity_02",
@@ -531,6 +603,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Thời điểm nào trong ngày bạn cảm thấy tập trung làm việc tốt nhất?",
         en: "What time of day do you feel most focused and productive?",
         zh: "一天中哪个时间段你觉得注意力最集中？",
+        ja: "一日のうち、一番集中して生産的に働ける時間帯はいつですか？",
       },
       {
         id: "productivity_03",
@@ -538,6 +611,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Làm thế nào để duy trì sự tập trung sâu giữa nhiều yếu tố gây xao nhãng?",
         en: "How do you maintain deep focus amidst constant digital distractions?",
         zh: "在各种数字干扰中，你如何保持深度专注？",
+        ja: "デジタルの誘惑が多い中で、どうやって深い集中を保っていますか？",
       },
     ],
   },
@@ -545,6 +619,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "travel",
     nameVi: "Du lịch & Giao tiếp",
     nameEn: "Travel & Communication",
+    nameJa: "旅行と言葉",
     icon: "🗺️",
     questions: [
       {
@@ -554,6 +629,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn học từ bao giờ?",
         en: "How long have you been learning this language?",
         zh: "你学这门语言多久了？",
+        ja: "この言語をどのくらい学んでいますか？",
       },
       {
         id: "travel_02",
@@ -562,6 +638,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Ẩm thực ở đây thế nào?",
         en: "What is the local food like in your city?",
         zh: "你们当地的美食怎么样？",
+        ja: "あなたの街の地元の料理はどんな感じですか？",
       },
       {
         id: "travel_03",
@@ -570,6 +647,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Câu chào thường dùng nhất?",
         en: "Which greeting is most commonly used by natives?",
         zh: "当地人最常用的问候语是什么？",
+        ja: "現地の人がよく使う挨拶は何ですか？",
       },
       {
         id: "travel_04",
@@ -578,6 +656,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bài hát yêu thích của bạn?",
         en: "What is your favorite song?",
         zh: "你最喜欢的歌曲是什么？",
+        ja: "好きな曲は何ですか？",
       },
       {
         id: "travel_05",
@@ -586,6 +665,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Địa điểm nổi tiếng nào hay nhất?",
         en: "Which tourist attraction do you like the most?",
         zh: "你觉得最棒的著名景点是哪一个？",
+        ja: "一番好きな観光名所はどこですか？",
       },
       {
         id: "travel_06",
@@ -594,6 +674,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Du lịch giúp bạn mở rộng góc nhìn về thế giới và con người như thế nào?",
         en: "How has traveling broadened your perspective on different cultures and people?",
         zh: "旅行是如何拓宽你对世界和多元文化的视野的？",
+        ja: "旅行は世界や多様な文化への視野をどう広げてくれましたか？",
       },
     ],
   },
@@ -601,6 +682,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
     topicId: "other",
     nameVi: "Khác",
     nameEn: "General",
+    nameJa: "その他",
     icon: "👋",
     questions: [
       {
@@ -609,6 +691,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Hôm nay của bạn thế nào? Bạn cảm thấy hào hứng khi học hôm nay không?",
         en: "How is your day going? Are you excited for today's session?",
         zh: "你今天过得怎么样？对今天的练习期待吗？",
+        ja: "今日はどんな一日ですか？今日の練習を楽しみにしていますか？",
       },
       {
         id: "other_02",
@@ -616,6 +699,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Mục tiêu học ngoại ngữ lớn nhất của bạn là gì?",
         en: "What is your biggest goal in learning languages?",
         zh: "你学习外语最大的目标是什么？",
+        ja: "語学学習の最大の目標は何ですか？",
       },
       {
         id: "other_03",
@@ -623,6 +707,7 @@ export const TOPIC_SUGGESTIONS_DATASET = {
         vi: "Bạn thích phương pháp tự học hay học nhóm cùng bạn bè hơn?",
         en: "Do you prefer self-studying or practicing in a group with peers?",
         zh: "你更喜欢自学还是和朋友一起小组练习？",
+        ja: "一人で自習するのと友達とグループで練習するのと、どちらが好きですか？",
       },
     ],
   },

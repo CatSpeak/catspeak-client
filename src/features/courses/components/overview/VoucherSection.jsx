@@ -2,17 +2,24 @@ import React, { useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { Gift, ArrowRight } from "lucide-react"
 import { useGetVouchersQuery } from "@/features/vouchers/api/vouchersApi"
+import { isCatSpeakVoucher } from "@/features/vouchers/utils/voucherTargets"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 const formatVndNumber = (num, language = "vi") => {
-  if (num == null || isNaN(Number(num)))
-    return language === "vi" ? "0đ" : "0 VND"
+  if (num == null || isNaN(Number(num))) {
+    if (language === "vi") return "0đ"
+    if (language === "ja") return "0 VND"
+    return "0 VND"
+  }
   if (language === "vi") {
     return `${new Intl.NumberFormat("vi-VN").format(Number(num))}đ`
   }
   if (language === "zh") {
     return `${new Intl.NumberFormat("zh-CN").format(Number(num))} 越南盾`
+  }
+  if (language === "ja") {
+    return `${new Intl.NumberFormat("ja-JP").format(Number(num))} VND`
   }
   return `${new Intl.NumberFormat("en-US").format(Number(num))} VND`
 }
@@ -22,16 +29,26 @@ const getVoucherDiscountDisplay = (voucher, t, language = "vi") => {
   const vt = t?.vouchers || {}
   const discountLabel =
     vt.card?.discount ||
-    (language === "en" ? "Off" : language === "zh" ? "优惠" : "Giảm")
+    (language === "en"
+      ? "Off"
+      : language === "zh"
+        ? "优惠"
+        : language === "ja"
+          ? "割引"
+          : "Giảm")
   const isPercent =
     voucher.discountType === "Percentage" ||
     voucher.discountType === 1 ||
     String(voucher.discountType || "").toLowerCase() === "percentage"
   if (isPercent) {
-    return `${discountLabel} ${voucher.discountValue}%`
+    return language === "ja" && !vt.card?.discount
+      ? `${voucher.discountValue}%${discountLabel}`
+      : `${discountLabel} ${voucher.discountValue}%`
   }
   const val = voucher.discountValue || voucher.maxDiscountAmount || 0
-  return `${discountLabel} ${formatVndNumber(val, language)}`
+  return language === "ja" && !vt.card?.discount
+    ? `${formatVndNumber(val, language)}${discountLabel}`
+    : `${discountLabel} ${formatVndNumber(val, language)}`
 }
 
 const getVoucherScopeDisplay = (scopeType, t) => {
@@ -54,7 +71,9 @@ const getVoucherExpiryDisplay = (voucher, t, language = "vi") => {
         ? "No Expiration"
         : language === "zh"
           ? "永久有效"
-          : "Vô thời hạn")
+          : language === "ja"
+            ? "無期限"
+            : "Vô thời hạn")
     )
   }
   if (!voucher?.validTo) return "—"
@@ -96,7 +115,9 @@ const getVoucherStatusBadge = (voucher, t, language = "vi") => {
             ? "Expiring soon"
             : language === "zh"
               ? "即将过期"
-              : "Sắp hết hạn"),
+              : language === "ja"
+                ? "まもなく失効"
+                : "Sắp hết hạn"),
         className: "bg-[#b20a1c] text-white",
       }
     }
@@ -107,7 +128,9 @@ const getVoucherStatusBadge = (voucher, t, language = "vi") => {
           ? "Active"
           : language === "zh"
             ? "生效中"
-            : "Đang hoạt động"),
+            : language === "ja"
+              ? "有効"
+              : "Đang hoạt động"),
       className: "bg-emerald-600 text-white",
     }
   }
@@ -181,7 +204,9 @@ const getVoucherUsagesText = (
         ? "Unlimited uses"
         : language === "zh"
           ? "无使用次数限制"
-          : "Không giới hạn lượt")
+          : language === "ja"
+            ? "回数無制限"
+            : "Không giới hạn lượt")
     )
   }
   if (vt.card?.remainingUsages) {
@@ -191,6 +216,7 @@ const getVoucherUsagesText = (
   }
   if (language === "en") return `${remaining}/${limit} uses left`
   if (language === "zh") return `剩余 ${remaining}/${limit} 次`
+  if (language === "ja") return `残り ${remaining}/${limit} 回`
   return `Còn ${remaining}/${limit} lượt`
 }
 
@@ -221,7 +247,8 @@ const VoucherSection = ({
         ...(isCourse
           ? { courseId: activeTargetId }
           : { classId: activeTargetId }),
-        sponsorType: "Instructor",
+        sponsorType: "all",
+        includeInherited: true,
         page: 1,
         pageSize: 50,
       },
@@ -257,7 +284,7 @@ const VoucherSection = ({
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-xs flex flex-col gap-5 ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 shadow-sm flex flex-col gap-5 ${className}`}
     >
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-xl font-bold text-gray-950 dark:text-white tracking-tight">
@@ -280,7 +307,7 @@ const VoucherSection = ({
 
       {isLoadingVouchers ? (
         <div className="flex items-center justify-center py-8">
-          <LoadingSpinner className="w-6 h-6 text-[#990011]" />
+          <LoadingSpinner className="w-6 h-6 text-[#990011] dark:text-red-400" />
         </div>
       ) : activeVouchers.length > 0 ? (
         <div className="grid grid-cols-1 gap-4">
@@ -299,7 +326,7 @@ const VoucherSection = ({
             return (
               <div
                 key={voucher.id || voucher.code}
-                className="bg-white dark:bg-[#222222] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-xs flex flex-col justify-between gap-3 relative hover:shadow-md transition-shadow"
+                className="bg-white dark:bg-[#222222] border border-gray-200/90 dark:border-[#3F3F3F] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3 relative hover:shadow-md transition-shadow"
               >
                 {/* Top: Icon + Info + Status */}
                 <div className="flex items-start justify-between gap-3">
@@ -325,12 +352,25 @@ const VoucherSection = ({
                     </div>
                   </div>
 
-                  {/* Status badge in top right */}
-                  <span
-                    className={`px-2.5 py-0.5 text-[11px] font-bold rounded-md shrink-0 whitespace-nowrap ${statusInfo.className}`}
-                  >
-                    {statusInfo.label}
-                  </span>
+                  {/* Sponsor + Status badges in top right */}
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span
+                      className={`px-2.5 py-0.5 text-[11px] font-bold rounded-md whitespace-nowrap ${statusInfo.className}`}
+                    >
+                      {statusInfo.label}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap ${
+                        isCatSpeakVoucher(voucher)
+                          ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                          : "border-border bg-slate-50 text-gray-700 dark:border-[#3F3F3F] dark:bg-[#272727] dark:text-neutral-200"
+                      }`}
+                    >
+                      {isCatSpeakVoucher(voucher)
+                        ? vt.sponsor?.catSpeak || "CatSpeak"
+                        : vt.sponsor?.instructor || "Giáo viên"}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Bottom: Progress Bar + Usages */}

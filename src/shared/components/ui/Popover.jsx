@@ -6,8 +6,9 @@ import React, {
   useCallback,
 } from "react"
 import { createPortal } from "react-dom"
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion" // eslint-disable-line no-unused-vars
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation"
+import { dropdownVariants } from "@/shared/constants/motion"
 
 const Popover = ({
   trigger,
@@ -16,7 +17,7 @@ const Popover = ({
   className = "",
   triggerClassName = "",
   animationDirection,
-  animationType = "fluent",
+  animationType = "unroll",
   animation,
   onOpenChange,
   openOnHover = false,
@@ -24,6 +25,7 @@ const Popover = ({
   estimatedWidth,
   estimatedHeight,
   offset = 8,
+  matchTriggerWidth = false,
 }) => {
   const prefersReducedMotion = useReducedMotion()
   const [internalIsOpen, setInternalIsOpen] = useState(false)
@@ -31,10 +33,9 @@ const Popover = ({
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen
 
   const hoverTimeoutRef = useRef(null)
+  const hoverOpenedAtRef = useRef(0)
 
-  useEffect(() => {
-    onOpenChange?.(isOpen)
-  }, [isOpen, onOpenChange])
+  useEffect(() => () => clearTimeout(hoverTimeoutRef.current), [])
 
   const [actualPlacement, setActualPlacement] = useState(placement)
   const [coords, setCoords] = useState({
@@ -140,6 +141,7 @@ const Popover = ({
       top: top + window.scrollY,
       left: left + window.scrollX,
       width: popWidth,
+      triggerWidth: triggerRect.width,
       height: popHeight,
       nextPlacement,
     }
@@ -154,6 +156,7 @@ const Popover = ({
       top: layout.top,
       left: layout.left,
       width: layout.width,
+      triggerWidth: layout.triggerWidth,
       height: layout.height,
     })
   }, [computeLayout])
@@ -198,33 +201,48 @@ const Popover = ({
 
   // Click outside and scroll/resize handling
   useEffect(() => {
+    // `resize`/`scroll` listeners can receive `window` or `document` as the
+    // event target, which is not a DOM Node — calling `.contains()` on it
+    // throws `TypeError: parameter 1 is not of type 'Node'`.
+    const isNodeTarget = (target) =>
+      typeof Node !== "undefined" && target instanceof Node
+
     const handleClickOutside = (e) => {
+      if (!isOpen || !isNodeTarget(e.target)) return
       if (
-        isOpen &&
-        containerRef.current &&
-        !containerRef.current.contains(e.target) &&
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target)
+        containerRef.current?.contains(e.target) ||
+        popoverRef.current?.contains(e.target)
       ) {
-        setIsOpen(false)
+        return
       }
+      setIsOpen(false)
     }
 
     const handleScrollOrResize = (e) => {
+      if (e.type === "resize") {
+        if (isOpen) updateCoords()
+        return
+      }
       // Ignore scroll events from within the popover itself so internal scrolling works
-      if (popoverRef.current && popoverRef.current.contains(e.target)) return
-      if (isOpen) {
-        if (e.type === "resize") {
-          updateCoords()
-        } else {
-          setIsOpen(false)
-        }
+      if (isNodeTarget(e.target) && popoverRef.current?.contains(e.target)) {
+        return
+      }
+      if (isOpen) setIsOpen(false)
+    }
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        // Consume Escape in capture phase so outer overlays (e.g. Modal) stay open.
+        e.preventDefault()
+        e.stopPropagation()
+        setIsOpen(false)
       }
     }
 
     let scrollTimeout
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside)
+      window.addEventListener("keydown", handleKeyDown, true)
       window.addEventListener("resize", handleScrollOrResize)
       // Delay attaching scroll to avoid immediate closing from layout shifts
       scrollTimeout = setTimeout(() => {
@@ -235,6 +253,7 @@ const Popover = ({
     return () => {
       clearTimeout(scrollTimeout)
       document.removeEventListener("mousedown", handleClickOutside)
+      window.removeEventListener("keydown", handleKeyDown, true)
       window.removeEventListener("resize", handleScrollOrResize)
       window.removeEventListener("scroll", handleScrollOrResize, true)
     }
@@ -244,14 +263,26 @@ const Popover = ({
     e.stopPropagation()
     if (!isOpen) {
       updateCoords()
+      setIsOpen(true)
+      return
     }
-    setIsOpen(!isOpen)
+    // Touch devices fire mouseenter right before click: that synthetic hover
+    // must not immediately close the popover the user just tapped open.
+    if (openOnHover && Date.now() - hoverOpenedAtRef.current < 350) return
+    setIsOpen(false)
+  }
+
+  const handleTriggerKeyDown = (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return
+    e.preventDefault()
+    handleToggle(e)
   }
 
   const handleMouseEnter = () => {
     if (!openOnHover) return
     clearTimeout(hoverTimeoutRef.current)
     updateCoords()
+    if (!isOpen) hoverOpenedAtRef.current = Date.now()
     setIsOpen(true)
   }
 
@@ -259,13 +290,20 @@ const Popover = ({
     if (!openOnHover) return
     hoverTimeoutRef.current = setTimeout(() => {
       setIsOpen(false)
-    }, 150)
+    }, 200)
   }
 
   const animDirection =
     animationDirection || (actualPlacement.startsWith("top") ? "up" : "down")
 
-  const resolvedAnimType = animationType || animation || "fluent"
+  const resolvedAnimType = animationType || animation || "unroll"
+  const unrollVariants = prefersReducedMotion
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1, transition: { duration: 0 } },
+        exit: { opacity: 0, transition: { duration: 0 } },
+      }
+    : dropdownVariants
   const transformOrigin = actualPlacement.startsWith("top")
     ? actualPlacement.endsWith("right")
       ? "bottom right"
@@ -284,6 +322,9 @@ const Popover = ({
       style={{
         top: `${coords.top}px`,
         left: `${coords.left}px`,
+        ...(matchTriggerWidth && coords.triggerWidth
+          ? { width: `${coords.triggerWidth}px` }
+          : {}),
       }}
       onMouseEnter={() => {
         if (openOnHover) clearTimeout(hoverTimeoutRef.current)
@@ -296,24 +337,13 @@ const Popover = ({
             <motion.div
               ref={popoverRef}
               onClick={(e) => e.stopPropagation()}
-              initial={{
-                opacity: 0,
-                scaleY: prefersReducedMotion ? 1 : 0,
-              }}
-              animate={{
-                opacity: 1,
-                scaleY: 1,
-              }}
-              exit={{
-                opacity: 0,
-                scaleY: prefersReducedMotion ? 1 : 0,
-              }}
-              transition={{
-                duration: prefersReducedMotion ? 0 : 0.2,
-                ease: [0.25, 1, 0.5, 1],
-              }}
+              variants={unrollVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               style={{
                 transformOrigin,
+                willChange: "transform, opacity",
               }}
             >
               {typeof content === "function"
@@ -344,9 +374,15 @@ const Popover = ({
       ref={containerRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onFocus={() => {
+        if (!openOnHover || isOpen) return
+        updateCoords()
+        setIsOpen(true)
+      }}
     >
       <div
         onClick={handleToggle}
+        onKeyDown={handleTriggerKeyDown}
         className={`cursor-pointer ${triggerClassName || "inline-flex items-center justify-center"}`}
       >
         {trigger}

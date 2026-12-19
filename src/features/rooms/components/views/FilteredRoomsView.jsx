@@ -16,6 +16,7 @@ const FilteredRoomsView = ({
   selectedCategories,
   page = 1,
   totalPages = 1,
+  totalCount,
   setPage,
   onBackToOverview,
   isLoading = false,
@@ -99,14 +100,15 @@ const FilteredRoomsView = ({
     }
   }
 
+  const resultsCount = totalCount ?? rooms.length
   const resultsCountText = isLoading ? (
     <span className="inline-block w-24 h-4 bg-gray-200 dark:bg-[#272727] animate-pulse rounded mt-0.5" />
   ) : t.header?.resultsFound ? (
-    t.header.resultsFound.replace("{{count}}", rooms.length)
+    t.header.resultsFound.replace("{{count}}", resultsCount)
   ) : language === "en" ? (
-    `${rooms.length} ${rooms.length === 1 ? "room" : "rooms"} found`
+    `${resultsCount} ${resultsCount === 1 ? "room" : "rooms"} found`
   ) : (
-    `Tìm thấy ${rooms.length} phòng`
+    `Tìm thấy ${resultsCount} phòng`
   )
 
   return (
@@ -118,8 +120,8 @@ const FilteredRoomsView = ({
           <IconButton
             variant="ghost"
             onClick={onBackToOverview}
-            aria-label={t.common?.back || "Quay lại"}
-            title={t.common?.back || "Quay lại"}
+            aria-label={t.back || t.common?.back || "Quay lại"}
+            title={t.back || t.common?.back || "Quay lại"}
             className="shrink-0"
           >
             <ArrowLeft className="text-gray-700 dark:text-[#AAAAAA]" />
@@ -232,7 +234,7 @@ const FilteredRoomsView = ({
 
       {/* ── Room Cards Grid ── */}
       {isLoading && rooms.length === 0 ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={`room-skeleton-${idx}`}
@@ -261,7 +263,7 @@ const FilteredRoomsView = ({
             isLoading ? "opacity-60 pointer-events-none" : "opacity-100"
           }`}
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full">
             {rooms.map((room, index) => (
               <Motion.div
                 key={room.roomId || room.id || index}

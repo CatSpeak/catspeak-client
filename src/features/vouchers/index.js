@@ -14,6 +14,8 @@ export {
   useLazyGetVoucherDepositInfoQuery,
   useSubmitVoucherDepositMutation,
   useStopVoucherMutation,
+  useUpdateVoucherTargetsMutation,
+  useDeleteVoucherMutation,
 } from "./api/vouchersApi"
 
 
@@ -46,6 +48,9 @@ export { default as StopVoucherModal } from "./components/detail/StopVoucherModa
 export { default as TransferInfoModal } from "./components/detail/TransferInfoModal"
 export { default as RejectionReasonModal } from "./components/detail/RejectionReasonModal"
 export { default as VoucherUsagesModal } from "./components/VoucherUsagesModal"
+export { default as VoucherScopeCell } from "./components/VoucherScopeCell"
+export { default as LinkVoucherTargetsModal } from "./components/LinkVoucherTargetsModal"
+export { default as DeleteVoucherModal } from "./components/DeleteVoucherModal"
 export { default as PendingDepositConfirmation } from "./components/PendingDepositConfirmation"
 export { default as VouchersTab } from "./components/VouchersTab"
 export { default as Step1TeacherForm } from "./components/form/Step1TeacherForm"

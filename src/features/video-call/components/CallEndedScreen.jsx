@@ -63,7 +63,9 @@ const CallEndedScreen = () => {
             variant="primary"
             className="h-11 px-6 min-w-[140px]"
           >
-            {isLearningPath ? "Về lộ trình học" : t.rooms.callEnded.returnHome}
+            {isLearningPath
+              ? t.rooms.callEnded.backToLearningPath || "Back to learning path"
+              : t.rooms.callEnded.returnHome}
           </PillButton>
         </div>
       </div>

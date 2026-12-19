@@ -27,7 +27,7 @@ const CourseTablePageHeader = ({
         <button
           type="button"
           onClick={onCreate}
-          className="flex items-center justify-center gap-1.5 bg-[#8B0000] hover:bg-[#700000] text-white px-5 py-2.5 rounded-full font-bold text-sm transition-all duration-200 shadow-xs active:scale-95 w-full sm:w-auto flex-shrink-0 cursor-pointer"
+          className="flex items-center justify-center gap-1.5 bg-[#8B0000] hover:bg-[#700000] text-white px-5 py-2.5 rounded-full font-bold text-sm transition-all duration-200 shadow-sm active:scale-95 w-full sm:w-auto flex-shrink-0 cursor-pointer"
         >
           <span>{createLabel}</span>
           <Plus size={16} />

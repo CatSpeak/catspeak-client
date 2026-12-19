@@ -21,7 +21,7 @@ const getId = (value) => {
 }
 
 const getMemberStudentId = (member) => (
-  member?.studentId ?? member?.userId ?? member?.id
+  member?.studentId ?? member?.accountId ?? member?.userId ?? member?.id
 )
 
 const getPersonName = (person) => (
@@ -97,7 +97,7 @@ const createSubmittedStudent = ({
       submission.studentEmail,
       submission.email,
     ]),
-    avatar: getSafeFileUrl(memberAvatar || submissionAvatar) || memberAvatar || submissionAvatar || null,
+    avatar: getSafeFileUrl(memberAvatar || submissionAvatar) || null,
     status: getSubmissionStatus(submission.status),
     time: getSubmittedTime(submission.submittedAt, formatFn),
     score: getScore(submission.grade),
@@ -129,7 +129,7 @@ const createNotSubmittedStudent = (member, studentId, fallbackName) => {
     submissionId: null,
     name: getPersonName(member) || fallbackName,
     email: getDisplayText([member.email, member.studentEmail]),
-    avatar: getSafeFileUrl(memberAvatar) || memberAvatar || null,
+    avatar: getSafeFileUrl(memberAvatar) || null,
     status: "not_submitted",
     time: "—",
     score: null,
@@ -359,12 +359,16 @@ export const filterSubmissionStudents = (students, search, activeFilter) => {
   })
 }
 
-export const getSubmissionStats = (students) => {
+export const getSubmissionStats = (students, totalStudentsOverride = null) => {
   const validStudents = Array.isArray(students) ? students : []
-  const total = validStudents.length
   const notSubmitted = validStudents
     .filter((student) => student?.status === "not_submitted").length
-  const submitted = total - notSubmitted
+  const submitted = validStudents.length - notSubmitted
+  const parsedOverride = Number(totalStudentsOverride)
+  const total =
+    Number.isInteger(parsedOverride) && parsedOverride >= validStudents.length
+      ? parsedOverride
+      : validStudents.length
 
   return {
     total,

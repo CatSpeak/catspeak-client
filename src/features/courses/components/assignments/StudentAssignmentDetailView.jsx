@@ -12,7 +12,8 @@ import {
   Lock,
   Unlock,
   AlertTriangle,
-  Eye
+  Eye,
+  RotateCcw
 } from "lucide-react"
 import {
   useGetStudentAssignmentByIdQuery,
@@ -22,6 +23,8 @@ import {
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
 import { Editor } from "@tinymce/tinymce-react"
+import { useTheme } from "@/shared/context/ThemeContext"
+import { getTinyMceThemeInit } from "@/shared/utils/tinymceTheme"
 import { formatFileSize, getFileIconColorClass } from "../../utils/courseUtils"
 import {
   getFileMeta,
@@ -32,6 +35,11 @@ import {
   getValidAttachmentList,
   getValidDateMs,
 } from "../../utils/submissionUtils"
+import {
+  DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS,
+  validateUploadFile,
+} from "@/shared/utils/fileValidation"
+import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024
 const EMPTY_ATTACHMENTS = Object.freeze([])
@@ -63,16 +71,43 @@ const hasValidId = (value) => (
   && String(value).trim().length > 0
 )
 
+const normalizeFileTypeToken = (type) => {
+  const token = String(type ?? "").trim().toLowerCase()
+  if (!token) return null
+  // Wildcards: "*" (anything) and MIME family patterns like "image/*".
+  if (token === "*" || token === "*/*") return "*"
+  if (/^[a-z0-9.+-]+\/\*$/.test(token)) return token
+  // Full MIME type, e.g. "application/pdf".
+  if (/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(token)) return token
+  // Dot extension ("pdf" / ".pdf") kept in dot form for `accept`.
+  const extension = token.startsWith(".") ? token : `.${token}`
+  return /^\.[a-z0-9]+$/.test(extension) ? extension : null
+}
+
 const getAllowedFileTypes = (value) => {
   const values = Array.isArray(value)
     ? value
     : (typeof value === "string" ? value.split(",") : [])
 
-  return [...new Set(values
-    .map((type) => String(type).trim().toLowerCase())
-    .filter(Boolean)
-    .map((type) => type.startsWith(".") ? type : `.${type}`)
-    .filter((type) => /^\.[a-z0-9]+$/.test(type)))]
+  return [...new Set(values.map(normalizeFileTypeToken).filter(Boolean))]
+}
+
+const isFileTypeAllowed = (file, allowedFileTypes) => {
+  if (!Array.isArray(allowedFileTypes) || allowedFileTypes.length === 0) {
+    return true
+  }
+  if (allowedFileTypes.includes("*")) return true
+
+  const extension = getFileExtension(file?.name || "")
+  if (extension && allowedFileTypes.includes(extension)) return true
+
+  const mime = String(file?.type || "").toLowerCase()
+  if (!mime) return false
+  return allowedFileTypes.some((token) => {
+    if (!token.includes("/")) return false
+    if (token.endsWith("/*")) return mime.startsWith(token.slice(0, -1))
+    return mime === token
+  })
 }
 
 const getFileExtension = (fileName) => {
@@ -83,9 +118,12 @@ const getFileExtension = (fileName) => {
 
 const getValidMaxFiles = (value) => {
   const maxFiles = Number(value)
-  return Number.isInteger(maxFiles) && maxFiles >= 1 && maxFiles <= 5
-    ? maxFiles
-    : null
+  if (!Number.isFinite(maxFiles)) return null
+  // Legacy rows stored 0 before the backend enforced [Range(1, 20)]; fall back
+  // to the historic default of 5 instead of blocking the whole detail view.
+  if (maxFiles === 0) return 5
+  if (!Number.isInteger(maxFiles) || maxFiles < 0) return null
+  return Math.min(maxFiles, 20)
 }
 
 const hasMeaningfulText = (html) => (
@@ -112,6 +150,7 @@ const interpolate = (template, values) => Object.entries(values).reduce(
 
 const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignmentId: assignmentIdProp, classId, onBack }) => {
   const { language, t } = useLanguage()
+  const { isDark, resolvedTheme } = useTheme()
   const { formatDateTime } = useTimezone()
   const c = t.courses || {}
   const cd = c.classDetail || {}
@@ -163,6 +202,12 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
     () => getValidAttachmentList(submission?.files),
     [submission?.files]
   )
+  // `getValidAttachmentList` returns null for malformed payloads; keep the
+  // render/validation paths on a concrete array (the malformed guard below
+  // still blocks the view).
+  const existingSubmissionFiles = Array.isArray(parsedSubmissionFiles)
+    ? parsedSubmissionFiles
+    : EMPTY_ATTACHMENTS
   const submissionStatus = typeof submission?.status === "string"
     ? submission.status.trim().toLowerCase()
     : ""
@@ -208,6 +253,12 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   const [textDraft, setTextDraft] = useState(null)
   const [lastSubmittedText, setLastSubmittedText] = useState(null)
   const [selectedFiles, setSelectedFiles] = useState([])
+  // 0-based indices of `existingSubmissionFiles` the student wants to keep on
+  // resubmit. Initialised to "keep all" and only changed by explicit removals.
+  const [keptExistingIndices, setKeptExistingIndices] = useState(
+    () => existingSubmissionFiles.map((_, index) => index)
+  )
+  const retainedCount = keptExistingIndices.length
   const fileInputRef = useRef(null)
   const submitInFlightRef = useRef(false)
   const componentActiveRef = useRef(true)
@@ -265,13 +316,13 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   const hasInvalidSubmissionConfiguration = Boolean(
     assignment
     && (
-      (!allowsTextSubmission && !allowsFileSubmission)
-      || (allowsFileSubmission && maxFiles === null)
+      (allowsFileSubmission && maxFiles === null)
       || (allowsFileSubmission && hasInvalidAllowedFileTypes)
       || !ASSIGNMENT_STATUSES.has(assignmentStatus)
       || typeof assignment.allowLateSubmission !== "boolean"
     )
   )
+  const hasSubmissionChannel = allowsTextSubmission || allowsFileSubmission
 
   useEffect(() => {
     const timerId = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -284,6 +335,14 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
       componentActiveRef.current = false
     }
   }, [])
+
+  // Reset "keep" selection whenever the loaded submission (identity or files)
+  // changes, never on every render, so explicit removals survive re-renders.
+  useEffect(() => {
+    setKeptExistingIndices(
+      existingSubmissionFiles.map((_, index) => index)
+    )
+  }, [existingSubmissionFiles, submission?.id])
 
   // Get status details
   const isExpired = dueDateMs !== null && dueDateMs < nowMs
@@ -300,6 +359,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   const isClosed = assignmentStatus === "closed"
 
   const allowSubmission = useMemo(() => {
+    if (!hasSubmissionChannel) return false
     if (!isPublishedAssignment || hasInvalidDueDate || hasInvalidSubmissionConfiguration) return false
     if (isExpired && !allowsLateSubmission) return false
     return true
@@ -307,6 +367,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
     allowsLateSubmission,
     hasInvalidDueDate,
     hasInvalidSubmissionConfiguration,
+    hasSubmissionChannel,
     isExpired,
     isPublishedAssignment,
   ])
@@ -351,7 +412,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
     const files = Array.from(filesList || [])
     if (isSubmitting || files.length === 0 || maxFiles === null) return
 
-    if (selectedFiles.length + files.length > maxFiles) {
+    if (retainedCount + selectedFiles.length + files.length > maxFiles) {
       toast.error(interpolate(sa.maxFilesAllowed, { maxFiles }))
       return
     }
@@ -368,10 +429,24 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
       }
 
       const extension = getFileExtension(file.name)
-      if (allowedFileTypes.length > 0 && !allowedFileTypes.includes(extension)) {
+      const allowedList =
+        allowedFileTypes.length > 0
+          ? allowedFileTypes
+          : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS.map((ext) => `.${ext}`)
+      const check = validateUploadFile(file, {
+        maxBytes: MAX_FILE_SIZE_BYTES,
+      })
+      if (!check.valid && check.reason === "type") {
         toast.error(interpolate(sa.fileFormatNotAllowed, {
           extension: extension || sa.noFileExtension,
-          formats: allowedFileTypes.join(", "),
+          formats: allowedList.join(", "),
+        }))
+        return
+      }
+      if (!isFileTypeAllowed(file, allowedList)) {
+        toast.error(interpolate(sa.fileFormatNotAllowed, {
+          extension: extension || sa.noFileExtension,
+          formats: allowedList.join(", "),
         }))
         return
       }
@@ -405,6 +480,18 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
     setSelectedFiles((prev) => prev.filter((_, i) => i !== idx))
   }
 
+  const removeExistingFile = (idx) => {
+    if (isSubmitting) return
+    setKeptExistingIndices((prev) => prev.filter((index) => index !== idx))
+  }
+
+  const restoreExistingFile = (idx) => {
+    if (isSubmitting) return
+    setKeptExistingIndices((prev) => (
+      prev.includes(idx) ? prev : [...prev, idx].sort((a, b) => a - b)
+    ))
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
 
@@ -429,23 +516,36 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
 
     const hasText = allowsTextSubmission && hasMeaningfulText(textContent)
     const hasNewFiles = allowsFileSubmission && selectedFiles.length > 0
-    const hasExistingFiles = allowsFileSubmission && parsedSubmissionFiles.length > 0
+    const hasExistingFiles = allowsFileSubmission && retainedCount > 0
     const originalText = allowsTextSubmission ? submissionText.trim() : ""
     const currentText = allowsTextSubmission ? textContent.trim() : ""
     const hasTextChanged = currentText !== originalText
+    const keptIndexSet = new Set(keptExistingIndices)
+    const hasRemovedExistingFiles = allowsFileSubmission
+      && existingSubmissionFiles.some((_, index) => !keptIndexSet.has(index))
+    const hasFileChanges = hasNewFiles || hasRemovedExistingFiles
 
     if (!submission && !hasText && !hasNewFiles) {
       toast.error(sa.contentOrFileRequired)
       return
     }
 
-    if (submission && !hasTextChanged && !hasNewFiles) {
+    if (submission && !hasTextChanged && !hasFileChanges) {
       toast.error(sa.changeBeforeResubmit)
       return
     }
 
     if (!hasText && !hasNewFiles && !hasExistingFiles) {
       toast.error(sa.submissionCannotBeEmpty)
+      return
+    }
+
+    if (
+      allowsFileSubmission
+      && maxFiles !== null
+      && retainedCount + selectedFiles.length > maxFiles
+    ) {
+      toast.error(interpolate(sa.maxFilesAllowed, { maxFiles }))
       return
     }
 
@@ -458,17 +558,38 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
       selectedFiles.forEach((file) => {
         formData.append("Files", file)
       })
+
+      if (keptExistingIndices.length > 0) {
+        keptExistingIndices.forEach((index) => {
+          formData.append("KeepExistingFileIndices", String(index))
+        })
+      } else if (existingSubmissionFiles.length > 0) {
+        // The server binds `KeepExistingFileIndices` as a repeated form field
+        // and cannot represent an explicitly empty list. `-1` is ignored by
+        // the server, so it is the "keep no existing files" sentinel.
+        formData.append("KeepExistingFileIndices", "-1")
+      }
     }
 
     submitInFlightRef.current = true
     try {
-      await submitAssignment({
+      const savedSubmission = await submitAssignment({
         classId,
         assignmentId,
         formData
       }).unwrap()
 
       if (!componentActiveRef.current) return
+
+      // Keep the files returned by the API (they are the server-side truth)
+      // instead of waiting for the invalidated submission query to refetch.
+      const savedPayload = unwrapResponse(savedSubmission)
+      if (isRecord(savedPayload)) {
+        const savedFiles = getValidAttachmentList(savedPayload.files)
+        if (Array.isArray(savedFiles)) {
+          setKeptExistingIndices(savedFiles.map((_, index) => index))
+        }
+      }
 
       toast.success(sa.submitSuccess)
       setSelectedFiles([])
@@ -598,38 +719,70 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   }
 
   // File rendering function
-  const renderFileRow = (file, index, isPending = false) => {
+  const renderFileRow = (file, index, isPending = false, isExisting = false) => {
     const { name: rawName, url, size } = getFileMeta(file, sa.unnamedFile)
     const name = typeof rawName === "string" && rawName.trim()
       ? rawName
       : sa.unnamedFile
     const safeUrl = getSafeFileUrl(url)
+    const isKept = !isExisting || keptExistingIndices.includes(index)
+    const canManageExisting = isExisting
+      && allowsFileSubmission
+      && allowSubmission
+    const restoreLabel = sa.restoreFile || "Hoàn tác"
 
     return (
       <div
         key={`${safeUrl || name}-${index}`}
-        className="flex items-center justify-between p-3 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl hover:bg-gray-100/50 dark:hover:bg-[#2A2A2A] transition-colors"
+        className={`flex items-center justify-between p-3 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl hover:bg-gray-100/50 dark:hover:bg-[#2A2A2A] transition-colors ${isKept ? "" : "opacity-60"}`}
       >
         <div className="flex items-center gap-3 min-w-0">
           <FileText size={18} className={getFileIconColorClass(name)} />
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-bold text-gray-800 dark:text-gray-100 truncate max-w-[200px] md:max-w-xs">{name}</span>
+            <span className={`text-xs font-bold text-gray-800 dark:text-gray-100 truncate max-w-[200px] md:max-w-xs ${isKept ? "" : "line-through"}`}>{name}</span>
             <span className="text-[10px] text-gray-400 dark:text-gray-400 font-semibold">{formatSubmissionFileSize(size)}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {safeUrl && (
-            <a
-              href={safeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              referrerPolicy="no-referrer"
+            <button
+              type="button"
+              onClick={() => {
+                openAuthenticatedMediaInNewTab(url, name).catch((error) => {
+                  console.error("Failed to open submission file", error)
+                })
+              }}
               aria-label={interpolate(sa.viewFileNamed, { fileName: name })}
               className="p-1.5 text-gray-400 hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-[#990011]/5 dark:hover:bg-[#FF6B6B]/10 rounded-lg transition-colors cursor-pointer"
               title={sa.viewFile}
             >
               <Eye size={14} />
-            </a>
+            </button>
+          )}
+          {canManageExisting && (
+            isKept ? (
+              <button
+                type="button"
+                onClick={() => removeExistingFile(index)}
+                disabled={isSubmitting}
+                aria-label={interpolate(sa.removeFileNamed, { fileName: name })}
+                className="p-1.5 text-gray-400 hover:text-red-655 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                title={sa.removeFile}
+              >
+                <Trash2 size={14} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => restoreExistingFile(index)}
+                disabled={isSubmitting}
+                aria-label={`${restoreLabel}: ${name}`}
+                className="p-1.5 text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                title={restoreLabel}
+              >
+                <RotateCcw size={14} />
+              </button>
+            )
           )}
           {isPending && (
             <button
@@ -649,7 +802,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
   }
 
   return (
-    <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-200">
+    <div className="flex flex-col gap-6 pb-24 sm:pb-28 text-[#2e2e2e] dark:text-gray-200">
 
       {/* Header Title & Navigation back */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border dark:border-[#3F3F3F] pb-5">
@@ -658,7 +811,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
             type="button"
             onClick={onBack}
             aria-label={sa.goBack}
-            className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-500 dark:text-gray-400 rounded-xl transition-all cursor-pointer shadow-2xs"
+            className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-500 dark:text-gray-400 rounded-xl transition-all cursor-pointer shadow-sm"
             title={sa.goBack}
           >
             <ChevronLeft size={16} />
@@ -717,7 +870,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
         {/* Left Column (65%) */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           {/* Instructions and Details */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs flex flex-col gap-4">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm flex flex-col gap-4">
             <div className="flex items-center gap-2 border-b border-border dark:border-[#3F3F3F] pb-3">
               <span className="w-1.5 h-4 bg-[#990011] dark:bg-[#b20a1c] rounded-full" />
               <h3 className="text-sm font-extrabold text-gray-800 dark:text-white uppercase tracking-wider">
@@ -754,7 +907,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
             <form
               onSubmit={handleSubmit}
               aria-busy={isSubmitting}
-              className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs flex flex-col gap-5"
+              className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm flex flex-col gap-5"
             >
               <div className="flex items-center gap-2 border-b border-gray-50 dark:border-[#333333] pb-3">
                 <span className="w-1.5 h-4 bg-[#990011] dark:bg-[#b20a1c] rounded-full" />
@@ -774,9 +927,10 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                   </label>
                   <div className="assignment-editor overflow-hidden transition-all">
                     <Editor
+                      key={`tinymce-${submission?.id ?? "new"}-${resolvedTheme}`}
                       id="assignment-text-submission"
-                      tinymceScriptSrc="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js"
-                      value={textContent}
+                      tinymceScriptSrc="/tinymce/tinymce.min.js"
+                      initialValue={textContent}
                       disabled={isSubmitting}
                       onEditorChange={(newVal) => setTextDraft(newVal)}
                       init={{
@@ -787,7 +941,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                         toolbar:
                           "bold italic underline strikethrough | emoticons link | bullist numlist",
                         placeholder: sa.textSubmissionPlaceholder,
-                        skin: "oxide",
+                        ...getTinyMceThemeInit(isDark),
                       }}
                     />
                   </div>
@@ -848,7 +1002,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                     multiple={maxFiles > 1}
                     accept={allowedFileTypes.length > 0
                       ? allowedFileTypes.join(",")
-                      : undefined}
+                      : DEFAULT_ASSIGNMENT_ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
                     onChange={handleFileSelect}
                     className="hidden"
                   />
@@ -893,17 +1047,20 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
               </button>
             </form>
           ) : (
-            <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs flex flex-col gap-4 border-t-4 border-t-red-500 animate-fadeIn">
+            <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm flex flex-col gap-4 border-t-4 border-t-red-500 animate-fadeIn">
               <h3 className="text-xs font-black text-red-500 dark:text-red-400 uppercase tracking-wider flex items-center gap-1.5 leading-none">
                 <AlertTriangle size={14} />
                 {sa.submissionsClosedHeading}
               </h3>
               <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 leading-relaxed">
-                {isClosed
-                  ? sa.submissionsLockedDescription
-                  : !isPublishedAssignment
-                    ? sa.assignmentUnavailableDescription
-                    : sa.deadlinePassedDescription}
+                {!hasSubmissionChannel
+                  ? sa.readOnlyDescription ||
+                    "Bài tập này chỉ cho phép xem đề bài và tệp đính kèm."
+                  : isClosed
+                    ? sa.submissionsLockedDescription
+                    : !isPublishedAssignment
+                      ? sa.assignmentUnavailableDescription
+                      : sa.deadlinePassedDescription}
               </p>
             </div>
           )}
@@ -913,31 +1070,39 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
         <div className="flex flex-col gap-6">
           {/* Grade and feedback panel (if released/returned) */}
           {submission && submissionStatus === "returned" && (
-            <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs flex flex-col gap-5 border-t-4 border-t-emerald-500 animate-fadeIn">
+            <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm flex flex-col gap-5 border-t-4 border-t-emerald-500 animate-fadeIn">
               <h3 className="text-xs font-black text-gray-400 tracking-wider uppercase leading-none">
                 {sa.gradingDetails}
               </h3>
 
-              <div className="flex items-center gap-4 bg-emerald-50/40 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50 rounded-2xl p-4 shadow-2xs">
-                <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                  {submission.grade !== null
-                    && submission.grade !== undefined
-                    && submission.grade !== ""
-                    && Number.isFinite(Number(submission.grade))
+              {(() => {
+                const displayGrade =
+                  submission.grade !== null
+                  && submission.grade !== undefined
+                  && submission.grade !== ""
+                  && Number.isFinite(Number(submission.grade))
                     ? Number(submission.grade)
-                    : "—"}
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-bold text-gray-400 leading-none">
-                    {interpolate(sa.outOfScore, {
-                      maxScore: displayMaxScore ?? "—",
-                    })}
-                  </span>
-                  <span className="text-[9px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-extrabold px-2 py-0.5 rounded uppercase tracking-wider mt-2 inline-block w-fit">
-                    {cg.filterReturned}
-                  </span>
-                </div>
-              </div>
+                    : "—"
+
+                return (
+                  <div className="flex items-center gap-4 bg-emerald-50/40 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50 rounded-2xl p-4 shadow-sm">
+                    <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                      {displayGrade}
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-bold text-gray-400 leading-none">
+                        {interpolate(sa.outOfScore, {
+                          score: displayGrade,
+                          maxScore: displayMaxScore ?? "—",
+                        })}
+                      </span>
+                      <span className="text-[9px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-extrabold px-2 py-0.5 rounded uppercase tracking-wider mt-2 inline-block w-fit">
+                        {cg.filterReturned}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })()}
 
               {/* Feedback comment */}
               <div className="flex flex-col gap-2.5">
@@ -958,7 +1123,7 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
           )}
 
           {/* Submission Details View / Empty State */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-xs flex flex-col gap-4 animate-fadeIn">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm flex flex-col gap-4 animate-fadeIn">
             <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pb-3">
               <div className="flex items-center gap-2">
                 <span className={`w-1.5 h-4 rounded-full ${submission ? "bg-emerald-500" : "bg-gray-300 dark:bg-gray-600"}`} />
@@ -1003,14 +1168,14 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                 )}
 
                 {/* Submission files */}
-                {allowsFileSubmission && parsedSubmissionFiles.length > 0 && (
+                {allowsFileSubmission && existingSubmissionFiles.length > 0 && (
                   <div className="border-t border-gray-50 dark:border-[#333333]">
                     <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                       <Paperclip size={12} />
                       {cg.submittedFilesHeader}
                     </h4>
                     <div className="grid grid-cols-1 gap-3">
-                      {parsedSubmissionFiles.map((file, idx) => renderFileRow(file, idx))}
+                      {existingSubmissionFiles.map((file, idx) => renderFileRow(file, idx, false, true))}
                     </div>
                   </div>
                 )}
@@ -1025,7 +1190,16 @@ const StudentAssignmentDetailContent = ({ assignment: initialAssignment, assignm
                     {cg.noSubmissionYetTitle}
                   </span>
                   <p className="text-[11px] font-medium text-gray-400 leading-relaxed">
-                    {cg.noSubmissionYetMsg}
+                    {!allowSubmission
+                      ? (!hasSubmissionChannel
+                        ? sa.readOnlyDescription ||
+                          "Bài tập này chỉ cho phép xem đề bài và tệp đính kèm."
+                        : isClosed
+                          ? sa.submissionsLockedDescription
+                          : !isPublishedAssignment
+                            ? sa.assignmentUnavailableDescription
+                            : sa.deadlinePassedDescription)
+                      : cg.noSubmissionYetMsg}
                   </p>
                 </div>
               </div>

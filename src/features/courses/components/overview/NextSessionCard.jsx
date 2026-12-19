@@ -5,6 +5,7 @@ import FluentCard from '@/shared/components/ui/FluentCard'
 import { useLanguage } from '@/shared/context/LanguageContext'
 import CourseStatusPill from '../CourseStatusPill'
 import CourseLanguagePill from '../CourseLanguagePill'
+import { resolveSessionPillStatus } from '../../utils/courseUtils'
 
 const NextSessionCard = ({
   title,
@@ -12,11 +13,22 @@ const NextSessionCard = ({
   date,
   status,
   classStatus,
+  rawStartTime,
+  rawEndTime,
   language,
   onAction,
 }) => {
   const { t } = useLanguage()
   const lo = t.courses?.student?.myLearningOverview || {}
+  const resolvedPillStatus = status
+    ? "LIVE"
+    : classStatus
+      ? resolveSessionPillStatus({
+          classStatus,
+          startTime: rawStartTime,
+          endTime: rawEndTime,
+        })
+      : ""
 
   return (
     <FluentCard className='space-y-3 text-[#1A1A1A] dark:text-gray-100 dark:bg-[#1A1A1A] dark:border-[#3F3F3F]'>
@@ -27,8 +39,8 @@ const NextSessionCard = ({
             language={language}
           />
         )}
-        {classStatus && (
-          <CourseStatusPill status={classStatus} />
+        {resolvedPillStatus && (
+          <CourseStatusPill status={resolvedPillStatus} />
         )}
       </div>
 

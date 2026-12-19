@@ -18,10 +18,18 @@ export const vouchersApi = baseApi.injectEndpoints({
           search: params.search?.trim() || undefined,
           status: params.status && params.status !== "all" ? params.status : undefined,
           discountType: params.discountType && params.discountType !== "all" ? params.discountType : undefined,
-          sponsorType: params.sponsorType || "Instructor",
+          // `sponsorType: "all"` must reach the backend unchanged; only default
+          // to instructor vouchers when the caller did not specify a sponsor.
+          sponsorType:
+            params.sponsorType === undefined ? "Instructor" : params.sponsorType,
           classId: params.classId || undefined,
           courseId: params.courseId || undefined,
           scopeType: params.scopeType || undefined,
+          validity:
+            params.validity && params.validity !== "all"
+              ? params.validity
+              : undefined,
+          includeInherited: params.includeInherited ?? undefined,
           forClassCreation: params.forClassCreation || undefined,
         },
       }),
@@ -131,6 +139,35 @@ export const vouchersApi = baseApi.injectEndpoints({
         "VoucherStats",
       ],
     }),
+
+    // 12. PUT /api/vouchers/{id}/targets - Re-link a Draft/Rejected voucher
+    //     to all courses, specific courses, or specific classes.
+    updateVoucherTargets: builder.mutation({
+      query: ({ id, ...data }) => ({
+        url: `/vouchers/${id}/targets`,
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Vouchers", id: "LIST" },
+        { type: "Vouchers", id },
+        { type: "VoucherDetail", id },
+        "VoucherStats",
+      ],
+    }),
+
+    // 13. DELETE /api/vouchers/{id} - Soft-delete an unused, non-active voucher
+    deleteVoucher: builder.mutation({
+      query: (id) => ({
+        url: `/vouchers/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: [
+        { type: "Vouchers", id: "LIST" },
+        "VoucherDetail",
+        "VoucherStats",
+      ],
+    }),
   }),
   overrideExisting: false,
 })
@@ -149,6 +186,8 @@ export const {
   useLazyGetVoucherDepositInfoQuery,
   useSubmitVoucherDepositMutation,
   useStopVoucherMutation,
+  useUpdateVoucherTargetsMutation,
+  useDeleteVoucherMutation,
 } = vouchersApi
 
 

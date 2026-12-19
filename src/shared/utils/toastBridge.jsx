@@ -20,6 +20,59 @@ const normalizeOpts = (opts) => {
   return { ...opts }
 }
 
+// RC-11: only forward real Sonner options. CatSpeak-specific keys (`summary`,
+// `type`, `title`, `children`, ...) used to be spread blindly into the engine.
+const SONNER_OPTION_KEYS = new Set([
+  "id",
+  "duration",
+  "position",
+  "dismissible",
+  "closeButton",
+  "important",
+  "className",
+  "style",
+  "onDismiss",
+  "onAutoClose",
+  "description",
+  "action",
+  "cancel",
+  "unstyled",
+])
+
+const toSonnerOptions = (opts) => {
+  const safe = {}
+  if (!opts || typeof opts !== "object") return safe
+  for (const key of Object.keys(opts)) {
+    if (SONNER_OPTION_KEYS.has(key) && opts[key] !== undefined) {
+      safe[key] = opts[key]
+    }
+  }
+  return safe
+}
+
+// RC-11: SignalR + LiveKit DataPacket (or a double tap) may emit the same
+// message within milliseconds. Swallow repeats inside a 700ms window so the
+// user never sees the same toast twice.
+const DEDUP_WINDOW_MS = 700
+const recentToastKeys = new Map()
+
+const pruneDedupKeys = (now) => {
+  for (const [key, entry] of recentToastKeys) {
+    if (now - entry.at > DEDUP_WINDOW_MS) recentToastKeys.delete(key)
+  }
+}
+
+const getDedupKey = (parsed) => {
+  // An explicit `id` is Sonner's own in-place update contract (loading ->
+  // success, shared Kick/Policy ids), so it must always reach the engine.
+  if (parsed.options?.id != null && parsed.options.id !== "") return null
+  // Custom render functions/elements have no stable text to compare.
+  if (parsed.isFunction || parsed.isElement) return null
+  const text = String(parsed.title || parsed.description || "").trim()
+  if (!text) return null
+  return `${parsed.type}|${text}`
+}
+
 const parseMessageAndOptions = (messageOrFn, opts = {}, defaultType = "default") => {
   const options = normalizeOpts(opts)
 
@@ -84,20 +137,30 @@ const parseMessageAndOptions = (messageOrFn, opts = {}, defaultType = "default")
 const dispatchCatSpeakToast = (parsed) => {
   const { options, type, icon } = parsed
 
-  return sonnerToast.custom(
-    (id) => {
-      const dismiss = () => sonnerToast.dismiss(id)
+  const now = Date.now()
+  const dedupKey = getDedupKey(parsed)
+  if (dedupKey) {
+    pruneDedupKeys(now)
+    const previous = recentToastKeys.get(dedupKey)
+    if (previous) return previous.id
+  }
+
+  const sonnerOptions = toSonnerOptions(options)
+
+  const id = sonnerToast.custom(
+    (toastId) => {
+      const dismiss = () => sonnerToast.dismiss(toastId)
 
       if (parsed.isFunction) {
         return (
           <CatSpeakToast
-            id={id}
+            id={toastId}
             type={type}
             icon={icon}
             onDismiss={dismiss}
             {...options}
           >
-            {parsed.renderFn({ id, dismiss })}
+            {parsed.renderFn({ id: toastId, dismiss })}
           </CatSpeakToast>
         )
       }
@@ -105,7 +168,7 @@ const dispatchCatSpeakToast = (parsed) => {
       if (parsed.isElement) {
         return (
           <CatSpeakToast
-            id={id}
+            id={toastId}
             type={type}
             icon={icon}
             onDismiss={dismiss}
@@ -118,10 +181,10 @@ const dispatchCatSpeakToast = (parsed) => {
 
       return (
         <CatSpeakToast
-          id={id}
+          id={toastId}
           type={type}
           title={parsed.title}
-          description={parsed.description}
+          message={parsed.description}
           action={parsed.action}
           cancel={parsed.cancel}
           icon={icon}
@@ -130,8 +193,14 @@ const dispatchCatSpeakToast = (parsed) => {
         />
       )
     },
-    options,
+    sonnerOptions,
   )
+
+  if (dedupKey) {
+    recentToastKeys.set(dedupKey, { id, at: now })
+  }
+
+  return id
 }
 
 export const customToast = (messageOrFn, opts = {}) => {
@@ -170,7 +239,7 @@ customToast.loading = (msg, opts = {}) => {
 }
 
 customToast.promise = (promise, msgs = {}, opts = {}) => {
-  const options = normalizeOpts(opts)
+  const options = toSonnerOptions(normalizeOpts(opts))
   const id = sonnerToast.custom(
     (toastId) => (
       <CatSpeakToast
@@ -228,7 +297,7 @@ customToast.promise = (promise, msgs = {}, opts = {}) => {
 
 // 100% unstyled escape hatch if someone strictly wants no CatSpeakToast card
 customToast.custom = (jsxOrFn, opts) => {
-  const options = normalizeOpts(opts)
+  const options = toSonnerOptions(normalizeOpts(opts))
   if (typeof jsxOrFn === "function") {
     return sonnerToast.custom(
       (id) => jsxOrFn({ id, dismiss: () => sonnerToast.dismiss(id) }),
@@ -239,7 +308,10 @@ customToast.custom = (jsxOrFn, opts) => {
 }
 
 customToast.dismiss = (id) => sonnerToast.dismiss(id)
-customToast.clear = () => sonnerToast.dismiss()
+customToast.clear = () => {
+  recentToastKeys.clear()
+  return sonnerToast.dismiss()
+}
 
 // Backward-compat refs for legacy PrimeReact calls
 export const setGlobalToastRef = () => {}

@@ -8,7 +8,7 @@ export { defaultCourseThumbnail, defaultCourseThumbnail as DEFAULT_COURSE_THUMBN
 const CARD_GRADIENTS = [
   "from-[#8B5CF6]/20 to-[#C084FC]/20 text-[#8B5CF6]",
   "from-[#F97316]/20 to-[#FDBA74]/20 text-[#F97316]",
-  "from-[#10B981]/20 to-[#6EE7B7]/20 text-[#10B981]",
+  "from-[#10B981]/20 to-[#6EE7B7]/20 text-[#047857]",
   "from-[#EC4899]/20 to-[#FBCFE8]/20 text-[#EC4899]",
   "from-[#3B82F6]/20 to-[#93C5FD]/20 text-[#3B82F6]",
 ]
@@ -177,16 +177,155 @@ export function formatCurrencyVND(amount) {
 }
 
 /**
- * Status display config
+ * Single source of truth for status -> tone.
+ * Every status surface (pills, cards, tables, session panels) resolves its
+ * palette through this map so the same status never gets two different colors.
+ * All tones keep >= 4.5:1 contrast in light and dark mode.
  */
-export const CLASS_STATUS_CONFIG = {
-  LIVE: { bgClass: "bg-[#FFE4E6]", textClass: "text-[#E11D48]", dotClass: "bg-[#E11D48]", hasPing: true },
-  TEACHING: { bgClass: "bg-[#E8F8F0]", textClass: "text-[#15803D]", dotClass: null, hasPing: false },
-  OPEN: { bgClass: "bg-[#EFF6FF]", textClass: "text-[#1D4ED8]", dotClass: null, hasPing: false },
-  OPEN_FOR_ENROLLMENT: { bgClass: "bg-[#EFF6FF]", textClass: "text-[#1D4ED8]", dotClass: null, hasPing: false },
-  UPCOMING: { bgClass: "bg-[#EEF2FF]", textClass: "text-[#4F46E5]", dotClass: null, hasPing: false },
-  NOT_STARTED: { bgClass: "bg-[#FEF3C7]", textClass: "text-[#D97706]", dotClass: null, hasPing: false },
-  ARCHIVED: { bgClass: "bg-[#F3F4F6]", textClass: "text-[#6B7280]", dotClass: null, hasPing: false },
+export const STATUS_TONE_CLASSES = {
+  success: {
+    bgClass: "bg-emerald-50 dark:bg-emerald-950/85",
+    textClass: "text-emerald-800 dark:text-emerald-400",
+    dotClass: "bg-emerald-600",
+    hasPing: false,
+  },
+  info: {
+    bgClass: "bg-blue-50 dark:bg-blue-950/85",
+    textClass: "text-blue-700 dark:text-blue-300",
+    dotClass: "bg-blue-600",
+    hasPing: false,
+  },
+  warning: {
+    bgClass: "bg-amber-50 dark:bg-amber-950/85",
+    textClass: "text-amber-800 dark:text-amber-300",
+    dotClass: "bg-amber-600",
+    hasPing: false,
+  },
+  danger: {
+    bgClass: "bg-rose-50 dark:bg-rose-950/85",
+    textClass: "text-rose-700 dark:text-rose-300",
+    dotClass: "bg-rose-600",
+    hasPing: false,
+  },
+  neutral: {
+    bgClass: "bg-gray-100 dark:bg-[#2A2A2A]",
+    textClass: "text-gray-700 dark:text-gray-300",
+    dotClass: null,
+    hasPing: false,
+  },
+}
+
+const STATUS_TONE_BY_STATUS = {
+  LIVE: "danger",
+  TEACHING: "success",
+  OPEN: "info",
+  OPEN_ENROLLMENT: "info",
+  OPEN_FOR_ENROLLMENT: "info",
+  UPCOMING: "info",
+  SCHEDULED: "info",
+  NOT_STARTED: "warning",
+  ARCHIVED: "neutral",
+  FINISHED: "neutral",
+  COMPLETED: "neutral",
+  CLOSED: "neutral",
+}
+
+export const resolveStatusTone = (status) =>
+  STATUS_TONE_BY_STATUS[String(status || "").trim().toUpperCase()] || "neutral"
+
+export const getStatusToneClasses = (status) =>
+  STATUS_TONE_CLASSES[resolveStatusTone(status)]
+
+/**
+ * Status display config (kept for existing consumers). Derived from the tone
+ * map so it can never drift from CourseStatusPill again.
+ */
+export const CLASS_STATUS_CONFIG = Object.keys(STATUS_TONE_BY_STATUS).reduce(
+  (config, status) => {
+    config[status] = { ...getStatusToneClasses(status) }
+    return config
+  },
+  {},
+)
+CLASS_STATUS_CONFIG.LIVE = { ...CLASS_STATUS_CONFIG.LIVE, hasPing: true }
+
+/**
+ * Enrollment badge state -> tone classes. "closed" and "full" must never be
+ * green: a full or archived class is not an invitation to enroll.
+ */
+export const ENROLLMENT_STATE_CLASSES = {
+  open: "text-emerald-700 dark:text-emerald-300",
+  low: "text-amber-700 dark:text-amber-300",
+  full: "text-rose-700 dark:text-rose-300",
+  closed: "text-gray-600 dark:text-gray-300",
+}
+
+export const resolveEnrollmentState = ({
+  remainingSlots,
+  isCourseItem = false,
+  hasOpenClasses = true,
+  classStatus,
+} = {}) => {
+  const status = String(classStatus || "").trim().toUpperCase()
+  if (
+    status === "ARCHIVED"
+    || status === "FINISHED"
+    || status === "COMPLETED"
+    || status === "CLOSED"
+  ) {
+    return "closed"
+  }
+  if (isCourseItem && !hasOpenClasses) return "closed"
+  if (remainingSlots == null) return "open"
+  const slots = Number(remainingSlots)
+  if (!Number.isFinite(slots)) return "open"
+  if (slots <= 0) return "full"
+  if (slots <= 2) return "low"
+  return "open"
+}
+
+export const getEnrollmentStateClasses = (state) =>
+  ENROLLMENT_STATE_CLASSES[state] || ENROLLMENT_STATE_CLASSES.open
+
+export const resolveSessionPillStatus = ({
+  classStatus,
+  startTime,
+  endTime,
+  nowMs = Date.now(),
+  liveWindowBeforeMs = 15 * 60 * 1000,
+} = {}) => {
+  const upper = String(classStatus || "").trim().toUpperCase()
+  if (upper === "LIVE") return "LIVE"
+  const startDate = ensureDate(startTime)
+  const endDate = ensureDate(endTime)
+  const startMs = startDate ? startDate.getTime() : NaN
+  const endMs = endDate ? endDate.getTime() : NaN
+
+  if (Number.isFinite(startMs)) {
+    if (
+      Number.isFinite(endMs) &&
+      nowMs >= startMs - liveWindowBeforeMs &&
+      nowMs <= endMs
+    ) {
+      return "LIVE"
+    }
+    if (
+      !Number.isFinite(endMs) &&
+      nowMs >= startMs - liveWindowBeforeMs &&
+      nowMs <= startMs + 2 * 60 * 60 * 1000
+    ) {
+      return "LIVE"
+    }
+    if (
+      startMs > nowMs &&
+      (upper === "TEACHING" || upper === "SCHEDULED" || !upper)
+    ) {
+      return "UPCOMING"
+    }
+  } else if (upper === "TEACHING") {
+    return "UPCOMING"
+  }
+  return upper || ""
 }
 
 /**
@@ -213,7 +352,19 @@ export const getSafeMediaUrl = (value) => {
       const codePoint = character.codePointAt(0)
       return codePoint <= 31 || codePoint === 127
     })
-    if (hasControlCharacter || trimmedValue.startsWith("#")) return null
+    if (
+      hasControlCharacter
+      || trimmedValue.startsWith("#")
+      || trimmedValue.startsWith("//")
+      || trimmedValue.includes("\\")
+    ) {
+      return null
+    }
+
+    const schemeMatch = trimmedValue.match(/^([a-z][a-z0-9+.-]*):/i)
+    if (schemeMatch && !["http", "https"].includes(schemeMatch[1].toLowerCase())) {
+      return null
+    }
 
     const baseUrl = typeof window !== "undefined"
       ? window.location.origin
@@ -231,6 +382,70 @@ export const getSafeMediaUrl = (value) => {
   } catch {
     return null
   }
+}
+
+const toNullableCount = (value) => {
+  if (value === null || value === undefined || value === "") return null
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : null
+}
+
+/**
+ * Resolve the number of enrolled learners for a class/course card.
+ * Prefer a real explicit count; otherwise derive it from capacity - remainingSlots.
+ * A stale explicit zero never hides a positive derived count, and nothing is
+ * fabricated when neither source exists.
+ */
+export const getEnrolledClassCount = (classData) => {
+  if (!classData || typeof classData !== "object" || Array.isArray(classData)) {
+    return null
+  }
+
+  const explicitCounts = [
+    classData.enrolledCount,
+    classData.studentCount,
+    classData.enrolledStudents,
+  ]
+    .map(toNullableCount)
+    .filter((value) => value !== null)
+  const explicitCount = explicitCounts.length > 0
+    ? Math.max(...explicitCounts)
+    : null
+
+  const capacity = toNullableCount(
+    classData.capacity ?? classData.slots ?? classData.maxStudents,
+  )
+  const remainingSlots = toNullableCount(classData.remainingSlots)
+  const derivedCount = capacity !== null && remainingSlots !== null
+    ? Math.max(0, capacity - remainingSlots)
+    : null
+
+  if (
+    (explicitCount === null || explicitCount === 0) &&
+    derivedCount !== null &&
+    derivedCount > 0
+  ) {
+    return derivedCount
+  }
+  return explicitCount ?? derivedCount
+}
+
+export const formatEnrolledCount = (count, { courses, capacity } = {}) => {
+  if (count == null) return null
+
+  const countLabel = capacity == null ? count : `${count} / ${capacity}`
+  return (courses?.enrolledCountLabel || "{{count}} đã đăng ký")
+    .replace("{{count}}", countLabel)
+}
+
+export const formatClassEnrollment = (classData, courses) => {
+  const capacity = Number(
+    classData?.capacity ?? classData?.slots ?? classData?.maxStudents,
+  )
+  return formatEnrolledCount(getEnrolledClassCount(classData), {
+    courses,
+    capacity: Number.isFinite(capacity) && capacity > 0 ? capacity : undefined,
+  })
 }
 
 export const getClassEnrollmentIssue = ({
@@ -290,6 +505,42 @@ export const getClassEnrollmentIssue = ({
     return "full"
   }
 
+  // The class list endpoint exposes `remainingSlots`, which is authoritative
+  // even when `enrolledCount` is missing/stale (e.g. /explore-courses/class/6
+  // returns capacity 5, remainingSlots 0, enrolledCount 0).
+  const remainingSlotsValue = classData.remainingSlots
+  const hasRemainingSlots = (
+    remainingSlotsValue !== null
+    && remainingSlotsValue !== undefined
+    && remainingSlotsValue !== ""
+  )
+  const remainingSlots = Number(remainingSlotsValue)
+  if (
+    hasRemainingSlots
+    && (!Number.isFinite(remainingSlots) || remainingSlots < 0)
+  ) {
+    return "unavailable"
+  }
+  if (hasRemainingSlots && remainingSlots === 0) {
+    return "full"
+  }
+
+  const hasFirstSessionStart = (
+    classData.firstSessionStartUtc !== null
+    && classData.firstSessionStartUtc !== undefined
+    && classData.firstSessionStartUtc !== ""
+  )
+  const firstSessionStartMs = hasFirstSessionStart
+    ? new Date(classData.firstSessionStartUtc).getTime()
+    : Number.NaN
+  const hasValidFirstSessionStart = Number.isFinite(firstSessionStartMs)
+  if (
+    classData.hasClassStarted === true ||
+    (hasValidFirstSessionStart && nowMs >= firstSessionStartMs)
+  ) {
+    return "started"
+  }
+
   const hasEnrollmentStart = Boolean(classData.enrollmentStart)
   const enrollmentStartMs = new Date(classData.enrollmentStart || "").getTime()
   if (hasEnrollmentStart && !Number.isFinite(enrollmentStartMs)) {
@@ -308,6 +559,21 @@ export const getClassEnrollmentIssue = ({
     return "closed"
   }
 
+  const hasEnrollmentCutoff = (
+    classData.enrollmentCutoffUtc !== null
+    && classData.enrollmentCutoffUtc !== undefined
+    && classData.enrollmentCutoffUtc !== ""
+  )
+  if (hasEnrollmentCutoff) {
+    const enrollmentCutoffMs = new Date(classData.enrollmentCutoffUtc).getTime()
+    if (!Number.isFinite(enrollmentCutoffMs)) {
+      return "unavailable"
+    }
+    if (nowMs > enrollmentCutoffMs) {
+      return "closed"
+    }
+  }
+
   return null
 }
 
@@ -321,6 +587,8 @@ export const getClassEnrollmentIssueMessage = (issue, studentText = {}) => {
       studentText.upcomingNotice || studentText.enrollmentNotOpen || "This class is upcoming and not open for enrollment yet.",
     full:
       studentText.classFull || "This class is full.",
+    started:
+      studentText.classStartedNotice || "This class has already started and is no longer open for enrollment.",
     not_started:
       studentText.enrollmentClosed || studentText.closed || "Enrollment for this class has closed.",
     closed:
@@ -341,6 +609,8 @@ export const getClassEnrollmentIssueLabel = (issue, studentText = {}) => {
       studentText.upcomingStatus || studentText.upcoming || "Upcoming",
     full:
       studentText.full || "Full",
+    started:
+      studentText.started || studentText.closed || "Started",
     not_started:
       studentText.closed || "Closed",
     closed:

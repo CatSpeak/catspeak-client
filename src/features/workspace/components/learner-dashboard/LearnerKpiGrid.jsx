@@ -83,7 +83,7 @@ export const LearnerKpiCard = ({ kpiKey, data }) => {
     >
       {/* Top Header inside card */}
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-xs font-semibold text-[#6E788C] dark:text-neutral-400 truncate" title={title}>
+        <span className="text-xs font-semibold text-[#6E788C] dark:text-neutral-400 leading-snug min-w-0 [text-wrap:balance]" title={title}>
           {title}
         </span>
         <div
@@ -99,7 +99,11 @@ export const LearnerKpiCard = ({ kpiKey, data }) => {
         <span className="text-xl sm:text-2xl font-bold text-[#14171F] dark:text-white tabular-nums tracking-tight">
           {typeof value === "number" ? value.toLocaleString() : value}
         </span>
-        {unit && <span className="text-[11px] font-medium text-[#6E788C] dark:text-neutral-400">{unit}</span>}
+        {unit && (
+          <span className="text-[11px] font-medium text-[#6E788C] dark:text-neutral-400">
+            {"\u00A0"}{unit}
+          </span>
+        )}
       </div>
 
       {/* Bottom Growth / Delta Indicator */}
@@ -147,16 +151,30 @@ export const LearnerKpiCard = ({ kpiKey, data }) => {
   )
 }
 
+const KPI_KEYS = [
+  "totalLearningHours",
+  "roomsJoined",
+  "speakingStreak",
+  "totalPoints",
+  "aiSpeakingScore",
+  "averageRating",
+]
+
 const LearnerKpiGrid = ({ kpis }) => {
+  const visibleKpiKeys = KPI_KEYS.filter(
+    (kpiKey) => kpiKey !== "speakingStreak" || kpis?.speakingStreak?.value != null,
+  )
+
   return (
     <section aria-label="KPI Summary" className="mb-6">
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-        <LearnerKpiCard kpiKey="totalLearningHours" data={kpis?.totalLearningHours} />
-        <LearnerKpiCard kpiKey="roomsJoined" data={kpis?.roomsJoined} />
-        <LearnerKpiCard kpiKey="speakingStreak" data={kpis?.speakingStreak} />
-        <LearnerKpiCard kpiKey="totalPoints" data={kpis?.totalPoints} />
-        <LearnerKpiCard kpiKey="aiSpeakingScore" data={kpis?.aiSpeakingScore} />
-        <LearnerKpiCard kpiKey="averageRating" data={kpis?.averageRating} />
+      <div
+        className={`grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-3 gap-3 sm:gap-4 ${
+          visibleKpiKeys.length > 5 ? "2xl:grid-cols-6" : "2xl:grid-cols-5"
+        }`}
+      >
+        {visibleKpiKeys.map((kpiKey) => (
+          <LearnerKpiCard key={kpiKey} kpiKey={kpiKey} data={kpis?.[kpiKey]} />
+        ))}
       </div>
     </section>
   )

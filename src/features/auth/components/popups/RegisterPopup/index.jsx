@@ -11,6 +11,7 @@ import {
 } from "@/features/auth/utils/registerErrors"
 import { parseApiError } from "@/shared/utils/apiError"
 import { getBrowserTimeZone } from "@/shared/constants/timezones"
+import GoogleSignInButton from "@/features/auth/components/GoogleSignInButton"
 
 const initialFormData = {
   username: "",
@@ -107,13 +108,16 @@ const RegisterPopup = ({ open, onClose, onSwitchMode }) => {
         username: formData.username.trim(),
         timeZone: getBrowserTimeZone(),
       }
-      if (payload.phoneNumber) {
-        let phone = payload.phoneNumber.replace(/\s+/g, "")
+      const trimmedPhone = payload.phoneNumber?.trim()
+      if (trimmedPhone) {
+        let phone = trimmedPhone.replace(/\s+/g, "")
         if (phone.startsWith("0")) {
           phone = phone.substring(1)
         }
         const prefix = payload.phonePrefix.replace("+", "")
         payload.phoneNumber = `${prefix}${phone}`
+      } else {
+        delete payload.phoneNumber
       }
       delete payload.phonePrefix
 
@@ -173,12 +177,14 @@ const RegisterPopup = ({ open, onClose, onSwitchMode }) => {
             {isLoading ? authText.registering : authText.registerButton}
           </PillButton>
 
+          <GoogleSignInButton onSuccess={handleClose} />
+
           {/* Switch to login */}
           <p className="text-center text-xs text-secondary">
             {authText.haveAccount}{" "}
             <button
               type="button"
-              className="font-semibold text-primary hover:underline"
+              className="font-semibold text-primary dark:text-red-400 hover:underline"
               onClick={() => onSwitchMode("login")}
             >
               {authText.loginLink}
@@ -188,7 +194,7 @@ const RegisterPopup = ({ open, onClose, onSwitchMode }) => {
       }
     >
       <form id="register-form" onSubmit={handleSubmit} noValidate>
-        <h2 className="text-center text-3xl font-bold text-primary mb-6">
+        <h2 className="text-center text-3xl font-bold text-primary dark:text-red-400 mb-6">
           {authText.registerTitle}
         </h2>
 
@@ -224,7 +230,7 @@ const RegisterPopup = ({ open, onClose, onSwitchMode }) => {
 
         {/* API Error */}
         {apiError && (
-          <div className="mt-6 rounded-lg bg-red-50 py-3.5 px-4 text-sm text-red-700">
+          <div className="mt-6 rounded-lg bg-red-50 dark:bg-red-950/40 py-3.5 px-4 text-sm text-red-700 dark:text-red-300 border border-red-200/70 dark:border-red-900/60">
             {apiError}
           </div>
         )}

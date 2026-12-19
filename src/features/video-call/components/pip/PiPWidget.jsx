@@ -1,8 +1,12 @@
-import React, { useMemo } from "react"
-import { useSelector } from "react-redux"
-import { motion, AnimatePresence } from "framer-motion"
+import React, { useEffect, useMemo } from "react"
+import { useDispatch, useSelector } from "react-redux"
+import { useMaybeRoomContext } from "@livekit/components-react"
+import { motion as Motion, AnimatePresence } from "framer-motion"
 
 import { usePiPDrag } from "@/features/video-call/hooks/usePiPDrag"
+import { useGlobalVideoCall } from "@/features/video-call/context/videoCallContext"
+import { useLanguage } from "@/shared/context/LanguageContext"
+import { setPipFallbackMode } from "@/store/slices/videoCallSlice"
 
 import PiPWidgetContent from "./PiPWidgetContent"
 import DocumentPiPWindow from "./DocumentPiPWindow"
@@ -27,26 +31,67 @@ class PiPErrorBoundary extends React.Component {
  * or fallback to the in-website floating widget if unsupported.
  */
 const PiPWidget = () => {
-  const { isInCall, isPiP } = useSelector((s) => s.videoCall)
-  const shouldRender = isInCall && isPiP
+  const dispatch = useDispatch()
+  const { isInCall, isPiP, pipFallbackMode } = useSelector((s) => s.videoCall)
+  const { isCallReady } = useGlobalVideoCall()
+  const lkRoom = useMaybeRoomContext()
+  const shouldRender = isInCall && isPiP && isCallReady && Boolean(lkRoom)
+
+  // ISS-85: reset the fallback flag whenever PiP is turned off
+  useEffect(() => {
+    if (!isPiP) dispatch(setPipFallbackMode(false))
+  }, [isPiP, dispatch])
 
   // Check if browser supports modern Document PiP API
   const isDocumentPiPSupported = useMemo(() => {
-    return "documentPictureInPicture" in window
+    return typeof window !== "undefined" && "documentPictureInPicture" in window
   }, [])
 
   if (!shouldRender) return null
 
   return (
     <PiPErrorBoundary>
-      {isDocumentPiPSupported ? (
-        <DocumentPiPWindow>
-          <PiPWidgetContent isNativeWindow={true} />
-        </DocumentPiPWindow>
+      {isDocumentPiPSupported && !pipFallbackMode ? (
+        <>
+          <DocumentPiPWindow>
+            <PiPWidgetContent isNativeWindow={true} />
+          </DocumentPiPWindow>
+          <ReturnToRoomBanner />
+        </>
       ) : (
         <FallbackPiPWidget />
       )}
     </PiPErrorBoundary>
+  )
+}
+
+/**
+ * RC-10: the Document PiP window owns the call UI, leaving the main tab with no
+ * obvious way back. Show a persistent banner in the main-tab DOM that returns
+ * the user to the full room (and closes the floating window via returnToCall).
+ */
+const ReturnToRoomBanner = () => {
+  const { returnToCall } = useGlobalVideoCall()
+  const { t } = useLanguage()
+  const label =
+    t?.rooms?.videoCall?.pipReturnBanner ||
+    "Bạn đang xem phòng trong cửa sổ nổi."
+  const action = t?.rooms?.videoCall?.pipReturnToRoom || "Quay lại phòng"
+
+  return (
+    <div
+      role="status"
+      className="fixed left-1/2 top-3 z-[9997] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-white/95 px-4 py-2 text-sm text-gray-700 shadow-lg backdrop-blur dark:border-[#3F3F3F] dark:bg-[#1A1A1A]/95 dark:text-white"
+    >
+      <span className="truncate">{label}</span>
+      <button
+        type="button"
+        onClick={() => returnToCall?.()}
+        className="shrink-0 rounded-full bg-[#990011] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#80000e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/50"
+      >
+        {action}
+      </button>
+    </div>
   )
 }
 
@@ -71,7 +116,7 @@ const FallbackPiPWidget = () => {
       />
 
       <AnimatePresence>
-        <motion.div
+        <Motion.div
           className="fixed z-[9999] w-[calc(100vw-40px)] max-w-[400px] flex flex-col rounded-[24px] overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.12)] bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] text-foreground dark:text-white cursor-grab active:cursor-grabbing select-none touch-none group"
           key="pip-widget"
           initial={{ opacity: 0, scale: 0.6 }}
@@ -86,7 +131,7 @@ const FallbackPiPWidget = () => {
           style={{ position: "fixed", top: 0, left: 0 }}
         >
           <PiPWidgetContent isNativeWindow={false} />
-        </motion.div>
+        </Motion.div>
       </AnimatePresence>
     </>
   )

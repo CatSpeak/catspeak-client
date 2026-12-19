@@ -5,12 +5,14 @@ import {
   selectGlobalTasks,
   addTask,
   updateTask,
+  removeTask as removeTaskAction,
   selectIsConfirmingReload,
   setConfirmingReload,
   clearTasks,
 } from "@/store/slices/globalTaskSlice";
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal";
 import { useLanguage } from "@/shared/context/LanguageContext";
+import { isTrustedApiOrigin } from "@/shared/utils/authenticatedMedia";
 
 /**
  * Custom Hook quản lý tác vụ toàn cục (Global Task Management System).
@@ -92,7 +94,8 @@ export const useGlobalTask = () => {
 
         xhr.open(method, finalUrl, true);
 
-        if (token) {
+        // CS-15: never attach the Bearer token to a caller-supplied external URL.
+        if (token && isTrustedApiOrigin(finalUrl)) {
           xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         }
 
@@ -305,11 +308,19 @@ export const useGlobalTask = () => {
     [dispatch],
   );
 
+  const removeTask = useCallback(
+    (id) => {
+      dispatch(removeTaskAction(id));
+    },
+    [dispatch],
+  );
+
   return {
     tasks,
     startTask, // Hàm đẩy BẤT KỲ tác vụ nào vào Progress Bar
     completeTask, // Đánh dấu hoàn tất
     failTask, // Đánh dấu thất bại
+    removeTask, // Xóa tác vụ khỏi danh sách hiển thị
   };
 };
 

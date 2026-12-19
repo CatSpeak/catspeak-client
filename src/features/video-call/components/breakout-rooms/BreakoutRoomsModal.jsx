@@ -6,8 +6,12 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSetupBreakoutGroupsMutation, useStartBreakoutRoomsMutation } from "@/store/api/roomsApi"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 
-const BreakoutRoomsModal = ({ isOpen, onClose, sessionId, participants = [], roomCreatorId }) => {
+const BreakoutRoomsModal = ({ isOpen, onClose, sessionId, participants = [], roomCreatorId, isClassRoom = true }) => {
   const { t } = useLanguage()
+  const breakoutText = (key) => {
+    const labels = t.rooms.breakoutRooms
+    return (isClassRoom ? labels[key] : labels[`${key}Room`]) || labels[key]
+  }
   const [setupBreakoutGroups, { isLoading: isSaving }] = useSetupBreakoutGroupsMutation()
   const [startBreakoutRooms, { isLoading: isStarting }] = useStartBreakoutRoomsMutation()
 
@@ -37,7 +41,7 @@ const BreakoutRoomsModal = ({ isOpen, onClose, sessionId, participants = [], roo
   // Random allocation helper
   const handleRandomAssign = () => {
     if (students.length === 0) {
-      toast.error(t.rooms.breakoutRooms.noActiveStudents)
+      toast.error(breakoutText("noActiveStudents"))
       return
     }
 
@@ -85,7 +89,7 @@ const BreakoutRoomsModal = ({ isOpen, onClose, sessionId, participants = [], roo
     // Validate that at least one student is assigned somewhere
     const totalAssigned = allocations.reduce((acc, curr) => acc + curr.accountIds.length, 0)
     if (totalAssigned === 0 && students.length > 0) {
-      toast.error(t.rooms.breakoutRooms.assignAtLeastOne)
+      toast.error(breakoutText("assignAtLeastOne"))
       return
     }
 
@@ -249,7 +253,7 @@ const BreakoutRoomsModal = ({ isOpen, onClose, sessionId, participants = [], roo
             {students.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-slate-400 dark:text-neutral-500">
                 <AlertCircle className="h-10 w-10 mb-2" />
-                <p className="text-sm">{t.rooms.breakoutRooms.noStudentsYet}</p>
+                <p className="text-sm">{breakoutText("noStudentsYet")}</p>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-4">
@@ -258,14 +262,14 @@ const BreakoutRoomsModal = ({ isOpen, onClose, sessionId, participants = [], roo
                     <div className="flex items-center justify-between border-b border-slate-50 dark:border-[#2E2E2E] pb-2 mb-3">
                       <span className="font-bold text-slate-900 dark:text-white text-sm">{room.roomName}</span>
                       <span className="text-xs bg-slate-100 dark:bg-[#2E2E2E] text-slate-600 dark:text-neutral-300 px-2 py-0.5 rounded-full font-semibold">
-                        {room.accountIds.length} {t.rooms.breakoutRooms.studentsCount}
+                        {room.accountIds.length} {breakoutText("studentsCount")}
                       </span>
                     </div>
 
                     {/* Room Students List */}
                     <div className="min-h-[120px] max-h-[160px] overflow-y-auto space-y-2 mb-2 pr-1">
                       {room.accountIds.length === 0 ? (
-                        <div className="text-xs text-slate-400 dark:text-neutral-500 italic text-center py-6">{t.rooms.breakoutRooms.dragOrRandom}</div>
+                        <div className="text-xs text-slate-400 dark:text-neutral-500 italic text-center py-6">{breakoutText("dragOrRandom")}</div>
                       ) : (
                         room.accountIds.map((studentId) => {
                           const student = students.find((s) => s.identity === String(studentId))

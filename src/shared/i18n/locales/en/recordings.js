@@ -1,6 +1,13 @@
 export default {
   title: "Recordings",
   refresh: "Refresh",
+  planRequiredTitle: "Pro Plan Required",
+  planRequired:
+    "Call recording requires a plan with recording privileges. Upgrade to CatSpeak Pro to record calls and manage your recordings!",
+  upgradeToPro: "Upgrade to Pro",
+  proRequired:
+    "Recording is available to Pro accounts (or Teachers in a class room) only. Please upgrade to Pro to record this call!",
+  proBadge: "Pro",
   storage: {
     title: "Storage",
     used: "{{used}} / {{limit}} MB",
@@ -13,6 +20,8 @@ export default {
       "Recording has automatically stopped due to exceeding storage capacity. Partial recording has been saved.",
   },
   errors: {
+    proRequired:
+      "Recording is available to Pro accounts (or Teachers in a class room) only. Please upgrade to Pro to record this call!",
     noRoom: "No active room — cannot record.",
     noEgress:
       "Recording started but no egress ID received — stop may not work.",
@@ -35,7 +44,6 @@ export default {
   filters: {
     all: "All",
     local: "Local",
-    drive: "Google Drive",
   },
   status: {
     completed: "completed",
@@ -44,10 +52,17 @@ export default {
   },
   player: {
     title: "Recording",
+    defaultTitle: "Lecture Video",
+    loadingVideo: "Loading video...",
     videoNotAvailable: "Video file is not available.",
+    videoLoadError: "Unable to play this lecture video.",
+    retry: "Retry",
     browserNotSupported: "Your browser does not support the video tag.",
     urlExpiry: "URL expires in 60 min",
     meetingIdFallback: "Recording #{{id}}",
+    sessionBadge: "Session {{number}}",
+    publishedBadge: "Published to Lecture Hall",
+    draftBadge: "Draft (Unpublished)",
   },
   deleteModal: {
     title: "Delete Recording?",
@@ -63,13 +78,32 @@ export default {
     download: "Download recording",
     downloadUnavailable: "File not available",
     delete: "Delete recording",
-    savedToDrive: "Saved to Drive",
     startSuccess: "Recording started",
     stopSuccess: "Recording stopped — processing upload…",
     deleteSuccess: "Recording deleted",
     deleteFailed: "Failed to delete recording.",
     viewRecordings: "View Recordings",
-    uploadingToDrive: "Uploading to Google Drive...",
-    uploadToDrive: "Upload to Drive",
+  },
+  studentClass: {
+    loading: "Loading lecture videos...",
+    errorTitle: "Could not load this class's lecture videos",
+    errorDesc: "Please check your network connection or your access permission.",
+    retry: "Retry",
+    bannerTitle: "Class Lecture Videos",
+    bannerDesc: "Review recorded sessions published by the instructor",
+    bannerDescWithClass: "Review recorded sessions published by the instructor of class {{className}}",
+    totalVideos: "Total: {{count}} videos",
+    searchPlaceholder: "Search videos by title, session number, or date...",
+    syncing: "Syncing...",
+    emptySearchTitle: "No matching lecture videos found",
+    emptySearchDesc: "Try another keyword such as the session number or class date.",
+    emptyTitle: "No lecture videos yet",
+    emptyDesc: "Completed sessions will appear here after the instructor publishes them to the class.",
+    sessionBadge: "Session {{number}}",
+    lectureFallback: "Lecture video",
+    viewLecture: "Watch lecture",
+    paginationInfo: "Showing page {{page}} / {{totalPages}} ({{total}} videos total)",
+    prevPage: "Previous page",
+    nextPage: "Next page",
   },
 }

@@ -7,8 +7,12 @@ import {
   ActiveSessionConflictModal,
   QuotaExceededModal,
   SelectionPage,
+  SpeakingRoomPaywallBanner,
 } from "../components/speakingRoom"
-import { useStartSpeakingSessionMutation } from "../api/speakingApi"
+import {
+  useGetSpeakingQuotaQuery,
+  useStartSpeakingSessionMutation,
+} from "../api/speakingApi"
 
 const SpeakingRoomPage = () => {
   const navigate = useNavigate()
@@ -17,6 +21,13 @@ const SpeakingRoomPage = () => {
   const { openAuthModal } = useAuthModal()
   const currentPath = typeof window !== "undefined" ? window.location.pathname + window.location.search : ""
   const [startSession, { isLoading }] = useStartSpeakingSessionMutation()
+  const { data: quotaData } = useGetSpeakingQuotaQuery(undefined, {
+    skip: !isAuthenticated,
+  })
+  const isPaywalled = Boolean(
+    !quotaData?.is_premium &&
+      (quotaData?.max_sessions === 0 || quotaData?.can_start_session === false),
+  )
   const [isQuotaModalOpen, setQuotaModalOpen] = useState(false)
   const [conflictSession, setConflictSession] = useState(null)
   // BUG-SS-13: chặn bấm trùng ngay lập tức. isLoading của RTK chỉ đổi sau lần
@@ -68,7 +79,15 @@ const SpeakingRoomPage = () => {
         startingRef.current = false
       }
     },
-    [isLoading, navigate, setSessionCredentials, startSession],
+    [
+      isLoading,
+      navigate,
+      setSessionCredentials,
+      startSession,
+      currentPath,
+      isAuthenticated,
+      openAuthModal,
+    ],
   )
 
   return (
@@ -83,11 +102,17 @@ const SpeakingRoomPage = () => {
           </div>
         </div>
       )}
+      {isPaywalled && (
+        <div className="mx-auto mb-6 w-full max-w-7xl">
+          <SpeakingRoomPaywallBanner onUpgrade={() => navigate("/pricing")} />
+        </div>
+      )}
       <SelectionPage
         onStartSpeaking={handleStartSpeaking}
         onQuotaExceeded={() => setQuotaModalOpen(true)}
         onActiveSessionConflict={(session) => setConflictSession(session || {})}
         isStarting={isLoading}
+        hidePaywallBanner={isPaywalled}
       />
       <QuotaExceededModal
         isOpen={isQuotaModalOpen}

@@ -11,6 +11,8 @@ import Modal from "@/shared/components/ui/Modal"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
 import Checkbox from "@/shared/components/ui/inputs/Checkbox"
 import { parseApiError } from "@/shared/utils/apiError"
+import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import GoogleSignInButton from "@/features/auth/components/GoogleSignInButton"
 
 const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const { t } = useLanguage()
@@ -21,7 +23,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const [apiError, setApiError] = useState(null)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [remember, setRemember] = useState(false)
+  const [remember, setRemember] = useState(true)
   const [emailError, setEmailError] = useState("")
   const [passwordError, setPasswordError] = useState("")
   const [isNotActivatedError, setIsNotActivatedError] = useState(false)
@@ -29,11 +31,12 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const [login, { isLoading }] = useLoginMutation()
   const [resendEmailOtp, { isLoading: isResendingOtp }] =
     useResendEmailOtpMutation()
+  const { runLocked } = useSubmitLock()
 
   const handleClose = () => {
     setEmail("")
     setPassword("")
-    setRemember(false)
+    setRemember(true)
     setEmailError("")
     setPasswordError("")
     setApiError(null)
@@ -42,69 +45,73 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   }
 
   const validateEmail = (value) => {
-    if (!value) return authText.validationEmailRequired
+    const trimmed = value.trim()
+    if (!trimmed) return authText.validationEmailRequired
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(value)) return authText.validationEmailInvalid
+    if (!emailRegex.test(trimmed)) return authText.validationEmailInvalid
     return ""
   }
 
   const validatePassword = (value) =>
-    !value ? authText.validationPasswordRequired : ""
+    !value || !value.trim() ? authText.validationPasswordRequired : ""
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setApiError(null)
-    setIsNotActivatedError(false)
+    await runLocked(async () => {
+      setApiError(null)
+      setIsNotActivatedError(false)
 
-    const emailErr = validateEmail(email)
-    const passwordErr = validatePassword(password)
-    setEmailError(emailErr)
-    setPasswordError(passwordErr)
+      const trimmedEmail = email.trim()
+      const emailErr = validateEmail(trimmedEmail)
+      const passwordErr = validatePassword(password)
+      setEmailError(emailErr)
+      setPasswordError(passwordErr)
 
-    if (emailErr || passwordErr) return
+      if (emailErr || passwordErr) return
 
-    try {
-      await login({ email, password }).unwrap()
+      try {
+        await login({ email: trimmedEmail, password, remember }).unwrap()
 
-      handleClose()
-      if (redirectAfterLogin) navigate(redirectAfterLogin, { replace: true })
-    } catch (err) {
-      console.error("Login error:", err)
-      const { statusCode, errorCode, message } = parseApiError(err)
+        handleClose()
+        if (redirectAfterLogin) navigate(redirectAfterLogin, { replace: true })
+      } catch (err) {
+        console.error("Login error:", err)
+        const { statusCode, errorCode, message } = parseApiError(err)
 
-      const isNotActivated =
-        statusCode === 401 && errorCode === "AUTH_ACCOUNT_NOT_ACTIVATED"
+        const isNotActivated =
+          statusCode === 401 && errorCode === "AUTH_ACCOUNT_NOT_ACTIVATED"
 
-      if (isNotActivated) {
-        setIsNotActivatedError(true)
-        setApiError(authText.accountNotActivated)
-        return
-      }
+        if (isNotActivated) {
+          setIsNotActivatedError(true)
+          setApiError(authText.accountNotActivated)
+          return
+        }
 
-      if (
-        errorCode === "AUTH_ACCOUNT_LOCKED_ATTEMPTS" ||
-        errorCode === "AUTH_ACCOUNT_LOCKED"
-      ) {
-        setApiError(authText.accountLocked || message)
-        return
-      }
+        if (
+          errorCode === "AUTH_ACCOUNT_LOCKED_ATTEMPTS" ||
+          errorCode === "AUTH_ACCOUNT_LOCKED"
+        ) {
+          setApiError(authText.accountLocked || message)
+          return
+        }
 
-      if (statusCode === 429 || errorCode === "AUTH_TOO_MANY_REQUESTS") {
+        if (statusCode === 429 || errorCode === "AUTH_TOO_MANY_REQUESTS") {
+          setApiError(
+            authText.tooManyOtpRequests ||
+              "Too many requests. Please try again later.",
+          )
+          return
+        }
+
+        const isInvalidCredentials = errorCode === "AUTH_INVALID_CREDENTIALS"
+
         setApiError(
-          authText.tooManyOtpRequests ||
-            "Too many requests. Please try again later.",
+          isInvalidCredentials
+            ? authText.invalidCredentials
+            : message || authText.loginFailed,
         )
-        return
       }
-
-      const isInvalidCredentials = errorCode === "AUTH_INVALID_CREDENTIALS"
-
-      setApiError(
-        isInvalidCredentials
-          ? authText.invalidCredentials
-          : message || authText.loginFailed,
-      )
-    }
+    })
   }
 
   return (
@@ -128,12 +135,14 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
             {authText.loginButton}
           </PillButton>
 
+          <GoogleSignInButton onSuccess={handleClose} />
+
           {/* Register link */}
           <p className="text-center text-xs text-secondary">
             {authText.dontHaveAccount}{" "}
             <button
               type="button"
-              className="font-semibold text-primary hover:underline"
+              className="font-semibold text-primary dark:text-red-400 hover:underline"
               onClick={() => onSwitchMode("register")}
             >
               {authText.registerLink}
@@ -142,9 +151,9 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
         </div>
       }
     >
-      <form id="login-form" onSubmit={handleSubmit}>
+      <form id="login-form" noValidate onSubmit={handleSubmit}>
         {/* Title */}
-        <h2 className="text-center text-3xl font-bold text-primary mb-6">
+        <h2 className="text-center text-3xl font-bold text-primary dark:text-red-400 mb-6">
           {authText.loginTitle}
         </h2>
 
@@ -197,7 +206,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
           </label>
           <button
             type="button"
-            className="text-sm font-semibold text-primary hover:underline"
+            className="text-sm font-semibold text-primary dark:text-red-400 hover:underline"
             onClick={() => onSwitchMode("forgot")}
           >
             {authText.forgotLink}
@@ -206,13 +215,13 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
 
         {/* API Error */}
         {apiError && (
-          <div className="mt-6 rounded-lg bg-red-50 py-3.5 px-4 text-sm text-red-700">
+          <div className="mt-6 rounded-lg bg-red-50 dark:bg-red-950/40 py-3.5 px-4 text-sm text-red-700 dark:text-red-300 border border-red-200/70 dark:border-red-900/60">
             {isNotActivatedError ? (
               <span>
                 {authText.accountNotActivated}{" "}
                 <button
                   type="button"
-                  className="font-bold underline hover:text-red-900 disabled:opacity-50"
+                  className="font-bold underline hover:text-red-900 dark:hover:text-red-200 disabled:opacity-50"
                   disabled={isResendingOtp}
                   onClick={async () => {
                     try {

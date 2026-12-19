@@ -9,7 +9,12 @@ import { flashcardReviewPath } from "../utils/flashcardReview"
  * fc03. Mở lại link (tải lại trang) vẫn xem được: /finish idempotent.
  */
 const FlashcardResultPage = () => {
-  const { lang = "vi", sessionId } = useParams()
+  const { lang: routeLang, sessionId } = useParams()
+  const lang =
+    routeLang ||
+    (typeof localStorage !== "undefined" &&
+      localStorage.getItem("communityLanguage")) ||
+    "zh"
   const { state } = useLocation()
   const navigate = useNavigate()
 

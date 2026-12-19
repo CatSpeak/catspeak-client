@@ -1,7 +1,8 @@
 {
+  "version": 2,
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|api/|og/|tinymce/|images/|sounds/|website-icons/|flags/|theme-init\\.js|flashcard-sw\\.js|favicon-48x48\\.png|icon\\.svg|catspeak_icon\\.svg).*)",
       "destination": "/index.html"
     }
   ],
@@ -9,6 +10,10 @@
     {
       "source": "/(.*)",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
@@ -20,6 +25,63 @@
         {
           "key": "X-XSS-Protection",
           "value": "1; mode=block"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), geolocation=(), payment=()"
+        }
+      ]
+    },
+    {
+      "source": "/((?!resources/[^/]+$).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://cdn.jsdelivr.net/npm/@mediapipe/ https://static.cloudflareinsights.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://s3-minio.catspeak.com.vn https://*.catspeak.com.vn https://img.vietqr.io https://api.qrserver.com https://lh3.googleusercontent.com https://flagcdn.com https://api.dicebear.com https://www.gstatic.com https://firebasestorage.googleapis.com https://res.cloudinary.com https://maps.geoapify.com https://tile.openstreetmap.org https://unpkg.com https://img.youtube.com https://i.ytimg.com https://image.pollinations.ai; media-src 'self' blob: https://s3-minio.catspeak.com.vn https://*.catspeak.com.vn; connect-src 'self' https://*.catspeak.com.vn wss://*.catspeak.com.vn wss://livekit2.catspeak.com.vn https://livekit2.catspeak.com.vn https://accounts.google.com https://oauth2.googleapis.com https://api.geoapify.com https://*.googleapis.com wss://*.firebaseio.com https://*.firebaseio.com https://noembed.com https://cdn.jsdelivr.net/npm/@mediapipe/ https://cloudflareinsights.com; frame-src 'self' blob: https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/resources/:id",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://cdn.jsdelivr.net/npm/@mediapipe/ https://static.cloudflareinsights.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://s3-minio.catspeak.com.vn https://*.catspeak.com.vn https://img.vietqr.io https://api.qrserver.com https://lh3.googleusercontent.com https://flagcdn.com https://api.dicebear.com https://www.gstatic.com https://firebasestorage.googleapis.com https://res.cloudinary.com https://maps.geoapify.com https://tile.openstreetmap.org https://unpkg.com https://img.youtube.com https://i.ytimg.com https://image.pollinations.ai; media-src 'self' blob: https://s3-minio.catspeak.com.vn https://*.catspeak.com.vn; connect-src 'self' https://*.catspeak.com.vn wss://*.catspeak.com.vn wss://livekit2.catspeak.com.vn https://livekit2.catspeak.com.vn https://accounts.google.com https://oauth2.googleapis.com https://api.geoapify.com https://*.googleapis.com wss://*.firebaseio.com https://*.firebaseio.com https://noembed.com https://cdn.jsdelivr.net/npm/@mediapipe/ https://cloudflareinsights.com; frame-src 'self' blob: https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://agendaweb.org https://alfaielts.com https://app.eztalking.vn https://breakingnewsenglish.com https://chinese.littlefox.com https://chinesehskreading.com https://corodomo.com https://dailydictation.com https://elllo.org https://english-e-reader.net https://englishnewsinlevels.com https://erfoundation.org https://eslyes.com https://fluentez.com https://gametiengnhat.onhat.vn https://hanhtrangso.nxbgd.vn https://hanzii.net https://hskatlas.com https://hskheadlines.com https://hskmocktest.com https://kanjieasy.vercel.app https://kids.nationalgeographic.com https://laits.utexas.edu https://levelread.com https://mandarinbean.com https://onjlpt.com https://pandaist.com https://play.questsme.com https://readinlevels.com https://realhsk.com https://resources.allsetlearning.com https://tiengtrungpanda.vn https://tiengtrungtainha.com https://tiengtrungthuonghai.vn https://www.archchinese.com https://www.coelang.tufs.ac.jp https://www.digmandarin.com https://www.eflnet.com https://www.efset.org https://www.english-grammar.at https://www.englishmaven.org https://www.esl-lab.com https://www.esl-tests.com https://www.eslpod.com https://www.esolcourses.com https://www.freedailyenglish.com https://www.gamestolearnenglish.com https://www.gavo.t.u-tokyo.ac.jp https://www.hanzi.guide https://www.hanzistroke.com https://www.hoc10.vn https://www.howtopronounce.com https://www.ieltsfreetests.com https://www.kanjipedia.jp https://www.languagetransfer.org https://www.learnenglishfeelgood.com https://www.learngrammar.net https://www.levelupesl.com https://www.listeninenglish.com https://www.mdbg.net https://www.perfect-english-grammar.com https://www.readchinese.org https://www.strokeorder.com https://www.talkdrill.com https://www3.nhk.or.jp; worker-src 'self' blob:; manifest-src 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/tinymce/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/og/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, s-maxage=604800"
         }
       ]
     }

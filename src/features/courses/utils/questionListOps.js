@@ -1,7 +1,6 @@
 /**
  * Pure reordering/duplication logic for the exam builder's question list.
- * Kept dependency-free so node:test can run it without @/ alias resolution
- * (same reason as catalogLayout.js).
+ * Kept dependency-free so node:test can run it without @/ alias resolution.
  *
  * Every operation returns the SAME array reference when nothing changes, and
  * leaves untouched question objects referentially identical when something

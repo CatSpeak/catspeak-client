@@ -24,6 +24,14 @@ export default {
     title: "Chats",
     yourMessages: "Your Messages",
     selectConversationPrompt: "Select a conversation from the sidebar to start chatting",
+    conversationNotFound: "Conversation not found",
+    conversationNotFoundDesc:
+      "This conversation does not exist or you don't have access to it.",
+    backToChats: "Back to messages",
+    backToClass: "Back to class",
+    classChat: {
+      openFailed: "Could not open the class chat group. Please try again.",
+    },
     sidebar: {
       all: "All",
       unread: "Unread",

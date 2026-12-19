@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react"
-import ClassCard from "../components/overview/ClassCard"
+import LearningClassCard from "../components/overview/LearningClassCard"
 import NextSessionCard from "../components/overview/NextSessionCard"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
 import { EmptyState, LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -13,7 +13,7 @@ import {
 } from "@/store/api/coursesApi"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
-import { getSafeMediaUrl, defaultCourseThumbnail } from "../utils/courseUtils"
+import { getSafeMediaUrl, defaultCourseThumbnail, resolveSessionPillStatus } from "../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
 
 import dayjs from "dayjs"
@@ -63,7 +63,8 @@ const MyLearningOverview = () => {
 
     return classes.filter((cls) => {
       const status = (cls.status || "").toUpperCase()
-      return status !== "FINISHED"
+      // Finished and archived classes are canonical to the Completed tab only.
+      return status !== "FINISHED" && status !== "ARCHIVED"
     })
   }, [joinedRes])
 
@@ -97,7 +98,7 @@ const MyLearningOverview = () => {
   const isClassesLoading = isJoinedLoading || isCompletedLoading
 
   return (
-    <div className="space-y-4 text-[#2e2e2e] dark:text-gray-100">
+    <div className="space-y-4 pb-24 md:pb-8 text-[#2e2e2e] dark:text-gray-100">
       {joinedClasses.length > 0 && (
         <>
           <PageTitle className="text-[#1A1A1A] dark:text-white">
@@ -131,7 +132,7 @@ const MyLearningOverview = () => {
 
                 const timeDisplay =
                   startFormatted && endFormatted
-                    ? `${startFormatted} - ${endFormatted}`
+                    ? `${startFormatted}–${endFormatted}`
                     : lo.noTime || "Chưa có giờ"
 
                 const now = dayjs()
@@ -140,7 +141,18 @@ const MyLearningOverview = () => {
                 )
                 const endRaw = dayjs(session.rawEndTime || session.endTime)
                 const isLive =
-                  now >= startRaw.subtract(15, "minute") && now <= endRaw
+                  startRaw.isValid() &&
+                  (endRaw.isValid()
+                    ? now >= startRaw.subtract(15, "minute") && now <= endRaw
+                    : now >= startRaw.subtract(15, "minute") &&
+                      now <= startRaw.add(2, "hour"))
+                const sessionPillStatus = isLive
+                  ? "LIVE"
+                  : resolveSessionPillStatus({
+                      classStatus: classInfo.status,
+                      startTime: session.rawStartTime || session.startTime,
+                      endTime: session.rawEndTime || session.endTime,
+                    })
 
                 return (
                   <NextSessionCard
@@ -156,7 +168,9 @@ const MyLearningOverview = () => {
                     time={timeDisplay}
                     tags={classInfo.levels || []}
                     status={isLive}
-                    classStatus={classInfo.status}
+                    classStatus={sessionPillStatus}
+                    rawStartTime={session.rawStartTime || session.startTime}
+                    rawEndTime={session.rawEndTime || session.endTime}
                     onAction={() => {
                       if (isLive) {
                         navigate(
@@ -200,7 +214,7 @@ const MyLearningOverview = () => {
           <LoadingSpinner />
         </div>
       ) : (
-        <div className="px-4 pb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="pb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
           {displayClasses.length > 0 ? (
             displayClasses
               .slice(0, showAll ? displayClasses.length : 3)
@@ -253,12 +267,12 @@ const MyLearningOverview = () => {
                     ? formatScheduleDays(
                         rawDays,
                         lo.noSchedule || "Chưa có lịch",
-                        " - ",
+                        ", ",
                         rawStartTime,
                         cls.startDate,
                       )
                     : rawDays.length > 0
-                      ? rawDays.join(" - ")
+                      ? rawDays.join(", ")
                       : lo.noSchedule || "Chưa có lịch"
 
                 const clsStartFormatted =
@@ -277,7 +291,7 @@ const MyLearningOverview = () => {
                     : lo.noTime || "Chưa có giờ"
 
                 return (
-                  <ClassCard
+                  <LearningClassCard
                     key={cls.id}
                     instructorId={cls.teacher?.accountId}
                     title={
@@ -303,6 +317,7 @@ const MyLearningOverview = () => {
                     scheduleDays={scheduleDays}
                     scheduleTime={scheduleTime}
                     progress={progress}
+                    status={cls.status}
                     onEnter={() =>
                       navigate(`/workspace/learning/class/${cls.id}`)
                     }
@@ -353,7 +368,7 @@ const MyLearningOverview = () => {
       )}
 
       {displayClasses.length > 3 && (
-        <div className="flex justify-center items-end">
+        <div className="flex justify-center items-end pb-4">
           <PillButton
             variant="secondary-no-outline"
             className="text-[#990011] dark:text-[#FF6B6B]"

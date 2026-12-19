@@ -2,6 +2,7 @@ import TextInput from "@/shared/components/ui/inputs/TextInput";
 import Dropdown from "@/shared/components/ui/Dropdown";
 import AddressAutocomplete from "./AddressAutocomplete";
 import { COMMUNITY_CODES } from "../../utils/community";
+import { useEffect } from "react";
 import {
   googleMapsSearchUrl,
   isUrl,
@@ -15,6 +16,8 @@ import {
 import { TriangleAlert } from "lucide-react";
 import { AlertTriangle } from "lucide-react";
 
+const EMPTY_LIST = [];
+
 const EventDetailsSection = ({
   title,
   onTitleChange,
@@ -27,22 +30,22 @@ const EventDetailsSection = ({
   onCityIdChange,
   eventLocation,
   onLocationChange,
+  onSelectPlace,
+  onLocationNamesChange,
   maxParticipants,
   onMaxParticipantsChange,
   conditionsInput,
   onConditionsChange,
-  ticketPrice,
-  onTicketPriceChange,
   isOnline,
   errors = {},
 }) => {
   const { t } = useLanguage();
   const cal = t.calendar;
 
-  const { data: countries = [], isLoading: isCountriesLoading } =
+  const { data: countries = EMPTY_LIST, isLoading: isCountriesLoading } =
     useGetCountriesQuery();
   const {
-    data: cities = [],
+    data: cities = EMPTY_LIST,
     isFetching: isCitiesFetching,
     error: citiesError,
   } = useGetCitiesByCountryIdQuery(countryId, {
@@ -51,6 +54,13 @@ const EventDetailsSection = ({
 
   const countryOptions = countries.map((c) => ({ label: c.name, value: c.id }));
   const cityOptions = cities.map((c) => ({ label: c.name, value: c.id }));
+
+  useEffect(() => {
+    const countryName = countries.find((c) => c.id === countryId)?.name || "";
+    const cityName = cities.find((c) => c.id === cityId)?.name || "";
+    onLocationNamesChange?.({ cityName, countryName });
+  }, [countries, cities, countryId, cityId, onLocationNamesChange]);
+
   const communityOptions = COMMUNITY_CODES.map((code) => ({
     value: code,
     label: t.header?.languages?.[code] || code,
@@ -167,6 +177,7 @@ const EventDetailsSection = ({
               <AddressAutocomplete
                 value={eventLocation}
                 onChange={(val) => onLocationChange(val)}
+                onSelectPlace={onSelectPlace}
                 placeholder={cal.locationPlaceholder}
                 eventColor={eventColor}
                 error={errors.eventLocation}

@@ -32,6 +32,7 @@ const ClassOverviewTab = ({
   onJoinRoom,
   onTaskAction,
   onViewTasks,
+  onManageSession,
   cd: propCd,
 }) => {
   const { t } = useLanguage()
@@ -157,6 +158,7 @@ const ClassOverviewTab = ({
             <UpcomingSessionSection
               classData={classData}
               onJoinRoom={onJoinRoom}
+              onManageSession={onManageSession}
               cd={cd}
               upcomingSessionLabel={upcomingSessionLabel}
             />

@@ -1,5 +1,5 @@
 import React from "react"
-import { MainLogo } from "@/shared/assets/icons/logo"
+import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
 import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
 
 const AuthLayout = ({ children, title, subtitle }) => {
@@ -13,7 +13,12 @@ const AuthLayout = ({ children, title, subtitle }) => {
             <img
               src={MainLogo}
               alt="Cat Speak Logo"
-              className="w-48 mb-8 drop-shadow-2xl"
+              className="w-48 mb-8 drop-shadow-2xl dark:hidden"
+            />
+            <img
+              src={MainLogoDark}
+              alt="Cat Speak Logo"
+              className="w-48 mb-8 drop-shadow-2xl hidden dark:block"
             />
             <h1 className="text-5xl font-bold mb-6 tracking-tight">
               {title || "Welcome"}

@@ -1,7 +1,8 @@
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import { Users } from "lucide-react";
 import Modal from "@/shared/components/ui/Modal";
 import { useGetOccurrenceRegistrationsQuery } from "@/store/api/eventsApi";
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
 
 const RegistrationsModal = memo(function RegistrationsModal({
   occurrenceId,
@@ -9,6 +10,7 @@ const RegistrationsModal = memo(function RegistrationsModal({
   onClose,
   cal,
 }) {
+  const [failedAvatarUrls, setFailedAvatarUrls] = useState(() => new Set());
   const { data, isLoading } = useGetOccurrenceRegistrationsQuery(occurrenceId, {
     skip: !occurrenceId,
   });
@@ -58,16 +60,28 @@ const RegistrationsModal = memo(function RegistrationsModal({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {registrants.map((r, idx) => (
+          {registrants.map((r, idx) => {
+            const safeAvatarUrl = getSafeMediaUrl(r.avatarImageUrl || r.avatarUrl);
+            const hasAvatarError =
+              Boolean(safeAvatarUrl) && failedAvatarUrls.has(safeAvatarUrl);
+            return (
             <div
               key={r.accountId || idx}
               className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-gray-50 dark:hover:bg-[#272727] transition-colors"
             >
               <div className="w-9 h-9 rounded-full bg-[#990011]/10 dark:bg-red-950/40 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                {r.avatarImageUrl || r.avatarUrl ? (
+                {safeAvatarUrl && !hasAvatarError ? (
                   <img
-                    src={r.avatarImageUrl || r.avatarUrl}
+                    src={safeAvatarUrl}
                     alt={r.username}
+                    onError={() =>
+                      setFailedAvatarUrls((prev) => {
+                        if (prev.has(safeAvatarUrl)) return prev;
+                        const next = new Set(prev);
+                        next.add(safeAvatarUrl);
+                        return next;
+                      })
+                    }
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -87,7 +101,8 @@ const RegistrationsModal = memo(function RegistrationsModal({
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </Modal>

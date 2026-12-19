@@ -16,11 +16,11 @@ import {
 } from "../api/ragClient"
 import { useLanguage } from "@/shared/context/LanguageContext.jsx"
 import useChatHistory from "../hooks/useChatHistory"
-import Modal from "@/shared/components/ui/Modal"
 import ContactSupportModal from "./ContactSupportModal"
 import MessageBubble from "./MessageBubble"
 import SourceDrawer from "./SourceDrawer"
 import { BRAND } from "../lib/theme"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 
 const MAX_CHARS = 500          // FR-rag-chatbot-013
 const WARN_REMAINING = 3       // FR-rag-chatbot-018
@@ -42,30 +42,6 @@ function errorMessage(e, L) {
   if (e?.status === 401 || e?.status === 403) return m.session
   if (e?.status === 429) return m.busy
   return m.generic
-}
-
-
-/**
- * Đường dẫn hiện tại, đọc bằng window.location chứ không bằng useLocation().
- *
- * Widget mount ở App.jsx, NGOÀI <AppRouter />, nên không có context của Router —
- * useLocation() ném lỗi ngay lúc render. Cùng cách BugReportButton đang làm, và cố
- * ý giống nó: hai nút này nằm cạnh nhau và phải ẩn/hiện theo cùng một luật.
- */
-function usePathname() {
-  const [pathname, setPathname] = useState(
-    typeof window !== "undefined" ? window.location.pathname : "",
-  )
-  useEffect(() => {
-    const doc = () => setPathname(window.location.pathname)
-    window.addEventListener("popstate", doc)
-    const id = setInterval(doc, 400)
-    return () => {
-      window.removeEventListener("popstate", doc)
-      clearInterval(id)
-    }
-  }, [])
-  return pathname
 }
 
 /**
@@ -106,7 +82,6 @@ export default function ChatAssistantWidget() {
   // mới mỗi lần render, mà L nằm trong danh sách phụ thuộc của useCallback bên dưới
   // — để trần thì hàm gửi câu hỏi được dựng lại sau mỗi phím gõ.
   const L = useMemo(() => t.chatAssistant || {}, [t])
-  const pathname = usePathname()
 
   const accountId =
     user?.accountId || user?.AccountId || user?.id || (guest ? guestId() : null)
@@ -322,31 +297,26 @@ export default function ChatAssistantWidget() {
   if (!open) return null
 
   return (
-    <Modal
-      open={open}
-      onClose={() => setOpen(false)}
-      fullScreenOnMobile={false}
-      className="w-[420px] max-w-[calc(100vw-2rem)] h-[580px] max-h-[85vh] rounded-3xl overflow-hidden"
-      bodyClassName="!p-0 !mb-0 flex flex-col flex-1 overflow-hidden"
-      showCloseButton={false}
-      ariaLabel={L.title}
+    <div
+      className="fixed right-3 md:right-6 z-[60] flex h-[560px] max-h-[calc(100vh-var(--catspeak-fab-bottom,0.75rem)-5rem)] md:max-h-[calc(100vh-var(--catspeak-fab-bottom,1.25rem)-6rem)] w-[385px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-700 dark:bg-neutral-900"
+      style={{ bottom: "calc(var(--catspeak-fab-bottom, 1.25rem) + 3.75rem)" }}
     >
-      <header className="flex items-center justify-between border-b border-border px-4 py-3 dark:border-[#3F3F3F] shrink-0">
-        <div>
-          <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            {L.title}
-          </p>
-          <p className="text-[11px] text-neutral-500 dark:text-[#AAAAAA]">{L.subtitle}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          aria-label={L.closeLabel}
-          className="rounded-full p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-        >
-          <X size={18} />
-        </button>
-      </header>
+          <header className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+            <div>
+              <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                {L.title}
+              </p>
+              <p className="text-[11px] text-neutral-500">{L.subtitle}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={L.closeLabel}
+              className="rounded-full p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            >
+              <X size={18} />
+            </button>
+          </header>
 
           <div className="relative flex-1 overflow-hidden">
             <div ref={listRef} className="h-full space-y-3 overflow-y-auto px-4 py-3">
@@ -359,9 +329,18 @@ export default function ChatAssistantWidget() {
                 <MessageBubble
                   key={`${m.at}-${i}`}
                   message={m}
-                  onOpenSource={(s) =>
-                    s.url ? window.open(s.url, "_blank", "noreferrer") : setDrawerSource(s)
-                  }
+                  onOpenSource={(s) => {
+                    const safeSourceUrl = getSafeExternalHttpUrl(s?.url)
+                    if (safeSourceUrl) {
+                      window.open(
+                        safeSourceUrl,
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    } else {
+                      setDrawerSource(s)
+                    }
+                  }}
                   onContactSupport={(q) => setSupportFor(q || "")}
                   onUpgrade={() => goTo("/pricing")}
                 />
@@ -459,6 +438,6 @@ export default function ChatAssistantWidget() {
               </span>
             </div>
           </form>
-    </Modal>
+        </div>
   )
 }

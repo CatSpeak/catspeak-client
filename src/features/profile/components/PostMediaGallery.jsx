@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo } from "react"
 import { Download, Play, Image as ImageIcon } from "lucide-react"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
@@ -6,6 +6,12 @@ import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getImageUrl } from "@/shared/utils/imageUtils"
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+  useAuthenticatedMediaUrl,
+} from "@/shared/utils/authenticatedMedia"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 
 /**
  * Unified tile component for both Images and Videos
@@ -17,9 +23,19 @@ const VisualMediaItem = ({
   isSingle = false,
   isOverlay = false,
   overlayCount = 0,
+  isPublicPost = false,
 }) => {
-  const [hasError, setHasError] = useState(false)
+  const [failedUrl, setFailedUrl] = useState(null)
+  const { t } = useLanguage()
   const isVideo = media.mediaType === "Video"
+  // ISS-68 / CS-07: Public posts load directly through <img>/<video>; every
+  // other privacy value keeps the authenticated gateway fetch.
+  const needsAuth = !isPublicPost && isProtectedMediaUrl(media.mediaUrl)
+  const { url: authenticatedUrl, isLoading } = useAuthenticatedMediaUrl(
+    needsAuth ? media.mediaUrl : null,
+  )
+  const resolvedUrl = needsAuth ? authenticatedUrl : getImageUrl(media.mediaUrl)
+  const hasError = failedUrl === resolvedUrl
 
   // Single video player with inline controls
   if (isVideo && isSingle) {
@@ -28,7 +44,7 @@ const VisualMediaItem = ({
         className={`relative w-full rounded-xl overflow-hidden bg-black border border-border flex items-center justify-center ${className}`}
       >
         <video
-          src={media.mediaUrl}
+          src={resolvedUrl || undefined}
           controls
           preload="metadata"
           className="w-full h-full object-contain bg-black"
@@ -46,7 +62,7 @@ const VisualMediaItem = ({
       {isVideo ? (
         <div className="relative w-full h-full flex items-center justify-center bg-black">
           <video
-            src={media.mediaUrl}
+            src={resolvedUrl || undefined}
             preload="metadata"
             className="w-full h-full object-contain bg-black"
             onClick={(e) => {
@@ -60,19 +76,23 @@ const VisualMediaItem = ({
             </div>
           </div>
         </div>
-      ) : hasError || !media.mediaUrl ? (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 text-gray-400 p-2">
-          <ImageIcon className="w-8 h-8 opacity-40 mb-1" />
-          <span className="text-[11px] text-gray-400 text-center truncate w-full px-1">
-            Không thể tải hình ảnh
+      ) : !isVideo && needsAuth && isLoading ? (
+        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 dark:bg-[#242424] p-2">
+          <ImageIcon className="w-8 h-8 opacity-50 text-gray-500 dark:text-neutral-400 animate-pulse" />
+        </div>
+      ) : hasError || !resolvedUrl ? (
+        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 dark:bg-[#242424] text-gray-600 dark:text-neutral-300 border border-border dark:border-[#3F3F3F] p-2">
+          <ImageIcon className="w-8 h-8 opacity-75 mb-1 text-gray-500 dark:text-neutral-400" />
+          <span className="text-[11px] font-medium text-gray-600 dark:text-neutral-300 text-center truncate w-full px-1">
+            {t.common?.imageLoadError || "Unable to load image"}
           </span>
         </div>
       ) : (
         <img
-          src={media.mediaUrl}
+          src={resolvedUrl}
           alt={media.fileName || "Post media"}
           loading="lazy"
-          onError={() => setHasError(true)}
+          onError={() => setFailedUrl(resolvedUrl)}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       )}
@@ -95,42 +115,28 @@ const VisualMediaItem = ({
  * - Nếu tỷ lệ giữa w và h <= 2 (hoặc ngược lại, tức 0.5 <= ratio <= 2): Hiển thị chính xác tỷ lệ ảnh
  * - Nếu tỷ lệ giữa w và h > 2 (hoặc ngược lại, tức ratio > 2 hoặc ratio < 0.5): Hiển thị đầy đủ ảnh trong khung 2:3 chiều ngang (3:2) + hiệu ứng blur phần thừa
  */
-const SingleVisualMediaItem = ({ media, onClick }) => {
+const SingleVisualMediaItem = ({
+  media,
+  onClick,
+  isPublicPost = false,
+}) => {
   const [dimensions, setDimensions] = useState(null)
   const [hasError, setHasError] = useState(false)
+  const { t } = useLanguage()
   const isVideo = media.mediaType === "Video"
 
   const rawUrl = media?.mediaUrl || media?.url
-  const resolvedUrl = getImageUrl(rawUrl)
+  // ISS-68 / CS-07: Public posts are loaded by the browser directly so the
+  // 302 redirect to S3 is not blocked by a JavaScript CORS fetch.
+  const needsAuth = !isPublicPost && isProtectedMediaUrl(rawUrl)
+  const { url: authenticatedUrl, isLoading } = useAuthenticatedMediaUrl(
+    needsAuth ? rawUrl : null,
+  )
+  const resolvedUrl = needsAuth ? authenticatedUrl : getImageUrl(rawUrl)
 
-  useEffect(() => {
-    if (!resolvedUrl || isVideo) return
-    let active = true
-    const img = new Image()
-    img.src = resolvedUrl
-
-    const handleSuccess = () => {
-      if (active && img.naturalWidth && img.naturalHeight) {
-        setDimensions({
-          width: img.naturalWidth,
-          height: img.naturalHeight,
-        })
-      }
-    }
-
-    if (img.complete && img.naturalWidth && img.naturalHeight) {
-      handleSuccess()
-    } else {
-      img.onload = handleSuccess
-      img.onerror = () => {
-        if (active) setHasError(true)
-      }
-    }
-
-    return () => {
-      active = false
-    }
-  }, [resolvedUrl, isVideo])
+  // NOTE: intentionally no eager `new Image()` preload here. Preloading every
+  // single-image post defeats `loading="lazy"` for cards below the fold. The
+  // rendered <img> below reports its natural size through onLoad instead.
 
   // Single video player with inline controls (giữ nguyên hành vi video)
   if (isVideo) {
@@ -147,12 +153,20 @@ const SingleVisualMediaItem = ({ media, onClick }) => {
     )
   }
 
+  if (isLoading) {
+    return (
+      <div className="w-full aspect-video max-h-[500px] flex items-center justify-center bg-gray-100 rounded-xl border border-border">
+        <ImageIcon className="w-8 h-8 opacity-40 text-gray-400" />
+      </div>
+    )
+  }
+
   if (hasError || !resolvedUrl) {
     return (
-      <div className="w-full aspect-video max-h-[500px] flex flex-col items-center justify-center bg-gray-100 text-gray-400 p-2 rounded-xl border border-border">
-        <ImageIcon className="w-8 h-8 opacity-40 mb-1" />
-        <span className="text-[11px] text-gray-400 text-center truncate w-full px-1">
-          Không thể tải hình ảnh
+      <div className="w-full aspect-video max-h-[500px] flex flex-col items-center justify-center bg-gray-100 dark:bg-[#242424] text-gray-600 dark:text-neutral-300 p-2 rounded-xl border border-border dark:border-[#3F3F3F]">
+        <ImageIcon className="w-8 h-8 opacity-75 mb-1 text-gray-500 dark:text-neutral-400" />
+        <span className="text-[11px] font-medium text-gray-600 dark:text-neutral-300 text-center truncate w-full px-1">
+          {t.common?.imageLoadError || "Unable to load image"}
         </span>
       </div>
     )
@@ -200,8 +214,9 @@ const SingleVisualMediaItem = ({ media, onClick }) => {
             src={resolvedUrl}
             alt={media.fileName || "Post media"}
             loading="lazy"
+            decoding="async"
             onLoad={(e) => {
-              const { naturalWidth, naturalHeight } = e.target
+              const { naturalWidth, naturalHeight } = e.currentTarget
               if (naturalWidth && naturalHeight) {
                 setDimensions({ width: naturalWidth, height: naturalHeight })
               }
@@ -215,8 +230,9 @@ const SingleVisualMediaItem = ({ media, onClick }) => {
           src={resolvedUrl}
           alt={media.fileName || "Post media"}
           loading="lazy"
+          decoding="async"
           onLoad={(e) => {
-            const { naturalWidth, naturalHeight } = e.target
+            const { naturalWidth, naturalHeight } = e.currentTarget
             if (naturalWidth && naturalHeight) {
               setDimensions({ width: naturalWidth, height: naturalHeight })
             }
@@ -235,7 +251,7 @@ const SingleVisualMediaItem = ({ media, onClick }) => {
 /**
  * Adaptive Gallery Layout for 1 to 5+ visual media items
  */
-const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
+const VisualMediaGrid = ({ mediaList, onMediaClick, isPublicPost = false }) => {
   const count = mediaList.length
   if (count === 0) return null
 
@@ -245,6 +261,7 @@ const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
       <SingleVisualMediaItem
         media={mediaList[0]}
         onClick={() => onMediaClick(0)}
+        isPublicPost={isPublicPost}
       />
     )
   }
@@ -259,6 +276,7 @@ const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
             media={m}
             onClick={() => onMediaClick(index)}
             className="aspect-[4/3]"
+            isPublicPost={isPublicPost}
           />
         ))}
       </div>
@@ -273,17 +291,20 @@ const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
           media={mediaList[0]}
           onClick={() => onMediaClick(0)}
           className="h-full"
+          isPublicPost={isPublicPost}
         />
         <div className="grid grid-rows-2 gap-1 h-full">
           <VisualMediaItem
             media={mediaList[1]}
             onClick={() => onMediaClick(1)}
             className="h-full"
+            isPublicPost={isPublicPost}
           />
           <VisualMediaItem
             media={mediaList[2]}
             onClick={() => onMediaClick(2)}
             className="h-full"
+            isPublicPost={isPublicPost}
           />
         </div>
       </div>
@@ -300,6 +321,7 @@ const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
             media={m}
             onClick={() => onMediaClick(index)}
             className="aspect-square"
+            isPublicPost={isPublicPost}
           />
         ))}
       </div>
@@ -322,6 +344,7 @@ const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
             className="aspect-square"
             isOverlay={isFourth}
             overlayCount={remainingCount}
+            isPublicPost={isPublicPost}
           />
         )
       })}
@@ -332,7 +355,11 @@ const VisualMediaGrid = ({ mediaList, onMediaClick }) => {
 /**
  * Main PostMediaGallery Component
  */
-const PostMediaGallery = ({ media = [], initialDocsLimit = 2 }) => {
+const PostMediaGallery = ({
+  media = [],
+  initialDocsLimit = 2,
+  isPublicPost = false,
+}) => {
   const { t } = useLanguage()
   const [activeMediaIndex, setActiveMediaIndex] = useState(null)
   const [isDocsExpanded, setIsDocsExpanded] = useState(false)
@@ -368,6 +395,7 @@ const PostMediaGallery = ({ media = [], initialDocsLimit = 2 }) => {
         <VisualMediaGrid
           mediaList={visualMedia}
           onMediaClick={(index) => setActiveMediaIndex(index)}
+          isPublicPost={isPublicPost}
         />
       )}
 
@@ -383,11 +411,25 @@ const PostMediaGallery = ({ media = [], initialDocsLimit = 2 }) => {
               className="cursor-pointer hover:bg-gray-50 dark:hover:bg-[#272727] transition-colors"
               rightAction={
                 <IconButton
-                  as="a"
-                  href={doc.mediaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
+                  as="button"
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (!doc.mediaUrl) return
+                    if (isProtectedMediaUrl(doc.mediaUrl)) {
+                      downloadAuthenticatedFile(
+                        doc.mediaUrl,
+                        doc.fileName || "download",
+                      ).catch((error) => {
+                        console.error("Failed to download document", error)
+                      })
+                      return
+                    }
+                    const safeDocUrl = getSafeHttpUrlOrRelative(doc.mediaUrl)
+                    if (safeDocUrl) {
+                      window.open(safeDocUrl, "_blank", "noopener,noreferrer")
+                    }
+                  }}
                   variant="ghost"
                   size="sm"
                   className="shrink-0"

@@ -61,6 +61,7 @@ const AssignmentSubmissionsList = ({
   assignmentDueLabel,
   classId,
   students = [],
+  totalStudents = null,
   onBack,
   onToggleSubmissionsLock,
   onDownloadGradeSheet,
@@ -71,20 +72,28 @@ const AssignmentSubmissionsList = ({
   isDownloadingGradeSheet,
   isBulkReturning,
   onSelectStudent,
+  statsStudents,
+  submissionSearch = "",
+  onSubmissionSearchChange,
+  submissionStatusFilter = "all",
+  onSubmissionStatusChange,
+  submittedTimeFilter = "all",
+  onSubmittedTimeChange,
+  scoreFilter = "all",
+  onScoreChange,
 }) => {
   const { t } = useLanguage()
   const navigate = useNavigate()
   const coursesTranslations = t.courses || {}
   const gradingTranslations = coursesTranslations.grading || {}
-  const qg = gradingTranslations.teacherQuiz || {}
+  const qg = useMemo(
+    () => gradingTranslations.teacherQuiz || {},
+    [gradingTranslations.teacherQuiz],
+  )
 
   const [showMoreMenu, setShowMoreMenu] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [submissionSearch, setSubmissionSearch] = useState("")
-  const [submissionStatusFilter, setSubmissionStatusFilter] = useState("all")
-  const [submittedTimeFilter, setSubmittedTimeFilter] = useState("all")
   const [gradingStatusFilter, setGradingStatusFilter] = useState("all")
-  const [scoreFilter, setScoreFilter] = useState("all")
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false)
   const [openColumnFilter, setOpenColumnFilter] = useState(null)
   const [page, setPage] = useState(1)
@@ -99,7 +108,10 @@ const AssignmentSubmissionsList = ({
     return () => document.removeEventListener("keydown", closeOnEscape)
   }, [showMoreMenu])
 
-  const stats = useMemo(() => getSubmissionStats(students), [students])
+  const stats = useMemo(
+    () => getSubmissionStats(statsStudents || students, totalStudents),
+    [statsStudents, students, totalStudents],
+  )
 
   const submissionStatusOptions = [
     { label: qg.all || "Tất cả", value: "all" },
@@ -230,7 +242,7 @@ const AssignmentSubmissionsList = ({
       />
 
       {/* Main Header Card matching screenshot */}
-      <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-xs border border-border dark:border-[#3F3F3F] mb-6">
+      <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-sm border border-border dark:border-[#3F3F3F] mb-6">
         {/* Top Header Row */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 sm:gap-6">
           {/* Left Title & Badges */}
@@ -241,22 +253,22 @@ const AssignmentSubmissionsList = ({
             <div className="flex flex-wrap items-center gap-2">
               {/* Upcoming / Expired Badge */}
               {assignmentExpired ? (
-                <span className="bg-[#EF4444] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#EF4444] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgeExpired || "Hết hạn"}
                 </span>
               ) : (
-                <span className="bg-[#F59E0B] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#F59E0B] text-gray-950 text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgeUpcoming || "Sắp đến hạn"}
                 </span>
               )}
 
               {/* Published / Closed Badge */}
               {assignmentClosed ? (
-                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgeClosed || "Đã đóng"}
                 </span>
               ) : (
-                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                <span className="bg-[#6B7280] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                   {gradingTranslations.badgePublished || "Đã đăng"}
                 </span>
               )}
@@ -468,7 +480,7 @@ const AssignmentSubmissionsList = ({
                 type="text"
                 value={submissionSearch}
                 onChange={(e) => {
-                  setSubmissionSearch(e.target.value)
+                  onSubmissionSearchChange?.(e.target.value)
                   setPage(1)
                 }}
                 placeholder={qg.searchPlaceholder || gradingTranslations.searchStudentsPlaceholder || "Tìm kiếm học viên..."}
@@ -490,7 +502,7 @@ const AssignmentSubmissionsList = ({
             >
               <SlidersHorizontal className="w-4 h-4" />
               {activeFiltersCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#990011] dark:bg-[#B20514] text-white text-[10px] font-bold flex items-center justify-center">
                   {activeFiltersCount}
                 </span>
               )}
@@ -504,12 +516,12 @@ const AssignmentSubmissionsList = ({
           qg={qg}
           submissionStatusFilter={submissionStatusFilter}
           onSelectSubmissionStatus={(val) => {
-            setSubmissionStatusFilter(val)
+            onSubmissionStatusChange?.(val)
             setPage(1)
           }}
           submittedTimeFilter={submittedTimeFilter}
           onSelectSubmittedTime={(val) => {
-            setSubmittedTimeFilter(val)
+            onSubmittedTimeChange?.(val)
             setPage(1)
           }}
           gradingStatusFilter={gradingStatusFilter}
@@ -519,7 +531,7 @@ const AssignmentSubmissionsList = ({
           }}
           scoreFilter={scoreFilter}
           onSelectScore={(val) => {
-            setScoreFilter(val)
+            onScoreChange?.(val)
             setPage(1)
           }}
           submissionStatusOptions={submissionStatusOptions}
@@ -572,7 +584,7 @@ const AssignmentSubmissionsList = ({
         onClose={() => setIsMobileFilterOpen(false)}
         submissionStatusFilter={submissionStatusFilter}
         onSelectSubmissionStatus={(val) => {
-          setSubmissionStatusFilter(val)
+          onSubmissionStatusChange?.(val)
           setPage(1)
         }}
         gradingStatusFilter={gradingStatusFilter}
@@ -582,16 +594,16 @@ const AssignmentSubmissionsList = ({
         }}
         scoreFilter={scoreFilter}
         onSelectScore={(val) => {
-          setScoreFilter(val)
+          onScoreChange?.(val)
           setPage(1)
         }}
         submissionStatusOptions={submissionStatusOptions}
         gradingStatusOptions={gradingStatusOptions}
         scoreOptions={scoreOptions}
         onReset={() => {
-          setSubmissionStatusFilter("all")
+          onSubmissionStatusChange?.("all")
           setGradingStatusFilter("all")
-          setScoreFilter("all")
+          onScoreChange?.("all")
           setPage(1)
         }}
         qg={qg}

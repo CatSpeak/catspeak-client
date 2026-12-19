@@ -19,6 +19,7 @@ import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { DEFAULT_FILTERS } from "@/features/calendar/data/calendarConstants"
 import useCalendarEvents from "@/features/calendar/hooks/useCalendarEvents"
+import { resolveEffectiveTab } from "@/features/calendar/utils/tabGuard"
 import PageTitle from "@/shared/components/ui/PageTitle"
 
 const MyCalendarPage = () => {
@@ -92,9 +93,9 @@ const MyCalendarPage = () => {
       label: t.calendar?.generalCalendar || "Lịch tổng hợp",
       icon: CalendarDays,
     },
-    { id: "event", label: t.nav?.events || "Sự kiện", icon: Ticket },
     ...(isTeacher
       ? [
+          { id: "event", label: t.nav?.events || "Sự kiện", icon: Ticket },
           {
             id: "teaching-schedule",
             label: t.nav?.schedule || "Lịch giảng dạy",
@@ -104,6 +105,9 @@ const MyCalendarPage = () => {
       : []),
   ]
 
+  // R1-1: derive instead of setState during render (isTeacher may still be null).
+  const effectiveTab = resolveEffectiveTab(isTeacher, activeTab)
+
   if (isLoading) {
     return (
       <LoadingSpinner className="flex justify-center items-center min-h-[400px]" />
@@ -112,44 +116,44 @@ const MyCalendarPage = () => {
 
   return (
     <div className="w-full space-y-4">
-      <div className="px-4 pt-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <PageTitle>{t.nav?.myCalendar || "Lịch của tôi"}</PageTitle>
-      </div>
 
-      <div className="flex gap-4 px-4">
         {isTeacher && (
-          <PillButton
-            variant="primary"
-            startIcon={<CalendarClock className="w-4 h-4" />}
-            onClick={() => navigate("/workspace/classes")}
-          >
-            {t.calendar?.changeTeachingSchedule || "Thay đổi lịch dạy"}
-          </PillButton>
+          <div className="flex flex-wrap items-center gap-3">
+            <PillButton
+              variant="primary"
+              startIcon={<CalendarClock className="w-4 h-4" />}
+              onClick={() => navigate("/workspace/classes")}
+            >
+              {t.calendar?.changeTeachingSchedule || "Thay đổi lịch dạy"}
+            </PillButton>
+            <PillButton
+              variant="outline"
+              endIcon={<Plus className="w-4 h-4" />}
+              onClick={() => navigate("/workspace/events/create")}
+            >
+              {t.calendar?.createEvent || "Tạo sự kiện"}
+            </PillButton>
+          </div>
         )}
-        <PillButton
-          variant="outline"
-          endIcon={<Plus className="w-4 h-4" />}
-          onClick={() => navigate("/workspace/events/create")}
-        >
-          {t.calendar?.createEvent || "Tạo sự kiện"}
-        </PillButton>
       </div>
 
       <Tabs
         tabs={tabOptions}
-        activeTab={activeTab}
+        activeTab={effectiveTab}
         onChange={handleTabChange}
         fullWidth={false}
       />
 
-      <div className="px-4 pb-4">
+      <div className="pb-4">
         <TabContent
-          activeTab={activeTab}
+          activeTab={effectiveTab}
           tabs={tabOptions}
           className="w-full"
         >
           {/* Content with 3 tab: Calendar, Event, Teaching Schedule */}
-          {activeTab === "calendar" && (
+          {effectiveTab === "calendar" && (
             <div className="flex flex-col lg:flex-row items-stretch gap-4 h-auto xl:h-[calc(100vh-200px)]">
               <div className="flex-1 w-full min-h-0 flex flex-col">
                 <CalendarTab
@@ -183,9 +187,9 @@ const MyCalendarPage = () => {
             </div>
           )}
 
-          {activeTab === "event" && <EventTab />}
+          {isTeacher && effectiveTab === "event" && <EventTab />}
 
-          {isTeacher && activeTab === "teaching-schedule" && (
+          {isTeacher && effectiveTab === "teaching-schedule" && (
             <TeachingScheduleTab
               currentDate={currentDate}
               onPrev={handlePrev}

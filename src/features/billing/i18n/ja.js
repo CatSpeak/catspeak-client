@@ -1,6 +1,41 @@
 export default {
   billing: {
     billingHistory: "支払い履歴",
+    payouts: {
+      tabTitle: "収益と出金",
+      pageTitle: "収益と出金",
+      pageSubtitle: "出金履歴を確認し、受取用の銀行口座を管理します。",
+      overviewTitle: "収益と出金",
+      overviewDesc: "出金リクエストを確認し、受取用の銀行口座を管理します。",
+      viewRevenue: "収益分析を見る",
+      manageBankAccount: "銀行口座を管理",
+      historyTitle: "出金履歴",
+      loading: "読み込み中...",
+      retry: "再試行",
+      errorTitle: "出金履歴を読み込めませんでした",
+      errorDesc: "データの読み込み中にエラーが発生しました。もう一度お試しください。",
+      emptyTitle: "出金リクエストはまだありません",
+      emptyDesc: "出金を申請すると、履歴と処理状況がここに表示されます。",
+      emptyCta: "受取用銀行口座を登録",
+      columns: {
+        reference: "参照番号",
+        bank: "銀行・口座番号",
+        requestedAmount: "申請金額",
+        platformFee: "プラットフォーム手数料",
+        netAmount: "受取額",
+        status: "ステータス",
+        createdAt: "作成日時",
+        completedAt: "完了日時",
+      },
+      statuses: {
+        PendingApproval: "承認待ち",
+        Approved: "承認済み",
+        Processing: "処理中",
+        Succeeded: "成功",
+        Failed: "失敗",
+        Rejected: "却下",
+      },
+    },
     planCard: {
       suffixes: {
         MAX_ACTIVE_ROOMS: " ルーム",
@@ -11,6 +46,16 @@ export default {
       },
     },
     pricing: {
+    specialOffer: "特別オファー",
+    taxIncluded: "（VAT込み）",
+    freeFeaturesHeader: "基本機能から始める:",
+    proFeaturesHeader: "すべてのプレミアム機能を含む:",
+    footerFreeNote: "すでに購読中ですか？請求サポートを見る",
+    footerProNote: "購読期間中は無制限。いつでもキャンセル可能。",
+    planFreeHeadline: "CatSpeakを試す",
+    planGoHeadline: "アクセス拡大",
+    planPlusHeadline: "あなたの学習アシスタント",
+    planProHeadline: "最大パワー",
       title: "サブスクリプションプラン",
       subtitle: "ニーズに合ったプランを選択してください。",
       customPaymentTitle: "カスタム支払い金額",
@@ -23,6 +68,11 @@ export default {
       currentPlan: "現在のプラン",
       included: "プランに含まれる内容",
       upgradeTo: "{{planName}}にアップグレード",
+      upgradeToPro: "Proにアップグレード",
+      requiredBadge: "必須",
+      proBadge: "Pro",
+      unlocksFeature: "{{featureName}}をアンロック",
+      startFree: "無料で始める",
       planFree: "フリープラン",
       planPro: "Room Proプラン",
       activated: "有効化済み",
@@ -111,12 +161,25 @@ export default {
       },
     },
     result: {
+    refundedTitle: "返金済み",
+    refundedSubtitle: "お支払いが返金されました。残高は数営業日以内に更新されます。",
       cancelling: "支払いをキャンセル中...",
       successTitle: "支払いが完了しました！",
       successSubtitle:
         "ご購入ありがとうございます。プランが正常にアップグレードされました。",
       redirecting: "リダイレクト中...",
       processing: "支払い状況を確認中...",
+      pendingTitle: "支払いを処理中です",
+      pendingSubtitle:
+        "取引は記録されましたが、決済ゲートウェイの確認待ちです。後ほど支払い履歴をご確認ください。",
+      cancelledTitle: "支払いはキャンセルされました",
+      cancelledSubtitle:
+        "取引はキャンセルされました。いつでも再度お支払いを試すことができます。",
+      failedTitle: "支払いを確認できません",
+      failedSubtitle:
+        "取引が見つからないか、支払い状況が無効です。支払い履歴をご確認ください。",
+      missingOrderCode:
+        "注文コードがないため、支払いを確認できません。",
       returnToBilling: "支払い履歴に戻る",
     },
     checkoutModal: {
@@ -148,6 +211,7 @@ export default {
       done: "完了",
     },
     checkoutClass: {
+      retry: "再試行",
       // Breadcrumb
       breadcrumbHome: "ホーム",
       breadcrumbExplore: "コースを探索",
@@ -181,12 +245,15 @@ export default {
 
       // LearnerSection
       addLearner: "学習者を追加",
+      removeLearner: "学習者 {{name}} を削除",
       emailPlaceholder: "学習者のメールを入力",
       adding: "追加中",
       add: "追加",
       payer: "（支払者）",
       totalLearners: "合計学習者数:",
       addLearnerError: "学習者の追加中にエラーが発生しました",
+      noFriends: "追加できる友達がいません",
+      noFriendsDescription: "メールアドレスを入力して受講者を追加できます。",
       friendSuggestions: "友達のおすすめ",
       selectedFriendsCount: "{{count}}件選択",
       selectFriendsHint: "追加する友達を選択",
@@ -194,16 +261,12 @@ export default {
 
       // OrderSummary
       orderSummary: "注文概要",
-      unitPrice: "単価",
-      perPerson: "/ 人",
-      learnerCount: "学習者数",
+      unitPrice: "1人あたりの料金",
+      learnerCount: "受講者数",
       subtotal: "小計",
-      discount: "割引",
       maxDiscount: "最大:",
-      tuition: "受講料",
-      totalPayment: "支払い合計",
-      youSaved: "{{amount}}を節約しました！",
-      processing: "処理中...",
+      totalPayment: "お支払い総額",
+      processing: "処理中",
       confirmPayment: "支払いを確認",
       free: "無料",
       scheduleConflictTitle: "スケジュールの競合",
@@ -211,16 +274,27 @@ export default {
         "このクラスのスケジュールは、現在受講中のクラスと競合しています:",
       confirmEnroll: "それでも受講する",
       cancel: "キャンセル",
-      removeVoucherTitle: "割引コードを削除しますか？",
-      removeVoucherDesc:
-        "コード{{code}}を削除してもよろしいですか？支払い合計は{{totalAmount}}に戻ります。{{discountAmount}}の割引を失うことになります。",
-      removeVoucherConfirm: "コードを削除",
+      removeVoucherConfirm: "削除",
+      yourClass: "受講クラス",
+      discounts: "割引",
+      appliedVouchers: "適用済みクーポン",
+      totalSavings: "割引合計",
+      haveVoucherCode: "クーポンコードをお持ちですか？",
+      addVoucherCode: "別のクーポンを追加",
+      recommendedVoucher: "おすすめのクーポン",
+      noAppliedVouchers: "適用済みのクーポンはありません",
+      noRecommendedVouchers: "おすすめのクーポンはありません",
+      voucherOfferValue: "{{amount}}割引",
+      originalPrice: "割引前の料金",
+      youSave: "割引額",
+      freeClassNote: "このクラスは無料です。お支払いは不要です。",
+      confirmEnrollment: "受講登録を確定",
 
       // VoucherSection
       searchVoucher: "コードを検索...",
       expiry: "期限:",
       neverExpires: "期限なし",
-      viewAllOffers: "すべての特典を見る →",
+      viewAllOffers: "すべてのクーポンを見る",
       voucherCode: "バウチャーコード",
       appliedCount: "{{count}}件のコードを適用",
       change: "変更",
@@ -246,7 +320,7 @@ export default {
 
       // VoucherModal
       myOffers: "マイ特典",
-      searchOffers: "特典を検索...",
+      searchOffers: "特典を検索",
       noOffersTitle: "利用できる特典はありません",
       noOffersDesc:
         "まだバウチャーコードがありません。後で確認するか、講師にプロモーションを問い合わせてください。",
@@ -258,6 +332,32 @@ export default {
       categoryExpired: "期限切れ",
       categoryExhausted: "使用回数切れ",
       voucherCountSuffix: "件",
+
+      // Manual code entry / point vouchers
+      manualCodeLabel: "割引コードを入力",
+      manualCodePlaceholder: "例: GV-ABC123 / CAT-XXXXXX",
+      applyCode: "適用",
+      applyingCode: "確認中",
+      loadingVouchers: "クーポンを読み込み中",
+      manualCodeHint:
+        "通常のバウチャーコードまたは CAT-XXXXXX のポイント交換コードを入力できます。",
+      manualCodeEmpty: "割引コードを入力してください。",
+      manualCodeApplied: "コード {{code}} を適用しました。",
+      manualCodeDuplicate: "コード {{code}} はすでに適用されています。",
+      maxVouchersReached: "1回の注文で適用できるバウチャーは最大2枚です。",
+      notCombinableHint: "他のクーポンと併用不可",
+      pointVoucherBadge: "ポイントバウチャー",
+
+      // Lookup / eligibility reasons
+      reasonNotStartedYet: "このコードはまだ利用開始前です",
+      reasonNotCombinable: "このコードは他のバウチャーと併用できません",
+      reasonPointRedemptionRequired:
+        "このコードを使うには先にポイントを交換してください",
+      reasonPointAlreadyUsed: "このポイントバウチャーはすでに使用されています",
+      reasonInternalCourseOnly:
+        "このコードは内部コースのクラスにのみ適用されます",
+      reasonSpecificInstructorOnly: "このコードは特定の講師にのみ適用されます",
+      reasonNotApplicableForClass: "このコードはこのクラスには適用されません",
     },
     errorCodes: {
       // Generic fallback

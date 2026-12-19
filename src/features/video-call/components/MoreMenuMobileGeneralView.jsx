@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import { useSelector } from "react-redux"
 import { toast } from "react-hot-toast"
 import {
@@ -14,12 +14,21 @@ import {
   BarChart2,
   Split,
   Clapperboard,
+  Lock,
+  Gamepad2,
+  Sparkles,
+  Sun,
+  Moon,
+  SunMoon,
 } from "lucide-react"
+import { useTheme } from "@/shared/context/ThemeContext"
+import GameSetupModal from "@/features/games/components/shared/GameSetupModal"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSessionTimer } from "../hooks/useSessionTimer"
 import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
 import {
+  canViewSpeakingTimeBalance,
   isBreakoutSupported,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
@@ -31,6 +40,7 @@ const MoreMenuMobileGeneralView = ({
   setShowSubtitlePicker,
 }) => {
   const { t } = useLanguage()
+  const { theme, setTheme } = useTheme()
   const { isBreakoutActive } = useSelector((s) => s.videoCall)
   const {
     showParticipants,
@@ -39,8 +49,8 @@ const MoreMenuMobileGeneralView = ({
     setShowChat,
     showSpeakingTimeBalance,
     setShowSpeakingTimeBalance,
-    showStudentSpeakingWidget,
-    setShowStudentSpeakingWidget,
+    showVirtualBackground,
+    setShowVirtualBackground,
     showBreakout,
     setShowBreakout,
     participants,
@@ -55,9 +65,11 @@ const MoreMenuMobileGeneralView = ({
     setShowCC,
     isRecording,
     isTogglingRecording,
+    hasPersonalRecordPrivilege = true,
     handleToggleRecording,
     confirmStopRecording,
     room,
+    user,
     closingRemainingSeconds,
     isSubtitleActive,
     isStartingSubtitles,
@@ -67,7 +79,9 @@ const MoreMenuMobileGeneralView = ({
     setShowWatchTogether,
   } = useGlobalVideoCall()
 
-  const { isHost } = useGameControlStatus()
+  const { isHost, canStartGame, gameDisabledReason } = useGameControlStatus()
+
+  const [showGameSetup, setShowGameSetup] = useState(false)
 
   const { formattedRemaining, formattedMax, hasDuration } = useSessionTimer(
     room?.createDate,
@@ -89,9 +103,9 @@ const MoreMenuMobileGeneralView = ({
         <div
           className={`flex items-center justify-center text-base font-medium rounded-xl py-2 px-5 h-12 w-full transition-all ${
             closingRemainingSeconds !== null && closingRemainingSeconds <= 60
-              ? "bg-red-100 text-red-700 border border-red-300 font-bold animate-pulse shadow-sm"
+              ? "bg-red-100 text-red-700 border border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60 font-bold animate-pulse shadow-sm"
               : closingRemainingSeconds !== null && closingRemainingSeconds <= 300
-              ? "bg-amber-100 text-amber-900 border border-amber-300 font-bold animate-pulse shadow-sm"
+              ? "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900/60 font-bold animate-pulse shadow-sm"
               : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
           }`}
         >
@@ -138,7 +152,59 @@ const MoreMenuMobileGeneralView = ({
         </button>
       </div>
 
-      {(!isAISession && (isSpeakingTimeBalanceSupported(room) || (isBreakoutSupported(room?.roomType) && (isHost || isBreakoutActive)))) && (
+      {/* RC-11: Games and Backgrounds & Effects are surfaced at the top level
+          of the mobile More menu instead of being buried in Settings. */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            if (!canStartGame) return
+            setShowGameSetup(true)
+          }}
+          disabled={!canStartGame}
+          title={gameDisabledReason || undefined}
+          aria-label={t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
+          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
+            !canStartGame
+              ? "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-400 dark:text-neutral-500 opacity-60 cursor-not-allowed"
+              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
+          }`}
+        >
+          <Gamepad2 size={20} className="shrink-0" />
+          <span className="truncate">
+            {t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowVirtualBackground(!showVirtualBackground)
+            setShowMoreMenu(false)
+          }}
+          aria-label={
+            t?.rooms?.videoCall?.backgroundsAndEffects ||
+            "Nền và hiệu ứng"
+          }
+          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
+            showVirtualBackground
+              ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
+              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
+          }`}
+        >
+          <Sparkles size={20} className="shrink-0" />
+          <span className="truncate">
+            {t?.rooms?.videoCall?.backgroundsAndEffects ||
+              "Nền và hiệu ứng"}
+          </span>
+        </button>
+      </div>
+
+      {(!isAISession &&
+        ((isSpeakingTimeBalanceSupported(room) &&
+          canViewSpeakingTimeBalance(user, isHost)) ||
+          (isBreakoutSupported(room?.roomType) &&
+            (isHost || isBreakoutActive)))) && (
         <div
           className={`grid ${
             isSpeakingTimeBalanceSupported(room) &&
@@ -148,18 +214,15 @@ const MoreMenuMobileGeneralView = ({
               : "grid-cols-1"
           } gap-3`}
         >
-          {isSpeakingTimeBalanceSupported(room) && (
+          {isSpeakingTimeBalanceSupported(room) &&
+            canViewSpeakingTimeBalance(user, isHost) && (
             <button
               onClick={() => {
-                if (isHost) {
-                  setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
-                } else {
-                  setShowStudentSpeakingWidget(!showStudentSpeakingWidget)
-                }
+                setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
                 setShowMoreMenu(false)
               }}
               className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
-                (isHost ? showSpeakingTimeBalance : showStudentSpeakingWidget)
+                showSpeakingTimeBalance
                   ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
                   : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
               }`}
@@ -194,8 +257,9 @@ const MoreMenuMobileGeneralView = ({
         </div>
       )}
 
-      <div className={`grid gap-3 ${!isAISession && isBreakoutSupported(room?.roomType) && isHost ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid gap-2 ${!isAISession && isBreakoutSupported(room?.roomType) && isHost ? 'grid-cols-4' : 'grid-cols-3'}`}>
         <button
+          type="button"
           onClick={() => {
             handleToggleScreenShare()
             setShowMoreMenu(false)
@@ -205,9 +269,16 @@ const MoreMenuMobileGeneralView = ({
             !canShareScreen
               ? t.rooms?.videoCall?.participantList?.shareDeniedNoPerm ||
                 "Bạn không có quyền chia sẻ màn hình."
-              : undefined
+              : isLocalScreenShare
+                ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
+                : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"
           }
-          className={`aspect-square rounded-xl flex items-center justify-center transition-colors ${
+          aria-label={
+            isLocalScreenShare
+              ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
+              : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"
+          }
+          className={`min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
             isLocalScreenShare ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400" : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
           } ${!canShareScreen ? "opacity-50 cursor-not-allowed" : ""}`}
         >
@@ -216,23 +287,42 @@ const MoreMenuMobileGeneralView = ({
           ) : (
             <MonitorUp size={24} />
           )}
+          <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
+            {isLocalScreenShare
+              ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
+              : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"}
+          </span>
         </button>
 
         {!isAISession && isHost && (
           <button
+            type="button"
             onClick={() => {
               setShowWatchTogether(!showWatchTogether)
               setShowMoreMenu(false)
             }}
-            className={`aspect-square rounded-xl flex items-center justify-center transition-colors ${
+            title={
+              t?.rooms?.videoCall?.watchTogether?.toggleButton ||
+              "Watch together"
+            }
+            aria-label={
+              t?.rooms?.videoCall?.watchTogether?.toggleButton ||
+              "Watch together"
+            }
+            className={`min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
               showWatchTogether ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400" : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
             }`}
           >
             <Clapperboard size={24} />
+            <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
+              {t?.rooms?.videoCall?.watchTogether?.toggleButton ||
+                "Watch together"}
+            </span>
           </button>
         )}
 
         <button
+          type="button"
           onClick={() => {
             if (isAISession) {
               setShowCC(!showCC)
@@ -247,16 +337,22 @@ const MoreMenuMobileGeneralView = ({
             }
           }}
           disabled={!isAISession && (isStartingSubtitles || isStoppingSubtitles)}
-          className={`aspect-square rounded-xl flex items-center justify-center transition-colors ${
+          title={t?.rooms?.videoCall?.subtitles || "Phụ đề"}
+          aria-label={t?.rooms?.videoCall?.subtitles || "Phụ đề"}
+          className={`min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
             (isAISession ? showCC : isSubtitleActive)
               ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
               : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
           } ${!isAISession && (isStartingSubtitles || isStoppingSubtitles) ? "opacity-70 cursor-not-allowed" : ""}`}
         >
           <Captions size={24} />
+          <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
+            {t?.rooms?.videoCall?.subtitles || "Phụ đề"}
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             if (isRecording) {
               confirmStopRecording()
@@ -266,7 +362,17 @@ const MoreMenuMobileGeneralView = ({
             setShowMoreMenu(false)
           }}
           disabled={isTogglingRecording}
-          className={`aspect-square rounded-xl flex items-center justify-center transition-colors ${
+          title={
+            isRecording
+              ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
+              : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"
+          }
+          aria-label={
+            isRecording
+              ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
+              : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"
+          }
+          className={`relative min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
             isRecording
               ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 animate-pulse"
               : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
@@ -280,10 +386,21 @@ const MoreMenuMobileGeneralView = ({
               className={isRecording ? "fill-red-600 text-red-600" : ""}
             />
           )}
+          <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
+            {isRecording
+              ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
+              : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"}
+          </span>
+          {!isRecording && !hasPersonalRecordPrivilege && (
+            <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#990011] text-white">
+              <Lock size={11} aria-hidden="true" />
+            </span>
+          )}
         </button>
       </div>
 
       <button
+        type="button"
         onClick={handleCopyLink}
         className="w-full h-16 bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D] rounded-xl flex items-center justify-center gap-2 font-medium transition-colors"
       >
@@ -291,15 +408,84 @@ const MoreMenuMobileGeneralView = ({
         {t?.rooms?.videoCall?.copyLink || "Sao chép liên kết"}
       </button>
 
+      {/* RC-11: Dark / Light / System theme toggle directly in the mobile menu. */}
+      <div
+        className="rounded-xl bg-[#F5F5F5] dark:bg-[#272727] p-2"
+        role="group"
+        aria-label={t?.nav?.themeTitle || "Giao diện"}
+      >
+        <div className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
+          {t?.nav?.themeTitle || "Giao diện"}
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {[
+            {
+              key: "light",
+              icon: Sun,
+              label: t?.nav?.themeLight || "Sáng",
+              iconClass: "text-amber-500",
+            },
+            {
+              key: "dark",
+              icon: Moon,
+              label: t?.nav?.themeDark || "Tối",
+              iconClass: "text-amber-400",
+            },
+            {
+              key: "system",
+              icon: SunMoon,
+              label: t?.nav?.themeSystem || "Hệ thống",
+              iconClass: "text-slate-500 dark:text-neutral-400",
+            },
+          ].map((option) => {
+            const OptionIcon = option.icon
+            const isActive = theme === option.key
+            return (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setTheme(option.key)}
+                aria-pressed={isActive}
+                className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold transition-colors ${
+                  isActive
+                    ? "bg-white text-neutral-900 shadow-sm dark:bg-[#3D3D3D] dark:text-white"
+                    : "text-neutral-600 hover:text-neutral-900 dark:text-[#AAAAAA] dark:hover:text-white"
+                }`}
+              >
+                <OptionIcon
+                  size={14}
+                  className={`shrink-0 ${option.iconClass}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{option.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       {/* Q10: troubleshoot đã move ra RoomHeader, xóa khỏi More menu */}
       <div className="grid grid-cols-1 gap-3">
         <button
+          type="button"
           onClick={() => setShowMobileSettings(true)}
-          className="h-16 bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D] rounded-xl flex items-center justify-center transition-colors"
+          title={t?.header?.settings || "Settings"}
+          aria-label={t?.header?.settings || "Settings"}
+          className="h-16 bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D] rounded-xl flex items-center justify-center gap-2 font-medium transition-colors"
         >
           <Settings size={24} />
+          <span>{t?.header?.settings || "Settings"}</span>
         </button>
       </div>
+
+      {/* Host game setup stays available from the top-level mobile menu. */}
+      <GameSetupModal
+        open={showGameSetup}
+        onClose={() => {
+          setShowGameSetup(false)
+          setShowMoreMenu(false)
+        }}
+      />
     </>
   )
 }

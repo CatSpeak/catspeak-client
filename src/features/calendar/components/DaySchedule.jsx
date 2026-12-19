@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from "react";
 import dayjs from "dayjs";
 import { useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
+import { useRoleOverride } from "@/features/courses/components/RoleSwitcher";
+import { selectIsAuthenticated } from "@/store/slices/authSlice";
 import {
   useGetEventsByDateQuery,
   useGetRegisteredEventsQuery,
@@ -14,6 +17,7 @@ import {
 import DayScheduleMonthView from "./day-schedule/DayScheduleMonthView";
 import DayScheduleDayView from "./day-schedule/DayScheduleDayView";
 import DayScheduleEventDetail from "./day-schedule/DayScheduleEventDetail";
+import { formatDayHeaderLabel } from "../utils/calendarLocaleFormat";
 
 const getTimeOfDay = (timeStr) => {
   if (!timeStr) return "morning";
@@ -52,12 +56,15 @@ const DaySchedule = ({
   onEventsUpdate,
   eventCountsByDay,
   totalUniqueEvents,
-  totalUniqueRegisteredEvents,
   onSelectDate,
+  isCountsError = false,
+  onRetryCounts,
 }) => {
   const { t, language } = useLanguage();
   const { lang } = useParams();
   const { formatCustom } = useTimezone();
+  const isAuthenticated = useSelector(selectIsAuthenticated);
+  const { isTeacher } = useRoleOverride();
   const cal = t.calendar || {};
 
   const [tab, setTab] = useState("unregistered"); // day view tab
@@ -101,15 +108,21 @@ const DaySchedule = ({
   // Registered events for the month (month view only)
   // Pull the full registered list and filter locally so month view stays
   // consistent with the day/week registered state.
-  const { data: registeredMonthData, isLoading: isLoadingRegisteredMonth } =
-    useGetRegisteredEventsQuery(undefined, {
-      skip: !isMonthView,
-    });
+  const {
+    data: registeredMonthData,
+    isLoading: isLoadingRegisteredMonth,
+    isError: isRegisteredError,
+    refetch: refetchRegistered,
+  } = useGetRegisteredEventsQuery(undefined, {
+    skip: !isAuthenticated || !isTeacher,
+  });
   const {
     data: studentRegisteredMonthData,
     isLoading: isLoadingStudentMonth,
+    isError: isStudentError,
+    refetch: refetchStudent,
   } = useGetStudentRegisteredEventsQuery(undefined, {
-    skip: !isMonthView,
+    skip: !isAuthenticated,
   });
   const mergedRegisteredMonthData = (() => {
     const teacherOccs =
@@ -164,23 +177,7 @@ const DaySchedule = ({
     .sort((a, b) => a - b);
 
   // Registered events for selected day (day view tab)
-  const { data: registeredDayData } = useGetRegisteredEventsQuery(
-    { startDate: localStart.toISOString(), endDate: localEnd.toISOString() },
-    { skip: selectedDate == null },
-  );
-  const { data: studentRegisteredDayData } = useGetStudentRegisteredEventsQuery(
-    { startDate: localStart.toISOString(), endDate: localEnd.toISOString() },
-    { skip: selectedDate == null },
-  );
-  const allRegisteredDayOccurrences = (() => {
-    const teacherOccs =
-      registeredDayData?.occurrences ??
-      (Array.isArray(registeredDayData) ? registeredDayData : []);
-    const studentOccs =
-      studentRegisteredDayData?.occurrences ??
-      (Array.isArray(studentRegisteredDayData) ? studentRegisteredDayData : []);
-    return [...teacherOccs, ...studentOccs];
-  })();
+  const allRegisteredDayOccurrences = mergedRegisteredMonthData;
   // Build a Set of occurrence IDs that the user registered for
   const registeredOccurrenceIds = new Set(
     allRegisteredDayOccurrences.map((ev) => ev.occurrenceId ?? ev.id),
@@ -303,23 +300,23 @@ const DaySchedule = ({
     evening: cal.evening || "Tối",
   };
 
-  const weekdayStr = displayDate.isValid()
-    ? displayDate
-        .toDate()
-        .toLocaleDateString(language || "vi", { weekday: "long" })
-    : "";
-  const formattedWeekday = weekdayStr
-    ? weekdayStr
-        .split(" ")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" ")
-    : "";
-
   const dateLabel = selectedDate
-    ? `${formattedWeekday}, ${displayDate.format("DD/MM")}`
+    ? formatDayHeaderLabel(displayDate, language)
     : cal.selectDayToView || "Chọn ngày để xem";
 
   const displayEventIds = displayEvents.map((e) => e.id).join(",");
+  const isError =
+    monthTab === "upcoming"
+      ? Boolean(isCountsError)
+      : Boolean(isRegisteredError || isStudentError);
+  const handleRetry = () => {
+    if (monthTab === "upcoming") {
+      onRetryCounts?.();
+      return;
+    }
+    if (isAuthenticated && isTeacher) refetchRegistered?.();
+    if (isAuthenticated) refetchStudent?.();
+  };
   useEffect(() => {
     if (onEventsUpdate) {
       onEventsUpdate(displayEvents);
@@ -366,6 +363,8 @@ const DaySchedule = ({
               monthTab === "registered" &&
               (isLoadingRegisteredMonth || isLoadingStudentMonth)
             }
+            isError={isError}
+            onRetry={handleRetry}
             cal={cal}
           />
         ) : (

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react"
+import { useState, useCallback } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { toast } from "react-hot-toast"
 import {
@@ -9,6 +9,9 @@ import { setPiP } from "@/store/slices/videoCallSlice"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getNavigate } from "@/features/video-call/hooks/useNavigateRef"
 import { useGlobalTask } from "@/shared/hooks/useGlobalTask.jsx"
+import { usePlanFeatures } from "@/shared/hooks/usePlanFeatures"
+import { PLAN_FEATURES } from "@/shared/constants/planFeatures"
+import { isSpeakingTimeBalanceSupported } from "@/features/video-call/utils/roomTypeHelpers"
 import {
   hasCoHostPermission,
   CO_HOST_PERMISSIONS,
@@ -43,6 +46,59 @@ export function useRecording(lkRoom = null, syncState = {}) {
 
   const [startRecording] = useStartRecordingMutation()
   const [stopRecording] = useStopRecordingMutation()
+  const { hasFeature, isPro: isPlanPro, isLoading: isPlanLoading } =
+    usePlanFeatures()
+
+  const room = syncState?.room ?? null
+  const isClassRoom =
+    isSpeakingTimeBalanceSupported(room) ||
+    String(room?.roomType || "").toLowerCase() === "class"
+  const isTeacher = user?.accountType === "Teacher"
+  const isPro =
+    Boolean(user?.isPro || user?.tier?.toLowerCase() === "pro") ||
+    Boolean(isPlanPro)
+  // Personal recording privilege (Pro / ALLOW_RECORDING / Teacher in class).
+  // A Group/Temporary room host does NOT gain recording rights from `isHost`.
+  // While the plan query is still loading we fail open to the server check
+  // instead of flashing a false "upgrade" prompt.
+  const hasPersonalRecordPrivilege = isPlanLoading
+    ? true
+    : Boolean(
+        isPro ||
+          hasFeature(PLAN_FEATURES.ALLOW_RECORDING) ||
+          (isTeacher && isClassRoom),
+      )
+
+  const showProUpgradeToast = useCallback(() => {
+    const message =
+      t.recordings?.errors?.proRequired ||
+      t.recordings?.planRequired ||
+      "Recording is a Pro feature. Upgrade to Pro to record this call."
+    const upgradeLabel =
+      t.recordings?.upgradeToPro ||
+      t.billing?.pricing?.upgradeToPro ||
+      "Upgrade to Pro"
+    toast(
+      (tToast) => (
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-gray-900 dark:text-white">
+            {message}
+          </span>
+          <PillButton
+            variant="snackbar"
+            className="self-start"
+            onClick={() => {
+              window.open("/pricing", "_blank", "noopener,noreferrer")
+              toast.dismiss(tToast.id)
+            }}
+          >
+            {upgradeLabel}
+          </PillButton>
+        </div>
+      ),
+      { duration: 8000 },
+    )
+  }, [t])
 
   const handleToggleRecording = useCallback(async () => {
     const roomName = lkRoom?.name ?? null
@@ -57,9 +113,14 @@ export function useRecording(lkRoom = null, syncState = {}) {
     const isHost = syncState?.isHost
     const coHost = syncState?.coHost ?? null
     const localAccountId = syncState?.accountId
-    const isTeacher = user?.accountType === "Teacher"
-    const isPro = user?.isPro || user?.tier?.toLowerCase() === "pro"
-    
+
+    // ISS-81: Free users (including Group/Temporary room hosts) must never hit
+    // POST /start-recording; short-circuit with a Pro upgrade prompt instead.
+    if (!isRecording && !hasPersonalRecordPrivilege) {
+      showProUpgradeToast()
+      return
+    }
+
     // Ticket 02: the member recording gate is read from the room-state cache
     // (passed in via syncState). Host or co-host with record always bypass
     // (shared recording); anyone else may record only while the gate is open.
@@ -146,7 +207,9 @@ export function useRecording(lkRoom = null, syncState = {}) {
         if (setEgressId) setEgressId(result.egressId)
         if (setIsRecording) setIsRecording(true)
         if (setStartedByAccountId)
-          setStartedByAccountId(lkRoom?.localParticipant?.identity)
+          setStartedByAccountId(
+            syncState?.accountId ?? lkRoom?.localParticipant?.identity,
+          )
 
         toast.success(
           t.recordings?.actions?.startSuccess || "Recording started",
@@ -174,9 +237,16 @@ export function useRecording(lkRoom = null, syncState = {}) {
       }
     } catch (err) {
       const status = err?.status
+      const errorCode = err?.data?.errorCode
+
+      // ── 403 Forbidden — Pro/Teacher recording gate (ISS-81) ────────
+      if (status === 403 || errorCode === "RECORDING_PRO_REQUIRED") {
+        showProUpgradeToast()
+        return
+      }
 
       // ── 409 Conflict — storage quota exceeded ──────────────────────
-      if (status === 409) {
+      if (status === 409 || errorCode === "RECORDING_STORAGE_QUOTA_EXCEEDED") {
         const quotaMsg =
           err?.data?.message ||
           t.recordings?.storage?.quotaExceeded ||
@@ -189,11 +259,33 @@ export function useRecording(lkRoom = null, syncState = {}) {
         return
       }
 
+      // ── 503 Service Unavailable — recording egress busy ────────────
+      if (
+        status === 503 ||
+        errorCode === "EGRESS_UNAVAILABLE" ||
+        errorCode === "RECORDING_EGRESS_BUSY"
+      ) {
+        const busyMsg =
+          err?.data?.message ||
+          t.recordings?.errors?.busy ||
+          "Máy chủ ghi hình đang bận. Vui lòng thử lại sau ít phút."
+        toast.error(busyMsg, {
+          icon: "⚠️",
+          duration: 6000,
+        })
+        console.warn("[Recording] Egress busy:", busyMsg)
+        return
+      }
+
+      const fallbackMsg = isRecording
+        ? t.recordings?.errors?.stopFailed ||
+          "Không thể dừng ghi hình. Vui lòng thử lại."
+        : t.recordings?.errors?.startFailed ||
+          "Không thể bắt đầu ghi hình. Vui lòng thử lại."
       const msg =
         err?.data?.message ||
-        err?.data ||
-        t.recordings?.list?.error ||
-        "Failed to process recording."
+        (typeof err?.data === "string" ? err.data : null) ||
+        fallbackMsg
       toast.error(msg)
       console.error("[Recording] toggle error:", err)
     } finally {
@@ -202,9 +294,7 @@ export function useRecording(lkRoom = null, syncState = {}) {
   }, [
     lkRoom,
     isRecording,
-    isTogglingRecording,
     startRecording,
-    stopRecording,
     egressId,
     setIsRecording,
     setEgressId,
@@ -213,22 +303,25 @@ export function useRecording(lkRoom = null, syncState = {}) {
     startedByAccountId,
     syncState,
     t,
+    hasPersonalRecordPrivilege,
+    isPro,
+    isTeacher,
+    showProUpgradeToast,
   ])
-
-  const confirmStopRecording = async () => {
+  const confirmStopRecording = useCallback(async () => {
     setShowStopModal(false)
     setIsTogglingRecording(true)
     try {
       if (egressId) {
-        const targetEgressId = egressId;
+        const targetEgressId = egressId
         startTask({
           id: targetEgressId,
           title: t?.uploadWidget?.recordingTitle || "Bản ghi hình cuộc họp",
           taskType: "VideoRecording",
           taskFn: async () => {
-            return await stopRecording(targetEgressId).unwrap();
+            return await stopRecording(targetEgressId).unwrap()
           },
-        });
+        })
       }
       if (setEgressId) setEgressId(null)
       if (setIsRecording) setIsRecording(false)
@@ -265,12 +358,26 @@ export function useRecording(lkRoom = null, syncState = {}) {
         { duration: 6000 },
       )
     } catch (err) {
-      toast.error(t.recordings?.list?.error || "Failed to process recording.")
+      const msg =
+        err?.data?.message ||
+        (typeof err?.data === "string" ? err.data : null) ||
+        t.recordings?.errors?.stopFailed ||
+        "Không thể dừng ghi hình. Vui lòng thử lại."
+      toast.error(msg)
       console.error("[Recording] confirm stop error:", err)
     } finally {
       setIsTogglingRecording(false)
     }
-  }
+  }, [
+    egressId,
+    startTask,
+    stopRecording,
+    setEgressId,
+    setIsRecording,
+    setStartedByAccountId,
+    dispatch,
+    t,
+  ])
 
   const cancelStopRecording = () => {
     setShowStopModal(false)
@@ -279,6 +386,7 @@ export function useRecording(lkRoom = null, syncState = {}) {
   return {
     isRecording,
     isTogglingRecording,
+    hasPersonalRecordPrivilege,
     handleToggleRecording,
     showStopModal,
     confirmStopRecording,

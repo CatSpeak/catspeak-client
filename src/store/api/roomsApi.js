@@ -84,12 +84,26 @@ export const roomsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Rooms"],
     }),
 
-    // Verify if user can join a room (password check for private rooms)
+    // Verify if user can join a room (password check for private rooms).
+    // Signed invite links (?invite=) replace the plaintext password param.
     verifyJoinRoom: builder.mutation({
-      query: ({ roomId, password }) => ({
+      query: ({ roomId, password, inviteToken }) => ({
         url: "/rooms/verify-join",
         method: "POST",
-        body: { roomId, ...(password ? { password } : {}) },
+        body: {
+          roomId,
+          ...(password ? { password } : {}),
+          ...(inviteToken ? { inviteToken } : {}),
+        },
+      }),
+    }),
+
+    // Signed invite link for a Private room (creator/admin only). The token is
+    // room-scoped, expires after 24h and is invalidated by a password change.
+    createRoomInviteLink: builder.mutation({
+      query: (roomId) => ({
+        url: `/rooms/${roomId}/invite-link`,
+        method: "POST",
       }),
     }),
 
@@ -99,13 +113,6 @@ export const roomsApi = baseApi.injectEndpoints({
         url: "/rooms/ai-session",
         method: "POST",
         body,
-      }),
-    }),
-
-    // Get game history for a specific room
-    getGameHistory: builder.query({
-      query: (roomId) => ({
-        url: `/games/${roomId}/history`,
       }),
     }),
 
@@ -465,6 +472,28 @@ export const roomsApi = baseApi.injectEndpoints({
       invalidatesTags: (result, error, { id }) => [{ type: "RoomState", id }],
     }),
 
+    // --- Ticket 04 (room upgrade): screen-share annotation gate ---
+    // Host or co-host with manage_student_share toggles. The value is read
+    // from the room-state cache; the PUT invalidates it for the toggler.
+    updateAnnotationPolicy: builder.mutation({
+      query: ({ id, allow }) => ({
+        url: `/rooms/${id}/moderation/annotation-policy`,
+        method: "PUT",
+        body: { allow },
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: "RoomState", id }],
+    }),
+
+    // --- Private AI gate: host-only, server-authoritative (RoomState cache) ---
+    updateMemberPrivateAiPolicy: builder.mutation({
+      query: ({ id, allow }) => ({
+        url: `/rooms/${id}/moderation/member-private-ai-policy`,
+        method: "PUT",
+        body: { allow },
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: "RoomState", id }],
+    }),
+
     // --- Ticket 02: member recording gate, server-side (default open) ---
     // Host or co-host with record toggles; shared recording start is gated
     // server-side via EnsureRecordingAllowedAsync. Value read from room state.
@@ -664,12 +693,28 @@ export const roomsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Rooms", "CustomRooms"],
     }),
 
-    // Get real-time participant speaking stats for a room
+    // Get real-time participant speaking stats for a room.
+    // F15/F21: live rooms not yet persisted need room_id so the AI service can
+    // verify the caller's class/room binding instead of failing closed with 403.
     getSpeakingStats: builder.query({
-      query: (roomName) => `/rooms/${encodeURIComponent(roomName)}/speaking-stats`,
-      providesTags: (result, error, roomName) => [
-        { type: "Rooms", id: `SpeakingStats-${roomName}` },
-      ],
+      query: (arg) => {
+        const roomName = typeof arg === "string" ? arg : arg?.roomName
+        const rawRoomId =
+          typeof arg === "object" && arg !== null ? arg.roomId : null
+        // F15: the AI API only accepts a positive integer. Class rooms expose
+        // "class-42" as a UI id, which must never reach the query string.
+        const parsedRoomId = Number(rawRoomId)
+        const roomId =
+          Number.isInteger(parsedRoomId) && parsedRoomId > 0
+            ? parsedRoomId
+            : null
+        const query = roomId ? `?room_id=${roomId}` : ""
+        return `/rooms/${encodeURIComponent(roomName)}/speaking-stats${query}`
+      },
+      providesTags: (result, error, arg) => {
+        const roomName = typeof arg === "string" ? arg : arg?.roomName
+        return [{ type: "Rooms", id: `SpeakingStats-${roomName}` }]
+      },
     }),
 
     // Get real-time speaking statistics for all active breakout rooms (and main room)
@@ -1045,6 +1090,7 @@ export const {
   useGetBannedParticipantsQuery,
   useUnbanParticipantMutation,
   useInviteToRoomMutation,
+  useCreateRoomInviteLinkMutation,
   // Speaking Stats
   useGetSpeakingStatsQuery,
   useGetBreakoutSpeakingStatsQuery,
@@ -1069,6 +1115,8 @@ export const {
   // Ticket 02: student share + member recording policies (state-backed)
   useUpdateStudentSharePolicyMutation,
   useUpdateMemberRecordingPolicyMutation,
+  useUpdateAnnotationPolicyMutation,
+  useUpdateMemberPrivateAiPolicyMutation,
   useRestrictChatMutation,
   useUnrestrictChatMutation,
   useRestrictVoiceMutation,

@@ -112,7 +112,6 @@ const MobileCommunityDropdown = ({ navKey, onClose }) => {
       >
         <div className="flex flex-col gap-1 mt-1">
           {LANGUAGE_CONFIG.map((config) => {
-            if (config.code === "vi") return null
             return (
               <MobileLanguageItem
                 key={config.code}

@@ -660,6 +660,17 @@ export const reelsApi = baseApi.injectEndpoints({
       }),
     }),
 
+    // Report a reel comment
+    reportReelComment: builder.mutation({
+      query: ({ commentId, category, reasonKey, description }) => ({
+        url: `/Reels/comments/${commentId}/report`,
+        method: "POST",
+        body: { category, reasonKey, description },
+      }),
+      invalidatesTags: (result, error, { reelId }) =>
+        reelId ? [{ type: "ReelComments", id: String(reelId) }] : ["ReelComments"],
+    }),
+
     // Mark reel as not interested
     notInterestedReel: builder.mutation({
       query: ({ reelId, ...body }) => ({
@@ -715,6 +726,7 @@ export const {
   useDeletePlaylistMutation,
   useBookmarkReelMutation,
   useReportReelMutation,
+  useReportReelCommentMutation,
   useNotInterestedReelMutation,
   useGetCreatorCountQuery,
   useLazyCheckUploadEligibilityQuery,

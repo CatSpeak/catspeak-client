@@ -2,6 +2,7 @@ import React from "react"
 import { toast } from "react-hot-toast"
 import { UserCheck, UserX, Send, Loader2, Clock } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import Avatar from "@/shared/components/ui/Avatar"
 import {
   useGetWaitingQueueQuery,
   useAdmitWaitingMutation,
@@ -150,14 +151,26 @@ const WaitingQueueTab = ({ roomId, externalPending = [] }) => {
             key={entry.accountId}
             className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-2.5 transition-colors hover:bg-amber-50/70 dark:hover:bg-amber-950/40"
           >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-neutral-800 dark:text-neutral-100">
-                {wq.userLabel || "Người dùng"} #{entry.accountId}
-              </p>
-              <p className="text-[11px] text-neutral-500 dark:text-[#AAAAAA]">
-                {(wq.pendingLabel || "Đang chờ duyệt")}
-                {entry.decidedBy != null ? ` • ${wq.rejectedLabel || "Đã từ chối trước đó"}` : ""}
-              </p>
+            {/* RC-08/RC-11: WaitingEntryDto now carries the real identity
+                (fullName/username/avatarUrl) instead of a bare account id. */}
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Avatar
+                src={entry.avatarUrl}
+                name={entry.fullName || entry.username}
+                size={32}
+                clickable={false}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-neutral-800 dark:text-neutral-100">
+                  {entry.fullName ||
+                    entry.username ||
+                    `${wq.userLabel || "Người dùng"} #${entry.accountId}`}
+                </p>
+                <p className="truncate text-[11px] text-neutral-500 dark:text-[#AAAAAA]">
+                  {(wq.pendingLabel || "Đang chờ duyệt")}
+                  {entry.decidedBy != null ? ` • ${wq.rejectedLabel || "Đã từ chối trước đó"}` : ""}
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button

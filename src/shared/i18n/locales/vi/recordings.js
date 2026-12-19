@@ -1,6 +1,13 @@
 export default {
   title: "Bản ghi hình",
   refresh: "Làm mới",
+  planRequiredTitle: "Cần gói Pro",
+  planRequired:
+    "Tính năng ghi hình cuộc gọi yêu cầu gói có quyền ghi hình. Nâng cấp CatSpeak Pro để ghi hình cuộc gọi và quản lý bản ghi của bạn!",
+  upgradeToPro: "Nâng cấp Pro",
+  proRequired:
+    "Tính năng ghi hình chỉ dành cho tài khoản Pro (hoặc Giáo viên trong phòng học). Vui lòng nâng cấp gói Pro để ghi hình cuộc gọi!",
+  proBadge: "Pro",
   storage: {
     title: "Dung lượng",
     used: "{{used}} / {{limit}} MB",
@@ -14,6 +21,8 @@ export default {
       "Recording đã tự động dừng do vượt quá dung lượng lưu trữ. File recording đã được lưu một phần.",
   },
   errors: {
+    proRequired:
+      "Tính năng ghi hình chỉ dành cho tài khoản Pro (hoặc Giáo viên trong phòng học). Vui lòng nâng cấp gói Pro để ghi hình cuộc gọi!",
     noRoom: "Không có phòng đang hoạt động — không thể ghi hình.",
     noEgress:
       "Đã bắt đầu ghi hình nhưng không nhận được ID nguồn ra — việc dừng có thể không hoạt động.",
@@ -36,7 +45,6 @@ export default {
   filters: {
     all: "Tất cả",
     local: "Cục bộ",
-    drive: "Google Drive",
   },
   status: {
     completed: "hoàn thành",
@@ -45,10 +53,17 @@ export default {
   },
   player: {
     title: "Bản ghi hình",
-    videoNotAvailable: "Không có video.",
+    defaultTitle: "Video bài giảng",
+    loadingVideo: "Đang tải video...",
+    videoNotAvailable: "Đường dẫn video hiện không khả dụng.",
+    videoLoadError: "Không thể phát video bài giảng.",
+    retry: "Thử lại",
     browserNotSupported: "Trình duyệt của bạn không hỗ trợ thẻ video.",
     urlExpiry: "Liên kết hết hạn sau 60 phút",
     meetingIdFallback: "Bản ghi #{{id}}",
+    sessionBadge: "Buổi {{number}}",
+    publishedBadge: "Đã đăng lên giảng đường",
+    draftBadge: "Bản nháp (Chưa đăng)",
   },
   deleteModal: {
     title: "Xóa bản ghi?",
@@ -64,13 +79,32 @@ export default {
     download: "Tải xuống bản ghi",
     downloadUnavailable: "Không có file",
     delete: "Xóa bản ghi",
-    savedToDrive: "Đã lưu trên Drive",
     startSuccess: "Đã bắt đầu ghi hình",
     stopSuccess: "Đã dừng ghi hình — đang tải lên…",
     deleteSuccess: "Đã xóa bản ghi",
     deleteFailed: "Không thể xóa bản ghi.",
     viewRecordings: "Xem bản ghi",
-    uploadingToDrive: "Đang tải lên Google Drive...",
-    uploadToDrive: "Tải lên Drive",
+  },
+  studentClass: {
+    loading: "Đang tải danh sách video bài giảng...",
+    errorTitle: "Không thể tải video bài giảng của lớp học",
+    errorDesc: "Vui lòng kiểm tra lại kết nối mạng hoặc quyền truy cập của bạn.",
+    retry: "Thử lại",
+    bannerTitle: "Video Bài Giảng Lớp Học",
+    bannerDesc: "Xem lại các buổi học đã được ghi hình và công bố bởi giảng viên",
+    bannerDescWithClass: "Xem lại các buổi học đã được ghi hình và công bố bởi giảng viên của lớp {{className}}",
+    totalVideos: "Tổng cộng: {{count}} video",
+    searchPlaceholder: "Tìm video theo tiêu đề, buổi số hoặc ngày học...",
+    syncing: "Đang đồng bộ...",
+    emptySearchTitle: "Không tìm thấy video bài giảng phù hợp",
+    emptySearchDesc: "Thử tìm kiếm với từ khóa khác như số buổi học hoặc ngày học.",
+    emptyTitle: "Chưa có video bài giảng nào",
+    emptyDesc: "Các buổi dạy đã hoàn thành sẽ hiển thị tại đây sau khi giảng viên công bố lên lớp học.",
+    sessionBadge: "Buổi {{number}}",
+    lectureFallback: "Video bài giảng",
+    viewLecture: "Xem bài giảng",
+    paginationInfo: "Hiển thị trang {{page}} / {{totalPages}} (Tổng số {{total}} video)",
+    prevPage: "Trang trước",
+    nextPage: "Trang kế tiếp",
   },
 }

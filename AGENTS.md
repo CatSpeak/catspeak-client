@@ -1,16 +1,18 @@
-# AI Agent Guidelines
+# CatSpeak Web Client (`catspeak-client`) Agent Guidelines
 
-## 1. Clean Code
-- **Simplicity & Readability:** Write clean, readable, self-documenting code. Avoid over-engineering, premature abstractions, and dead code.
-- **Single Responsibility:** Keep components, functions, and hooks focused on a single task.
-- **Dark Mode:** Always ensure UI components support dark mode.
+Enforce these guidelines alongside `catspeak-security-checklist` for auth, media downloads, rich HTML/URLs, checkout, LiveKit calls, and `vercel.json`.
 
-## 2. Feature-Based Architecture
-- **Features (`src/features/<feature-name>/`):** Colocate all feature-specific components, hooks, state, and API calls within their feature folder.
-- **Shared (`src/shared/`):** Place reusable UI primitives, generic hooks, utilities, and layout wrappers used across multiple features here.
+## 1. Clean Code, Dark Mode & Feature Architecture
+- **Simplicity & Focus:** Write clean, single-responsibility React components, hooks, and RTK Query endpoints without dead fallbacks or fabricated metrics on API error.
+- **Dark Mode:** Ensure all UI components and modals support dark mode with readable contrast.
+- **Features (`src/features/<feature-name>/`, `src/shared/`):** Colocate feature components, hooks, state, and API modules in the feature directory; share reusable UI primitives and security utilities via `src/shared/`.
 
-## 3. Architecture & Design Guidelines
-- Consult `docs/` for domain-specific architectural baselines and UX conventions before modifying feature logic (e.g., `docs/GALAXY_DESIGN_GUIDELINES.md`, `docs/LOADING_GUIDELINES.md`, `docs/TOAST_GUIDELINES.md`).
+## 2. Security & Runtime Wiring Guardrails
+- **Safe URLs, Previews & Rich HTML:** Always normalize/validate stored or user URLs via `getSafeMediaUrl`, `getSafeHttpUrlOrRelative`, or `getSafeExternalHttpUrl` (rejecting `\\`, `//`, control chars, and non-`http(s)`) **before** `getImageUrl`, `getYouTubeVideoId`, `<a href>`, `<iframe src>`, or `window.open(..., "_blank", "noopener,noreferrer")`. Keep `FilePreview` `blob:` previews strictly same-origin, sanitize rich HTML with `sanitizeHtml` (`dompurify` + `FORBIDDEN_TAGS`), and keep `vercel.json` CSP strict without `https:` wildcards or staging hosts. Whenever editing `vercel.json` or adding `<iframe>`/`blob:`/media/worker/third-party sinks, cross-check every directive (`frame-src` needs `blob:` for PDF iframe previews; `vitest` does not enforce HTTP CSP headers) and verify in a real browser.
+- **Bearer Tokens & Material Downloads:** Send `Authorization: Bearer` only to exact `isTrustedApiOrigin` matches (use native/non-CORS open/download for public CDN/presigned links outside protected API gateways). Enforce `!isOwner && (allowDownload === false || downloadAllowed === false)` across previews, `PublicMaterialModal`, `ProfileMaterialsTab`, and `zipDownloader`, and append `withDownloadParam` (`?download=true`) on `/api/media/personal/` downloads.
+- **Checkout & LiveKit:** Keep sequential discount UI aligned with backend rounding via `calculateVoucherDiscountsSequential` (`OrderSummary`, `CheckoutClassPage`), gate speaking stats with `canViewSpeakingTimeBalance(user, isHost)` + numeric `apiRoomId` (`GlobalCallContent`, `BreakoutActiveView`), and send only `{ roomId, sessionId }` via `buildLivekitTokenRequest` to `/livekit/token`.
 
-## 4. Dev & Mock Environment
-- Do not create `.env.development.local` for dev/mock toggles; use `npm run mock-api` with `npm run dev:mock` (`vite --mode mock`) instead.
+## 3. Verification & Zero-Server Security Gate
+- Verify helpers are wired at real runtime call sites.
+- Iterate with `../scripts/verify.ps1 -Repo catspeak-client` (changed files only); run the full gate once before reporting completion — this is the final gate, not a per-edit gate.
+- Full gate: `../scripts/verify.ps1 -Repo catspeak-client -Full` (`npm run lint`, `npx vitest run`, `npm run build`), plus `npm audit --audit-level=high` when the network is available.

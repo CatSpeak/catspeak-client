@@ -3,17 +3,31 @@ import { baseApi } from "./baseApi"
 export const paymentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     checkout: builder.mutation({
-      query: (body) => ({
+      query: ({ idempotencyKey, ...body }) => ({
         url: "v1/Payments/checkout",
         method: "POST",
         body,
+        headers: {
+          "X-Idempotency-Key":
+            idempotencyKey ||
+            (typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+        },
       }),
     }),
     repay: builder.mutation({
-      query: ({ paymentId, ...body }) => ({
+      query: ({ paymentId, idempotencyKey, ...body }) => ({
         url: `v1/Payments/repay/${paymentId}`,
         method: "POST",
         body,
+        headers: {
+          "X-Idempotency-Key":
+            idempotencyKey ||
+            (typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+        },
       }),
     }),
     cancelPayment: builder.mutation({
@@ -27,6 +41,12 @@ export const paymentsApi = baseApi.injectEndpoints({
       query: () => "v1/Payments/history",
       // Provide tags so we can invalidate this query after a successful checkout/repay/report
       providesTags: ["PaymentHistory"],
+    }),
+    getPaymentResult: builder.query({
+      query: (orderCode) => ({
+        url: "v1/Payments/result",
+        params: { orderCode },
+      }),
     }),
     reportPaymentIssue: builder.mutation({
       query: (formData) => ({
@@ -60,6 +80,7 @@ export const {
   useRepayMutation,
   useCancelPaymentMutation,
   useGetPaymentHistoryQuery,
+  useGetPaymentResultQuery,
   useReportPaymentIssueMutation,
   useLookupLearnerQuery,
   useLazyLookupLearnerQuery,

@@ -1,6 +1,7 @@
 import React, { useState, forwardRef, useRef, useEffect } from "react"
 import { colors } from "@/shared/utils/colors"
 import { Eye, EyeOff } from "lucide-react"
+import Label from "@/shared/components/ui/Label"
 
 /**
  * TextInput component.
@@ -55,18 +56,18 @@ const TextInput = forwardRef(
         : "password"
       : type
 
-    const variantClasses =
-      variant === "rounded-full"
-        ? multiline
-          ? "rounded-2xl"
-          : "rounded-full"
-        : variant === "square"
-          ? "rounded-md"
-          : variant === "rounded-2xl" || variant === "round"
-            ? "rounded-2xl"
-            : variant === "rounded-lg"
-              ? "rounded-lg"
-              : "rounded-xl"
+    const variantClasses = {
+      rounded: "rounded",
+      square: "rounded-md",
+      round: "rounded-2xl",
+      "rounded-2xl": "rounded-2xl",
+      "rounded-lg": "rounded-lg",
+      "rounded-full": multiline ? "rounded-2xl" : "rounded-full",
+    }
+
+    const radiusClass = Object.hasOwn(variantClasses, variant)
+      ? variantClasses[variant]
+      : "rounded-xl"
 
     const errorClass = error
       ? "!border-red-500 focus-within:!border-red-500 hover:!border-red-500 animate-shake"
@@ -125,7 +126,7 @@ const TextInput = forwardRef(
 
     const containerClassNameCompiled = `group/input relative flex w-full ${
       multiline ? "items-start" : "items-center"
-    } py-1 ${containerPaddingLeft} ${containerPaddingRight} gap-1 ${bgClass} text-gray-900 dark:text-white border border-border dark:border-[#3F3F3F] transition-all duration-200 focus-within:border-[var(--focus-color)] hover:border-[var(--focus-color)] has-[:disabled]:opacity-60 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-border ${variantClasses} ${errorClass} ${heightClass} ${className}`
+    } py-1 ${containerPaddingLeft} ${containerPaddingRight} gap-1 ${bgClass} text-gray-900 dark:text-white border border-border dark:border-[#3F3F3F] transition-all duration-200 focus-within:border-[var(--focus-color)] hover:border-[var(--focus-color)] has-[:disabled]:opacity-60 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-border ${radiusClass} ${errorClass} ${heightClass} ${className}`
 
     const inputClassesCompiled = `flex-1 min-w-0 bg-transparent p-0 text-gray-900 dark:text-white placeholder-[var(--placeholder-color)] dark:placeholder-[#AAAAAA] outline-none border-none focus:outline-none focus:ring-0 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-ms-reveal]:hidden [&::-ms-clear]:hidden ${
       multiline ? "resize-none overflow-y-auto max-h-[140px]" : "h-full"
@@ -168,12 +169,14 @@ const TextInput = forwardRef(
     return (
       <div className={`flex flex-col gap-1 ${containerClassName}`}>
         {label && !floatingLabel && (
-          <span
-            className={`text-xs text-secondary dark:text-[#AAAAAA] ${labelClassName}`}
+          <Label
+            as={id ? "label" : "span"}
+            htmlFor={id}
+            required={required}
+            className={labelClassName}
           >
             {label}
-            {required && <span className="text-red-500 ml-0.5">*</span>}
-          </span>
+          </Label>
         )}
 
         {/* Visual Flex Container Box */}

@@ -157,6 +157,17 @@ const StbSection = ({ stbData, stbPreset, onStbPresetChange }) => {
         </div>
       </div>
 
+      {!stbData ? (
+        <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#E7E9ED] bg-[#FAFAFB] px-4 text-center text-xs text-[#9AA2B1] dark:border-[#333333] dark:bg-[#202020] dark:text-neutral-500">
+          <Mic className="h-6 w-6 text-gray-300 dark:text-neutral-600" />
+          <p>
+            {isEn
+              ? "No speaking participation data yet."
+              : "Chưa có dữ liệu tham gia phát biểu."}
+          </p>
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[132px_minmax(0,1fr)]">
         <div className="flex items-center justify-center gap-4 rounded-xl border border-[#E7E9ED] dark:border-[#333333] bg-[#FAFAFB] dark:bg-[#202020] p-3 sm:flex-col sm:gap-1.5">
           <StbCircularScore score={score} color={statusConfig.color} />
@@ -278,6 +289,8 @@ const StbSection = ({ stbData, stbPreset, onStbPresetChange }) => {
           </div>
         )}
       </div>
+        </>
+      )}
     </section>
   )
 }

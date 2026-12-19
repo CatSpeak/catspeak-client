@@ -164,7 +164,7 @@ const BreakoutActiveRoomList = ({
                 e.stopPropagation()
                 toggleRoomExpand("main")
               }}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
             >
               {isMainExpanded ? <ChevronDown /> : <ChevronRight />}
             </div>
@@ -185,7 +185,7 @@ const BreakoutActiveRoomList = ({
             <div>
               {mainRoomParticipants.length === 0 ? (
                 <ListItem>
-                  <span className="text-sm text-[#606060]">
+                  <span className="text-sm text-[#606060] dark:text-[#AAAAAA]">
                     {t.rooms.breakoutRooms.emptyRoom}
                   </span>
                 </ListItem>
@@ -290,7 +290,7 @@ const BreakoutActiveRoomList = ({
                     e.stopPropagation()
                     toggleRoomExpand(room.roomName)
                   }}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
                 >
                   {isExpanded ? <ChevronDown /> : <ChevronRight />}
                 </div>
@@ -306,7 +306,7 @@ const BreakoutActiveRoomList = ({
                   </Badge>
                 )}
                 {lowSpeakingCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-full shrink-0 shadow-sm">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/30 px-2 py-0.5 rounded-full shrink-0 shadow-sm">
                     {(t.rooms.breakoutRooms.lowSpeakingBadge || "⚠️ {count} HV chưa đạt").replace(
                       "{count}",
                       String(lowSpeakingCount),
@@ -322,7 +322,7 @@ const BreakoutActiveRoomList = ({
                 <div>
                   {room.participants?.length === 0 ? (
                     <ListItem>
-                      <span className="text-xs text-[#606060]">
+                      <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                         {t.rooms.breakoutRooms.emptyRoom}
                       </span>
                     </ListItem>

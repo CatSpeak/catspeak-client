@@ -12,6 +12,11 @@ import {
   useStopVoucherMutation,
 } from "../api/vouchersApi"
 import VoucherStatusBadge from "../components/VoucherStatusBadge"
+import VoucherScopeCell from "../components/VoucherScopeCell"
+import {
+  canEditVoucher,
+  canManageVoucher,
+} from "../utils/voucherTargets"
 import VoucherConfigCard from "../components/detail/VoucherConfigCard"
 import VoucherStatsCard from "../components/detail/VoucherStatsCard"
 import VoucherRefundCard from "../components/detail/VoucherRefundCard"
@@ -37,7 +42,10 @@ const VoucherDetailPage = () => {
 
   // 2. Fetch voucher usage history
   const { data: fetchedUsagesData, isLoading: isLoadingUsages } =
-    useGetVoucherUsagesQuery({ voucherId: id, page: 1, pageSize: 20 })
+    useGetVoucherUsagesQuery(
+      { id, page: 1, pageSize: 20 },
+      { skip: !id || isVoucherError },
+    )
 
   // 3. Stop Voucher Mutation (BR-VC-GV-23)
   const [stopVoucherMutation, { isLoading: isStopping }] =
@@ -83,21 +91,19 @@ const VoucherDetailPage = () => {
   }
 
   const isActive = voucher?.status === "Active" || voucher?.status === 2
-  const isDraft =
-    voucher?.status === "Draft" ||
-    voucher?.status === 1 ||
-    voucher?.status === "BẢN NHÁP"
+  const canManage = canManageVoucher(voucher)
+  const canEdit = canEditVoucher(voucher)
 
   if (isLoadingVoucher) {
     return <VoucherDetailSkeleton />
   }
 
-  if (isVoucherError && !voucher) {
+  if (isVoucherError || !voucher) {
     return (
       <div className="flex-1 w-full flex items-center justify-center py-12 px-4 my-auto animate-in fade-in zoom-in-95 duration-200">
-        <FluentCard className="w-full max-w-md text-center flex flex-col items-center justify-center shadow-xs p-6">
+        <FluentCard className="w-full max-w-md text-center flex flex-col items-center justify-center shadow-sm p-6">
           <AlertCircle className="w-12 h-12 text-rose-500 mb-4" />
-          <h2 className="font-bold text-2xl text-primary tracking-tight mb-2">
+          <h2 className="font-bold text-2xl text-primary dark:text-white tracking-tight mb-2">
             {t?.vouchers?.notFound || "Không tìm thấy thông tin voucher"}
           </h2>
           <p className="text-base text-secondary mb-6 max-w-sm">
@@ -134,19 +140,19 @@ const VoucherDetailPage = () => {
         {/* Actions on Header */}
         <div className="flex items-center justify-end gap-2">
           {/* Active: Dừng sớm (BR-VC-GV-23) */}
-          {isActive && (
+          {canManage && isActive && (
             <PillButton
               type="button"
               variant="secondary"
-              textColor="#dc2626"
+              innerClassName="text-red-600 dark:text-red-400"
               onClick={() => setIsStopModalOpen(true)}
             >
               {t?.vouchers?.actions?.stopEarly || "Dừng sớm"}
             </PillButton>
           )}
 
-          {/* Draft: Chỉnh sửa */}
-          {isDraft && (
+          {/* Draft / Rejected (chưa dùng): Chỉnh sửa */}
+          {canEdit && (
             <PillButton
               type="button"
               variant="secondary"
@@ -158,6 +164,14 @@ const VoucherDetailPage = () => {
             </PillButton>
           )}
         </div>
+      </div>
+
+      {/* Phạm vi / Khóa học áp dụng */}
+      <div className="rounded-2xl border border-border bg-white px-4 py-3 dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-secondary dark:text-neutral-400">
+          {t?.vouchers?.table?.scopeTargets || "Phạm vi / Khóa học"}
+        </span>
+        <VoucherScopeCell voucher={voucher} />
       </div>
 
       {/* Top 2-Column Grid: Config & Deposit (Left) vs Stats & Refund (Right) */}

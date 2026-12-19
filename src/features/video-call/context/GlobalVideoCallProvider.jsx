@@ -1,6 +1,14 @@
-import React, { createContext, useContext, useState, useEffect } from "react"
+import React, {
+  useCallback,
+  useState,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  lazy,
+  Suspense,
+} from "react"
 import { useSelector, useDispatch } from "react-redux"
-import { LiveKitRoom } from "@livekit/components-react"
+import { LiveKitRoom, RoomContext } from "@livekit/components-react"
 import { useSidePanelState } from "@/features/video-call/hooks/useSidePanelState"
 import { leaveCall } from "@/store/slices/videoCallSlice"
 import { resolveCallPolicy } from "@/features/video-call/utils/callPolicy"
@@ -14,13 +22,66 @@ import {
   getUserPref,
   setUserPref,
 } from "@/features/video-call/utils/userPreferences"
-import GlobalCallContent from "./GlobalCallContent"
 import { useVideoCallAuthHeartbeat } from "@/features/video-call/hooks/useVideoCallAuthHeartbeat"
-import { MOCK_PARTICIPANTS } from "@/features/video-call/hooks/useParticipantList"
+import { GlobalVideoCallContext, IDLE_VALUE } from "./videoCallContext"
+
+// Preserve existing import path for legacy consumers outside video-call index
+// eslint-disable-next-line react-refresh/only-export-components
+export { GlobalVideoCallContext as VideoCallContext, useGlobalVideoCall } from "./videoCallContext"
+
+const GlobalCallContent = lazy(() => import("./GlobalCallContent"))
 
 const PREF_KEYS = {
   RECEIVE_SYSTEM_MSGS: "receiveSystemMsgs",
   JOIN_LEAVE_SOUND: "joinLeaveSound",
+}
+
+const EMPTY_CALL_SNAPSHOT = { room: null, value: null, sessionId: null }
+
+/**
+ * One-way bridge from <GlobalCallContent> (inside <LiveKitRoom>) to the app
+ * tree. Publishing only notifies its own subscribers, so GlobalCallContent can
+ * never re-render GlobalVideoCallProvider / LiveKitRoom / itself through this
+ * channel — the loop that caused minified React error #185.
+ */
+const createCallBridge = () => {
+  let snapshot = EMPTY_CALL_SNAPSHOT
+  const listeners = new Set()
+
+  const notify = () => {
+    listeners.forEach((listener) => listener())
+  }
+
+  return {
+    publish(room, value) {
+      const next = {
+        room: room ?? null,
+        value: value ?? null,
+        sessionId: value?.sessionId ?? null,
+      }
+      if (
+        snapshot.room === next.room &&
+        snapshot.value === next.value &&
+        snapshot.sessionId === next.sessionId
+      ) {
+        return
+      }
+      snapshot = next
+      notify()
+    },
+    clear() {
+      if (snapshot === EMPTY_CALL_SNAPSHOT) return
+      snapshot = EMPTY_CALL_SNAPSHOT
+      notify()
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    getSnapshot() {
+      return snapshot
+    },
+  }
 }
 
 const readPrefs = (accountId) => ({
@@ -35,196 +96,59 @@ const readPrefs = (accountId) => ({
   }),
 })
 
-// --- Idle context (no active call) ------------------------------------------
-
-const IDLE_VALUE = {
-  isInCall: false,
-  isPiP: false,
-  enterPiP: () => {},
-  exitPiP: () => {},
-  returnToCall: () => {},
-
-  showLeaveModal: false,
-  promptLeaveCall: () => {},
-  cancelLeaveCall: () => {},
-
-  participants: MOCK_PARTICIPANTS,
-  messages: [],
-  aiMessages: [],
-  addOptimisticAiMessage: () => {},
-  chatPublicAi: async () => {},
-  chatPrivateAi: async () => {},
-  startNewThread: () => {},
-  continueThread: () => {},
-  getConversationThread: () => [],
-  triggerStarterGreeting: () => {},
-  loadMoreMeetingSuggestions: () => {},
-
-  isConnected: false,
-  micOn: false,
-  cameraOn: false,
-  isTogglingMic: false,
-  isTogglingCam: false,
-  isTogglingScreenShare: false,
-
-  activeSidePanel: null,
-  setActiveSidePanel: () => {},
-
-  showChat: false,
-  setShowChat: () => {},
-  showParticipants: false,
-  setShowParticipants: () => {},
-  showVirtualBackground: false,
-  setShowVirtualBackground: () => {},
-  showAvatarPicker: false,
-  setShowAvatarPicker: () => {},
-
-  beautyOptions: {
-    smoothing: 0,
-    brightness: 0,
-    warmth: 0,
-    colorFilter: 0,
-    faceSlim: 0,
-    eyeEnlarge: 0,
-    eyeBrighten: 0,
-    teethWhiten: 0,
-  },
-  setBeautyOptions: () => {},
-  switchBeauty: () => {},
-  processorStatus: "idle",
-
-  isAISession: false,
-  showCC: false,
-  setShowCC: () => {},
-  showRoomSubtitles: false,
-  setShowRoomSubtitles: () => {},
-  subtitleSelectedLanguage: null,
-  setSubtitleSelectedLanguage: () => {},
-  isSubtitleActive: false,
-  isStartingSubtitles: false,
-  isStoppingSubtitles: false,
-  subtitleSupportedLangs: ["en", "vi"],
-  startSubtitles: async () => {},
-  stopSubtitles: async () => {},
-  changeSubtitleLanguage: async () => {},
-
-  lkRoomName: null,
-  speakingStatsMap: {},
-  roomTotalDuration: 0,
-  roomTotalStudentDuration: 0,
-  unreadRoomChat: 0,
-  unreadAiChat: 0,
-  isChatCollapsed: false,
-  isAiCollapsed: true,
-  setUnreadRoomChat: () => {},
-  setUnreadAiChat: () => {},
-  setIsChatCollapsed: () => {},
-  setIsAiCollapsed: () => {},
-  speakingAssistantEnabled: false,
-  setSpeakingAssistantEnabled: () => {},
-  activeChatTab: "room",
-  setActiveChatTab: () => {},
-  layoutMode: "grid",
-  setLayoutMode: () => {},
-  maxTiles: 16,
-  setMaxTiles: () => {},
-  hideEmptyTiles: false,
-  setHideEmptyTiles: () => {},
-
-  showRoomSettings: false,
-  setShowRoomSettings: () => {},
-  activeSettingsTab: "audio-video",
-  setActiveSettingsTab: () => {},
-  deviceSelection: null,
-  joinLeaveSound: false,
-  setJoinLeaveSound: () => {},
-  isRecording: false,
-  isTogglingRecording: false,
-  handleToggleRecording: () => {},
-  showStopModal: false,
-  confirmStopRecording: () => {},
-  cancelStopRecording: () => {},
-  egressId: null,
-  startedByAccountId: null,
-  recordingStatus: {
-    elapsedSeconds: 0,
-    formattedTime: "00:00",
-    totalUsedMb: 0,
-    limitMb: null,
-    usagePercent: 0,
-    isDanger: false,
-    isWarning: false,
-  },
-
-  // Safe fallback properties consumed by VideoCallRoomContent / sub-panels
-  user: null,
-  location: null,
-  sessionId: null,
-  room: null,
-  handleSendMessage: () => {},
-  isHost: false,
-  showSpeakingTimeBalance: false,
-  setShowSpeakingTimeBalance: () => {},
-  showStudentSpeakingWidget: false,
-  setShowStudentSpeakingWidget: () => {},
-  showBreakout: false,
-  setShowBreakout: () => {},
-  showTroubleshoot: false,
-  mediaActive: false,
-  mediaVideoId: null,
-  mediaTitle: "",
-  isMediaHost: false,
-  isStartingMedia: false,
-  isStoppingMedia: false,
-  startMedia: async () => false,
-  stopMedia: async () => false,
-  mediaPlayerRef: { current: null },
-  needsTapToSync: false,
-  syncError: null,
-  tapToSync: () => {},
-  reportSyncError: () => {},
-  showWatchTogether: false,
-  setShowWatchTogether: () => {},
-}
-
-const GlobalVideoCallContext = createContext(IDLE_VALUE)
-
-export const useGlobalVideoCall = () => {
-  const ctx = useContext(GlobalVideoCallContext)
-  return ctx || IDLE_VALUE
-}
-
-// Backward-compat alias (existing components import VideoCallContext)
-export { GlobalVideoCallContext as VideoCallContext }
-
-// Re-export navigate bridge (used by routesConfig RootLayout)
-export { useRegisterNavigate } from "@/features/video-call/hooks/useNavigateRef"
-
-// --- Idle Call Content -----------------------------------------------------
-
-const IdleCallContent = ({
+/**
+ * Isolated subscriber that mounts the fixed app tree. Only this component
+ * re-renders when GlobalCallContent publishes a new (lkRoom, value) pair.
+ */
+const BridgedVideoCallTree = ({
+  bridge,
+  callActive,
+  callInfo,
+  idleValue,
   children,
-  receiveSystemMsgs,
-  setReceiveSystemMsgs,
-  speakingAssistantEnabled,
-  setSpeakingAssistantEnabled,
-  joinLeaveSound,
-  setJoinLeaveSound,
-}) => (
-  <GlobalVideoCallContext.Provider
-    value={{
-      ...IDLE_VALUE,
-      receiveSystemMsgs,
-      setReceiveSystemMsgs,
-      speakingAssistantEnabled,
-      setSpeakingAssistantEnabled,
-      joinLeaveSound,
-      setJoinLeaveSound,
-    }}
-  >
-    {children}
-  </GlobalVideoCallContext.Provider>
-)
+}) => {
+  const activeCall = useSyncExternalStore(
+    bridge.subscribe,
+    bridge.getSnapshot,
+    bridge.getSnapshot,
+  )
+
+  const isSyncedForCurrentCall =
+    callActive &&
+    Boolean(activeCall.value) &&
+    (activeCall.sessionId ?? null) === (callInfo?.sessionId ?? null)
+
+  const effectiveValue = useMemo(() => {
+    if (!callActive) return idleValue
+    if (isSyncedForCurrentCall) {
+      return { ...activeCall.value, isCallReady: true }
+    }
+    // Tokens are already in Redux but the lazy call chunk has not synced yet.
+    // Keep the app tree mounted with a usable identity so no consumer redirects
+    // to "/" while the chunk loads.
+    return {
+      ...idleValue,
+      isInCall: true,
+      isCallReady: false,
+      user: callInfo?.user ?? null,
+      room: callInfo?.roomData ?? null,
+      sessionId: callInfo?.sessionId ?? null,
+    }
+  }, [callActive, isSyncedForCurrentCall, activeCall.value, idleValue, callInfo])
+
+  const roomContextValue =
+    callActive && isSyncedForCurrentCall
+      ? activeCall.room ?? undefined
+      : undefined
+
+  return (
+    <RoomContext.Provider value={roomContextValue}>
+      <GlobalVideoCallContext.Provider value={effectiveValue}>
+        {children}
+      </GlobalVideoCallContext.Provider>
+    </RoomContext.Provider>
+  )
+}
 
 // --- Main Provider ----------------------------------------------------------
 
@@ -297,71 +221,113 @@ export const GlobalVideoCallProvider = ({ children }) => {
     return unsubscribe
   }, [isInCall, callInfo, dispatch])
 
-  if (!isInCall || !livekitToken) {
-    return (
-      <IdleCallContent
-        receiveSystemMsgs={receiveSystemMsgs}
-        setReceiveSystemMsgs={setReceiveSystemMsgs}
-        speakingAssistantEnabled={speakingAssistantEnabled}
-        setSpeakingAssistantEnabled={setSpeakingAssistantEnabled}
-        joinLeaveSound={joinLeaveSound}
-        setJoinLeaveSound={setJoinLeaveSound}
-      >
-        {children}
-      </IdleCallContent>
+  const idleValue = useMemo(
+    () => ({
+      ...IDLE_VALUE,
+      receiveSystemMsgs,
+      setReceiveSystemMsgs,
+      speakingAssistantEnabled,
+      setSpeakingAssistantEnabled,
+      joinLeaveSound,
+      setJoinLeaveSound,
+    }),
+    [receiveSystemMsgs, speakingAssistantEnabled, joinLeaveSound],
+  )
+
+  // Stable bridge + stable callbacks: publishing (lkRoom, value) never calls
+  // setState on this provider.
+  const [bridge] = useState(() => createCallBridge())
+
+  const handleCallSync = useCallback(
+    (room, value) => {
+      bridge.publish(room, value)
+    },
+    [bridge],
+  )
+
+  const handleCallClear = useCallback(() => {
+    bridge.clear()
+  }, [bridge])
+
+  // Stable LiveKitRoom callbacks: re-rendering the provider must not hand the
+  // room new handler identities on every render (RC-03).
+  const handleRoomDisconnected = useCallback((reason) => {
+    console.error(
+      "[GlobalVideoCallProvider] LiveKitRoom onDisconnected:",
+      reason,
     )
-  }
+  }, [])
+
+  const handleRoomError = useCallback((err) => {
+    console.error("[GlobalVideoCallProvider] LiveKitRoom onError:", {
+      name: err?.name,
+      message: err?.message,
+      stack: err?.stack,
+      raw: err,
+    })
+  }, [])
+
+  const callActive = Boolean(isInCall && livekitToken)
 
   const isMobileDevice =
     typeof window !== "undefined" &&
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
-  const callPolicy = resolveCallPolicy(
-    callInfo?.egressProfile,
-    callInfo?.highQuality ?? false,
+  const callPolicy = useMemo(
+    () =>
+      resolveCallPolicy(
+        callInfo?.egressProfile,
+        callInfo?.highQuality ?? false,
+      ),
+    [callInfo?.egressProfile, callInfo?.highQuality],
   )
 
-  const roomOptions = buildRoomOptions(callPolicy, {
-    simulcast: !isMobileDevice,
-  })
+  const roomOptions = useMemo(
+    () => buildRoomOptions(callPolicy, { simulcast: !isMobileDevice }),
+    [callPolicy, isMobileDevice],
+  )
 
   return (
-    <LiveKitRoom
-      key={callInfo?.sessionId}
-      serverUrl={livekitServerUrl}
-      token={livekitToken}
-      connect={true}
-      audio={callInfo?.initMicOn ?? false}
-      video={callInfo?.initCamOn ?? false}
-      className="contents"
-      options={roomOptions}
-      onDisconnected={(reason) => {
-        console.error(
-          "[GlobalVideoCallProvider] LiveKitRoom onDisconnected:",
-          reason,
-        )
-      }}
-      onError={(err) => {
-        console.error("[GlobalVideoCallProvider] LiveKitRoom onError:", {
-          name: err?.name,
-          message: err?.message,
-          stack: err?.stack,
-          raw: err,
-        })
-      }}
-    >
-      <GlobalCallContent
-        ContextProvider={GlobalVideoCallContext.Provider}
-        receiveSystemMsgs={receiveSystemMsgs}
-        setReceiveSystemMsgs={setReceiveSystemMsgs}
-        joinLeaveSound={joinLeaveSound}
-        setJoinLeaveSound={setJoinLeaveSound}
-        panelState={panelState}
-        speakingAssistantEnabled={speakingAssistantEnabled}
-        setSpeakingAssistantEnabled={setSpeakingAssistantEnabled}
+    <>
+      {/* One fixed position for the app tree: entering/leaving a call never
+          unmounts AppRouter, presence, SignalR or Firestore listeners. */}
+      <BridgedVideoCallTree
+        bridge={bridge}
+        callActive={callActive}
+        callInfo={callInfo}
+        idleValue={idleValue}
       >
         {children}
-      </GlobalCallContent>
-    </LiveKitRoom>
+      </BridgedVideoCallTree>
+
+      {callActive && (
+        <LiveKitRoom
+          key={callInfo?.sessionId}
+          serverUrl={livekitServerUrl}
+          token={livekitToken}
+          connect={true}
+          audio={callInfo?.initMicOn ?? false}
+          video={callInfo?.initCamOn ?? false}
+          className="contents"
+          options={roomOptions}
+          onDisconnected={handleRoomDisconnected}
+          onError={handleRoomError}
+        >
+          <Suspense fallback={null}>
+            <GlobalCallContent
+              receiveSystemMsgs={receiveSystemMsgs}
+              setReceiveSystemMsgs={setReceiveSystemMsgs}
+              joinLeaveSound={joinLeaveSound}
+              setJoinLeaveSound={setJoinLeaveSound}
+              panelState={panelState}
+              speakingAssistantEnabled={speakingAssistantEnabled}
+              setSpeakingAssistantEnabled={setSpeakingAssistantEnabled}
+              onSync={handleCallSync}
+              onClear={handleCallClear}
+            />
+          </Suspense>
+        </LiveKitRoom>
+      )}
+    </>
   )
 }

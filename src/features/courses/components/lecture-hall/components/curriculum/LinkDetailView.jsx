@@ -4,6 +4,10 @@ import { IconButton, PillButton } from '@/shared/components/ui/buttons'
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getDisplayData } from "../../utils/curriculumUtils"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import {
+  getSafeExternalHttpUrl,
+  getYouTubeVideoId,
+} from "@/shared/utils/safeUrl"
 
 const LinkDetailView = ({ itemData, onBack }) => {
   const { t, language } = useLanguage()
@@ -11,34 +15,21 @@ const LinkDetailView = ({ itemData, onBack }) => {
   const dict = t.courses.lectureHall
 
   const linkItem = itemData?.meta
+  // CS-21: never render `javascript:`/`data:` URLs into `href`.
+  const safeLinkUrl = useMemo(
+    () => getSafeExternalHttpUrl(linkItem),
+    [linkItem],
+  )
 
-  const youtubeId = useMemo(() => {
-    if (!linkItem) return null
-    let result = null
-    try {
-      const url = new URL(linkItem.trim())
-      if (url.hostname.includes("youtube.com")) {
-        if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
-        else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
-        else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (url.hostname.includes("youtu.be")) {
-        result = url.pathname.slice(1)
-      }
-    } catch {
-      result = null
-    }
-
-    if (!result) {
-      const match = linkItem.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/)
-      result = match ? match[1] : null
-    }
-
-    return result
-  }, [linkItem])
+  // CS-21: only a real YouTube host may enable the embed branch.
+  const youtubeId = useMemo(
+    () => (safeLinkUrl ? getYouTubeVideoId(safeLinkUrl) : null),
+    [safeLinkUrl],
+  )
 
   const locale = language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US"
   const displayData = itemData ? getDisplayData(itemData, { ...dict.curriculum, noTitle: dict.postDetail.noTitle }, locale, formatDateTime) : null
-  const isYoutubeLink = youtubeId !== null;
+  const isYoutubeLink = Boolean(safeLinkUrl && youtubeId);
 
   if (!itemData) {
     return (
@@ -75,14 +66,18 @@ const LinkDetailView = ({ itemData, onBack }) => {
               <h2 className="text-xl sm:text-2xl font-semibold text-[#1A1A1A] dark:text-white truncate">
                 {displayData?.title || itemData.title}
               </h2>
-              <a
-                href={linkItem}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-lg text-[#0e6eec] dark:text-blue-400 hover:underline break-all"
-              >
-                {linkItem || displayData?.meta || ""}
-              </a>
+              {safeLinkUrl ? (
+                <a
+                  href={safeLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-lg text-[#0e6eec] dark:text-blue-400 hover:underline break-all"
+                >
+                  {linkItem || displayData?.meta || ""}
+                </a>
+              ) : (
+                <span className="text-lg break-all">{linkItem || displayData?.meta || ""}</span>
+              )}
             </div>
           </div>
 
@@ -92,11 +87,8 @@ const LinkDetailView = ({ itemData, onBack }) => {
 
           <PillButton
             onClick={() => {
-              let urlToOpen = linkItem;
-              if (urlToOpen && !/^https?:\/\//i.test(urlToOpen)) {
-                urlToOpen = 'https://' + urlToOpen;
-              }
-              window.open(urlToOpen, "_blank");
+              if (!safeLinkUrl) return
+              window.open(safeLinkUrl, "_blank", "noopener,noreferrer");
             }}
             startIcon={<ExternalLink size={18} />}
             className="w-fit"
@@ -118,7 +110,7 @@ const LinkDetailView = ({ itemData, onBack }) => {
                 </div>
                 <p className="mt-3 text-sm text-[#6B7280] dark:text-gray-400">
                   {dict.linkPage?.videoNotLoading || "Video không hiển thị?"}{" "}
-                  <a href={linkItem} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
+                  <a href={safeLinkUrl} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
                     {dict.linkPage?.openInNewTab || "Mở trong tab mới"}
                   </a>
                 </p>

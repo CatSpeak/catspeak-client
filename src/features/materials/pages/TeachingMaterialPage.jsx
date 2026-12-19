@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   LayoutGrid,
   ChevronDown,
@@ -21,6 +21,7 @@ import MoveMaterialModal from "../components/teaching-material/MoveMaterialModal
 import RenameMaterialModal from "../components/teaching-material/RenameMaterialModal";
 import BulkActionBar from "../components/teaching-material/BulkActionBar";
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal";
+import { downloadFile } from "../utils/materialUtils";
 import TextInput from "@/shared/components/ui/inputs/TextInput";
 import Dropdown from "@/shared/components/ui/Dropdown";
 import { IconButton, PillButton } from "@/shared/components/ui/buttons";
@@ -30,7 +31,6 @@ import {
   useGetPersonalMaterialsQuery,
   useGetBookmarkedMaterialsQuery,
   useRecordMaterialDownloadMutation,
-  useGetPersonalMaterialByIdQuery,
   useGetFolderTreeQuery,
   useBookmarkFolderMutation,
   useBookmarkMaterialMutation,
@@ -97,8 +97,12 @@ const TeachingMaterialPage = () => {
     : "date";
   const actualSortOrder = sortField === "oldest" ? "asc" : sortDir || "desc";
 
-  const { data: regularMaterialsData, isLoading: isRegularLoading } =
-    useGetPersonalMaterialsQuery(
+  const {
+    data: regularMaterialsData,
+    isLoading: isRegularLoading,
+    isError: isRegularError,
+    refetch: refetchRegularMaterials,
+  } = useGetPersonalMaterialsQuery(
       {
         folderId,
         keyword: searchQuery,
@@ -110,8 +114,12 @@ const TeachingMaterialPage = () => {
       { skip: filterMode === "bookmark" && !folderId },
     );
 
-  const { data: bookmarkedMaterialsData, isLoading: isBookmarkLoading } =
-    useGetBookmarkedMaterialsQuery(
+  const {
+    data: bookmarkedMaterialsData,
+    isLoading: isBookmarkLoading,
+    isError: isBookmarkError,
+    refetch: refetchBookmarkedMaterials,
+  } = useGetBookmarkedMaterialsQuery(
       {
         keyword: searchQuery,
         sortBy: actualSortBy,
@@ -128,12 +136,15 @@ const TeachingMaterialPage = () => {
   const isLoading =
     filterMode === "bookmark" && !folderId
       ? isBookmarkLoading
-      : isRegularLoading;
-
-  const { data: folderDetailRes } = useGetPersonalMaterialByIdQuery(folderId, {
-    skip: !folderId,
-  });
-  const folderDetail = folderDetailRes?.data || folderDetailRes;
+      : isRegularLoading
+  const isError =
+    filterMode === "bookmark" && !folderId
+      ? isBookmarkError
+      : isRegularError
+  const refetchMaterials =
+    filterMode === "bookmark" && !folderId
+      ? refetchBookmarkedMaterials
+      : refetchRegularMaterials;
 
   const { data: treeData } = useGetFolderTreeQuery();
   const rawFoldersTree = useMemo(
@@ -231,27 +242,27 @@ const TeachingMaterialPage = () => {
   }, [responseData.materials]);
   const materials = useMemo(() => [...folders, ...files], [folders, files]);
 
-  useEffect(() => {
-    if (selectedItem) {
-      const isFolder = !selectedItem.fileName && !selectedItem.fileUrl;
-      const updatedItem = materials.find((m) => {
-        const mIsFolder = !m.fileName && !m.fileUrl;
-        return m.id === selectedItem.id && mIsFolder === isFolder;
-      });
-      if (
-        updatedItem &&
-        (updatedItem.downloadCount !== selectedItem.downloadCount ||
-          updatedItem.viewCount !== selectedItem.viewCount ||
-          updatedItem.isPublic !== selectedItem.isPublic ||
-          updatedItem.allowDownload !== selectedItem.allowDownload)
-      ) {
-        setSelectedItem({
-          ...updatedItem,
-          type: selectedItem.type || updatedItem.type,
-        });
-      }
+  const currentSelectedItem = useMemo(() => {
+    if (!selectedItem) return null;
+    const isFolder = !selectedItem.fileName && !selectedItem.fileUrl;
+    const updatedItem = materials.find((m) => {
+      const mIsFolder = !m.fileName && !m.fileUrl;
+      return m.id === selectedItem.id && mIsFolder === isFolder;
+    });
+    if (
+      updatedItem &&
+      (updatedItem.downloadCount !== selectedItem.downloadCount ||
+        updatedItem.viewCount !== selectedItem.viewCount ||
+        updatedItem.isPublic !== selectedItem.isPublic ||
+        updatedItem.allowDownload !== selectedItem.allowDownload)
+    ) {
+      return {
+        ...updatedItem,
+        type: selectedItem.type || updatedItem.type,
+      };
     }
-  }, [materialsData, selectedItem, materials]);
+    return selectedItem;
+  }, [selectedItem, materials]);
 
   return (
     <div
@@ -267,62 +278,61 @@ const TeachingMaterialPage = () => {
         handleContextMenu(e);
       }}
     >
-      <Breadcrumb
-        className="mb-4 flex-wrap"
-        items={[
-          {
-            label: t.materials.home,
-            onClick: () => navigate("/"),
-          },
-          {
-            label: t.materials.title,
-            onClick: folderId
-              ? () => navigate("/workspace/materials")
-              : undefined,
-          },
-          ...(folderPath
-            ? folderPath.map((folder) => ({
-                label: folder.folderName || t.materials.folder,
-                onClick: () =>
-                  navigate(`/workspace/materials/${folder.folderId}`),
-              }))
-            : folderId
-              ? [
-                  {
-                    label:
-                      folderDetail?.folderName ||
-                      folderDetail?.title ||
-                      t.materials.folder,
-                    onClick: () => navigate(`/workspace/materials/${folderId}`),
-                  },
-                ]
-              : []),
-        ]}
-      />
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <Breadcrumb
+          className="flex-wrap"
+          items={[
+            {
+              label: t.materials.home,
+              onClick: () => navigate("/"),
+            },
+            {
+              label: t.materials.title,
+              onClick: folderId
+                ? () => navigate("/workspace/materials")
+                : undefined,
+            },
+            ...(folderPath
+              ? folderPath.map((folder) => ({
+                  label: folder.folderName || t.materials.folder,
+                  onClick: () =>
+                    navigate(`/workspace/materials/${folder.folderId}`),
+                }))
+              : folderId
+                ? [
+                    {
+                      label: t.materials.folder,
+                      onClick: () =>
+                        navigate(`/workspace/materials/${folderId}`),
+                    },
+                  ]
+                : []),
+          ]}
+        />
 
-      {/* Header actions */}
-      <div className="mb-4 flex w-full flex-row gap-2 md:hidden">
-        <PillButton
-          variant="outline"
-          roundedClass="rounded-xl"
-          borderColor="#6E0009"
-          textColor="#6E0009"
-          startIcon={<FolderPlus className="h-4 w-4 shrink-0" />}
-          className="!h-10 min-w-0 flex-1 px-2 text-sm"
-          onClick={() => setIsCreateFolderOpen(true)}
-        >
-          {t.materials.createFolder}
-        </PillButton>
+        {/* Header actions — always visible on every breakpoint */}
+        <div className="flex w-full flex-row gap-2 md:w-auto md:flex-none">
+          <PillButton
+            variant="outline"
+            roundedClass="rounded-xl"
+            startIcon={<FolderPlus className="h-4 w-4 shrink-0" />}
+            innerClassName="border-[#6E0009] text-[#6E0009] dark:border-[#FF7A8A] dark:text-[#FF7A8A] dark:hover:bg-red-950/30 dark:group-hover/pill:bg-red-950/30"
+            className="!h-10 min-w-0 flex-1 px-2 text-sm md:flex-none md:px-4"
+            onClick={() => setIsCreateFolderOpen(true)}
+          >
+            {t.materials.createFolder}
+          </PillButton>
 
-        <PillButton
-          roundedClass="rounded-xl"
-          bgColor="#6E0009"
-          startIcon={<Upload className="h-4 w-4 shrink-0" />}
-          className="!h-10 min-w-0 flex-1 px-2 text-sm"
-          onClick={() => setIsUploadMaterialOpen(true)}
-        >
-          {t.materials.uploadMaterial}
-        </PillButton>
+          <PillButton
+            roundedClass="rounded-xl"
+            bgColor="#6E0009"
+            startIcon={<Upload className="h-4 w-4 shrink-0" />}
+            className="!h-10 min-w-0 flex-1 px-2 text-sm md:flex-none md:px-4"
+            onClick={() => setIsUploadMaterialOpen(true)}
+          >
+            {t.materials.uploadMaterial}
+          </PillButton>
+        </div>
       </div>
 
       {/* Search and Filters */}
@@ -333,16 +343,20 @@ const TeachingMaterialPage = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.materials.searchPlaceholder}
             containerClassName="w-full min-w-0 md:max-w-[448px]"
-            className="!h-10 !w-full !rounded-xl border-[#E3BEBA] py-[22px]"
+            className="!h-10 !w-full !rounded-xl border-[#E3BEBA] dark:border-[#3F3F3F] py-[22px]"
             icon={Search}
           />
 
           <PillButton
             variant={filterMode ? "solid" : "outline"}
             roundedClass="rounded-xl"
-            borderColor={filterMode ? "transparent" : "#E3BEBA"}
             bgColor={filterMode ? "#6E0009" : undefined}
-            textColor={filterMode ? "white" : "#5B403E"}
+            textColor={filterMode ? "white" : undefined}
+            innerClassName={
+              filterMode
+                ? ""
+                : "border-[#E3BEBA] text-[#5B403E] dark:border-[#3F3F3F] dark:text-neutral-200 dark:bg-[#1A1A1A] dark:hover:bg-[#272727] dark:group-hover/pill:bg-[#272727] dark:group-hover/pill:border-[#525252]"
+            }
             className="!h-10 hidden shrink-0 md:inline-flex"
             startIcon={<ListFilter className="h-4 w-4 shrink-0" />}
             onClick={() => setIsFilterModalOpen(true)}
@@ -355,9 +369,13 @@ const TeachingMaterialPage = () => {
           <PillButton
             variant={filterMode ? "solid" : "outline"}
             roundedClass="rounded-xl"
-            borderColor={filterMode ? "transparent" : "#E3BEBA"}
             bgColor={filterMode ? "#6E0009" : undefined}
-            textColor={filterMode ? "white" : "#5B403E"}
+            textColor={filterMode ? "white" : undefined}
+            innerClassName={
+              filterMode
+                ? ""
+                : "border-[#E3BEBA] text-[#5B403E] dark:border-[#3F3F3F] dark:text-neutral-200 dark:bg-[#1A1A1A] dark:hover:bg-[#272727] dark:group-hover/pill:bg-[#272727] dark:group-hover/pill:border-[#525252]"
+            }
             className="!h-10 min-w-0 flex-1 px-2 text-sm md:hidden"
             startIcon={<ListFilter className="h-4 w-4 shrink-0" />}
             onClick={() => setIsFilterModalOpen(true)}
@@ -366,16 +384,16 @@ const TeachingMaterialPage = () => {
               {t.materials.filter} {filterMode ? `(1)` : ""}
             </span>
           </PillButton>
-          <div className="flex h-10 shrink-0 items-center rounded-xl border border-[#E3BEBA] bg-[#F3F3F3] p-1">
+          <div className="flex h-10 shrink-0 items-center rounded-xl border border-[#E3BEBA] bg-[#F3F3F3] p-1 dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
             <IconButton
               variant="iconOnly"
               size="sm"
               aria-label={t.materials.gridView || "Grid view"}
-              className={`!h-[30px] !rounded-[8px] px-3 transition-colors hover:bg-[#E3BEBA] ${viewLayout === "grid" ? "bg-[#F9F9F9]" : ""}`}
+              className={`!h-[30px] !rounded-[8px] px-3 transition-colors hover:bg-[#E3BEBA] dark:hover:bg-[#272727] ${viewLayout === "grid" ? "bg-[#F9F9F9] dark:bg-[#2C2C2C]" : ""}`}
               onClick={() => setViewLayout("grid")}
             >
               <LayoutGrid
-                className={`h-4 w-4 ${viewLayout === "grid" ? "text-[#6E0009]" : "text-[#5B403E]"}`}
+                className={`h-4 w-4 ${viewLayout === "grid" ? "text-[#6E0009] dark:text-[#FF7A8A]" : "text-[#5B403E] dark:text-neutral-300"}`}
               />
             </IconButton>
 
@@ -383,11 +401,11 @@ const TeachingMaterialPage = () => {
               variant="iconOnly"
               size="sm"
               aria-label={t.materials.listView || "List view"}
-              className={`!h-[30px] !rounded-[8px] px-3 transition-colors hover:bg-[#E3BEBA] ${viewLayout === "list" ? "bg-[#F9F9F9]" : ""}`}
+              className={`!h-[30px] !rounded-[8px] px-3 transition-colors hover:bg-[#E3BEBA] dark:hover:bg-[#272727] ${viewLayout === "list" ? "bg-[#F9F9F9] dark:bg-[#2C2C2C]" : ""}`}
               onClick={() => setViewLayout("list")}
             >
               <TableProperties
-                className={`h-4 w-4 ${viewLayout === "list" ? "text-[#6E0009]" : "text-[#5B403E]"}`}
+                className={`h-4 w-4 ${viewLayout === "list" ? "text-[#6E0009] dark:text-[#FF7A8A]" : "text-[#5B403E] dark:text-neutral-300"}`}
               />
             </IconButton>
           </div>
@@ -410,12 +428,11 @@ const TeachingMaterialPage = () => {
                 onClick={toggle}
                 variant="outline"
                 roundedClass="rounded-xl"
-                borderColor="#E3BEBA"
-                textColor="#5B403E"
+                innerClassName="border-[#E3BEBA] text-[#5B403E] dark:border-[#3F3F3F] dark:text-neutral-200 dark:bg-[#1A1A1A] dark:hover:bg-[#272727] dark:group-hover/pill:bg-[#272727] dark:group-hover/pill:border-[#525252]"
                 className="!h-10 min-w-0 flex-1 sm:flex-none"
                 endIcon={
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[#5B403E] transition-transform ${isOpen ? "rotate-180" : ""}`}
+                    className={`h-4 w-4 shrink-0 text-[#5B403E] dark:text-neutral-300 transition-transform ${isOpen ? "rotate-180" : ""}`}
                   />
                 }
               >
@@ -428,21 +445,37 @@ const TeachingMaterialPage = () => {
         </div>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center py-20 gap-4 text-center"
+        >
+          <p className="text-lg font-medium text-[#5B403E] dark:text-neutral-300">
+            {t.materials.materialsLoadFailed || "Không thể tải tài liệu"}
+          </p>
+          <p className="text-[#5B403E] dark:text-neutral-300">
+            {t.materials.materialsLoadRetry ||
+              "Vui lòng kiểm tra kết nối và thử lại."}
+          </p>
+          <PillButton onClick={() => refetchMaterials?.()}>
+            {t.materials.retry || "Thử lại"}
+          </PillButton>
+        </div>
+      ) : isLoading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4">
           <LoadingSpinner />
-          <span className="text-[#5B403E]">{t.materials.loading}</span>
+          <span className="text-[#5B403E] dark:text-neutral-300">{t.materials.loading}</span>
         </div>
       ) : (searchQuery || filterMode) && materials.length === 0 ? (
         <div className="mt-4">
           {searchQuery && (
             <div className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#1A1C1C]">
+              <h2 className="text-2xl font-semibold text-[#1A1C1C] dark:text-white">
                 {t.materials.searchResults}
               </h2>
-              <p className="text-base text-[#5B403E]">
+              <p className="text-base text-[#5B403E] dark:text-neutral-300">
                 {t.materials.zeroResults}{" "}
-                <span className="font-bold text-[#6E0009]">
+                <span className="font-bold text-[#6E0009] dark:text-[#FF7A8A]">
                   "{searchQuery}"
                 </span>
               </p>
@@ -459,11 +492,11 @@ const TeachingMaterialPage = () => {
         </div>
       ) : materials.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4 opacity-70">
-          <FolderPlus className="w-16 h-16 text-[#E3BEBA]" />
-          <p className="text-lg font-medium text-[#5B403E]">
+          <FolderPlus className="w-16 h-16 text-[#E3BEBA] dark:text-neutral-500" />
+          <p className="text-lg font-medium text-[#5B403E] dark:text-neutral-300">
             {t.materials.emptyFolder}
           </p>
-          <p className="text-[#5B403E] text-center max-w-md">
+          <p className="text-[#5B403E] dark:text-neutral-300 text-center max-w-md">
             {t.materials.uploadPrompt}
           </p>
         </div>
@@ -471,15 +504,15 @@ const TeachingMaterialPage = () => {
         <>
           {searchQuery && materials.length > 0 && (
             <div className="mb-8 mt-4">
-              <h2 className="text-2xl font-semibold text-[#1A1C1C]">
+              <h2 className="text-2xl font-semibold text-[#1A1C1C] dark:text-white">
                 {t.materials.searchResults}
               </h2>
-              <p className="text-base text-[#5B403E]">
+              <p className="text-base text-[#5B403E] dark:text-neutral-300">
                 {t.materials.foundResults.replace(
                   "{{count}}",
                   materials.length,
                 )}{" "}
-                <span className="font-bold text-[#6E0009]">
+                <span className="font-bold text-[#6E0009] dark:text-[#FF7A8A]">
                   "{searchQuery}"
                 </span>
               </p>
@@ -489,7 +522,7 @@ const TeachingMaterialPage = () => {
           {/* Folders Section */}
           {folders.length > 0 && (
             <div className="space-y-4 mb-6">
-              <h2 className="text-2xl font-semibold text-[#1A1C1C]">
+              <h2 className="text-2xl font-semibold text-[#1A1C1C] dark:text-white">
                 {t.materials.folders}
               </h2>
               <div
@@ -546,6 +579,15 @@ const TeachingMaterialPage = () => {
                     }}
                     onDelete={() => {
                       const fId = folder.id || folder.folderId;
+                      // Never point the impact query at a folder that is no
+                      // longer in the current listing (e.g. a stale id left
+                      // over from a previous deletion).
+                      if (
+                        !fId ||
+                        !folders.some((f) => String(f.id) === String(fId))
+                      ) {
+                        return;
+                      }
                       setImpactFolderId(fId);
                       setDeletingItem({
                         id: fId,
@@ -572,7 +614,7 @@ const TeachingMaterialPage = () => {
           {/* Recent Files Section */}
           {files.length > 0 && (
             <div className="space-y-4">
-              <h2 className="text-2xl font-semibold text-[#1A1C1C]">
+              <h2 className="text-2xl font-semibold text-[#1A1C1C] dark:text-white">
                 {searchQuery ? t.materials.files : t.materials.recentFiles}
               </h2>
               <div
@@ -625,6 +667,7 @@ const TeachingMaterialPage = () => {
                       setIsRenameModalOpen(true);
                     }}
                     onDelete={() => {
+                      setImpactFolderId(null);
                       setDeletingItem({
                         id: file.id,
                         name: file.fileName || file.name,
@@ -635,30 +678,7 @@ const TeachingMaterialPage = () => {
                     }}
                     onBookmark={() => handleBookmark(file, "file")}
                     onDownload={async () => {
-                      if (file.fileUrl) {
-                        recordDownload(file.id);
-                        try {
-                          const response = await fetch(file.fileUrl);
-                          if (!response.ok)
-                            throw new Error("Network response was not ok");
-                          const blob = await response.blob();
-                          const url = window.URL.createObjectURL(blob);
-                          const link = document.createElement("a");
-                          link.href = url;
-                          link.download =
-                            file.fileName || file.name || "download";
-                          document.body.appendChild(link);
-                          link.click();
-                          link.remove();
-                          window.URL.revokeObjectURL(url);
-                        } catch (error) {
-                          console.error(
-                            "Download failed, falling back to new tab:",
-                            error,
-                          );
-                          window.open(file.fileUrl, "_blank");
-                        }
-                      }
+                      await downloadFile(file, recordDownload);
                     }}
                   />
                 ))}
@@ -683,7 +703,7 @@ const TeachingMaterialPage = () => {
       <ShareMaterialModal
         open={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
-        item={selectedItem}
+        item={currentSelectedItem}
       />
 
       <DeleteFolderModal
@@ -718,12 +738,13 @@ const TeachingMaterialPage = () => {
       <FileDetailModal
         open={isFileDetailOpen}
         onClose={() => setIsFileDetailOpen(false)}
-        item={selectedItem}
+        item={currentSelectedItem}
         onDelete={() => {
           setIsFileDetailOpen(false);
+          setImpactFolderId(null);
           setDeletingItem({
-            id: selectedItem.id,
-            name: selectedItem.fileName || selectedItem.name,
+            id: currentSelectedItem.id,
+            name: currentSelectedItem.fileName || currentSelectedItem.name,
             count: 0,
             type: "file",
           });
@@ -740,7 +761,8 @@ const TeachingMaterialPage = () => {
       <FilePreviewModal
         open={isFilePreviewOpen}
         onClose={() => setIsFilePreviewOpen(false)}
-        item={selectedItem}
+        item={currentSelectedItem}
+        isOwner
       />
 
       <MoveMaterialModal
@@ -750,13 +772,13 @@ const TeachingMaterialPage = () => {
           setSelectedItem(null);
         }}
         items={
-          selectedItems.length > 0 && !selectedItem
+          selectedItems.length > 0 && !currentSelectedItem
             ? selectedItems
-            : selectedItem
+            : currentSelectedItem
               ? [
                   {
-                    ...selectedItem,
-                    _type: selectedItem.fileName ? "file" : "folder",
+                    ...currentSelectedItem,
+                    _type: currentSelectedItem.fileName ? "file" : "folder",
                   },
                 ]
               : []
@@ -772,7 +794,7 @@ const TeachingMaterialPage = () => {
       <RenameMaterialModal
         open={isRenameModalOpen}
         onClose={() => setIsRenameModalOpen(false)}
-        item={selectedItem}
+        item={currentSelectedItem}
       />
 
       <ContextMenu
@@ -807,6 +829,7 @@ const TeachingMaterialPage = () => {
         selectedCount={selectedItems.length}
         onClearSelection={() => setSelectedItems([])}
         onDelete={() => {
+          setImpactFolderId(null);
           if (selectedItems.length === 1) {
             setDeletingItem({
               id: selectedItems[0].id || selectedItems[0].folderId,
@@ -854,24 +877,8 @@ const TeachingMaterialPage = () => {
             return;
           }
 
-          filesToDownload.forEach(async (file) => {
-            recordDownload(file.id);
-            try {
-              const response = await fetch(file.fileUrl);
-              if (!response.ok) throw new Error("Network response was not ok");
-              const blob = await response.blob();
-              const url = window.URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = file.fileName || file.name || "download";
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
-              window.URL.revokeObjectURL(url);
-            } catch (error) {
-              console.error("Download failed, falling back to new tab:", error);
-              window.open(file.fileUrl, "_blank");
-            }
+          filesToDownload.forEach((file) => {
+            downloadFile(file, recordDownload);
           });
 
           toast.success(

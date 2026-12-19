@@ -93,7 +93,7 @@ const TaskItem = ({ task, onRemove }) => {
   useEffect(() => {
     if (isDone) {
       const timer = setTimeout(() => {
-        onRemove(task.id)
+        onRemove?.(task.id)
       }, 5000)
       return () => clearTimeout(timer)
     }

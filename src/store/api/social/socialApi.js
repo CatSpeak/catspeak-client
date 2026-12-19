@@ -3,12 +3,19 @@ import { createReauthBaseQuery } from "../baseApi"
 import { getBrowserTimeZone } from "@/shared/constants/timezones"
 import { defaultParamsSerializer } from "../utils/paramsSerializer"
 
+// Public-only read endpoints that intentionally omit Authorization so logged-in
+// users also receive Cloudflare Edge Cache (Cache-Control: public, s-maxage).
+const PUBLIC_CACHEABLE_ENDPOINTS = new Set([
+  "getLandingPosts",
+  "getPublicPostBySlug",
+])
+
 const socialRawBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_SOCIAL_API_BASE_URL || "/api/social",
   paramsSerializer: defaultParamsSerializer,
-  prepareHeaders: (headers, { getState }) => {
+  prepareHeaders: (headers, { getState, endpoint }) => {
     const token = getState().auth.token
-    if (token) {
+    if (token && !PUBLIC_CACHEABLE_ENDPOINTS.has(endpoint)) {
       headers.set("authorization", `Bearer ${token}`)
     }
 
@@ -41,6 +48,8 @@ export const socialApi = createApi({
     "Post",
     "PostReactions",
     "Topic",
+    "Trending",
+    "RecentSearch",
     "PostComment",
     "PostMedia",
     "Conversations",

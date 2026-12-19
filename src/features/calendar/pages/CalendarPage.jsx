@@ -21,10 +21,6 @@ import {
   openInNewTab,
 } from "@/shared/utils/locationLink"
 import {
-  WorkshopCarousel,
-  WorkshopJugglingCarousel,
-} from "@/features/workshops"
-import {
   CreateRoomModal,
   JoinRoomModal,
   AISessionSettingsModal,
@@ -34,16 +30,22 @@ import { useCreateAISessionMutation } from "@/store/api/roomsApi"
 import { leaveCall } from "@/store/slices/videoCallSlice"
 import { selectIsAuthenticated } from "@/store/slices/authSlice"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
+import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import SwitchCallModal from "@/features/video-call/components/SwitchCallModal"
+import {
+  formatCalendarMonthTitle,
+  formatFilterPrice,
+} from "../utils/calendarLocaleFormat"
 import {
   pingActiveCall,
   requestLeaveActiveCall,
 } from "@/features/video-call/services/callBroadcastChannel"
 import { HeaderImage } from "../assets"
 import WorkshopCoverflowCarousel from "@/features/workshops/components/WorkshopCoverflowCarousel"
+import CreateEventPermissionModal from "../components/CreateEventPermissionModal"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import { PillButton } from "@/shared/components/ui/buttons"
-import { Plus, SlidersHorizontal } from "lucide-react"
+import { Plus, SlidersHorizontal, Ticket } from "lucide-react"
 
 const CalendarPage = () => {
   const { lang } = useParams()
@@ -52,6 +54,7 @@ const CalendarPage = () => {
   const cal = t.calendar || {}
   const dispatch = useDispatch()
   const isAuthenticated = useSelector(selectIsAuthenticated)
+  const { isTeacher } = useRoleOverride()
   const { openAuthModal } = useAuthModal()
   const { isInCall } = useSelector((s) => s.videoCall)
   const { state, actions } = useRoomsPageLogic()
@@ -67,6 +70,7 @@ const CalendarPage = () => {
   const [currentDate, setCurrentDate] = useState(dayjs())
   const [selectedDate, setSelectedDate] = useState(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [isPermissionOpen, setIsPermissionOpen] = useState(false)
   const [activeFilters, setActiveFilters] = useState({})
 
   const [dayEvents, setDayEvents] = useState([])
@@ -122,7 +126,7 @@ const CalendarPage = () => {
       // Close the detail popup, then pin + flyTo on the map.
       closeDetail()
       setMapFocusLocation({
-        id: event.id ?? event.eventId ?? event.occurrenceId,
+        id: event.occurrenceId ?? event.eventId ?? event.id,
         lat: coords.lat,
         lng: coords.lng,
         title: event.title,
@@ -144,26 +148,87 @@ const CalendarPage = () => {
     setSelectedEvent(ev)
   }, [])
 
-  const basePath = lang ? `/${lang}/cat-speak/calendar` : "/cat-speak/calendar"
+  // Shared/direct URL (?eventId= / ?occurrenceId=) opens the detail modal; this
+  // also pins + focuses the offline event on the map without closing the modal.
+  const focusUrlEventOnMap = useCallback(async (ev) => {
+    if (!ev || ev.isOnline) return
 
-  const breadcrumbItems = [
-    { label: t.navigation?.home || "Trang chủ", onClick: () => navigate("/") },
-    { label: "Cat Speak", onClick: () => navigate(basePath) },
-    { label: cal.schedule || "Thời gian biểu" },
-  ]
+    const id = ev.occurrenceId ?? ev.eventId ?? ev.id
+    const address = buildAddressQuery(ev)
+
+    const directLat = ev.lat != null && ev.lat !== "" ? Number(ev.lat) : NaN
+    const directLngSource = ev.lng ?? ev.lon
+    const directLng =
+      directLngSource != null && directLngSource !== ""
+        ? Number(directLngSource)
+        : NaN
+
+    let coords =
+      Number.isFinite(directLat) && Number.isFinite(directLng)
+        ? { lat: directLat, lng: directLng }
+        : null
+
+    if (!coords && address) {
+      try {
+        coords = await geocodeAddress(address)
+      } catch (error) {
+        console.error("Geocode failed:", error)
+      }
+    }
+
+    if (!coords) return
+
+    setMapFocusLocation({
+      id,
+      lat: coords.lat,
+      lng: coords.lng,
+      title: ev.title,
+      address,
+    })
+  }, [])
+
+  const basePath = lang ? `/${lang}/cat-speak/calendar` : "/cat-speak/calendar"
 
   const handleNextMonth = () => {
     setCurrentDate((d) => d.add(1, "month"))
+    setSelectedDate(null)
+    setMapFocusLocation(null)
+    closeDetail()
   }
 
   const handlePrevMonth = () => {
     setCurrentDate((d) => d.subtract(1, "month"))
+    setSelectedDate(null)
+    setMapFocusLocation(null)
+    closeDetail()
   }
 
-  const { data: eventCountsData } = useGetEventCountsQuery({
+  const handleGoToday = () => {
+    setCurrentDate(dayjs())
+    setSelectedDate(dayjs().date())
+    setMapFocusLocation(null)
+    closeDetail()
+  }
+
+  const {
+    data: eventCountsData,
+    isError: isCountsError,
+    refetch: refetchCounts,
+  } = useGetEventCountsQuery({
     startDate: currentDate.startOf("month").toISOString(),
     endDate: currentDate.endOf("month").toISOString(),
     community: lang,
+    ...(activeFilters.eventType
+      ? { isOnline: activeFilters.eventType === "online" }
+      : {}),
+    ...(activeFilters.priceMin != null
+      ? { minPrice: activeFilters.priceMin / 1000 }
+      : {}),
+    ...(activeFilters.priceMax != null
+      ? { maxPrice: activeFilters.priceMax / 1000 }
+      : {}),
+    ...(activeFilters.startTime ? { startTime: activeFilters.startTime } : {}),
+    ...(activeFilters.endTime ? { endTime: activeFilters.endTime } : {}),
   })
 
   const eventCountsByDay = useMemo(() => {
@@ -188,7 +253,10 @@ const CalendarPage = () => {
   if (activeFilters.eventType) {
     filterChips.push({
       key: "eventType",
-      label: activeFilters.eventType === "online" ? "Online" : "Offline",
+      label:
+        activeFilters.eventType === "online"
+          ? cal.online || "Online"
+          : cal.offlineDesc || cal.offline || "Offline",
     })
   }
 
@@ -212,10 +280,9 @@ const CalendarPage = () => {
   if (activeFilters.priceMin != null || activeFilters.priceMax != null) {
     const min = activeFilters.priceMin ?? 0
     const max = activeFilters.priceMax ?? 1000000
-    const fmt = (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))
     filterChips.push({
       key: "priceRange",
-      label: `${cal.filterPrice || "Giá"}: ${fmt(min)} - ${fmt(max)}`,
+      label: `${cal.filterPrice || "Giá"}: ${formatFilterPrice(min, language)} - ${formatFilterPrice(max, language)}`,
     })
   }
 
@@ -237,15 +304,7 @@ const CalendarPage = () => {
     })
   }
 
-  const monthNum = currentDate.format("M")
-  const yearNum = currentDate.format("YYYY")
-
-  let localizedMonth = `${cal.month || "THÁNG"} ${monthNum} ${yearNum}`
-  if (language === "en") {
-    localizedMonth = `${currentDate.locale("en").format("MMMM")} ${yearNum}`
-  } else if (language === "zh") {
-    localizedMonth = `${yearNum}年 ${monthNum}月`
-  }
+  const localizedMonth = formatCalendarMonthTitle(currentDate, language, cal)
 
   const checkAndIntercept = async (action) => {
     const remoteActive = await pingActiveCall()
@@ -280,9 +339,21 @@ const CalendarPage = () => {
       openAuthModal("login")
       return
     }
+    if (!isTeacher) {
+      setIsPermissionOpen(true)
+      return
+    }
     navigate(`${basePath}/create`, {
       state: { from: basePath, fromCommunityCalendar: true },
     })
+  }
+
+  const handleOpenMyEvents = () => {
+    if (!isAuthenticated) {
+      openAuthModal("login", "/workspace/events")
+      return
+    }
+    navigate("/workspace/events")
   }
 
   const handleCreateAI = async (settings) => {
@@ -308,6 +379,9 @@ const CalendarPage = () => {
     [focusEventOnMap],
   )
 
+  const hasOfflineEvent =
+    dayEvents.some((ev) => !ev.isOnline) || Boolean(mapFocusLocation)
+
   return (
     <MapFocusContext.Provider value={mapFocusValue}>
       <div className="w-full flex flex-col gap-4 overflow-hidden bg-primaryBg dark:bg-[#0F0F0F] min-h-screen">
@@ -316,10 +390,18 @@ const CalendarPage = () => {
           <PageTitle>{cal.schedule || "Sự kiện"}</PageTitle>
         </div>
 
-        <WorkshopJugglingCarousel />
+        <WorkshopCoverflowCarousel />
 
-        <div className="px-4 mb-16">
-          <div className="flex items-center gap-2 mb-4 justify-end">
+        <div className="px-4 mb-4">
+          <div className="flex items-center gap-2 mb-4 justify-end flex-wrap pr-10 sm:pr-0">
+            <PillButton
+              onClick={handleOpenMyEvents}
+              variant="secondary"
+              startIcon={<Ticket />}
+            >
+              {cal.workspaceEventsTitle || "Sự kiện của tôi"}
+            </PillButton>
+
             <PillButton
               onClick={() => setIsFilterOpen(true)}
               variant="secondary"
@@ -349,6 +431,7 @@ const CalendarPage = () => {
                 selectedDayLegend={cal.selectedDayLegend || "Ngày được chọn"}
                 onPrevMonth={handlePrevMonth}
                 onNextMonth={handleNextMonth}
+                onGoToday={handleGoToday}
                 onSelectDate={(d) => {
                   setSelectedDate(d)
                   setSelectedEvent(null)
@@ -372,6 +455,8 @@ const CalendarPage = () => {
                   totalUniqueRegisteredEvents={
                     eventCountsData?.totalUniqueRegisteredEvents || 0
                   }
+                  isCountsError={isCountsError}
+                  onRetryCounts={refetchCounts}
                   onSelectDate={(d) => {
                     setSelectedDate(d)
                     setSelectedEvent(null)
@@ -383,16 +468,18 @@ const CalendarPage = () => {
           </div>
 
           {/* FULL WIDTH MAP */}
-          <div
-            ref={mapSectionRef}
-            className="relative z-0 rounded-xl overflow-hidden w-full mt-4"
-          >
-            <MapView
-              dayEvents={dayEvents}
-              selectedEvent={selectedEvent}
-              focusLocation={mapFocusLocation}
-            />
-          </div>
+          {hasOfflineEvent && (
+            <div
+              ref={mapSectionRef}
+              className="relative z-0 rounded-xl overflow-hidden w-full mt-4"
+            >
+              <MapView
+                dayEvents={dayEvents}
+                selectedEvent={selectedEvent}
+                focusLocation={mapFocusLocation}
+              />
+            </div>
+          )}
         </div>
 
         {/* Filter Modal */}
@@ -401,6 +488,11 @@ const CalendarPage = () => {
           onClose={() => setIsFilterOpen(false)}
           onApply={(filters) => setActiveFilters(filters)}
           initialFilters={activeFilters}
+        />
+
+        <CreateEventPermissionModal
+          open={isPermissionOpen}
+          onClose={() => setIsPermissionOpen(false)}
         />
 
         <SwitchCallModal
@@ -433,6 +525,7 @@ const CalendarPage = () => {
               token: tokenFromUrl || undefined,
             }}
             onClose={closeDetail}
+            onEventReady={focusUrlEventOnMap}
           />
         )}
       </div>

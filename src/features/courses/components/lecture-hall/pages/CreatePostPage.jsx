@@ -9,7 +9,6 @@ import {
   Eye,
   X,
 } from "lucide-react"
-import { Editor } from "@tinymce/tinymce-react"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
 import { PillButton } from "@/shared/components/ui/buttons"
@@ -20,6 +19,12 @@ import { useCreatePostInBulletinBoardMutation, useUpdatePostInBulletinBoardMutat
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getMaterialValidationError, getFileFingerprint } from "../utils/fileUtils"
+import {
+  SAFE_RASTER_IMAGE_EXTENSIONS,
+  SAFE_RASTER_IMAGE_MIME_TYPES,
+  validateUploadFile,
+} from "@/shared/utils/fileValidation"
+import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 
 const MAX_ATTACHMENTS = 5
 
@@ -51,8 +56,11 @@ const CreatePostPage = () => {
 
   // Avatar / thumbnail image
   const [avatarPreview, setAvatarPreview] = useState("")
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState(null)
   const [avatarFile, setAvatarFile] = useState(null)
   const avatarInputRef = useRef(null)
+  const safePreviewUrl = getSafeRasterImageUrl(avatarPreview, { allowBlob: true })
+  const previewError = Boolean(safePreviewUrl) && failedPreviewUrl === safePreviewUrl
 
   // Attachments (multiple files)
   const [attachments, setAttachments] = useState([])
@@ -82,8 +90,18 @@ const CreatePostPage = () => {
   const handleAvatarChange = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(dict.createPost.fileTooLargeToast || "Kích thước ảnh bìa không được vượt quá 5MB")
+    const check = validateUploadFile(file, {
+      allowedExtensions: SAFE_RASTER_IMAGE_EXTENSIONS,
+      allowedMimeTypes: SAFE_RASTER_IMAGE_MIME_TYPES,
+      maxBytes: 5 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast.error(
+        check.reason === "size"
+          ? dict.createPost.fileTooLargeToast || "Kích thước ảnh bìa không được vượt quá 5MB"
+          : dict.createPost.invalidImageFormat || "Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP",
+      )
+      if (avatarInputRef.current) avatarInputRef.current.value = ""
       return
     }
     const reader = new FileReader()
@@ -260,15 +278,16 @@ const CreatePostPage = () => {
               <input
                 ref={avatarInputRef}
                 type="file"
-                accept="image/png, image/jpeg, image/svg+xml"
+                accept="image/png, image/jpeg, image/webp"
                 className="hidden"
                 onChange={handleAvatarChange}
               />
-              {avatarPreview ? (
+              {safePreviewUrl && !previewError ? (
                 <div className="relative w-full flex justify-center overflow-hidden rounded-xl p-4">
                   <img
-                    src={avatarPreview}
+                    src={safePreviewUrl}
                     alt={dict.createPost.previewAlt}
+                    onError={() => setFailedPreviewUrl(safePreviewUrl)}
                     className="object-contain max-h-[240px] rounded-lg"
                   />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white font-semibold text-sm transition-opacity rounded-xl pointer-events-none">
@@ -458,7 +477,7 @@ const CreatePostPage = () => {
             type="button"
             onClick={handleSubmit}
             disabled={isLoading}
-            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-gray-950 font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#ff8080] transition-colors disabled:opacity-70"
+            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#990011] transition-colors disabled:opacity-70"
           >
             {isLoading ? dict.createPost.saving : (
               <>{isEditMode ? dict.createPost.save : (dict.createPost.post || "Đăng bảng tin")} <Send size={18} strokeWidth={2} /></>

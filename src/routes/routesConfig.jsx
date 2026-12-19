@@ -1,34 +1,64 @@
 import { lazy } from "react"
 import { MainLayout, VideoCallLayout } from "@layouts"
+import ExploreCoursesPageSkeleton from "@/features/courses/components/ExploreCoursesPageSkeleton"
+import StudentCourseDetailSkeleton from "@/features/courses/components/StudentCourseDetailSkeleton"
+import CheckoutClassSkeleton from "@/features/billing/checkout-class/components/CheckoutClassSkeleton"
 
 // Guest Pages
-import PolicyPage from "@/features/auth/pages/PolicyPage"
-import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage"
-import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage"
-import VideoCallRoom from "@/features/video-call/pages/VideoCallRoom"
-import QueuePage from "@/features/queue/pages/QueuePage"
-import RoomsPage from "@/features/rooms/pages/RoomsPage"
-import ContactPage from "@/features/landing/pages/ContactPage"
+const PolicyPage = lazy(() => import("@/features/auth/pages/PolicyPage"))
+const ResetPasswordPage = lazy(
+  () => import("@/features/auth/pages/ResetPasswordPage"),
+)
+const VerifyEmailPage = lazy(
+  () => import("@/features/auth/pages/VerifyEmailPage"),
+)
+const UnsubscribePage = lazy(
+  () => import("@/features/settings/pages/UnsubscribePage"),
+)
+const VideoCallRoom = lazy(
+  () => import("@/features/video-call/pages/VideoCallRoom"),
+)
+const DesktopAuthHandoffPage = lazy(
+  () => import("@/features/video-call/pages/DesktopAuthHandoffPage"),
+)
+const RoomLauncherGate = lazy(
+  () => import("@/features/video-call/components/RoomLauncherGate"),
+)
+const QueuePage = lazy(() => import("@/features/queue/pages/QueuePage"))
+const RoomsPage = lazy(() => import("@/features/rooms/pages/RoomsPage"))
+const ContactPage = lazy(() => import("@/features/landing/pages/ContactPage"))
 
 // Cat Speak Feature Pages
 import CatSpeakLayout from "@/features/cat-speak/layouts/CatSpeakLayout"
-import NewsPage from "@/features/news/pages/NewsPage"
-import GlobalNewsPage from "@/features/news/pages/GlobalNewsPage"
-import NewsDetailPage from "@/features/news/pages/NewsDetailPage"
-import DiscoverPage from "@/features/discover/DiscoverPage"
-import LettersPage from "@/features/stories/pages/LettersPage.jsx"
-import SharedEventPage from "@/features/calendar/pages/SharedEventPage"
-import CalendarPage from "@/features/calendar/pages/CalendarPage"
-import CreateEventPage from "@/features/calendar/pages/CreateEventPage"
-import GroupInvitePage from "@/features/chat/pages/GroupInvitePage"
+const NewsPage = lazy(() => import("@/features/news/pages/NewsPage"))
+const GlobalNewsPage = lazy(
+  () => import("@/features/news/pages/GlobalNewsPage"),
+)
+const RecommendationsPage = lazy(
+  () => import("@/features/news/pages/RecommendationsPage"),
+)
+const NewsDetailPage = lazy(
+  () => import("@/features/news/pages/NewsDetailPage"),
+)
+const DiscoverPage = lazy(() => import("@/features/discover/DiscoverPage"))
+const LettersPage = lazy(() => import("@/features/stories/pages/LettersPage.jsx"))
+const SharedEventPage = lazy(
+  () => import("@/features/calendar/pages/SharedEventPage"),
+)
+const CalendarPage = lazy(
+  () => import("@/features/calendar/pages/CalendarPage"),
+)
+const CreateEventPage = lazy(
+  () => import("@/features/calendar/pages/CreateEventPage"),
+)
+const GroupInvitePage = lazy(
+  () => import("@/features/chat/pages/GroupInvitePage"),
+)
 
 // AI Tutor Feature Pages
 import AiTutorLayout from "@/features/ai-tutor/layouts/AiTutorLayout"
 // Nạp sẵn (không lazy): phải hiện được cả khi mất mạng không tải được module khác.
 import AiFlashcardRouteError from "@/features/ai-tutor/components/flashcards/FlashcardRouteError"
-const AiLevelAssessmentPage = lazy(
-  () => import("@/features/ai-tutor/pages/LevelAssessmentPage"),
-)
 const AiSpeakingRoomPage = lazy(
   () => import("@/features/ai-tutor/pages/SpeakingRoomPage"),
 )
@@ -82,31 +112,55 @@ const AiHistoryProgressPage = lazy(
 import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
 
 // User & Admin Pages
-import UserDashboard from "@/features/user/pages/UserDashboard"
 
 import UserPagesLayout from "@/features/user/layouts/UserPagesLayout"
 // Language routing components
 import LanguageLayout from "./LanguageLayout"
-import { LazyRoute, RootLayout, RootRoute } from "./RouteShells"
+import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
+import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
+import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
+import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
-import { Navigate, useParams } from "react-router-dom"
+import { Navigate, redirect, useLocation } from "react-router-dom"
+import { getCommunityLang } from "@/shared/utils/navigation"
 import { AuthGuard, CommunityGuard, RoleGuard } from "@/shared/components"
 import RouteErrorBoundary from "@/shared/components/RouteErrorBoundary"
+import WorkspaceGuestGate from "@/features/navigation/components/WorkspaceGuestGate"
 
 import WorkspaceCourseRedirect from "@/features/courses/components/WorkspaceCourseRedirect"
 import ClassroomAccessGuard from "@/features/courses/components/ClassroomAccessGuard"
-import { WebsitePage, ResourcesHubPage } from "@/features/websites"
-import BulletinBoardPage from "@/features/courses/components/lecture-hall/pages/BulletinBoardPage"
-import PostDetailPage from "@/features/courses/components/lecture-hall/pages/PostDetailPage"
-import CreatePostPage from "@/features/courses/components/lecture-hall/pages/CreatePostPage"
-import LinkYoutubePage from "@/features/courses/components/lecture-hall/pages/LinkYoutubePage"
-import MyCalendarPage from "@/features/calendar/pages/MyCalendarPage"
+const WebsitePage = lazy(() =>
+  import("@/features/websites").then((m) => ({ default: m.WebsitePage })),
+)
+const ResourcesHubPage = lazy(() =>
+  import("@/features/websites").then((m) => ({ default: m.ResourcesHubPage })),
+)
+const BulletinBoardPage = lazy(
+  () =>
+    import("@/features/courses/components/lecture-hall/pages/BulletinBoardPage"),
+)
+const PostDetailPage = lazy(
+  () =>
+    import("@/features/courses/components/lecture-hall/pages/PostDetailPage"),
+)
+const CreatePostPage = lazy(
+  () =>
+    import("@/features/courses/components/lecture-hall/pages/CreatePostPage"),
+)
+const LinkYoutubePage = lazy(
+  () =>
+    import("@/features/courses/components/lecture-hall/pages/LinkYoutubePage"),
+)
+const MyCalendarPage = lazy(
+  () => import("@/features/calendar/pages/MyCalendarPage"),
+)
+const WorkspaceEventsPage = lazy(
+  () => import("@/features/calendar/pages/WorkspaceEventsPage"),
+)
 
 import ProfilePageSkeleton from "@/features/profile/components/ProfilePageSkeleton"
-const PlacementTestPage = lazy(
-  () => import("@/features/placement-test/pages/PlacementTestPage"),
-)
+import LegacyProfileRedirect from "./LegacyProfileRedirect"
 const PlacementSessionPage = lazy(
   () => import("@/features/placement-test/pages/PlacementSessionPage"),
 )
@@ -144,6 +198,9 @@ const ChatPage = lazy(() => import("@/features/chat/pages/ChatPage"))
 const HelpCenterPage = lazy(
   () => import("@/features/help/pages/HelpCenterPage"),
 )
+const CommissionPolicyPage = lazy(
+  () => import("@/features/policy/pages/CommissionPolicyPage"),
+)
 const ReelDetailPage = lazy(
   () => import("@/features/reels/pages/ReelDetailPage"),
 )
@@ -152,10 +209,6 @@ const WorkspaceReelsPage = lazy(
 )
 const WorkspaceReelDetailPage = lazy(
   () => import("@/features/reels/pages/WorkspaceReelDetailPage"),
-)
-
-const WorkspaceEventsPage = lazy(
-  () => import("@/features/calendar/pages/WorkspaceEventsPage"),
 )
 const BillingFeature = lazy(() => import("@/features/billing/index.jsx"))
 const RefundHistoryPage = lazy(
@@ -226,6 +279,9 @@ const CreateVoucherPage = lazy(
 const VoucherDetailPage = lazy(
   () => import("@/features/vouchers/pages/VoucherDetailPage"),
 )
+const TeacherVouchersPage = lazy(
+  () => import("@/features/vouchers/pages/TeacherVouchersPage"),
+)
 const PointsAndOffersPage = lazy(
   () => import("@/features/points-and-offers/pages/PointsAndOffersPage"),
 )
@@ -260,29 +316,6 @@ const SchedulePage = lazy(() => import("@/features/courses/pages/SchedulePage"))
 const CreateAssignmentPage = lazy(
   () => import("@/features/courses/pages/CreateAssignmentPage"),
 )
-const WorkspaceRoomsPage = lazy(
-  () => import("@/features/rooms/pages/WorkspaceRoomsPage"),
-)
-
-const AiLevelAssessmentRoute = () => {
-  const { lang } = useParams()
-
-  if (lang !== "zh") {
-    return (
-      <LazyRoute>
-        <AiLevelAssessmentPage />
-      </LazyRoute>
-    )
-  }
-
-  return (
-    <CommunityGuard>
-      <LazyRoute>
-        <PlacementTestPage />
-      </LazyRoute>
-    </CommunityGuard>
-  )
-}
 
 const CreateExamPage = lazy(
   () => import("@/features/courses/pages/CreateExamPage"),
@@ -299,6 +332,9 @@ const StudentTakeQuizView = lazy(
 const ReviewClassPage = lazy(
   () => import("@/features/courses/pages/ReviewClassPage"),
 )
+const ReviewTeacherPage = lazy(
+  () => import("@/features/courses/pages/ReviewTeacherPage"),
+)
 const VocabularyNotebookPage = lazy(
   () => import("@/features/interactive-script/pages/VocabularyNotebookPage"),
 )
@@ -306,12 +342,40 @@ const LearningPathCalendarPage = lazy(
   () => import("@/features/learning-path/pages/LearningPathCalendarPage"),
 )
 
+// `/:lang/workspace/rooms` is a legacy language-prefixed alias for the
+// workspace rooms page. Only the four supported locales redirect; any other
+// `:lang` (e.g. `/xx/workspace/rooms`) must still render a 404 (RC-10).
+const WORKSPACE_ROOMS_LANGS = new Set(["vi", "en", "ja", "zh"])
+
+export const workspaceRoomsLangLoader = ({ params } = {}) => {
+  const lang = String(params?.lang || "")
+  if (!WORKSPACE_ROOMS_LANGS.has(lang)) return null
+  return redirect("/workspace/rooms")
+}
+
+const CommunityExploreRedirect = () => {
+  const { pathname, search, hash } = useLocation()
+  const lang = getCommunityLang()
+  return <Navigate to={`/${lang}${pathname}${search}${hash}`} replace />
+}
+
 const routesConfig = [
   {
     // Root wrapper — registers navigate for global PiP provider
     element: <RootLayout />,
     errorElement: <RouteErrorBoundary />,
     children: [
+      // Public desktop auth handoff. Kept outside the language-prefixed
+      // routes so `/:lang/*` can never swallow it and no AuthGuard runs
+      // before the one-time code is exchanged.
+      {
+        path: "/desktop/handoff",
+        element: (
+          <LazyRoute>
+            <DesktopAuthHandoffPage />
+          </LazyRoute>
+        ),
+      },
       // Main layout routes (no language prefix)
       {
         path: "/",
@@ -322,16 +386,44 @@ const routesConfig = [
             element: <RootRoute />,
           },
           {
+            path: "login",
+            element: <AuthRedirectRoute mode="login" />,
+          },
+          {
+            path: "register",
+            element: <AuthRedirectRoute mode="register" />,
+          },
+          {
             path: "reset-password",
-            element: <ResetPasswordPage />,
+            element: (
+              <LazyRoute>
+                <ResetPasswordPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "verify-email",
-            element: <VerifyEmailPage />,
+            element: (
+              <LazyRoute>
+                <VerifyEmailPage />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "unsubscribe",
+            element: (
+              <LazyRoute>
+                <UnsubscribePage />
+              </LazyRoute>
+            ),
           },
           {
             path: "contact",
-            element: <ContactPage />,
+            element: (
+              <LazyRoute>
+                <ContactPage />
+              </LazyRoute>
+            ),
           },
           {
             path: "shared-material/:token",
@@ -357,69 +449,35 @@ const routesConfig = [
           },
           {
             path: "explore-courses",
-            element: (
-              <LazyRoute>
-                <ExploreCoursesPage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore/teachers/:slugOrId",
-            element: (
-              <LazyRoute>
-                <TeacherPublicProfilePage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore-courses/teachers/:slugOrId",
-            element: (
-              <LazyRoute>
-                <TeacherPublicProfilePage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore/teachers/:slugOrId/competency",
-            element: (
-              <LazyRoute>
-                <TeacherCompetencyPage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore-courses/teachers/:slugOrId/competency",
-            element: (
-              <LazyRoute>
-                <TeacherCompetencyPage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore-courses/details/:id",
-            element: (
-              <LazyRoute>
-                <StudentCourseDetailPage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore-courses/class/:id",
-            element: (
-              <LazyRoute>
-                <PublicClassDetailPage />
-              </LazyRoute>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "explore-courses/class/:id/checkout",
-            element: (
-              <AuthGuard>
-                <LazyRoute>
-                  <CheckoutClassPage />
-                </LazyRoute>
-              </AuthGuard>
-            ),
+            element: <CommunityExploreRedirect />,
           },
           {
             path: "resources",
@@ -449,6 +507,85 @@ const routesConfig = [
         ],
       },
 
+      // Language-prefixed explore-courses routes
+      {
+        path: "/:lang",
+        element: <LanguageLayout />,
+        children: [
+          {
+            element: <MainLayout />,
+            children: [
+              {
+                path: "explore-courses",
+                element: (
+                  <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
+                    <ExploreCoursesPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore/teachers/:slugOrId",
+                element: (
+                  <LazyRoute>
+                    <TeacherPublicProfilePage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore-courses/teachers/:slugOrId",
+                element: (
+                  <LazyRoute>
+                    <TeacherPublicProfilePage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore/teachers/:slugOrId/competency",
+                element: (
+                  <LazyRoute>
+                    <TeacherCompetencyPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore-courses/teachers/:slugOrId/competency",
+                element: (
+                  <LazyRoute>
+                    <TeacherCompetencyPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore-courses/details/:id",
+                element: (
+                  <LazyRoute fallback={<StudentCourseDetailSkeleton />}>
+                    <StudentCourseDetailPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore-courses/class/:id",
+                element: (
+                  <LazyRoute fallback={<StudentCourseDetailSkeleton isClass />}>
+                    <PublicClassDetailPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "explore-courses/class/:id/checkout",
+                element: (
+                  <AuthGuard>
+                    <LazyRoute fallback={<CheckoutClassSkeleton />}>
+                      <CheckoutClassPage />
+                    </LazyRoute>
+                  </AuthGuard>
+                ),
+              },
+            ],
+          },
+        ],
+      },
+
       // Language-prefixed community route
       {
         path: "/:lang/community",
@@ -459,7 +596,11 @@ const routesConfig = [
             children: [
               {
                 index: true,
-                element: <RoomsPage />,
+                element: (
+                  <LazyRoute>
+                    <RoomsPage />
+                  </LazyRoute>
+                ),
               },
               { path: "*", element: <PageNotFound /> },
             ],
@@ -484,19 +625,43 @@ const routesConfig = [
                   },
                   {
                     path: "news",
-                    element: <NewsPage />,
+                    element: (
+                      <LazyRoute>
+                        <NewsPage />
+                      </LazyRoute>
+                    ),
                   },
                   {
                     path: "global-news",
-                    element: <GlobalNewsPage />,
+                    element: (
+                      <LazyRoute>
+                        <GlobalNewsPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "recommendations",
+                    element: (
+                      <LazyRoute>
+                        <RecommendationsPage />
+                      </LazyRoute>
+                    ),
                   },
                   {
                     path: "news/:slug",
-                    element: <NewsDetailPage />,
+                    element: (
+                      <LazyRoute>
+                        <NewsDetailPage />
+                      </LazyRoute>
+                    ),
                   },
                   {
                     path: "discover",
-                    element: <DiscoverPage />,
+                    element: (
+                      <LazyRoute>
+                        <DiscoverPage />
+                      </LazyRoute>
+                    ),
                   },
                   {
                     path: "reels",
@@ -518,15 +683,31 @@ const routesConfig = [
                   },
                   {
                     path: "letters",
-                    element: <LettersPage />,
+                    element: (
+                      <LazyRoute>
+                        <LettersPage />
+                      </LazyRoute>
+                    ),
                   },
                   {
                     path: "calendar",
-                    element: <CalendarPage />,
+                    element: (
+                      <LazyRoute>
+                        <CalendarPage />
+                      </LazyRoute>
+                    ),
                   },
                   {
                     path: "calendar/create",
-                    element: <CreateEventPage />,
+                    element: (
+                      <AuthGuard>
+                        <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                          <LazyRoute>
+                            <CreateEventPage />
+                          </LazyRoute>
+                        </RoleGuard>
+                      </AuthGuard>
+                    ),
                   },
                   {
                     path: "learning-path",
@@ -538,7 +719,9 @@ const routesConfig = [
                   },
                   {
                     path: "placement-test",
-                    element: <ComingSoonPage />,
+                    element: (
+                      <Navigate to="/zh/ai-tutor/level-assessment" replace />
+                    ),
                   },
                   { path: "*", element: <PageNotFound /> },
                 ],
@@ -792,6 +975,13 @@ const routesConfig = [
         element: <Navigate to="/pricing" replace />,
       },
 
+      // Language-prefixed workspace rooms alias → canonical workspace route.
+      {
+        path: "/:lang/workspace/rooms",
+        loader: workspaceRoomsLangLoader,
+        element: <PageNotFound />,
+      },
+
       // Language-prefixed video call route
       {
         path: "/:lang/meet",
@@ -804,7 +994,11 @@ const routesConfig = [
                 path: ":id",
                 element: (
                   <AuthGuard>
-                    <VideoCallRoom />
+                    <LazyRoute>
+                      <RoomLauncherGate>
+                        <VideoCallRoom />
+                      </RoomLauncherGate>
+                    </LazyRoute>
                   </AuthGuard>
                 ),
               },
@@ -816,7 +1010,37 @@ const routesConfig = [
 
       {
         path: "/policy",
-        element: <PolicyPage />,
+        element: (
+          <LazyRoute>
+            <PolicyPage />
+          </LazyRoute>
+        ),
+      },
+      // Public commission policy: accessible both logged-in and logged-out
+      // without leaving the class creation form (opens in a new tab).
+      {
+        path: "/commission-policy",
+        element: <CommissionPolicyRedirect />,
+      },
+      {
+        path: "/:lang/commission-policy",
+        element: <LanguageLayout />,
+        children: [
+          {
+            element: <MainLayout />,
+            children: [
+              {
+                index: true,
+                element: (
+                  <LazyRoute>
+                    <CommissionPolicyPage />
+                  </LazyRoute>
+                ),
+              },
+              { path: "*", element: <PageNotFound /> },
+            ],
+          },
+        ],
       },
       {
         element: (
@@ -827,13 +1051,11 @@ const routesConfig = [
         children: [
           {
             path: "app",
-            children: [
-              {
-                index: true,
-                element: <UserDashboard />,
-              },
-              { path: "*", element: <PageNotFound /> },
-            ],
+            element: <Navigate to="/workspace/dashboard" replace />,
+          },
+          {
+            path: "app/*",
+            element: <Navigate to="/workspace/dashboard" replace />,
           },
         ],
       },
@@ -852,11 +1074,7 @@ const routesConfig = [
       // Workspace routes
       {
         path: "/workspace",
-        element: (
-          <AuthGuard>
-            <MainLayout showFooter={false} />
-          </AuthGuard>
-        ),
+        element: <MainLayout showFooter={false} />,
         children: [
           {
             element: <WorkspaceLayout />,
@@ -865,10 +1083,12 @@ const routesConfig = [
                 index: true,
                 element: <WorkspaceCourseRedirect />,
               },
+
+              // ── Public discovery routes ────────────────────────────────
               {
                 path: "explore-courses",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<ExploreCoursesPageSkeleton />}>
                     <ExploreCoursesPage />
                   </LazyRoute>
                 ),
@@ -908,7 +1128,7 @@ const routesConfig = [
               {
                 path: "explore-courses/details/:id",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<StudentCourseDetailSkeleton isWorkspace />}>
                     <StudentCourseDetailPage />
                   </LazyRoute>
                 ),
@@ -916,498 +1136,126 @@ const routesConfig = [
               {
                 path: "explore-courses/class/:id",
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<StudentCourseDetailSkeleton isWorkspace isClass />}>
                     <PublicClassDetailPage />
                   </LazyRoute>
                 ),
               },
+
+              // ── Guest-gated personal routes ────────────────────────────
               {
-                path: "explore-courses/class/:id/checkout",
+                path: "profile/:accountId?",
                 element: (
-                  <AuthGuard>
-                    <LazyRoute>
-                      <CheckoutClassPage />
+                  <WorkspaceGuestGate feature="profile">
+                    <LazyRoute fallback={<ProfilePageSkeleton />}>
+                      <ProfilePage />
                     </LazyRoute>
-                  </AuthGuard>
+                  </WorkspaceGuestGate>
                 ),
               },
               {
-                path: "courses",
+                path: "learning",
                 element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
+                  <WorkspaceGuestGate feature="learning">
                     <LazyRoute>
-                      <MyCoursesPage />
+                      <MyLearningPage />
                     </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "classes",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <MyClassesPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "my-calendar",
-                element: (
-                  <LazyRoute>
-                    <MyCalendarPage />
-                  </LazyRoute>
+                  </WorkspaceGuestGate>
                 ),
               },
               {
                 path: "vocabulary",
+                // Sổ từ vựng đã gộp làm tab trong trang Từ vựng của tôi.
                 element: FEATURES.vocabGalaxy ? (
                   <Navigate to="/workspace/vocabulary-galaxy?view=notebook" replace />
                 ) : (
-                  <LazyRoute>
-                    <VocabularyNotebookPage />
-                  </LazyRoute>
+                  <WorkspaceGuestGate feature="vocabulary">
+                    <LazyRoute>
+                      <VocabularyNotebookPage />
+                    </LazyRoute>
+                  </WorkspaceGuestGate>
                 ),
               },
               ...(FEATURES.vocabGalaxy
-                ? [{ path: "vocabulary-galaxy", element: <VocabularyGalaxyPage /> }]
+                ? [
+                    {
+                      path: "vocabulary-galaxy",
+                      element: (
+                        <WorkspaceGuestGate feature="vocabulary">
+                          <VocabularyGalaxyPage />
+                        </WorkspaceGuestGate>
+                      ),
+                    },
+                  ]
                 : []),
               ...(FEATURES.vocabPractice
                 ? [
                     {
                       path: "vocabulary-practice",
                       element: (
-                        <LazyRoute>
-                          <VocabularyPracticePage />
-                        </LazyRoute>
+                        <WorkspaceGuestGate feature="vocabulary">
+                          <LazyRoute>
+                            <VocabularyPracticePage />
+                          </LazyRoute>
+                        </WorkspaceGuestGate>
                       ),
                     },
                   ]
                 : []),
               {
-                path: "teaching-tasks",
+                path: "my-calendar",
                 element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
+                  <WorkspaceGuestGate feature="myCalendar">
                     <LazyRoute>
-                      <AllTeachingTasksPage />
+                      <MyCalendarPage />
                     </LazyRoute>
-                  </RoleGuard>
+                  </WorkspaceGuestGate>
                 ),
               },
+              // ── My Events hub: personal events for Students and Teachers ──
               {
-                path: "teaching-tasks/overview",
+                path: "events",
                 element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
+                  <WorkspaceGuestGate feature="myEvents">
                     <LazyRoute>
-                      <WorkspaceCalendarPage />
+                      <WorkspaceEventsPage />
                     </LazyRoute>
-                  </RoleGuard>
+                  </WorkspaceGuestGate>
                 ),
               },
               {
-                path: "materials",
+                path: "rooms",
+                handle: { flush: true, noBottomPadding: true },
                 element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <TeachingMaterialPage />
-                    </LazyRoute>
-                  </RoleGuard>
+                  <WorkspaceGuestGate
+                    feature="rooms"
+                    loadingFallback={
+                      <div className="px-4 py-4">
+                        <RoomsListSkeleton />
+                      </div>
+                    }
+                  >
+                    <WorkspaceRoomsPage />
+                  </WorkspaceGuestGate>
                 ),
-              },
-              {
-                path: "materials/:folderId",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <TeachingMaterialPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "schedule",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <SchedulePage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "analytics",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <WorkspaceAnalyticsPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "analytics/class/:classId",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <ClassAnalyticsDetailPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "analytics/class/:classId/student/:studentId",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <StudentAnalyticsDetailPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "analytics/class/:classId/session/:sessionId",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <SessionAnalyticsDetailPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "dashboard",
-                element: (
-                  <LazyRoute>
-                    <WorkspaceDashboardRouter />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "learner-dashboard",
-                element: (
-                  <LazyRoute>
-                    <LearnerDashboardPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "vouchers/create",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <CreateVoucherPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "vouchers/edit/:id",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <CreateVoucherPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "vouchers/:id",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <VoucherDetailPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "vouchers/detail/:id",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <VoucherDetailPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "courses",
-                element: <Navigate to="/workspace/courses/all" replace />,
-              },
-              {
-                path: "courses/all",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <AllCoursesPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "classes/all-classes",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <AllClassesPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "courses/create",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <CreateCoursePage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "courses/edit/:id",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <CreateCoursePage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "classes/create-class",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <CreateClassPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "courses/edit-class/:id",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <CreateClassPage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                path: "courses/schedule",
-                element: (
-                  <RoleGuard allowedRoles={["Teacher"]}>
-                    <LazyRoute>
-                      <SchedulePage />
-                    </LazyRoute>
-                  </RoleGuard>
-                ),
-              },
-              {
-                element: <ClassroomAccessGuard instructorView />,
-                children: [
-                  {
-                    path: "courses/class/:id",
-                    element: (
-                      <LazyRoute>
-                        <ClassDetailPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/create-assignment",
-                    element: (
-                      <LazyRoute>
-                        <CreateAssignmentPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/bulletin-board/:boardId",
-                    element: (
-                      <LazyRoute>
-                        <BulletinBoardPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/bulletin-board/posts/:postId",
-                    element: (
-                      <LazyRoute>
-                        <PostDetailPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/bulletin-board/:boardId/create-post",
-                    element: (
-                      <LazyRoute>
-                        <CreatePostPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/bulletin-board/:boardId/edit-post/:postId",
-                    element: (
-                      <LazyRoute>
-                        <CreatePostPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/links/:itemId",
-                    element: (
-                      <LazyRoute>
-                        <LinkYoutubePage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/assignment/:assignmentId",
-                    element: (
-                      <LazyRoute>
-                        <CreateAssignmentPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/assignment/:assignmentId/edit",
-                    element: (
-                      <LazyRoute>
-                        <CreateAssignmentPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/create-exam",
-                    element: (
-                      <LazyRoute>
-                        <CreateExamPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/quiz/:quizId",
-                    element: (
-                      <LazyRoute>
-                        <CreateExamPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/quiz/:quizId/submission/:studentId",
-                    element: (
-                      <LazyRoute>
-                        <CreateExamPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "courses/class/:id/quiz/:quizId/edit",
-                    element: (
-                      <LazyRoute>
-                        <CreateExamPage />
-                      </LazyRoute>
-                    ),
-                  },
-                ],
-              },
-              {
-                path: "courses/details/:id",
-                element: (
-                  <LazyRoute>
-                    <CourseDetailPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "learning",
-                element: (
-                  <LazyRoute>
-                    <MyLearningPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "learning/details/:id",
-                element: (
-                  <LazyRoute>
-                    <StudentCourseDetailPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                element: <ClassroomAccessGuard />,
-                children: [
-                  {
-                    path: "learning/class/:id",
-                    element: (
-                      <LazyRoute>
-                        <StudentClassDetailPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/review",
-                    element: (
-                      <LazyRoute>
-                        <ReviewClassPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/bulletin-board/:boardId",
-                    element: (
-                      <LazyRoute>
-                        <BulletinBoardPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/bulletin-board/posts/:postId",
-                    element: (
-                      <LazyRoute>
-                        <PostDetailPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/bulletin-board/:boardId/create-post",
-                    element: (
-                      <LazyRoute>
-                        <CreatePostPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/bulletin-board/:boardId/edit-post/:postId",
-                    element: (
-                      <LazyRoute>
-                        <CreatePostPage />
-                      </LazyRoute>
-                    ),
-                  },
-                  {
-                    path: "learning/class/:id/links/:itemId",
-                    element: (
-                      <LazyRoute>
-                        <LinkYoutubePage />
-                      </LazyRoute>
-                    ),
-                  },
-                ],
               },
               {
                 path: "recordings",
-                element: <RecordingsPage />,
+                handle: { flush: true, noBottomPadding: true },
+                element: (
+                  <WorkspaceGuestGate feature="recordings">
+                    <RecordingsPage />
+                  </WorkspaceGuestGate>
+                ),
               },
               {
                 path: "reels",
                 element: (
-                  <LazyRoute>
-                    <WorkspaceReelsPage />
-                  </LazyRoute>
+                  <WorkspaceGuestGate feature="reels">
+                    <LazyRoute>
+                      <WorkspaceReelsPage />
+                    </LazyRoute>
+                  </WorkspaceGuestGate>
                 ),
                 children: [
                   {
@@ -1419,34 +1267,6 @@ const routesConfig = [
                     ),
                   },
                 ],
-              },
-              {
-                path: "events",
-                element: (
-                  <LazyRoute>
-                    <WorkspaceEventsPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "events/create",
-                element: <CreateEventPage />,
-              },
-              {
-                path: "rooms",
-                element: (
-                  <LazyRoute>
-                    <WorkspaceRoomsPage />
-                  </LazyRoute>
-                ),
-              },
-              {
-                path: "profile/:accountId?",
-                element: (
-                  <LazyRoute fallback={<ProfilePageSkeleton />}>
-                    <ProfilePage />
-                  </LazyRoute>
-                ),
               },
               {
                 path: "points-and-offers",
@@ -1464,6 +1284,506 @@ const routesConfig = [
                 path: "voucher-exchange",
                 element: <Navigate to="/workspace/points-and-offers" replace />,
               },
+
+              { path: "*", element: <PageNotFound /> },
+            ],
+          },
+
+          // ── Authenticated, sensitive and role-protected routes ─────
+          {
+            element: (
+              <AuthGuard>
+                <WorkspaceLayout />
+              </AuthGuard>
+            ),
+            children: [
+                  {
+                    path: "explore-courses/class/:id/checkout",
+                    element: (
+                      <LazyRoute fallback={<CheckoutClassSkeleton isWorkspace />}>
+                        <CheckoutClassPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "courses",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <MyCoursesPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "classes",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <MyClassesPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "classes/my",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <Navigate to="/workspace/classes" replace />
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "classes/edit-class/:id",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateClassPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "teaching-tasks",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <AllTeachingTasksPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "teaching-tasks/overview",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <WorkspaceCalendarPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "materials",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <TeachingMaterialPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "materials/:folderId",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <TeachingMaterialPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "schedule",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <SchedulePage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "analytics",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <WorkspaceAnalyticsPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "analytics/class/:classId",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <ClassAnalyticsDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "analytics/class/:classId/student/:studentId",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <StudentAnalyticsDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "analytics/class/:classId/session/:sessionId",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <SessionAnalyticsDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "dashboard",
+                    element: (
+                      <LazyRoute>
+                        <WorkspaceDashboardRouter />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "learner-dashboard",
+                    element: (
+                      <LazyRoute>
+                        <LearnerDashboardPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "vouchers",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <TeacherVouchersPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "vouchers/create",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateVoucherPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "vouchers/edit/:id",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateVoucherPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "vouchers/:id",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <VoucherDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "vouchers/detail/:id",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <VoucherDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "courses/all",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <AllCoursesPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "classes/all-classes",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <AllClassesPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "courses/create",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateCoursePage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "courses/edit/:id",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateCoursePage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "classes/create-class",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateClassPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "courses/edit-class/:id",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateClassPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "courses/schedule",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <SchedulePage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    element: <ClassroomAccessGuard instructorView />,
+                    children: [
+                      {
+                        path: "courses/class/:id",
+                        element: (
+                          <LazyRoute>
+                            <ClassDetailPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/create-assignment",
+                        element: (
+                          <LazyRoute>
+                            <CreateAssignmentPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/bulletin-board/:boardId",
+                        element: (
+                          <LazyRoute>
+                            <BulletinBoardPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/bulletin-board/posts/:postId",
+                        element: (
+                          <LazyRoute>
+                            <PostDetailPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/bulletin-board/:boardId/create-post",
+                        element: (
+                          <LazyRoute>
+                            <CreatePostPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/bulletin-board/:boardId/edit-post/:postId",
+                        element: (
+                          <LazyRoute>
+                            <CreatePostPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/links/:itemId",
+                        element: (
+                          <LazyRoute>
+                            <LinkYoutubePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/assignment/:assignmentId",
+                        element: (
+                          <LazyRoute>
+                            <CreateAssignmentPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/assignment/:assignmentId/edit",
+                        element: (
+                          <LazyRoute>
+                            <CreateAssignmentPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/create-exam",
+                        element: (
+                          <LazyRoute>
+                            <CreateExamPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/quiz/:quizId",
+                        element: (
+                          <LazyRoute>
+                            <CreateExamPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/quiz/:quizId/submission/:studentId",
+                        element: (
+                          <LazyRoute>
+                            <CreateExamPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "courses/class/:id/quiz/:quizId/edit",
+                        element: (
+                          <LazyRoute>
+                            <CreateExamPage />
+                          </LazyRoute>
+                        ),
+                      },
+                    ],
+                  },
+                  {
+                    path: "courses/details/:id",
+                    element: (
+                      <LazyRoute>
+                        <CourseDetailPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "learning/details/:id",
+                    element: (
+                      <LazyRoute fallback={<StudentCourseDetailSkeleton isWorkspace />}>
+                        <StudentCourseDetailPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    // Completed classes are FINISHED/ARCHIVED and must remain reviewable,
+                    // so both review routes stay OUTSIDE ClassroomAccessGuard.
+                    path: "learning/class/:id/review",
+                    element: (
+                      <LazyRoute>
+                        <ReviewClassPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    path: "learning/class/:id/review-teacher",
+                    element: (
+                      <LazyRoute>
+                        <ReviewTeacherPage />
+                      </LazyRoute>
+                    ),
+                  },
+                  {
+                    element: <ClassroomAccessGuard />,
+                    children: [
+                      {
+                        path: "learning/class/:id",
+                        element: (
+                          <LazyRoute>
+                            <StudentClassDetailPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learning/class/:id/bulletin-board/:boardId",
+                        element: (
+                          <LazyRoute>
+                            <BulletinBoardPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learning/class/:id/bulletin-board/posts/:postId",
+                        element: (
+                          <LazyRoute>
+                            <PostDetailPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learning/class/:id/bulletin-board/:boardId/create-post",
+                        element: (
+                          <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                            <LazyRoute>
+                              <CreatePostPage />
+                            </LazyRoute>
+                          </RoleGuard>
+                        ),
+                      },
+                      {
+                        path: "learning/class/:id/bulletin-board/:boardId/edit-post/:postId",
+                        element: (
+                          <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                            <LazyRoute>
+                              <CreatePostPage />
+                            </LazyRoute>
+                          </RoleGuard>
+                        ),
+                      },
+                      {
+                        path: "learning/class/:id/links/:itemId",
+                        element: (
+                          <LazyRoute>
+                            <LinkYoutubePage />
+                          </LazyRoute>
+                        ),
+                      },
+                    ],
+                  },
+                  {
+                    path: "events/create",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <CreateEventPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "setting/instructor",
+                    element: <Navigate to="/setting/instructor" replace />,
+                  },
+
               { path: "*", element: <PageNotFound /> },
             ],
           },
@@ -1487,14 +1807,9 @@ const routesConfig = [
                     path: "account",
                     element: (
                       <AuthGuard>
-                        <RoleGuard
-                          allowedRoles={["Student", "Admin"]}
-                          fallbackPath="/setting/system"
-                        >
-                          <LazyRoute>
-                            <AccountInfoPage />
-                          </LazyRoute>
-                        </RoleGuard>
+                        <LazyRoute>
+                          <AccountInfoPage />
+                        </LazyRoute>
                       </AuthGuard>
                     ),
                   },
@@ -1587,7 +1902,9 @@ const routesConfig = [
         path: "/queue",
         element: (
           <AuthGuard>
-            <QueuePage />
+            <LazyRoute>
+              <QueuePage />
+            </LazyRoute>
           </AuthGuard>
         ),
       },
@@ -1629,12 +1946,24 @@ const routesConfig = [
         ],
       },
       {
+        path: "/profile/:accountId",
+        element: <LegacyProfileRedirect />,
+      },
+      {
         path: "/invite/:code",
-        element: <GroupInvitePage />,
+        element: (
+          <LazyRoute>
+            <GroupInvitePage />
+          </LazyRoute>
+        ),
       },
       {
         path: "/chat/invite/:code",
-        element: <GroupInvitePage />,
+        element: (
+          <LazyRoute>
+            <GroupInvitePage />
+          </LazyRoute>
+        ),
       },
       {
         path: "/connect",
@@ -1652,7 +1981,11 @@ const routesConfig = [
         children: [
           {
             path: "shared/:token",
-            element: <SharedEventPage />,
+            element: (
+              <LazyRoute>
+                <SharedEventPage />
+              </LazyRoute>
+            ),
           },
         ],
       },

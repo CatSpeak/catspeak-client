@@ -19,18 +19,20 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
   const payload = {
     fullName: null,
     username: null,
-    nickname: null,
     country: null,
     timeZone: null,
     dateOfBirth: null,
     address: null,
     phoneNumber: null,
     email: null,
+    bio: null,
   };
 
   if (editingField === "fullName") payload.fullName = formData.fullName;
-  if (editingField === "username") payload.username = formData.username;
-  if (editingField === "nickname") payload.nickname = formData.nickname;
+  if (editingField === "username") {
+    payload.username = formData.username;
+    payload.currentPassword = formData.currentPassword || null;
+  }
   if (editingField === "country") payload.country = formData.country;
   if (editingField === "timeZone") payload.timeZone = formData.timeZone;
   if (editingField === "dateOfBirth")
@@ -38,19 +40,25 @@ export const buildProfilePayload = (editingField, formData, overrides = {}) => {
   if (editingField === "address") payload.address = formData.address;
   if (editingField === "email") payload.email = formData.email;
 
-  if (editingField === "personalInfo") {
+  if (editingField === "credentials") {
     payload.fullName = formData.fullName;
     payload.username = formData.username;
-    payload.nickname = formData.nickname;
+    payload.currentPassword = formData.currentPassword || null;
+  }
+
+  if (editingField === "personalInfo") {
     payload.country = formData.country;
     payload.timeZone = formData.timeZone;
     payload.dateOfBirth = formData.dateOfBirth || null;
     payload.address = formData.address;
+    // Always send a string for bio: "" means delete, null (other fields) means keep.
+    payload.bio = formData.bio ?? "";
   }
 
   if (editingField === "securityInfo") {
     payload.email = formData.email;
     payload.phoneNumber = formData.phoneNumber;
+    payload.currentPassword = formData.currentPassword || null;
   }
 
   return {

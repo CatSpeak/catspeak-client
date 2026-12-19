@@ -51,7 +51,7 @@ const ThemeToggle = ({
   cycle = false,
 }) => {
   const { theme, setTheme, toggleTheme } = useTheme()
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [dropdownAlign, setDropdownAlign] = useState(
     align === "auto" ? "right" : align,
@@ -147,8 +147,8 @@ const ThemeToggle = ({
         type="button"
         variant="ghost"
         onClick={handleClick}
-        title={`Giao diện: ${currentLabel}`}
-        aria-label={`Giao diện: ${currentLabel}`}
+        title={`${t.nav?.themeTitle || "Giao diện"}: ${currentLabel}`}
+        aria-label={`${t.nav?.themeTitle || "Giao diện"}: ${currentLabel}`}
         aria-haspopup={cycle || variant === "cycle" ? undefined : "listbox"}
         aria-expanded={cycle || variant === "cycle" ? undefined : open}
         className="text-gray-600 dark:text-[#AAAAAA] hover:text-gray-900 dark:hover:text-white"

@@ -56,7 +56,6 @@ const STATUS_CONFIG = {
 }
 
 export const CatSpeakToast = ({
-  id,
   type = "default",
   title,
   message,
@@ -72,10 +71,11 @@ export const CatSpeakToast = ({
   const IconComponent = config.defaultIcon
   const displayText = title || message
 
+  // NOTE (RC-11): Sonner already wraps every toast in `<li role="status">`.
+  // Adding `role="status"` / `aria-live` on this inner card made screen readers
+  // and `[role="status"]` selectors count ONE toast as TWO (the "x2" bug).
   return (
     <div
-      role="status"
-      aria-live="polite"
       className={`
         pointer-events-auto relative flex w-[356px] max-w-[calc(100vw-2rem)] items-center gap-2
         rounded-xl border border-neutral-200 bg-white pl-4 pr-1

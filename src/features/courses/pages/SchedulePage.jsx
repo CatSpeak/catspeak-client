@@ -2,7 +2,6 @@ import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
-import { getLocalizedLanguageName } from "../data/courseFormOptions";
 import {
   useGetAllClassesQuery,
   useGetScheduleSessionsQuery,
@@ -20,11 +19,31 @@ import {
 } from "lucide-react";
 
 import { toLocalDateString } from "../utils/dateUtils";
+import { resolveSessionPillStatus } from "../utils/courseUtils";
 import { Breadcrumb } from "@/shared/components/ui/navigation";
+import CourseLanguagePill from "../components/CourseLanguagePill";
+import ClassSessionDetailModal from "../components/calendar/ClassSessionDetailModal";
+
+const formatLocalCalendarDate = (dateStr, locale) => {
+  const match =
+    typeof dateStr === "string"
+      ? dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+      : null;
+  if (!match) return null;
+  const [, year, month, day] = match;
+  if (!locale) return `${day}/${month}/${year}`;
+  const utcDate = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "UTC",
+  }).format(utcDate);
+};
 
 const SchedulePage = () => {
   const { t } = useLanguage();
-  const { formatDate, formatDateMonth, formatScheduleTime, getZoneDateStr } = useTimezone();
+  const { formatDate, formatDateMonth, formatScheduleTime, getZoneDateStr, locale } = useTimezone();
   const c = t.courses || {};
   const ui = c.workspaceUi || {};
   const navigate = useNavigate();
@@ -33,6 +52,7 @@ const SchedulePage = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [viewMode, setViewMode] = useState("calendar"); // "calendar" or "grid"
+  const [activeSession, setActiveSession] = useState(null);
 
   // Helper arrays for calendar from localization
   const MONTHS = c.months || [
@@ -177,9 +197,26 @@ const SchedulePage = () => {
 
   const monthSessionsWithZoneDate = useMemo(() => {
     return monthSessions.map((session) => {
-      const zoneDate = getZoneDateStr(session.date, session.startTime);
-      const formattedStart = formatScheduleTime(session.startTime, session.date);
-      const formattedEnd = formatScheduleTime(session.endTime, session.date);
+      const startSource =
+        session.rawStartTime ||
+        (typeof session.startTime === "string" && session.startTime.includes("T")
+          ? session.startTime
+          : null);
+      const endSource =
+        session.rawEndTime ||
+        (typeof session.endTime === "string" && session.endTime.includes("T")
+          ? session.endTime
+          : null);
+
+      const zoneDate = startSource
+        ? getZoneDateStr(startSource)
+        : session.date || "";
+      const formattedStart = startSource
+        ? formatScheduleTime(startSource)
+        : session.startTime || "";
+      const formattedEnd = endSource
+        ? formatScheduleTime(endSource)
+        : session.endTime || "";
 
       return {
         ...session,
@@ -217,19 +254,38 @@ const SchedulePage = () => {
       )
       .map((session) => {
         const matchedClass = classesById.get(String(session.class?.id));
+        const rawClassStatus = session.class?.status || matchedClass?.status || "";
+        const startForStatus =
+          session.rawStartTime ||
+          (session.zoneDate && session.formattedStart
+            ? `${session.zoneDate}T${session.formattedStart}`
+            : session.zoneDate);
+        const endForStatus =
+          session.rawEndTime ||
+          (session.zoneDate && session.formattedEnd
+            ? `${session.zoneDate}T${session.formattedEnd}`
+            : null);
         return {
           id: session.class?.id,
+          sessionId: session.id,
+          isCancelled: session.isCancelled === true,
           name: session.class?.name || matchedClass?.name || "",
           language: session.class?.language || matchedClass?.language || "",
           levels: Array.isArray(matchedClass?.levels)
             ? matchedClass.levels
             : [],
-          status: session.class?.status || matchedClass?.status || "",
+          status: rawClassStatus,
+          sessionStatus: resolveSessionPillStatus({
+            classStatus: rawClassStatus,
+            startTime: startForStatus,
+            endTime: endForStatus,
+          }),
           startTime: session.formattedStart,
           endTime: session.formattedEnd,
           sessionNumber: session.sessionNumber,
           totalSessions: session.totalSessions,
           date: session.zoneDate,
+          rawStartTime: session.rawStartTime,
           studentCount: matchedClass?.studentCount ?? null,
           slots: matchedClass?.slots ?? null,
           startDate: matchedClass?.startDate,
@@ -263,7 +319,7 @@ const SchedulePage = () => {
             <div className="w-1.5 h-4 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />
             <h2 className="text-sm font-extrabold text-gray-800 dark:text-gray-200 uppercase tracking-wider flex items-center gap-2">
               <span>{c.upcomingSchedule || "Upcoming Schedule"}</span>
-              <span className="bg-[#F59E0B] text-white text-[11px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center">
+              <span className="bg-[#F59E0B] text-gray-950 text-[11px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center">
                 {String(monthClassesCount)}
               </span>
             </h2>
@@ -306,7 +362,7 @@ const SchedulePage = () => {
                     aria-label={c.calendarView || "Selected-date view"}
                     aria-pressed={viewMode === "calendar"}
                     onClick={() => setViewMode("calendar")}
-                    className={`p-1.5 rounded-md transition-all ${viewMode === "calendar" ? "bg-white dark:bg-[#333333] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"}`}
+                    className={`p-1.5 rounded-md transition-all ${viewMode === "calendar" ? "bg-white dark:bg-[#333333] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"}`}
                   >
                     <CalendarDays size={14} />
                   </button>
@@ -315,7 +371,7 @@ const SchedulePage = () => {
                     aria-label={c.monthGridView || "Whole-month view"}
                     aria-pressed={viewMode === "grid"}
                     onClick={() => setViewMode("grid")}
-                    className={`p-1.5 rounded-md transition-all ${viewMode === "grid" ? "bg-white dark:bg-[#333333] text-[#990011] dark:text-[#FF6B6B] shadow-xs" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"}`}
+                    className={`p-1.5 rounded-md transition-all ${viewMode === "grid" ? "bg-white dark:bg-[#333333] text-[#990011] dark:text-[#FF6B6B] shadow-sm" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"}`}
                   >
                     <Grid size={14} />
                   </button>
@@ -328,7 +384,7 @@ const SchedulePage = () => {
                 {DAYS_OF_WEEK.map((day, idx) => (
                   <span
                     key={idx}
-                    className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider py-1"
+                    className="text-[10px] font-black text-gray-600 dark:text-neutral-400 uppercase tracking-wider py-1"
                   >
                     {day}
                   </span>
@@ -353,7 +409,7 @@ const SchedulePage = () => {
                       onClick={() => setSelectedDate(date)}
                       className={`relative aspect-square flex items-center justify-center font-bold rounded-full transition-all duration-200 select-none
                         ${active
-                          ? "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] shadow-sm hover:bg-[#80000e] dark:hover:bg-[#ff8585]"
+                          ? "bg-[#990011] dark:bg-[#B20514] text-white shadow-sm hover:bg-[#80000e] dark:hover:bg-[#990011]"
                           : today
                             ? "border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/30 dark:hover:bg-[#FF6B6B]/10"
                             : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2A2A2A]"
@@ -382,7 +438,7 @@ const SchedulePage = () => {
                   <span>{c.today || "Today"}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] flex items-center justify-center text-[9px] text-white dark:text-[#1A1A1A] font-bold">
+                  <div className="w-5 h-5 rounded-full bg-[#990011] dark:bg-[#B20514] flex items-center justify-center text-[9px] text-white font-bold">
                     20
                   </div>
                   <span>{c.selectedDate || "Selected Date"}</span>
@@ -416,7 +472,7 @@ const SchedulePage = () => {
                     refetchClasses();
                     refetchSessions();
                   }}
-                  className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]"
+                  className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white"
                 >
                   {c.retry || "Try again"}
                 </button>
@@ -440,26 +496,30 @@ const SchedulePage = () => {
                       key={`${cls.id || "class"}-${cls.date || selectedDateStr}-${cls.sessionNumber || cls.startTime || "session"}`}
                       onClick={() => {
                         if (cls.id) {
-                          navigate(
-                            `/workspace/courses/class/${encodeURIComponent(String(cls.id))}`,
-                          );
+                          setActiveSession({
+                            id: cls.sessionId,
+                            classId: cls.id,
+                            className: cls.name,
+                            date: cls.date,
+                            startTime: cls.rawStartTime || cls.startTime,
+                            endTime: cls.rawEndTime || cls.endTime,
+                            isCancelled: cls.isCancelled,
+                          });
                         }
                       }}
-                      className="bg-[#FDFDFD] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 rounded-2xl p-5 flex flex-col gap-3 shadow-xs hover:shadow-sm transition-all duration-300 cursor-pointer"
+                      className={`bg-[#FDFDFD] dark:bg-[#222222] border border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 rounded-2xl p-5 flex flex-col gap-3 shadow-sm hover:shadow-sm transition-all duration-300 cursor-pointer ${cls.isCancelled ? "opacity-70" : ""}`}
                     >
                       <div className="flex justify-between items-start">
                         {/* Pills */}
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {cls.language && (
-                            <span className="bg-[#F59E0B] text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                              {getLocalizedLanguageName(cls.language, t)}
-                            </span>
+                            <CourseLanguagePill language={cls.language} />
                           )}
                           {cls.levels &&
                             cls.levels.map((lvl, index) => (
                               <span
                                 key={index}
-                                className="bg-amber-600 text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-md uppercase"
+                                className="h-6 inline-flex items-center justify-center whitespace-nowrap shrink-0 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 text-xs font-bold px-2.5 rounded-full leading-none"
                               >
                                 {lvl}
                               </span>
@@ -468,19 +528,29 @@ const SchedulePage = () => {
 
                         {/* Status badge */}
                         <div>
-                          {cls.status === "LIVE" && (
-                            <span className="bg-[#FFE4E6] dark:bg-[#E11D48]/20 text-[#E11D48] dark:text-[#FDA4AF] font-bold text-[9px] px-2 py-0.5 rounded-md flex items-center gap-1">
+                          {(cls.sessionStatus || cls.status) === "LIVE" && (
+                            <span className="bg-[#FFE4E6] dark:bg-[#E11D48]/20 text-[#BE123C] dark:text-[#FDA4AF] font-bold text-[9px] px-2 py-0.5 rounded-md flex items-center gap-1 whitespace-nowrap">
                               <span className="w-1 h-1 rounded-full bg-[#E11D48] animate-ping" />
                               {c.liveStatus || "Live"}
                             </span>
                           )}
-                          {cls.status === "TEACHING" && (
-                            <span className="bg-[#E8F8F0] dark:bg-[#15803D]/20 text-[#15803D] dark:text-[#86EFAC] font-bold text-[9px] px-2 py-0.5 rounded-md">
+                          {(cls.sessionStatus || cls.status) === "UPCOMING" && (
+                            <span className="bg-[#EEF2FF] dark:bg-indigo-950/85 text-indigo-700 dark:text-indigo-400 font-bold text-[9px] px-2 py-0.5 rounded-md whitespace-nowrap">
+                              {c.upcomingStatus || "Upcoming"}
+                            </span>
+                          )}
+                          {(cls.sessionStatus || cls.status) === "SCHEDULED" && (
+                            <span className="bg-[#EEF2FF] dark:bg-indigo-950/85 text-indigo-700 dark:text-indigo-400 font-bold text-[9px] px-2 py-0.5 rounded-md whitespace-nowrap">
+                              {c.scheduledStatus || c.upcomingStatus || "Scheduled"}
+                            </span>
+                          )}
+                          {(cls.sessionStatus || cls.status) === "TEACHING" && (
+                            <span className="bg-[#E8F8F0] dark:bg-[#15803D]/20 text-[#15803D] dark:text-[#86EFAC] font-bold text-[9px] px-2 py-0.5 rounded-md whitespace-nowrap">
                               {c.teachingStatus || "Teaching"}
                             </span>
                           )}
-                          {cls.status === "NOT_STARTED" && (
-                            <span className="bg-[#FEF3C7] dark:bg-[#D97706]/20 text-[#D97706] dark:text-[#FDE68A] font-bold text-[9px] px-2 py-0.5 rounded-md">
+                          {(cls.sessionStatus || cls.status) === "NOT_STARTED" && (
+                            <span className="bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-[#FDE68A] font-bold text-[9px] px-2 py-0.5 rounded-md whitespace-nowrap">
                               {c.notStartedStatus || "Not started"}
                             </span>
                           )}
@@ -488,8 +558,13 @@ const SchedulePage = () => {
                       </div>
 
                       {/* Class Title */}
-                      <h4 className="font-extrabold text-[#1f2937] dark:text-white text-base leading-snug">
+                      <h4 className={`font-extrabold text-base leading-snug ${cls.isCancelled ? "line-through text-gray-400 dark:text-gray-500" : "text-[#1f2937] dark:text-white"}`}>
                         {cls.name}
+                        {cls.isCancelled ? (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-red-100 dark:bg-red-950/50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300 no-underline">
+                            {c.classSession?.cancelledBadge || "Đã hủy"}
+                          </span>
+                        ) : null}
                       </h4>
 
                       {/* Schedule info under title */}
@@ -507,7 +582,10 @@ const SchedulePage = () => {
                                   .replace("{{session}}", cls.sessionNumber)
                                   .replace("{{total}}", cls.totalSessions)
                                 : `Session ${cls.sessionNumber} of ${cls.totalSessions}`
-                              : formatDate(cls.date || cls.startDate)}
+                              : cls.rawStartTime
+                                ? formatDate(cls.rawStartTime)
+                                : formatLocalCalendarDate(cls.date || cls.startDate, locale) ||
+                                  formatDate(cls.date || cls.startDate)}
                           </span>
                         </div>
                       </div>
@@ -543,7 +621,7 @@ const SchedulePage = () => {
                               );
                             }
                           }}
-                          className="bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] text-[11px] font-bold px-4 py-1.5 rounded-full flex items-center gap-1.5 transition-all active:scale-95 shadow-xs"
+                          className="bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-[11px] font-bold px-4 py-1.5 rounded-full flex items-center gap-1.5 transition-all active:scale-95 shadow-sm"
                         >
                           <span>{c.viewClass || "View Class"}</span>
                           <ArrowRight size={12} />
@@ -561,6 +639,13 @@ const SchedulePage = () => {
           </div>
         </div>
       </div>
+
+      <ClassSessionDetailModal
+        open={Boolean(activeSession)}
+        onClose={() => setActiveSession(null)}
+        classId={activeSession?.classId}
+        session={activeSession}
+      />
     </div>
   );
 };

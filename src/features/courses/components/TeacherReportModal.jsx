@@ -182,7 +182,7 @@ const TeacherReportModal = ({
           <button
             type="submit"
             disabled={description.trim().length < 10 || isLoading}
-            className="px-5 py-2.5 rounded-xl bg-[#990011] dark:bg-[#b20a1c] text-white hover:bg-[#80000e] dark:hover:bg-[#960817] transition-colors font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs active:scale-[0.98]"
+            className="px-5 py-2.5 rounded-xl bg-[#990011] dark:bg-[#b20a1c] text-white hover:bg-[#80000e] dark:hover:bg-[#960817] transition-colors font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-[0.98]"
           >
             {isLoading ? (
               <>

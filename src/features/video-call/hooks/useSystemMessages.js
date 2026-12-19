@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react"
 import { RoomEvent } from "livekit-client"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 const VOCAB_MESSAGES = [
   "Need a little help with words? Try some of these friendly suggestions:",
@@ -10,6 +11,14 @@ const VOCAB_MESSAGES = [
 ]
 
 export const useSystemMessages = (lkRoom, receiveSystemMessages = true) => {
+  const { t } = useLanguage()
+  const vocabIntros = t.rooms?.chatBox?.vocabIntros
+  const vocabPool =
+    Array.isArray(vocabIntros) && vocabIntros.length > 0
+      ? vocabIntros
+      : VOCAB_MESSAGES
+  const systemName =
+    t.rooms?.chatBox?.systemName || "Cat Speak Suggestion"
   const [systemMessages, setSystemMessages] = useState([])
   const receiveRef = useRef(receiveSystemMessages)
 
@@ -95,12 +104,12 @@ export const useSystemMessages = (lkRoom, receiveSystemMessages = true) => {
           id: messageId,
           timestamp,
           message: messageText,
-          from: { name: "Cat Speak gợi ý", isSystem: true },
+          from: { name: systemName, isSystem: true },
         }
 
         let introMessage = null
         if (vocabulary) {
-          introMessage = VOCAB_MESSAGES[Math.floor(Math.random() * VOCAB_MESSAGES.length)]
+          introMessage = vocabPool[Math.floor(Math.random() * vocabPool.length)]
         }
 
         if (introMessage) newSysMsg.introMessage = introMessage
@@ -118,7 +127,7 @@ export const useSystemMessages = (lkRoom, receiveSystemMessages = true) => {
     return () => {
       lkRoom.off(RoomEvent.DataReceived, handleData)
     }
-  }, [lkRoom])
+  }, [lkRoom, systemName, vocabPool])
 
   return systemMessages
 }

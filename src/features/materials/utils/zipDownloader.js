@@ -3,7 +3,11 @@ import { saveAs } from 'file-saver';
 import { store } from '@/store';
 import { materialApi } from '@/store/api/materialApi';
 import toast from 'react-hot-toast';
-import { flattenFolders } from './materialUtils';
+import { flattenFolders, withDownloadParam } from './materialUtils';
+import { fetchAuthenticatedBlob } from '@/shared/utils/authenticatedMedia';
+
+const isDownloadAllowed = (file) =>
+  file?.allowDownload !== false && file?.downloadAllowed !== false;
 
 export const downloadFolderAsZip = async (folder, isPublicProfile = false, targetAccountId = null, t, silent = false) => {
   const toastId = !silent ? toast.loading(t?.materials?.downloadingFolder || 'Đang chuẩn bị tải xuống...') : null;
@@ -20,7 +24,11 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
           ).unwrap();
           
           const rawData = res.data || res || {};
-          const subFolders = (rawData.folders || rawData.subFolders || []).map(f => ({ ...f, parentId: folderId }));
+          const subFolders = (rawData.folders || rawData.subFolders || [])
+            .map(f => ({ ...f, parentId: folderId }))
+            // F8: never traverse into a nested view-only folder when building a
+            // visitor ZIP — its files must not be downloaded either.
+            .filter(f => isDownloadAllowed(f));
           const files = (rawData.materials || []).map(f => ({ ...f, folderId: folderId }));
           
           allFiles = [...allFiles, ...files];
@@ -108,7 +116,13 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
       return isDescendant(f.folderId || f.id, targetFolderId);
     });
 
-    if (filesToDownload.length === 0 && foldersToCreate.length === 0) {
+    const downloadableFiles = filesToDownload.filter(
+      (file) => file.fileUrl && (!isPublicProfile || isDownloadAllowed(file)),
+    );
+
+    if (downloadableFiles.length === 0) {
+      // F8: do not hand the user an empty ZIP with a success toast when every
+      // file was skipped (view-only) or the folder has no files at all.
       toast.error(t?.materials?.folderEmpty || 'Thư mục trống', { id: toastId });
       return;
     }
@@ -138,17 +152,16 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
     });
 
     // Download files and add to zip
-    const downloadPromises = filesToDownload.map(async (file) => {
-      if (!file.fileUrl) return;
+    let downloadedCount = 0;
+    const downloadPromises = downloadableFiles.map(async (file) => {
       try {
-        const response = await fetch(file.fileUrl);
-        if (!response.ok) throw new Error('Network error');
-        const blob = await response.blob();
+        const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
 
         const relativePath = getRelativePath(file.folderId, targetFolderId);
         const fullPath = relativePath ? `${relativePath}/${file.fileName || file.name}` : (file.fileName || file.name);
 
         zip.file(fullPath, blob);
+        downloadedCount += 1;
 
         // Record download for each file
         store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
@@ -158,6 +171,11 @@ export const downloadFolderAsZip = async (folder, isPublicProfile = false, targe
     });
 
     await Promise.all(downloadPromises);
+
+    if (downloadedCount === 0) {
+      toast.error(t?.materials?.actionFailed || 'Tải xuống thất bại', { id: toastId });
+      return;
+    }
 
     const zipContent = await zip.generateAsync({ type: 'blob' });
     saveAs(zipContent, `${folder.name || folder.folderName || 'Folder'}.zip`);
@@ -184,7 +202,11 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
           ).unwrap();
           
           const rawData = res.data || res || {};
-          const subFolders = (rawData.folders || rawData.subFolders || []).map(f => ({ ...f, parentId: folderId }));
+          const subFolders = (rawData.folders || rawData.subFolders || [])
+            .map(f => ({ ...f, parentId: folderId }))
+            // F8: never traverse into a nested view-only folder when building a
+            // visitor ZIP — its files must not be downloaded either.
+            .filter(f => isDownloadAllowed(f));
           const files = (rawData.materials || []).map(f => ({ ...f, folderId: folderId }));
           
           allFiles = [...allFiles, ...files];
@@ -283,15 +305,16 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
 
     const zip = new JSZip();
     const downloadTasks = [];
+    let downloadedCount = 0;
 
     // Add standalone files
     standaloneFiles.forEach(file => {
+      if (isPublicProfile && !isDownloadAllowed(file)) return;
       downloadTasks.push(async () => {
         try {
-          const response = await fetch(file.fileUrl);
-          if (!response.ok) throw new Error('Network error');
-          const blob = await response.blob();
+          const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
           zip.file(file.fileName || file.name, blob);
+          downloadedCount += 1;
           store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
         } catch (e) {
           console.error(e);
@@ -337,16 +360,16 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
 
       filesInThisFolder.forEach(file => {
         if (!file.fileUrl) return;
+        if (isPublicProfile && !isDownloadAllowed(file)) return;
         downloadTasks.push(async () => {
           try {
-            const response = await fetch(file.fileUrl);
-            if (!response.ok) throw new Error('Network error');
-            const blob = await response.blob();
+            const blob = await fetchAuthenticatedBlob(withDownloadParam(file.fileUrl));
             
             const relativePath = getRelativePathForFolder(file.folderId, targetId, targetName);
             const fullPath = relativePath ? `${relativePath}/${file.fileName || file.name}` : (file.fileName || file.name);
             
             zip.file(fullPath, blob);
+            downloadedCount += 1;
             store.dispatch(materialApi.endpoints.recordMaterialDownload.initiate(file.materialId || file.id));
           } catch (e) {
             console.error(e);
@@ -360,6 +383,11 @@ export const downloadMultipleItemsAsZip = async (items, isPublicProfile = false,
     for (let i = 0; i < downloadTasks.length; i += BATCH_SIZE) {
       const batch = downloadTasks.slice(i, i + BATCH_SIZE);
       await Promise.all(batch.map(task => task()));
+    }
+
+    if (downloadedCount === 0) {
+      toast.error(t?.materials?.actionFailed || 'Không có tệp để tải xuống', { id: toastId });
+      return;
     }
 
     const zipContent = await zip.generateAsync({ type: 'blob' });

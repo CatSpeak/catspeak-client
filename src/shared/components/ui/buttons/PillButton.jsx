@@ -1,5 +1,6 @@
 import React from "react"
 import { Loader2 } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 const VARIANT_CLASSES = {
   primary:
@@ -46,6 +47,7 @@ const PillButton = ({
   loading = false,
   disabled = false,
   loadingText,
+  loadingIndicator = <Loader2 className="animate-spin w-5 h-5 shrink-0" />,
   variant = "primary",
   bgColor,
   textColor,
@@ -55,6 +57,7 @@ const PillButton = ({
   isActive = false,
   roundedClass = "rounded-full",
   type = "button",
+  fullWidth = false,
   style,
   ...props
 }) => {
@@ -71,10 +74,11 @@ const PillButton = ({
     variant === "white-black"
 
   const variantStyle = VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary
+  const isSolidDisabled = isActuallyDisabled && !(isTransparent || isSecondary)
   const disabledStyle = isActuallyDisabled
     ? isTransparent || isSecondary
       ? "opacity-50 cursor-not-allowed pointer-events-none"
-      : "bg-[#BFBFBF] text-white border-transparent cursor-not-allowed pointer-events-none"
+      : "bg-[#BFBFBF] dark:bg-[#3A3A3A] text-neutral-800 dark:text-neutral-400 border-transparent cursor-not-allowed pointer-events-none"
     : ""
 
   const customStyle = !isActuallyDisabled
@@ -117,18 +121,31 @@ const PillButton = ({
       type={type}
       onClick={onClick}
       disabled={isActuallyDisabled}
-      className={`group/pill relative outline-none flex items-center justify-center ${wrapperHeight} ${
-        isActuallyDisabled ? "cursor-not-allowed" : "cursor-pointer"
-      } touch-manipulation ${className}`}
+      className={cn(
+        "group/pill relative outline-none flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#990011] dark:focus-visible:ring-[#FF6B6B] focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#1A1A1A]",
+        wrapperHeight,
+        fullWidth && "w-full",
+        isActuallyDisabled ? "cursor-not-allowed" : "cursor-pointer",
+        "touch-manipulation",
+        className,
+      )}
       {...props}
     >
       <div
         style={customStyle}
-        className={`w-full ${innerDimensions} ${roundedClass} border text-sm pointer-events-none flex items-center justify-center gap-2 whitespace-nowrap select-none ${variantStyle} ${activeStyle} ${disabledStyle} ${innerClassName}`}
+        className={cn(
+          "w-full border text-sm pointer-events-none flex items-center justify-center gap-2 whitespace-nowrap select-none",
+          innerDimensions,
+          roundedClass,
+          !isSolidDisabled && variantStyle,
+          activeStyle,
+          disabledStyle,
+          innerClassName,
+        )}
       >
         {loading ? (
           <>
-            <Loader2 className="animate-spin w-5 h-5 shrink-0" />
+            {loadingIndicator}
             <span>{loadingText || children}</span>
           </>
         ) : (

@@ -10,6 +10,7 @@ import Badge from "@/shared/components/ui/indicators/Badge"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { isOtherTopic } from "@/features/rooms/utils/formatters"
+import { unwrapAiAnswerPayload } from "@/features/video-call/utils/aiAnswerPayload"
 
 const isEmojiOnly = (text) => {
   if (!text || typeof text !== "string") return false
@@ -17,7 +18,10 @@ const isEmojiOnly = (text) => {
   if (!clean) return false
   try {
     const withoutEmojis = clean
-      .replace(/[\s\uFE00-\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]/gu, "")
+      .replace(
+        /[\s\p{Variation_Selector}\p{Join_Control}\p{Emoji_Modifier}]/gu,
+        "",
+      )
       .replace(/\p{Extended_Pictographic}/gu, "")
       .replace(/\p{Emoji_Presentation}/gu, "")
     return withoutEmojis.length === 0
@@ -79,7 +83,7 @@ const StarterGreetingBubble = ({
       </div>
 
       {/* 2. Intro Box: Light subtle gray background with clean border */}
-      <div className="w-full pb-2 text-sm text-neutral-800 dark:text-neutral-200">
+      <div className="w-full mb-1 px-3 py-2 text-sm rounded-xl bg-neutral-50 dark:bg-[#272727] border border-gray-200/80 dark:border-[#3F3F3F] text-neutral-800 dark:text-neutral-200">
         {t.rooms?.chatBox?.aiGreetingIntro ||
           "Xin chào! Dưới đây là các câu gợi ý theo chủ đề buổi học hôm nay để bạn luyện nói hoặc gửi vào phòng học:"}
       </div>
@@ -162,15 +166,16 @@ const MessageBubble = ({
   }
 
   const currentUserName =
-    user?.fullName || user?.username || user?.nickname || user?.email || ""
+    user?.fullName || user?.username || user?.email || ""
   const isMe = msg.from?.isLocal ?? false
 
   const renderFormattedMessage = (text) => {
     if (!text) return text
 
-    const cleanText = text.replace(/^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi, (m) => `${m.trim().split(/\s+/)[0]} `)
-
-
+    // Defensive: never render raw `{"answer": ...}` JSON in an AI/system bubble
+    const displayText =
+      isAi || isSystem ? unwrapAiAnswerPayload(text).answer : text
+    const cleanText = String(displayText).replace(/^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi, (m) => `${m.trim().split(/\s+/)[0]} `)
 
     return (
       <FormattedText
@@ -210,6 +215,19 @@ const MessageBubble = ({
     isEmojiOnly(msg.message)
 
   const isError = msg.status === "error"
+
+  // Terminal AI failures (daily quota / policy denial) cannot be fixed by
+  // retrying the same prompt, so the retry affordance is hidden for them.
+  const aiErrorCode = msg.errorCode || msg.from?.errorCode || ""
+  const NON_RETRYABLE_AI_ERRORS = [
+    "AI_DAILY_TOKEN_LIMIT_EXCEEDED",
+    "AI_QUOTA_EXCEEDED",
+    "PRIVATE_AI_DISABLED_BY_HOST",
+    "ROOM_ACCESS_DENIED",
+  ]
+  const isRetryableError =
+    msg.from?.retryable !== false &&
+    !NON_RETRYABLE_AI_ERRORS.includes(aiErrorCode)
 
   const displayName = isMe
     ? t?.rooms?.chatBox?.you || t?.chat?.you || "You"
@@ -395,8 +413,8 @@ const MessageBubble = ({
         )}
       </div>
 
-      {/* Retry Button on Error (E-003) */}
-      {isError && onRetryAi && (
+      {/* Retry Button on Error (E-003) — hidden for non-retryable failures */}
+      {isError && isRetryableError && onRetryAi && (
         <PillButton
           variant="secondary"
           loading={isRetrying}
@@ -442,7 +460,7 @@ const MessageBubble = ({
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => onSelectFollowUp?.(qText)}
+                    onClick={() => onSelectFollowUp?.(qText, msg)}
                     className="group/btn w-full text-left bg-white dark:bg-[#1A1A1A] hover:bg-gray-50 dark:hover:bg-[#272727] active:scale-[0.99] border border-gray-200 dark:border-[#3F3F3F] hover:border-gray-300 rounded-full px-4 py-2 transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
                   >
                     <span className="text-[14px] leading-none shrink-0">

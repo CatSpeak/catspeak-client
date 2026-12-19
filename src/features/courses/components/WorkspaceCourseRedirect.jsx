@@ -2,11 +2,13 @@ import { Navigate } from "react-router-dom"
 
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuth } from "@/features/auth"
 import { useRoleOverride } from "./RoleSwitcher"
 
 const WorkspaceCourseRedirect = () => {
   const { t } = useLanguage()
   const redirect = t.courses?.workspaceRedirect || {}
+  const { isAuthenticated } = useAuth()
   const {
     isRoleResolved,
     isLoading,
@@ -14,6 +16,10 @@ const WorkspaceCourseRedirect = () => {
     error,
     retry,
   } = useRoleOverride()
+
+  if (!isAuthenticated) {
+    return <Navigate to="profile" replace />
+  }
 
   if (isLoading && !error) {
     return (

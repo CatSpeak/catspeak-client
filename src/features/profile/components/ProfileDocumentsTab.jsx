@@ -5,9 +5,21 @@ import { Skeleton, EmptyState } from "@/shared/components/ui/indicators"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+} from "@/shared/utils/authenticatedMedia"
 
 const ProfileDocumentsTab = ({ targetAccountId }) => {
   const { t } = useLanguage()
+  const { user } = useAuth()
+  const isOwner = Boolean(
+    user?.accountId != null &&
+      targetAccountId != null &&
+      String(user.accountId) === String(targetAccountId),
+  )
   const [previewDoc, setPreviewDoc] = useState(null)
   const { data, isLoading } = useGetUserWallDocumentsQuery({
     accountId: targetAccountId,
@@ -71,6 +83,26 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
               const fileId = doc.postMediaId || doc.mediaId
               const ext = getFileExtension(doc.fileName)
               const isArchive = ["zip", "rar", "tar", "gz", "7z"].includes(ext)
+              // H5: `/api/post/...` and `/uploads/...` are relative to the API
+              // origin, not the web origin. Resolve before validating/serving.
+              // Dangerous schemes are rejected before `getImageUrl` can prefix
+              // them with the API base.
+              const safeMediaUrl = getSafeMediaUrl(doc.mediaUrl)
+
+              const handleDownload = (event) => {
+                event.stopPropagation()
+                if (!safeMediaUrl) return
+                if (isProtectedMediaUrl(safeMediaUrl)) {
+                  downloadAuthenticatedFile(
+                    safeMediaUrl,
+                    doc.fileName || "download",
+                  ).catch((err) =>
+                    console.error("Failed to download document", err),
+                  )
+                  return
+                }
+                window.open(safeMediaUrl, "_blank", "noopener,noreferrer")
+              }
 
               return (
                 <FluentCard
@@ -96,15 +128,15 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <a
-                      href={doc.mediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2 text-gray-400 hover:text-[#990011] dark:hover:text-red-400 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Download className="w-5 h-5" />
-                    </a>
+                    {safeMediaUrl && (
+                      <button
+                        type="button"
+                        onClick={handleDownload}
+                        className="p-2 text-gray-400 hover:text-[#990011] dark:hover:text-red-400 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                      >
+                        <Download className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                 </FluentCard>
               )
@@ -120,6 +152,7 @@ const ProfileDocumentsTab = ({ targetAccountId }) => {
           onClose={() => setPreviewDoc(null)}
           item={previewDoc}
           recordMaterialView={false}
+          isOwner={isOwner}
         />
       )}
     </div>

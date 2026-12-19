@@ -22,7 +22,7 @@ export const TOPICS = [
   "Productivity",
 ]
 
-export const LANGUAGES = ["English", "Chinese", "Japanese"]
+export const LANGUAGES = ["English", "Chinese", "Japanese", "Vietnamese"]
 
 export const LEVELS = {
   English: [
@@ -48,6 +48,12 @@ export const LEVELS = {
     { labelKey: "advanced", label: "Advanced", value: "Advanced" },
   ],
   Vietnamese: [
+    { labelKey: "vns1", label: "VNS 1", value: "VNS1" },
+    { labelKey: "vns2", label: "VNS 2", value: "VNS2" },
+    { labelKey: "vns3", label: "VNS 3", value: "VNS3" },
+    { labelKey: "vns4", label: "VNS 4", value: "VNS4" },
+    { labelKey: "vns5", label: "VNS 5", value: "VNS5" },
+    { labelKey: "vns6", label: "VNS 6", value: "VNS6" },
     { labelKey: "beginner", label: "Beginner", value: "Beginner" },
     { labelKey: "intermediate", label: "Intermediate", value: "Intermediate" },
     { labelKey: "advanced", label: "Advanced", value: "Advanced" },

@@ -1,19 +1,20 @@
 import { getCommunityLang } from "@/shared/utils/navigation";
 
 /** Community codes used in routes and the event form select. */
-export const COMMUNITY_CODES = ["zh", "en", "ja"];
+export const COMMUNITY_CODES = ["zh", "en", "ja", "vi"];
 
 /** Canonical values the backend stores, keyed by community code. */
 export const COMMUNITY_CODE_TO_VALUE = {
   zh: "Chinese",
   en: "English",
   ja: "Japanese",
+  vi: "Vietnamese",
 };
 
 /**
- * Maps a stored community ("Chinese"/"English"/"Japanese"), a code ("zh"/"en"/"ja")
- * or null/empty to the canonical code used by the form select. Returns "" when
- * the value is unknown or unassigned.
+ * Maps a stored community ("Chinese"/"English"/"Japanese"/"Vietnamese"), a code
+ * ("zh"/"en"/"ja"/"vi") or null/empty to the canonical code used by the form
+ * select. Returns "" when the value is unknown or unassigned.
  */
 export const communityCodeFromValue = (value) => {
   if (!value) return "";
@@ -21,6 +22,7 @@ export const communityCodeFromValue = (value) => {
   if (["zh", "cn", "china", "chinese"].includes(normalized)) return "zh";
   if (["en", "eng", "english"].includes(normalized)) return "en";
   if (["ja", "jpn", "japanese"].includes(normalized)) return "ja";
+  if (["vi", "vn", "vietnam", "vietnamese"].includes(normalized)) return "vi";
   return "";
 };
 

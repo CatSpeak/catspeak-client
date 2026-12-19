@@ -130,7 +130,7 @@ const SectionModal = ({ sectionModal, setSectionModal, onSaveSection, onSectionC
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}
-            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-gray-950 font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#ff8080] transition-colors disabled:opacity-70"
+            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#990011] transition-colors disabled:opacity-70"
           >
             {sectionModal.mode === "create" ? dict.save : dict.saveChanges || "Lưu"} <Plus size={18} strokeWidth={2} />
           </button>

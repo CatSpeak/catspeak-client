@@ -205,7 +205,6 @@ const PlacementProfilePage = () => {
     user?.fullName ||
     user?.name ||
     user?.username ||
-    user?.nickname ||
     studentFallback ||
     ""
 

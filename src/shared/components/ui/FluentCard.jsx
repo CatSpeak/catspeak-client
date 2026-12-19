@@ -6,6 +6,7 @@ const FluentCard = ({
   padding = "p-4",
   rounded = "rounded-xl",
   variant = "default",
+  as: Component = "div",
   ...props
 }) => {
   const baseClasses = `flex flex-col justify-center ${rounded} ${padding} min-h-[69px]`
@@ -18,12 +19,12 @@ const FluentCard = ({
   }
 
   return (
-    <div
+    <Component
       className={`${baseClasses} ${variantClasses[variant] || variantClasses.default} ${className}`}
       {...props}
     >
       {children}
-    </div>
+    </Component>
   )
 }
 

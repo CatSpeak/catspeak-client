@@ -15,7 +15,7 @@ const NewsSection = () => {
 
   const savedLang = localStorage.getItem("communityLanguage")
   const navLang =
-    lang || (savedLang && savedLang !== "vi" ? savedLang : language) || "zh"
+    lang || savedLang || language || "zh"
 
   const { data, isLoading } = useGetLandingPostsQuery(12)
 
@@ -69,7 +69,7 @@ const NewsSection = () => {
             <ScrollItem>
               <h2 className="text-3xl font-extrabold text-gray-900 dark:text-gray-100 sm:text-4xl lg:text-5xl">
                 {newsT.titlePrefix || "Bản tin"}{" "}
-                <span className="text-[#910B09]">
+                <span className="text-[#910B09] dark:text-[#FF7A8A]">
                   {newsT.titleSuffix || "Cat Speak"}
                 </span>
               </h2>

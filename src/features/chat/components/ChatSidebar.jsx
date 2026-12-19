@@ -8,6 +8,12 @@ import Skeleton from "@/shared/components/ui/indicators/Skeleton"
 import ConversationItem from "./widget/ConversationItem"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
+const isGroupConversation = (conversation) =>
+  conversation?.isGroup === true ||
+  conversation?.isGroup === "true" ||
+  conversation?.conversationType === "Group" ||
+  conversation?.type === "group"
+
 /**
  * ChatSidebar — left panel with search, filters, and conversation list.
  */
@@ -21,25 +27,31 @@ const ChatSidebar = ({
   onSearchChange,
   onNewChatClick,
   isLoading,
+  isError = false,
+  onRetry,
 }) => {
   const { t } = useLanguage()
   const [filter] = useState("all")
 
   // Filter + search conversations
   const filtered = useMemo(() => {
-    let result = [...conversations]
+    // Normalize group flags so every API shape renders/filters as a group.
+    let result = conversations.map((c) =>
+      isGroupConversation(c) && c.isGroup !== true ? { ...c, isGroup: true } : c,
+    )
 
-    // Filter out empty 1:1 conversations unless they are currently selected/active
+    // Filter out empty 1:1 conversations unless they are currently selected/active.
+    // Groups (including new ones with only a System message) always stay visible.
     result = result.filter((c) => {
       const cId = c.conversationId ?? c.id
       if (selectedId != null && String(cId) === String(selectedId)) return true
-      if (c.isGroup) return true
+      if (isGroupConversation(c)) return true
       return Boolean(c.lastMessage || c.lastMessageType || c.lastMessageTime)
     })
 
     // Apply filter
     if (filter === "unread") result = result.filter((c) => c.unreadCount > 0)
-    if (filter === "groups") result = result.filter((c) => c.isGroup)
+    if (filter === "groups") result = result.filter((c) => isGroupConversation(c))
 
     // Apply search
     if (searchQuery.trim()) {
@@ -106,6 +118,28 @@ const ChatSidebar = ({
               </div>
             </ListItem>
           ))
+        ) : isError && !conversations?.length ? (
+          <div
+            role="alert"
+            data-testid="chat-sidebar-error"
+            className="flex flex-col items-center gap-3 px-6 py-10 text-center"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+              <BellOff className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">
+              {t?.chat?.sidebar?.loadError || "Không thể tải danh sách cuộc trò chuyện"}
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={() => onRetry()}
+                className="rounded-full bg-[#990011] dark:bg-cath-red-700 px-5 py-2 text-sm font-semibold text-white hover:brightness-95"
+              >
+                {t?.chat?.sidebar?.retry || "Thử lại"}
+              </button>
+            )}
+          </div>
         ) : filtered.length === 0 ? (
           <EmptyState
             variant="component"

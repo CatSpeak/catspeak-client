@@ -8,6 +8,9 @@ export { default as DesktopNavSubItem } from "./components/DesktopNav/DesktopNav
 export { default as MobileSidebar } from "./components/MobileNav/MobileSidebar"
 export { default as MobileNavItems } from "./components/MobileNav/MobileNavItems"
 
+export { default as WorkspaceGuestGate } from "./components/WorkspaceGuestGate"
+export { default as WorkspaceGuestPrompt } from "./components/WorkspaceGuestPrompt"
+
 // Configurations
 export * from "./config/languages"
 export * from "./config/navigation"

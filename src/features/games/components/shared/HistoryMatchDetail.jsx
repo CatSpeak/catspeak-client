@@ -37,12 +37,14 @@ const HistoryMatchDetail = ({ match }) => {
             <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
             <span>
               {match.language === "vi"
-                ? t.rooms?.language?.vi || "Tiếng Việt"
+                ? t.rooms?.languages?.Vietnamese || "Tiếng Việt"
                 : match.language === "en"
-                  ? t.rooms?.language?.en || "English"
+                  ? t.rooms?.languages?.English || "English"
                   : match.language === "zh"
-                    ? t.rooms?.language?.zh || "China"
-                    : match.language}
+                    ? t.rooms?.languages?.Chinese || "Chinese"
+                    : match.language === "ja"
+                      ? t.rooms?.languages?.Japanese || "Japanese"
+                      : match.language}
             </span>
             <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
             <span className="capitalize">

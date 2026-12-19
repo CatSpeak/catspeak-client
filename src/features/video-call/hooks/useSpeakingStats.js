@@ -33,9 +33,23 @@ export const formatSpeakingDuration = (totalSeconds = 0) => {
  * @param {number|string|null} sessionId
  * @param {object} options
  */
+/**
+ * F15: the API returns 404 when a room has no live or persisted statistics.
+ * That is a normal empty state, not a UI error/toast.
+ */
+export const isSpeakingStatsNotFound = (error) =>
+  error?.status === 404 ||
+  error?.originalStatus === 404 ||
+  error?.data?.errorCode === "ROOM_NOT_FOUND" ||
+  error?.data?.detail?.errorCode === "ROOM_NOT_FOUND"
+
 export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
-  const { enabled = true, pollingInterval = 60000 } = options
+  const { enabled = true, pollingInterval = 60000, roomId = null } = options
   const roomName = lkRoom?.name || (sessionId ? String(sessionId) : null)
+  const parsedRoomId = Number(roomId)
+  const numericRoomId =
+    Number.isInteger(parsedRoomId) && parsedRoomId > 0 ? parsedRoomId : null
+  const queryArg = roomName ? { roomName, roomId: numericRoomId } : null
 
   // 1. Poll structured stats from backend API every 60 seconds only when enabled
   const {
@@ -44,16 +58,21 @@ export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
     isLoading,
     isFetching,
     isError,
+    error,
     refetch,
-  } = useGetSpeakingStatsQuery(roomName, {
+  } = useGetSpeakingStatsQuery(queryArg, {
     skip: !roomName || !enabled,
     pollingInterval: enabled ? pollingInterval : 0,
     refetchOnMountOrArgChange: true,
   })
 
+  // F15: a missing room is a normal empty state; never show stale stats.
+  const isNotFound = isError && isSpeakingStatsNotFound(error)
+  const visibleStats = isNotFound ? null : statsData
+
   // 2. Extract server-calculated STB properties from structured response
   const parsedStats = useMemo(() => {
-    if (!statsData) {
+    if (!visibleStats) {
       return {
         statsMap: {},
         participantsList: [],
@@ -73,89 +92,89 @@ export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
       }
     }
 
-    const overview = statsData.overview || {}
-    const teacherTalk = statsData.teacherTalkRatio || statsData.teacher_talk_ratio || {}
-    const fairShare = statsData.fairShare || statsData.fair_share || {}
+    const overview = visibleStats.overview || {}
+    const teacherTalk = visibleStats.teacherTalkRatio || visibleStats.teacher_talk_ratio || {}
+    const fairShare = visibleStats.fairShare || visibleStats.fair_share || {}
 
     const roomDuration = Number(
       overview.totalDurationSeconds ??
         overview.total_duration_seconds ??
-        statsData.totalRoomDurationSeconds ??
-        statsData.total_duration_seconds ??
+        visibleStats.totalRoomDurationSeconds ??
+        visibleStats.total_duration_seconds ??
         0,
     )
     const studentDuration = Number(
       overview.totalStudentDurationSeconds ??
         overview.total_student_duration_seconds ??
-        statsData.total_student_duration_seconds ??
+        visibleStats.total_student_duration_seconds ??
         0,
     )
     const studentCount = Number(
       overview.studentCount ??
         overview.student_count ??
-        statsData.studentCount ??
-        statsData.student_count ??
+        visibleStats.studentCount ??
+        visibleStats.student_count ??
         0,
     )
 
     const teacherDurationSeconds = Number(
       teacherTalk.teacherDurationSeconds ??
         teacherTalk.teacher_duration_seconds ??
-        statsData.teacherDurationSeconds ??
-        statsData.teacher_duration_seconds ??
+        visibleStats.teacherDurationSeconds ??
+        visibleStats.teacher_duration_seconds ??
         0,
     )
     const teacherSpeakingPercent = Number(
       teacherTalk.teacherPercent ??
         teacherTalk.teacher_percent ??
-        statsData.teacherSpeakingPercent ??
-        statsData.teacher_speaking_percent ??
+        visibleStats.teacherSpeakingPercent ??
+        visibleStats.teacher_speaking_percent ??
         0,
     )
     const studentSpeakingPercent = Number(
       teacherTalk.studentPercent ??
         teacherTalk.student_percent ??
-        statsData.studentSpeakingPercent ??
-        statsData.student_speaking_percent ??
+        visibleStats.studentSpeakingPercent ??
+        visibleStats.student_speaking_percent ??
         0,
     )
     const teacherStatus =
       teacherTalk.status ||
-      statsData.teacherStatus ||
-      statsData.teacher_status ||
+      visibleStats.teacherStatus ||
+      visibleStats.teacher_status ||
       "ideal"
 
     const expectedSharePercent = Number(
       fairShare.expectedSharePercent ??
         fairShare.expected_share_percent ??
-        statsData.expectedSharePercent ??
-        statsData.expected_share_percent ??
+        visibleStats.expectedSharePercent ??
+        visibleStats.expected_share_percent ??
         25,
     )
     const lowSpeakingCount = Number(
       fairShare.lowSpeakingCount ??
         fairShare.low_speaking_count ??
-        statsData.lowSpeakingCount ??
-        statsData.low_speaking_count ??
+        visibleStats.lowSpeakingCount ??
+        visibleStats.low_speaking_count ??
         0,
     )
     const hasWarning = Boolean(
       fairShare.hasWarning ??
         fairShare.has_warning ??
-        statsData.hasWarning ??
-        statsData.has_warning,
+        visibleStats.hasWarning ??
+        visibleStats.has_warning,
     )
     const hasAnySpeechData = Boolean(
-      statsData.hasAnySpeechData ??
-        statsData.has_any_speech_data ??
+      visibleStats.hasAnySpeechData ??
+        visibleStats.has_any_speech_data ??
         roomDuration > 0,
     )
 
     const map = {}
     const participantsList = []
 
-    if (Array.isArray(statsData.participants)) {
-      for (const p of statsData.participants) {
+    if (Array.isArray(visibleStats.participants)) {
+      for (const p of visibleStats.participants) {
         if (isNonHumanParticipant(p)) continue
         const pId = String(p.participantId || p.participant_id || "")
         if (!pId) continue
@@ -239,15 +258,15 @@ export const useSpeakingStats = (lkRoom, sessionId, options = {}) => {
       lowSpeakingCount,
       hasWarning,
     }
-  }, [statsData])
+  }, [visibleStats])
 
   return {
-    raw: statsData,
+    raw: visibleStats,
     ...parsedStats,
     lastUpdated: fulfilledTimeStamp ?? null,
     isLoading,
     isFetching,
-    isError,
+    isError: isNotFound ? false : isError,
     refetchStats: refetch,
   }
 }

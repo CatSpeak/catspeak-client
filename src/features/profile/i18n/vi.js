@@ -3,6 +3,7 @@ export default {
     social: {
       follow: "Theo dõi",
       following: "Đang theo dõi",
+      message: "Nhắn tin",
       addFriend: "Kết bạn",
       unfriend: "Hủy kết bạn",
       cancelRequest: "Hủy yêu cầu",
@@ -41,6 +42,8 @@ export default {
     },
     friends: {
       title: "Bạn bè",
+      countsError: "Không thể tải số liệu bạn bè.",
+      retry: "Thử lại",
       member: "Thành viên",
       teacher: "Giảng viên",
       searchPlaceholder: "Tìm kiếm bạn bè...",
@@ -74,6 +77,13 @@ export default {
         error: "Có lỗi xảy ra",
       },
     },
+    bio: {
+      collapse: "Thu gọn",
+      expand: "Xem thêm",
+    },
+    instructor: {
+      addIntroPrompt: "Thêm lời giới thiệu bản thân vào hồ sơ giáo viên",
+    },
     sidebar: {
       suggestedFriends: "Đề xuất bạn bè",
       loading: "Đang tải đề xuất...",
@@ -82,6 +92,10 @@ export default {
     },
     home: {
       whatOnYourMind: "Bạn đang nghĩ gì?",
+      guestCtaTitle: "Chia sẻ điều bạn đang nghĩ",
+      guestCtaSubtitle: "Đăng nhập để đăng bài cùng cộng đồng CatSpeak.",
+      guestCtaButton: "Viết bài",
+      guestCtaAria: "Đăng nhập để chia sẻ bài viết",
       photo: "Ảnh",
       video: "Video",
       document: "Tài liệu",
@@ -142,6 +156,8 @@ export default {
       shareSuccess: "Đã sao chép liên kết chứng nhận hoàn thành lớp học!",
       shareError: "Không thể chia sẻ lớp học",
       clearFilters: "Xóa bộ lọc",
+      reviewProgress: "Đánh giá (1/2)",
+      viewReviews: "Xem đánh giá",
       totalCount: "Tổng cộng {count} lớp học đã hoàn thành",
     },
     review: {
@@ -161,8 +177,126 @@ export default {
       duration: "Thời lượng",
       sessions: "buổi học",
       classTag: "Lớp: ",
-      teacher: "Giảng viên",
+      teacher: {
+        label: "Giảng viên",
+        defaultTeacherName: "Giảng viên",
+        title: "Đánh giá giảng viên {teacherName}",
+        subtitle:
+          "Đóng góp của bạn giúp cộng đồng chọn được giảng viên phù hợp nhất",
+        highlightLabel: "Điểm nổi bật:",
+        commentLabel: "Chia sẻ trải nghiệm của bạn",
+        optional: "(không bắt buộc)",
+        commentPlaceholder:
+          "Bạn thích điều gì ở giảng viên này? Điều gì có thể cải thiện?",
+        anonymousLabel: "Đánh giá ẩn danh (chỉ hiển thị tên viết tắt)",
+        ratingLabel: "Chấm điểm bằng sao",
+        cancel: "Hủy",
+        submit: "Gửi đánh giá",
+        close: "Đóng",
+        requiredRating: "Vui lòng chọn số sao đánh giá",
+        cancelTitle: "Hủy đánh giá?",
+        cancelMessage:
+          "Nội dung đánh giá chưa gửi sẽ không được lưu. Bạn có chắc muốn hủy?",
+        stay: "Ở lại",
+        leave: "Hủy đánh giá",
+        starLabels: {
+          veryDissatisfied: "Rất không hài lòng",
+          dissatisfied: "Không hài lòng",
+          neutral: "Bình thường",
+          satisfied: "Hài lòng",
+          verySatisfied: "Rất hài lòng",
+        },
+        tags: {
+          easyToUnderstand: "Giảng bài dễ hiểu",
+          enthusiastic: "Nhiệt tình",
+          patient: "Kiên nhẫn",
+          greatMaterials: "Tài liệu hay",
+          goodInteraction: "Tương tác tốt",
+        },
+        errors: {
+          alreadyExists: "Bạn đã đánh giá giảng viên của khóa học này.",
+          notEligible:
+            "Bạn chưa đủ điều kiện để đánh giá giảng viên của khóa học này.",
+          teacherUnavailable:
+            "Giảng viên hiện không khả dụng. Vui lòng thử lại sau.",
+          invalidTags: "Điểm nổi bật đã chọn không hợp lệ.",
+          submitError: "Không thể gửi đánh giá. Vui lòng thử lại.",
+        },
+      },
+      teacherPage: {
+        errorLoading: "Không thể tải thông tin đánh giá. Vui lòng thử lại.",
+        notEligible:
+          "Bạn chưa đủ điều kiện để đánh giá giảng viên của khóa học này.",
+        teacherUnavailable:
+          "Giảng viên hiện không khả dụng. Vui lòng quay lại sau.",
+      },
+      success: {
+        title: "Đánh giá thành công!",
+        classThanks:
+          "Cảm ơn bạn đã chia sẻ trải nghiệm về khóa học. Đánh giá giảng viên ngay để nhận thêm 50 Points thưởng!",
+        teacherThanks:
+          "Cảm ơn bạn đã chia sẻ trải nghiệm về giảng viên. Đánh giá khóa học ngay để nhận thêm 50 Points thưởng!",
+        bothThanks:
+          "Cảm ơn bạn đã hoàn thành đánh giá cả khóa học và giảng viên. Đóng góp của bạn giúp cộng đồng học tập ngày càng tốt hơn!",
+        rewardTitle: "Phần thưởng",
+        rewardReceived: "Bạn đã nhận được {points} Points",
+        rewardTotal: "+{points} Points (Tổng đã nhận {total} Points)",
+        evaluateTeacher: "Đánh giá giảng viên",
+        evaluateCourse: "Đánh giá khóa học",
+        goProfile: "Về trang cá nhân",
+        close: "Đóng",
+      },
+      view: {
+        titleTeacher: "Đánh giá giảng viên của bạn",
+        titleClass: "Đánh giá khóa học của bạn",
+        subtitle: "Nội dung đánh giá đã gửi và không thể chỉnh sửa.",
+        teacher: "Giảng viên",
+        course: "Khóa học",
+        dateSubmitted: "Ngày gửi",
+        noComment: "Không có nhận xét chi tiết",
+        visibility: "Chế độ hiển thị",
+        publicBadge: "Công khai",
+        anonymousPublic: "Ẩn danh (hiển thị công khai: {name})",
+        contentQuality: "Chất lượng nội dung",
+        teachingQuality: "Chất lượng giảng dạy",
+        materialsQuality: "Tài liệu & học liệu",
+        close: "Đóng",
+        loadError: "Không thể tải nội dung đánh giá. Vui lòng thử lại.",
+        retry: "Thử lại",
+        notFoundTeacher: "Bạn chưa gửi đánh giá giảng viên cho lớp này.",
+        notFoundClass: "Bạn chưa gửi đánh giá khóa học cho lớp này.",
+      },
+      detailModal: {
+        title: "Chúc mừng bạn đã hoàn thành {name}!",
+        description:
+          "Bạn có thể chia sẻ thành tích này lên trang cá nhân như một chứng thực hoàn thành khóa học.",
+        teacher: "Giảng viên",
+        defaultTeacherName: "Giảng viên",
+        completedDate: "Ngày hoàn thành",
+        reward0:
+          "Đánh giá khóa học và giảng viên để nhận ngay 100 điểm thưởng CatSpeak!",
+        reward1:
+          "+50 điểm đã nhận! Hoàn tất đánh giá còn lại để nhận thêm +50 điểm nữa nhé!",
+        reward2: "+100 điểm thưởng đã nhận trọn vẹn vào ví CatSpeak!",
+        courseReviewTitle: "Đánh giá khóa học",
+        teacherReviewTitle: "Đánh giá giảng viên",
+        notReviewed: "Chưa đánh giá",
+        reviewed: "Đã đánh giá",
+        courseNotReviewedDesc: "Bạn chưa chia sẻ cảm nhận về khóa học này.",
+        courseReviewedNote: "Bạn đã gửi đánh giá khóa học này.",
+        teacherNotReviewedDesc: "Bạn chưa đánh giá giảng viên {teacherName}.",
+        teacherReviewedNote:
+          "Bạn đã gửi đánh giá giảng viên {teacherName}.",
+        reviewCourseBtn: "Đánh giá khóa học",
+        reviewTeacherBtn: "Đánh giá giảng viên",
+        viewReview: "Xem đánh giá",
+        later: "Để sau",
+        goProfile: "Về trang cá nhân",
+        shareNow: "Chia sẻ ngay",
+      },
+      evaluateTeacher: "Đánh giá giảng viên",
       alreadyReviewed: "Bạn đã đánh giá lớp học này",
+      alreadyReviewedTeacher: "Bạn đã đánh giá giảng viên của khóa học này.",
       goBack: "Về trang cá nhân",
       errorLoading: "Đã xảy ra lỗi khi tải thông tin đánh giá.",
       notEligible: "Bạn chưa đủ điều kiện để đánh giá lớp học này.",
@@ -195,6 +329,17 @@ export default {
         copyError: "Không thể sao chép liên kết",
         defaultCourseName: "Khóa học",
         defaultStudentName: "Học viên",
+        title: "Chúc mừng {studentName} đã hoàn thành khóa học!",
+        close: "Đóng",
+        courseInfo: "Thông tin khóa học",
+        teacherLabel: "Giảng viên",
+        defaultTeacherName: "Giảng viên",
+        bonusBanner:
+          "Nhận 50 điểm cho mỗi phần đánh giá khóa học và đánh giá giảng viên (tổng 100 điểm)!",
+        reviewClass: "Đánh giá lớp học",
+        reviewTeacher: "Đánh giá giảng viên",
+        classReviewed: "Đã đánh giá lớp học",
+        teacherReviewed: "Đã đánh giá giảng viên",
       },
     },
     documents: {
@@ -223,6 +368,36 @@ export default {
         video: "Video",
         document: "Tài liệu",
         contentRequired: "Nội dung bài viết không được để trống.",
+        emptyContentError: "Nội dung bài viết không được để trống.",
+        fileCountLimit: "Tối đa {max} tệp đính kèm cho mỗi bài viết.",
+        fileTypeNotAllowed:
+          "Định dạng tệp '{fileName}' không được hỗ trợ. Các định dạng được phép: {allowed}.",
+        fileSizeLimit:
+          "Tệp '{fileName}' vượt quá dung lượng tối đa {maxSize}MB.",
+        totalFileSizeLimit:
+          "Tổng dung lượng tệp vượt quá giới hạn {maxSize}MB.",
+        emptyFileRejected: "Không thể đính kèm tệp rỗng.",
+        communityLabel: "Cộng đồng",
+        allCommunities: "Tất cả cộng đồng",
+        communityRequired: "Vui lòng chọn cộng đồng.",
+        createSuccess: "Đăng bài viết thành công.",
+        createSuccessWithCommunity:
+          "Đăng bài viết thành công lên cộng đồng {community}.",
+        createSuccessCommunity:
+          "Đăng bài thành công tới cộng đồng {community}!",
+        createFailed: "Không thể đăng bài viết. Vui lòng thử lại.",
+        submitError: "Không thể đăng bài viết. Vui lòng thử lại.",
+        selectCommunity: "Chọn cộng đồng",
+        fileLimitHint: "Tối đa 25MB/tệp",
+        privacyLabel: "Quyền riêng tư",
+        scopeHint: "Hiển thị trong cộng đồng {community} · {privacy}",
+        attachmentsQuota: "{count} / {max} tệp • {size} / {total} MB",
+        loadingEditor: "Đang mở trình soạn thảo...",
+        discardTitle: "Bỏ bản nháp?",
+        discardMessage:
+          "Bạn có thay đổi chưa được lưu. Nếu đóng bây giờ, bản nháp sẽ bị mất.",
+        discardConfirm: "Bỏ bản nháp",
+        discardCancel: "Tiếp tục chỉnh sửa",
         privacy: {
           public: "Công khai",
           friendsOnly: "Bạn bè",

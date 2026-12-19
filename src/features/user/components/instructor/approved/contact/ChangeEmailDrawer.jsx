@@ -1,5 +1,7 @@
 import React, { useState } from "react"
-import { Info } from "lucide-react"
+import { useDispatch } from "react-redux"
+import { useNavigate } from "react-router-dom"
+import { Eye, EyeOff, Info } from "lucide-react"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
   useRequestEmailChangeOtpMutation,
@@ -12,16 +14,19 @@ import useResendCountdown, {
   formatCountdown,
 } from "./useResendCountdown"
 import { resolveContactError } from "./contactErrors"
+import { logout } from "@/store/slices/authSlice"
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const readonlyFieldClass =
-  "flex h-11 w-full items-center rounded-[7px] border border-[#D0D5DD] bg-[#F9FAFB] px-3.5 text-[13px] text-[#667085]"
+  "flex h-11 w-full items-center rounded-[7px] border border-[#D0D5DD] bg-[#F9FAFB] px-3.5 text-[13px] text-[#667085] dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-neutral-300"
 
 const ContactHelper = ({ children }) => (
   <div className="flex items-center gap-2">
-    <Info size={15} className="shrink-0 text-[#667085]" />
-    <span className="text-[10px] font-normal text-[#667085]">{children}</span>
+    <Info size={15} className="shrink-0 text-[#667085] dark:text-neutral-400" />
+    <span className="text-[10px] font-normal text-[#667085] dark:text-neutral-400">
+      {children}
+    </span>
   </div>
 )
 
@@ -31,6 +36,8 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
 
   const [step, setStep] = useState("form")
   const [newEmail, setNewEmail] = useState("")
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [pendingEmail, setPendingEmail] = useState("")
   const [otp, setOtp] = useState("")
   const [valueError, setValueError] = useState("")
@@ -38,6 +45,8 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
   const [requiresNewCode, setRequiresNewCode] = useState(false)
 
   const { secondsLeft, isCoolingDown, start } = useResendCountdown()
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
 
   const [requestOtp, { isLoading: isRequesting }] =
     useRequestEmailChangeOtpMutation()
@@ -60,14 +69,15 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
     return ""
   })()
 
-  const canSend = trimmedEmail !== "" && !clientValueError
+  const canSend = trimmedEmail !== "" && currentPassword.trim() !== "" && !clientValueError
   const shownValueError = valueError || clientValueError
 
   const handleRequest = async () => {
     if (!canSend || isRequesting) return
     setValueError("")
     try {
-      await requestOtp({ NewEmail: trimmedEmail }).unwrap()
+      const payload = { NewEmail: trimmedEmail, CurrentPassword: currentPassword }
+      await requestOtp(payload).unwrap()
       setPendingEmail(trimmedEmail)
       setStep("verify")
       setOtp("")
@@ -88,7 +98,7 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
     if (isCoolingDown) return
     setOtpError("")
     try {
-      await requestOtp({ NewEmail: pendingEmail }).unwrap()
+      await requestOtp({ NewEmail: pendingEmail, CurrentPassword: currentPassword }).unwrap()
       setOtp("")
       setRequiresNewCode(false)
       start(RESEND_COOLDOWN_SECONDS)
@@ -110,6 +120,9 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
       await confirmChange({ NewEmail: pendingEmail, OtpCode: otp }).unwrap()
       toast.success(ins.contactEmailUpdated || "Cập nhật email thành công")
       onClose()
+      // Backend revokes every refresh token on email change (F17).
+      dispatch(logout())
+      navigate("/login", { replace: true })
     } catch (err) {
       const { target, message, errorCode } = resolveContactError(err, ins, {
         field: "email",
@@ -153,21 +166,21 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
     >
       <div className="flex flex-col gap-[18px]">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828]">
+          <span className="text-xs font-semibold text-[#101828] dark:text-white">
             {ins.contactCurrentEmail || "Email hiện tại"}
           </span>
           <div className={readonlyFieldClass}>{currentEmail || "—"}</div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828]">
+          <span className="text-xs font-semibold text-[#101828] dark:text-white">
             {ins.contactNewEmail || "Email mới"}
           </span>
           {isVerifyStep ? (
             <>
               <div className={readonlyFieldClass}>{pendingEmail}</div>
               {valueError && (
-                <p className="text-xs text-red-500">{valueError}</p>
+                <p className="text-xs text-red-500 dark:text-red-400">{valueError}</p>
               )}
             </>
           ) : (
@@ -183,16 +196,51 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
                   setNewEmail(event.target.value)
                   setValueError("")
                 }}
-                className={`h-11 w-full rounded-[7px] border bg-white px-3.5 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 ${
-                  shownValueError ? "border-red-500" : "border-[#D0D5DD]"
+                className={`h-11 w-full rounded-[7px] border bg-white px-3.5 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#242424] dark:text-white dark:placeholder:text-neutral-500 dark:hover:bg-[#2C2C2C] dark:focus:border-red-400 ${
+                  shownValueError
+                    ? "border-red-500 dark:border-red-400"
+                    : "border-[#D0D5DD] dark:border-[#3F3F3F]"
                 }`}
               />
               {shownValueError && (
-                <p className="text-xs text-red-500">{shownValueError}</p>
+                <p className="text-xs text-red-500 dark:text-red-400">
+                  {shownValueError}
+                </p>
               )}
             </>
           )}
         </div>
+
+        {!isVerifyStep && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-[#101828] dark:text-white">
+              {ins.contactCurrentPassword || "Mật khẩu hiện tại"}
+            </span>
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={currentPassword}
+                disabled={isRequesting}
+                placeholder={ins.contactCurrentPasswordPlaceholder || "Nhập mật khẩu hiện tại..."}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                className="h-11 w-full rounded-[7px] border border-[#D0D5DD] bg-white px-3.5 pr-11 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-red-400"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#667085] dark:text-neutral-400"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            <ContactHelper>
+              {ins.contactCurrentPasswordHint ||
+                "Tài khoản đăng ký bằng Google cần dùng Quên mật khẩu để đặt mật khẩu trước khi đổi email."}
+            </ContactHelper>
+          </div>
+        )}
 
         {isVerifyStep ? (
           <>
@@ -204,7 +252,7 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
             </ContactHelper>
 
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-semibold text-[#101828]">
+              <span className="text-[13px] font-semibold text-[#101828] dark:text-white">
                 {ins.contactOtpLabel || "Nhập mã xác thực"}
               </span>
               <OtpCodeInput
@@ -219,7 +267,7 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
                 describedBy={otpError ? "contact-otp-error" : undefined}
               />
               {otpError && (
-                <p id="contact-otp-error" role="alert" className="text-xs text-red-500">
+                <p id="contact-otp-error" role="alert" className="text-xs text-red-500 dark:text-red-400">
                   {otpError}
                 </p>
               )}
@@ -227,7 +275,7 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
 
             <div className="flex flex-col gap-1">
               {isCoolingDown && (
-                <span className="text-[10px] text-[#667085]">
+                <span className="text-[10px] text-[#667085] dark:text-neutral-400">
                   {(
                     ins.contactResendCountdown || "Gửi lại mã sau {time}"
                   ).replace("{time}", formatCountdown(secondsLeft))}
@@ -239,8 +287,8 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
                 disabled={isCoolingDown || isRequesting}
                 className={`self-start text-[11px] font-semibold transition-colors ${
                   isCoolingDown
-                    ? "cursor-not-allowed text-[#98A2B3]"
-                    : "text-[#F52235] hover:underline"
+                    ? "cursor-not-allowed text-[#98A2B3] dark:text-neutral-500"
+                    : "text-[#F52235] hover:underline dark:text-red-400"
                 }`}
               >
                 {ins.contactResend || "Gửi lại mã"}

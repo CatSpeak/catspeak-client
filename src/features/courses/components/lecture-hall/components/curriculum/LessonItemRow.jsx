@@ -16,6 +16,14 @@ import LessonActionMenu from "./LessonActionMenu"
 import { getDisplayData } from "../../utils/curriculumUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import { sanitizeHtml } from "@/shared/utils/sanitizeHtml"
+import {
+  getSafeExternalHttpUrl,
+  getSafeHttpUrlOrRelative,
+  getYouTubeVideoId,
+} from "@/shared/utils/safeUrl"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
 
 // Helper function to resolve icon, background, and left accent border based on item type
 const getItemConfig = (type) => {
@@ -65,7 +73,6 @@ const LessonItemRow = ({
   onEditItem = () => { },
   onToggleItemVisibility = () => { },
   onDeleteItem = () => { },
-  onSelectLesson = () => { },
   className = "",
 }) => {
   const { t, language } = useLanguage()
@@ -85,7 +92,8 @@ const LessonItemRow = ({
     locale,
     formatDateTime,
   )
-  const isYoutubeLink = displayData.type === "link" && displayData.meta && (displayData.meta.includes("youtube.com") || displayData.meta.includes("youtu.be"))
+  const isYoutubeLink =
+    displayData.type === "link" && Boolean(getYouTubeVideoId(displayData.meta))
   const config = getItemConfig(displayData.type || "assignment")
   const IconComponent = config.Icon
 
@@ -100,33 +108,17 @@ const LessonItemRow = ({
     }
   }
 
-  const youtubeId = useMemo(() => {
-    if (!isYoutubeLink || !displayData.meta) return null
-    let result = null
-    try {
-      const url = new URL(displayData.meta.trim())
-      if (url.hostname.includes("youtube.com")) {
-        if (url.pathname.includes("/watch")) result = url.searchParams.get("v")
-        else if (url.pathname.startsWith("/embed/")) result = url.pathname.split("/")[2]
-        else if (url.pathname.startsWith("/v/")) result = url.pathname.split("/")[2]
-      } else if (url.hostname.includes("youtu.be")) {
-        result = url.pathname.slice(1)
-      }
-    } catch {
-      result = null
-    }
-
-    if (!result) {
-      const match = displayData.meta.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/)
-      result = match ? match[1] : null
-    }
-
-    return result
-  }, [isYoutubeLink, displayData.meta])
+  const youtubeId = useMemo(
+    () => (isYoutubeLink ? getYouTubeVideoId(displayData.meta) : null),
+    [isYoutubeLink, displayData.meta],
+  )
 
   if (isStudent && !item.isVisibleToStudents) return null
 
   const isHidden = item.isVisibleToStudents === false
+
+  // CS-21: sanitize every link sink (never allow `javascript:` etc.).
+  const safeMetaUrl = getSafeHttpUrlOrRelative(displayData.meta)
 
   return (
     <div
@@ -157,11 +149,10 @@ const LessonItemRow = ({
                   } else if (isYoutubeLink) {
                     navigate(`${basePath}/links/${displayData.itemId}`)
                   } else if (displayData.type === "link") {
-                    let urlToOpen = displayData.meta
-                    if (urlToOpen && !/^https?:\/\//i.test(urlToOpen)) {
-                      urlToOpen = 'https://' + urlToOpen
+                    const safeUrl = getSafeExternalHttpUrl(displayData.meta)
+                    if (safeUrl) {
+                      window.open(safeUrl, "_blank", "noopener,noreferrer")
                     }
-                    window.open(urlToOpen, "_blank")
                   } else if (displayData.type === "assignment") {
                     navigate(`${basePath}?tab=grading&assignmentId=${displayData.itemId}`)
                   } else if (displayData.type === "quiz") {
@@ -172,8 +163,18 @@ const LessonItemRow = ({
                     }
                   } else if (displayData.type === "material") {
                     const fileUrl = item.material?.fileUrl || item.material?.url || item.material?.FileUrl || item.fileUrl;
-                    if (fileUrl) {
-                      window.open(fileUrl, "_blank")
+                    // H5: `/api/media/...` and `/uploads/...` are API-relative.
+                    // Resolve them before the strict external-URL check so the
+                    // material opens (with auth for protected paths) instead of
+                    // being rejected as a leading "/" path.
+                    const safeUrl = getSafeMediaUrl(fileUrl)
+                    if (safeUrl) {
+                      openAuthenticatedMediaInNewTab(
+                        safeUrl,
+                        displayData.title,
+                      ).catch((error) =>
+                        console.error("Failed to open material", error),
+                      )
                     }
                   }
                 }}
@@ -199,7 +200,7 @@ const LessonItemRow = ({
                     )}
                     <div
                       className="line-clamp-1"
-                      dangerouslySetInnerHTML={{ __html: displayData.meta }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(displayData.meta) }}
                     />
                   </>
                 )}
@@ -252,7 +253,7 @@ const LessonItemRow = ({
               </div>
               <p className="mt-3 text-sm text-[#6B7280] dark:text-gray-400">
                 {t.courses.lectureHall.linkPage?.videoNotLoading || "Video không hiển thị?"}{" "}
-                <a href={displayData.meta} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
+                <a href={safeMetaUrl || undefined} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline font-medium">
                   {t.courses.lectureHall.linkPage?.openInNewTab || "Mở trong tab mới"}
                 </a>
               </p>
@@ -261,7 +262,7 @@ const LessonItemRow = ({
             <div className="flex flex-col items-center justify-center py-8 text-sm text-[#5B403C] dark:text-gray-300 w-full border border-dashed border-[#E2E2E2] dark:border-[#3F3F3F] rounded-xl bg-white dark:bg-[#222222]">
               <VideoOff size={32} className="mb-3 text-[#9CA3AF] dark:text-gray-500 opacity-80" />
               <p>{t.courses.lectureHall.linkPage?.invalidYoutube || "Invalid YouTube URL"}</p>
-              <a href={displayData.meta} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline mt-2 inline-block font-medium">
+              <a href={safeMetaUrl || undefined} target="_blank" rel="noopener noreferrer" className="text-[#D94C38] dark:text-[#FF6B6B] hover:underline mt-2 inline-block font-medium">
                 {t.courses.lectureHall.linkPage?.openInNewTab || "Open in new tab"}
               </a>
             </div>

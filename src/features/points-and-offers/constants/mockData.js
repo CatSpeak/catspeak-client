@@ -22,6 +22,14 @@ export const EARNING_METHODS = [
     badgeColor: "rose",
   },
   {
+    id: "earn-teacher-review",
+    title: "Đánh giá giảng viên",
+    subtitle: "Sau mỗi lớp học kết thúc",
+    points: 50,
+    icon: "star",
+    badgeColor: "rose",
+  },
+  {
     id: "earn-referral",
     title: "Giới thiệu bạn bè",
     subtitle: "Bạn bè đăng ký thành công",

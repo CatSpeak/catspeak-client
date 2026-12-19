@@ -127,6 +127,12 @@ test("filters, stats, and pagination handle boundary values", () => {
     needsGrading: 1,
     submittedPercentage: 50,
   })
+  assert.deepEqual(getSubmissionStats([students[0]], 3), {
+    total: 3,
+    submitted: 1,
+    needsGrading: 1,
+    submittedPercentage: 33,
+  })
   assert.equal(formatPaginationShowingText({
     currentPage: 10,
     itemsPerPage: 4,
@@ -160,4 +166,24 @@ test("safe errors never expose backend details", () => {
     status: 500,
     data: { message: backendMessage },
   }, "en").includes(backendMessage))
+})
+
+test("submission list maps AssignmentMemberDto using accountId alongside submissions", () => {
+  const students = buildSubmissionStudentList({
+    members: [
+      { accountId: 101, fullName: "An Nguyễn", avatarUrl: "https://cdn.example.com/an.png" },
+      { accountId: 102, fullName: "Bình Trần", avatarUrl: null },
+    ],
+    submissions: [
+      { id: 501, studentId: 101, status: "submitted", submittedAt: "2026-07-25T10:00:00.000Z" },
+    ],
+    language: "vi",
+  })
+
+  assert.equal(students.length, 2)
+  assert.equal(students[0].name, "An Nguyễn")
+  assert.equal(students[0].status, "submitted")
+  assert.equal(students[1].id, "102")
+  assert.equal(students[1].name, "Bình Trần")
+  assert.equal(students[1].status, "not_submitted")
 })

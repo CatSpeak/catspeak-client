@@ -142,7 +142,10 @@ const ErrorState = ({
             }
           />
         )}
-        {renderTextContent()}
+        <div className="font-semibold text-base text-neutral-900 dark:text-white">
+          {displayTitle}
+        </div>
+        {renderDescription()}
         {renderAction()}
         {children}
       </div>

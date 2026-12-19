@@ -1,6 +1,8 @@
 import React from "react"
 import { AnimatePresence } from "framer-motion"
+import { LayoutGrid } from "lucide-react"
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import MoreMenuMobileGeneralView from "./MoreMenuMobileGeneralView"
 import MoreMenuMobileSettingsView from "./MoreMenuMobileSettingsView"
 
@@ -13,6 +15,8 @@ const MoreMenuMobileView = ({
   setShowSubtitlePicker,
   setShowChooseLayout,
 }) => {
+  const { t } = useLanguage()
+
   return (
     <div className="flex md:hidden flex-col pt-2 w-full">
       <div
@@ -38,6 +42,26 @@ const MoreMenuMobileView = ({
               setShowMobileSettings={setShowMobileSettings}
               setShowSubtitlePicker={setShowSubtitlePicker}
             />
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowChooseLayout?.(true)
+                setShowMoreMenu(false)
+              }}
+              title={
+                t?.rooms?.videoCall?.changeLayout?.title || "Change layout"
+              }
+              aria-label={
+                t?.rooms?.videoCall?.changeLayout?.title || "Change layout"
+              }
+              className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-[#F5F5F5] font-medium text-black transition-colors hover:bg-neutral-200 dark:bg-[#272727] dark:text-white dark:hover:bg-[#3D3D3D]"
+            >
+              <LayoutGrid size={20} />
+              <span>
+                {t?.rooms?.videoCall?.changeLayout?.title || "Change layout"}
+              </span>
+            </button>
           </FluentAnimation>
         ) : (
           <FluentAnimation

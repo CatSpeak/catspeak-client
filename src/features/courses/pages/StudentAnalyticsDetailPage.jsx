@@ -2,6 +2,8 @@ import React from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useGetStudentSpeakingHistoryQuery } from "@/store/api/roomsApi"
 import { useGetClassDetailQuery } from "@/store/api/coursesApi"
+import { LoadingSpinner } from "@/shared/components/ui/indicators"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   StudentDetailHeader,
   StudentDetailKpis,
@@ -12,6 +14,8 @@ import {
 const StudentAnalyticsDetailPage = () => {
   const navigate = useNavigate()
   const { classId, studentId } = useParams()
+  const { t } = useLanguage()
+  const sd = t.courses?.analytics?.studentDetail || {}
 
   // Fetch official class metadata from Main API Service (catspeak-api)
   const { data: mainClassDetail } = useGetClassDetailQuery(classId || "", {
@@ -19,7 +23,7 @@ const StudentAnalyticsDetailPage = () => {
   })
 
   // Fetch real speaking history for this student from AI API Service (catspeak-ai)
-  const { data: apiData, isLoading, isError } = useGetStudentSpeakingHistoryQuery(
+  const { data: apiData, isLoading, isError, refetch } = useGetStudentSpeakingHistoryQuery(
     { classId: classId || "", studentId: studentId || "" },
     { skip: !classId || !studentId }
   )
@@ -83,8 +87,28 @@ const StudentAnalyticsDetailPage = () => {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] w-full gap-3">
-        <div className="w-8 h-8 border-3 border-gray-200 dark:border-[#3F3F3F] border-t-[#16a34a] rounded-full animate-spin" />
+        <LoadingSpinner />
         <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Đang tải lịch sử phát biểu học viên...</p>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div role="alert" className="flex flex-col items-center justify-center min-h-[400px] w-full gap-3 text-center">
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+          {sd.loadFailedTitle || "Không thể tải lịch sử phát biểu học viên"}
+        </h2>
+        <p className="max-w-md text-sm text-gray-500 dark:text-gray-400">
+          {sd.loadFailed || "Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử lại."}
+        </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-1 rounded-full bg-[#990011] dark:bg-cath-red-700 px-6 py-2.5 text-sm font-semibold text-white hover:brightness-95"
+        >
+          {sd.retry || "Thử lại"}
+        </button>
       </div>
     )
   }
@@ -112,7 +136,7 @@ const StudentAnalyticsDetailPage = () => {
       />
 
       {/* 4. Session-by-Session History Table */}
-      <div className="flex flex-col bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl p-5 sm:p-6 shadow-xs">
+      <div className="flex flex-col bg-white dark:bg-[#1A1A1A] border border-gray-100 dark:border-[#3F3F3F] rounded-2xl p-5 sm:p-6 shadow-sm">
         <StudentSessionHistoryTable
           sessions={studentData.sessions}
           onSessionClick={handleSessionClick}

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import useClickOutside from "@/shared/hooks/useClickOutside"
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { createPortal } from "react-dom"
 import { useNavigate } from "react-router-dom"
 import { useSelector } from "react-redux"
@@ -38,27 +39,15 @@ import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useTourGuide } from "@/features/tour-guide"
 
-const useIsMobile = (breakpoint = 425) => {
-  const [isMobile, setIsMobile] = useState(
-    () => window.innerWidth <= breakpoint,
-  )
-
-  useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${breakpoint}px)`)
-    const handler = (e) => setIsMobile(e.matches)
-    mql.addEventListener("change", handler)
-    return () => mql.removeEventListener("change", handler)
-  }, [breakpoint])
-
-  return isMobile
-}
-
 const LANGUAGES = [
   { key: "vi", label: "Tiếng Việt", flag: VietNam },
   { key: "zh", label: "中文", flag: China },
   { key: "en", label: "English", flag: UK },
   { key: "ja", label: "日本語", flag: Japan },
 ]
+
+// The 72px primary dock inside the desktop sidebar (`DesktopSidebar.jsx`).
+const SIDEBAR_DOCK_SELECTOR = '[data-tour="main-sidebar"] > div:first-child'
 
 const ProfileDropdown = () => {
   const { t, language, setLanguage } = useLanguage()
@@ -74,19 +63,28 @@ const ProfileDropdown = () => {
   const { data: detailedProfile } = useGetUserProfileQuery(undefined, {
     skip: !isAuthenticated,
   })
-  const { isTeacherProfile, isTeacher, isStudent, switchRole, isSwitching } =
-    useRoleOverride()
+  const {
+    isTeacherProfile,
+    isTeacher,
+    isStudent,
+    switchRole,
+    isSwitching,
+    hasTeacherAccount,
+    isRoleLoading,
+  } = useRoleOverride()
   const [isOpen, setIsOpen] = useState(false)
   const [currentView, setCurrentView] = useState("root") // "root" | "settings" | "theme" | "language" | "role"
-  const prevViewRef = useRef("root")
+  const [navDirection, setNavDirection] = useState("forward")
   const [showLogoutWarning, setShowLogoutWarning] = useState(false)
   const menuRef = useRef(null)
-  const isMobile = useIsMobile(425)
+  // ISS-33: match the `md` breakpoint (768px) already used by the submenus.
+  const isMobile = useMediaQuery("(max-width: 767px)")
   const { isInCall } = useSelector((state) => state.videoCall)
 
-  useEffect(() => {
-    prevViewRef.current = currentView
-  }, [currentView])
+  const openView = (view) => {
+    setNavDirection(view === "root" ? "back" : "forward")
+    setCurrentView(view)
+  }
 
   const user = {
     ...(userData?.data ?? userData ?? authUser ?? {}),
@@ -95,6 +93,7 @@ const ProfileDropdown = () => {
 
   const handleToggleMenu = () => {
     if (!isOpen) {
+      setNavDirection("forward")
       setCurrentView("root")
     }
     setIsOpen((prev) => !prev)
@@ -102,6 +101,7 @@ const ProfileDropdown = () => {
 
   const handleCloseMenu = () => {
     setIsOpen(false)
+    setNavDirection("forward")
     setCurrentView("root")
   }
 
@@ -113,11 +113,14 @@ const ProfileDropdown = () => {
     }
   }
 
-  const executeLogout = () => {
+  const executeLogout = async () => {
     setShowLogoutWarning(false)
-    logoutApi()
     handleCloseMenu()
-    navigate("/")
+    try {
+      await logoutApi()
+    } finally {
+      navigate("/")
+    }
   }
 
   const handleProfileClick = () => {
@@ -152,18 +155,45 @@ const ProfileDropdown = () => {
   // Click outside to close (desktop only)
   useClickOutside(menuRef, handleCloseMenu, { enabled: isOpen && !isMobile })
 
+  // The desktop sidebar dock handles its own clicks (navigate / expand /
+  // collapse). When this menu is open, the same gesture that dismisses it can
+  // also reach the dock and toggle the left sidebar. Swallow that one click
+  // on the 72px dock; only propagation is stopped, so Link navigation still
+  // works (and the secondary panel is left untouched).
+  const isOpenRef = useRef(isOpen)
+  isOpenRef.current = isOpen
+  const isMobileRef = useRef(isMobile)
+  isMobileRef.current = isMobile
+  const sidebarDismissClickRef = useRef(false)
+
+  useEffect(() => {
+    const handleDismissStart = (event) => {
+      if (!isOpenRef.current || isMobileRef.current) return
+      if (event.target.closest?.(SIDEBAR_DOCK_SELECTOR)) {
+        sidebarDismissClickRef.current = true
+      }
+    }
+    const handleDismissClick = (event) => {
+      if (!sidebarDismissClickRef.current) return
+      sidebarDismissClickRef.current = false
+      if (event.target.closest?.(SIDEBAR_DOCK_SELECTOR)) {
+        event.stopPropagation()
+      }
+    }
+
+    document.addEventListener("mousedown", handleDismissStart, true)
+    document.addEventListener("touchstart", handleDismissStart, true)
+    document.addEventListener("click", handleDismissClick, true)
+
+    return () => {
+      document.removeEventListener("mousedown", handleDismissStart, true)
+      document.removeEventListener("touchstart", handleDismissStart, true)
+      document.removeEventListener("click", handleDismissClick, true)
+    }
+  }, [])
+
   // Lock body scroll when fullscreen on mobile
   useScrollLock(isOpen && isMobile)
-
-  const getInitials = (name) => {
-    return name ? name.charAt(0).toUpperCase() : "U"
-  }
-
-  const menuItemClass =
-    "flex w-full items-center gap-3 px-3 h-10 rounded-lg text-sm text-gray-700 dark:text-[#AAAAAA] hover:text-gray-900 dark:hover:text-white hover:bg-[#F2F2F2] active:bg-[#E6E6E6] dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D] transition-colors cursor-pointer"
-
-  const menuItemDisabledClass =
-    "flex w-full items-center gap-3 px-3 h-10 rounded-lg text-sm text-[#7A7574] cursor-not-allowed"
 
   const currentLanguageOption = LANGUAGES.find((l) => l.key === language)
 
@@ -193,9 +223,17 @@ const ProfileDropdown = () => {
     const success = await switchRole(roleKey)
     if (success) {
       handleCloseMenu()
-      window.location.reload()
+      // BA-BUG-08: unify post-switch behaviour with InstructorPage. The switch
+      // mutation already resets the RTK Query cache, so a hard reload is not
+      // needed (and would lose the in-memory tour/registration flags).
+      navigate("/", { replace: true })
     }
   }
+
+  // BA-BUG-08: keep a teacher account visible as soon as either the profile
+  // flags it or the legacy isTeacherProfile signal is set.
+  const canShowTeacherRole = Boolean(hasTeacherAccount || isTeacherProfile)
+  const roleLoading = Boolean(isRoleLoading)
 
   const themeOptions = [
     {
@@ -220,7 +258,7 @@ const ProfileDropdown = () => {
             {title}
           </span>
         }
-        onClick={() => setCurrentView("root")}
+        onClick={() => openView("root")}
         roundedClass="group-first:rounded-t-xl rounded-b"
       />
     </div>
@@ -292,35 +330,37 @@ const ProfileDropdown = () => {
   const dropdownContent = (
     <div className="w-full flex flex-col">
       {/* Mobile Top Navigation Header */}
-      <div className="flex md:hidden items-center gap-1 border-b border-[#F0F0F0] dark:border-[#3F3F3F] h-[56px] px-1 text-gray-800 dark:text-white">
-        <IconButton
-          variant="ghost"
-          size="sm"
-          onClick={
-            currentView === "root"
-              ? handleCloseMenu
-              : () => setCurrentView("root")
-          }
-          title={
-            currentView === "root"
-              ? t.common?.close || "Close"
-              : t.common?.back || "Back"
-          }
-        >
-          <ArrowLeft />
-        </IconButton>
-        <span className="text-xl font-bold">
-          {currentView === "settings"
-            ? t.nav?.settings || "Cài đặt"
-            : currentView === "theme"
-              ? t.nav?.themeTitle || "Giao diện"
-              : currentView === "language"
-                ? t.header?.language || "Ngôn ngữ"
-                : currentView === "role"
-                  ? t.header?.switchRole || "Vai trò"
-                  : t.header.profile || "Profile"}
-        </span>
-      </div>
+      {isMobile && (
+        <div className="flex md:hidden items-center gap-1 border-b border-[#F0F0F0] dark:border-[#3F3F3F] h-[56px] px-1 text-gray-800 dark:text-white">
+          <IconButton
+            variant="ghost"
+            size="sm"
+            onClick={
+              currentView === "root"
+                ? handleCloseMenu
+                : () => openView("root")
+            }
+            title={
+              currentView === "root"
+                ? t.close || t.common?.close || "Close"
+                : t.back || t.common?.back || "Back"
+            }
+          >
+            <ArrowLeft />
+          </IconButton>
+          <span className="text-xl font-bold">
+            {currentView === "settings"
+              ? t.nav?.settings || "Cài đặt"
+              : currentView === "theme"
+                ? t.nav?.themeTitle || "Giao diện"
+                : currentView === "language"
+                  ? t.header?.language || "Ngôn ngữ"
+                  : currentView === "role"
+                    ? t.header?.switchRole || "Vai trò"
+                    : t.header.profile || "Profile"}
+          </span>
+        </div>
+      )}
 
       {currentView === "settings" ? (
         /* Submenu: Settings */
@@ -335,9 +375,11 @@ const ProfileDropdown = () => {
           }}
           className="flex flex-col w-full"
         >
-          <div className="hidden md:block">
-            {renderSubmenuHeader(t.nav?.settings || "Cài đặt")}
-          </div>
+          {!isMobile && (
+            <div className="hidden md:block">
+              {renderSubmenuHeader(t.nav?.settings || "Cài đặt")}
+            </div>
+          )}
 
           <div className="flex flex-col w-full py-[2px]">
             {renderItem({
@@ -354,17 +396,16 @@ const ProfileDropdown = () => {
               label: t.nav?.accountInfo || "Thông tin tài khoản",
               onClick: handleAccountClick,
               isFirst: false,
-              isLast: !isTeacherProfile && false,
+              isLast: false,
             })}
-            {isTeacherProfile &&
-              renderItem({
-                key: "instructor",
-                icon: <GraduationCap />,
-                label: t.nav?.instructor || "Hồ sơ giáo viên",
-                onClick: handleInstructorClick,
-                isFirst: false,
-                isLast: false,
-              })}
+            {renderItem({
+              key: "instructor",
+              icon: <GraduationCap />,
+              label: t.nav?.instructor || "Hồ sơ giáo viên",
+              onClick: handleInstructorClick,
+              isFirst: false,
+              isLast: false,
+            })}
             {renderItem({
               key: "billing",
               icon: <CreditCard />,
@@ -388,9 +429,11 @@ const ProfileDropdown = () => {
           }}
           className="flex flex-col w-full"
         >
-          <div className="hidden md:block">
-            {renderSubmenuHeader(t.nav?.themeTitle || "Giao diện")}
-          </div>
+          {!isMobile && (
+            <div className="hidden md:block">
+              {renderSubmenuHeader(t.nav?.themeTitle || "Giao diện")}
+            </div>
+          )}
 
           <div className="flex flex-col w-full py-[2px]">
             {themeOptions.map((opt, index) =>
@@ -420,9 +463,11 @@ const ProfileDropdown = () => {
           }}
           className="flex flex-col w-full"
         >
-          <div className="hidden md:block">
-            {renderSubmenuHeader(t.header?.language || "Ngôn ngữ")}
-          </div>
+          {!isMobile && (
+            <div className="hidden md:block">
+              {renderSubmenuHeader(t.header?.language || "Ngôn ngữ")}
+            </div>
+          )}
 
           <div className="flex flex-col w-full py-[2px]">
             {LANGUAGES.map((l, index) =>
@@ -461,9 +506,11 @@ const ProfileDropdown = () => {
           }}
           className="flex flex-col w-full"
         >
-          <div className="hidden md:block">
-            {renderSubmenuHeader(t.header?.switchRole || "Vai trò")}
-          </div>
+          {!isMobile && (
+            <div className="hidden md:block">
+              {renderSubmenuHeader(t.header?.switchRole || "Vai trò")}
+            </div>
+          )}
 
           <div className="flex flex-col w-full py-[2px]">
             {roleOptions.map((role, index) =>
@@ -489,7 +536,7 @@ const ProfileDropdown = () => {
         <Motion.div
           key="root"
           initial={
-            prevViewRef.current !== "root"
+            navDirection === "back"
               ? { opacity: 0, x: -12 }
               : { opacity: 1, x: 0 }
           }
@@ -511,20 +558,21 @@ const ProfileDropdown = () => {
               <Avatar
                 size={40}
                 src={user?.avatarImageUrl}
-                alt={user?.username || "User"}
-                name={user?.nickname || user?.fullName || user?.username}
+                alt={user?.fullName || user?.username || "User"}
+                name={user?.fullName || user?.username}
               />
 
               <div className="min-w-0 flex flex-col justify-center">
                 <p className="m-0 truncate text-base font-semibold text-gray-900 dark:text-white">
                   {user?.fullName || user?.username || "User"}
                 </p>
-                {user?.nickname && (
-                  <p className="m-0 truncate text-sm text-gray-500 dark:text-[#AAAAAA] mt-0.5">
-                    {user.nickname} (
-                    {t.profile?.personalInfo?.nickname || "Biệt danh"})
-                  </p>
-                )}
+                {user?.fullName &&
+                  user?.username &&
+                  user.fullName.toLowerCase() !== user.username.toLowerCase() && (
+                    <p className="m-0 truncate text-xs text-gray-500 dark:text-[#AAAAAA] mt-0.5">
+                      @{user.username}
+                    </p>
+                  )}
               </div>
             </button>
           </div>
@@ -534,31 +582,62 @@ const ProfileDropdown = () => {
 
           {/* Menu Actions */}
           <div className="flex flex-col py-[2px]">
-            {isTeacherProfile &&
+            {roleLoading ? (
+              <div
+                key="roleLoading"
+                className="flex h-12 w-full items-center gap-3 px-4 text-sm text-gray-500 dark:text-[#AAAAAA]"
+                aria-busy="true"
+              >
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>
+                  {t.nav?.roleLoading || t.common?.loading || "Đang tải..."}
+                </span>
+              </div>
+            ) : canShowTeacherRole ? (
               renderItem({
                 key: "role",
                 icon: <GraduationCap />,
                 label: t.header?.switchRole || "Vai trò",
                 hasSubmenu: true,
                 rightText: currentRoleOption?.label,
-                onClick: () => setCurrentView("role"),
+                onClick: () => openView("role"),
                 isFirst: false,
                 isLast: false,
-              })}
+              })
+            ) : (
+              renderItem({
+                key: "becomeInstructor",
+                icon: <GraduationCap />,
+                label: t.nav?.becomeInstructor || "Đăng ký giảng viên",
+                rightContent: (
+                  <ChevronRightIcon className="w-4 h-4 text-gray-400 dark:text-[#AAAAAA]" />
+                ),
+                onClick: handleInstructorClick,
+                isFirst: false,
+                isLast: false,
+              })
+            )}
 
             {renderItem({
               key: "settings",
               icon: <Settings />,
               label: t.nav?.settings || "Cài đặt",
               hasSubmenu: true,
-              onClick: () => setCurrentView("settings"),
+              onClick: () => openView("settings"),
               isFirst: false,
               isLast: false,
             })}
 
             {renderItem({
               key: "theme",
-              icon: theme === "dark" ? <Moon /> : <Sun />,
+              icon:
+                theme === "dark" ? (
+                  <Moon />
+                ) : theme === "light" ? (
+                  <Sun />
+                ) : (
+                  <SunMoon />
+                ),
               label: t.nav?.themeTitle || "Giao diện",
               hasSubmenu: true,
               rightText:
@@ -567,7 +646,7 @@ const ProfileDropdown = () => {
                   : theme === "light"
                     ? t.nav?.themeLight || "Sáng"
                     : t.nav?.themeSystem || "Hệ thống",
-              onClick: () => setCurrentView("theme"),
+              onClick: () => openView("theme"),
               isFirst: false,
               isLast: false,
             })}
@@ -578,7 +657,7 @@ const ProfileDropdown = () => {
               label: t.header?.language || "Ngôn ngữ",
               hasSubmenu: true,
               rightText: currentLanguageOption?.label,
-              onClick: () => setCurrentView("language"),
+              onClick: () => openView("language"),
               isFirst: false,
               isLast: false,
             })}
@@ -668,8 +747,8 @@ const ProfileDropdown = () => {
           <Avatar
             size={40}
             src={user?.avatarImageUrl}
-            alt={user?.username || "User"}
-            name={user?.nickname || user?.fullName || user?.username}
+            alt={user?.fullName || user?.username || "User"}
+            name={user?.fullName || user?.username}
           />
         </IconButton>
       )}

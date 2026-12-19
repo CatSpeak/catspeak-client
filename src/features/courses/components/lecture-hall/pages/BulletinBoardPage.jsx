@@ -1,61 +1,73 @@
 import React, { useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useLocation, useNavigate, useParams } from "react-router-dom"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { toast } from "react-hot-toast"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import TablePagination from "@/features/courses/components/shared/TablePagination"
-import CourseTablePageHeader from "@/features/courses/components/CourseTablePageHeader"
 import { usePaginatedSearch } from "@/features/courses/hooks/usePaginatedSearch"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { useGetUserProfileQuery } from "@/store/api/userApi"
-import { 
-  useDeletePostInBulletinBoardMutation, 
-  useGetListPostsInBulletinBoardQuery, 
-  useGetStudentClassDetailQuery, 
-  useGetStudentListPostsInBulletinBoardQuery, 
+import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
+import {
+  useDeletePostInBulletinBoardMutation,
+  useGetBulletinBoardDetailQuery,
+  useGetClassDetailQuery,
+  useGetListPostsInBulletinBoardQuery,
+  useGetStudentBulletinBoardDetailQuery,
+  useGetStudentClassDetailQuery,
+  useGetStudentListPostsInBulletinBoardQuery,
   useUpdatePostInBulletinBoardMutation,
-  useGetBulletinBoardDetailQuery
 } from "@/store/api/coursesApi"
 import BulletinBoardTable from "../components/ui/BulletinBoardTable"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
-import { FileText } from "lucide-react"
+import { FileText, MessageSquare, Pin } from "lucide-react"
 
 export default function BulletinBoardPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { id: classId, boardId } = useParams()
   const { t, language } = useLanguage()
-  const { formatDate } = useTimezone()
+  const { formatDate, formatScheduleTime, formatTime } = useTimezone()
   const dict = t.courses.lectureHall
 
-  const { data: boardDetailResponse } = useGetBulletinBoardDetailQuery(
+  const { isStudent: roleIsStudent, isRoleResolved } = useRoleOverride()
+  const isLearningRoute = location.pathname.includes("/workspace/learning")
+  const isStudent = isLearningRoute || roleIsStudent === true
+  const basePath = `/workspace/${isStudent ? "learning" : "courses"}`
+
+  const teacherBoardQuery = useGetBulletinBoardDetailQuery(
     { classId, boardId },
-    { skip: !classId || !boardId }
+    { skip: !classId || !boardId || !isRoleResolved || isStudent },
   )
+  const studentBoardQuery = useGetStudentBulletinBoardDetailQuery(
+    { classId, boardId },
+    { skip: !classId || !boardId || !isRoleResolved || !isStudent },
+  )
+  const boardQuery = isStudent ? studentBoardQuery : teacherBoardQuery
+  const { data: boardDetailResponse, isLoading: isBoardLoading } = boardQuery
   const boardDetail = boardDetailResponse?.data || boardDetailResponse || {}
-  const title = boardDetail?.title || dict?.board || "Bảng tin"
+  const title =
+    boardDetail?.title ||
+    dict?.bulletinBoard?.detailTitle ||
+    dict?.board ||
+    "Chi tiết bảng tin"
 
-  const { data: profileResponse } = useGetUserProfileQuery()
-  const profile = profileResponse?.data || profileResponse || {}
-  const currentUserId = profile.accountId?.toString() || ""
-
-  const { data: detailResponse } = useGetStudentClassDetailQuery(classId, { skip: !classId })
+  const teacherClassQuery = useGetClassDetailQuery(classId, {
+    skip: !classId || !isRoleResolved || isStudent,
+  })
+  const studentClassQuery = useGetStudentClassDetailQuery(classId, {
+    skip: !classId || !isRoleResolved || !isStudent,
+  })
+  const detailResponse = isStudent
+    ? studentClassQuery.data
+    : teacherClassQuery.data
   const classData = detailResponse?.data || detailResponse || {}
-
-  const isOwner = currentUserId && (
-    classData.instructorId?.toString() === currentUserId ||
-    classData.instructor?.id?.toString() === currentUserId ||
-    classData.teacherId?.toString() === currentUserId
-  )
-  const isStudent = !isOwner
-  const basePath = `/workspace/${isStudent ? 'learning' : 'courses'}`
 
   const {
     currentPage,
     debouncedSearchQuery,
     searchQuery,
     setCurrentPage,
-    setSearchQuery,
   } = usePaginatedSearch(300)
 
   const [updatePost] = useUpdatePostInBulletinBoardMutation()
@@ -64,22 +76,37 @@ export default function BulletinBoardPage() {
 
   const teacherQuery = useGetListPostsInBulletinBoardQuery(
     { classId, boardId, page: currentPage, pageSize: 10, search: debouncedSearchQuery },
-    { skip: !classId || !boardId || isStudent }
+    { skip: !classId || !boardId || !isRoleResolved || isStudent },
   )
   const studentQuery = useGetStudentListPostsInBulletinBoardQuery(
     { classId, boardId, page: currentPage, pageSize: 10, search: debouncedSearchQuery },
-    { skip: !classId || !boardId || !isStudent }
+    { skip: !classId || !boardId || !isRoleResolved || !isStudent },
   )
 
-  const { data: apiPosts, isLoading: isPostsLoading } = isStudent ? studentQuery : teacherQuery
-  const isLoading = isPostsLoading
+  const {
+    data: apiPosts,
+    isLoading: isPostsLoading,
+    isError: isPostsError,
+    refetch: refetchPosts,
+  } = isStudent ? studentQuery : teacherQuery
+  const isLoading =
+    !isRoleResolved ||
+    isPostsLoading ||
+    (isBoardLoading && !boardDetailResponse)
+
+  const isError = isPostsError || Boolean(boardQuery.isError)
+
+  const handleRetry = () => {
+    refetchPosts?.()
+    boardQuery.refetch?.()
+  }
 
   const paginationRaw = apiPosts?.pagination || {}
   const pagination = {
     page: paginationRaw.page || 1,
     pageSize: paginationRaw.pageSize || 10,
     totalPages: paginationRaw.totalPages || Math.ceil((paginationRaw.totalItems || paginationRaw.total || 0) / (paginationRaw.pageSize || 10)) || 1,
-    total: paginationRaw.totalItems || paginationRaw.total || 0
+    total: paginationRaw.totalItems || paginationRaw.total || 0,
   }
 
   // Format data for DataTable
@@ -94,6 +121,10 @@ export default function BulletinBoardPage() {
       title: post.title,
       author: post.accountName,
       date: post.createdAt ? formatDate(post.createdAt) : "",
+      time: post.createdAt
+        ? (formatScheduleTime?.(post.createdAt) || formatTime?.(post.createdAt) || "")
+        : "",
+      updatedAt: post.updatedAt || post.createdAt || null,
       replies: post.replyCount,
       isPinned: post.isPinned,
       isVisibleToStudents: post.isVisibleToStudents,
@@ -104,6 +135,8 @@ export default function BulletinBoardPage() {
     }))
 
   const handleAction = async (action, rowId) => {
+    if (isStudent) return
+
     if (action === "edit") {
       navigate(`${basePath}/class/${classId}/bulletin-board/${boardId}/edit-post/${rowId}`)
       return
@@ -114,7 +147,7 @@ export default function BulletinBoardPage() {
       return
     }
 
-    const originalPost = postsArray.find(p => p.id === rowId)
+    const originalPost = postsArray.find((p) => p.id === rowId)
     if (!originalPost) return
 
     const formData = new FormData()
@@ -124,7 +157,7 @@ export default function BulletinBoardPage() {
     let isPinned = originalPost.isPinned
     let isVisibleToStudents = originalPost.isVisibleToStudents
     let allowReply = originalPost.allowReply
-    let isLocked = originalPost.isLocked !== undefined ? originalPost.isLocked : false
+    const isLocked = originalPost.isLocked !== undefined ? originalPost.isLocked : false
 
     if (action === "togglePin") isPinned = !isPinned
     if (action === "toggleVisibility") isVisibleToStudents = !isVisibleToStudents
@@ -139,7 +172,7 @@ export default function BulletinBoardPage() {
       await updatePost({
         classId,
         postId: rowId,
-        formData
+        formData,
       }).unwrap()
       toast.success(dict.bulletinBoard.toastUpdateSuccess)
     } catch {
@@ -148,7 +181,7 @@ export default function BulletinBoardPage() {
   }
 
   const handleConfirmDelete = async () => {
-    if (!deleteConfirm.postId) return
+    if (isStudent || !deleteConfirm.postId) return
     try {
       await deletePost({ classId, postId: deleteConfirm.postId }).unwrap()
       toast.success(dict.bulletinBoard.toastDeleteSuccess)
@@ -171,22 +204,22 @@ export default function BulletinBoardPage() {
     <div className="min-h-screen space-y-6">
       <Breadcrumb
         separator=">"
-        className="text-[#7B7979] dark:text-gray-400 text-xs sm:text-sm flex-wrap"
+        className="text-[#6B7280] dark:text-gray-400 text-xs sm:text-sm flex-wrap"
         items={[
           { label: dict.postDetail.breadcrumbs.home, onClick: () => navigate("/workspace") },
           { label: isStudent ? dict.postDetail.breadcrumbs.myLearning : dict.postDetail.breadcrumbs.myCourses, onClick: () => navigate(basePath) },
           { label: dict.postDetail.breadcrumbs.allCourses, onClick: () => navigate(basePath) },
-          { label: dict.postDetail.breadcrumbs.courseDetail, onClick: () => navigate(`${basePath}/details/${classData?.courseId || ''}`) },
+          { label: dict.postDetail.breadcrumbs.courseDetail, onClick: () => navigate(`${basePath}/details/${classData?.courseId || ""}`) },
           { label: dict.postDetail.breadcrumbs.classDetail, onClick: () => navigate(`${basePath}/class/${classId}?tab=lecture-hall`) },
-          { label: "Chi tiết bảng tin", active: true },
+          { label: title, active: true },
         ]}
       />
 
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 py-2">
         <h1 className="text-[32px] md:text-[40px] font-semibold text-[#191C1D] dark:text-white">
-          Chi tiết bảng tin
+          {title}
         </h1>
-        {(!isStudent) && (
+        {!isStudent && (
           <button
             type="button"
             onClick={() => navigate(`${basePath}/class/${classId}/bulletin-board/${boardId}/create-post`)}
@@ -198,16 +231,73 @@ export default function BulletinBoardPage() {
       </div>
 
       {/* Table block */}
-      {posts.length > 0 ? (
+      {isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] px-6 py-20 text-center shadow-sm"
+        >
+          <p className="font-medium text-gray-800 dark:text-gray-200">
+            {dict.bulletinBoard.loadFailed ||
+              "Không thể tải bảng tin. Vui lòng thử lại."}
+          </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="rounded-xl bg-cath-red-700 hover:bg-cath-red-800 px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+          >
+            {dict.bulletinBoard.retry || "Thử lại"}
+          </button>
+        </div>
+      ) : posts.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <BulletinBoardTable
-            posts={posts}
-            dict={dict}
-            language={language}
-            isStudent={isStudent}
-            onRowClick={(row) => navigate(`${basePath}/class/${classId}/bulletin-board/posts/${row.id}`, { state: { boardId } })}
-            onAction={(action, rowId) => handleAction(action, rowId)}
-          />
+          <div className="hidden md:block">
+            <BulletinBoardTable
+              posts={posts}
+              dict={dict}
+              language={language}
+              isStudent={isStudent}
+              onRowClick={(row) => navigate(`${basePath}/class/${classId}/bulletin-board/posts/${row.id}`, { state: { boardId } })}
+              onAction={(action, rowId) => handleAction(action, rowId)}
+            />
+          </div>
+          <div className="flex flex-col gap-3 md:hidden">
+            {posts.map((post) => (
+              <button
+                key={post.id}
+                type="button"
+                onClick={() => navigate(`${basePath}/class/${classId}/bulletin-board/posts/${post.id}`, { state: { boardId } })}
+                className="w-full rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-4 text-left shadow-sm transition-colors hover:bg-gray-50 dark:hover:bg-[#2A2A2A] cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-bold text-sm text-[#191C1D] dark:text-white line-clamp-2">
+                    {post.title}
+                  </span>
+                  {post.isPinned && (
+                    <Pin
+                      size={16}
+                      className="shrink-0 text-[#E2B60A]"
+                      aria-label={dict.bulletinBoard.pinnedPostTooltip || dict.bulletinBoard.pin || "Pinned"}
+                    />
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+                  <span className="font-medium">
+                    {post.author || dict.bulletinBoard.userFallback || "Người dùng"}
+                  </span>
+                  {post.date && (
+                    <span>
+                      {post.date}
+                      {post.time ? ` · ${post.time}` : ""}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <MessageSquare size={13} aria-hidden="true" />
+                    {post.replies > 0 ? post.replies : 0}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
           <TablePagination
             currentPage={currentPage}
             totalPages={pagination.totalPages}
@@ -234,6 +324,6 @@ export default function BulletinBoardPage() {
         title={dict.bulletinBoard.confirmDelete}
         message={dict.bulletinBoard.confirmDeleteMsg}
       />
-    </div >
+    </div>
   )
 }

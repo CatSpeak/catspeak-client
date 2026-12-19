@@ -9,7 +9,14 @@ import {
 } from "@/store/api/userApi"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetadataUtils"
+import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import {
+  SAFE_RASTER_IMAGE_EXTENSIONS,
+  SAFE_RASTER_IMAGE_MIME_TYPES,
+  validateUploadFile,
+} from "@/shared/utils/fileValidation"
 import backgroundAccount from "@/shared/assets/backgrounds/background-account.png"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -46,14 +53,19 @@ const ProfileAvatarNCover = ({
   children = null,
 }) => {
   const profileData = profile ?? formData ?? user ?? {}
-  const displayAvatarUrl =
-    profileData?.avatarImageUrl || profileData?.avatarUrl || null
-  const displayCoverUrl =
+  const displayAvatarUrl = getSafeMediaUrl(
+    profileData?.avatarImageUrl || null,
+  )
+  const safeCoverUrl = getSafeMediaUrl(
     profileData?.coverImageUrl ||
-    profileData?.coverUrl ||
-    profileData?.CoverImageUrl ||
-    profileData?.CoverUrl ||
-    null
+      profileData?.coverUrl ||
+      profileData?.CoverImageUrl ||
+      profileData?.CoverUrl ||
+      null,
+  )
+  const [failedCoverUrl, setFailedCoverUrl] = useState(null)
+  const coverError = Boolean(safeCoverUrl) && failedCoverUrl === safeCoverUrl
+  const displayCoverUrl = coverError ? null : safeCoverUrl
   const displayName = profileData?.username || ""
 
   const [fileToCropAvatar, setFileToCropAvatar] = useState(null)
@@ -76,22 +88,24 @@ const ProfileAvatarNCover = ({
 
   const fileInputRef = useRef(null)
   const coverInputRef = useRef(null)
+  const { runLocked } = useSubmitLock()
 
   const validateImageFile = (file, isCover = false) => {
-    if (!file.type.startsWith("image/")) {
+    const validation = validateUploadFile(file, {
+      allowedExtensions: SAFE_RASTER_IMAGE_EXTENSIONS,
+      allowedMimeTypes: SAFE_RASTER_IMAGE_MIME_TYPES,
+      maxBytes: MAX_IMAGE_SIZE,
+    })
+    if (!validation.valid) {
       toast.error(
-        t.profile?.personalInfo?.invalidImageFormat ||
-          "Vui lòng chọn tệp hình ảnh hợp lệ",
-      )
-      return false
-    }
-    if (file.size > MAX_IMAGE_SIZE) {
-      toast.error(
-        isCover
-          ? t.profile?.personalInfo?.coverSizeLimit ||
-              "Kích thước ảnh bìa không được vượt quá 5MB"
-          : t.profile?.personalInfo?.avatarSizeLimit ||
-              "Kích thước ảnh không được vượt quá 5MB",
+        validation.reason === "size"
+          ? isCover
+            ? t.profile?.personalInfo?.coverSizeLimit ||
+                "Kích thước ảnh bìa không được vượt quá 5MB"
+            : t.profile?.personalInfo?.avatarSizeLimit ||
+                "Kích thước ảnh không được vượt quá 5MB"
+          : t.profile?.personalInfo?.invalidImageFormat ||
+              "Vui lòng chọn tệp hình ảnh hợp lệ",
       )
       return false
     }
@@ -131,68 +145,73 @@ const ProfileAvatarNCover = ({
   const handleAvatarCropComplete = async (croppedFile) => {
     if (!isOwnProfile || !croppedFile) return
 
-    const avatarData = new FormData()
-    avatarData.append("file", croppedFile)
+    await runLocked(async () => {
+      const avatarData = new FormData()
+      avatarData.append("file", croppedFile)
 
-    try {
-      toast.loading(
-        t.profile?.personalInfo?.updatingAvatar || "Đang cập nhật...",
-        { id: "avatar-update" },
-      )
-      const res = await updateAvatar(avatarData).unwrap()
+      try {
+        toast.loading(
+          t.profile?.personalInfo?.updatingAvatar || "Đang cập nhật...",
+          { id: "avatar-update" },
+        )
+        const res = await updateAvatar(avatarData).unwrap()
 
-      const newAvatarUrl = extractImageUrl(res)
-      if (
-        localParticipant &&
-        newAvatarUrl &&
-        typeof newAvatarUrl === "string"
-      ) {
-        await safeSetLiveKitMetadata(localParticipant, {
-          avatarImageUrl: newAvatarUrl,
-        })
+        const newAvatarUrl = extractImageUrl(res)
+        if (
+          localParticipant &&
+          newAvatarUrl &&
+          typeof newAvatarUrl === "string"
+        ) {
+          await safeSetLiveKitMetadata(localParticipant, {
+            avatarImageUrl: newAvatarUrl,
+          })
+        }
+
+        toast.success(
+          t.profile?.personalInfo?.updateAvatarSuccess ||
+            "Cập nhật ảnh đại diện thành công",
+          { id: "avatar-update" },
+        )
+      } catch (error) {
+        toast.error(
+          t.profile?.personalInfo?.updateAvatarError ||
+            "Không thể cập nhật ảnh đại diện",
+          { id: "avatar-update" },
+        )
+        console.error(error)
       }
-
-      toast.success(
-        t.profile?.personalInfo?.updateAvatarSuccess ||
-          "Cập nhật ảnh đại diện thành công",
-        { id: "avatar-update" },
-      )
-    } catch (error) {
-      toast.error(
-        t.profile?.personalInfo?.updateAvatarError ||
-          "Không thể cập nhật ảnh đại diện",
-        { id: "avatar-update" },
-      )
-      console.error(error)
-    }
+    })
   }
 
   const handleCoverCropComplete = async (croppedFile) => {
     if (!isOwnProfile || !croppedFile) return
 
-    const coverData = new FormData()
-    coverData.append("file", croppedFile)
+    await runLocked(async () => {
+      const coverData = new FormData()
+      coverData.append("file", croppedFile)
 
-    try {
-      toast.loading(
-        t.profile?.personalInfo?.updatingCover || "Đang cập nhật ảnh bìa...",
-        { id: "cover-update" },
-      )
-      await updateCover(coverData).unwrap()
+      try {
+        toast.loading(
+          t.profile?.personalInfo?.updatingCover ||
+            "Đang cập nhật ảnh bìa...",
+          { id: "cover-update" },
+        )
+        await updateCover(coverData).unwrap()
 
-      toast.success(
-        t.profile?.personalInfo?.updateCoverSuccess ||
-          "Cập nhật ảnh bìa thành công",
-        { id: "cover-update" },
-      )
-    } catch (error) {
-      toast.error(
-        t.profile?.personalInfo?.updateCoverError ||
-          "Không thể cập nhật ảnh bìa",
-        { id: "cover-update" },
-      )
-      console.error(error)
-    }
+        toast.success(
+          t.profile?.personalInfo?.updateCoverSuccess ||
+            "Cập nhật ảnh bìa thành công",
+          { id: "cover-update" },
+        )
+      } catch (error) {
+        toast.error(
+          t.profile?.personalInfo?.updateCoverError ||
+            "Không thể cập nhật ảnh bìa",
+          { id: "cover-update" },
+        )
+        console.error(error)
+      }
+    })
   }
 
   const hasBottomContent = Boolean(children || actions || headerInfo)
@@ -210,6 +229,9 @@ const ProfileAvatarNCover = ({
         <img
           src={displayCoverUrl || backgroundAccount}
           alt="Cover"
+          onError={() => {
+            if (safeCoverUrl) setFailedCoverUrl(safeCoverUrl)
+          }}
           className="w-full h-full object-cover"
         />
         {isUpdatingCover && (
@@ -234,7 +256,7 @@ const ProfileAvatarNCover = ({
             type="file"
             ref={coverInputRef}
             className="hidden"
-            accept="image/*"
+            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
             onChange={handleCoverSelect}
           />
         </>
@@ -265,7 +287,7 @@ const ProfileAvatarNCover = ({
           src={displayAvatarUrl}
           alt={displayName}
           name={displayName}
-          className="w-[120px] h-[120px] md:w-[140px] md:h-[140px] bg-purple-100 text-purple-600 text-4xl"
+          className="w-[120px] h-[120px] md:w-[140px] md:h-[140px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-4xl"
         />
         {isOwnProfile && (
           <div
@@ -288,7 +310,7 @@ const ProfileAvatarNCover = ({
           type="file"
           ref={fileInputRef}
           className="hidden"
-          accept="image/*"
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
           onChange={handleAvatarSelect}
         />
       )}
@@ -376,7 +398,7 @@ const ProfileAvatarNCover = ({
 
           {/* Right side Actions (Edit, Follow, Request buttons) */}
           {actions && (
-            <div className="flex items-center gap-2 max-[425px]:w-full max-[425px]:justify-start shrink-0 flex-wrap md:flex-nowrap">
+            <div className="flex items-center gap-2 w-full md:w-auto justify-start md:justify-end shrink-0 flex-wrap md:flex-nowrap">
               {actions}
             </div>
           )}

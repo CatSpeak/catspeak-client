@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from "react"
+import React, { useState, useRef, useCallback } from "react"
 import {
   Send,
   Smile,
@@ -6,7 +6,6 @@ import {
   MessageSquareOff,
   Lock,
   Globe,
-  Check,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
@@ -20,6 +19,7 @@ import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { toast } from "react-hot-toast"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { useAiSend } from "@/features/video-call/hooks/useAiSend"
+import { useGetRoomStateQuery } from "@/store/api/roomsApi"
 import {
   getRoomSetting,
   ROOM_SETTING_KEYS,
@@ -39,14 +39,13 @@ const ChatInput = ({
 }) => {
   const [message, setMessage] = useState("")
   const [isPrivateAi, setIsPrivateAi] = useState(true)
-  const [isMultiline, setIsMultiline] = useState(false)
+  const [, setIsMultiline] = useState(false)
   const sendingRef = useRef(false)
   const editableRef = useRef(null)
   const savedSelectionRef = useRef(null) // saves caret when editable loses focus
-  const textareaRef = editableRef // alias kept for emoji hook compat
   const { t } = useLanguage()
   const { sendAiMessage, isBlocked: isAiBlocked } = useAiSend()
-  const { insertEmoji, addRecent } = useEmojiPicker()
+  const { addRecent } = useEmojiPicker()
   const {
     room,
     id: roomIdFromContext,
@@ -55,8 +54,20 @@ const ChatInput = ({
     isHost: isHostFromContext,
     isChatRestricted,
   } = useGlobalVideoCall()
-  const currentRoomId = room?.id || roomIdFromContext
+  // Canonical numeric room id — must match the RTK Query cache key used by
+  // every other room-state consumer (technical spec §2.2 #1).
+  const numericRoomId = Number(room?.id ?? roomIdFromContext)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const currentRoomId = apiRoomId ?? room?.id ?? roomIdFromContext
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+
+  // Host policy: "Allow members to use Private AI Chat".
+  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const allowMemberPrivateAi = (roomStateData?.data ?? roomStateData)?.settings
+    ?.allowMemberPrivateAi
 
   // ── Mention Autocomplete State ──
   const [mentionState, setMentionState] = useState({
@@ -99,7 +110,7 @@ const ChatInput = ({
       const meta = parseMetadata(p.metadata)
       const name = (
         p.name ||
-        meta.nickname ||
+        meta.fullName ||
         meta.username ||
         p.identity ||
         ""
@@ -234,34 +245,6 @@ const ChatInput = ({
     }
   }
 
-  /** Set caret to absolute character offset inside the contenteditable */
-  const setCaretOffset = (offset) => {
-    const el = editableRef.current
-    if (!el) return
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-    let remaining = offset
-    let node = walker.nextNode()
-    while (node) {
-      if (remaining <= node.textContent.length) {
-        const range = document.createRange()
-        range.setStart(node, remaining)
-        range.collapse(true)
-        const sel = window.getSelection()
-        sel.removeAllRanges()
-        sel.addRange(range)
-        return
-      }
-      remaining -= node.textContent.length
-      node = walker.nextNode()
-    }
-    // fallback: end of element
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    range.collapse(false)
-    window.getSelection().removeAllRanges()
-    window.getSelection().addRange(range)
-  }
-
   const handleContentInput = () => {
     const newText = getPlainText()
     setMessage(newText)
@@ -275,9 +258,10 @@ const ChatInput = ({
       const meta = parseMetadata(participant.metadata)
       displayName =
         participant.name ||
-        meta.nickname ||
+        meta.fullName ||
         meta.username ||
         participant.identity ||
+        t.rooms?.videoCall?.participantList?.membersTab ||
         "Thành viên"
     }
 
@@ -335,7 +319,7 @@ const ChatInput = ({
 
     const newText = getPlainText()
     setMessage(newText)
-    updateMultilineState(newText)
+    setIsMultiline(newText.includes("\n"))
     justSelectedMentionRef.current = true
     setMentionState({
       isOpen: false,
@@ -346,36 +330,54 @@ const ChatInput = ({
     el.focus()
   }
 
-  const [isMemberPrivateAiAllowed, setIsMemberPrivateAiAllowed] =
-    React.useState(() => {
-      return getRoomSetting(currentRoomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI)
-    })
+  // Legacy in-session policy store: kept only as a pre-load fallback until the
+  // host-side toggle is fully server-authoritative.
+  const [legacyMemberPrivateAiAllowed, setLegacyMemberPrivateAiAllowed] =
+    React.useState(() =>
+      getRoomSetting(currentRoomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI),
+    )
 
   React.useEffect(() => {
-    const handlePrivateAiChange = () => {
+    const applyLegacyPolicy = () => {
       const allowed = getRoomSetting(
         currentRoomId,
         ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI,
       )
-      setIsMemberPrivateAiAllowed(allowed)
+      setLegacyMemberPrivateAiAllowed(allowed)
       if (!isHost && !allowed) {
         setIsPrivateAi(false)
       }
     }
-    handlePrivateAiChange()
+    applyLegacyPolicy()
     window.addEventListener(
       "catspeak_member_private_ai_allowed_changed",
-      handlePrivateAiChange,
+      applyLegacyPolicy,
     )
     return () => {
       window.removeEventListener(
         "catspeak_member_private_ai_allowed_changed",
-        handlePrivateAiChange,
+        applyLegacyPolicy,
       )
     }
   }, [isHost, currentRoomId])
 
-  const currentInputText = (message || editableRef.current?.innerText || "")
+  // Server-authoritative policy wins: members are fail-closed the moment the
+  // host disables Private AI; hosts/creators always keep access.
+  const isMemberPrivateAiAllowed = isHost
+    ? true
+    : allowMemberPrivateAi === false
+      ? false
+      : allowMemberPrivateAi === true
+        ? true
+        : legacyMemberPrivateAiAllowed !== false
+
+  React.useEffect(() => {
+    if (!isHost && allowMemberPrivateAi === false) {
+      setIsPrivateAi(false)
+    }
+  }, [isHost, allowMemberPrivateAi])
+
+  const currentInputText = (message || "")
     .replace(/\u00a0/g, " ")
     .trim()
   const hasContent = currentInputText.length > 0
@@ -396,7 +398,7 @@ const ChatInput = ({
 
       if (!isHost && isPrivateAi && !isMemberPrivateAiAllowed) {
         toast.error(
-          t.rooms?.general?.privateAiDisabledByHost ||
+          t.rooms?.videoCall?.general?.privateAiDisabledByHost ||
             "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
         )
         sendingRef.current = false
@@ -493,21 +495,39 @@ const ChatInput = ({
     onTypingChange?.(hasContent)
   }, [hasContent, onTypingChange])
 
-  const roomLangType = room?.languageType || room?.language || "English"
+  // `t.rooms.languages` is keyed by the display name ("English", "Japanese", …),
+  // not by ISO code — reading `t.rooms.languages.en` was always undefined and
+  // leaked a hard-coded Vietnamese label into every locale.
+  const LANGUAGE_LABEL_KEYS = {
+    en: "English",
+    zh: "Chinese",
+    ja: "Japanese",
+    vi: "Vietnamese",
+  }
+  const normalizeLanguageKey = (value) => {
+    const lower = String(value || "")
+      .trim()
+      .toLowerCase()
+    if (lower === "en" || lower === "english") return "en"
+    if (lower === "zh" || lower === "chinese" || lower === "cn") return "zh"
+    if (lower === "ja" || lower === "japanese") return "ja"
+    if (lower === "vi" || lower === "vietnamese") return "vi"
+    return null
+  }
+  const roomLanguageKey = normalizeLanguageKey(
+    room?.languageType || room?.language,
+  )
   const langDisplayName =
-    roomLangType === "en" || roomLangType === "English"
-      ? t.rooms?.languages?.en || "tiếng Anh"
-      : roomLangType === "zh" || roomLangType === "Chinese"
-        ? t.rooms?.languages?.zh || "tiếng Trung"
-        : roomLangType === "ja" || roomLangType === "Japanese"
-          ? t.rooms?.languages?.ja || "tiếng Nhật"
-          : roomLangType || "tiếng Anh"
+    (roomLanguageKey &&
+      t.rooms?.languages?.[LANGUAGE_LABEL_KEYS[roomLanguageKey]]) ||
+    LANGUAGE_LABEL_KEYS[roomLanguageKey] ||
+    "English"
 
   const aiDynamicPlaceholder =
     t.rooms?.chatBox?.aiPlaceholderDynamic?.replace(
       "{language}",
       langDisplayName,
-    ) || `Hỏi về ${langDisplayName}...`
+    ) || `Ask about ${langDisplayName}...`
 
   const placeholderText = !isConnected
     ? t.rooms?.chatBox?.connectingPlaceholder || "Connecting..."
@@ -638,7 +658,7 @@ const ChatInput = ({
                       onClick={() => {
                         if (!isHost && !isMemberPrivateAiAllowed) {
                           toast.error(
-                            t.rooms?.general?.privateAiDisabledByHost ||
+                            t.rooms?.videoCall?.general?.privateAiDisabledByHost ||
                               "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
                           )
                           return
@@ -673,7 +693,9 @@ const ChatInput = ({
                       ? "text-amber-600 dark:text-amber-400"
                       : "text-gray-400 dark:text-[#AAAAAA] opacity-75"
                 }`}
-                title={`${message.length} / 500 characters`}
+                title={`${message.length} / 500 ${
+                  t.rooms?.chatBox?.characters || "characters"
+                }`}
               >
                 {message.length}/500
               </span>
@@ -687,7 +709,7 @@ const ChatInput = ({
                 trigger={
                   <IconButton
                     variant="ghost"
-                    aria-label="Emoji"
+                    aria-label={t.rooms?.chatBox?.emoji || "Emoji"}
                     type="button"
                     disabled={isInputDisabled}
                     className="text-gray-500 hover:text-gray-800 dark:text-[#AAAAAA] dark:hover:text-white"
@@ -723,7 +745,8 @@ const ChatInput = ({
               }}
               disabled={isInputDisabled || !hasContent}
               variant={hasContent ? "primary" : "ghost"}
-              aria-label="Send message"
+              aria-label={t.rooms?.chatBox?.sendMessage || "Send message"}
+              title={t.rooms?.chatBox?.sendMessage || "Send message"}
               className={
                 !hasContent
                   ? "text-gray-400 hover:text-gray-600 dark:text-[#AAAAAA] dark:hover:text-white"

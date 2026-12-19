@@ -60,7 +60,6 @@ export const DesktopSubNavContent = ({ item, onItemClick }) => {
     return (
       <div className="flex flex-col gap-1 p-1 min-w-[200px] whitespace-nowrap">
         {LANGUAGE_CONFIG.map((config) => {
-          if (config.code === "vi") return null
           const label =
             t.header?.countries?.[config.labelKey] ||
             config.fallbackLabel

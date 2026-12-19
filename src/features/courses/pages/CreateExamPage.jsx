@@ -15,6 +15,11 @@ import {
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useSidebar } from "@/shared/context/SidebarContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard";
+import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset";
 import { toast } from "react-hot-toast";
 import {
   useGetClassDetailQuery,
@@ -29,7 +34,56 @@ import { LoadingSpinner } from "@/shared/components/ui/indicators";
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb";
 import { DatePicker, Switch } from "@/shared/components/ui/inputs";
 import RenderHTML from "@/shared/components/ui/RenderHTML";
+import ProtectedImage from "@/shared/components/ui/ProtectedImage";
 import { IconButton } from "@/shared/components/ui/buttons";
+import {
+  getSafeMediaUrl,
+  getSafeRasterImageUrl,
+  isSafeSameOriginBlobUrl,
+} from "@/shared/utils/imageUtils";
+import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia";
+import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload";
+
+const getSafePreviewAudioUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (isSafeSameOriginBlobUrl(trimmed)) return trimmed;
+  return getSafeMediaUrl(trimmed);
+};
+
+const PreviewQuestionImage = ({ src, alt }) => {
+  const safeSrc = getSafeRasterImageUrl(src, { allowBlob: true });
+
+  if (!safeSrc) return null;
+
+  return (
+    <div className="rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2">
+      <ProtectedImage
+        src={safeSrc}
+        alt={alt}
+        allowBlob
+        className="max-h-48 max-w-xs sm:max-w-sm w-auto h-auto object-contain rounded-xl"
+      />
+    </div>
+  );
+};
+
+const PreviewQuestionAudio = ({ src }) => {
+  const safeSrc = getSafePreviewAudioUrl(src);
+  const { url: resolvedUrl, isLoading, error } = useAuthenticatedMediaUrl(safeSrc);
+
+  if (!safeSrc || error) return null;
+
+  return (
+    <audio
+      controls={!isLoading}
+      aria-disabled={isLoading || undefined}
+      aria-busy={isLoading || undefined}
+      src={resolvedUrl || undefined}
+      className="w-full h-9 rounded-xl"
+    />
+  );
+};
 import {
   buildQuizPayload,
   buildQuizUpdatePayload,
@@ -45,6 +99,8 @@ import {
   reorderQuestion,
 } from "@/features/courses/utils/questionListOps";
 import { Editor } from "@tinymce/tinymce-react";
+import { useTheme } from "@/shared/context/ThemeContext";
+import { getTinyMceThemeInit } from "@/shared/utils/tinymceTheme";
 import TeacherQuizDetailView from "@/features/courses/components/grading/TeacherQuizDetailView";
 import ImportExcelInstructionModal from "@/features/courses/components/grading/ImportExcelInstructionModal";
 import QuestionCard from "@/features/courses/components/grading/QuestionCard";
@@ -124,6 +180,31 @@ const getValidationMessage = (validation, ce, form = null) => {
   );
 };
 
+const normalizeValidationField = (field) => {
+  if (!field) return "form";
+  const normalized = String(field);
+  if (
+    normalized === "questions" ||
+    normalized.startsWith("questions[") ||
+    normalized.startsWith("questions.") ||
+    normalized === "totalScore"
+  ) {
+    return "questions";
+  }
+  return normalized;
+};
+
+const buildValidationErrorMap = (validation, ce, form = null) => {
+  const map = {};
+  for (const err of validation?.errors || []) {
+    const key = normalizeValidationField(err.field);
+    if (!map[key]) {
+      map[key] = getValidationMessage({ errors: [err] }, ce, form);
+    }
+  }
+  return map;
+};
+
 const createUnexpectedResponseError = () => {
   const error = new Error("Unexpected quiz response");
   error.code = "QuizInvalidResponse";
@@ -180,6 +261,7 @@ const SettingToggleRow = ({
 
 const CreateExamForm = ({ id, classData, language, t }) => {
   const { isDesktopExpanded } = useSidebar();
+  const { isDark, resolvedTheme } = useTheme();
   const navigate = useNavigate();
   const params = useParams();
   const location = useLocation();
@@ -241,7 +323,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     usePublishTeacherQuizMutation();
   const [downloadQuizTemplate, { isLoading: isDownloadingTemplate }] =
     useDownloadQuizTemplateMutation();
-  const [importTeacherQuestionsPreview, { isLoading: isImporting }] =
+  const [importTeacherQuestionsPreview] =
     useImportTeacherQuestionsPreviewMutation();
   const [isActionPending, setIsActionPending] = useState(false);
   const isSubmitting =
@@ -258,6 +340,14 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     undefined,
     createInitialQuizForm,
   );
+  const [validationErrors, setValidationErrors] = useState({});
+  const titleInputRef = useRef(null);
+  const openDateContainerRef = useRef(null);
+  const closeDateContainerRef = useRef(null);
+  const durationInputRef = useRef(null);
+  const maxAttemptsSelectRef = useRef(null);
+  const passPercentInputRef = useRef(null);
+  const questionsSectionRef = useRef(null);
 
   const {
     title,
@@ -281,6 +371,38 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
   const setFormField = useCallback((field, value) => {
     dispatchForm({ type: "SET_FIELD", field, value });
+    setValidationErrors((prev) => {
+      if (!prev || Object.keys(prev).length === 0) return prev;
+      const next = { ...prev };
+      let changed = false;
+      if (next[field]) {
+        delete next[field];
+        changed = true;
+      }
+      if (field === "openDate" && next.closeDate) {
+        delete next.closeDate;
+        changed = true;
+      }
+      if (field === "publishStatus") {
+        if (next.openDate) {
+          delete next.openDate;
+          changed = true;
+        }
+        if (next.closeDate) {
+          delete next.closeDate;
+          changed = true;
+        }
+        if (next.questions) {
+          delete next.questions;
+          changed = true;
+        }
+      }
+      if (field === "scoreScale" && next.questions) {
+        delete next.questions;
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
   }, []);
 
   // Drag states
@@ -304,14 +426,67 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     }));
   }, []);
 
-  // Preview Mode states
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [previewCurrentIndex, setPreviewCurrentIndex] = useState(0);
   const [previewAnswers, setPreviewAnswers] = useState({});
   const [previewFlagged, setPreviewFlagged] = useState({});
   const [previewTimeRemaining, setPreviewTimeRemaining] = useState(0);
+  const footerRef = useRef(null);
 
-  const populatedQuizIdRef = useRef(null);
+  const populatedQuizIdRef = useRef(null)
+
+  const quizFormSnapshot = useMemo(
+    () => ({
+      title,
+      editorText,
+      openDate,
+      closeDate,
+      questions,
+      duration,
+      maxAttempts,
+      allowLateSubmission,
+      passPercent,
+      shuffleQuestions,
+      shuffleOptions,
+      showAnswers,
+      autoGrading,
+      scoreScale,
+      resultRelease,
+      publishStatus,
+      postToFeed,
+    }),
+    [
+      title,
+      editorText,
+      openDate,
+      closeDate,
+      questions,
+      duration,
+      maxAttempts,
+      allowLateSubmission,
+      passPercent,
+      shuffleQuestions,
+      shuffleOptions,
+      showAnswers,
+      autoGrading,
+      scoreScale,
+      resultRelease,
+      publishStatus,
+      postToFeed,
+    ],
+  )
+  const isQuizFormHydrated =
+    !effectiveQuizId || populatedQuizIdRef.current === effectiveQuizId
+  const isDirty = useFormDirtyState(quizFormSnapshot, {
+    ready: isQuizFormHydrated,
+    resetKey: effectiveQuizId || "new-quiz",
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: viewMode === "edit" && !isSubmitting,
+    message:
+      ce.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  });
   const baselineFormRef = useRef(createInitialQuizForm());
   const previousRouteQuizIdRef = useRef(routeQuizId);
 
@@ -334,6 +509,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
         populatedQuizIdRef.current = null;
         baselineFormRef.current = createInitialQuizForm();
         dispatchForm({ type: "RESET" });
+        setValidationErrors({});
       }
       return;
     }
@@ -346,6 +522,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
     populatedQuizIdRef.current = effectiveQuizId;
     baselineFormRef.current = mappedForm;
+    setValidationErrors({});
     dispatchForm({
       type: "HYDRATE",
       payload: mappedForm,
@@ -354,15 +531,8 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
   const handleDownloadTemplate = async () => {
     try {
-      const blob = await downloadQuizTemplate().unwrap();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "quiz_import_template.xlsx";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
+      const result = await downloadQuizTemplate().unwrap();
+      triggerFileDownloadFromResult(result, "quiz_import_template.xlsx");
       toast.success(ce.toastTemplateDownloaded || "Tải file mẫu thành công!");
     } catch (err) {
       console.error(err);
@@ -395,9 +565,15 @@ const CreateExamForm = ({ id, classData, language, t }) => {
         return;
       }
       try {
-        const persistedQuiz = await persistQuiz();
+        const cleanedForm = {
+          ...form,
+          questions: (form.questions || []).filter(
+            (q) => typeof q?.content === "string" && q.content.trim(),
+          ),
+        };
+        const persistedQuiz = await persistQuiz(cleanedForm);
         targetQuizId = persistedQuiz?.quizId;
-      } catch (error) {
+      } catch {
         setIsImportingMode(false);
         toast.error(
           ce.toastAutoCreateFailed ||
@@ -509,14 +685,6 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     if (importFileInputRef.current) {
       importFileInputRef.current.click();
     }
-  };
-
-  const handleRemoveImportedFile = () => {
-    setImportedFileName(null);
-    toast.success(
-      ce.toastFileRemoved ||
-      "Đã xóa file đã tải lên. Bạn có thể chọn file mới.",
-    );
   };
 
   // Question management handlers
@@ -981,11 +1149,13 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
   // Save/Submit Actions
   const handleCancel = () => {
-    if (effectiveQuizId) {
-      setViewMode("detail");
-    } else {
-      navigate(`/workspace/courses/class/${id}`);
-    }
+    confirmLeave(() => {
+      if (effectiveQuizId) {
+        setViewMode("detail");
+      } else {
+        navigate(`/workspace/courses/class/${id}`);
+      }
+    });
   };
 
   const rememberCreatedQuiz = (newQuizId) => {
@@ -1000,11 +1170,11 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     return normalizedQuizId;
   };
 
-  const persistQuiz = async () => {
+  const persistQuiz = async (formOverride = form) => {
     if (!effectiveQuizId) {
       const createResponse = await createTeacherQuiz({
         classId: id,
-        ...buildQuizPayload(form, { status: "Draft", userTimeZone }),
+        ...buildQuizPayload(formOverride, { status: "Draft", userTimeZone }),
       }).unwrap();
       const createdQuiz = getQuizObjectFromResponse(createResponse);
       if (
@@ -1017,7 +1187,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
       }
 
       const persistedQuizId = rememberCreatedQuiz(createdQuiz.id);
-      baselineFormRef.current = form;
+      baselineFormRef.current = formOverride;
       return {
         created: true,
         quizId: persistedQuizId,
@@ -1025,7 +1195,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     }
 
     const updatePayload = buildQuizUpdatePayload(
-      form,
+      formOverride,
       baselineFormRef.current,
       { userTimeZone },
     );
@@ -1049,21 +1219,79 @@ const CreateExamForm = ({ id, classData, language, t }) => {
       }).unwrap();
     }
 
-    baselineFormRef.current = form;
+    baselineFormRef.current = formOverride;
     return {
       created: false,
       quizId: effectiveQuizId,
     };
   };
 
+  const findFirstVisibleFocusable = useCallback((container) => {
+    if (!container) return null;
+    if (
+      container.matches?.(
+        "input:not([type='hidden']):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])",
+      ) &&
+      !container.classList?.contains("hidden")
+    ) {
+      return container;
+    }
+    const candidates = container.querySelectorAll?.(
+      "button,input,select,textarea,a[href],[tabindex]",
+    );
+    if (!candidates) return null;
+    for (const el of candidates) {
+      if (el.disabled) continue;
+      if (el.tagName === "INPUT" && el.type === "hidden") continue;
+      if (el.classList?.contains("hidden") || el.closest?.(".hidden")) continue;
+      if (el.getAttribute?.("tabindex") === "-1") continue;
+      if (
+        typeof window !== "undefined" &&
+        typeof window.getComputedStyle === "function"
+      ) {
+        const style = window.getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+      }
+      return el;
+    }
+    return null;
+  }, []);
+
+  const focusFirstInvalidField = useCallback(
+    (errorMap) => {
+      const orderedFields = [
+        ["title", titleInputRef],
+        ["questions", questionsSectionRef],
+        ["duration", durationInputRef],
+        ["maxAttempts", maxAttemptsSelectRef],
+        ["passPercent", passPercentInputRef],
+        ["openDate", openDateContainerRef],
+        ["closeDate", closeDateContainerRef],
+      ];
+      for (const [key, ref] of orderedFields) {
+        if (!errorMap?.[key] || !ref?.current) continue;
+        ref.current.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        const focusTarget = findFirstVisibleFocusable(ref.current);
+        focusTarget?.focus?.();
+        break;
+      }
+    },
+    [findFirstVisibleFocusable],
+  );
+
   const handleSaveDraft = async () => {
     if (submissionGuardRef.current) return;
 
     const validation = validateQuizForm(form, { mode: "draft" });
     if (!validation.isValid) {
+      const errorMap = buildValidationErrorMap(validation, ce, form);
+      setValidationErrors(errorMap);
+      if (isPreviewMode) setIsPreviewMode(false);
+      setTimeout(() => focusFirstInvalidField(errorMap), 0);
       toast.error(getValidationMessage(validation, ce, form));
       return;
     }
+    setValidationErrors({});
 
     submissionGuardRef.current = true;
     setIsActionPending(true);
@@ -1117,9 +1345,14 @@ const CreateExamForm = ({ id, classData, language, t }) => {
       mode: wantsPublish ? "publish" : "draft",
     });
     if (!validation.isValid) {
+      const errorMap = buildValidationErrorMap(validation, ce, form);
+      setValidationErrors(errorMap);
+      if (isPreviewMode) setIsPreviewMode(false);
+      setTimeout(() => focusFirstInvalidField(errorMap), 0);
       toast.error(getValidationMessage(validation, ce, form));
       return;
     }
+    setValidationErrors({});
 
     submissionGuardRef.current = true;
     setIsActionPending(true);
@@ -1254,15 +1487,15 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     const isAnswered = isQuestionAnswered(targetQ, previewAnswers);
 
     if (isCurrent) {
-      return "w-10 h-10 rounded-full flex items-center justify-center bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] font-extrabold decoration-2 shadow-xs cursor-pointer select-none";
+      return "w-10 h-10 rounded-full flex items-center justify-center bg-[#990011] dark:bg-[#B20514] text-white font-extrabold decoration-2 shadow-sm cursor-pointer select-none";
     }
     if (isFlagged) {
-      return "w-10 h-10 rounded-full flex items-center justify-center border-2 border-red-500 dark:border-red-400 text-red-500 dark:text-red-400 font-extrabold bg-white dark:bg-[#1A1A1A] hover:bg-red-50/10 cursor-pointer shadow-xs select-none";
+      return "w-10 h-10 rounded-full flex items-center justify-center border-2 border-red-500 dark:border-red-400 text-red-500 dark:text-red-400 font-extrabold bg-white dark:bg-[#1A1A1A] hover:bg-red-50/10 cursor-pointer shadow-sm select-none";
     }
     if (isAnswered) {
-      return "w-10 h-10 rounded-full flex items-center justify-center bg-red-50/70 dark:bg-[#FF6B6B]/20 border border-red-200 dark:border-[#FF6B6B]/30 text-[#990011] dark:text-[#FF6B6B] font-extrabold hover:bg-red-50 dark:hover:bg-[#FF6B6B]/30 cursor-pointer shadow-xs select-none";
+      return "w-10 h-10 rounded-full flex items-center justify-center bg-red-50/70 dark:bg-[#FF6B6B]/20 border border-red-200 dark:border-[#FF6B6B]/30 text-[#990011] dark:text-[#FF6B6B] font-extrabold hover:bg-red-50 dark:hover:bg-[#FF6B6B]/30 cursor-pointer shadow-sm select-none";
     }
-    return "w-10 h-10 rounded-full flex items-center justify-center bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] text-gray-700 dark:text-gray-300 font-extrabold hover:bg-gray-100 dark:hover:bg-[#2A2A2A] cursor-pointer shadow-xs select-none";
+    return "w-10 h-10 rounded-full flex items-center justify-center bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] text-gray-700 dark:text-gray-300 font-extrabold hover:bg-gray-100 dark:hover:bg-[#2A2A2A] cursor-pointer shadow-sm select-none";
   };
 
   const isLocallyCreatedQuiz = Boolean(
@@ -1270,6 +1503,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
   );
   const canUseDraftActions =
     !effectiveQuizId || quizDetail?.status === "Draft" || isLocallyCreatedQuiz;
+  const isScheduleRequired = publishStatus !== "draft" || !canUseDraftActions;
   const isClosedQuiz = quizDetail?.status === "Closed";
   const localizedQuizStatus =
     {
@@ -1284,14 +1518,22 @@ const CreateExamForm = ({ id, classData, language, t }) => {
     !isLocallyCreatedQuiz &&
     ((isQuizError && !quizDetail) || hasMalformedQuizResponse),
   );
-
-  if (
+  const isInitialDetailFetch = Boolean(
     effectiveQuizId &&
     !isLocallyCreatedQuiz &&
     (isQuizLoading ||
       (isQuizFetching && quizDetailResponse === undefined) ||
-      (quizDetail && populatedQuizIdRef.current !== effectiveQuizId))
-  ) {
+      (quizDetail && populatedQuizIdRef.current !== effectiveQuizId)),
+  );
+  const showStickyFooter =
+    !isPreviewMode &&
+    !(viewMode === "detail" && effectiveQuizId) &&
+    !hasBlockingQuizError &&
+    !isInitialDetailFetch;
+
+  useStickyFabOffset(footerRef, showStickyFooter);
+
+  if (isInitialDetailFetch) {
     return (
       <LoadingSpinner className="flex min-h-[400px] items-center justify-center" />
     );
@@ -1315,7 +1557,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
         <button
           type="button"
           onClick={refetchQuiz}
-          className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]"
+          className="rounded-xl bg-[#990011] dark:bg-[#B20514] px-4 py-2 text-xs font-bold text-white"
         >
           {ce.retry || "Try again"}
         </button>
@@ -1334,13 +1576,16 @@ const CreateExamForm = ({ id, classData, language, t }) => {
           );
           setViewMode("edit");
         }}
-        onBack={() => navigate(`/workspace/courses/class/${id}`)}
+        onBack={() => confirmLeave(() => navigate(`/workspace/courses/class/${id}`))}
       />
     );
   }
 
   if (isPreviewMode) {
     const currentQuestion = questions[previewCurrentIndex];
+    const safePreviewAudioUrl = getSafePreviewAudioUrl(
+      currentQuestion?.audioUrl,
+    );
     const p = ce.preview || {};
     const answeredCount = questions.filter((q) =>
       isQuestionAnswered(q, previewAnswers),
@@ -1354,7 +1599,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
             <span className="w-9 h-9 rounded-full bg-yellow-100 dark:bg-yellow-900/40 flex items-center justify-center text-yellow-700 dark:text-yellow-400 shrink-0">
               <Eye size={18} />
             </span>
-            <span className="w-2.5 h-2.5 bg-red-650 dark:bg-[#FF6B6B] rounded-full animate-pulse" />
+            <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full animate-pulse" />
             {p.bannerText}
           </span>
           <div className="flex items-center gap-3 shrink-0">
@@ -1369,7 +1614,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               type="button"
               disabled={isSubmitting}
               onClick={() => handleSubmit()}
-              className="px-5 py-2 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] rounded-full transition-all active:scale-95 font-bold text-xs shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="px-5 py-2 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white rounded-full transition-all active:scale-95 font-bold text-xs shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSubmitting
                 ? ce.saving || "Saving..."
@@ -1383,7 +1628,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
         </div>
 
         {/* ─── Sub-header Row ─── */}
-        <div className="bg-white dark:bg-[#1A1A1A] mx-6 px-6 py-4 rounded-3xl border border-border dark:border-[#3F3F3F] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs shrink-0 select-none">
+        <div className="bg-white dark:bg-[#1A1A1A] mx-6 mt-4 px-6 py-4 rounded-3xl border border-border dark:border-[#3F3F3F] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm shrink-0 select-none">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-tight">
               {title || p.unnamedExam}
@@ -1408,7 +1653,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               </div>
             </div>
 
-            <div className="px-4 py-2 bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl flex items-center gap-2 text-[#990011] dark:text-[#FF6B6B] font-black tracking-wider text-lg shadow-2xs">
+            <div className="px-4 py-2 bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl flex items-center gap-2 text-[#990011] dark:text-[#FF6B6B] font-black tracking-wider text-lg shadow-sm">
               <Timer size={20} className="animate-pulse" />
               <span>{formatTime(previewTimeRemaining)}</span>
             </div>
@@ -1420,11 +1665,11 @@ const CreateExamForm = ({ id, classData, language, t }) => {
           {/* Left Area: Active Question card */}
           <div className="flex-1 flex flex-col gap-6">
             {questions.length === 0 ? (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-12 text-center text-gray-400 dark:text-gray-500 font-bold shadow-xs">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-12 text-center text-gray-600 dark:text-neutral-300 font-bold shadow-sm">
                 {p.emptyQuestions}
               </div>
             ) : (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 md:p-8 flex flex-col gap-6 shadow-xs">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 md:p-8 flex flex-col gap-6 shadow-sm">
                 {/* Card Title & Score info */}
                 <div className="flex justify-between items-center border-b border-border dark:border-[#3F3F3F] pb-4 select-none">
                   <h2 className="text-lg font-black text-[#990011] dark:text-[#FF6B6B] tracking-tight">
@@ -1439,30 +1684,23 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 </div>
 
                 {/* Question Image Media (Image on top) */}
-                {currentQuestion.mediaUrl && !currentQuestion.clearMedia && (
-                  <div className="rounded-2xl overflow-hidden border border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#222222] flex items-center justify-center p-2">
-                    <img
-                      src={currentQuestion.mediaUrl}
-                      alt={(
-                        ce.questionImageAlt ||
-                        "Illustration for question {{number}}"
-                      ).replace("{{number}}", previewCurrentIndex + 1)}
-                      className="max-h-48 max-w-xs sm:max-w-sm w-auto h-auto object-contain rounded-xl"
-                    />
-                  </div>
+                {!currentQuestion.clearMedia && (
+                  <PreviewQuestionImage
+                    src={currentQuestion.mediaUrl || currentQuestion.imageUrl}
+                    alt={(
+                      ce.questionImageAlt ||
+                      "Illustration for question {{number}}"
+                    ).replace("{{number}}", previewCurrentIndex + 1)}
+                  />
                 )}
 
                 {/* Question Audio Media (Audio play below image) */}
-                {currentQuestion.audioUrl && !currentQuestion.clearAudio && (
+                {safePreviewAudioUrl && !currentQuestion.clearAudio && (
                   <div className="p-3 bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#B20514] text-white flex items-center justify-center shrink-0">
                       <MusicIcon size={16} />
                     </div>
-                    <audio
-                      controls
-                      src={currentQuestion.audioUrl}
-                      className="w-full h-9 rounded-xl"
-                    />
+                    <PreviewQuestionAudio src={currentQuestion.audioUrl} />
                   </div>
                 )}
 
@@ -1540,10 +1778,10 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                         >
                           <span
                             aria-hidden="true"
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${isSelected ? "border-[#990011] dark:border-[#FF6B6B] bg-[#990011] dark:bg-[#FF6B6B]" : "border-gray-300 dark:border-[#3F3F3F]"}`}
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${isSelected ? "border-[#990011] dark:border-[#B20514] bg-[#990011] dark:bg-[#B20514]" : "border-gray-300 dark:border-[#3F3F3F]"}`}
                           >
                             {isSelected && (
-                              <span className="h-2 w-2 bg-white dark:bg-[#1A1A1A]" />
+                              <span className="h-2 w-2 bg-white" />
                             )}
                           </span>
                           <span
@@ -1632,7 +1870,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
           {/* Right Area: Questions Grid sidebar */}
           <div className="w-full lg:w-80 shrink-0 select-none">
-            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 flex flex-col gap-5 shadow-xs">
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] p-6 flex flex-col gap-5 shadow-sm">
               <div className="flex items-center gap-2 text-gray-800 dark:text-gray-200 border-b border-border dark:border-[#3F3F3F] pb-3">
                 <LayoutGrid size={18} className="text-[#990011] dark:text-[#FF6B6B]" />
                 <h3 className="text-sm font-black tracking-tight">
@@ -1673,7 +1911,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                   <span>{p.answered}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] flex items-center justify-center text-[10px] underline decoration-1" />
+                  <span className="w-5 h-5 rounded-full bg-[#990011] dark:bg-[#B20514] text-white flex items-center justify-center text-[10px] underline decoration-1" />
                   <span>{p.current}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1692,7 +1930,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                   onClick={() =>
                     setPreviewCurrentIndex((prev) => Math.max(0, prev - 1))
                   }
-                  className="flex-1 py-2.5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-extrabold text-xs rounded-full flex items-center justify-center gap-1 hover:shadow-md transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                  className="flex-1 py-2.5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-full flex items-center justify-center gap-1 hover:shadow-md transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm"
                 >
                   <ArrowLeft size={12} />
                   <span>{p.prevQuestion}</span>
@@ -1708,7 +1946,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                       Math.min(questions.length - 1, prev + 1),
                     )
                   }
-                  className="flex-1 py-2.5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-extrabold text-xs rounded-full flex items-center justify-center gap-1 hover:shadow-md transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                  className="flex-1 py-2.5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-full flex items-center justify-center gap-1 hover:shadow-md transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm"
                 >
                   <span>{p.nextQuestion}</span>
                   <ArrowRight size={12} />
@@ -1770,7 +2008,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
         items={[
           {
             label: c.title || "Khóa học của tôi",
-            onClick: () => navigate("/workspace/courses"),
+            onClick: () => confirmLeave(() => navigate("/workspace/courses")),
           },
           ...(classData.courseId
             ? [
@@ -1781,8 +2019,10 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                   t.courses?.student?.courseDetails ||
                   "Khóa học",
                 onClick: () =>
-                  navigate(
-                    `/workspace/courses/details/${encodeURIComponent(String(classData.courseId))}`,
+                  confirmLeave(() =>
+                    navigate(
+                      `/workspace/courses/details/${encodeURIComponent(String(classData.courseId))}`,
+                    ),
                   ),
               },
             ]
@@ -1794,8 +2034,10 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               t.courses?.student?.classDetails ||
               "Lớp học",
             onClick: () =>
-              navigate(
-                `/workspace/courses/class/${encodeURIComponent(String(id))}`,
+              confirmLeave(() =>
+                navigate(
+                  `/workspace/courses/class/${encodeURIComponent(String(id))}`,
+                ),
               ),
           },
           {
@@ -1825,6 +2067,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex flex-col lg:flex-row gap-6 items-start"
       >
         {/* ─── Main Form Panel (Left) ─── */}
@@ -1837,16 +2080,27 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 <span className="text-red-500">*</span>
               </label>
               <input
+                ref={titleInputRef}
                 type="text"
                 value={title}
+                aria-invalid={Boolean(validationErrors.title)}
                 onChange={(e) => setFormField("title", e.target.value)}
                 placeholder={
                   ce.examNamePlaceholder ||
                   "Nhập tên bài kiểm tra (VD: Bài kiểm tra giữa kỳ)"
                 }
-                className="w-full px-4 py-3 bg-white dark:bg-[#222222] border border-border dark:border-[#3F3F3F] text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B] transition-all text-sm"
+                className={`w-full px-4 py-3 bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 rounded-xl focus:outline-none focus:ring-2 transition-all text-sm ${
+                  validationErrors.title
+                    ? "border-red-500 dark:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/30"
+                    : "border-border dark:border-[#3F3F3F] focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B]"
+                }`}
                 required
               />
+              {validationErrors.title && (
+                <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {validationErrors.title}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -1855,7 +2109,8 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               </label>
 
               <Editor
-                tinymceScriptSrc="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js"
+                key={`tinymce-${resolvedTheme}`}
+                tinymceScriptSrc="/tinymce/tinymce.min.js"
                 value={editorText}
                 onEditorChange={(newVal) => setFormField("editorText", newVal)}
                 init={{
@@ -1872,11 +2127,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                   toolbar:
                     "bold italic underline strikethrough | emoticons link | bullist numlist",
                   placeholder: ce.descriptionPlaceholder,
-                  skin: document.documentElement.classList.contains("dark") ? "oxide-dark" : "oxide",
-                  content_css: document.documentElement.classList.contains("dark") ? "dark" : "default",
-                  content_style: document.documentElement.classList.contains("dark")
-                    ? "body { font-family: Inter, sans-serif; font-size: 14px; color: #f3f4f6; background-color: #1A1A1A; }"
-                    : "body { font-family: Inter, sans-serif; font-size: 14px; color: #1f2937; }",
+                  ...getTinyMceThemeInit(isDark),
                   setup: (editor) => {
                     editor.on("focus", () => { });
                   },
@@ -1905,8 +2156,8 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 {ce.totalScore || "Tổng điểm"}:
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black transition-all ${questions.length > 0 && isScoreMatched
-                    ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 shadow-2xs"
-                    : "bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] border border-red-200 dark:border-red-900/40 shadow-2xs"
+                    ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 shadow-sm"
+                    : "bg-red-50 dark:bg-red-950/30 text-[#990011] dark:text-[#FF6B6B] border border-red-200 dark:border-red-900/40 shadow-sm"
                     }`}
                   title={`${totalScoreVal} / ${targetScale}`}
                 >
@@ -1922,7 +2173,15 @@ const CreateExamForm = ({ id, classData, language, t }) => {
           </div>
 
           {/* Questions Container */}
-          <div className="flex flex-col gap-4">
+          <div ref={questionsSectionRef} className="flex flex-col gap-4">
+            {validationErrors.questions && (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-4 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400"
+              >
+                {validationErrors.questions}
+              </p>
+            )}
             {importedFileName ? (
               <div className="border-2 border-green-300 dark:border-green-800 bg-green-50/50 dark:bg-green-950/20 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
                 <div className="flex items-center gap-4 min-w-0">
@@ -1958,7 +2217,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                   <button
                     type="button"
                     onClick={handleReUploadExcel}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] text-xs font-bold rounded-xl transition-all shadow-xs"
+                    className="flex items-center gap-2 px-4 py-2 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-bold rounded-xl transition-all shadow-sm"
                   >
                     <svg
                       className="w-3.5 h-3.5"
@@ -2028,7 +2287,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                     "Tải lên file Excel (.xlsx) theo mẫu để tự động tạo câu hỏi."}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
-                  <label className="flex items-center gap-2 px-5 py-2.5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs">
+                  <label className="flex items-center gap-2 px-5 py-2.5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow-sm">
                     <svg
                       className="w-4 h-4"
                       viewBox="0 0 24 24"
@@ -2066,7 +2325,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                     type="button"
                     onClick={handleDownloadTemplate}
                     disabled={isDownloadingTemplate}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-200 text-xs font-bold border border-gray-300 dark:border-[#3F3F3F] rounded-xl transition-all shadow-xs disabled:opacity-55"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2A2A2A] text-gray-700 dark:text-gray-200 text-xs font-bold border border-gray-300 dark:border-[#3F3F3F] rounded-xl transition-all shadow-sm disabled:opacity-55"
                   >
                     <svg
                       className="w-4 h-4 text-gray-500 dark:text-gray-400"
@@ -2084,7 +2343,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                     {ce.downloadTemplate || "Tải file mẫu"}
                   </button>
                 </div>
-                <div className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 leading-relaxed">
+                <div className="text-[11px] text-gray-400 dark:text-gray-400 mt-3 leading-relaxed">
                   {ce.supportedFormat ||
                     "Định dạng hỗ trợ: .xlsx | Dung lượng tối đa: 20 MB"}
                   <br />
@@ -2135,13 +2394,24 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               {ce.durationLabel || "Thời gian làm bài (Phút)"}
             </label>
             <input
+              ref={durationInputRef}
               type="number"
               min="1"
               value={duration}
+              aria-invalid={Boolean(validationErrors.duration)}
               onChange={(e) => setFormField("duration", e.target.value)}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl text-xs text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B] font-bold"
+              className={`w-full px-3 py-2 bg-gray-50 dark:bg-[#222222] border rounded-xl text-xs text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 font-bold ${
+                validationErrors.duration
+                  ? "border-red-500 dark:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/30"
+                  : "border-border dark:border-[#3F3F3F] focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B]"
+              }`}
               placeholder={ce.minutesPlaceholder || "Minutes"}
             />
+            {validationErrors.duration && (
+              <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {validationErrors.duration}
+              </p>
+            )}
           </div>
 
           {/* Max Attempts Dropdown */}
@@ -2151,11 +2421,17 @@ const CreateExamForm = ({ id, classData, language, t }) => {
             </label>
             <div className="relative">
               <select
+                ref={maxAttemptsSelectRef}
                 value={maxAttempts}
+                aria-invalid={Boolean(validationErrors.maxAttempts)}
                 onChange={(e) =>
                   setFormField("maxAttempts", Number(e.target.value))
                 }
-                className="w-full pl-3 pr-8 py-2 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B] appearance-none cursor-pointer"
+                className={`w-full pl-3 pr-8 py-2 bg-gray-50 dark:bg-[#222222] border rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 appearance-none cursor-pointer ${
+                  validationErrors.maxAttempts
+                    ? "border-red-500 dark:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/30"
+                    : "border-border dark:border-[#3F3F3F] focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B]"
+                }`}
               >
                 {Number.isInteger(Number(maxAttempts)) &&
                   Number(maxAttempts) > 0 &&
@@ -2179,9 +2455,14 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               </select>
               <ChevronDown
                 size={14}
-                className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
+                className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-400 pointer-events-none"
               />
             </div>
+            {validationErrors.maxAttempts && (
+              <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {validationErrors.maxAttempts}
+              </p>
+            )}
           </div>
 
           {/* Pass Percent Input */}
@@ -2195,49 +2476,78 @@ const CreateExamForm = ({ id, classData, language, t }) => {
               </span>
             </div>
             <input
+              ref={passPercentInputRef}
               type="number"
               min="0"
               max="100"
               value={passPercent}
+              aria-invalid={Boolean(validationErrors.passPercent)}
               onChange={(e) =>
                 setFormField(
                   "passPercent",
                   Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0)),
                 )
               }
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-[#222222] border border-border dark:border-[#3F3F3F] rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B]"
+              className={`w-full px-3 py-2 bg-gray-50 dark:bg-[#222222] border rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 ${
+                validationErrors.passPercent
+                  ? "border-red-500 dark:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/30"
+                  : "border-border dark:border-[#3F3F3F] focus:ring-red-100 dark:focus:ring-red-900/30 focus:border-[#990011] dark:focus:border-[#FF6B6B]"
+              }`}
               placeholder="50"
             />
+            {validationErrors.passPercent && (
+              <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {validationErrors.passPercent}
+              </p>
+            )}
           </div>
 
           {/* Open Time */}
-          <div className="flex flex-col gap-1.5 relative">
+          <div ref={openDateContainerRef} className="flex flex-col gap-1.5 relative">
             <label className="text-xs font-bold text-gray-800 dark:text-gray-200">
               {ce.openTimeLabel || "Thời gian mở"}
+              {isScheduleRequired && (
+                <span className="text-red-500 ml-0.5">*</span>
+              )}
             </label>
             <DatePicker
               value={openDate}
               onChange={(date) => setFormField("openDate", date)}
               mode="datetime"
               color="#990011"
+              error={Boolean(validationErrors.openDate)}
               placeholder={ce.dateTimePlaceholder || "DD/MM/YYYY, --:--"}
               className="w-full"
             />
+            {validationErrors.openDate && (
+              <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {validationErrors.openDate}
+              </p>
+            )}
           </div>
 
           {/* Close Time */}
-          <div className="flex flex-col gap-1.5 relative">
+          <div ref={closeDateContainerRef} className="flex flex-col gap-1.5 relative">
             <label className="text-xs font-bold text-gray-800 dark:text-gray-200">
               {ce.closeTimeLabel || "Thời gian đóng"}
+              {isScheduleRequired && (
+                <span className="text-red-500 ml-0.5">*</span>
+              )}
             </label>
             <DatePicker
               value={closeDate}
               onChange={(date) => setFormField("closeDate", date)}
               mode="datetime"
               color="#990011"
+              error={Boolean(validationErrors.closeDate)}
               placeholder={ce.dateTimePlaceholder || "DD/MM/YYYY, --:--"}
               className="w-full"
             />
+            {validationErrors.closeDate && (
+              <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {validationErrors.closeDate}
+              </p>
+            )}
           </div>
 
           <div className="h-px bg-gray-100 dark:bg-[#3F3F3F] w-full" />
@@ -2313,7 +2623,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 </select>
                 <ChevronDown
                   size={14}
-                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
+                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-400 pointer-events-none"
                 />
               </div>
             </div>
@@ -2340,7 +2650,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                 </select>
                 <ChevronDown
                   size={14}
-                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-500 pointer-events-none"
+                  className="absolute right-3.5 top-2.5 text-gray-400 dark:text-gray-400 pointer-events-none"
                 />
               </div>
             </div>
@@ -2377,7 +2687,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                       <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />
                     )}
                   </span>
-                  <span className="text-xs font-semibold text-gray-750 dark:text-gray-200">
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                     {ce.publishNow || "Đăng ngay"}
                   </span>
                 </button>
@@ -2399,7 +2709,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
                       <span className="w-2.5 h-2.5 bg-[#990011] dark:bg-[#FF6B6B] rounded-full" />
                     )}
                   </span>
-                  <span className="text-xs font-semibold text-gray-750 dark:text-gray-200">
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                     {ce.saveDraft || "Lưu nháp"}
                   </span>
                 </button>
@@ -2415,9 +2725,9 @@ const CreateExamForm = ({ id, classData, language, t }) => {
           </div>
 
           {/* Post to Bulletin board */}
-          <div className="bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl p-4 flex justify-between items-center shadow-xs">
+          <div className="bg-red-50/20 dark:bg-[#FF6B6B]/10 border border-red-100 dark:border-[#FF6B6B]/30 rounded-2xl p-4 flex justify-between items-center shadow-sm">
             <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
-              {ce.postToFeed || "Đăng lên giảng đường"}
+              {ce.postToFeed || "Đăng lên bảng tin"}
             </span>
             <Switch
               checked={Boolean(postToFeed)}
@@ -2432,7 +2742,8 @@ const CreateExamForm = ({ id, classData, language, t }) => {
 
       {/* ─── Footer Buttons (Fixed at Bottom) ─── */}
       <div
-        className={`fixed bottom-0 right-0 z-40 bg-white/95 dark:bg-[#1A1A1A]/95 backdrop-blur-md border-t border-border dark:border-[#3F3F3F] px-4 sm:px-6 py-3.5 flex justify-between items-center transition-[left] duration-200 ${isDesktopExpanded ? "left-0 lg:left-[352px]" : "left-0 lg:left-[72px]"
+        ref={footerRef}
+        className={`fixed bottom-0 right-0 z-30 bg-white/95 dark:bg-[#1A1A1A]/95 backdrop-blur-md border-t border-border dark:border-[#3F3F3F] px-4 sm:px-6 py-3.5 flex justify-between items-center transition-[left] duration-200 ${isDesktopExpanded ? "left-0 lg:left-[352px]" : "left-0 lg:left-[72px]"
           }`}
       >
         <button
@@ -2449,19 +2760,19 @@ const CreateExamForm = ({ id, classData, language, t }) => {
             type="button"
             disabled={isSubmitting}
             onClick={handlePreview}
-            className="p-2 sm:p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-50 dark:hover:bg-[#222222] text-gray-600 dark:text-gray-300 rounded-xl transition-all active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="p-2 sm:p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-50 dark:hover:bg-[#222222] text-gray-600 dark:text-gray-300 rounded-xl transition-all active:scale-95 shadow-sm disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             title={ce.previewLabel || "Preview"}
           >
             <Eye size={18} />
           </button>
 
           {/* Save Draft */}
-          {canUseDraftActions && (
+          {canUseDraftActions && publishStatus !== "draft" && (
             <button
               type="button"
               disabled={isSubmitting}
               onClick={handleSaveDraft}
-              className="h-9 sm:h-10 px-3 sm:px-5 border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-[#FF6B6B]/10 font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shrink-0"
+              className="h-9 sm:h-10 px-3 sm:px-5 border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-[#FF6B6B]/10 font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-sm disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shrink-0"
             >
               {ce.btnSaveDraft || "Lưu nháp"}
             </button>
@@ -2472,7 +2783,7 @@ const CreateExamForm = ({ id, classData, language, t }) => {
             type="button"
             disabled={isSubmitting}
             onClick={() => handleSubmit()}
-            className="h-9 sm:h-10 px-4 sm:px-6 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-md disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shrink-0"
+            className="h-9 sm:h-10 px-4 sm:px-6 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-xl transition-all active:scale-95 shadow-md disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shrink-0"
           >
             {isSubmitting
               ? ce.saving || "Saving..."
@@ -2546,7 +2857,7 @@ const CreateExamPage = () => {
         <button
           type="button"
           onClick={refetchClass}
-          className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]"
+          className="rounded-xl bg-[#990011] dark:bg-[#B20514] px-4 py-2 text-xs font-bold text-white"
         >
           {ce.retry || "Try again"}
         </button>

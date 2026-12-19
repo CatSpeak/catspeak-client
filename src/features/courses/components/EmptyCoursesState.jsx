@@ -14,7 +14,7 @@ const EmptyCoursesState = ({
 }) => {
   return (
     <div
-      className={`relative overflow-hidden max-w-xl w-full mx-auto my-4 p-8 sm:p-10 rounded-2xl border border-border/90 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] shadow-xs flex flex-col items-center justify-center text-center transition-all ${className}`}
+      className={`relative overflow-hidden max-w-xl w-full mx-auto my-4 p-8 sm:p-10 rounded-2xl border border-border/90 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] shadow-sm flex flex-col items-center justify-center text-center transition-all ${className}`}
     >
       {/* Futuristic top accent bar */}
       <div className="absolute top-0 inset-x-0 h-1 bg-[#b20a1c]" />
@@ -23,7 +23,7 @@ const EmptyCoursesState = ({
       <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] dark:bg-[radial-gradient(#333_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none" />
 
       {/* Icon Badge */}
-      <div className="relative z-10 w-14 h-14 rounded-xl bg-slate-50 dark:bg-[#242424] border border-border dark:border-[#3F3F3F] flex items-center justify-center mb-4 text-[#b20a1c] dark:text-[#FF6B6B] shadow-2xs">
+      <div className="relative z-10 w-14 h-14 rounded-xl bg-slate-50 dark:bg-[#242424] border border-border dark:border-[#3F3F3F] flex items-center justify-center mb-4 text-[#b20a1c] dark:text-[#FF6B6B] shadow-sm">
         {React.createElement(Icon, {
           size: 26,
           className: "text-[#b20a1c] dark:text-[#FF6B6B] stroke-[1.75]",
@@ -52,7 +52,7 @@ const EmptyCoursesState = ({
             <button
               type="button"
               onClick={onResetFilter}
-              className="h-9 px-4 rounded-lg border border-border dark:border-[#3F3F3F] hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-[#242424] hover:bg-slate-50 dark:hover:bg-[#2E2E2E] text-slate-700 dark:text-gray-300 font-semibold text-xs flex items-center gap-2 transition-all shadow-2xs cursor-pointer active:scale-98"
+              className="h-9 px-4 rounded-lg border border-border dark:border-[#3F3F3F] hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-[#242424] hover:bg-slate-50 dark:hover:bg-[#2E2E2E] text-slate-700 dark:text-gray-300 font-semibold text-xs flex items-center gap-2 transition-all shadow-sm cursor-pointer active:scale-98"
             >
               <RotateCcw size={14} className="text-slate-500 dark:text-gray-400" />
               <span>{resetFilterLabel}</span>

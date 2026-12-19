@@ -219,7 +219,11 @@ export const instructorApi = baseApi.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["InstructorCompetency", "InstructorProfile"],
+      invalidatesTags: [
+        "InstructorCompetency",
+        "InstructorProfile",
+        "ExploreTeachers",
+      ],
     }),
   }),
 })

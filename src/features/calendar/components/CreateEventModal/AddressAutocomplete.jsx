@@ -8,6 +8,7 @@ import { autocompleteAddress } from "@/shared/utils/autocompleteAddress";
 const AddressAutocomplete = ({
   value,
   onChange,
+  onSelectPlace,
   placeholder,
   eventColor,
   error,
@@ -50,13 +51,34 @@ const AddressAutocomplete = ({
   };
 
   const handleSelect = (feature) => {
+    const properties = feature?.properties || {};
+
     const addressName =
-      feature.properties.address_line1 ||
-      feature.properties.street ||
-      feature.properties.name ||
+      properties.address_line1 ||
+      properties.street ||
+      properties.name ||
       "";
 
+    const fullAddress =
+      properties.formatted ||
+      [properties.address_line1, properties.address_line2]
+        .filter(Boolean)
+        .join(", ") ||
+      addressName;
+
     onChange(addressName);
+
+    if (onSelectPlace) {
+      const lat = Number(properties.lat);
+      const lon = Number(properties.lon);
+      onSelectPlace({
+        lat: Number.isFinite(lat) ? lat : null,
+        lon: Number.isFinite(lon) ? lon : null,
+        address: fullAddress,
+        cityName: properties.city || properties.county || "",
+        countryName: properties.country || "",
+      });
+    }
 
     setSuggestions([]);
     setIsOpen(false);

@@ -4,12 +4,17 @@ import {
 } from "@/shared/constants/timezones"
 import dayjs from "dayjs"
 import relativeTime from "dayjs/plugin/relativeTime"
+import timezone from "dayjs/plugin/timezone"
 import updateLocale from "dayjs/plugin/updateLocale"
+import utc from "dayjs/plugin/utc"
 import "dayjs/locale/vi"
 import "dayjs/locale/zh-cn"
+import "dayjs/locale/ja"
 
 dayjs.extend(relativeTime)
 dayjs.extend(updateLocale)
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 dayjs.updateLocale("vi", {
   relativeTime: {
@@ -65,6 +70,24 @@ dayjs.updateLocale("zh-cn", {
   },
 })
 
+dayjs.updateLocale("ja", {
+  relativeTime: {
+    future: "%s後",
+    past: "%s前",
+    s: "数秒",
+    m: "1分",
+    mm: "%d分",
+    h: "1時間",
+    hh: "%d時間",
+    d: "1日",
+    dd: "%d日",
+    M: "1ヶ月",
+    MM: "%dヶ月",
+    y: "1年",
+    yy: "%d年",
+  },
+})
+
 /**
  * Get the user's locale from the browser (fallback to 'en-US')
  */
@@ -80,6 +103,7 @@ export const getDisplayLocale = (language) => {
   const l = String(language).toLowerCase()
   if (l.startsWith("vi")) return "vi-VN"
   if (l.startsWith("zh")) return "zh-CN"
+  if (l.startsWith("ja")) return "ja-JP"
   if (l.startsWith("en")) return "en-US"
   return undefined
 }
@@ -211,6 +235,7 @@ export const formatRelativeTime = (
   if (diffMins < 1) {
     if (String(language).startsWith("vi")) return "Vừa xong"
     if (String(language).startsWith("zh")) return "刚刚"
+    if (String(language).startsWith("ja")) return "たった今"
     return "Just now"
   }
   if (diffMins < 60) return `${diffMins}m`
@@ -237,16 +262,23 @@ export const formatTimeAgo = (timestamp, language = "en") => {
     ? "vi"
     : l.startsWith("zh")
       ? "zh-cn"
-      : "en"
+      : l.startsWith("ja")
+        ? "ja"
+        : "en"
   const str = dayjs(date).locale(dayjsLocale).fromNow()
   if (!str) return ""
   return str.charAt(0).toUpperCase() + str.slice(1)
 }
 
 /**
- * Convert HH:mm time string to target TimeZone (e.g. "14:30" -> formatted HH:mm in target TZ)
+ * Convert HH:mm time string from sourceTimeZone (default "UTC") to target TimeZone
+ * (e.g. "14:30" UTC -> "21:30" in "Asia/Ho_Chi_Minh").
  */
-export const convertTimeStrToTz = (timeStr, userTimeZone = null) => {
+export const convertTimeStrToTz = (
+  timeStr,
+  userTimeZone = null,
+  sourceTimeZone = "UTC",
+) => {
   if (!timeStr) return ""
   const str = String(timeStr).trim()
   if (!str) return ""
@@ -266,26 +298,39 @@ export const convertTimeStrToTz = (timeStr, userTimeZone = null) => {
   const match = str.match(/^(\d{1,2}):(\d{2})/)
   if (!match) return str
 
-  if (!userTimeZone) return str.slice(0, 5)
+  const sourceTz = sourceTimeZone || "UTC"
+  const targetTz =
+    userTimeZone || (sourceTz === "UTC" ? null : DEFAULT_TIMEZONE)
+  if (!targetTz) return str.slice(0, 5)
 
   const hours = Number(match[1])
   const minutes = Number(match[2])
   const now = new Date()
-  const utcDate = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      hours,
-      minutes,
-    ),
-  )
+  let sourceDate
+  if (sourceTz === "UTC") {
+    sourceDate = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate(),
+        hours,
+        minutes,
+      ),
+    )
+  } else {
+    const todayInSource = dayjs(now).tz(sourceTz).format("YYYY-MM-DD")
+    const hh = String(hours).padStart(2, "0")
+    const mm = String(minutes).padStart(2, "0")
+    const parsed = dayjs.tz(`${todayInSource}T${hh}:${mm}:00`, sourceTz)
+    if (!parsed.isValid()) return str.slice(0, 5)
+    sourceDate = parsed.toDate()
+  }
 
-  return utcDate.toLocaleTimeString("en-GB", {
+  return sourceDate.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: userTimeZone,
+    timeZone: targetTz,
   })
 }
 
@@ -361,6 +406,15 @@ const DAY_NAMES_BY_LANGUAGE = {
     SAT: "周六",
     SUN: "周日",
   },
+  ja: {
+    MON: "月",
+    TUE: "火",
+    WED: "水",
+    THU: "木",
+    FRI: "金",
+    SAT: "土",
+    SUN: "日",
+  },
   en: {
     MON: "Mon",
     TUE: "Tue",
@@ -372,7 +426,20 @@ const DAY_NAMES_BY_LANGUAGE = {
   },
 }
 
-const normalizeDay = (day) => String(day || "").toUpperCase()
+const FULL_WEEKDAY_CODES = {
+  MONDAY: "MON",
+  TUESDAY: "TUE",
+  WEDNESDAY: "WED",
+  THURSDAY: "THU",
+  FRIDAY: "FRI",
+  SATURDAY: "SAT",
+  SUNDAY: "SUN",
+}
+
+const normalizeDay = (day) => {
+  const upperDay = String(day || "").trim().toUpperCase()
+  return FULL_WEEKDAY_CODES[upperDay] || upperDay
+}
 
 export const getLocalizedDayName = (day, language = "en") => {
   const languageKey = String(language || "en")
@@ -427,12 +494,19 @@ export const formatScheduleDays = (
   days,
   language = "en",
   fallback = "—",
-  separator = " - ",
+  separator = ", ",
   userTimeZone = null,
   startTime = null,
   sourceTimeZone = "UTC",
+  weekday = "short",
 ) => {
   if (!Array.isArray(days) || days.length === 0) return fallback
+  const longWeekday = weekday === "long"
+    ? new Intl.DateTimeFormat(getDisplayLocale(language) || "en-US", {
+      weekday: "long",
+      timeZone: "UTC",
+    })
+    : null
   const formattedDays = days
     .map((day) => {
       const shifted = getShiftedDayOfWeek(
@@ -441,7 +515,9 @@ export const formatScheduleDays = (
         userTimeZone,
         sourceTimeZone,
       )
-      return getLocalizedDayName(shifted, language)
+      return longWeekday && REFERENCE_DATES[shifted]
+        ? longWeekday.format(new Date(`${REFERENCE_DATES[shifted]}T00:00:00Z`))
+        : getLocalizedDayName(shifted, language)
     })
     .filter(Boolean)
   return formattedDays.length > 0 ? formattedDays.join(separator) : fallback
@@ -526,4 +602,16 @@ export const formatWeeklyScheduleText = (
     .join(", ")
 
   return timeText ? `${formattedDays} (${timeText})` : formattedDays
+}
+
+/**
+ * Format a Date (or current date) as YYYY-MM-DD in the user's local timezone.
+ */
+export const toLocalDateString = (date = new Date()) => {
+  const d = date instanceof Date ? date : ensureDate(date)
+  if (!d) return ""
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const dd = String(d.getDate()).padStart(2, "0")
+  return `${yyyy}-${mm}-${dd}`
 }

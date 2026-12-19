@@ -1,42 +1,36 @@
 import React, { useState } from "react"
 import {
-  formatLocation,
   FREQUENCY_LABEL,
 } from "../../utils/eventFormatters"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useCancelEventOccurrenceMutation } from "@/store/api/eventsApi"
-import { Trash2, ChevronRight } from "lucide-react"
-import { useAuth } from "@/features/auth/hooks/useAuth"
+import { Trash2, ChevronRight, ExternalLink } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { TIMEZONE_IDS, getTimezoneOffset } from "@/shared/constants/timezones"
+import { isGoogleMapsUrl, isUrl, buildAddressQuery, googleMapsSearchUrl } from "@/shared/utils/locationLink"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+import { formatEventDateTimeLocalized } from "../../utils/calendarLocaleFormat"
 import LocationLink from "../LocationLink"
 import CommunityBadge from "../CommunityBadge"
+import EventCreatorRow from "../EventCreatorRow"
+import MapView from "../Mapview"
 
 const EventDetailBody = ({
   ev,
-  event,
-  // headerColor,
-  isLoading,
   onSelectOccurrence,
 }) => {
   const { t, language } = useLanguage()
-  const { formatDate, formatDateTime } = useTimezone()
-  const { user, isAdmin } = useAuth()
-  const localeStr = language === "vi" ? "vi-VN" : "en-US"
+  const { formatDate, userTimeZone } = useTimezone()
   const [cancelOccurrence, { isLoading: isCancelling }] =
     useCancelEventOccurrenceMutation()
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [isViewerOpen, setIsViewerOpen] = useState(false)
-
-  const isCreator = Boolean(
-    user &&
-    ev &&
-    ((user.id != null && ev.creatorId != null && user.id === ev.creatorId) ||
-      (user.username != null && ev.creatorName != null && user.username === ev.creatorName) ||
-      (user.fullName != null && ev.creatorName != null && user.fullName === ev.creatorName)),
-  )
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
+  const safeThumbnailUrl = getSafeMediaUrl(ev?.thumbnailUrl)
+  const thumbnailError =
+    Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl
 
   const handleDeleteOccurrence = async () => {
     if (!confirmDeleteId) return
@@ -51,22 +45,23 @@ const EventDetailBody = ({
     }
   }
 
-  const eventTzId = ev.timezone || "Asia/Ho_Chi_Minh"
-  const isKnownTz = TIMEZONE_IDS.includes(eventTzId)
-  const tzOffsetLabel = isKnownTz ? `(${getTimezoneOffset(eventTzId)})` : `(${eventTzId})`
+  const displayTz = userTimeZone || ev.timezone || "Asia/Ho_Chi_Minh"
+  const isKnownTz = TIMEZONE_IDS.includes(displayTz)
+  const tzOffsetLabel = isKnownTz ? `(${getTimezoneOffset(displayTz)})` : `(${displayTz})`
 
   return (
     <div className="relative bg-white dark:bg-[#1A1A1A] text-gray-900 dark:text-white text-base  [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#990011] [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb:hover]:border-0 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar]:h-[6px]">
       {/* Thumbnail banner */}
-      {ev.thumbnailUrl && (
+      {safeThumbnailUrl && !thumbnailError && (
         <button
           type="button"
           onClick={() => setIsViewerOpen(true)}
           className="w-full h-40 overflow-hidden bg-neutral-100 dark:bg-[#242424] cursor-zoom-in"
         >
           <img
-            src={ev.thumbnailUrl}
+            src={safeThumbnailUrl}
             alt={ev.title}
+            onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
             className="w-full h-full object-contain"
           />
         </button>
@@ -100,6 +95,15 @@ const EventDetailBody = ({
           <CommunityBadge languageCommunity={ev.languageCommunity} />
         </div>
 
+        {/* Creator */}
+        <EventCreatorRow
+          creatorId={ev.creatorId}
+          creatorName={ev.creatorName}
+          creatorAvatarUrl={ev.creatorAvatarUrl}
+          label={t.calendar?.postedBy}
+          size={26}
+        />
+
         {/* Time */}
         {!ev.isRecurringGroup && (
           <div className="flex items-baseline gap-2">
@@ -107,8 +111,18 @@ const EventDetailBody = ({
               {t.calendar?.timeLabel || "Time"}:
             </span>
             <span className="text-[#606060] dark:text-[#AAAAAA]">
-              {formatDateTime(ev.startTime)} –{" "}
-              {formatDateTime(ev.endTime)} {tzOffsetLabel}
+              {formatEventDateTimeLocalized(
+                ev.startTime,
+                displayTz,
+                language,
+              )}{" "}
+              –{" "}
+              {formatEventDateTimeLocalized(
+                ev.endTime,
+                displayTz,
+                language,
+              )}{" "}
+              {tzOffsetLabel}
             </span>
           </div>
         )}
@@ -120,6 +134,10 @@ const EventDetailBody = ({
               const locationStr = ev.location?.trim() || "";
               const cityStr = ev.cityName?.trim() || "";
               const countryStr = ev.countryName?.trim() || "";
+              const locationIsUrl = isUrl(locationStr);
+              const friendlyLocation = isGoogleMapsUrl(locationStr)
+                ? t.calendar?.openMaps || "Mở Google Maps"
+                : t.calendar?.openThisLink || "Mở liên kết này";
 
               if (!locationStr && !cityStr && !countryStr) {
                 return (
@@ -136,12 +154,19 @@ const EventDetailBody = ({
 
               const label = (
                 <>
-                  {locationStr && (
-                    <span className="font-medium">{locationStr}</span>
+                  {locationIsUrl ? (
+                    <span className="inline-flex items-center gap-1.5 break-words">
+                      {friendlyLocation}
+                      <ExternalLink size={14} className="shrink-0" />
+                    </span>
+                  ) : (
+                    locationStr && (
+                      <span className="font-medium break-words">{locationStr}</span>
+                    )
                   )}
                   {(cityStr || countryStr) && (
                     <span
-                      className={`text-sm opacity-80 ${locationStr ? "mt-0.5" : ""}`}
+                      className={`text-sm opacity-80 break-words ${locationStr ? "mt-0.5" : ""}`}
                     >
                       {[cityStr, countryStr].filter(Boolean).join(", ")}
                     </span>
@@ -150,10 +175,10 @@ const EventDetailBody = ({
               );
 
               const linkClass =
-                "flex flex-col hover:opacity-80 transition-opacity text-[#990011] dark:text-red-400 text-left";
+                "flex flex-col min-w-0 break-words hover:opacity-80 transition-opacity text-[#990011] dark:text-red-400 text-left";
 
               return (
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2 min-w-0">
                   <span className="font-bold min-w-max">
                     {t.calendar?.location || "Location"}:
                   </span>
@@ -166,13 +191,30 @@ const EventDetailBody = ({
           </div>
         )}
 
+        {/* Offline map */}
+        {!ev.isRecurringGroup &&
+          !ev.isOnline &&
+          (ev.location || ev.cityName) && (
+            <div className="flex flex-col gap-2">
+              <MapView compact dayEvents={[ev]} selectedEvent={ev} />
+              <a
+                href={googleMapsSearchUrl(buildAddressQuery(ev))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start text-sm font-semibold text-[#990011] dark:text-red-400 hover:underline"
+              >
+                {t.calendar?.openMaps || "Mở Google Maps"}
+              </a>
+            </div>
+          )}
+
         {/* Description */}
         {!ev.isRecurringGroup && ev.description && (
           <div className="flex flex-col gap-1">
             <span className="font-bold">
               {t.calendar?.description || "Description"}:
             </span>
-            <p className="text-[#606060] dark:text-[#AAAAAA] whitespace-pre-wrap leading-relaxed">
+            <p className="text-[#606060] dark:text-[#AAAAAA] whitespace-pre-wrap break-words leading-relaxed">
               {ev.description}
             </p>
           </div>
@@ -271,8 +313,17 @@ const EventDetailBody = ({
                         {sub.title || ev.title}
                       </span>
                       <span className="text-[#606060] dark:text-[#AAAAAA]">
-                        {formatDateTime(sub.startTime)} –{" "}
-                        {formatDateTime(sub.endTime)}{" "}
+                        {formatEventDateTimeLocalized(
+                          sub.startTime,
+                          displayTz,
+                          language,
+                        )}{" "}
+                        –{" "}
+                        {formatEventDateTimeLocalized(
+                          sub.endTime,
+                          displayTz,
+                          language,
+                        )}{" "}
                         ({formatDate(sub.startTime)})
                       </span>
                     </div>
@@ -316,9 +367,9 @@ const EventDetailBody = ({
         </div>
       </Modal>
 
-      {isViewerOpen && ev.thumbnailUrl && (
+      {isViewerOpen && safeThumbnailUrl && !thumbnailError && (
         <MediaViewerModal
-          media={ev.thumbnailUrl}
+          media={safeThumbnailUrl}
           onClose={() => setIsViewerOpen(false)}
         />
       )}

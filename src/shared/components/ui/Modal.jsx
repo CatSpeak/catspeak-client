@@ -6,6 +6,7 @@ import { M3_MOTION } from "@/shared/constants/motion"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import { CAPTURE_IGNORE_ATTR } from "@/shared/utils/screenshotUtils"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 const ModalContent = ({
   onClose,
@@ -15,7 +16,9 @@ const ModalContent = ({
   title,
   description,
   ariaLabel = "Dialog",
+  ariaDescribedBy,
   showCloseButton = true,
+  closeLabel,
   subHeader,
   subHeaderClassName = "px-4 pb-4 shrink-0",
   footer,
@@ -24,6 +27,7 @@ const ModalContent = ({
   fullScreenOnMobile = true,
 }) => {
   useScrollLock(true)
+  const { t } = useLanguage()
   const dialogRef = useRef(null)
   const previousFocusRef = useRef(null)
   const onCloseRef = useRef(onClose)
@@ -49,6 +53,11 @@ const ModalContent = ({
       if (!dialogRef.current) return
 
       if (event.key === "Escape") {
+        const openDialogs = Array.from(
+          document.querySelectorAll('[role="dialog"][aria-modal="true"]'),
+        )
+        const topMostDialog = openDialogs[openDialogs.length - 1]
+        if (topMostDialog && topMostDialog !== dialogRef.current) return
         event.preventDefault()
         onCloseRef.current?.()
         return
@@ -132,9 +141,9 @@ const ModalContent = ({
         } ${className}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={typeof title === "string" ? titleId : undefined}
-        aria-label={typeof title === "string" ? undefined : ariaLabel}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : ariaLabel}
+        aria-describedby={description ? descriptionId : ariaDescribedBy || undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
@@ -148,7 +157,7 @@ const ModalContent = ({
                       {title}
                     </h2>
                   ) : (
-                    title
+                    <div id={titleId}>{title}</div>
                   )
                 ) : null}
                 {description && (
@@ -167,7 +176,7 @@ const ModalContent = ({
             {showCloseButton && (
               <IconButton
                 type="button"
-                aria-label="Close dialog"
+                aria-label={closeLabel || t.common?.closeDialog || "Close dialog"}
                 onClick={onClose}
                 variant="ghost"
                 className="shrink-0"

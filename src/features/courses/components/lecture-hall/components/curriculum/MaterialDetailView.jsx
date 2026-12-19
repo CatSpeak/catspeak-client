@@ -4,6 +4,12 @@ import { IconButton, PillButton } from '@/shared/components/ui/buttons'
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getDisplayData } from "../../utils/curriculumUtils"
 import { useTimezone } from "@/shared/hooks/useTimezone"
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+  openAuthenticatedMediaInNewTab,
+} from "@/shared/utils/authenticatedMedia"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 
 const MaterialDetailView = ({ itemData, onBack }) => {
   const { t, language } = useLanguage()
@@ -14,32 +20,44 @@ const MaterialDetailView = ({ itemData, onBack }) => {
   const locale = language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US"
   const displayData = itemData ? getDisplayData(itemData, { ...dict.curriculum, noTitle: dict.postDetail.noTitle }, locale, formatDateTime) : null
 
-  const materialData = itemData.material || itemData
-  const fileUrl = materialData.fileUrl || materialData.url || materialData.FileUrl || itemData.fileUrl;
+  const materialData = itemData?.material || itemData || {}
+  const fileUrl = materialData.fileUrl || materialData.url || materialData.FileUrl || itemData?.fileUrl;
 
   const handleDownload = async () => {
     if (!fileUrl) return;
 
+    const originalFilename = fileUrl.split("/").pop().split("?")[0] || "";
+    const ext = originalFilename.includes(".") ? originalFilename.split(".").pop() : "";
+    let cleanTitle = displayData?.title || itemData?.title || originalFilename || "download";
+    if (ext && !cleanTitle.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
+      cleanTitle = `${cleanTitle}.${ext}`;
+    }
+
+    const isProtected = isProtectedMediaUrl(fileUrl);
     setIsDownloading(true);
     try {
-      const response = await fetch(fileUrl);
-      if (!response.ok) throw new Error("Network response was not ok");
-
-      const blob = await response.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      const filename = fileUrl.split("/").pop().split("?")[0] || displayData?.title || "download";
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(blobUrl);
+      if (isProtected) {
+        await downloadAuthenticatedFile(fileUrl, cleanTitle);
+      } else {
+        const safeUrl = getSafeExternalHttpUrl(fileUrl);
+        if (!safeUrl) throw new Error("Unsafe download URL");
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
+      }
     } catch (error) {
       console.error("Lỗi khi tải file, chuyển sang mở tab mới:", error);
-      // Fallback if fetch fails (e.g. CORS)
-      window.open(fileUrl, "_blank");
+      // Fallback if the authenticated download fails (CORS / expired token).
+      try {
+        if (isProtected) {
+          await openAuthenticatedMediaInNewTab(fileUrl, cleanTitle)
+        } else {
+          const safeUrl = getSafeExternalHttpUrl(fileUrl)
+          if (safeUrl) {
+            window.open(safeUrl, "_blank", "noopener,noreferrer")
+          }
+        }
+      } catch (openError) {
+        console.error("Không thể mở tệp đính kèm:", openError)
+      }
     } finally {
       setIsDownloading(false);
     }

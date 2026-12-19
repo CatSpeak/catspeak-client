@@ -19,6 +19,7 @@ import { copyShareLink } from "@/shared/utils/shareUtils"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
 import {
   defaultCourseThumbnail,
+  getEnrolledClassCount,
   getSafeMediaUrl,
 } from "../../utils/courseUtils"
 import { useDeleteCourseMutation } from "@/store/api/coursesApi"
@@ -42,6 +43,7 @@ const GeneralSection = ({
   const [showMenu, setShowMenu] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [thumbnailSrc, setThumbnailSrc] = useState(defaultCourseThumbnail)
   const menuRef = useRef(null)
 
   const [deleteCourse, { isLoading: isDeletingCourse }] =
@@ -90,6 +92,10 @@ const GeneralSection = ({
   const displayThumbnail =
     getSafeMediaUrl(courseData?.thumbnailUrl) || defaultCourseThumbnail
 
+  useEffect(() => {
+    setThumbnailSrc(displayThumbnail)
+  }, [displayThumbnail])
+
   const classes = useMemo(() => {
     return Array.isArray(courseData?.classes)
       ? courseData.classes.filter((item) => item && typeof item === "object")
@@ -135,28 +141,31 @@ const GeneralSection = ({
   // Tính Số học viên của các class bên trong
   const totalStudents = useMemo(() => {
     return classes.reduce((sum, cls) => {
-      const val = Number(
-        cls.studentCount ??
-        cls.enrolledStudents ??
-        cls.enrolledCount ??
-        cls.totalStudents,
-      )
-      return sum + (Number.isFinite(val) && val > 0 ? val : 0)
+      const val = getEnrolledClassCount(cls)
+      return sum + (val != null && val > 0 ? val : 0)
     }, 0)
   }, [classes])
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-xs overflow-hidden flex flex-col ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-sm overflow-hidden flex flex-col ${className}`}
     >
       {/* ─── Visual Banner ─── */}
       <div className="relative p-6 sm:p-8 min-h-[380px] flex flex-col justify-end text-white">
-        <div
-          className="absolute inset-0 z-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `url(${displayThumbnail})`,
-          }}
-        >
+        <div className="absolute inset-0 z-0 overflow-hidden">
+          <img
+            src={thumbnailSrc}
+            alt=""
+            aria-hidden="true"
+            onError={() => {
+              if (thumbnailSrc !== defaultCourseThumbnail) {
+                setThumbnailSrc(defaultCourseThumbnail)
+              }
+            }}
+            className="h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
         </div>
 
@@ -185,7 +194,7 @@ const GeneralSection = ({
               aria-haspopup="menu"
               aria-expanded={showMenu}
               onClick={() => setShowMenu((prev) => !prev)}
-              className="h-10 px-5 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white font-bold text-sm rounded-full flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 active:shadow-sm cursor-pointer"
+              className="h-10 px-5 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold text-sm rounded-full flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 active:shadow-sm cursor-pointer"
             >
               <Pencil size={14} />
               <span>{c.editCourse || "Customize"}</span>
@@ -265,7 +274,7 @@ const GeneralSection = ({
                   {classLevels.map((lvl) => (
                     <span
                       key={lvl}
-                      className="inline-flex items-center justify-center px-3 py-0.5 text-xs font-bold text-white bg-[#e3b709] dark:bg-amber-600 rounded-full w-fit"
+                      className="inline-flex items-center justify-center px-3 py-0.5 text-xs font-bold text-gray-950 bg-[#e3b709] dark:bg-amber-400 rounded-full w-fit"
                     >
                       {lvl}
                     </span>

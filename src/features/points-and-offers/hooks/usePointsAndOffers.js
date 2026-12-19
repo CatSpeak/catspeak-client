@@ -1,9 +1,12 @@
 import { useState, useMemo, useCallback, useEffect } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useSelector } from "react-redux"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
+import { useAuth } from "@/features/auth"
 import { selectCurrentUser } from "@/store/slices/authSlice"
+import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import {
   useGetPointsOverviewQuery,
   useGetPointsHistoryQuery,
@@ -62,14 +65,16 @@ export const formatDateOnly = (isoString) => {
 }
 
 const EMPTY_ARRAY = []
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export const usePointsAndOffers = () => {
   const { t } = useLanguage()
-  const pt = t.pointsAndOffers || {}
-  const ts = pt.toasts || {}
+  const pt = useMemo(() => t.pointsAndOffers || {}, [t])
+  const ts = useMemo(() => pt.toasts || {}, [pt])
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const currentUser = useSelector(selectCurrentUser)
+  const { isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
 
   // Tab state synced with search param `?tab=...`
   const activeTab = searchParams.get("tab") || TAB_KEYS.OVERVIEW
@@ -114,8 +119,9 @@ export const usePointsAndOffers = () => {
     data: overviewData,
     isLoading: isLoadingOverviewQuery,
     isFetching: isFetchingOverview,
+    isError: isErrorOverview,
     refetch: refetchOverview,
-  } = useGetPointsOverviewQuery()
+  } = useGetPointsOverviewQuery(undefined, { skip: !isAuthenticated })
 
   const {
     data: historyData = EMPTY_ARRAY,
@@ -128,13 +134,14 @@ export const usePointsAndOffers = () => {
       pageSize: historyPageSize,
       type: historyFilter !== "all" ? historyFilter : undefined,
     },
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true, skip: !isAuthenticated },
   )
 
   const {
     data: templatesData = EMPTY_ARRAY,
     isLoading: isLoadingTemplatesQuery,
     isFetching: isFetchingTemplates,
+    isError: isErrorTemplates,
     refetch: refetchTemplates,
   } = useGetVoucherTemplatesQuery(
     {
@@ -154,10 +161,11 @@ export const usePointsAndOffers = () => {
     data: inventoryData = EMPTY_ARRAY,
     isLoading: isLoadingInventoryQuery,
     isFetching: isFetchingInventory,
+    isError: isErrorInventory,
     refetch: refetchInventory,
   } = useGetVoucherInventoryQuery(
     { status: inventoryStatusParam },
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true, skip: !isAuthenticated },
   )
 
   // Update vault count for active sub-tab upon fetch
@@ -176,12 +184,15 @@ export const usePointsAndOffers = () => {
   }, [inventoryData, vaultSubTab])
 
   const [redeemVoucherMutation] = useRedeemVoucherMutation()
+  const { runLocked: runExchangeLocked } = useSubmitLock()
 
   // ─── Computed Domain States ────────────────────────────────────────
   const userPoints = useMemo(() => {
     return {
       availablePoints: overviewData?.balance ?? 0,
       expiringPoints: overviewData?.expiringSoon ?? 0,
+      expiringBefore:
+        overviewData?.expiringBefore ?? overviewData?.expiringSoonDate ?? null,
       expiryDate: "trong 30 ngày tới",
       totalAccumulated: overviewData?.totalEarned ?? 0,
       totalRedeemed: overviewData?.totalRedeemed ?? 0,
@@ -264,8 +275,10 @@ export const usePointsAndOffers = () => {
   }, [formattedTemplates, exchangeSearchQuery, exchangeCategoryFilter, exchangeTypeFilter])
 
   const redeemablePreviewVouchers = useMemo(() => {
+    // Preview is a discovery surface: show redeemable templates even when the
+    // learner does not have enough points yet (the card shows "need N points").
     return formattedTemplates
-      .filter((v) => v.isRedeemable)
+      .filter((v) => v.stock > 0)
       .slice(0, 2)
   }, [formattedTemplates])
 
@@ -345,6 +358,10 @@ export const usePointsAndOffers = () => {
   // ─── User Actions & Flow ───────────────────────────────────────────
   const handleOpenExchangeModal = useCallback(
     (voucher) => {
+      if (!isAuthenticated) {
+        openAuthModal("login", "/workspace/points-and-offers")
+        return
+      }
       if (voucher.isRedeemable === false && voucher.notRedeemableReason) {
         toast.error(voucher.notRedeemableReason)
         return
@@ -366,7 +383,7 @@ export const usePointsAndOffers = () => {
       setTechnicalErrorCode(null)
       setModalStep(MODAL_STEPS.CONFIRM)
     },
-    [overviewData?.balance, ts],
+    [overviewData?.balance, ts, isAuthenticated, openAuthModal],
   )
 
   const handleCloseModal = useCallback(() => {
@@ -382,21 +399,22 @@ export const usePointsAndOffers = () => {
   const handleConfirmExchange = useCallback(async () => {
     if (!selectedVoucher || isProcessingExchange) return
 
-    const templateId = selectedVoucher.templateId || selectedVoucher.id
-    setModalStep(MODAL_STEPS.PROCESSING)
-    setIsProcessingExchange(true)
-    setTechnicalErrorCode(null)
+    await runExchangeLocked(async () => {
+      const templateId = selectedVoucher.templateId || selectedVoucher.id
+      const idempotencyKey =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-    const maxRetries = 3
-    let attempt = 0
-    let isSuccessful = false
-    let lastError = null
+      setModalStep(MODAL_STEPS.PROCESSING)
+      setIsProcessingExchange(true)
+      setTechnicalErrorCode(null)
 
-    while (attempt < maxRetries && !isSuccessful) {
-      attempt += 1
       try {
-        const response = await redeemVoucherMutation(templateId).unwrap()
-        isSuccessful = true
+        const response = await redeemVoucherMutation({
+          templateId,
+          idempotencyKey,
+        }).unwrap()
 
         const newVoucher = {
           id: response?.voucherId || `vault-${Date.now()}`,
@@ -405,7 +423,8 @@ export const usePointsAndOffers = () => {
           title: response?.name || selectedVoucher.title,
           name: response?.name || selectedVoucher.title,
           discountType: response?.discountType || selectedVoucher.discountType,
-          discountValue: response?.discountValue || selectedVoucher.discountValue,
+          discountValue:
+            response?.discountValue || selectedVoucher.discountValue,
           discountTag:
             response?.discountType === "Percentage"
               ? `${response?.discountValue}%`
@@ -413,67 +432,65 @@ export const usePointsAndOffers = () => {
                 ? `${response?.discountValue / 1000}k`
                 : `${response?.discountValue}đ`,
           status: (response?.status || "Unused").toLowerCase(),
-          expiryDate: formatDateOnly(response?.expiresAt) || selectedVoucher.expiryDate,
+          expiryDate:
+            formatDateOnly(response?.expiresAt) || selectedVoucher.expiryDate,
           expiresAt: response?.expiresAt,
           badge: pt.vault?.item?.badgeUnused || "Chưa dùng",
-          description: selectedVoucher.description || selectedVoucher.conditions,
+          description:
+            selectedVoucher.description || selectedVoucher.conditions,
         }
 
         setNewlyRedeemedVoucher(newVoucher)
         setModalStep(MODAL_STEPS.SUCCESS)
-        toast.success(ts.redeemSuccess || "Đổi voucher thành công!", { duration: 2000 })
-        break
+        toast.success(ts.redeemSuccess || "Đổi voucher thành công!", {
+          duration: 2000,
+        })
       } catch (err) {
-        lastError = err
         const status = err?.status || err?.originalStatus
-        const isBusinessError = typeof status === "number" && status >= 400 && status < 500
+        const errorMessage =
+          err?.data?.message || err?.data?.title || err?.message || ""
 
-        // If it's a 4xx business error, don't retry
-        if (isBusinessError) {
-          break
+        // 1. Out of stock
+        if (
+          errorMessage.toLowerCase().includes("out of stock") ||
+          errorMessage.toLowerCase().includes("hết lượt") ||
+          errorMessage.toLowerCase().includes("hết hàng")
+        ) {
+          setModalStep(MODAL_STEPS.ERROR_OUT_OF_STOCK)
+          return
         }
 
-        // If network/5xx error and retries remain, wait 2s
-        if (attempt < maxRetries) {
-          console.warn(`[RedeemVoucher] Attempt ${attempt} failed, retrying in 2s...`, err)
-          await sleep(2000)
+        // 2. Business / duplicate conflict error (4xx)
+        if (typeof status === "number" && status >= 400 && status < 500) {
+          setModalStep(MODAL_STEPS.NONE)
+          setSelectedVoucher(null)
+          toast.error(
+            errorMessage ||
+              ts.cannotRedeemNow ||
+              "Không thể đổi voucher vào lúc này.",
+          )
+          return
         }
+
+        // 3. Network or Server error
+        const userId = currentUser?.id || currentUser?.accountId || "GUEST"
+        const timestamp = Math.floor(Date.now() / 1000)
+        const errCode = `ERR-${timestamp}-${userId}`
+        setTechnicalErrorCode(errCode)
+        setModalStep(MODAL_STEPS.ERROR_NETWORK)
+      } finally {
+        setIsProcessingExchange(false)
       }
-    }
-
-    setIsProcessingExchange(false)
-
-    if (!isSuccessful) {
-      const status = lastError?.status || lastError?.originalStatus
-      const errorMessage =
-        lastError?.data?.message || lastError?.data?.title || lastError?.message || ""
-
-      // 1. Out of stock
-      if (
-        errorMessage.toLowerCase().includes("out of stock") ||
-        errorMessage.toLowerCase().includes("hết lượt") ||
-        errorMessage.toLowerCase().includes("hết hàng")
-      ) {
-        setModalStep(MODAL_STEPS.ERROR_OUT_OF_STOCK)
-        return
-      }
-
-      // 2. Business error (4xx)
-      if (typeof status === "number" && status >= 400 && status < 500) {
-        setModalStep(MODAL_STEPS.NONE)
-        setSelectedVoucher(null)
-        toast.error(errorMessage || ts.cannotRedeemNow || "Không thể đổi voucher vào lúc này.")
-        return
-      }
-
-      // 3. Network or Server error after retries
-      const userId = currentUser?.id || currentUser?.accountId || "GUEST"
-      const timestamp = Math.floor(Date.now() / 1000)
-      const errCode = `ERR-${timestamp}-${userId}`
-      setTechnicalErrorCode(errCode)
-      setModalStep(MODAL_STEPS.ERROR_NETWORK)
-    }
-  }, [selectedVoucher, isProcessingExchange, redeemVoucherMutation, currentUser, ts, pt])
+    })
+  }, [
+    selectedVoucher,
+    isProcessingExchange,
+    runExchangeLocked,
+    redeemVoucherMutation,
+    currentUser,
+    ts,
+    pt,
+  ])
 
   const handleCopyCode = useCallback((code) => {
     if (!code) return
@@ -492,23 +509,39 @@ export const usePointsAndOffers = () => {
   }, [ts])
 
   const handleGoToVault = useCallback(() => {
-    handleCloseModal()
-    setActiveTab(TAB_KEYS.VAULT)
+    // Navigate first: handleCloseModal() only resets modal state, but keeping
+    // the URL write ahead of it makes the tab switch independent of the modal
+    // close/processing guard.
     setVaultSubTab("unused")
+    setActiveTab(TAB_KEYS.VAULT)
+    handleCloseModal()
   }, [handleCloseModal, setActiveTab])
 
-  const handleUseVoucher = useCallback((voucher) => {
-    const msg = ts.appliedVoucherInfo
-      ? ts.appliedVoucherInfo.replace("{{code}}", voucher.code)
-      : `Đã chọn mã ${voucher.code}. Bạn có thể áp dụng mã này khi thanh toán khóa học!`
-    toast.success(msg)
-  }, [ts])
+  const handleUseVoucher = useCallback(
+    (voucher) => {
+      const code = voucher?.code
+      if (code && navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(code)
+      }
+      const copiedMsg = ts.copySuccess
+        ? ts.copySuccess.replace("{{code}}", code)
+        : `Đã sao chép mã ${code} vào bộ nhớ tạm!`
+      const guidance =
+        ts.useVoucherGuide ||
+        "Bạn sẽ được chuyển đến danh sách khóa học — chọn khóa học và áp dụng mã khi thanh toán."
+      toast.success(`${copiedMsg} ${guidance}`)
+      navigate("/workspace/explore-courses")
+    },
+    [navigate, ts],
+  )
 
   return {
     // Navigation / Tabs
     activeTab,
     setActiveTab,
     TAB_KEYS,
+    isAuthenticated,
+    openAuthModal,
 
     // Domain Data
     userPoints,
@@ -523,10 +556,13 @@ export const usePointsAndOffers = () => {
     // Loading states (combines initial loading and active fetching)
     isLoadingOverview: isLoadingOverviewQuery,
     isFetchingOverview,
+    isErrorOverview,
     isLoadingTemplates: isLoadingTemplatesQuery,
     isFetchingTemplates,
+    isErrorTemplates,
     isLoadingInventory: isLoadingInventoryQuery,
     isFetchingInventory,
+    isErrorInventory,
     isLoadingHistory: isLoadingHistoryQuery,
     isFetchingHistory,
 

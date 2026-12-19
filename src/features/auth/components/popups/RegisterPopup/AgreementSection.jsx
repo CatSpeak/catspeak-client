@@ -3,15 +3,19 @@ import Checkbox from "@/shared/components/ui/inputs/Checkbox"
 import PolicyModal from "../PolicyModal"
 
 const AgreementSection = ({ authText, formData, errors = {}, onChange }) => {
-  const [policyModal, setPolicyModal] = useState({ open: false, title: "" })
+  const [policyModal, setPolicyModal] = useState({
+    open: false,
+    title: "",
+    policyKey: "",
+  })
 
-  const handleOpenPolicy = (title) => (e) => {
+  const handleOpenPolicy = (title, policyKey) => (e) => {
     e.preventDefault()
-    setPolicyModal({ open: true, title })
+    setPolicyModal({ open: true, title, policyKey })
   }
 
   const handleClosePolicy = () => {
-    setPolicyModal({ open: false, title: "" })
+    setPolicyModal({ open: false, title: "", policyKey: "" })
   }
 
   return (
@@ -28,16 +32,16 @@ const AgreementSection = ({ authText, formData, errors = {}, onChange }) => {
               {authText.agreePrefix}{" "}
               <button
                 type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={handleOpenPolicy(authText.serviceTerms)}
+                className="font-semibold text-primary dark:text-red-400 hover:underline"
+                onClick={handleOpenPolicy(authText.serviceTerms, "terms")}
               >
                 {authText.serviceTerms}
               </button>{" "}
               {authText.and}{" "}
               <button
                 type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={handleOpenPolicy(authText.privacyPolicy)}
+                className="font-semibold text-primary dark:text-red-400 hover:underline"
+                onClick={handleOpenPolicy(authText.privacyPolicy, "privacy")}
               >
                 {authText.privacyPolicy}
               </button>{" "}
@@ -45,7 +49,7 @@ const AgreementSection = ({ authText, formData, errors = {}, onChange }) => {
             </span>
           </div>
           {errors.termsAgreement && (
-            <p className="mt-1 text-xs text-red-600">{errors.termsAgreement}</p>
+            <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.termsAgreement}</p>
           )}
         </div>
 
@@ -60,16 +64,16 @@ const AgreementSection = ({ authText, formData, errors = {}, onChange }) => {
               {authText.agreePrefix}{" "}
               <button
                 type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={handleOpenPolicy(authText.paymentPolicy)}
+                className="font-semibold text-primary dark:text-red-400 hover:underline"
+                onClick={handleOpenPolicy(authText.paymentPolicy, "payment")}
               >
                 {authText.paymentPolicy}
               </button>{" "}
               {authText.and}{" "}
               <button
                 type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={handleOpenPolicy(authText.ipPolicy)}
+                className="font-semibold text-primary dark:text-red-400 hover:underline"
+                onClick={handleOpenPolicy(authText.ipPolicy, "ip")}
               >
                 {authText.ipPolicy}
               </button>{" "}
@@ -77,7 +81,7 @@ const AgreementSection = ({ authText, formData, errors = {}, onChange }) => {
             </span>
           </div>
           {errors.policyAgreement && (
-            <p className="mt-1 text-xs text-red-600">
+            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
               {errors.policyAgreement}
             </p>
           )}

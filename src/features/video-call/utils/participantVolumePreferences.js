@@ -8,6 +8,11 @@
 
 const PREFIX = "catspeak_participant_volumes"
 
+// LiveKit's RemoteParticipant.setVolume() only touches the microphone source
+// unless a source is passed explicitly, and screen-share audio is a separate
+// source. A saved participant volume therefore has to be applied to both.
+const AUDIO_SOURCES = ["microphone", "screen_share_audio"]
+
 const getDefaultStorage = () => {
   if (typeof window === "undefined") return null
   try {
@@ -131,9 +136,101 @@ export const saveParticipantVolume = (
     }
 
     storage.setItem(key, JSON.stringify(map))
+
+    // Mirror into the account-agnostic map so the pure
+    // applyStoredParticipantVolume(participant, track) helper (called from the
+    // room-level TrackSubscribed listener without a user scope) can restore it.
+    if (key !== `${PREFIX}_global`) {
+      const globalMap = safeParseMap(storage.getItem(`${PREFIX}_global`))
+      if (accountId) {
+        globalMap[accountId] = clamped
+      }
+      if (identity) {
+        globalMap[identity] = clamped
+      }
+      storage.setItem(`${PREFIX}_global`, JSON.stringify(globalMap))
+    }
   } catch (err) {
     console.error("Failed to save participant volume to localStorage:", err)
   }
+}
+
+/**
+ * Applies a volume (0 → 1) to every remote audio output of a participant:
+ * microphone AND screen-share audio, plus all attached <audio> elements.
+ * Returns the applied volume, or null when it cannot be applied.
+ */
+export const applyParticipantVolume = (participant, volume) => {
+  if (!participant || participant.isLocal) return null
+
+  const num = Number(volume)
+  if (isNaN(num)) return null
+  const clamped = Math.max(0, Math.min(1, num))
+
+  if (typeof participant.setVolume === "function") {
+    for (const source of AUDIO_SOURCES) {
+      try {
+        participant.setVolume(clamped, source)
+      } catch {
+        // Older LiveKit builds ignore the source argument; the default
+        // (microphone) call below still applies.
+      }
+    }
+  }
+
+  // Cover already-subscribed remote audio tracks (RemoteAudioTrack.setVolume
+  // updates every attached audio element, not just the track object).
+  const publications = participant.audioTrackPublications
+  if (publications && typeof publications.forEach === "function") {
+    publications.forEach((publication) => {
+      const track = publication?.track
+      if (track && (track.kind == null || track.kind === "audio")) {
+        try {
+          track.setVolume?.(clamped)
+        } catch {
+          // Track tore down between read and call.
+        }
+      }
+    })
+  }
+
+  return clamped
+}
+
+/**
+ * Pure helper (no React state) that applies a participant's persisted volume
+ * to their audio. Exported for the single room-level
+ * `lkRoom.on(RoomEvent.TrackSubscribed, ...)` listener in useRoomLifecycle
+ * (W3-FE-Perf), because ParticipantActionPopover unmounts when closed and
+ * cannot re-apply volume to newly subscribed tracks itself.
+ *
+ * @param {object} participant - LiveKit remote participant
+ * @param {object|null} track - the newly subscribed RemoteAudioTrack (optional)
+ * @param {string|number|null} myAccountId - preference scope
+ * @returns {number|null} applied volume, or null when nothing is saved
+ */
+export const applyStoredParticipantVolume = (
+  participant,
+  track = null,
+  myAccountId = null,
+  { storage = getDefaultStorage() } = {},
+) => {
+  if (!participant || participant.isLocal) return null
+
+  const saved = getSavedParticipantVolume(participant, myAccountId, { storage })
+  if (typeof saved !== "number" || isNaN(saved)) return null
+
+  applyParticipantVolume(participant, saved)
+
+  if (track && (track.kind == null || track.kind === "audio")) {
+    try {
+      track.setVolume?.(saved)
+    } catch {
+      // Track tore down between subscribe and call.
+    }
+  }
+
+  return saved
 }
 
 /**
@@ -148,9 +245,7 @@ export const applySavedParticipantVolume = (
 
   const saved = getSavedParticipantVolume(participant, myAccountId, { storage })
   if (typeof saved === "number" && !isNaN(saved)) {
-    if (typeof participant.setVolume === "function") {
-      participant.setVolume(saved)
-    }
+    applyParticipantVolume(participant, saved)
     return saved
   }
 

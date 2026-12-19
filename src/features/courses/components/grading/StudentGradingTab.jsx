@@ -20,6 +20,7 @@ const StudentGradingTab = ({ id: classId }) => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [showFilterModal, setShowFilterModal] = useState(false)
+  const [nowMs] = useState(() => Date.now())
 
   const {
     activeTab,
@@ -29,6 +30,8 @@ const StudentGradingTab = ({ id: classId }) => {
     handleTypeChange,
     isLoading,
     isError,
+    assignmentsError,
+    quizzesError,
     retry,
     normalizedItems,
     visibleItems,
@@ -44,6 +47,7 @@ const StudentGradingTab = ({ id: classId }) => {
   })
 
   const handleActionClick = (item) => {
+    if (!item.isActionable) return
     if (item.type === "assignment") {
       setSearchParams({ tab: "grading", assignmentId: item.id })
     } else {
@@ -73,11 +77,32 @@ const StudentGradingTab = ({ id: classId }) => {
   }
 
   const activeFilterCount = (activeTab !== "all" ? 1 : 0) + (activeType !== "all" ? 1 : 0)
+  const DUE_SOON_WINDOW_MS = 48 * 60 * 60 * 1000
+  const isQuizResultUnreleased = (item) =>
+    item.type === "quiz" &&
+    ["submitted", "late", "graded", "returned"].includes(item.status) &&
+    (item.raw?.resultsReleased === false ||
+      item.raw?.studentSubmission?.resultsReleased === false)
+  const getCardStatusLabel = (item) => {
+    if (isQuizResultUnreleased(item)) {
+      return gradingT.notPublishedLabel || "Chưa công bố"
+    }
+    const remainingMs = item.dueDateMs - nowMs
+    const isDueSoon =
+      item.status === "pending" &&
+      item.dueDateMs > 0 &&
+      remainingMs > 0 &&
+      remainingMs <= DUE_SOON_WINDOW_MS
+    if (isDueSoon) {
+      return gradingT.badgeUpcoming || "SẮP ĐẾN HẠN"
+    }
+    return item.statusLabel
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-[#1A1A1A] dark:text-white">{gradingT.gradingTitle || "Quản lý bài"}</h2>
+        <h2 className="text-xl font-bold text-[#1A1A1A] dark:text-white">{gradingT.myGrades || t.courses?.classDetail?.gradingTitle || "Bài tập & Điểm số"}</h2>
         <div className="relative">
           <IconButton
             onClick={() => setShowFilterModal(true)}
@@ -88,7 +113,7 @@ const StudentGradingTab = ({ id: classId }) => {
             <SlidersHorizontal />
           </IconButton>
           {activeFilterCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[24px] h-[24px] bg-[#990011] dark:bg-[#FF6B6B] text-white text-base font-bold rounded-full flex items-center justify-center border-[1.5px] border-white dark:border-[#1A1A1A] pointer-events-none z-10 px-1 leading-none shadow-sm">
+            <span className="absolute -top-1 -right-1 min-w-[24px] h-[24px] bg-[#990011] dark:bg-[#B20514] text-white text-base font-bold rounded-full flex items-center justify-center border-[1.5px] border-white dark:border-[#1A1A1A] pointer-events-none z-10 px-1 leading-none shadow-sm">
               {activeFilterCount}
             </span>
           )}
@@ -112,6 +137,27 @@ const StudentGradingTab = ({ id: classId }) => {
           </button>
         </div>
       )}
+      {!isError && (assignmentsError || quizzesError) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+        >
+          <span>
+            {assignmentsError && quizzesError
+              ? gradingT.studentListLoadError
+              : assignmentsError
+                ? gradingT.assignmentsLoadError || gradingT.studentListLoadError
+                : gradingT.quizzesLoadError || gradingT.studentListLoadError}
+          </span>
+          <button
+            type="button"
+            onClick={retry}
+            className="font-bold underline cursor-pointer"
+          >
+            {gradingT.retry}
+          </button>
+        </div>
+      )}
       {visibleItems.length === 0 && !isError ? (
         <div className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-[#3F3F3F] rounded-2xl p-12 text-center text-gray-500 dark:text-gray-400">
           {gradingT.noMatchingItems}
@@ -124,7 +170,7 @@ const StudentGradingTab = ({ id: classId }) => {
               type={item.type}
               typeLabel={item.type === "assignment" ? filterT.typeAssignment : filterT.typeQuiz}
               status={item.status}
-              statusLabel={item.statusLabel}
+              statusLabel={getCardStatusLabel(item)}
               title={item.title}
               duration={item.duration}
               questionCount={item.questionCount}
@@ -133,6 +179,7 @@ const StudentGradingTab = ({ id: classId }) => {
               score={item.scoreText}
               footerText={item.footerText}
               actionText={item.actionText}
+              isActionable={item.isActionable}
               onAction={() => handleActionClick(item)}
             />
           ))}

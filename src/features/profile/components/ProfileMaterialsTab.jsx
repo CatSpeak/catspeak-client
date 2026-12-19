@@ -31,6 +31,7 @@ import BulkActionBar from "../../materials/components/teaching-material/BulkActi
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import SaveSharedMaterialModal from "../../materials/components/teaching-material/SaveSharedMaterialModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import useRoleOverride from "@/features/courses/components/RoleSwitcher"
 import { downloadFolderAsZip } from "@/features/materials/utils/zipDownloader"
 import {
   formatSize,
@@ -39,8 +40,34 @@ import {
   downloadFile,
 } from "../../materials/utils/materialUtils"
 
+/**
+ * F8: bulk download applies the same grant as a single download. A visitor
+ * (not the owner) may only download items where both `allowDownload` and
+ * `downloadAllowed` are not false, matching PublicMaterialModal/FilePreviewModal.
+ */
+export const selectBulkDownloadItems = (selectedItems, isOwnProfile) => {
+  const isDownloadAllowed = (item) =>
+    isOwnProfile ||
+    (item.allowDownload !== false && item.downloadAllowed !== false)
+  return {
+    filesToDownload: (selectedItems || []).filter(
+      (item) => !isFolder(item) && item.fileUrl && isDownloadAllowed(item),
+    ),
+    foldersToDownload: (selectedItems || []).filter(
+      (item) => isFolder(item) && isDownloadAllowed(item),
+    ),
+  }
+}
+
 const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
   const { t } = useLanguage()
+  const { isTeacher, isTeacherProfile } = useRoleOverride()
+  // ISS-15: only an approved Teacher profile owns personal materials. Students
+  // must not call /api/personal-materials (422 TEACHER_PROFILE_REQUIRED).
+  const canManageTeacherMaterials = Boolean(isTeacher && isTeacherProfile)
+  const canFetchPersonalMaterials = Boolean(
+    isOwnProfile && canManageTeacherMaterials,
+  )
   const navigate = useNavigate()
   const { formatDate } = useTimezone()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -101,9 +128,19 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
         folderError?.data?.message ||
         t.materials.materialNotFound
       toast.error(errorMsg)
-      searchParams.delete("sharedMaterialToken")
-      setSearchParams(searchParams, { replace: true })
-      navigate("/workspace/materials", { replace: true })
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete("sharedMaterialToken")
+      // R1-2: Students have no personal documents tab, so leaving ?tab=documents
+      // behind would trap them on an empty hidden pane with no active tab.
+      if (isOwnProfile && !canFetchPersonalMaterials) {
+        nextParams.delete("tab")
+      }
+      setSearchParams(nextParams, { replace: true })
+      // ISS-73: /workspace/materials is teacher-only. Students must stay on
+      // their profile instead of being pushed into the teacher 404 route.
+      if (isTeacher) {
+        navigate("/workspace/materials", { replace: true })
+      }
       return
     }
 
@@ -116,7 +153,7 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
       const ownerId = data?.owner?.id
       if (ownerId && String(ownerId) !== String(targetAccountId)) {
         navigate(
-          `/workspace/profile/${ownerId}?sharedMaterialToken=${sharedMaterialToken}`,
+          `/workspace/profile/${ownerId}?tab=documents&sharedMaterialToken=${encodeURIComponent(sharedMaterialToken)}`,
           { replace: true },
         )
         return
@@ -129,9 +166,11 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
       })
       setIsPublicMaterialModalOpen(true)
 
-      // Clean up the URL to prevent reopening the modal on tab switch
-      searchParams.delete("sharedMaterialToken")
-      setSearchParams(searchParams, { replace: true })
+      // Clean up the URL to prevent reopening the modal on tab switch.
+      // R1-1: clone the params instead of mutating the router-owned object.
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete("sharedMaterialToken")
+      setSearchParams(nextParams, { replace: true })
     }
   }, [
     sharedMaterialToken,
@@ -146,15 +185,21 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
     searchParams,
     setSearchParams,
     navigate,
+    isTeacher,
+    isOwnProfile,
+    canFetchPersonalMaterials,
+    targetAccountId,
     t,
   ])
 
   // Fetch API for owner
   const { data: materialsData, isLoading: isLoadingMaterials } =
-    useGetPersonalMaterialsQuery(undefined, { skip: !isOwnProfile })
+    useGetPersonalMaterialsQuery(undefined, {
+      skip: !canFetchPersonalMaterials,
+    })
   const { data: treeData, isLoading: isLoadingTree } = useGetFolderTreeQuery(
     undefined,
-    { skip: !isOwnProfile },
+    { skip: !canFetchPersonalMaterials },
   )
 
   // Fetch API for guest
@@ -339,7 +384,7 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
   }
 
   if (
-    (isOwnProfile && (isLoadingMaterials || isLoadingTree)) ||
+    (canFetchPersonalMaterials && (isLoadingMaterials || isLoadingTree)) ||
     (!isOwnProfile && isLoadingPublicMaterials)
   ) {
     return <ProfileMaterialsSkeleton isOwnProfile={isOwnProfile} />
@@ -448,7 +493,7 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
                       onClick={() => {
                         if (selectedItems.length > 0) {
                           toggleSelection(folder)
-                        } else if (isOwnProfile) {
+                        } else if (canFetchPersonalMaterials) {
                           navigate(`/workspace/materials/${folder.id}`)
                         }
                       }}
@@ -492,10 +537,14 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
                         setSelectedItem(folder)
                         setIsMoveModalOpen(true)
                       }}
-                      onBookmark={() => {
-                        setSelectedItem(folder)
-                        setIsSaveSharedModalOpen(true)
-                      }}
+                      onBookmark={
+                        canManageTeacherMaterials
+                          ? () => {
+                              setSelectedItem(folder)
+                              setIsSaveSharedModalOpen(true)
+                            }
+                          : undefined
+                      }
                     />
                   )
                 })}
@@ -573,10 +622,14 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
                         setIsFileDetailOpen(true)
                       }}
                       onDownload={() => downloadFile(file, recordDownload)}
-                      onBookmark={() => {
-                        setSelectedItem(file)
-                        setIsSaveSharedModalOpen(true)
-                      }}
+                      onBookmark={
+                        canManageTeacherMaterials
+                          ? () => {
+                              setSelectedItem(file)
+                              setIsSaveSharedModalOpen(true)
+                            }
+                          : undefined
+                      }
                     />
                   )
                 })}
@@ -659,6 +712,7 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
         open={isFilePreviewOpen}
         onClose={() => setIsFilePreviewOpen(false)}
         item={selectedItem}
+        isOwner={isOwnProfile}
       />
 
       <BulkActionBar
@@ -691,12 +745,10 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
             : undefined
         }
         onDownload={() => {
-          const filesToDownload = selectedItems.filter(
-            (item) => !isFolder(item) && item.fileUrl,
-          )
-          const foldersToDownload = selectedItems.filter((item) =>
-            isFolder(item),
-          )
+          // F8: bulk download must honour the same view-only grant as a single
+          // download. Owners can always download their own material.
+          const { filesToDownload, foldersToDownload } =
+            selectBulkDownloadItems(selectedItems, isOwnProfile)
 
           if (filesToDownload.length === 0 && foldersToDownload.length === 0) {
             toast.error(t.materials.noFilesToDownload)
@@ -727,14 +779,16 @@ const ProfileMaterialsTab = ({ targetAccountId, isOwnProfile }) => {
         }
       />
 
-      <SaveSharedMaterialModal
-        open={isSaveSharedModalOpen}
-        onClose={() => setIsSaveSharedModalOpen(false)}
-        item={selectedItem}
-        onSuccess={() => {
-          setIsSaveSharedModalOpen(false)
-        }}
-      />
+      {canManageTeacherMaterials && (
+        <SaveSharedMaterialModal
+          open={isSaveSharedModalOpen}
+          onClose={() => setIsSaveSharedModalOpen(false)}
+          item={selectedItem}
+          onSuccess={() => {
+            setIsSaveSharedModalOpen(false)
+          }}
+        />
+      )}
 
       <PublicMaterialModal
         open={isPublicMaterialModalOpen}

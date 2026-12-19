@@ -19,7 +19,7 @@ const VideoLayoutTab = ({
   setHideEmptyTiles,
 }) => {
   return (
-    <div className="flex flex-col text-[#3C4043]">
+    <div className="flex flex-col text-[#3C4043] dark:text-[#E5E5E5]">
       <div className="flex flex-col gap-3 mb-6">
         <label className="flex items-center justify-between cursor-pointer group">
           <div className="flex items-center gap-4">
@@ -33,14 +33,14 @@ const VideoLayoutTab = ({
             />
             <span className="text-[15px] flex items-center gap-2 font-medium">
               {changeLayoutT.auto || "Tự động (linh động)"}{" "}
-              <Sparkles size={16} className="text-[#3C4043]" />
+              <Sparkles size={16} className="text-[#3C4043] dark:text-[#E5E5E5]" />
             </span>
           </div>
           <div
             className={`p-1.5 border rounded-md transition-colors ${
               layoutMode === "auto"
-                ? "border-[#1A73E8] bg-[#E8F0FE]/50"
-                : "border-border group-hover:border-gray-300"
+                ? "border-[#1A73E8] bg-[#E8F0FE]/50 dark:border-[#8AB4F8] dark:bg-[#8AB4F8]/15"
+                : "border-border group-hover:border-gray-300 dark:group-hover:border-[#4D4D4D]"
             }`}
           >
             <LayoutIconAuto />
@@ -64,8 +64,8 @@ const VideoLayoutTab = ({
           <div
             className={`p-1.5 border rounded-md transition-colors ${
               layoutMode === "grid"
-                ? "border-[#1A73E8] bg-[#E8F0FE]/50"
-                : "border-border group-hover:border-gray-300"
+                ? "border-[#1A73E8] bg-[#E8F0FE]/50 dark:border-[#8AB4F8] dark:bg-[#8AB4F8]/15"
+                : "border-border group-hover:border-gray-300 dark:group-hover:border-[#4D4D4D]"
             }`}
           >
             <LayoutIconGrid />
@@ -89,8 +89,8 @@ const VideoLayoutTab = ({
           <div
             className={`p-1.5 border rounded-md transition-colors ${
               layoutMode === "spotlight"
-                ? "border-[#1A73E8] bg-[#E8F0FE]/50"
-                : "border-border group-hover:border-gray-300"
+                ? "border-[#1A73E8] bg-[#E8F0FE]/50 dark:border-[#8AB4F8] dark:bg-[#8AB4F8]/15"
+                : "border-border group-hover:border-gray-300 dark:group-hover:border-[#4D4D4D]"
             }`}
           >
             <LayoutIconSpotlight />
@@ -114,8 +114,8 @@ const VideoLayoutTab = ({
           <div
             className={`p-1.5 border rounded-md transition-colors ${
               layoutMode === "sidebar"
-                ? "border-[#1A73E8] bg-[#E8F0FE]/50"
-                : "border-border group-hover:border-gray-300"
+                ? "border-[#1A73E8] bg-[#E8F0FE]/50 dark:border-[#8AB4F8] dark:bg-[#8AB4F8]/15"
+                : "border-border group-hover:border-gray-300 dark:group-hover:border-[#4D4D4D]"
             }`}
           >
             <LayoutIconSidebar />
@@ -136,17 +136,17 @@ const VideoLayoutTab = ({
             <span className="text-sm font-medium">
               {changeLayoutT.tilesLabel || "Số ô tối đa"}
             </span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-gray-500 dark:text-[#AAAAAA]">
               {changeLayoutT.tilesDescription ||
                 "Số ô tối đa được hiển thị trên màn hình."}
             </span>
           </div>
-          <span className="text-sm font-semibold text-[#1A73E8] bg-blue-50 px-2.5 py-0.5 rounded-md min-w-[32px] text-center">
+          <span className="text-sm font-semibold text-[#1A73E8] dark:text-[#8AB4F8] bg-blue-50 dark:bg-[#8AB4F8]/15 px-2.5 py-0.5 rounded-md min-w-[32px] text-center">
             {maxTiles}
           </span>
         </div>
         <div className="flex items-center gap-4">
-          <LayoutGrid size={20} className="text-gray-500 shrink-0" />
+          <LayoutGrid size={20} className="text-gray-500 dark:text-[#AAAAAA] shrink-0" />
           <div className="flex-1 px-1">
             <Slider
               value={maxTiles}

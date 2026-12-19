@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react"
+import React, { useState, useMemo } from "react"
 import { Users, ChevronDown, ChevronRight, Volume2 } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useDispatch } from "react-redux"
@@ -20,7 +20,6 @@ const BreakoutStudentView = ({
   isBreakoutActive,
   currentSubSessionId,
   callInfo,
-  refetchStatus,
   allLiveStudents = [],
 }) => {
   const { t } = useLanguage()
@@ -57,20 +56,6 @@ const BreakoutStudentView = ({
   }, [mainRoomParticipants, roomCreatorId])
 
   const isUserInMainRoom = String(currentSubSessionId) === String(sessionId)
-
-  useEffect(() => {
-    if (status?.breakoutSessions) {
-      setExpandedRooms((prev) => {
-        const next = { ...prev, main: prev.main ?? true }
-        status.breakoutSessions.forEach((r) => {
-          if (next[r.roomName] === undefined) {
-            next[r.roomName] = true
-          }
-        })
-        return next
-      })
-    }
-  }, [status])
 
   const toggleRoomExpand = (roomName) => {
     setExpandedRooms((prev) => ({
@@ -117,14 +102,14 @@ const BreakoutStudentView = ({
 
   if (!isStarted) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center text-slate-500">
-        <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
-          <Users className="h-6 w-6 text-slate-400" />
+      <div className="flex h-full flex-col items-center justify-center p-6 text-center text-slate-500 dark:text-[#AAAAAA]">
+        <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-[#272727] flex items-center justify-center mb-3">
+          <Users className="h-6 w-6 text-slate-400 dark:text-[#AAAAAA]" />
         </div>
-        <h4 className="text-sm font-bold text-slate-700">
+        <h4 className="text-sm font-bold text-slate-700 dark:text-neutral-100">
           {t.rooms.breakoutRooms.notStartedTitle}
         </h4>
-        <p className="text-xs text-slate-500 mt-1.5 max-w-[220px] leading-relaxed">
+        <p className="text-xs text-slate-500 dark:text-[#AAAAAA] mt-1.5 max-w-[220px] leading-relaxed">
           {t.rooms.breakoutRooms.notStartedDesc}
         </p>
       </div>
@@ -132,7 +117,7 @@ const BreakoutStudentView = ({
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-white">
+    <div className="flex flex-col h-full overflow-hidden bg-white dark:bg-[#1A1A1A]">
       {/* List of Breakout Rooms */}
       <div className="flex-1 overflow-y-auto py-2 px-1 space-y-3">
         {/* Main Room */}
@@ -146,9 +131,9 @@ const BreakoutStudentView = ({
             rightContent={
               <div
                 onClick={(e) => { e.stopPropagation(); toggleRoomExpand("main") }}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
               >
-                {expandedRooms["main"] ? <ChevronDown /> : <ChevronRight />}
+                {(expandedRooms["main"] ?? true) ? <ChevronDown /> : <ChevronRight />}
               </div>
             }
           >
@@ -164,11 +149,11 @@ const BreakoutStudentView = ({
             </div>
           </ListItem>
 
-          {expandedRooms["main"] && (
+          {(expandedRooms["main"] ?? true) && (
             <div>
               {mainRoomParticipants.length === 0 ? (
                 <ListItem>
-                  <span className="text-xs text-[#606060]">
+                  <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                     {t.rooms.breakoutRooms.emptyRoom}
                   </span>
                 </ListItem>
@@ -239,7 +224,7 @@ const BreakoutStudentView = ({
                 rightContent={
                   <div
                     onClick={(e) => { e.stopPropagation(); toggleRoomExpand(room.roomName) }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] cursor-pointer"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors opacity-70 hover:opacity-100 hover:bg-[#E6E6E6] dark:hover:bg-[#3D3D3D] cursor-pointer"
                   >
                     {isExpanded ? <ChevronDown /> : <ChevronRight />}
                   </div>
@@ -261,7 +246,7 @@ const BreakoutStudentView = ({
                 <div>
                   {room.participants?.length === 0 ? (
                     <ListItem>
-                      <span className="text-xs text-[#606060]">
+                      <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                         {t.rooms.breakoutRooms.emptyRoom}
                       </span>
                     </ListItem>

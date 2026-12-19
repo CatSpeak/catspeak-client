@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo } from "react"
 import { isAllowedInstructorLevel } from "../../utils/instructorLevels"
+import { getInstructorLevelLabel } from "../../utils/instructorLevelLabels"
 import { ChevronDown, X } from "lucide-react"
 import useClickOutside from "@/shared/hooks/useClickOutside"
 import Dropdown from "@/shared/components/ui/Dropdown"
@@ -120,7 +121,7 @@ const LanguageLevelDropdown = ({
       <Dropdown
         options={levels.map((code) => ({
           value: code,
-          label: code,
+          label: getInstructorLevelLabel(code, ins),
         }))}
         value={item.level}
         onChange={(val) => {
@@ -132,6 +133,7 @@ const LanguageLevelDropdown = ({
         }}
         disabled={readOnly}
         placeholder={ins.selectLevel || "Chọn trình độ"}
+        fullWidth
         trigger={(isOpen, selectedOption, toggle) => (
           <button
             type="button"

@@ -13,6 +13,12 @@ import {
 import { parseApiError, resolveLocalizedError } from "@/shared/utils/apiError"
 import { resolveGeneralErrorMessage } from "@/features/auth/utils/registerErrors"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
+import {
+  clearRegistrationCorrectionToken,
+  getRegistrationCorrectionToken,
+  setRegistrationCorrectionToken,
+} from "@/features/auth/utils/registrationCorrectionToken"
+import { buildEmailCorrectionPayload } from "@/features/auth/utils/emailCorrection"
 
 const VerifyEmailOtpPopup = ({
   open,
@@ -30,6 +36,8 @@ const VerifyEmailOtpPopup = ({
   const [email, setEmail] = useState(initialEmail || "")
   const [isEditingEmail, setIsEditingEmail] = useState(false)
   const [newEmail, setNewEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [requiresPassword, setRequiresPassword] = useState(false)
   const [apiError, setApiError] = useState("")
   const [successMsg, setSuccessMsg] = useState("")
   const [validationError, setValidationError] = useState("")
@@ -103,31 +111,73 @@ const VerifyEmailOtpPopup = ({
   const handleUpdateEmail = async () => {
     setApiError("")
     setSuccessMsg("")
+    setValidationError("")
     if (!newEmail || newEmail === currentEmail) {
       setIsEditingEmail(false)
       return
     }
 
+    const correctionToken = getRegistrationCorrectionToken()
+    const usePasswordFallback = requiresPassword && Boolean(password.trim())
+    if (!usePasswordFallback && !correctionToken) {
+      setRequiresPassword(true)
+      setApiError(
+        authText.correctionPasswordRequired ||
+          "Vui lòng nhập mật khẩu để xác nhận đổi email.",
+      )
+      return
+    }
+
     try {
-      await resendEmailOtp({ email: currentEmail, newEmail }).unwrap()
+      const payload = buildEmailCorrectionPayload({
+        email: currentEmail,
+        newEmail,
+        correctionToken,
+        requiresPassword,
+        password,
+      })
+
+      const result = await resendEmailOtp(payload).unwrap()
+      // CS-10: only replace the in-memory token when the server rotates it.
+      const nextToken =
+        result?.registrationCorrectionToken ??
+        result?.data?.registrationCorrectionToken
+      if (nextToken) setRegistrationCorrectionToken(nextToken)
       setEmail(newEmail)
       setIsEditingEmail(false)
+      setPassword("")
+      setRequiresPassword(false)
       setSuccessMsg(
         authText.emailUpdatedOtpSent || "Email updated and new OTP sent",
       )
     } catch (err) {
-      const { errorCode, message } = parseApiError(err)
+      const { statusCode, errorCode, message } = parseApiError(err)
       if (errorCode === "AUTH_EMAIL_EXISTS") {
         setApiError(authText.emailExists || message)
-      } else {
-        setApiError(
-          resolveLocalizedError(
-            err,
-            (e) => resolveGeneralErrorMessage(e, authText),
-            authText.updateEmailFailed || message || "Failed to update email.",
-          ),
-        )
+        return
       }
+      // Token rejected/expired -> drop it and require the password instead.
+      if (
+        correctionToken &&
+        !usePasswordFallback &&
+        (statusCode === 400 || statusCode === 401 || statusCode === 403)
+      ) {
+        clearRegistrationCorrectionToken()
+        setRequiresPassword(true)
+        setPassword("")
+        setApiError(
+          authText.correctionTokenExpired ||
+            "Phiên đổi email đã hết hạn. Vui lòng nhập mật khẩu để xác nhận.",
+        )
+        return
+      }
+      setApiError(
+        resolveLocalizedError(
+          err,
+          (e) => resolveGeneralErrorMessage(e, authText),
+          authText.updateEmailFailed || message || "Failed to update email.",
+        ),
+      )
     }
   }
 
@@ -172,7 +222,7 @@ const VerifyEmailOtpPopup = ({
               type="button"
               onClick={handleResendOtp}
               disabled={isResending}
-              className="font-semibold text-primary hover:underline disabled:opacity-50 inline-flex items-center"
+              className="font-semibold text-primary dark:text-red-400 hover:underline disabled:opacity-50 inline-flex items-center"
             >
               {isResending ? (
                 <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
@@ -184,12 +234,12 @@ const VerifyEmailOtpPopup = ({
       }
     >
       <div>
-        <h2 className="text-center text-3xl font-bold text-primary mb-6">
+        <h2 className="text-center text-3xl font-bold text-primary dark:text-red-400 mb-6">
           {authText.verifyEmailTitle || "Xác minh OTP"}
         </h2>
 
         {pendingActivation && authText.registrationPendingActivation && (
-          <div className="mb-6 rounded-lg bg-amber-50 py-3 px-4 text-sm text-amber-800">
+          <div className="mb-6 rounded-lg bg-amber-50 dark:bg-amber-950/40 py-3 px-4 text-sm text-amber-800 dark:text-amber-300">
             {authText.registrationPendingActivation}
           </div>
         )}
@@ -201,16 +251,18 @@ const VerifyEmailOtpPopup = ({
                 "Chúng tôi đã gửi mã 6 chữ số đến"}
             </span>
             <span className="inline-flex items-center gap-1 mt-0.5">
-              <strong className="text-primary font-bold">{currentEmail}</strong>
+              <strong className="text-primary dark:text-red-400 font-bold">{currentEmail}</strong>
               <button
                 type="button"
                 onClick={() => {
                   setNewEmail(currentEmail)
                   setIsEditingEmail(true)
+                  setRequiresPassword(!getRegistrationCorrectionToken())
+                  setPassword("")
                   setApiError("")
                   setSuccessMsg("")
                 }}
-                className="inline-flex items-center text-primary font-semibold text-xs hover:underline ml-1"
+                className="inline-flex items-center text-primary dark:text-red-400 font-semibold text-xs hover:underline ml-1"
               >
                 <Edit2 className="h-3 w-3 mr-0.5" />
                 {authText.editEmail || "Edit"}
@@ -244,13 +296,40 @@ const VerifyEmailOtpPopup = ({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setIsEditingEmail(false)}
+                onClick={() => {
+                  setIsEditingEmail(false)
+                  setRequiresPassword(false)
+                  setPassword("")
+                }}
                 title={authText.cancel || "Cancel"}
                 className="shrink-0"
               >
                 <X size={16} />
               </IconButton>
             </div>
+            {requiresPassword && (
+              <div className="mt-2">
+                <label className="block text-xs mb-1 text-secondary">
+                  {authText.confirmPasswordLabel || "Mật khẩu xác nhận"}
+                </label>
+                <TextInput
+                  type="password"
+                  variant="square"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    authText.confirmPasswordPlaceholder ||
+                    "Nhập mật khẩu tài khoản"
+                  }
+                  className="w-full"
+                />
+                <p className="mt-1 text-xs text-secondary">
+                  {authText.correctionPasswordHint ||
+                    "Mã đổi email đã hết hạn, vui lòng xác nhận bằng mật khẩu."}
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -275,7 +354,7 @@ const VerifyEmailOtpPopup = ({
           </div>
 
           {successMsg && (
-            <div className="mt-4 rounded-lg bg-green-50 py-3 px-4 text-sm text-green-700">
+            <div className="mt-4 rounded-lg bg-green-50 dark:bg-emerald-950/40 py-3 px-4 text-sm text-green-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/60">
               {successMsg}
             </div>
           )}

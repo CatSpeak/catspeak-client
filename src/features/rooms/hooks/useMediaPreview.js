@@ -66,9 +66,11 @@ export const useMediaPreview = ({ audioDeviceId, videoDeviceId } = {}) => {
     ProcessorWrapper.isSupported ? "idle" : "unsupported",
   )
 
-  const { data: bgData } = useGetCurrentBackgroundQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-  })
+  // Shared RTK Query subscription: the waiting-room preview, the in-call
+  // processor and the background picker all read the same cache entry, so a
+  // join only issues one GET /backgrounds/current. Mutations invalidate the
+  // "Background" tag, keeping the value fresh without a forced refetch.
+  const { data: bgData } = useGetCurrentBackgroundQuery()
   // bgData === undefined => still loading (don't touch processor yet).
   // bgData === null/object with null url => explicit "None" (disabled).
   const virtualBackgroundUrl =

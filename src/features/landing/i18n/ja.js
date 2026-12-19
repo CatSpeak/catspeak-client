@@ -10,18 +10,18 @@ export default {
       joinNow: "今すぐ参加",
     },
     hero: {
-      subtitle: "英語・中国語・日本語で24時間話せるコミュニティ",
-      titlePrefix: "コミュニティと一緒に外国語を自信を持って話そう",
-      titleHighlight: "仲間",
-      titleSuffix: "とAIで",
+      subtitle: "英語・中国語・日本語・ベトナム語で24時間話せるコミュニティ",
+      titlePrefix: "自信を持って外国語を話そう、",
+      titleHighlight: "コミュニティ",
+      titleSuffix: "と AI と一緒に",
       description:
         "知識を実際の会話につなげましょう。語学学習者とつながり、対話型の環境で練習し、AIが会話力の向上をどう支援するか体験できます。",
       ctaButton: "CAT SPEAKに参加",
       summary: {
         roomLabel: "ルーム形式",
         roomValue: "1対1・グループ",
-        languagesLabel: "重点言語3つ",
-        languagesValue: "英語・中国語・日本語",
+        languagesLabel: "重点言語4つ",
+        languagesValue: "英語・中国語・日本語・ベトナム語",
         aiLabel: "会話パートナー",
         aiValue: "AI練習 24時間",
       },
@@ -63,6 +63,420 @@ export default {
         china: "中国",
         usa: "英語圏",
       },
+    },
+    trust: {
+      eyebrow: "透明性と信頼",
+      title: "安全で誠実な学習体験をお約束します",
+      status: "システム状況：24時間365日オンライン稼働中",
+      items: [
+        {
+          title: "安定したシステム運用",
+          description:
+            "プラットフォームは正式に稼働し、いつでもどこでも高い安定性で学習者をサポートします。",
+        },
+        {
+          title: "プライバシー保護",
+          description:
+            "個人情報と学習データは厳格に保護され、同意なく第三者に共有されることはありません。",
+        },
+        {
+          title: "安全な環境",
+          description:
+            "礼儀と相互尊重のルームルールが、前向きでプロフェッショナルな学習空間を作ります。",
+        },
+        {
+          title: "実質的な進歩",
+          description:
+            "学習内容が正しい方向に向かうことを重視し、無意味な繰り返しを減らして明確な成果を届けます。",
+        },
+      ],
+    },
+    achievements: {
+      eyebrow: "実績と注目の歩み",
+      title: "品質を裏付ける実績と受賞歴",
+      description:
+        "CAT SPEAK の歩みは、国内のスタートアップコンテスト、インキュベーションプログラム、イノベーションネットワークで評価されています。",
+      sponsor: "HubNetwork HCM の支援を受けています",
+      items: [
+        {
+          year: "2026",
+          badge: "優勝",
+          title: "InnoStart Demo Day 優勝",
+          organization: "InnoStart",
+          description:
+            "2026 年 InnoStart Demo Day の決勝で優勝し、最多得票チーム賞も受賞しました。",
+        },
+        {
+          year: "2026",
+          badge: "準優勝",
+          title: "iHUB Ventures 準優勝",
+          organization: "HUB Network",
+          description:
+            "2026 年 iHUB Ventures で 1Hub の企業課題に取り組み、準優勝しました。",
+        },
+        {
+          year: "2026",
+          badge: "TOP 20",
+          title: "CYE – JCI Vietnam トップ20",
+          organization: "JCI Vietnam",
+          description:
+            "JCI Vietnam 主催の 2026 年 Creative Young Entrepreneur でトップ20 に入りました。",
+        },
+        {
+          year: "2025",
+          badge: "インキュベーション",
+          title: "Innovation Quest インキュベーション採択",
+          organization: "SIHUB – ホーチミン市科学技術局",
+          description:
+            "SIHUB が実施する 2025 年 Innovation Quest のインキュベーション段階に採択されました。",
+        },
+        {
+          year: "2026",
+          badge: "準決勝",
+          title: "Startup Runway 準決勝進出",
+          organization: "経済大学 – ダナン大学",
+          description:
+            "経済大学 – ダナン大学主催の学生向けスタートアップコンテスト Startup Runway 2026 で準決勝に進出しました。",
+        },
+        {
+          year: "2026",
+          badge: "TOP 100",
+          title: "TECHFEST Vietnam トップ100",
+          organization: "TECHFEST Vietnam",
+          description:
+            "2026 年国家イノベーティブ・スタートアップ人材コンテスト TECHFEST Vietnam のトップ100 に選出されました。",
+        },
+      ],
+    },
+
+    learningBarriers: {
+      eyebrow: "学習者に共通する課題",
+      title: "語彙と文法は分かっても、",
+      titleLine2: "会話が始められない？",
+      description:
+        "語学はコミュニケーションのために学びますが、多くの時間は本やテストで受け身的に吸収しています。話せない原因となる3つの大きな悩みを紹介します。",
+      consequenceLabel: "結果：",
+      items: [
+        {
+          title: "実際に話す環境がない",
+          description:
+            "何千もの単語を覚え、文型も理解していても、毎日双方向の会話を練習できる相手が周りにいません。語学は紙の練習問題で止まってしまいます。",
+          consequence:
+            "反応が遅くなり、話す前に母語から一語ずつ翻訳してしまいます。",
+        },
+        {
+          title: "一人での練習は飽きやすい",
+          description:
+            "鏡の前で話す、動画を真似る練習は、即興性や即時フィードバックに欠けます。相互作用がないと数週間でやる気を失いがちです。",
+          consequence: "定期的なスピーキング習慣へのモチベーションが徐々に失われます。",
+        },
+        {
+          title: "合う練習相手が見つからない",
+          description:
+            "同じレベルで趣味が合い、空き時間も合う学習者を見つけるのは簡単ではありません。文法や発音の間違いを評価される不安も加わります。",
+          consequence:
+            "話すことを先延ばしにし、昇進や交流の機会を逃してしまいます。",
+        },
+      ],
+    },
+    solution: {
+      eyebrow: "CAT SPEAK の解決策",
+      title: "学びを",
+      titleLine2: "実際の会話に変える",
+      description:
+        "CAT SPEAK は実際の学習者コミュニティのつながりと AI 会話アシスタントを組み合わせ、英語・中国語・日本語・ベトナム語の多様で安全、身近な練習環境を提供します。",
+      items: [
+        {
+          badge: "インタラクティブなコミュニティ",
+          title: "同じ波長の学習者とつながる",
+          description:
+            "現在のレベルと興味のあるテーマ（仕事、旅行、試験）に基づいて自動でマッチング・ルーム割り当てを行い、最初の1分から共通の話題で話せます。",
+          benefits: [
+            "アイスブレイクの質問を提案",
+            "双方の話す時間を均等に配分",
+            "セッション後の履歴評価",
+          ],
+        },
+        {
+          badge: "AI コンパニオン技術",
+          title: "AI とプレッシャーなく練習",
+          description:
+            "ウォームアップしたい時や、夜に一人の空間が必要な時も、AI アシスタントが自然な会話で寄り添い、辛抱強く聞いて知的に応答します。",
+          benefits: [
+            "予約不要で24時間いつでも会話",
+            "代替語彙を即時に提案",
+            "文法や発音の間違いを恐れない",
+          ],
+        },
+        {
+          badge: "ニーズに合わせて柔軟",
+          title: "時間と目標を自分で管理",
+          description:
+            "塾の固定カリキュラムに縛られません。15〜30分の空き時間があれば、いつでも CAT SPEAK を開いて会話反射を練習できます。",
+          benefits: [
+            "毎日15分のクイックスピーキングルーム",
+            "英語・中国語・日本語・ベトナム語から選択",
+            "累積の実会話時間を記録",
+          ],
+        },
+      ],
+    },
+    coreFeatures: {
+      eyebrow: "主な機能",
+      title: "実際のスピーキング練習に最適化したツール",
+      description:
+        "すべての機能は一つの目標に集中しています。自然に話し始め、プレッシャーを減らし、持続する会話反射を身につけること。",
+      supportLabel: "対応：",
+      support: "英語 · 中国語 · 日本語 · ベトナム語",
+      items: [
+        {
+          badge: "コア",
+          title: "1対1 会話ルーム",
+          description:
+            "同レベルの学習者と1対1で会話。アイスブレイク質問と公平なターン制タイマーを用意しています。",
+        },
+        {
+          badge: "コミュニティ",
+          title: "テーマ別グループルーム",
+          description:
+            "3〜5人で具体的なテーマについて議論：就職面接、留学、英語・中国語・日本語・ベトナム語の職場交渉。",
+        },
+        {
+          badge: "AI 技術",
+          title: "AI 会話 24/7",
+          description:
+            "いつでも辛抱強く反応を練習。AI が聞き、自然に応答し、リクエストに応じて語彙アップグレードを提案します。",
+        },
+        {
+          badge: "英語 · 中国語 · 日本語 · ベトナム語",
+          title: "パーソナライズ学習ロードマップ",
+          description:
+            "目標（仕事、JLPT/HSK/IELTS 試験）を選び、週ごとの実会話時間を記録します。",
+        },
+        {
+          badge: "近日公開",
+          title: "B2B / 組織ダッシュボード",
+          description:
+            "語学センター、クラブ、企業向けの専用ルーム管理と出席状況の追跡ソリューション。",
+        },
+      ],
+    },
+    howItWorks: {
+      eyebrow: "シンプルな4ステップ",
+      title: "CAT SPEAK の使い方",
+      description:
+        "複雑な設定なしで実際の外国語会話に入れるよう、流れを最大限シンプルにしました。",
+      items: [
+        {
+          title: "無料アカウント登録",
+          description:
+            "基本情報を入力してアカウントを作成すると、四言語の会話反射練習ガイドをすぐに受け取れます。",
+          note: "わずか30秒 · 完全無料",
+        },
+        {
+          title: "言語とスピーキング目標を選択",
+          description:
+            "英語・中国語・日本語・ベトナム語から選び、職場コミュニケーション、留学、日常会話など練習したいテーマを選びます。",
+          note: "いつでも目標を変更可能",
+        },
+        {
+          title: "コミュニティルームまたは AI ツールを選択",
+          description:
+            "ランダムマッチの1対1ルーム、クラブのグループルーム、AI アシスタントとのプライベートルームに参加できます。",
+          note: "気分と時間に合わせて柔軟に",
+        },
+        {
+          title: "練習して実際の進歩を記録",
+          description:
+            "目的のある会話を始め、語彙修正の提案を見て、毎週の累積スピーキング時間を記録します。",
+          note: "セッションごとに明確な成長を実感",
+        },
+      ],
+      ctaTitle: "最初の15分間の外国語スピーキングに挑戦しますか？",
+      ctaDescription:
+        "サーバーが増設され次第、通知と早めの入室権を受け取れます。",
+      ctaButton: "今すぐ参加登録",
+    },
+    targetAudience: {
+      eyebrow: "対象となる方",
+      title: "CAT SPEAK は誰に向いている？",
+      description:
+        "資格試験の合格、上司の前での自信あるプレゼン、グローバルな仕事機会の拡大など、目標に合った空間が CAT SPEAK にあります。",
+      tabAriaLabel: "学習者グループを選択",
+      audienceLabel: "学習者グループ：",
+      challengeLabel: "よくある課題：",
+      solutionLabel: "CAT SPEAK の解決策：",
+      benefitsTitle: "得られる具体的なメリット",
+      items: [
+        {
+          label: "学生・大学生",
+          heading: "留学、IELTS / HSK / JLPT、口述試験の準備",
+          challenge:
+            "文法は得意でも、スピーキング試験やネイティブとの会話で固まってしまう。",
+          solution:
+            "同レベルの仲間と反応を練習し、高額な費用なしで実会話の語彙を増やせます。",
+          benefits: [
+            "IELTS・HSK・JLPT 会話試験を練習",
+            "発音修正付きの friendly なスピーキング環境",
+            "学生に優しい価格",
+          ],
+        },
+        {
+          label: "オフィスワーカー",
+          heading: "オンライン会議、メール、海外パートナーとの面会",
+          challenge:
+            "昇進や外資系企業への応募を目指すが、英語・中国語・日本語・ベトナム語の反射が最大の壁。",
+          solution:
+            "職場に近いルームテーマ：進捗交渉、プロジェクトプレゼン、会議前のスモールトーク。",
+          benefits: [
+            "職場・ビジネス専門の会話ルーム",
+            "柔軟な練習時間：昼12〜13時または夜21〜23時",
+            "AI がプロフェッショナルなビジネス表現を提案",
+          ],
+        },
+        {
+          label: "フリーランス・リモートワーカー",
+          heading: "海外プロジェクトやクライアントのためにリモートで働く",
+          challenge:
+            "通話で仕事の相談、見積もり、技術的な説明を自信を持って行う必要がある。",
+          solution:
+            "毎日外国語を話す習慣を作り、グローバルコミュニティと自然なコミュニケーションを維持。",
+          benefits: [
+            "国際ビデオ通話での流暢さを向上",
+            "予期しない状況への対応を練習",
+            "地理や塾のスケジュールに縛られない",
+          ],
+        },
+        {
+          label: "語学センター・企業",
+          heading: "受講者や社員チームのスピーキング環境を作る（B2B）",
+          challenge:
+            "授業時間は限られ、講師が毎日一人ひとりに1対1のスピーキング指導をするのは不可能。",
+          solution:
+            "CAT SPEAK は課外の補助プラットフォーム、専用練習ルーム、出席統計を提供します。",
+          benefits: [
+            "クラス/企業専用の練習ルーム",
+            "受講者のスピーキング練習率を5倍に",
+            "教育パートナー向けの試験導入パッケージ",
+          ],
+        },
+      ],
+    },
+    methodComparison: {
+      eyebrow: "客観的な方法比較",
+      title: "CAT SPEAK で練習する違い",
+      description:
+        "実際のコミュニケーション練習の基準から、あなたの時間と目標に最も合う学習方法を選びましょう。",
+      columns: {
+        criterion: "比較基準",
+        passive: "受動的な独学アプリ",
+        solo: "一人で話す",
+        classroom: "従来の教室",
+      },
+      rows: [
+        {
+          criterion: "練習形式",
+          options: [
+            "受動的学習（選択問題、穴埋め）",
+            "鏡の前で話す、動画の繰り返し",
+            "15〜20人の従来クラス",
+          ],
+          catspeak: "1対1の直接対話、グループ、柔軟な AI",
+        },
+        {
+          criterion: "リアルタイム双方向スピーキング反射",
+          options: [
+            "なし（聞く・読むのみ）",
+            "一方通行で意外性なし",
+            "ありだが一人あたりの時間が非常に少ない",
+          ],
+          catspeak: "100% の時間を話す・応答することに",
+        },
+        {
+          criterion: "四言語サポート（英 - 中 - 日 - 越）",
+          options: [
+            "通常は別々のアプリに分かれる",
+            "多言語練習リソースにアクセスしにくい",
+            "1コースにつき単一言語のみ",
+          ],
+          catspeak: "4言語を1つのプラットフォームに統合",
+        },
+        {
+          criterion: "合う練習相手を見つける",
+          options: [
+            "学習仲間がいない",
+            "完全に一人",
+            "クラス固定で課後に繋がりにくい",
+          ],
+          catspeak: "目標とレベルで自動マッチング",
+        },
+        {
+          criterion: "間違いの修正と語彙提案",
+          options: [
+            "既成の答えで文脈に欠ける",
+            "誰も間違いに気づかない",
+            "講師が直すが網羅的でない",
+          ],
+          catspeak: "AI が文のアップグレードを提案、仲間がフィードバック",
+        },
+        {
+          criterion: "時間と主体性",
+          options: ["スマホでいつでも", "自宅でいつでも", "週ごとの固定授業"],
+          catspeak: "空いた時間にいつでもルームを開始",
+        },
+        {
+          criterion: "間違いや評価への不安",
+          options: [
+            "プレッシャーなし（でも話さない）",
+            "プレッシャーなし（でも飽きやすい）",
+            "大勢のクラス前で話すプレッシャー",
+          ],
+          catspeak: "プライベートで礼儀あるルーム；辛抱強い AI",
+        },
+      ],
+      footnote:
+        "* 直接的な双方向スピーキング反射を作る基準に基づく評価です。各方法は言語習得の過程で互いに補完します。",
+    },
+    contactSection: {
+      badge: "四言語スピーキングコミュニティ · オンライン稼働中",
+      title: "知識を実際のコミュニケーションに変えよう",
+      description:
+        "CAT SPEAK アカウントを登録して、今日からスピーキング練習を始めましょう。アカウントを有効化し、四言語の会話反射練習資料をすぐにお届けします。",
+    },
+    contactForm: {
+      title: "お問い合わせ・提携フォーム",
+      subtitle:
+        "以下に情報をご記入ください。サポート担当者が折り返しご連絡します。",
+      nameLabel: "お名前",
+      namePlaceholder: "例：チャン・ホアン・ナム",
+      emailLabel: "メールアドレス",
+      emailPlaceholder: "例：name@company.com",
+      phoneLabel: "電話 / Zalo",
+      phonePlaceholder: "例：0868192604",
+      languageLabel: "関心のある言語",
+      languageOptions: ["4言語すべて（英 - 中 - 日 - 越）", "英語", "中国語", "日本語", "ベトナム語"],
+      needLabel: "お問い合わせ内容",
+      needOptions: [
+        "企業パートナー / 語学センター提携",
+        "個人スピーキング練習の登録",
+        "学校 / クラブへの相談",
+        "その他",
+      ],
+      messageLabel: "メッセージ",
+      messagePlaceholder: "ご質問やご要望を詳しくご記入ください...",
+      submit: "連絡先情報を送信",
+      submitting: "送信中...",
+      privacyNote: "連絡先情報は厳格に保護されます",
+      successTitle: "送信に成功しました",
+      successMessage:
+        "お問い合わせありがとうございます。CAT SPEAK よりできるだけ早くご返信します。",
+      errorTitle: "送信に失敗しました",
+      errorMessage:
+        "送信中にエラーが発生しました。しばらくしてからもう一度お試しください。",
+      messagePrefixNeed: "お問い合わせ内容：",
+      messagePrefixLanguage: "関心のある言語：",
+      messagePrefixPhone: "電話 / Zalo：",
+      requiredWhitespace: "空白のみの入力はご遠慮ください。",
     },
     numbers: {
       participants: "一緒に学ぶ受講生",
@@ -150,13 +564,38 @@ export default {
       title: "提携機関",
     },
     partnerNetwork: {
-      eyebrow: "パートナー・ネットワーク",
-      title: "大学・語学クラブとともに",
+      eyebrow: "パートナーと連携ネットワーク",
+      title: "コミュニティ・大学・企業とともに",
       description:
-        "CAT SPEAKは学術クラブや教育機関と連携し、全国の若い学習者に実践的な会話環境を提供します。",
-      cta: "学校・クラブとして提携する",
+        "CAT SPEAK は学術サークル、言語コミュニティ、大学、教育企業と連携し、若い学習者に実践的なスピーキング環境を届けます。",
+      cta: "学校・クラブ提携の登録",
       partnersLabel: "パートナーネットワーク",
+      mailSubject: "学校 / クラブ提携の登録",
+      items: [
+        { description: "学生起業クラブ。学生コミュニティ分野に属します。" },
+        { description: "若者と学生向けの起業・イノベーションイベント。" },
+        { description: "FPT 大学ホーチミン校の日中言語サークル。" },
+        { description: "中国語学習コミュニティ。学術コミュニティ分野に属します。" },
+        { description: "FPT 大学の英語サークル。" },
+        { description: "漢語（中国語）学習コミュニティ。学術コミュニティ分野に属します。" },
+        { description: "学術コミュニティ" },
+        { description: "ホーチミン市の HUB Network。Cat Speak の支援団体です。" },
+        { description: "共有コミュニティ" },
+        { description: "共有コミュニティ" },
+        { description: "共有コミュニティ" },
+        { description: "通訳・翻訳コミュニティ。グローバルコミュニティ分野に属します。" },
+        { description: "グローバルコミュニティ" },
+        { description: "若手リーダー向けの英語サークル。" },
+        { description: "JCI（Junior Chamber International）に属する、若手リーダーを育成する国際組織。" },
+        { description: "企業 – グローバル文化" },
+        { description: "FPT グループ（FPT Education）の大学。情報技術に強い。" },
+        { description: "企業 – 学校" },
+        { description: "英語教育機関。モットーは Learn English the Light Way。" },
+        { description: "グローバルな英語教育機関。" },
+        { description: "TESOL（英語教授法）資格の養成機関。" },
+      ],
     },
+
     response: {
       title: "お客様の声",
       subtitle: "Cat Speakについてみんなが語る声をご覧ください！",

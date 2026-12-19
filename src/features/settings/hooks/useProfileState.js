@@ -5,7 +5,6 @@ export const useProfileState = (profileData) => {
   const [formData, setFormData] = useState({
     fullName: "",
     username: "",
-    nickname: "",
     email: "",
     accountType: "Student",
     level: "HSK3",
@@ -16,7 +15,8 @@ export const useProfileState = (profileData) => {
     timeZone: "Asia/Ho_Chi_Minh",
     dateOfBirth: "",
     avatarImageUrl: "",
-    meetingAvatarUrl: "",
+    bio: "",
+    currentPassword: "",
   })
 
   const [editingField, setEditingField] = useState(null)
@@ -29,7 +29,6 @@ export const useProfileState = (profileData) => {
       setFormData({
         fullName: profileData.fullName || "",
         username: profileData.username || "",
-        nickname: profileData.nickname || "",
         email: profileData.email || "",
         accountType: profileData.roleName || "Student",
         level: profileData.level || "HSK3",
@@ -40,35 +39,43 @@ export const useProfileState = (profileData) => {
         timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
         dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
         avatarImageUrl: profileData.avatarImageUrl || "",
-        meetingAvatarUrl: profileData.meetingAvatarUrl || "",
+        bio: profileData.bio || "",
+        currentPassword: "",
       })
     }
   }, [profileData])
 
+  const resetFormToProfile = () => {
+    if (!profileData) return
+    const { phonePrefix, phoneNumber } = parsePhoneData(profileData.phoneNumber)
+    setFormData((prev) => ({
+      ...prev,
+      fullName: profileData.fullName || "",
+      username: profileData.username || "",
+      email: profileData.email || "",
+      address: profileData.address || "",
+      phoneNumber: phoneNumber,
+      phonePrefix: phonePrefix,
+      country: profileData.country || "",
+      timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
+      dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
+      bio: profileData.bio || "",
+      currentPassword: "",
+    }))
+  }
+
   const handleEdit = (field) => {
+    if (editingField && editingField !== field) {
+      resetFormToProfile()
+    }
     setEditingField(field)
-    setErrors((prev) => ({ ...prev, [field]: "" }))
+    setErrors({})
   }
 
   const handleCancel = () => {
     setEditingField(null)
     setErrors({})
-    if (profileData) {
-      const { phonePrefix, phoneNumber } = parsePhoneData(profileData.phoneNumber)
-      setFormData((prev) => ({
-        ...prev,
-        fullName: profileData.fullName || "",
-        username: profileData.username || "",
-        nickname: profileData.nickname || "",
-        email: profileData.email || "",
-        address: profileData.address || "",
-        phoneNumber: phoneNumber,
-        phonePrefix: phonePrefix,
-        country: profileData.country || "",
-        timeZone: profileData.timeZone || "Asia/Ho_Chi_Minh",
-        dateOfBirth: profileData.dateOfBirth ? profileData.dateOfBirth.split("T")[0] : "",
-      }))
-    }
+    resetFormToProfile()
   }
 
   const handleChange = (e) => {

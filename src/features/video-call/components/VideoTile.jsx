@@ -1,4 +1,4 @@
-import { MicOff, VideoOff, MonitorUp, Hand } from "lucide-react"
+import { MicOff, VideoOff, MonitorUp, Hand, Pin } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import { useState, useEffect, useRef, useReducer, useMemo } from "react"
 import { useIsSpeaking } from "@livekit/components-react"
@@ -32,7 +32,13 @@ import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 const VideoTileInner = ({ participant, onClick, compact = false }) => {
   const { t } = useLanguage()
   const isSpeaking = useIsSpeaking(participant)
-  const { room, user, isHost: isHostFromContext } = useVideoCallContext()
+  const {
+    room,
+    user,
+    isHost: isHostFromContext,
+    pinnedParticipantId,
+    setPinnedParticipantId,
+  } = useVideoCallContext()
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
 
   // Force re-render whenever tracks change on this participant so that
@@ -62,12 +68,10 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
 
     events.forEach((evt) => participant.on?.(evt, forceUpdate))
 
-    // Listen for processor swaps on the local camera track.
-    // LiveKit fires TrackEvent.TrackProcessorUpdate when setProcessor /
-    // stopProcessor completes, and TrackEvent.Restarted when the camera
-    // hardware is reacquired after mute/unmute on iOS.
-    const camPub = participant.getTrackPublication?.(Track.Source.Camera)
-    const camTrack = camPub?.track
+    // Listen for processor swaps on every published video track (camera and
+    // screen share). LiveKit fires TrackEvent.TrackProcessorUpdate when
+    // setProcessor / stopProcessor completes, and TrackEvent.Restarted when
+    // the camera hardware is reacquired after mute/unmute on iOS.
     const onProcessorUpdate = () => {
       trackProcessorVersionRef.current += 1
       forceProcessorUpdate()
@@ -78,26 +82,41 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
       forceProcessorUpdate()
       forceUpdate()
     }
-    camTrack?.on?.(TrackEvent.TrackProcessorUpdate, onProcessorUpdate)
-    camTrack?.on?.(TrackEvent.Restarted, onRestarted)
-    camTrack?.on?.(TrackEvent.Ended, onProcessorUpdate)
-    // Also listen for future publications (track may not exist yet)
-    const onLocalPublished = (pub) => {
-      if (pub?.source === Track.Source.Camera) {
-        const t = pub?.track
-        t?.on?.(TrackEvent.TrackProcessorUpdate, onProcessorUpdate)
-        t?.on?.(TrackEvent.Restarted, onRestarted)
-        t?.on?.(TrackEvent.Ended, onProcessorUpdate)
-      }
+
+    // Every track we attach to is recorded so cleanup can detach ALL of them
+    // (previously only the camera track was unbound, leaking listeners on
+    // screen-share and later publications).
+    const boundTracks = []
+    const bindTrack = (track) => {
+      if (!track || boundTracks.includes(track)) return
+      if (track.kind != null && track.kind !== "video") return
+      track.on?.(TrackEvent.TrackProcessorUpdate, onProcessorUpdate)
+      track.on?.(TrackEvent.Restarted, onRestarted)
+      track.on?.(TrackEvent.Ended, onProcessorUpdate)
+      boundTracks.push(track)
     }
-    participant.on?.(ParticipantEvent.LocalTrackPublished, onLocalPublished)
+    const bindPublication = (pub) => bindTrack(pub?.track)
+    participant.trackPublications?.forEach?.(bindPublication)
+
+    const onTrackAdded = (pub) => {
+      bindPublication(pub)
+      forceUpdate()
+    }
+    participant.on?.(ParticipantEvent.TrackSubscribed, onTrackAdded)
+    participant.on?.(ParticipantEvent.TrackPublished, onTrackAdded)
+    participant.on?.(ParticipantEvent.LocalTrackPublished, onTrackAdded)
 
     return () => {
       events.forEach((evt) => participant.off?.(evt, forceUpdate))
-      camTrack?.off?.(TrackEvent.TrackProcessorUpdate, onProcessorUpdate)
-      camTrack?.off?.(TrackEvent.Restarted, onRestarted)
-      camTrack?.off?.(TrackEvent.Ended, onProcessorUpdate)
-      participant.off?.(ParticipantEvent.LocalTrackPublished, onLocalPublished)
+      participant.off?.(ParticipantEvent.TrackSubscribed, onTrackAdded)
+      participant.off?.(ParticipantEvent.TrackPublished, onTrackAdded)
+      participant.off?.(ParticipantEvent.LocalTrackPublished, onTrackAdded)
+      boundTracks.forEach((track) => {
+        track.off?.(TrackEvent.TrackProcessorUpdate, onProcessorUpdate)
+        track.off?.(TrackEvent.Restarted, onRestarted)
+        track.off?.(TrackEvent.Ended, onProcessorUpdate)
+      })
+      boundTracks.length = 0
     }
   }, [participant])
 
@@ -123,6 +142,21 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
     () => getParticipantTheme(participant.identity),
     [participant.identity],
   )
+
+  // Desktop tile pin: pinnedParticipantId drives the profile subscription cap
+  // (useSubscriptionPolicy) and the spotlight order. Toggled on hover.
+  const pinKey = participant.identity ?? meta?.accountId ?? null
+  const isPinned =
+    pinnedParticipantId != null &&
+    pinKey != null &&
+    String(pinnedParticipantId) === String(pinKey)
+  const handleTogglePin = (event) => {
+    event.stopPropagation()
+    setPinnedParticipantId?.(isPinned ? null : pinKey)
+  }
+  const pinLabel = isPinned
+    ? t?.rooms?.videoCall?.videoTile?.unpin || "Unpin"
+    : t?.rooms?.videoCall?.videoTile?.pin || "Pin"
 
   // Get the camera track publication
   const cameraPub = participant.getTrackPublication(Track.Source.Camera)
@@ -224,6 +258,24 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
         clickable: !!onClick,
       })}
     >
+      {/* Desktop hover Pin */}
+      {!isLocal && !compact && (
+        <button
+          type="button"
+          onClick={handleTogglePin}
+          title={pinLabel}
+          aria-label={pinLabel}
+          aria-pressed={isPinned}
+          className={`absolute right-2 top-2 z-30 hidden md:flex h-8 w-8 items-center justify-center rounded-full border border-white/30 backdrop-blur-sm transition-opacity duration-150 focus-visible:opacity-100 ${
+            isPinned
+              ? "bg-[#3D9E60] text-white opacity-100"
+              : "bg-black/40 text-white opacity-0 group-hover:opacity-100 hover:bg-black/60"
+          }`}
+        >
+          <Pin size={16} className={isPinned ? "fill-current" : ""} />
+        </button>
+      )}
+
       {/* Speaking Indicator Overlay */}
       <div
         className={`pointer-events-none absolute inset-0 z-10 rounded-xl transition-all duration-200 ${

@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuth } from "@/features/auth"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useCheckoutMutation } from "@/store/api/paymentsApi"
+import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import { Loader2 } from "lucide-react"
 
 import CheckoutBreadcrumbs from "../checkout/components/CheckoutBreadcrumbs"
@@ -38,6 +39,7 @@ const CheckoutPage = () => {
   const { data: profileResponse, isLoading: isProfileLoading } =
     useGetUserProfileQuery()
   const [checkout, { isLoading: isCheckoutLoading }] = useCheckoutMutation()
+  const { runLocked } = useSubmitLock()
 
   const currentUser = profileResponse?.data || authUser
 
@@ -45,7 +47,6 @@ const CheckoutPage = () => {
     currentUser?.fullName ||
     currentUser?.fullname ||
     currentUser?.username ||
-    currentUser?.nickname ||
     currentUser?.name ||
     ""
 
@@ -77,7 +78,6 @@ const CheckoutPage = () => {
         user.fullName ||
         user.fullname ||
         user.username ||
-        user.nickname ||
         user.name ||
         ""
       const userEmail = user.email || ""
@@ -101,19 +101,26 @@ const CheckoutPage = () => {
   if (!plan) return null
 
   const handleCheckoutSubmit = async () => {
-    try {
-      const response = await checkout({
-        planId: plan.id,
-        returnUrl: `${window.location.origin}/billing/result`,
-        cancelUrl: `${window.location.origin}/billing/result`,
-      }).unwrap()
+    await runLocked(async () => {
+      try {
+        const idempotencyKey =
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+        const response = await checkout({
+          idempotencyKey,
+          planId: plan.id,
+          returnUrl: `${window.location.origin}/billing/result`,
+          cancelUrl: `${window.location.origin}/billing/result`,
+        }).unwrap()
 
-      if (response.checkoutUrl) {
-        window.location.href = response.checkoutUrl
+        if (response.checkoutUrl) {
+          window.location.href = response.checkoutUrl
+        }
+      } catch (error) {
+        console.error("Failed to checkout", error)
       }
-    } catch (error) {
-      console.error("Failed to checkout", error)
-    }
+    })
   }
 
   if (isProfileLoading) {
@@ -128,12 +135,12 @@ const CheckoutPage = () => {
   }
 
   return (
-    <div className="mx-auto px-12 pt-6 pb-16 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="mx-auto px-4 sm:px-8 lg:px-12 pt-6 pb-16 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Breadcrumbs */}
       <CheckoutBreadcrumbs t={t} language={language} />
 
       {/* Main Title */}
-      <h1 className="text-3xl md:text-4xl font-extrabold mb-8 tracking-tight text-gray-900 dark:text-white">
+      <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-6 sm:mb-8 tracking-tight text-gray-900 dark:text-white">
         {t.billing?.checkout?.title || "Thanh toán dịch vụ"}
       </h1>
 
@@ -141,7 +148,7 @@ const CheckoutPage = () => {
         {/* Left Columns (Form details) */}
         <div className="lg:col-span-2 space-y-8">
           {/* Transfer Info Section */}
-          <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-3xl p-6 shadow-sm space-y-6">
+          <div className="bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm space-y-6">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">
               {t.billing?.checkout?.transferInfo || "Thông tin chuyển khoản"}
             </h2>

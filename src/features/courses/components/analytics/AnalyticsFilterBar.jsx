@@ -142,7 +142,7 @@ const AnalyticsFilterBar = ({
       ]
 
   const selectClass =
-    "h-10 border border-[#D6D9E0] dark:border-[#3F3F3F] rounded-lg px-3 text-sm text-[#14171F] dark:text-gray-200 bg-white dark:bg-[#1A1A1A] hover:border-[#B20514] focus:outline-none focus:ring-1 focus:ring-[#B20514] transition-all cursor-pointer font-normal"
+    "h-10 border border-[#D6D9E0] dark:border-[#3F3F3F] rounded-lg px-3 text-sm text-[#14171F] dark:text-gray-200 bg-white dark:bg-[#1A1A1A] [color-scheme:light] dark:[color-scheme:dark] disabled:bg-gray-100 dark:disabled:bg-[#141414] disabled:text-gray-400 dark:disabled:text-gray-500 disabled:cursor-not-allowed hover:border-[#B20514] focus:outline-none focus:ring-1 focus:ring-[#B20514] transition-all cursor-pointer font-normal"
 
   return (
     <section className="bg-white dark:bg-[#1A1A1A] border border-[#DEE0E5] dark:border-[#3F3F3F] rounded-xl p-3.5 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3 items-end shadow-sm">
@@ -185,8 +185,8 @@ const AnalyticsFilterBar = ({
         <div className="flex flex-col gap-1 text-xs font-normal text-[#6B758A] dark:text-gray-400">
           <label>{filterT.fromDate || "Khoảng thời gian"}</label>
           <div className="grid grid-cols-2 gap-1.5">
-            <DatePicker value={customStartDate} onChange={(d) => setCustomStartDate(toDateString(d))} />
-            <DatePicker value={customEndDate} onChange={(d) => setCustomEndDate(toDateString(d))} />
+            <DatePicker size="compact" value={customStartDate} onChange={(d) => setCustomStartDate(toDateString(d))} />
+            <DatePicker size="compact" value={customEndDate} onChange={(d) => setCustomEndDate(toDateString(d))} />
           </div>
         </div>
       )}
@@ -250,7 +250,7 @@ const AnalyticsFilterBar = ({
         type="button"
         disabled={isExporting}
         onClick={() => onExport && onExport()}
-        className="h-10 border border-[#BF0514] dark:border-[#FF6B6B] text-[#B20514] dark:text-[#FF6B6B] hover:bg-[#FFEEF0] dark:hover:bg-[#FFEEF0]/10 bg-white dark:bg-[#1A1A1A] font-semibold rounded-lg flex items-center justify-center gap-2 text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+        className="h-10 border border-[#BF0514] dark:border-red-400 text-[#B20514] dark:text-red-400 hover:bg-[#FFEEF0] dark:hover:bg-red-950/30 bg-white dark:bg-[#222222] font-semibold rounded-lg flex items-center justify-center gap-2 text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
       >
         <Download size={16} />
         {isExporting ? (filterT.exporting || "Đang xuất...") : (filterT.exportReport || "Xuất báo cáo")}

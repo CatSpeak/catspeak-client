@@ -99,16 +99,16 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
   if (!showRoomSubtitles) return null
 
   const roomLangCode = LANG_MAP[room?.languageType] ?? "en"
-  const supportedLangs = roomLangCode === "vi" ? ["vi"] : [roomLangCode, "vi"]
+  const supportedLangs = roomLangCode === "vi" ? ["vi", "en"] : [roomLangCode, "vi"]
   const currentFontClass =
     FONT_SIZES.find((s) => s.id === fontSize)?.className || "text-sm"
 
   return (
     <div className="w-full shrink-0 flex flex-col items-center mt-4 z-20 relative">
-      <div className="w-full flex flex-col h-52 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-2xl border border-border dark:border-[#3F3F3F] group/subtitles relative overflow-hidden">
+      <div className="w-full flex flex-col h-52 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-2xl border border-border dark:border-[#3F3F3F] group/subtitles relative">
         {/* Full Loading Overlay when starting or stopping */}
         {(isStartingSubtitles || isStoppingSubtitles) && (
-          <div className="absolute inset-0 z-30 bg-white/85 dark:bg-[#1A1A1A]/85 backdrop-blur-[2px] flex items-center justify-center select-none pointer-events-auto">
+          <div className="absolute inset-0 z-30 rounded-2xl bg-white/85 dark:bg-[#1A1A1A]/85 backdrop-blur-[2px] flex items-center justify-center select-none pointer-events-auto">
             <LoadingSpinner
               text={
                 isStoppingSubtitles
@@ -121,8 +121,8 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
           </div>
         )}
 
-        {/* Header bar with Language switcher, Font size button and Close button - absolute UI overlay on hover */}
-        <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between border-b border-border/80 dark:border-[#3F3F3F]/80 pl-4 pr-1 h-14 rounded-t-2xl opacity-0 group-hover/subtitles:opacity-100 pointer-events-none group-hover/subtitles:pointer-events-auto transition-all duration-200 bg-white/90 dark:bg-[#1A1A1A]/90 backdrop-blur-sm shadow-sm">
+        {/* Header bar with Language switcher, Font size button and Close button — in-flow so it never covers the subtitle list (ISS-84) */}
+        <div className="relative z-10 flex shrink-0 items-center justify-between border-b border-border/80 dark:border-[#3F3F3F]/80 px-4 h-14 rounded-t-2xl opacity-100 pointer-events-auto transition-all duration-200 bg-white/95 dark:bg-[#1A1A1A]/95 backdrop-blur-sm shadow-sm text-gray-900 dark:text-white">
           <span className="font-semibold">
             {t.rooms?.videoCall?.subtitles || "Subtitles"}
           </span>
@@ -138,7 +138,7 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
                     className="w-5 h-5 rounded-full object-cover shadow-sm"
                   />
                 ) : (
-                  <Globe className="text-gray-500" />
+                  <Globe className="text-gray-500 dark:text-[#AAAAAA]" />
                 )
               }
             >
@@ -161,7 +161,7 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
               </IconButton>
 
               {showSizePicker && (
-                <div className="absolute bottom-full right-0 mb-2 z-50 min-w-[170px] bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-white rounded-xl shadow-xl border border-border dark:border-[#3F3F3F] py-1.5 flex flex-col overflow-hidden pointer-events-auto">
+                <div className="absolute bottom-full right-0 mb-2 z-50 min-w-[170px] max-h-[min(280px,42dvh)] overflow-y-auto bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-white rounded-xl shadow-xl border border-border dark:border-[#3F3F3F] py-1.5 flex flex-col pointer-events-auto">
                   {FONT_SIZES.map((size) => {
                     const isSelected = fontSize === size.id
                     return (
@@ -201,6 +201,10 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
               onClick={stopSubtitles}
               disabled={isStoppingSubtitles || isStartingSubtitles}
               title={
+                t.rooms?.videoCall?.controls?.captionsOff ||
+                "Turn off subtitles"
+              }
+              aria-label={
                 t.rooms?.videoCall?.controls?.captionsOff ||
                 "Turn off subtitles"
               }
@@ -252,7 +256,7 @@ const SubtitleOverlayNonAI = ({ showRoomSubtitles }) => {
         {/* Scrollable subtitle list */}
         <div
           ref={scrollRef}
-          className="p-4 flex-1 overflow-y-auto overscroll-contain"
+          className="p-4 flex-1 overflow-y-auto overscroll-contain rounded-b-2xl"
         >
           {subtitles.length === 0 ? (
             <div className="flex h-full items-center justify-center">

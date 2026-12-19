@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from "react"
+import React, { useState } from "react"
 import { getProfilePath } from "@/shared/utils/navigation"
+import { getSafeMediaUrl, getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 
 export const TeacherHat = ({ size = 32, className = "" }) => (
   <svg
     viewBox="0 0 32 22"
     style={{ width: `${size}px`, height: `${Math.round(size * 0.68)}px` }}
-    className={`pointer-events-none drop-shadow-xs ${className}`}
+    className={`pointer-events-none drop-shadow-sm ${className}`}
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
   >
@@ -75,6 +76,7 @@ const Avatar = ({
   style = {},
   variant = "default",
   isTeacher = false,
+  allowLocalPreview = false,
 }) => {
   const numericSize =
     typeof size === "number"
@@ -86,11 +88,7 @@ const Avatar = ({
       : size === "lg"
       ? 48
       : parseInt(size, 10) || 24
-  const [imgError, setImgError] = useState(false)
-
-  useEffect(() => {
-    setImgError(false)
-  }, [src])
+  const [failedSrc, setFailedSrc] = useState(null)
 
   const initial = fallback || (name ? name.charAt(0).toUpperCase() : "U")
   const fontSize = Math.max(10, Math.round(numericSize * 0.4))
@@ -130,9 +128,10 @@ const Avatar = ({
   const hatSize = Math.round(numericSize * 0.72)
   const hatTop = -Math.round(numericSize * 0.05)
 
-  const hasValidSrc = Boolean(
-    src && typeof src === "string" && src.trim().length > 0 && !imgError,
-  )
+  const safeSrc = allowLocalPreview
+    ? getSafeRasterImageUrl(src, { allowBlob: true })
+    : getSafeMediaUrl(src)
+  const hasValidSrc = Boolean(safeSrc && failedSrc !== safeSrc)
 
   const renderAvatarContent = () => {
     const positionClass =
@@ -146,7 +145,7 @@ const Avatar = ({
           onClick={isClickable ? handleClick : onClick}
         >
           <img
-            src={src}
+            src={safeSrc}
             alt={alt}
             style={{
               width: "100%",
@@ -155,7 +154,7 @@ const Avatar = ({
               display: "block",
             }}
             className="!w-full !h-full !object-cover pointer-events-none"
-            onError={() => setImgError(true)}
+            onError={() => setFailedSrc(safeSrc)}
           />
         </div>
       )

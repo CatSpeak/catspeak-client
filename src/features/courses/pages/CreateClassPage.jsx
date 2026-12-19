@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect, useCallback } from "react"
+import React, { useMemo, useRef, useEffect, useCallback, useState } from "react"
 import { useNavigate, useLocation, useParams } from "react-router-dom"
 import dayjs from "dayjs"
 import utc from "dayjs/plugin/utc"
@@ -10,6 +10,8 @@ dayjs.extend(timezone)
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { toast } from "react-hot-toast"
 import { Editor } from "@tinymce/tinymce-react"
+import { useTheme } from "@/shared/context/ThemeContext"
+import { getTinyMceThemeInit } from "@/shared/utils/tinymceTheme"
 import {
   Plus,
   Minus,
@@ -19,6 +21,8 @@ import {
   Trash2,
   ArrowLeft,
   Check,
+  ExternalLink,
+  AlertCircle,
 } from "lucide-react"
 
 import {
@@ -46,6 +50,7 @@ import {
   formatCurrencyVND,
   getSafeMediaUrl,
 } from "../utils/courseUtils"
+import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
 import { parseLocalDateString, toLocalDateString } from "../utils/dateUtils"
 
 import { useClassFormReducer } from "../hooks/useClassFormReducer"
@@ -54,7 +59,38 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
 import ClassScheduleCalendarPreview from "../components/ClassScheduleCalendarPreview"
 import ClassCreationOptions from "../components/ClassCreationOptions"
 import { normalizeClassCreationParticipants } from "../utils/classCreationParticipants"
-import { classTimeToIso, normalizeClassInvitees, assertExistingScheduleSupport } from "../utils/classRecurrence"
+import { classTimeToIso, normalizeClassInvitees, assertExistingScheduleSupport, parseCalendarDate, RECURRENCE_DAYS } from "../utils/classRecurrence"
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard"
+
+export const CommissionNotice = ({ language = "vi", message, linkLabel }) => {
+  const href = `/${language}/commission-policy`
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/80 dark:border-[#FF6B6B]/30 bg-rose-50/60 dark:bg-[#FF6B6B]/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-2.5 min-w-0">
+        <AlertCircle
+          size={16}
+          className="text-[#990011] dark:text-[#FF6B6B] shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        <p className="text-xs sm:text-[13px] font-semibold leading-relaxed text-gray-700 dark:text-neutral-200">
+          {message}
+        </p>
+      </div>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex shrink-0 items-center gap-1 text-xs sm:text-[13px] font-semibold text-[#990011] dark:text-[#FF6B6B] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 rounded-md sm:ml-4"
+      >
+        <span>{linkLabel}</span>
+        <ExternalLink size={14} aria-hidden="true" />
+      </a>
+    </div>
+  )
+}
 
 const DAYS_OF_WEEK = [
   { key: "monday", label: "Mon", code: "T2", fullName: "Monday" },
@@ -67,7 +103,8 @@ const DAYS_OF_WEEK = [
 ]
 
 const CreateClassPage = () => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const { isDark, resolvedTheme } = useTheme()
   const c = t.courses || {}
   const navigate = useNavigate()
   const { id } = useParams()
@@ -134,6 +171,7 @@ const CreateClassPage = () => {
 
   const submitGuardRef = useRef(false)
   const deleteGuardRef = useRef(false)
+  const startDateSectionRef = useRef(null)
 
   activeFormInstanceKeyRef.current = formInstanceKey
 
@@ -160,19 +198,23 @@ const CreateClassPage = () => {
   const baseTuitionFee = tuitionConfigRaw?.baseFee ?? tuitionConfigRaw?.data?.baseFee ?? 100000
   const perSessionTuitionFee = tuitionConfigRaw?.perSessionFee ?? tuitionConfigRaw?.data?.perSessionFee ?? 50000
 
+  const editingClassLevels = useMemo(() => {
+    if (!isEditMode) return []
+    const data = classDetailResponse?.data || classDetailResponse
+    return Array.isArray(data?.levels) ? data.levels : []
+  }, [isEditMode, classDetailResponse])
+
   const languagesList = useMemo(
-    () => getInstructorFormLanguages(instructorProfile),
-    [instructorProfile]
+    () =>
+      getInstructorFormLanguages(instructorProfile, {
+        selectedLevels: editingClassLevels,
+      }),
+    [instructorProfile, editingClassLevels]
   )
   const coursesList = useMemo(
     () => (Array.isArray(coursesData?.data) ? coursesData.data : []),
     [coursesData],
   )
-  const today = useMemo(() => {
-    const d = new Date()
-    d.setHours(0, 0, 0, 0)
-    return d
-  }, [])
 
   const handleToastError = useCallback((key) => {
     const courses = t.courses || {}
@@ -251,6 +293,116 @@ const CreateClassPage = () => {
   } = state
   const { userTimeZone, toIsoInZone } = useTimezone()
 
+  const classFormSnapshot = useMemo(
+    () => ({
+      courseId,
+      className,
+      selectedLanguage,
+      level,
+      admissionStart,
+      admissionStartHours,
+      admissionEnd,
+      admissionEndHours,
+      startDate,
+      startDateHours,
+      retentionDays,
+      sessions,
+      recurrence,
+      capacity,
+      description,
+      fee,
+      requireMinAttendance,
+      minAttendanceRate,
+      lateAttendancePolicy,
+      includeLateAttendance,
+      thumbnail: thumbnailFile?.name || thumbnailPreview || "",
+      checkedDays,
+      timeSlots,
+    }),
+    [
+      courseId,
+      className,
+      selectedLanguage,
+      level,
+      admissionStart,
+      admissionStartHours,
+      admissionEnd,
+      admissionEndHours,
+      startDate,
+      startDateHours,
+      retentionDays,
+      sessions,
+      recurrence,
+      capacity,
+      description,
+      fee,
+      requireMinAttendance,
+      minAttendanceRate,
+      lateAttendancePolicy,
+      includeLateAttendance,
+      thumbnailFile,
+      thumbnailPreview,
+      checkedDays,
+      timeSlots,
+    ],
+  )
+  const isFormHydrated =
+    (!isEditMode && !isRecoverMode) || Boolean(className && startDate)
+  const isDirty = useFormDirtyState(classFormSnapshot, {
+    ready: isFormHydrated,
+    resetKey: formInstanceKey,
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: !isCreating && !isUpdating && !isDeleting && !showDeleteModal,
+    message:
+      cc.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  })
+
+  const startDateWeekdayMismatch = useMemo(() => {
+    if (isEditMode || !startDate) return false
+    const hasCheckedDay = Object.values(checkedDays || {}).some(Boolean)
+    if (!hasCheckedDay) return false
+    try {
+      const parsed = parseCalendarDate(startDate)
+      const dayKey = RECURRENCE_DAYS[parsed.getUTCDay()]
+      return !checkedDays?.[dayKey]
+    } catch {
+      return false
+    }
+  }, [isEditMode, startDate, checkedDays])
+
+  const invalidTimeSlotDays = useMemo(() => {
+    if (isEditMode) return []
+    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+    return Object.keys(checkedDays || {})
+      .filter((dayKey) => checkedDays[dayKey])
+      .filter((dayKey) => {
+        const slot = timeSlots?.[dayKey]
+        if (!slot?.start || !slot?.end) return false
+        return (
+          !timePattern.test(slot.start) ||
+          !timePattern.test(slot.end) ||
+          slot.start >= slot.end
+        )
+      })
+  }, [checkedDays, timeSlots, isEditMode])
+
+  const recurrenceEndDateInvalid = useMemo(() => {
+    if (
+      recurrence.endCondition !== "until" ||
+      !recurrence.endDate ||
+      !startDate
+    ) {
+      return false
+    }
+    try {
+      return parseCalendarDate(recurrence.endDate) < parseCalendarDate(startDate)
+    } catch {
+      return true
+    }
+  }, [recurrence.endCondition, recurrence.endDate, startDate])
+
   const isLevelDisabled = useMemo(() => {
     if (!isEditMode || !editingClassData) return false
 
@@ -304,6 +456,11 @@ const CreateClassPage = () => {
   const handleThumbnailClick = () => {
     fileInputRef.current?.click()
   }
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
+  const safeThumbnailPreviewUrl = getSafeRasterImageUrl(thumbnailPreview)
+  const thumbnailError =
+    Boolean(safeThumbnailPreviewUrl) &&
+    failedThumbnailUrl === safeThumbnailPreviewUrl
 
   const lockedClass = (isEditMode ? classDetailResponse : recoverClassResponse)?.data
     || (isEditMode ? classDetailResponse : recoverClassResponse)
@@ -356,7 +513,7 @@ const CreateClassPage = () => {
         </div>
         <table className="w-full text-left text-[11px] border-collapse">
           <thead>
-            <tr className="border-b border-gray-100 dark:border-[#3F3F3F] text-gray-400 dark:text-gray-500 font-semibold">
+            <tr className="border-b border-gray-100 dark:border-[#3F3F3F] text-gray-400 dark:text-gray-400 font-semibold">
               <th className="py-1 pr-2">{cc.classOpeningFeeTierHeader || "Quy mô lớp"}</th>
               <th className="py-1 px-2 text-right">{cc.classOpeningFeeHeader || "Phí mở lớp"}</th>
               <th className="py-1 pl-2 text-right">{cc.commissionRateHeader || "Hoa hồng"}</th>
@@ -415,6 +572,8 @@ const CreateClassPage = () => {
 
     const checkedDaysList = Object.keys(checkedDays).filter(k => checkedDays[k])
     if (checkedDaysList.length === 0) newErrors.checkedDays = true
+    if (recurrenceEndDateInvalid) newErrors.recurrenceEndDate = true
+    if (invalidTimeSlotDays.length > 0) newErrors.scheduleTime = true
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
@@ -425,6 +584,8 @@ const CreateClassPage = () => {
       else if (newErrors.sessions) toast.error(cc.toastEnterSessions || "Please enter valid number of sessions!")
       else if (newErrors.capacity) toast.error(cc.toastEnterCapacity || "Please enter valid class capacity!")
       else if (newErrors.checkedDays) toast.error(cc.toastSelectSchedule || "Please select at least one teaching day!")
+      else if (newErrors.recurrenceEndDate) toast.error(cc.recurrenceEndDateInvalid || "Recurrence end date must be on or after the start date!")
+      else if (newErrors.scheduleTime) toast.error(cc.toastInvalidScheduleTime || "Each class must end after it starts.")
       return
     }
 
@@ -445,6 +606,16 @@ const CreateClassPage = () => {
     } catch (error) {
       const msg = error?.message || ""
       if (msg.includes("Choose a start date that falls on a selected teaching weekday")) {
+        setErrors((prev) => ({
+          ...prev,
+          startDate: true,
+          checkedDays: true,
+          startDateMismatch: true,
+        }))
+        startDateSectionRef.current?.scrollIntoView?.({
+          behavior: "smooth",
+          block: "center",
+        })
         toast.error(cc.toastStartDateMismatchFirstSessionDefault || "Ngày bắt đầu lớp học không trùng với ngày buổi học đầu tiên. Vui lòng chọn ngày bắt đầu rơi vào một trong các thứ có lịch học!")
       } else if (msg.includes("Select at least one teaching day")) {
         toast.error(cc.toastSelectSchedule || "Vui lòng chọn ít nhất một ngày dạy!")
@@ -576,6 +747,20 @@ const CreateClassPage = () => {
         includeLateAttendance: lateAttendancePolicy === "CountLate" || includeLateAttendance,
         thumbnailUrl: thumbnailFile || thumbnailPreview || "",
         timezone: activeTz,
+        recurrenceFrequency: recurrence.frequency,
+        recurrenceInterval:
+          recurrence.frequency === "single"
+            ? 1
+            : Number(recurrence.interval) || 1,
+        recurrenceEndType:
+          recurrence.frequency === "single"
+            ? "count"
+            : recurrence.endCondition,
+        recurrenceEndDate:
+          recurrence.frequency !== "single" &&
+          recurrence.endCondition === "until"
+            ? recurrence.endDate
+            : null,
         cancelUrl: (
           window.location.origin
           + window.location.pathname
@@ -741,7 +926,7 @@ const CreateClassPage = () => {
             else if (isRecoverMode) refetchRecoverDetails()
             else refetchCourses()
           }}
-          className="rounded-xl bg-[#990011] dark:bg-[#FF6B6B] hover:bg-[#80000e] dark:hover:bg-[#ff8585] px-4 py-2 text-xs font-bold text-white dark:text-[#1A1A1A]"
+          className="rounded-xl bg-[#990011] dark:bg-[#B20514] hover:bg-[#80000e] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white"
         >
           {cc.retry || "Try again"}
         </button>
@@ -762,12 +947,12 @@ const CreateClassPage = () => {
       : (cc.classInfoTitle || cc.classInformation || "Thông tin lớp học")
 
   return (
-    <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-gray-200 flex-1">
+    <div className="flex flex-col gap-6 pb-24 sm:pb-28 text-[#2e2e2e] dark:text-gray-200 flex-1">
 
       {/* ─── Breadcrumb ─── */}
       <Breadcrumb
         items={[
-          { label: c.title || "Khóa học của tôi", onClick: isFormBusy ? undefined : () => navigate("/workspace/courses") },
+          { label: c.title || "Khóa học của tôi", onClick: isFormBusy ? undefined : () => confirmLeave(() => navigate("/workspace/courses")) },
           { label: pageTitle },
         ]}
       />
@@ -776,10 +961,10 @@ const CreateClassPage = () => {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => confirmLeave(() => navigate(-1))}
           disabled={isFormBusy}
-          className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-2xs flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
-          title={t.common?.back || "Quay lại"}
+          className="p-2.5 border border-border dark:border-[#3F3F3F] hover:bg-gray-100/80 dark:hover:bg-[#2A2A2A] text-gray-600 dark:text-gray-300 rounded-xl transition-all cursor-pointer shadow-sm flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
+          title={t.back || t.common?.back || "Quay lại"}
         >
           <ArrowLeft size={18} />
         </button>
@@ -800,14 +985,14 @@ const CreateClassPage = () => {
         </h2>
 
         {/* Form Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 flex-1">
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 flex-1">
 
           {/* LEFT COLUMN: Main input fields (Span 3 of 5) */}
-          <div className="lg:col-span-3 flex flex-col gap-5">
+          <div className="xl:col-span-3 flex flex-col gap-5">
 
             {/* Course Selector */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <label htmlFor="class-course" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 {cc.belongsToCourseOptional || cc.belongsToCourse || "Belongs to Course (Optional)"}
               </label>
               <Dropdown
@@ -819,16 +1004,19 @@ const CreateClassPage = () => {
                 dropdownClassName="w-full"
                 trigger={(isOpen, selectedOption, toggle) => (
                   <button
+                    id="class-course"
                     type="button"
                     onClick={toggle}
+                    aria-invalid={Boolean(errors.courseId)}
+                    aria-describedby={errors.courseId ? "class-course-error" : undefined}
                     disabled={isEditMode || isRecoverMode || !!initialCourseId}
                     className={`w-full h-11 px-4 rounded-xl flex items-center justify-between gap-2 transition bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B] cursor-pointer text-sm font-semibold disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A] ${errors.courseId ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                       }`}
                   >
-                    <span className={courseId ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-500 font-normal truncate"}>
+                    <span className={courseId ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-400 font-normal truncate"}>
                       {selectedOption?.label || (courseId ? lockedCourseTitle : (cc.noCourseOption || cc.selectCourseOption || "-- Standalone Class (No Course) --"))}
                     </span>
-                    <ChevronDown size={14} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown size={14} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                 )}
               />
@@ -836,10 +1024,13 @@ const CreateClassPage = () => {
 
             {/* Class Name */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.className} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+              <label htmlFor="class-name" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.className} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
               <input
+                id="class-name"
                 type="text"
                 value={className}
+                aria-invalid={Boolean(errors.className)}
+                aria-describedby={errors.className ? "class-name-error" : undefined}
                 onChange={(e) => {
                   setField("className", e.target.value)
                   clearError("className")
@@ -848,12 +1039,17 @@ const CreateClassPage = () => {
                 placeholder={cc.placeholderClassName || "Enter class name"}
                 className={`w-full h-11 px-4 bg-white dark:bg-[#222222] border ${errors.className ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B]"} outline-none rounded-xl text-sm font-semibold text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500 disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A]`}
               />
+              {errors.className && (
+                <p id="class-name-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.classNameRequired || cc.toastEnterClassName || "Vui lòng nhập tên lớp học."}
+                </p>
+              )}
             </div>
 
             {/* Language & Level Select Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.language} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-language" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.language} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <Dropdown
                   options={languageOptions}
                   value={selectedLanguage}
@@ -867,23 +1063,31 @@ const CreateClassPage = () => {
                   dropdownClassName="w-full"
                   trigger={(isOpen, selectedOption, toggle) => (
                     <button
+                      id="class-language"
                       type="button"
                       onClick={toggle}
+                      aria-invalid={Boolean(errors.selectedLanguage)}
+                      aria-describedby={errors.selectedLanguage ? "class-language-error" : undefined}
                       disabled={isRecoverMode || !!initialCourseId || !!courseId}
                       className={`w-full h-11 px-4 rounded-xl flex items-center justify-between gap-2 transition bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B] cursor-pointer text-sm font-semibold disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A] ${errors.selectedLanguage ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                         }`}
                     >
-                      <span className={selectedLanguage ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-500 font-normal truncate"}>
+                      <span className={selectedLanguage ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-400 font-normal truncate"}>
                         {selectedOption?.label || (selectedLanguage ? getLocalizedLanguageName(selectedLanguage, t) : (c.languagePlaceholder || cc.languagePlaceholder || "—"))}
                       </span>
-                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                     </button>
                   )}
                 />
+                {errors.selectedLanguage && (
+                  <p id="class-language-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.languageRequired || cc.toastSelectLanguage || "Vui lòng chọn ngôn ngữ."}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.level} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-level" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.level} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <Dropdown
                   options={levelOptions}
                   value={level}
@@ -896,19 +1100,27 @@ const CreateClassPage = () => {
                   dropdownClassName="w-full"
                   trigger={(isOpen, selectedOption, toggle) => (
                     <button
+                      id="class-level"
                       type="button"
                       onClick={toggle}
+                      aria-invalid={Boolean(errors.level)}
+                      aria-describedby={errors.level ? "class-level-error" : undefined}
                       disabled={!selectedLanguage || isRecoverMode || isLevelDisabled}
                       className={`w-full h-11 px-4 rounded-xl flex items-center justify-between gap-2 transition bg-white dark:bg-[#222222] border text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B] cursor-pointer text-sm font-semibold disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-gray-100/70 dark:disabled:bg-[#2A2A2A] ${errors.level ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"
                         }`}
                     >
-                      <span className={level ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-500 font-normal truncate"}>
+                      <span className={level ? "text-gray-800 dark:text-gray-100 font-semibold truncate" : "text-gray-400 dark:text-gray-400 font-normal truncate"}>
                         {selectedOption?.label || level || (c.levelPlaceholder || "Eg. A1, B2...")}
                       </span>
-                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-500 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown size={14} className={`text-gray-400 dark:text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                     </button>
                   )}
                 />
+                {errors.level && (
+                  <p id="class-level-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.levelRequired || cc.toastSelectLevel || "Vui lòng chọn trình độ."}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -916,20 +1128,23 @@ const CreateClassPage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Number of Sessions */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.numberOfSessions} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-sessions" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.numberOfSessions} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <div className={`flex items-center bg-white dark:bg-[#222222] border ${errors.sessions ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus-within:border-[#990011] dark:focus-within:border-[#FF6B6B]"} rounded-xl overflow-hidden h-11 transition-all`}>
                   <button
                     type="button"
                     onClick={() => setField("sessions", Math.max(1, (parseInt(sessions, 10) || 1) - 1))}
-                    disabled={recurrence.endCondition === "until"}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
+                    disabled={recurrence.endCondition === "until" || recurrence.frequency === "single"}
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <Minus size={14} />
                   </button>
                   <input
+                    id="class-sessions"
                     type="number"
-                    value={recurrence.endCondition === "until" ? effectiveSessions : sessions}
-                    disabled={recurrence.endCondition === "until"}
+                    aria-invalid={Boolean(errors.sessions)}
+                    aria-describedby={errors.sessions ? "class-sessions-error" : undefined}
+                    value={recurrence.endCondition === "until" || recurrence.frequency === "single" ? effectiveSessions : sessions}
+                    disabled={recurrence.endCondition === "until" || recurrence.frequency === "single"}
                     onChange={(e) => {
                       setField("sessions", Math.max(1, parseInt(e.target.value, 10) || 1))
                       clearError("sessions")
@@ -939,27 +1154,35 @@ const CreateClassPage = () => {
                   <button
                     type="button"
                     onClick={() => setField("sessions", (parseInt(sessions, 10) || 0) + 1)}
-                    disabled={recurrence.endCondition === "until"}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
+                    disabled={recurrence.endCondition === "until" || recurrence.frequency === "single"}
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <Plus size={14} />
                   </button>
                 </div>
+                {errors.sessions && (
+                  <p id="class-sessions-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.sessionsRequired || cc.toastEnterSessions || "Vui lòng nhập số buổi hợp lệ."}
+                  </p>
+                )}
               </div>
 
               {/* Capacity */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.capacity} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
+                <label htmlFor="class-capacity" className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.capacity} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span></label>
                 <div className={`flex items-center bg-white dark:bg-[#222222] border ${errors.capacity ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus-within:border-[#990011] dark:focus-within:border-[#FF6B6B]"} rounded-xl overflow-hidden h-11 transition-all`}>
                   <button
                     type="button"
                     onClick={() => setField("capacity", Math.max(1, (parseInt(capacity, 10) || 1) - 1))}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
                   >
                     <Minus size={14} />
                   </button>
                   <input
+                    id="class-capacity"
                     type="number"
+                    aria-invalid={Boolean(errors.capacity)}
+                    aria-describedby={errors.capacity ? "class-capacity-error" : undefined}
                     value={capacity}
                     onChange={(e) => {
                       setField("capacity", Math.max(1, parseInt(e.target.value, 10) || 1))
@@ -970,11 +1193,16 @@ const CreateClassPage = () => {
                   <button
                     type="button"
                     onClick={() => setField("capacity", (parseInt(capacity, 10) || 0) + 1)}
-                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
+                    className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer"
                   >
                     <Plus size={14} />
                   </button>
                 </div>
+                {errors.capacity && (
+                  <p id="class-capacity-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.capacityRequired || cc.toastEnterCapacity || "Vui lòng nhập sĩ số hợp lệ."}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -998,7 +1226,7 @@ const CreateClassPage = () => {
                     className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-all ${isEditMode
                       ? "cursor-not-allowed opacity-60 bg-gray-100 dark:bg-[#2A2A2A] border-gray-300 dark:border-[#3F3F3F] text-gray-500"
                       : requireMinAttendance
-                        ? "bg-[#990011] dark:bg-[#FF6B6B] border-[#990011] dark:border-[#FF6B6B] text-white dark:text-[#1A1A1A] cursor-pointer"
+                        ? "bg-[#990011] dark:bg-[#B20514] border-[#990011] dark:border-[#B20514] text-white cursor-pointer"
                         : "bg-white dark:bg-[#2A2A2A] border-gray-300 dark:border-[#3F3F3F] hover:border-gray-400 cursor-pointer"
                       }`}
                   >
@@ -1125,7 +1353,7 @@ const CreateClassPage = () => {
                     className="w-full"
                   />
                 </div>
-                <span className="text-gray-400 dark:text-gray-500 font-bold select-none text-base shrink-0 px-0.5">—</span>
+                <span className="text-gray-400 dark:text-gray-400 font-bold select-none text-base shrink-0 px-0.5">—</span>
                 <div className="flex-1 min-w-0">
                   <DateTimePicker
                     dateValue={admissionEnd}
@@ -1141,12 +1369,17 @@ const CreateClassPage = () => {
                   />
                 </div>
               </div>
+              {(errors.admissionStart || errors.admissionEnd) && (
+                <p id="class-admission-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.admissionRequired || cc.toastAdmissionAndStart || "Vui lòng chọn thời gian tuyển sinh."}
+                </p>
+              )}
             </div>
 
             {/* Row 2: Thời gian bắt đầu & Thời gian lưu trữ lớp sau kết thúc */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2 sm:gap-3">
               {/* Col 1: Thời gian bắt đầu */}
-              <div className="flex-1 min-w-0 flex flex-col gap-2">
+              <div ref={startDateSectionRef} className="flex-1 min-w-0 flex flex-col gap-2">
                 <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                   {cc.startDate || "Thời gian bắt đầu"} <span className="text-[#990011] dark:text-[#FF6B6B]">*</span>
                 </label>
@@ -1157,11 +1390,26 @@ const CreateClassPage = () => {
                     setField("startDate", dateStr)
                     setField("startDateHours", timeStr)
                     clearError("startDate")
+                    clearError("startDateMismatch")
                   }}
                   color="#990011"
-                  error={Boolean(errors.startDate)}
+                  error={Boolean(errors.startDate || startDateWeekdayMismatch)}
                   className="w-full"
                 />
+                {errors.startDate && !startDateWeekdayMismatch && !errors.startDateMismatch && (
+                  <p id="class-start-date-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {cc.startDateRequired || cc.toastAdmissionAndStart || "Vui lòng chọn ngày bắt đầu lớp học."}
+                  </p>
+                )}
+                {(startDateWeekdayMismatch || errors.startDateMismatch) && (
+                  <p
+                    role="alert"
+                    className="text-xs font-semibold text-red-600 dark:text-red-400"
+                  >
+                    {cc.startDateWeekdayMismatch ||
+                      "Start date must fall on one of the selected teaching days."}
+                  </p>
+                )}
               </div>
 
               {/* Invisible spacer to match the dash in Row 1 */}
@@ -1178,7 +1426,7 @@ const CreateClassPage = () => {
                       type="button"
                       disabled={(parseInt(retentionDays, 10) || 0) <= 0}
                       onClick={() => setField("retentionDays", Math.max(0, (parseInt(retentionDays, 10) || 0) - 1))}
-                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >
                       <Minus size={14} />
                     </button>
@@ -1197,7 +1445,7 @@ const CreateClassPage = () => {
                       type="button"
                       disabled={(parseInt(retentionDays, 10) || 0) >= 10}
                       onClick={() => setField("retentionDays", Math.min(10, (parseInt(retentionDays, 10) || 0) + 1))}
-                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      className="w-12 h-full bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white flex items-center justify-center transition-all font-bold select-none active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >
                       <Plus size={14} />
                     </button>
@@ -1215,31 +1463,39 @@ const CreateClassPage = () => {
               {!isEditMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white dark:bg-[#222222] rounded-2xl p-4 border border-border dark:border-[#3F3F3F]">
                 <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.recurrenceFrequency || "Repeat"}
-                  <Dropdown value={recurrence.frequency} options={[{ value: "weekly", label: cc.selectedWeekdays || "On selected weekdays" }, { value: "daily", label: cc.daily || "Daily" }]}
+                  <Dropdown value={recurrence.frequency} options={[{ value: "weekly", label: cc.selectedWeekdays || "On selected weekdays" }, { value: "daily", label: cc.daily || "Daily" }, { value: "single", label: cc.singleClass || "One-off class" }]}
                     dropdownClassName="w-full"
                     onChange={frequency => {
                       setField("recurrence", { ...recurrence, frequency })
                       if (frequency === "daily") setField("checkedDays", Object.fromEntries(DAYS_OF_WEEK.map(day => [day.key, true])))
+                      if (frequency === "single" && startDate) {
+                        try {
+                          const dayKey = RECURRENCE_DAYS[parseCalendarDate(startDate).getUTCDay()]
+                          setField("checkedDays", Object.fromEntries(DAYS_OF_WEEK.map(day => [day.key, day.key === dayKey])))
+                        } catch {
+                          // Ignore an incomplete start date until it is valid.
+                        }
+                      }
                     }} />
                 </label>
-                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
+                {recurrence.frequency !== "single" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.repeatEvery || "Repeat every"} ({recurrence.frequency === "daily" ? (cc.recurrenceDaysUnit || "days") : (cc.weeksUnit || "weeks")})
-                  <input type="number" min="1" max="52" value={recurrence.interval} onChange={event => setField("recurrence", { ...recurrence, interval: event.target.value })} className="h-11 px-4 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-gray-100 text-sm" />
-                </label>
-                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
+                  <input type="number" min="1" max={recurrence.frequency === "daily" ? 52 : 4} value={recurrence.interval} onChange={event => setField("recurrence", { ...recurrence, interval: event.target.value })} className="h-11 px-4 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] text-gray-800 dark:text-gray-100 text-sm" />
+                </label>}
+                {recurrence.frequency !== "single" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.recurrenceEnds || "Ends"}
                   <Dropdown value={recurrence.endCondition} options={[{ value: "count", label: cc.afterSessions || "After the number of sessions above" }, { value: "until", label: cc.onDate || "On a date (inclusive)" }]} onChange={endCondition => setField("recurrence", { ...recurrence, endCondition })} dropdownClassName="w-full" />
-                </label>
-                {recurrence.endCondition === "until" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
+                </label>}
+                {recurrence.frequency !== "single" && recurrence.endCondition === "until" && <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex flex-col gap-2">
                   {cc.recurrenceEndDate || "Last teaching date"}
                   <DatePicker selected={parseLocalDateString(recurrence.endDate)} onChange={date => setField("recurrence", { ...recurrence, endDate: toLocalDateString(date) })} minDate={parseLocalDateString(startDate)} />
                 </label>}
                 <p className="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">{cc.scheduleTimezone || "Schedule time zone"}: {userTimeZone}</p>
-                {Number(recurrence.interval) !== 1 && <p role="status" className="text-xs text-amber-700 dark:text-amber-400 sm:col-span-2">{cc.recurrencePreviewOnly || "Intervals greater than one are preview only. Choose an interval of one to create the class."}</p>}
+                {recurrenceEndDateInvalid && <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400 sm:col-span-2">{cc.recurrenceEndDateInvalid || "Recurrence end date must be on or after the start date."}</p>}
               </div>}
 
               {/* Outer Gray Container */}
-              <div className={`bg-white dark:bg-[#222222] rounded-2xl p-4 border ${errors.checkedDays ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"} flex flex-col gap-4`}>
+              <div className={`bg-white dark:bg-[#222222] rounded-2xl p-4 border ${errors.checkedDays || startDateWeekdayMismatch ? "border-red-500 ring-2 ring-red-200 dark:ring-red-900/30" : "border-border dark:border-[#3F3F3F]"} flex flex-col gap-4`}>
                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
                   {cc.chooseDays || "Choose days of the week"}
                 </span>
@@ -1254,11 +1510,16 @@ const CreateClassPage = () => {
                         key={day.key}
                         aria-pressed={isChecked}
                         disabled={!isEditMode && recurrence.frequency === "daily"}
-                        onClick={() => (isEditMode || recurrence.frequency !== "daily") && handleToggleDay(day.key)}
-                        className={`flex flex-col gap-1.5 sm:gap-2 py-2 cursor-pointer select-none transition-all rounded-lg ${isChecked ? "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A]" : "bg-transparent hover:bg-white dark:hover:bg-[#2A2A2A]"
+                        onClick={() => {
+                          if (isEditMode || recurrence.frequency !== "daily") {
+                            handleToggleDay(day.key)
+                            clearError("startDateMismatch")
+                          }
+                        }}
+                        className={`flex flex-col gap-1.5 sm:gap-2 py-2 cursor-pointer select-none transition-all rounded-lg ${isChecked ? "bg-[#990011] dark:bg-[#B20514] text-white" : "bg-transparent hover:bg-white dark:hover:bg-[#2A2A2A]"
                           }`}
                       >
-                        <span className={`text-[10px] font-black uppercase tracking-wider ${isChecked ? "text-white dark:text-[#1A1A1A]" : "text-gray-400 dark:text-gray-500"}`}>
+                        <span className={`text-[10px] font-black uppercase tracking-wider ${isChecked ? "text-white" : "text-gray-400 dark:text-gray-400"}`}>
                           {cc.days?.[day.key]?.short || cc.days?.[day.key]?.code || day.label}
                         </span>
                         <div className="flex justify-center">
@@ -1289,7 +1550,7 @@ const CreateClassPage = () => {
                       <div key={day.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 first:pt-0 border-t border-border dark:border-[#3F3F3F] first:border-t-0">
                         {/* Day badge & label */}
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] font-extrabold text-xs flex items-center justify-center flex-shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-extrabold text-xs flex items-center justify-center flex-shrink-0">
                             {cc.days?.[day.key]?.code || cc.days?.[day.key]?.short || day.code}
                           </div>
                           <span className="text-sm font-bold text-gray-800 dark:text-gray-200">
@@ -1322,11 +1583,21 @@ const CreateClassPage = () => {
                   })}
                 </div>
               </div>
+              {errors.checkedDays && (
+                <p id="class-days-error" role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.daysRequired || cc.toastSelectSchedule || "Vui lòng chọn ít nhất một ngày dạy."}
+                </p>
+              )}
+              {invalidTimeSlotDays.length > 0 && (
+                <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  {cc.toastInvalidScheduleTime || "Each class must end after it starts."}
+                </p>
+              )}
             </div>
           </div>
 
           {/* RIGHT COLUMN: Description, Fees & Invite (Span 2 of 5) */}
-          <div className="lg:col-span-2 flex flex-col gap-5">
+          <div className="xl:col-span-2 flex flex-col gap-5">
 
             {/* Class Thumbnail */}
             <div className="flex flex-col gap-2">
@@ -1352,19 +1623,24 @@ const CreateClassPage = () => {
                   className="hidden"
                   onChange={handleThumbnailFileChange}
                 />
-                {thumbnailPreview ? (
+                {safeThumbnailPreviewUrl && !thumbnailError ? (
                   <div className="relative w-full max-h-[190px] flex justify-center overflow-hidden rounded-xl">
-                    <img src={thumbnailPreview} alt="Class thumbnail preview" className="object-contain max-h-[180px]" />
+                    <img
+                      src={safeThumbnailPreviewUrl}
+                      alt="Class thumbnail preview"
+                      onError={() => setFailedThumbnailUrl(safeThumbnailPreviewUrl)}
+                      className="object-contain max-h-[180px]"
+                    />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus:opacity-100 flex items-center justify-center text-white font-semibold text-sm transition-opacity rounded-xl">
                       {cc.changeThumbnail || "Change image"}
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-[#2A2A2A] flex items-center justify-center text-gray-400 dark:text-gray-500 group-hover:scale-105 transition-transform">
+                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-[#2A2A2A] flex items-center justify-center text-gray-400 dark:text-gray-400 group-hover:scale-105 transition-transform">
                       <Upload size={20} />
                     </div>
-                    <div className="text-xs text-gray-400 dark:text-gray-500 font-semibold space-y-1">
+                    <div className="text-xs text-gray-400 dark:text-gray-400 font-semibold space-y-1">
                       <p>{c.avatarDesc1 || "Supports PNG, JPEG, and WebP."}</p>
                       <p>{c.avatarDesc2 || "File size must be under 5MB"}</p>
                     </div>
@@ -1377,7 +1653,8 @@ const CreateClassPage = () => {
             <div className="flex flex-col gap-2">
               <label className="text-xs font-extrabold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cc.classDescription || "Mô tả lớp học"}</label>
               <Editor
-                tinymceScriptSrc="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js"
+                key={`tinymce-${resolvedTheme}`}
+                tinymceScriptSrc="/tinymce/tinymce.min.js"
                 value={description}
                 disabled={isRecoverMode}
                 onEditorChange={(newContent) => {
@@ -1392,11 +1669,7 @@ const CreateClassPage = () => {
                   toolbar:
                     "bold italic underline strikethrough | emoticons link | bullist numlist | removeformat",
                   placeholder: cc.placeholderDescription || "Enter class description (optional)",
-                  skin: document.documentElement.classList.contains("dark") ? "oxide-dark" : "oxide",
-                  content_css: document.documentElement.classList.contains("dark") ? "dark" : "default",
-                  content_style: document.documentElement.classList.contains("dark")
-                    ? "body { font-family: Inter, sans-serif; font-size: 14px; color: #f3f4f6; background-color: #1A1A1A; }"
-                    : "body { font-family: Inter, sans-serif; font-size: 14px; color: #1f2937; }",
+                  ...getTinyMceThemeInit(isDark),
                   readonly: isRecoverMode,
                 }}
               />
@@ -1414,7 +1687,7 @@ const CreateClassPage = () => {
                     placeholder="850.000"
                     className={`w-full h-11 pl-4 pr-12 bg-white dark:bg-[#222222] border rounded-xl outline-none text-sm font-extrabold text-gray-800 dark:text-gray-100 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500 ${feeNum < minFee ? "border-[#e11d48]" : "border-border dark:border-[#3F3F3F] hover:border-gray-300 dark:hover:border-gray-600 focus:border-[#990011] dark:focus:border-[#FF6B6B]"}`}
                   />
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 font-extrabold text-xs">VND</span>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-400 font-extrabold text-xs">VND</span>
                 </div>
               </div>
 
@@ -1427,16 +1700,17 @@ const CreateClassPage = () => {
                     disabled
                     className="w-full h-11 pl-4 pr-12 bg-primaryBg/40 dark:bg-[#2A2A2A] border border-transparent rounded-xl text-sm font-extrabold text-gray-500 dark:text-gray-400 cursor-not-allowed"
                   />
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-450 dark:text-gray-500 font-extrabold text-xs">VND</span>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-extrabold text-xs">VND</span>
                 </div>
               </div>
             </div>
 
             {/* Platform Fee info message */}
-            <div className="flex gap-2 text-[10px] text-gray-400 dark:text-gray-400 font-bold items-start bg-gray-50/40 dark:bg-[#222222] p-2.5 rounded-xl border border-border dark:border-[#3F3F3F]">
-              <Info size={13} className="text-[#990011] dark:text-[#FF6B6B] flex-shrink-0 mt-0.5" />
-              <span>{labelCommissionNote}</span>
-            </div>
+            <CommissionNotice
+              language={language}
+              message={labelCommissionNote}
+              linkLabel={cc.commissionPolicyLink || "Xem chi tiết điều kiện"}
+            />
 
             {/* Minimum Tuition Fee warning message */}
             {feeNum < minFee && (
@@ -1466,7 +1740,7 @@ const CreateClassPage = () => {
         </div>
 
         {/* BOTTOM ACTION BAR */}
-        <div className={`flex flex-col sm:flex-row ${isEditMode ? "justify-end" : "justify-between"} items-stretch sm:items-center gap-4 sm:gap-6 pt-6 border-t border-border dark:border-[#3F3F3F] mt-auto w-full`}>
+        <div className={`mb-4 flex flex-col sm:flex-row ${isEditMode ? "justify-end" : "justify-between"} items-stretch sm:items-center gap-4 sm:gap-6 pt-6 border-t border-border dark:border-[#3F3F3F] mt-auto w-full`}>
           {/* Left Side: Fee detail (only shown when creating a new class) */}
           {!isEditMode && (
             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -1487,7 +1761,7 @@ const CreateClassPage = () => {
               />
               <div className="flex flex-col gap-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest leading-none">
+                  <span className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-widest leading-none">
                     {cc.classOpeningFee || "CLASS OPENING FEE"}
                   </span>
                   <InfoTooltip
@@ -1534,7 +1808,7 @@ const CreateClassPage = () => {
               )}
               <button
                 type="button"
-                onClick={() => navigate("/workspace/classes/all-classes")}
+                onClick={() => confirmLeave(() => navigate("/workspace/classes/all-classes"))}
                 disabled={isFormBusy}
                 className="flex-1 sm:flex-initial h-11 px-6 border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-[#FF6B6B]/10 font-bold text-xs rounded-full transition-all active:scale-95 flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
@@ -1546,7 +1820,7 @@ const CreateClassPage = () => {
             <button
               type="submit"
               disabled={isFormBusy}
-              className="w-full sm:w-auto h-11 px-7 bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] text-white dark:text-[#1A1A1A] font-bold text-xs rounded-full transition-all active:scale-95 shadow-sm hover:shadow-md flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+              className="w-full sm:w-auto h-11 px-7 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold text-xs rounded-full transition-all active:scale-95 shadow-sm hover:shadow-md flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isEditMode
                 ? (cc.saveChanges || "Save Changes")

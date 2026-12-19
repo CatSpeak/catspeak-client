@@ -41,7 +41,7 @@ const EventCard = ({ event, onClick }) => {
   return (
     <div
       onClick={() => onClick && onClick(event)}
-      className={`max-w-[290px] w-full h-fit p-4 space-y-2 rounded-xl border relative transition-shadow ${darkClass} ${onClick ? 'cursor-pointer hover:shadow-md' : ''}`}
+      className={`w-full h-fit p-4 space-y-2 rounded-xl border relative transition-shadow ${darkClass} ${onClick ? 'cursor-pointer hover:shadow-md' : ''}`}
       style={{ backgroundColor: background, borderColor: border || 'transparent' }}
     >
       {/* Heading */}

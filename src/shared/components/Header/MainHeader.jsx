@@ -6,6 +6,7 @@ import GuestSettingsControls from "./GuestSettingsControls"
 import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
 import ThemeToggle from "@/shared/components/ui/ThemeToggle"
 import { useAuth } from "@/features/auth"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 // Extracted Components
 import CommunitySwitcher from "./CommunitySwitcher"
@@ -17,6 +18,7 @@ import { IconButton } from "../ui/buttons"
 
 const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
   const { isAuthenticated: isLoggedIn } = useAuth()
+  const { t } = useLanguage()
   const location = useLocation()
 
   const [scrolled, setScrolled] = useState(false)
@@ -44,20 +46,21 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
   return (
     <header
-      className={`sticky top-0 z-40 h-14 transition-all duration-300 border-b border-border dark:border-darkBorder ${
+      className={`sticky top-0 z-40 h-14 transition-shadow duration-200 border-b border-border dark:border-darkBorder ${
         scrolled
           ? "bg-white/90 dark:bg-[#0F0F0F]/90 backdrop-blur-md shadow-sm"
           : "bg-white dark:bg-[#0F0F0F]"
       }`}
     >
-      <div className="flex w-full h-full items-center justify-between px-1">
+      <div className="flex w-full h-full items-center justify-between gap-2 px-1">
         {/* Left Section: Mobile Menu + Community Switcher + Online count */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {showSidebar && (
             <IconButton
               onClick={handleDrawerToggle}
               variant="ghost"
-              className="lg:hidden"
+              className="lg:hidden shrink-0"
+              data-tour="mobile-menu-trigger"
             >
               <Menu />
             </IconButton>
@@ -66,7 +69,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           {/* Logo */}
           <Link
             to="/"
-            className={`flex items-center gap-2 ${
+            className={`flex items-center gap-2 shrink-0 ${
               showSidebar ? "lg:hidden" : "flex"
             }`}
           >
@@ -85,17 +88,17 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
           {/* Learning path title or Community Switcher */}
           {location.pathname.includes("/learning-path") ? (
-            <div className="hidden lg:flex items-center gap-2.5">
-              <LayoutGrid className="w-5 h-5 text-cath-red-700" />
-              <span className="text-base font-bold text-gray-900 tracking-tight">
-                Lộ trình 5 ngày
+            <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+              <LayoutGrid className="w-5 h-5 shrink-0 text-cath-red-700 dark:text-[#FF7A8A]" />
+              <span className="text-base font-bold text-gray-900 dark:text-white tracking-tight truncate">
+                {t?.nav?.learningPath || "Lộ trình 5 ngày"}
               </span>
             </div>
           ) : (
             <>
               {/* Community Switcher Dropdown (Desktop only, drawer handles mobile/tablet) */}
               {showSidebar && (
-                <div className="hidden lg:block" data-tour="community-switcher">
+                <div className="hidden lg:block shrink-0" data-tour="community-switcher">
                   <CommunitySwitcher />
                 </div>
               )}
@@ -107,8 +110,8 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
         </div>
 
         {/* Right Section: Search + Filter + Lang + User */}
-        {/* min-w-0 + flex-1: ô tìm kiếm co lại thay vì đẩy chuông/chat/avatar ra ngoài mép (BUG-PT-17) */}
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+        {/* shrink-0: giữ cụm điều khiển bên phải không co đè sang trái lên OnlinePresence */}
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
           {/* Search */}
           <div data-tour="header-search-filter">
             <HeaderSearchBar />
@@ -117,12 +120,12 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           {isLoggedIn ? (
             <>
               {/* Language flag */}
-              <div className="hidden lg:block" data-tour="language-switcher">
+              <div className="hidden md:block" data-tour="language-switcher">
                 <LanguageSwitcher />
               </div>
 
-              {/* Theme Toggle - Visible on lg screens, centralized inside profile on smaller screens */}
-              <div className="hidden lg:block">
+              {/* Theme Toggle - Visible on md screens, centralized inside profile on smaller screens */}
+              <div className="hidden md:block">
                 <ThemeToggle />
               </div>
 

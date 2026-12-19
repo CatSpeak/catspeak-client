@@ -1,31 +1,57 @@
 import React, { useState, useRef, useEffect } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import {
   useUpdatePostMutation,
   useDeletePostMutation,
 } from "../../../store/api/social/profilePostsApi"
+import {
+  useLazyGetPostBySlugQuery,
+  useLazyGetPostByIdQuery,
+  useReportPostMutation,
+} from "@/store/api/social/postsApi"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import useSharePost from "@/shared/hooks/useSharePost"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import FluentCard from "@/shared/components/ui/FluentCard"
-import PostEditorModal from "./PostEditorModal"
 import PostMediaGallery from "./PostMediaGallery"
 import ShareModal from "@/features/news/components/ShareModal"
 import CommentsSection from "@/features/news/components/CommentsSection"
 import PostContent from "@/features/news/components/PostContent"
+import HighlightedText from "@/features/news/components/HighlightedText"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import PostHeader from "./PostHeader"
 import PostActionBar from "./PostActionBar"
 import ReactionStackedBadges from "@/features/news/components/ReactionStackedBadges"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatCountUnit } from "@/shared/utils/pluralize"
 
-const ProfilePostCard = ({ post, isOwnProfile }) => {
-  const navigate = useNavigate()
+// TinyMCE is heavy and is never needed while browsing the feed: only load the
+// editor when the user actually opens it.
+const PostEditorModal = React.lazy(() => import("./PostEditorModal"))
+
+const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClick = null }) => {
   const { lang: paramLang } = useParams()
   const { t, language } = useLanguage()
   const currentLang = paramLang || language || "vi"
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
+  const { user, isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
+  const [reportPost, { isLoading: isReporting }] = useReportPostMutation()
+
+  const currentUserId = user?.accountId ?? user?.id ?? user?.userId
+  const postAuthorId = post?.accountId ?? post?.authorId ?? post?.userId
+  const isPostOwner =
+    currentUserId != null &&
+    postAuthorId != null &&
+    String(currentUserId) === String(postAuthorId)
+  const isOfficialNews =
+    Number(post?.postType) === 1 ||
+    String(post?.postType || "").toLowerCase() === "communityarticle"
   const [isExpanded, setIsExpanded] = useState(false)
   const [isOverflowing, setIsOverflowing] = useState(false)
   const contentRef = useRef(null)
@@ -36,6 +62,13 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
   const excerpt = post?.excerpt || post?.Excerpt || null
   const hasRichContent = Boolean(post?.content || contentUrl)
   const hasContent = Boolean(hasRichContent || excerpt)
+  // ISS-68: only explicitly Public posts may bypass the Bearer media gateway.
+  const isPublicPost =
+    !post?.privacy || String(post.privacy).toLowerCase() === "public"
+  const articlePath =
+    post?.slug || post?.postId
+      ? `/${currentLang}/cat-speak/news/${post.slug || post.postId}`
+      : null
 
   useEffect(() => {
     const el = contentRef.current
@@ -52,8 +85,10 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
     observer.observe(el)
     return () => observer.disconnect()
   }, [post?.content, contentUrl, excerpt, isExpanded])
+
   const {
     shareUrl,
+    sharePreview,
     isShareModalOpen,
     setIsShareModalOpen,
     handleShare: triggerShare,
@@ -62,6 +97,43 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
   const [updatePost, { isLoading: isUpdating }] = useUpdatePostMutation()
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation()
   const { handleReact } = usePostReaction(post)
+
+  const [
+    triggerGetPostBySlug,
+    { data: slugPostData, isLoading: isLoadingSlug },
+  ] = useLazyGetPostBySlugQuery()
+  const [
+    triggerGetPostById,
+    { data: idPostData, isLoading: isLoadingId },
+  ] = useLazyGetPostByIdQuery()
+
+  const loadedPost =
+    slugPostData?.data ?? slugPostData ?? idPostData?.data ?? idPostData ?? null
+  const loadedContent =
+    loadedPost?.content || loadedPost?.Content || null
+  const loadedContentUrl =
+    loadedPost?.contentUrl || loadedPost?.ContentUrl || null
+  const isLoadingFullPost = isLoadingSlug || isLoadingId
+
+  const excerptEndsWithEllipsis =
+    typeof excerpt === "string" && excerpt.trimEnd().endsWith("...")
+  const showExpandButton =
+    isExpanded ||
+    isOverflowing ||
+    (!loadedContent && !post?.content && excerptEndsWithEllipsis)
+
+  const handleToggleExpand = () => {
+    const nextExpanded = !isExpanded
+    setIsExpanded(nextExpanded)
+
+    if (nextExpanded && !contentUrl && !post?.content && !loadedContent) {
+      if (post?.slug) {
+        triggerGetPostBySlug(post.slug)
+      } else if (post?.postId || post?.id) {
+        triggerGetPostById(post.postId || post.id)
+      }
+    }
+  }
 
   const handleUpdatePost = async (formData) => {
     await updatePost({ postId: post.postId, formData }).unwrap()
@@ -78,7 +150,7 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
   }
 
   const handleShare = (e) => {
-    triggerShare(e, post?.postId)
+    triggerShare(e, post)
   }
 
   return (
@@ -90,24 +162,37 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
             isOwnProfile={isOwnProfile}
             onEdit={() => setIsEditing(true)}
             onDelete={() => setIsDeleteModalOpen(true)}
+            canReport={!isOwnProfile && !isPostOwner && !isOfficialNews}
+            onReport={() => {
+              if (!isAuthenticated) {
+                openAuthModal("login")
+                return
+              }
+              setIsReportModalOpen(true)
+            }}
+            canSave
+            onShare={handleShare}
           />
 
           {post.title && post.title !== "Untitled" && (
-            <h4
-              onClick={() => {
-                if (post.slug || post.postId) {
-                  navigate(
-                    `/${currentLang}/cat-speak/news/${post.slug || post.postId}`,
-                  )
-                }
-              }}
-              className={`text-2xl font-bold ${
-                post.slug || post.postId
-                  ? "cursor-pointer hover:text-cath-red-700 dark:hover:text-red-400 transition-colors"
-                  : ""
-              }`}
-            >
-              {post.title}
+            <h4 className="text-lg sm:text-xl font-bold leading-snug">
+              {searchKeyword ? (
+                <HighlightedText
+                  text={post.title}
+                  keyword={searchKeyword}
+                  searchKeyword={searchKeyword}
+                  onHashtagClick={onHashtagClick}
+                />
+              ) : articlePath ? (
+                <Link
+                  to={articlePath}
+                  className="hover:text-cath-red-700 dark:hover:text-red-400 transition-colors"
+                >
+                  {post.title}
+                </Link>
+              ) : (
+                post.title
+              )}
             </h4>
           )}
 
@@ -118,9 +203,17 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
                 className={!isExpanded ? "line-clamp-2 overflow-hidden" : ""}
               >
                 <PostContent
-                  html={isExpanded ? post?.content : post?.content || excerpt}
-                  contentUrl={isExpanded ? contentUrl : null}
+                  html={
+                    isExpanded
+                      ? loadedContent || post?.content
+                      : post?.content || excerpt
+                  }
+                  contentUrl={
+                    isExpanded ? contentUrl || loadedContentUrl : null
+                  }
                   fallback={excerpt}
+                  searchKeyword={searchKeyword}
+                  onHashtagClick={onHashtagClick}
                   className={
                     !isExpanded
                       ? "text-sm text-secondary dark:text-neutral-300"
@@ -129,10 +222,17 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
                 />
               </div>
 
-              {(isOverflowing || isExpanded) && (
+              {isExpanded && isLoadingFullPost && (
+                <div className="py-2 flex items-center gap-2 text-xs text-secondary dark:text-neutral-400">
+                  <span className="w-3.5 h-3.5 border-2 border-cath-red-700 dark:border-red-400 border-t-transparent rounded-full animate-spin" />
+                  <span>{t.common?.loading || "Đang tải nội dung..."}</span>
+                </div>
+              )}
+
+              {showExpandButton && (
                 <button
                   type="button"
-                  onClick={() => setIsExpanded((prev) => !prev)}
+                  onClick={handleToggleExpand}
                   className="relative inline-block mt-1 text-sm font-semibold text-cath-red-700 dark:text-red-400 hover:text-cath-red-800 dark:hover:text-red-300 hover:underline focus:outline-none cursor-pointer touch-manipulation before:absolute before:top-1/2 before:-translate-y-1/2 before:left-1/2 before:-translate-x-1/2 before:min-w-[48px] before:w-full before:h-12 before:content-['']"
                 >
                   {isExpanded
@@ -143,20 +243,26 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
             </div>
           )}
 
-          <PostMediaGallery media={post.media} />
+          <PostMediaGallery media={post.media} isPublicPost={isPublicPost} />
 
           <div className="flex items-center justify-between text-sm text-secondary dark:text-[#AAAAAA]">
             <span>
               {typeof post?.viewCount === "number"
                 ? post.viewCount.toLocaleString()
                 : post?.viewCount || 0}{" "}
-              {t.profile?.post?.header?.views || "lượt xem"}
+              {formatCountUnit(
+                post?.viewCount || 0,
+                t.profile?.post?.header?.view || "view",
+                t.profile?.post?.header?.views || "views",
+                language,
+              )}
             </span>
 
             <ReactionStackedBadges
               postId={post?.postId || post?.id}
               reactions={post?.reactions}
               totalReactions={post?.totalReactions}
+              topReactionTypes={post?.topReactionTypes}
             />
           </div>
         </div>
@@ -179,47 +285,77 @@ const ProfilePostCard = ({ post, isOwnProfile }) => {
         )}
       </FluentCard>
 
-      <ShareModal
-        open={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-        shareUrl={shareUrl}
-      />
+      {isShareModalOpen && (
+        <ShareModal
+          open={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          shareUrl={shareUrl}
+          preview={sharePreview}
+        />
+      )}
 
-      <PostEditorModal
-        isOpen={isEditing}
-        onClose={() => setIsEditing(false)}
-        initialTitle={post.title || ""}
-        initialSlug={post.slug || ""}
-        initialContent={post.content || ""}
-        initialPrivacy={post.privacy || "Public"}
-        initialLanguageCommunity={post.languageCommunity || "All"}
-        initialMedias={post.media || []}
-        isEditMode={true}
-        isSubmitting={isUpdating}
-        onSubmit={handleUpdatePost}
-      />
+      {isEditing && (
+        <React.Suspense fallback={null}>
+          <PostEditorModal
+            isOpen={isEditing}
+            onClose={() => setIsEditing(false)}
+            initialTitle={post.title || ""}
+            initialSlug={post.slug || ""}
+            initialContent={post.content || ""}
+            initialPrivacy={post.privacy || "Public"}
+            initialLanguageCommunity={post.languageCommunity || "All"}
+            initialMedias={post.media || []}
+            isEditMode={true}
+            isSubmitting={isUpdating}
+            onSubmit={handleUpdatePost}
+          />
+        </React.Suspense>
+      )}
 
-      <ConfirmationModal
-        open={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleConfirmDelete}
-        title={
-          t.profile?.post?.deleteTitle ||
-          t.profile?.post?.header?.delete ||
-          "Xóa bài viết"
+      {isDeleteModalOpen && (
+        <ConfirmationModal
+          open={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          onConfirm={handleConfirmDelete}
+          title={
+            t.profile?.post?.deleteTitle ||
+            t.profile?.post?.header?.delete ||
+            "Xóa bài viết"
+          }
+          message={
+            t.profile?.post?.deleteConfirm || "Bạn có chắc muốn xóa bài viết này?"
+          }
+          confirmText={
+            t.profile?.post?.deleteBtn || t.profile?.post?.header?.delete || "Xóa"
+          }
+          cancelText={t.profile?.post?.editor?.cancel || "Hủy"}
+          confirmVariant="destructive"
+          isPending={isDeleting}
+        />
+      )}
+
+      <ContentReportModal
+        open={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        isLoading={isReporting}
+        question={
+          language === "vi"
+            ? "Tại sao bạn báo cáo bài viết này?"
+            : "Why are you reporting this post?"
         }
-        message={
-          t.profile?.post?.deleteConfirm || "Bạn có chắc muốn xóa bài viết này?"
-        }
-        confirmText={
-          t.profile?.post?.deleteBtn || t.profile?.post?.header?.delete || "Xóa"
-        }
-        cancelText={t.profile?.post?.editor?.cancel || "Hủy"}
-        confirmVariant="destructive"
-        isPending={isDeleting}
+        onSubmit={async ({ category, reasonKey, description }) => {
+          const targetPostId = post?.postId || post?.id
+          if (!targetPostId) return
+          await reportPost({
+            postId: targetPostId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap()
+        }}
       />
     </>
   )
 }
 
-export default ProfilePostCard
+export default React.memo(ProfilePostCard)

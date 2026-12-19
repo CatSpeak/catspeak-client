@@ -1,5 +1,67 @@
 import { baseApi } from "./baseApi"
 
+// Backend contract: `RoomChatIn.conversations` accepts at most the last 20 turns.
+export const MAX_ROOM_CHAT_CONVERSATIONS = 20
+
+const cleanOptionalText = (value) => {
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/**
+ * Builds the room-chat request body shared by the public and private AI
+ * endpoints. Room metadata fields are optional *fallbacks* only: the AI service
+ * fetches the authoritative room context from the core API and never lets these
+ * client values override server data.
+ *
+ * The conversation history is sanitized and clamped to the API maximum so a
+ * long thread can never trip validation.
+ */
+export const buildRoomChatPayload = ({
+  roomName,
+  message,
+  conversations = [],
+  language,
+  tier,
+  roomTitle,
+  topic,
+  description,
+  requiredLevel,
+} = {}) => {
+  const safeConversations = Array.isArray(conversations)
+    ? conversations
+        .filter(
+          (turn) =>
+            turn &&
+            (turn.role === "user" || turn.role === "assistant") &&
+            typeof turn.content === "string" &&
+            turn.content.trim().length > 0,
+        )
+        .slice(-MAX_ROOM_CHAT_CONVERSATIONS)
+    : []
+
+  const payload = {
+    roomName: cleanOptionalText(roomName) || "General",
+    message: typeof message === "string" ? message : "",
+    conversations: safeConversations,
+    language: cleanOptionalText(language) || "en",
+    tier: cleanOptionalText(tier) || "Free",
+  }
+
+  const safeTitle = cleanOptionalText(roomTitle)
+  const safeTopic = cleanOptionalText(topic)
+  const safeDescription = cleanOptionalText(description)
+  const safeRequiredLevel = cleanOptionalText(requiredLevel)
+
+  if (safeTitle) payload.roomTitle = safeTitle
+  if (safeTopic) payload.topic = safeTopic
+  if (safeDescription) payload.description = safeDescription
+  if (safeRequiredLevel) payload.requiredLevel = safeRequiredLevel
+
+  return payload
+}
+
 export const aiApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // Send a message to public AI
@@ -35,4 +97,3 @@ export const {
   useChatPrivateAiMutation,
   useGetRoomChatQuotaQuery,
 } = aiApi
-

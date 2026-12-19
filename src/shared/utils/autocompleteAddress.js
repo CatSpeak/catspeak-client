@@ -2,6 +2,7 @@ const API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY;
 
 export async function autocompleteAddress(text) {
   if (!text?.trim()) return [];
+  if (!API_KEY?.trim()) return [];
 
   const url =
     `https://api.geoapify.com/v1/geocode/autocomplete` +

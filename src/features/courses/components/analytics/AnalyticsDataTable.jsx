@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetAllClassesQuery, useLazyGetAllClassesQuery } from "@/store/api/coursesApi"
+import { getEnrolledClassCount } from "../../utils/courseUtils"
 
 const EXPAND_PAGE_SIZE = 5
 
@@ -80,7 +81,7 @@ const ClassExpandRow = ({ courseId, colSpan, pageSize = EXPAND_PAGE_SIZE }) => {
               </thead>
               <tbody>
                 {classes.map((cl) => {
-                  const studentCount = cl.studentCount ?? cl.enrolledStudents ?? 0
+                  const studentCount = getEnrolledClassCount(cl) ?? 0
                   const completed = cl.progress?.completedSessions ?? cl.completedSessions ?? 0
                   const totalSessions = cl.progress?.totalSessions ?? cl.totalSessions ?? 0
                   const progressStr = `${completed}/${totalSessions}`

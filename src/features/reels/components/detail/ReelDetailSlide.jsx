@@ -9,7 +9,8 @@ import ReelPlaylistModal from "../modals/ReelPlaylistModal"
 import useFullscreen from "../../hooks/useFullscreen"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation } from "@/store/api/reelsApi"
+import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation, useReportReelCommentMutation } from "@/store/api/reelsApi"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import { useReelInteractions } from "../../hooks/useReelInteractions"
 import { useVideoPlayback } from "../../hooks/useVideoPlayback"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
@@ -47,6 +48,8 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
   const [commentText, setCommentText] = useState("")
   const [showPlaylistModal, setShowPlaylistModal] = useState(false)
   const [replyTarget, setReplyTarget] = useState(null)
+  const [reportingComment, setReportingComment] = useState(null)
+  const [reportReelComment, { isLoading: isReportingComment }] = useReportReelCommentMutation()
   const { isFullscreen, toggleFullscreen } = useFullscreen()
 
   const {
@@ -138,6 +141,14 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
 
   const handleDelete = (commentId) => handleCommentDelete(commentId)
 
+  const handleReportComment = useCallback((comment) => {
+    if (!isAuthenticated) {
+      openAuthModal()
+      return
+    }
+    setReportingComment(comment)
+  }, [isAuthenticated, openAuthModal, setReportingComment])
+
   const handlePostComment = (e) => {
     e.preventDefault()
     handleCommentSubmit(commentText, replyTarget, () => {
@@ -156,6 +167,17 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
         <div className="relative shrink-0 h-[45vh] md:h-auto md:flex-1 lg:flex-[1.5] bg-[#111] flex flex-col justify-center min-w-0 group">
           {hasVideo ? (
             <>
+              {reel.thumbnailUrl && (
+                <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                  <img
+                    src={reel.thumbnailUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover blur-2xl scale-110 opacity-50"
+                  />
+                </div>
+              )}
+
               {/* Top bar: Volume (left) inside video container */}
               <div className="absolute top-4 left-4 z-20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                 <VolumeSlider
@@ -166,21 +188,20 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
                 />
               </div>
 
-              {/* Video element */}
+              {/* Video element (playback strictly controlled by useVideoPlayback to prevent native C++ autoplay after unmount) */}
               <video
                 ref={videoRef}
                 src={reel.videoUrl}
                 preload={shouldPreload ? "auto" : "metadata"}
                 poster={reel.thumbnailUrl || undefined}
                 muted={isEffectivelyMuted}
-                autoPlay={isActive}
                 loop
                 playsInline
                 onClick={handlePlayPause}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onTimeUpdate={handleTimeUpdate}
-                className="block w-full h-full object-contain bg-[#111] cursor-pointer"
+                className="relative z-10 block w-full h-full object-contain bg-transparent cursor-pointer"
               />
 
               {/* Play overlay — shown when paused */}
@@ -276,6 +297,7 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
                     currentUser={currentUser}
                     onReply={handleReply}
                     onDelete={handleDelete}
+                    onReport={handleReportComment}
                   />
                 ))}
               </div>
@@ -354,6 +376,22 @@ const ReelDetailSlide = React.memo(function ReelDetailSlide({
           onClose={() => setShowPlaylistModal(false)}
         />
       )}
+
+      <ContentReportModal
+        open={Boolean(reportingComment)}
+        onClose={() => setReportingComment(null)}
+        isLoading={isReportingComment}
+        onSubmit={async ({ category, reasonKey, description }) => {
+          if (!reportingComment?.reelCommentId) return
+          await reportReelComment({
+            reelId: reel.id,
+            commentId: reportingComment.reelCommentId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap()
+        }}
+      />
     </div>
   )
 })

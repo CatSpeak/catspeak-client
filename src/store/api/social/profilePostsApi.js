@@ -9,16 +9,24 @@ export const profilePostsApi = socialApi.injectEndpoints({
         url: `/Post/user/${accountId}`,
         params: { page, pageSize },
       }),
+      // The first fetch with an empty cache does not call merge(), so hasMore
+      // must also be derived from the raw batch here.
+      transformResponse: (response, _meta, arg) => ({
+        ...response,
+        hasMore: (response?.data?.length ?? 0) >= (arg?.pageSize ?? 10),
+      }),
       providesTags: ["Post"],
       serializeQueryArgs: ({ queryArgs }) => {
         return `getUserTimelinePosts-${queryArgs.accountId}`
       },
       merge: (currentCache, newItems, { arg }) => {
         const page = arg?.page ?? 1
+        const batch = newItems?.data || []
+        currentCache.hasMore = batch.length >= (arg?.pageSize ?? 10)
         if (page === 1) {
-          currentCache.data = newItems?.data || []
+          currentCache.data = batch
         } else {
-          const newPosts = (newItems?.data || []).filter(
+          const newPosts = batch.filter(
             (newPost) =>
               !currentCache.data.some((p) => p.postId === newPost.postId),
           )

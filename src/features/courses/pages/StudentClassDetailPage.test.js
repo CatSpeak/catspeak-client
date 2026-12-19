@@ -70,6 +70,18 @@ test("the locked lecture hall shows recovery actions instead of a blank screen",
   assert.equal(fixture.tabs.tabs.find((tab) => tab.value === "grading").locked, true)
 })
 
+test("owner preview unlocks classroom tabs without a student enrollment", () => {
+  const html = render({
+    data: { id: 17, isEnrolled: false, isOwner: true },
+    search: "tab=grading",
+  })
+
+  assert.equal(fixture.tabs.activeTab, "grading")
+  assert.equal(fixture.tabs.tabs.find((tab) => tab.value === "grading").locked, false)
+  assert.match(html, /Private classroom content/)
+  assert.doesNotMatch(html, /Access has not been confirmed/)
+})
+
 test("confirmed enrollment opens the requested grading tab", () => {
   const html = render({ data: { id: 17, isEnrolled: true }, search: "tab=grading" })
   assert.equal(fixture.tabs.activeTab, "grading")

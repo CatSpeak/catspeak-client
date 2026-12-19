@@ -1,22 +1,158 @@
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
+import { useSelector } from "react-redux"
 import { RoomEvent } from "livekit-client"
 import { useConversationThreads } from "./useConversationThreads"
 import { flattenAiInteractions } from "../utils/flattenAiInteractions"
+import { unwrapAiAnswerPayload } from "../utils/aiAnswerPayload"
 import {
   getInitialMeetingSuggestions,
   getMoreMeetingSuggestions,
 } from "../utils/meetingSuggestionHelpers"
 
+export const AI_CHAT_STORAGE_PREFIX = "catspeak_ai_chat:"
+export const MAX_AI_CHAT_STORAGE_ENTRIES = 50
+
+const AI_PREFIX_REGEX =
+  /^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi
+
+const hasSessionStorage = () => {
+  try {
+    return typeof sessionStorage !== "undefined" && sessionStorage !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Builds the per-call storage bucket: account + room + LiveKit session.
+ */
+export const buildAiChatStorageKey = ({
+  accountId,
+  roomId,
+  sessionId,
+} = {}) =>
+  `${AI_CHAT_STORAGE_PREFIX}${accountId ?? "anon"}:${roomId ?? "room"}:${
+    sessionId ?? "session"
+  }`
+
+const isStorableInteraction = (item) =>
+  Boolean(item) &&
+  typeof item === "object" &&
+  typeof item.id === "string" &&
+  (item.type === "interaction" || item.type === "starter-greeting")
+
+/**
+ * Reads persisted AI interactions. Fails closed on corrupt JSON, a non-array
+ * payload, or storage access errors.
+ */
+export const readStoredAiInteractions = (storageKey) => {
+  if (!storageKey || !hasSessionStorage()) return []
+  try {
+    const raw = sessionStorage.getItem(storageKey)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(isStorableInteraction).slice(-MAX_AI_CHAT_STORAGE_ENTRIES)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Persists at most the newest 50 interactions. `QuotaExceededError` drops the
+ * bucket instead of throwing into the render tree.
+ */
+export const persistAiChatInteractions = (storageKey, interactions) => {
+  if (!storageKey || !hasSessionStorage()) return
+  try {
+    const entries = Array.isArray(interactions)
+      ? interactions.filter(isStorableInteraction).slice(-MAX_AI_CHAT_STORAGE_ENTRIES)
+      : []
+    sessionStorage.setItem(storageKey, JSON.stringify(entries))
+  } catch (error) {
+    try {
+      sessionStorage.removeItem(storageKey)
+    } catch {
+      /* ignore nested storage errors */
+    }
+    if (typeof console !== "undefined") {
+      console.warn("[useAiMessages] Failed to persist AI chat history:", error)
+    }
+  }
+}
+
+/**
+ * Removes every AI chat bucket. Called from the `logout` reducer so chat
+ * history is wiped no matter which route triggered the logout.
+ */
+export const clearRoomAiChatStorage = () => {
+  if (!hasSessionStorage()) return
+  try {
+    const keys = []
+    for (let index = 0; index < sessionStorage.length; index += 1) {
+      const key = sessionStorage.key(index)
+      if (key && key.startsWith(AI_CHAT_STORAGE_PREFIX)) keys.push(key)
+    }
+    keys.forEach((key) => sessionStorage.removeItem(key))
+  } catch {
+    /* fail-closed: never block logout on storage errors */
+  }
+}
+
 /**
  * Orchestrates AI interactions: optimistic messages, LiveKit data handling,
- * conversation threads, meeting starter greeting, and flat message output.
+ * conversation threads, meeting starter greeting, flat message output, and
+ * per-session persistence across an F5 refresh.
  */
-export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
-  const [aiInteractions, setAiInteractions] = useState([])
+export const useAiMessages = (lkRoom, currentUserId) => {
+  // Read the call identity from the Redux slice (same source GlobalCallContent
+  // uses) instead of the video-call context: this module is also imported by the
+  // auth slice for `clearRoomAiChatStorage`, and importing the provider here
+  // would create a circular module graph (auth → hook → provider → heartbeat →
+  // baseApi → auth).
+  const callInfo = useSelector((state) => state.videoCall?.callInfo)
+  const rawRoomId =
+    callInfo?.apiRoomId ?? callInfo?.roomId ?? callInfo?.roomData?.id ?? null
+  const numericRoomId = Number(rawRoomId)
+  const roomIdForKey =
+    Number.isInteger(numericRoomId) && numericRoomId > 0
+      ? numericRoomId
+      : rawRoomId
+
+  const storageKey = useMemo(
+    () =>
+      buildAiChatStorageKey({
+        accountId: currentUserId ?? callInfo?.user?.accountId,
+        roomId: roomIdForKey,
+        sessionId: callInfo?.sessionId,
+      }),
+    [currentUserId, callInfo?.user?.accountId, callInfo?.sessionId, roomIdForKey],
+  )
+
+  // Restore the previous session's transcript (F5). The derived greeting /
+  // suggestion guards are computed here (not by mutating refs during render) so
+  // the starter card is never appended a second time after a refresh.
+  const [restoredChat] = useState(() => {
+    const stored = readStoredAiInteractions(storageKey)
+    const suggestionIds = []
+    stored.forEach((item) => {
+      if (item.type !== "starter-greeting") return
+      ;(item.suggestions || []).forEach((suggestion) => {
+        if (suggestion?.id) suggestionIds.push(suggestion.id)
+      })
+    })
+    return {
+      interactions: stored,
+      hasGreeting: stored.some((item) => item.type === "starter-greeting"),
+      chatCount: stored.filter((item) => item.type === "interaction").length,
+      suggestionIds,
+    }
+  })
+
   const currentUserIdRef = useRef(currentUserId)
-  const hasSentGreetingRef = useRef(false)
-  const usedSuggestionIdsRef = useRef(new Set())
-  const chatCountRef = useRef(0)
+  const hasSentGreetingRef = useRef(restoredChat.hasGreeting)
+  const usedSuggestionIdsRef = useRef(new Set(restoredChat.suggestionIds))
+  const chatCountRef = useRef(restoredChat.chatCount)
 
   // ── Sub-hooks ──
   const {
@@ -26,9 +162,17 @@ export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
     getConversationThread,
   } = useConversationThreads()
 
+  const [aiInteractions, setAiInteractions] = useState(
+    restoredChat.interactions,
+  )
+
   useEffect(() => {
     currentUserIdRef.current = currentUserId
   }, [currentUserId])
+
+  useEffect(() => {
+    persistAiChatInteractions(storageKey, aiInteractions)
+  }, [storageKey, aiInteractions])
 
   // ── Interaction mutators ──
 
@@ -129,23 +273,42 @@ export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
           const json = JSON.parse(decoded)
           const questionerName =
             participant?.name || participant?.identity || "Someone"
+          const promptRaw = (json.message || "")
+            .replace(AI_PREFIX_REGEX, "")
+            .trim()
 
-          setAiInteractions((prev) => [
-            ...prev,
-            {
-              id: `ai-prompt-${Date.now()}-${Math.random()}`,
-              type: "interaction",
-              timestamp: Date.now(),
-              prompt: json.message,
-              promptRaw: (json.message || "").replace(/^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi, "").trim(),
-              topic: "public-ai",
-              questioner: json.questioner,
-              response: null,
-              status: "loading",
-              from: { name: questionerName, isLocal: false, isAi: false },
-              replyTo: json.replyTo,
-            },
-          ])
+          setAiInteractions((prev) => {
+            // Replay/reconnect can deliver the same packet twice.
+            const duplicate = prev.some(
+              (item) =>
+                item.type === "interaction" &&
+                String(item.questioner ?? "") ===
+                  String(json.questioner ?? "") &&
+                item.promptRaw === promptRaw,
+            )
+            if (duplicate) return prev
+
+            return [
+              ...prev,
+              {
+                id: `ai-prompt-${Date.now()}-${Math.random()}`,
+                type: "interaction",
+                timestamp: Date.now(),
+                prompt: json.message,
+                promptRaw,
+                topic: "public-ai",
+                questioner: json.questioner,
+                response: null,
+                status: "loading",
+                from: {
+                  name: questionerName,
+                  isLocal: false,
+                  isAi: false,
+                },
+                replyTo: json.replyTo,
+              },
+            ]
+          })
         } catch (e) {
           console.warn(
             "[LiveKit Debug] Failed to parse public-ai-prompt payload:",
@@ -173,37 +336,45 @@ export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
 
         const fromName = topic === "public-ai" ? "Public AI" : "Private AI"
 
-        let answerText = json.answer || json.message || ""
-        let followUps = Array.isArray(json.follow_up_questions)
+        const rawAnswerText = json.answer || json.message || ""
+        const initialFollowUps = Array.isArray(json.follow_up_questions)
           ? json.follow_up_questions
           : Array.isArray(json.followUpSuggestions)
             ? json.followUpSuggestions
             : []
 
-        // Parse structured JSON inside message if present (fallback)
-        if (typeof answerText === "string" && answerText.trim().startsWith("{")) {
-          try {
-            const parsed = JSON.parse(answerText)
-            if (parsed.answer) {
-              answerText = parsed.answer
-              if (Array.isArray(parsed.follow_up_questions)) {
-                followUps = parsed.follow_up_questions
-              }
-            }
-          } catch {
-            // E-002: silent fail for follow-up parsing
-          }
-        }
-
-        chatCountRef.current += 1
+        // Unwrap structured JSON inside the answer if an older packet sent it raw
+        const { answer: answerText, followUps } = unwrapAiAnswerPayload(
+          rawAnswerText,
+          initialFollowUps,
+        )
 
         setAiInteractions((prev) => {
+          const questionerKey =
+            json.questioner == null ? "" : String(json.questioner)
+          const answerKey = answerText == null ? "" : String(answerText)
+
+          // This turn may already be stored: the sender appends on HTTP 200 and
+          // then also receives the broadcast packet. Skipping here prevents a
+          // duplicate bubble (previously rendered as "Unknown").
+          const alreadyStored = prev.some(
+            (item) =>
+              item.type === "interaction" &&
+              (item.questioner == null ? "" : String(item.questioner)) ===
+                questionerKey &&
+              item.status === "done" &&
+              (item.response == null ? "" : String(item.response)) === answerKey,
+          )
+          if (alreadyStored) return prev
+
           const newInteractions = [...prev]
           let found = false
 
           for (let i = newInteractions.length - 1; i >= 0; i--) {
             if (
-              newInteractions[i].questioner === json.questioner &&
+              (newInteractions[i].questioner == null
+                ? ""
+                : String(newInteractions[i].questioner)) === questionerKey &&
               newInteractions[i].status === "loading"
             ) {
               newInteractions[i] = {
@@ -236,6 +407,8 @@ export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
               aiFrom: { name: fromName, isSystem: false, isAi: true },
             })
           }
+
+          chatCountRef.current += 1
           return newInteractions
         })
       } catch (e) {
@@ -253,7 +426,7 @@ export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
 
   const isCurrentUserPrompting = aiInteractions.some(
     (interaction) =>
-      String(interaction.questioner) === String(currentUserIdRef.current) &&
+      String(interaction.questioner) === String(currentUserId) &&
       interaction.status === "loading",
   )
 
@@ -266,6 +439,7 @@ export const useAiMessages = (lkRoom, currentUserId, participants = []) => {
     isCurrentUserPrompting,
     startNewThread,
     continueThread,
+    appendAssistantTurn,
     getConversationThread,
     triggerStarterGreeting,
     loadMoreMeetingSuggestions,

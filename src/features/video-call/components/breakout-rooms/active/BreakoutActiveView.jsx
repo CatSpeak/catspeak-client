@@ -20,12 +20,14 @@ import BreakoutActiveFooter from "./BreakoutActiveFooter"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useDragScroll } from "../../../hooks/useDragScroll"
 import { useBreakoutSpeakingStats } from "../../../hooks/useBreakoutSpeakingStats"
+import { canViewSpeakingTimeBalance } from "../../../utils/roomTypeHelpers"
 
 const BreakoutActiveView = ({
   sessionId,
   status,
   refetchStatus,
   isHost,
+  isClassRoom: isClassRoomProp,
   currentSubSessionId,
   roomCreatorId,
   allLiveStudents,
@@ -33,6 +35,17 @@ const BreakoutActiveView = ({
   const { t } = useLanguage()
   const dispatch = useDispatch()
   const { callInfo } = useSelector((s) => s.videoCall)
+  const canViewStats = canViewSpeakingTimeBalance(callInfo?.user, isHost)
+  // RC-10: /breakout/speaking-stats is class-room-only. Custom rooms also have
+  // breakout rooms, so gate the query on the room type as well as the role to
+  // avoid a guaranteed 403.
+  const isClassRoom =
+    isClassRoomProp ??
+    (callInfo?.roomData?.isClassRoom === true ||
+      String(callInfo?.roomData?.roomType || "").toLowerCase() === "class")
+  const numericRoomId =
+    callInfo?.apiRoomId ??
+    (Number(callInfo?.roomId) > 0 ? Number(callInfo.roomId) : null)
 
   const { breakoutRoomsMap, breakoutRoomsStats } = useBreakoutSpeakingStats(
     sessionId,
@@ -42,9 +55,12 @@ const BreakoutActiveView = ({
         status?.mainRoom?.liveKitRoomName ||
         callInfo?.roomData?.liveKitRoomName ||
         "",
-      parentRoomId: callInfo?.roomId || null,
+      parentRoomId: numericRoomId,
       enabled: Boolean(
-        status?.isBreakoutActive && (status?.breakoutSessions?.length || 0) > 0,
+        isClassRoom &&
+          canViewStats &&
+          status?.isBreakoutActive &&
+          (status?.breakoutSessions?.length || 0) > 0,
       ),
       includeMainRoom: true,
       pollingInterval: 60000,

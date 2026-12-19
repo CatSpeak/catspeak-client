@@ -1,7 +1,28 @@
-import React from "react"
+import React, { useState } from "react"
 import Avatar from "@/shared/components/ui/Avatar"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+
+const CommentAttachmentImage = ({ src, alt }) => {
+  const safeSrc = getSafeMediaUrl(src)
+  const [failedSrc, setFailedSrc] = useState(null)
+  const imgError = Boolean(safeSrc) && failedSrc === safeSrc
+
+  if (!safeSrc || imgError) return null
+
+  return (
+    <div className="rounded-2xl overflow-hidden mb-3 bg-[#E2E2E2] dark:bg-[#222222] h-[160px]">
+      <img
+        src={safeSrc}
+        alt={alt}
+        onError={() => setFailedSrc(safeSrc)}
+        className="w-full h-full object-cover"
+      />
+    </div>
+  )
+}
 
 /**
  * Hiển thị một bình luận đơn lẻ trong danh sách phản hồi.
@@ -33,12 +54,14 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
 
   const { t } = useLanguage()
   const dict = t.courses.lectureHall.postDetail
+  // CS-21: comment links are user-controlled; never render an unsafe scheme.
+  const safeLink = getSafeExternalHttpUrl(link)
 
   return (
     <div className="flex gap-4">
       {/* Avatar */}
       <div className="shrink-0 pt-1">
-        <Avatar src={authorAvatar} name={authorName} alt={authorName} size={40} className="w-10 h-10" />
+        <Avatar src={getSafeMediaUrl(authorAvatar)} name={authorName} alt={authorName} size={40} className="w-10 h-10" />
       </div>
 
       {/* Body */}
@@ -47,7 +70,7 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
         <div className="flex items-center gap-2 mb-2">
           <span className="font-semibold text-[15px] text-[#191C1D] dark:text-white">{authorName}</span>
           {isTeacher && (
-            <span className="bg-[#750000] dark:bg-[#FF6B6B] text-white dark:text-gray-950 text-[10px] font-bold px-2 py-0.5 rounded">
+            <span className="bg-[#750000] dark:bg-[#B20514] text-white text-[10px] font-bold px-2 py-0.5 rounded">
               {dict.teacher}
             </span>
           )}
@@ -55,15 +78,7 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
         </div>
 
         {/* Image attachment */}
-        {image && (
-          <div className="rounded-2xl overflow-hidden mb-3 bg-[#E2E2E2] dark:bg-[#222222] h-[160px]">
-            <img
-              src={image}
-              alt={dict.commentAttachmentAlt}
-              className="w-full h-full object-cover"
-            />
-          </div>
-        )}
+        <CommentAttachmentImage src={image} alt={dict.commentAttachmentAlt} />
 
         {/* Text content */}
         {content && (
@@ -74,22 +89,29 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
 
         {/* Link attachment */}
         {link && (
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[14px] text-blue-500 dark:text-blue-400 hover:underline block mb-2"
-          >
-            {link}
-          </a>
+          safeLink ? (
+            <a
+              href={safeLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[14px] text-blue-500 dark:text-blue-400 hover:underline block mb-2"
+            >
+              {link}
+            </a>
+          ) : (
+            <span className="text-[14px] text-[#333333] dark:text-gray-200 break-all block mb-2">
+              {link}
+            </span>
+          )
         )}
 
         {/* Action Links */}
         <div className="flex items-center gap-2 mt-2">
-          {replyCount > 0 && (
+          {replyCount > 0 && typeof onViewReplies === "function" && (
             <>
               <button
-                onClick={() => onViewReplies && onViewReplies(comment)}
+                type="button"
+                onClick={() => onViewReplies(comment)}
                 className="text-[13px] font-semibold text-[#990011] dark:text-[#FF6B6B] hover:underline"
               >
                 {dict.viewMoreReplies ? dict.viewMoreReplies.replace("{{count}}", replyCount) : `Xem ${replyCount} phản hồi`}
@@ -97,12 +119,15 @@ const CommentItem = ({ comment = {}, onReply, onViewReplies }) => {
               <span className="text-[#990011] dark:text-[#FF6B6B] text-[13px]">.</span>
             </>
           )}
-          <button
-            onClick={() => onReply && onReply(comment)}
-            className="text-[13px] font-semibold text-[#990011] dark:text-[#FF6B6B] hover:underline"
-          >
-            {dict.reply || "Phản hồi"}
-          </button>
+          {typeof onReply === "function" && (
+            <button
+              type="button"
+              onClick={() => onReply(comment)}
+              className="text-[13px] font-semibold text-[#990011] dark:text-[#FF6B6B] hover:underline"
+            >
+              {dict.reply || "Phản hồi"}
+            </button>
+          )}
         </div>
       </div>
     </div>

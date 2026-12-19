@@ -130,8 +130,8 @@ const ProfileFriendCard = memo(
       : t.profile?.friends?.member || "Thành viên"
 
     const displayName =
+      user?.fullName ||
       user?.username ||
-      user?.nickname ||
       user?.name ||
       user?.displayName ||
       "User"

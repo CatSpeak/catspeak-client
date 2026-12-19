@@ -40,8 +40,8 @@ const InstructorCard = ({ teacher, onClick, onExplore }) => {
   const fallbackAvatar = getFallbackAvatarByGender(teacher.gender)
 
   const displayName =
+    teacher.fullName ||
     teacher.username ||
-    teacher.nickname ||
     t?.landing?.leadingTeam?.defaultInstructor ||
     "Giảng viên"
 

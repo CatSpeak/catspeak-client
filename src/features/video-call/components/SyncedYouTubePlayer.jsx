@@ -17,6 +17,35 @@ import { YT_PLAYER_STATE } from "@/features/video-call/utils/hostSync"
 
 let iframeApiPromise = null
 
+// YouTube's embed iframe advertises `compute-pressure` in its Permissions
+// Policy. Browsers/WebViews that do not implement the Compute Pressure API log
+// "Unrecognized feature: 'compute-pressure'" on every load, which the room
+// console-error sweep flags as a bug. The feature is irrelevant to watch-sync,
+// so keep the iframe's `allow` list free of it.
+const UNSUPPORTED_IFRAME_PERMISSIONS = ["compute-pressure"]
+
+const sanitizeIframePermissions = (iframe) => {
+  if (!iframe?.getAttribute || !iframe?.setAttribute) return
+  const allow = iframe.getAttribute("allow")
+  if (!allow) return
+  const kept = allow
+    .split(";")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .filter((entry) => {
+      const feature = entry.toLowerCase().split(/\s+/)[0]
+      return !UNSUPPORTED_IFRAME_PERMISSIONS.includes(feature)
+    })
+  const next = kept.join("; ")
+  if (next !== allow) {
+    try {
+      iframe.setAttribute("allow", next)
+    } catch {
+      // Detached iframe; nothing left to sanitize.
+    }
+  }
+}
+
 /**
  * Loads the YouTube IFrame Player API exactly once per page (the API calls
  * back on window.onYouTubeIframeAPIReady when it is done).
@@ -110,6 +139,7 @@ const SyncedYouTubePlayer = forwardRef(
     useEffect(() => {
       let cancelled = false
       let player = null
+      let allowObserver = null
 
       loadYouTubeIframeApi()
         .then((YT) => {
@@ -123,6 +153,18 @@ const SyncedYouTubePlayer = forwardRef(
             events: {
               onReady: () => {
                 readyRef.current = true
+                const iframe = player?.getIframe?.()
+                sanitizeIframePermissions(iframe)
+                // YouTube may rewrite `allow` after load; keep re-sanitizing.
+                if (iframe && typeof MutationObserver !== "undefined") {
+                  allowObserver = new MutationObserver(() =>
+                    sanitizeIframePermissions(iframe),
+                  )
+                  allowObserver.observe(iframe, {
+                    attributes: true,
+                    attributeFilter: ["allow"],
+                  })
+                }
                 if (pendingVideoRef.current) {
                   try {
                     player.cueVideoById(pendingVideoRef.current)
@@ -172,6 +214,9 @@ const SyncedYouTubePlayer = forwardRef(
             },
           })
           playerRef.current = player
+          // The iframe (and its `allow` attribute) already exists by now;
+          // strip unsupported Permissions-Policy features before first use.
+          sanitizeIframePermissions(player?.getIframe?.())
         })
         .catch(() => {
           callbacksRef.current.onError?.("api-load-failed")
@@ -181,6 +226,8 @@ const SyncedYouTubePlayer = forwardRef(
         cancelled = true
         readyRef.current = false
         pendingVideoRef.current = null
+        allowObserver?.disconnect()
+        allowObserver = null
         try {
           playerRef.current?.destroy?.()
         } catch {

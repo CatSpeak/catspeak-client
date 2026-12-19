@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import Modal from '@/shared/components/ui/Modal'
 import { Clock, MapPin, Tag, Info, ArrowRight, Share2 } from 'lucide-react'
 import dayjs from 'dayjs'
@@ -8,15 +8,18 @@ import { useLanguage } from '@/shared/context/LanguageContext'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useTimezone } from '@/shared/hooks/useTimezone'
 import { getClassLanguageCode, getCommunityLang } from '@/shared/utils/navigation'
-import { getAddressHref } from '@/shared/utils/locationLink'
+import { getAddressHref, buildAddressQuery, googleMapsSearchUrl } from '@/shared/utils/locationLink'
 import SharePopover from '../EventDetailModal/SharePopover'
+import MapView from '../Mapview'
 import { getIsCreator } from '../../utils/eventPermissions'
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils'
 
 const EventBlockDetail = ({ event, open, onClose }) => {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
   const { user } = useAuth()
   const { formatDate, formatTime } = useTimezone()
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null)
 
   const EVENT_STYLES = {
     "teaching-schedule": { background: "#f1fff8", label: t.calendar?.teachingSchedule || "Lịch dạy", color: "#34ce56" },
@@ -47,12 +50,20 @@ const EventBlockDetail = ({ event, open, onClose }) => {
 
   const renderImage = (event) => {
     if (['teaching-schedule', 'student-schedule'].includes(event.eventType)) return null;
+    const safeThumbnailUrl = getSafeMediaUrl(event.thumbnailUrl);
+    const thumbnailError =
+      Boolean(safeThumbnailUrl) && failedThumbnailUrl === safeThumbnailUrl;
 
     return (
       <div>
-        {['registered-event', 'my-event'].includes(event.eventType) && event.thumbnailUrl ? (
+        {['registered-event', 'my-event'].includes(event.eventType) && safeThumbnailUrl && !thumbnailError ? (
           <div className="w-full h-44 bg-[#F8F9FA] dark:bg-[#242424] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0">
-            <img src={event.thumbnailUrl} alt="thumbnail" className="w-full h-full object-cover" />
+            <img
+              src={safeThumbnailUrl}
+              alt="thumbnail"
+              onError={() => setFailedThumbnailUrl(safeThumbnailUrl)}
+              className="w-full h-full object-cover"
+            />
           </div>
         ) : (
           <div className="w-full h-44 bg-[#F8F9FA] dark:bg-[#242424] text-[#7B7979] dark:text-[#AAAAAA] rounded-2xl flex items-center justify-center overflow-hidden border border-border dark:border-[#3F3F3F] mt-2 shrink-0">
@@ -92,7 +103,7 @@ const EventBlockDetail = ({ event, open, onClose }) => {
               {statusLabel}
             </PillButton>
             <SharePopover
-              eventId={event.id || event._id}
+              eventId={event.eventId || event.occurrenceId}
               occurrenceId={event.occurrenceId}
               visibilityScope={event.visibilityScope}
               isCreator={getIsCreator(user, event)}
@@ -120,6 +131,24 @@ const EventBlockDetail = ({ event, open, onClose }) => {
           </div>
         )
     }
+  }
+
+  const renderLocationMap = (event) => {
+    if (event.isOnline || !(event.location || event.cityName)) return null
+
+    return (
+      <div className="flex flex-col gap-2">
+        <MapView compact dayEvents={[event]} selectedEvent={event} />
+        <a
+          href={googleMapsSearchUrl(buildAddressQuery(event))}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="self-start text-sm font-medium text-[#990011] dark:text-red-400 hover:underline"
+        >
+          {t.calendar?.openMaps || 'Mở Google Maps'}
+        </a>
+      </div>
+    )
   }
 
   return (
@@ -200,6 +229,9 @@ const EventBlockDetail = ({ event, open, onClose }) => {
 
         {/* Thumbnail */}
         {renderImage(event)}
+
+        {/* Offline map */}
+        {renderLocationMap(event)}
       </div>
 
       {/* Footer */}

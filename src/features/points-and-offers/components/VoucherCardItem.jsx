@@ -101,6 +101,7 @@ const VoucherCardItem = ({
 
           <button
             type="button"
+            disabled={!isRedeemable}
             className={`text-xs font-semibold ${
               isRedeemable
                 ? "text-[#990011] dark:text-red-400 group-hover:underline cursor-pointer"

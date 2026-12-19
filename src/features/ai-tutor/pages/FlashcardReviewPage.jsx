@@ -16,7 +16,12 @@ import { flashcardResultPath, parseReviewParams } from "../utils/flashcardReview
  *   fc01 "Tiếp tục"     session=<review session_id>
  */
 const FlashcardReviewPage = () => {
-  const { lang = "vi" } = useParams()
+  const { lang: routeLang } = useParams()
+  const lang =
+    routeLang ||
+    (typeof localStorage !== "undefined" &&
+      localStorage.getItem("communityLanguage")) ||
+    "zh"
   const { search } = useLocation()
   const navigate = useNavigate()
   const params = useMemo(() => parseReviewParams(search), [search])

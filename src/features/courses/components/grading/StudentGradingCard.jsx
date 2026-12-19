@@ -20,33 +20,43 @@ const StudentGradingCard = ({
   score,
   footerText,
   actionText,
+  isActionable,
   onAction,
 }) => {
   const { t } = useLanguage()
   const gradingT = t?.courses?.grading || {}
 
   const isOverdue = status === "overdue"
+  const isUpcoming = status === "upcoming"
   const isPending = status === "pending"
+  const isActionDisabled = isActionable === undefined
+    ? (isOverdue || isUpcoming)
+    : !isActionable
+  const isClosedOverdue = isOverdue && isActionDisabled
 
-  // Màu sắc badge trạng thái
-  let statusBadgeClasses = "bg-[#E2E2E2] dark:bg-[#2A2A2A] text-[#7B7979] dark:text-gray-400" // pending, overdue
-  if (status === "submitted" || status === "late") {
+  // Màu sắc badge trạng thái: mỗi trạng thái một tone (>= 4.5:1).
+  let statusBadgeClasses = "bg-gray-100 dark:bg-[#2A2A2A] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-[#3F3F3F]" // pending
+  if (isOverdue) {
+    statusBadgeClasses = "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40"
+  } else if (isUpcoming) {
+    statusBadgeClasses = "bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/40"
+  } else if (status === "submitted" || status === "late") {
     statusBadgeClasses = status === "late"
-      ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/40"
-      : "bg-[#DAFFEB] dark:bg-green-950/30 text-[#34CE56] dark:text-green-400 border border-green-200 dark:border-green-900/40"
+      ? "bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40"
+      : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40"
   } else if (status === "graded" || status === "returned") {
-    statusBadgeClasses = "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40"
+    statusBadgeClasses = "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40"
   }
 
   // Màu sắc badge loại bài
   const typeBadgeClasses = type === "quiz"
-    ? "bg-purple-50 dark:bg-purple-950/30 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/40"
-    : "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/40"
+    ? "bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/40"
+    : "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/40"
 
   return (
     <FluentCard
-      className={`relative flex flex-col justify-between space-y-4 ${
-        isOverdue ? "bg-gray-50 dark:bg-[#1A1A1A]/80 opacity-90" : "bg-white dark:bg-[#1A1A1A]"
+      className={`relative flex h-full flex-col justify-between space-y-4 ${
+        isClosedOverdue ? "bg-gray-50 dark:bg-[#1A1A1A]/80 opacity-90" : "bg-white dark:bg-[#1A1A1A]"
       } border border-border dark:border-[#3F3F3F] transition-all duration-300 hover:shadow-lg`}
     >
       {/* Status Badges */}
@@ -65,7 +75,7 @@ const StudentGradingCard = ({
 
       {/* Title */}
       <h3
-        className={`text-lg font-bold line-clamp-2 ${isOverdue ? "text-gray-500 dark:text-gray-400" : "text-gray-900 dark:text-white"}`}
+        className={`text-lg font-bold line-clamp-2 ${isClosedOverdue ? "text-gray-500 dark:text-gray-400" : "text-gray-900 dark:text-white"}`}
         title={title}
       >
         {title}
@@ -97,12 +107,17 @@ const StudentGradingCard = ({
       <div className="flex items-center justify-between pt-2 h-[48px]">
         <div className="flex flex-col justify-center">
           {isPending && (
-            <span className="text-red-500 dark:text-red-400 font-semibold text-sm">
+            <span className="text-red-700 dark:text-red-300 font-semibold text-sm">
               {timeRemainingText}
             </span>
           )}
+          {isUpcoming && (
+            <span className="text-sky-700 dark:text-sky-400 font-medium text-sm">
+              {timeRemainingText || deadlineText}
+            </span>
+          )}
           {isOverdue && (
-            <span className="text-gray-400 dark:text-gray-500 font-medium text-sm">
+            <span className="text-gray-600 dark:text-gray-300 font-medium text-sm">
               {deadlineText}
             </span>
           )}
@@ -113,7 +128,7 @@ const StudentGradingCard = ({
           )}
           {status === "returned" && (
             <div className="flex items-baseline gap-1.5">
-              <span className="text-[#0E6EEC] dark:text-[#3B82F6] text-2xl font-black tracking-tight leading-none">
+              <span className="text-blue-700 dark:text-blue-300 text-2xl font-black tracking-tight leading-none">
                 {score !== null ? score : "—"}
               </span>
               <span className="text-gray-400 text-sm font-bold tracking-wider capitalize">
@@ -123,13 +138,13 @@ const StudentGradingCard = ({
           )}
         </div>
 
-        <div>
+        <div className="pr-12">
           <PillButton
-            onClick={isOverdue ? undefined : onAction}
-            disabled={isOverdue}
-            variant={isOverdue ? "secondary-no-outline" : "primary"}
+            onClick={isActionDisabled ? undefined : onAction}
+            disabled={isActionDisabled}
+            variant={isActionDisabled ? "secondary-no-outline" : "primary"}
             className="min-w-[110px] font-bold"
-            endIcon={!isOverdue ? <ArrowRight size={16} strokeWidth={3} /> : undefined}
+            endIcon={!isActionDisabled ? <ArrowRight size={16} strokeWidth={3} /> : undefined}
           >
             {actionText}
           </PillButton>

@@ -1,5 +1,6 @@
 import React from "react"
-import { Circle, AlertTriangle } from "lucide-react"
+import { Circle, AlertTriangle, Lock } from "lucide-react"
+import { toast } from "react-hot-toast"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import ProgressBar from "@/shared/components/ui/ProgressBar"
@@ -9,7 +10,6 @@ const RecordingButton = ({
   isRecording: propIsRecording,
   isTogglingRecording: propIsTogglingRecording,
   onToggleRecording: propOnToggleRecording,
-  onStopRecording: propOnStopRecording,
 }) => {
   const { t } = useLanguage()
   const globalCall = useGlobalVideoCall()
@@ -17,10 +17,31 @@ const RecordingButton = ({
   const isRecording = propIsRecording ?? globalCall?.isRecording ?? false
   const isTogglingRecording =
     propIsTogglingRecording ?? globalCall?.isTogglingRecording ?? false
+  const hasPersonalRecordPrivilege =
+    globalCall?.hasPersonalRecordPrivilege ?? true
   const onToggleRecording =
     propOnToggleRecording ?? globalCall?.handleToggleRecording
-  const onStopRecording =
-    propOnStopRecording ?? globalCall?.confirmStopRecording
+
+  // RC-10: recording with mic, camera and screen share all off used to fail
+  // silently. Surface actionable guidance instead of a dead click.
+  const micOn = globalCall?.micOn
+  const cameraOn = globalCall?.cameraOn
+  const isLocalScreenShare = globalCall?.isLocalScreenShare === true
+  const handleToggleWithMediaCheck = () => {
+    if (
+      !isRecording &&
+      micOn === false &&
+      cameraOn === false &&
+      !isLocalScreenShare
+    ) {
+      toast.error(
+        t?.recordings?.errors?.noMedia ||
+          "Bật camera, micrô hoặc chia sẻ màn hình trước khi ghi hình.",
+      )
+      return
+    }
+    onToggleRecording?.()
+  }
 
   const {
     formattedTime = "00:00",
@@ -33,7 +54,20 @@ const RecordingButton = ({
 
   const title = isRecording
     ? t.rooms?.videoCall?.controls?.recordOff || "Stop recording"
-    : t.rooms?.videoCall?.controls?.recordOn || "Start recording"
+    : !hasPersonalRecordPrivilege
+      ? t.recordings?.errors?.proRequired ||
+        "Recording is a Pro feature. Upgrade to Pro to record."
+      : t.rooms?.videoCall?.controls?.recordOn || "Start recording"
+
+  const lockBadge =
+    !isRecording && !hasPersonalRecordPrivilege ? (
+      <span
+        className="absolute -top-1 -right-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#990011] text-white ring-2 ring-white dark:ring-[#1A1A1A]"
+        aria-hidden="true"
+      >
+        <Lock size={11} />
+      </span>
+    ) : null
 
   const progressColor = isDanger
     ? "bg-red-500 animate-pulse"
@@ -46,8 +80,10 @@ const RecordingButton = ({
       <IconButton
         variant="control"
         disabled={isTogglingRecording}
-        onClick={onToggleRecording}
+        onClick={handleToggleWithMediaCheck}
         title={title}
+        aria-label={title}
+        badge={lockBadge}
       >
         <Circle />
       </IconButton>
@@ -57,7 +93,7 @@ const RecordingButton = ({
   return (
     <div className="relative group flex items-center">
       <button
-        onClick={onToggleRecording}
+        onClick={handleToggleWithMediaCheck}
         disabled={isTogglingRecording}
         title={title}
         className="inline-flex items-center justify-center rounded-full focus:outline-none shrink-0 h-12"

@@ -8,6 +8,17 @@ import { useLanguage } from "@/shared/context/LanguageContext"
  */
 const MAX_VISIBLE_READERS = 4
 
+const getReaderName = (reader) =>
+  reader?.name || reader?.username || reader?.displayName || "User"
+
+const getReaderAvatar = (reader) =>
+  reader?.avatar || reader?.avatarImageUrl || reader?.avatarUrl || null
+
+const getReaderInitial = (reader) => {
+  const name = getReaderName(reader).trim()
+  return name ? name.charAt(0).toUpperCase() : "?"
+}
+
 const ChatBubbleReadStatus = ({ isLastMessageInChat, readers = [], isOwn }) => {
   const { t } = useLanguage()
   const hasReaders = readers && readers.length > 0
@@ -29,20 +40,24 @@ const ChatBubbleReadStatus = ({ isLastMessageInChat, readers = [], isOwn }) => {
     >
       {hasReaders ? (
         <div className="flex items-center -space-x-1 justify-end animate-in fade-in duration-200">
-          {visibleReaders.map((u) => {
-            const theme = getParticipantTheme(u.id || u.name || "")
+          {visibleReaders.map((u, index) => {
+            const name = getReaderName(u)
+            const avatarSrc = getReaderAvatar(u)
+            const theme = getParticipantTheme(u?.id ?? u?.accountId ?? name)
+            const seenTitle = (
+              t?.chat?.seenBy || "Seen by {{name}}"
+            ).replace(/\{\{name\}\}|\{name\}/g, name)
             return (
-              <Avatar
-                key={u.id}
-                size={16}
-                name={u.name}
-                src={u.avatar}
-                title={(t?.chat?.seenBy || "Seen by {{name}}").replace(
-                  /\{\{name\}\}|\{name\}/g,
-                  u.name,
-                )}
-                className={`border border-white dark:border-zinc-900 shadow-xs ring-1 ring-white/50 ${theme.avatarClass}`}
-              />
+              <span key={u?.id ?? u?.accountId ?? `${name}-${index}`} title={seenTitle} className="inline-flex">
+                <Avatar
+                  size={16}
+                  name={name}
+                  fallback={getReaderInitial(u)}
+                  src={avatarSrc}
+                  alt={name}
+                  className={`border border-white dark:border-zinc-900 shadow-xs ring-1 ring-white/50 ${theme.avatarClass}`}
+                />
+              </span>
             )
           })}
           {extraCount > 0 && (
@@ -50,7 +65,7 @@ const ChatBubbleReadStatus = ({ isLastMessageInChat, readers = [], isOwn }) => {
               className="flex h-4 min-w-4 items-center justify-center rounded-full border border-white dark:border-zinc-900 bg-[#e4e6eb] dark:bg-zinc-700 px-1 text-[10px] font-semibold text-[#65676b] dark:text-zinc-200 shadow-xs"
               title={(t?.chat?.seenByMultiple || "Seen by {{names}}").replace(
                 /\{\{names\}\}|\{names\}/g,
-                readers.map((u) => u.name).join(", "),
+                readers.map((u) => getReaderName(u)).join(", "),
               )}
             >
               +{extraCount}

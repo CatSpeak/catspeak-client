@@ -154,4 +154,14 @@ dist-ssr
 *.sln
 *.sw?
 
+# SonarQube local
+sonar-project.properties
 
+
+
+# SonarQube local
+.sonarqube/
+.scannerwork/
+.env.sonar
+SonarQube.Analysis.xml
+sonar-project.properties

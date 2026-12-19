@@ -87,13 +87,21 @@ export const useCombinedProcessor = () => {
   // stale (ended) tracks attached => black preview.
   const busyRef = useRef(false)
 
-  const { data: bgData } = useGetCurrentBackgroundQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-  })
+  // Shares the single RTK Query cache entry with useMediaPreview /
+  // VirtualBackgroundPicker, so joining does not re-fetch the background.
+  const { data: bgData } = useGetCurrentBackgroundQuery()
   const activeBackgroundUrl =
     bgData === undefined
       ? undefined
       : (bgData?.activeBackgroundUrl ?? bgData?.data?.activeBackgroundUrl ?? null)
+
+  // Track beauty options in state so we only attach the Canvas/MediaPipe
+  // processor pipeline when at least one effect is actually active.
+  const [beautyOptions, setBeautyOptions] = useState(() => readStoredBeautyOptions())
+  const hasBeautyEffect = Object.values(beautyOptions).some((val) =>
+    typeof val === "number" ? val > 0 : Boolean(val),
+  )
+  const needsProcessor = hasBeautyEffect || Boolean(activeBackgroundUrl)
 
   // Latest bg url ref avoids stale closure when tryAttach runs before a
   // re-render that brings the fresh bg url.
@@ -307,8 +315,8 @@ export const useCombinedProcessor = () => {
       return true
     }
 
-    // ── Camera enabled ────────────────────────────────────────────────
-    if (isCameraEnabled) {
+    // ── Camera enabled & at least one effect active ───────────────────
+    if (isCameraEnabled && needsProcessor) {
       // Try immediate attach first (handles the common case where the track
       // is already published by the time this effect runs).
       tryAttach().then((attached) => {
@@ -336,9 +344,9 @@ export const useCombinedProcessor = () => {
         }
       })
     } else {
-      // ── Camera disabled ───────────────────────────────────────────────
-      // When the user turns off their camera, destroy the dead processor pipeline so the next enable gets a fresh one.
-      // Must await cleanup to avoid GL shader race on next toggle (second enable failed with Shader compile failed: null).
+      // ── Camera disabled or no effects active ──────────────────────────
+      // Destroy the processor pipeline so the raw camera track is sent directly
+      // without Canvas 2D / MediaPipe CPU overhead.
       busyRef.current = true
       cleanupProcessor().finally(() => {
         if (cancelled) return
@@ -357,7 +365,7 @@ export const useCombinedProcessor = () => {
       participant.off("localTrackPublished", handleTrackPublished)
       participant.off("trackPublished", handleTrackPublished)
     }
-  }, [isCameraEnabled, room.localParticipant, cleanupProcessor, activeBackgroundUrl, t])
+  }, [isCameraEnabled, needsProcessor, room.localParticipant, cleanupProcessor, activeBackgroundUrl, t])
 
   // ── Sync background URL from Redux into the processor ─────────────────────
   // Depends on processorStatus so that a bg already known before the
@@ -397,13 +405,14 @@ export const useCombinedProcessor = () => {
   }, [processorStatus])
 
   // ── switchBeauty — called from in-call BeautyPicker, persists to localStorage ──
-  const switchBeauty = useCallback((beautyOptions) => {
+  const switchBeauty = useCallback((nextBeautyOptions) => {
     // Clamp to 0-100 range before persisting
     const clamped = {}
-    for (const [key, val] of Object.entries(beautyOptions)) {
+    for (const [key, val] of Object.entries(nextBeautyOptions)) {
       clamped[key] = typeof val === "number" ? Math.max(0, Math.min(100, Math.round(val))) : val
     }
     persistBeautyOptions(clamped)
+    setBeautyOptions(clamped)
     if (!processorRef.current) return
     processorRef.current
       .updateTransformerOptions({ beautyOptions: clamped })

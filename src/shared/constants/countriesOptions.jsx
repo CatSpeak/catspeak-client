@@ -62,7 +62,22 @@ export const getCountryOption = (valueOrCode) => {
   )
 }
 
-export const getCountryLabel = (valueOrCode, fallback = "") => {
+export const getCountryLabel = (valueOrCode, fallback = "", language) => {
   const opt = getCountryOption(valueOrCode)
-  return opt ? opt.label : (valueOrCode || fallback)
+  if (!opt) return valueOrCode || fallback
+
+  // Prefer a localized region name (e.g. "Việt Nam" while browsing in vi).
+  if (language) {
+    try {
+      const displayNames = new Intl.DisplayNames([language], {
+        type: "region",
+      })
+      const localized = displayNames.of(opt.key)
+      if (localized) return localized
+    } catch {
+      // Intl.DisplayNames is unavailable or the locale is unsupported.
+    }
+  }
+
+  return opt.label
 }

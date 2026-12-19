@@ -28,10 +28,12 @@ import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { Tabs } from "@/shared/components/ui/navigation"
 import ClassOverviewTab from "../components/overview/ClassOverviewTab"
 import CreatePostTypeModal from "../components/CreatePostTypeModal"
+import ClassSessionDetailModal from "../components/calendar/ClassSessionDetailModal"
 
 import { useAuth } from "@/features/auth"
 import { useRoleOverride } from "../components/RoleSwitcher"
 import { normalizeCoHost } from "@/features/co-host/constants"
+import useOpenClassChat from "@/features/chat/hooks/useOpenClassChat"
 
 const ClassLectureHallPage = lazy(
   () => import("../components/lecture-hall/pages/ClassLectureHallPage"),
@@ -70,6 +72,7 @@ const ClassDetailPage = () => {
   const { id } = useParams()
   const navigate = useNavigate()
   const { language, t } = useLanguage()
+  const openClassChat = useOpenClassChat()
   const { formatWeeklySchedule } = useTimezone()
   const c = t.courses || {}
   const cd = c.classDetail || {}
@@ -130,7 +133,22 @@ const ClassDetailPage = () => {
   const [showActionsDropdown, setShowActionsDropdown] = useState(false)
   const [showCancelClassModal, setShowCancelClassModal] = useState(false)
   const [showCreatePostModal, setShowCreatePostModal] = useState(false)
+  const [activeSession, setActiveSession] = useState(null)
   const classActionGuardRef = useRef(false)
+
+  const openNextSession = () => {
+    const ns = classData?.nextSession
+    if (!ns) return
+    setActiveSession({
+      id: ns.id ?? ns.sessionId,
+      classId: classData?.id ?? id,
+      className: classData?.name || classData?.title,
+      date: ns.date || ns.rawStartTime || ns.startTime,
+      startTime: ns.rawStartTime || ns.startTime,
+      endTime: ns.rawEndTime || ns.endTime,
+      isCancelled: ns.isCancelled === true,
+    })
+  }
 
   // Cancel class handler
   const handleCancelClass = async () => {
@@ -259,7 +277,7 @@ const ClassDetailPage = () => {
           <button
             type="button"
             onClick={refetchDetail}
-            className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] px-4 py-2 text-xs font-bold text-white transition-colors"
+            className="rounded-xl bg-[#990011] hover:bg-[#b20a1c] dark:bg-[#B20514] dark:hover:bg-[#990011] px-4 py-2 text-xs font-bold text-white transition-colors"
           >
             {cd.retry || "Try again"}
           </button>
@@ -312,14 +330,14 @@ const ClassDetailPage = () => {
               {/* Trò chuyện button */}
               <button
                 type="button"
-                onClick={() => {
-                  if (classData?.chatGroupId) {
-                    navigate(`/chat/${classData.chatGroupId}`)
-                  } else {
-                    navigate("/chat")
-                  }
-                }}
-                className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-xs cursor-pointer"
+                onClick={() =>
+                  openClassChat({
+                    classId: id,
+                    chatGroupId: classData?.chatGroupId,
+                    isTeacher: true,
+                  })
+                }
+                className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-red-50/50 dark:hover:bg-red-950/30 font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
               >
                 <span>{c.student?.chat || "Chat"}</span>
                 <MessageSquareText size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
@@ -329,10 +347,10 @@ const ClassDetailPage = () => {
               <button
                 type="button"
                 onClick={() => setShowCreatePostModal(true)}
-                className="h-10 px-5 bg-[#990011] hover:bg-[#700000] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-xs cursor-pointer"
+                className="h-10 px-5 bg-[#990011] hover:bg-[#700000] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
               >
                 <span>{cd.createPost || "Create Post"}</span>
-                <Plus size={14} className="fill-white" />
+                <Plus size={14} className="text-white" />
               </button>
             </div>
           </div>
@@ -391,6 +409,7 @@ const ClassDetailPage = () => {
             }
             onTaskAction={() => navigate("/workspace/teaching-tasks")}
             onViewTasks={() => navigate("/workspace/teaching-tasks")}
+            onManageSession={isTeacher ? openNextSession : undefined}
           />
         )}
 
@@ -488,6 +507,13 @@ const ClassDetailPage = () => {
             )
           }
         }}
+      />
+
+      <ClassSessionDetailModal
+        open={Boolean(activeSession)}
+        onClose={() => setActiveSession(null)}
+        classId={activeSession?.classId}
+        session={activeSession}
       />
     </div>
   )

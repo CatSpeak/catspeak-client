@@ -86,7 +86,7 @@ const TableColumnFilter = ({
         variant={isActive ? "primary" : "transparent"}
         className={`transition-all ${
           isActive
-            ? "!bg-[#990011] !text-white shadow-xs"
+            ? "!bg-[#990011] !text-white shadow-sm"
             : "text-gray-400 hover:!bg-gray-100 dark:hover:!bg-[#2A2A2A]"
         }`}
         onClick={handleButtonClick}

@@ -7,6 +7,8 @@ import ToggleOption from "../ui/ToggleOption"
 import { MessageSquare, Eye, X, Plus } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useTheme } from "@/shared/context/ThemeContext"
+import { getTinyMceThemeInit } from "@/shared/utils/tinymceTheme"
 
 const CreateBulletinBoardModal = ({
   open = false,
@@ -15,6 +17,7 @@ const CreateBulletinBoardModal = ({
   initialData = null,
 }) => {
   const { t } = useLanguage()
+  const { isDark, resolvedTheme } = useTheme()
   const dict = t.courses.lectureHall.modals.createBoard || {}
   const createPostDict = t.courses.lectureHall.createPost || {}
 
@@ -106,7 +109,7 @@ const CreateBulletinBoardModal = ({
           <button
             type="button"
             onClick={handleSubmit}
-            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-gray-950 font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#ff8080] transition-colors disabled:opacity-70"
+            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#990011] transition-colors disabled:opacity-70"
           >
             {initialData ? dict.save || "Lưu" : dict.create || "Tạo bảng tin"} <Plus size={18} strokeWidth={2} />
           </button>
@@ -139,7 +142,8 @@ const CreateBulletinBoardModal = ({
           </label>
           <div className={errors.content ? "border border-red-500 ring-2 ring-red-200 rounded-xl" : ""}>
             <Editor
-              tinymceScriptSrc="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js"
+              key={`tinymce-${resolvedTheme}`}
+              tinymceScriptSrc="/tinymce/tinymce.min.js"
               value={content}
               onEditorChange={handleEditorChange}
               init={{
@@ -150,7 +154,7 @@ const CreateBulletinBoardModal = ({
                 toolbar:
                   "bold italic underline strikethrough | emoticons link | bullist numlist",
                 placeholder: dict.contentPlaceholder,
-                skin: "oxide",
+                ...getTinyMceThemeInit(isDark),
                 setup: (editor) => {
                   editor.on("focus", () => { })
                 },

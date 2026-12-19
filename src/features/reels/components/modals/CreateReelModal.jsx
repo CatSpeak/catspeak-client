@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react"
-import { AlertCircle, Film, X, Video } from "lucide-react"
+import { AlertCircle, Film, X, Video, Scissors } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import { PillButton } from "@/shared/components/ui/buttons"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -11,13 +11,39 @@ import { VideoPreviewStep } from "./CreateReel/VideoPreviewStep"
 const CreateReelModalContent = ({ open }) => {
   const { t } = useLanguage()
   const {
-    videoPreviewUrl, videoFile, handleDiscardVideo,
-    mobileTab, setMobileTab, handleSubmit, isLoading,
-    uploadProgress, handleMinimize, handleCancelUpload,
-    generalError, apiError
+    videoPreviewUrl,
+    videoFile,
+    handleDiscardVideo,
+    mobileTab,
+    setMobileTab,
+    handleSubmit,
+    isLoading,
+    isTrimming,
+    trimProgress,
+    submitStage,
+    isTrimmed,
+    trimStart,
+    trimEnd,
+    selectedTrimDuration,
+    formatTime,
+    uploadProgress,
+    handleMinimize,
+    handleCancelUpload,
+    generalError,
+    apiError,
   } = useCreateReelContext()
 
   const formRef = useRef(null)
+  const isSubmitting = Boolean(isLoading || isTrimming)
+
+  const submitLoadingText =
+    submitStage === "preparing-cover"
+      ? t?.catSpeak?.reels?.createModal?.preparingCover || "Preparing cover..."
+      : submitStage === "trimming" || isTrimming
+        ? `${t?.catSpeak?.reels?.createModal?.trimmingVideo || "Trimming video..."} ${trimProgress}%`
+        : uploadProgress > 0
+          ? `${t?.catSpeak?.reels?.posting || "Posting..."} ${uploadProgress}%`
+          : t?.catSpeak?.reels?.posting || "Posting..."
 
   useEffect(() => {
     if (generalError || apiError) {
@@ -43,7 +69,7 @@ const CreateReelModalContent = ({ open }) => {
       className="max-w-4xl w-full"
       bodyClassName="p-4 sm:p-6 overflow-y-auto h-[calc(100vh-76px)] md:h-auto md:max-h-[80vh] scrollbar-thin flex flex-col"
     >
-      {/* Dynamic Keyframes Injector */}
+      {/* Dynamic Keyframes & Range Slider Styles */}
       <style dangerouslySetInnerHTML={{
         __html: `
         @keyframes mockMarquee {
@@ -83,6 +109,35 @@ const CreateReelModalContent = ({ open }) => {
         .cover-slider-range::-webkit-slider-thumb:hover {
           transform: scale(1.15);
         }
+        .trim-dual-range {
+          pointer-events: none;
+        }
+        .trim-dual-range::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          appearance: none;
+          pointer-events: auto;
+          background: #990011;
+          border: 2px solid #ffffff;
+          box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+          border-radius: 9999px;
+          width: 18px;
+          height: 18px;
+          cursor: ew-resize;
+          transition: transform 0.1s ease;
+        }
+        .trim-dual-range::-webkit-slider-thumb:hover {
+          transform: scale(1.15);
+        }
+        .trim-dual-range::-moz-range-thumb {
+          pointer-events: auto;
+          background: #990011;
+          border: 2px solid #ffffff;
+          box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+          border-radius: 9999px;
+          width: 18px;
+          height: 18px;
+          cursor: ew-resize;
+        }
       `}} />
       <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
@@ -103,33 +158,44 @@ const CreateReelModalContent = ({ open }) => {
           /* STEP 1: VIDEO UPLOADED - SIMULTANEOUS DETAILS & LIVE PREVIEW */
           <div className="flex flex-col gap-6 animate-fadeIn">
             {/* Top Video Uploaded Success Card */}
-            <div className="flex items-center justify-between p-3.5 bg-emerald-50/40 border border-emerald-100 rounded-2xl">
+            <div className="flex items-center justify-between p-3.5 bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 rounded-2xl">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 bg-emerald-100 text-emerald-700 rounded-xl shrink-0">
+                <div className="p-2 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 rounded-xl shrink-0">
                   <Video size={18} />
                 </div>
                 <div className="text-left min-w-0">
-                  <h4 className="text-sm font-bold text-gray-800 truncate pr-2">
-                    {videoFile.name}
+                  <h4 className="text-sm font-bold text-gray-800 dark:text-neutral-100 truncate pr-2">
+                    {videoFile?.name}
                   </h4>
-                  <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-400 font-semibold">
-                    <span className="text-emerald-600 flex items-center gap-1 font-bold">
+                  <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-gray-400 font-semibold">
+                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-bold">
                       <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                      <span className="font-semibold text-emerald-600 truncate max-w-[150px] sm:max-w-[200px]">
+                      <span className="font-semibold truncate max-w-[150px] sm:max-w-[200px]">
                         {t?.catSpeak?.reels?.createModal?.uploaded || "Uploaded"}
                       </span>
-                    </span> <span>•</span>
-                    <span>
-                      {(videoFile.size / (1024 * 1024)).toFixed(2)} MB
                     </span>
+                    <span>•</span>
+                    <span>
+                      {videoFile ? (videoFile.size / (1024 * 1024)).toFixed(2) : "0.00"} MB
+                    </span>
+                    {isTrimmed && (
+                      <>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 text-cath-red-700 dark:text-red-400 font-mono font-bold">
+                          <Scissors size={11} />
+                          {formatTime(trimStart)}–{formatTime(trimEnd)} ({formatTime(selectedTrimDuration)})
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={handleDiscardVideo}
-                  className="p-2 border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#242424] hover:bg-red-50 dark:hover:bg-rose-950/40 text-gray-400 dark:text-neutral-400 hover:text-red-500 dark:hover:text-red-400 hover:border-red-100 dark:hover:border-rose-900/40 rounded-full shadow-sm transition-all active:scale-95 shrink-0"
+                  className="p-2 border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#242424] hover:bg-red-50 dark:hover:bg-rose-950/40 text-gray-400 dark:text-neutral-400 hover:text-red-500 dark:hover:text-red-400 hover:border-red-100 dark:hover:border-rose-900/40 rounded-full shadow-sm transition-all active:scale-95 shrink-0 disabled:opacity-50"
                   title="Discard video"
                 >
                   <X size={16} />
@@ -181,10 +247,10 @@ const CreateReelModalContent = ({ open }) => {
           </PillButton>
           <PillButton
             type="submit"
-            loading={isLoading}
-            loadingText={isLoading ? `${t.catSpeak?.reels?.posting || "Posting..."} ${uploadProgress}%` : t.catSpeak?.reels?.posting || "Posting..."}
-            disabled={!videoFile || isLoading}
-            className="w-full sm:w-auto min-w-[120px] h-10 font-semibold"
+            loading={isSubmitting}
+            loadingText={submitLoadingText}
+            disabled={!videoFile || isSubmitting}
+            className="w-full sm:w-auto min-w-[140px] h-10 font-semibold"
             bgColor="#990011"
             textColor="#ffffff"
           >
@@ -198,7 +264,7 @@ const CreateReelModalContent = ({ open }) => {
 
 const CreateReelModal = ({ open, onClose, challenge = null }) => {
   if (!open) return null
-  
+
   return (
     <CreateReelProvider open={open} onClose={onClose} challenge={challenge}>
       <CreateReelModalContent open={open} onClose={onClose} />

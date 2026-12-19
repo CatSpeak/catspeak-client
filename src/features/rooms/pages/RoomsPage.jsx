@@ -2,9 +2,6 @@ import React, { useState } from "react"
 import { useSearchParams, useParams, useNavigate } from "react-router-dom"
 import {
   CommunicateTab,
-  RoomsTabs,
-  TeachingTab,
-  ForumTab,
   useGetRoomsQuery,
   useRoomsPageLogic,
   CreateRoomModal,
@@ -36,7 +33,7 @@ const RoomsPage = () => {
   const { isInCall } = useSelector((s) => s.videoCall)
   const dispatch = useDispatch()
 
-  const [tab, setTab] = useState("communicate")
+  const tab = "communicate"
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { lang } = useParams()
@@ -183,8 +180,8 @@ const RoomsPage = () => {
     isFetching,
   } = useGetRoomsQuery(
     {
-      page: 1,
-      pageSize: 1000,
+      page: hasOtherCategory ? 1 : page,
+      pageSize: hasOtherCategory ? 100 : pageSize,
       languageType,
       requiredLevels: requiredLevelsArg,
       categories: apiCategories,
@@ -206,9 +203,7 @@ const RoomsPage = () => {
         r.categories === "[]" ||
         r.categories.length === 0 ||
         r.categories.includes("Other") ||
-        (Array.isArray(r.categories)
-          ? !known.some((c) => r.categories.includes(c))
-          : !known.some((c) => r.categories.includes(c)))
+        !known.some((c) => r.categories.includes(c))
 
       if (isOtherRoom && categories.includes("Other")) return true
       if (r.categories && r.categories.length > 0) {
@@ -220,12 +215,21 @@ const RoomsPage = () => {
     })
   }
 
-  // Local pagination
-  const totalFilteredCount = rooms.length
-  const totalPages = Math.max(1, Math.ceil(totalFilteredCount / pageSize))
+  // Use server pagination when querying exact categories, local pagination only for client-filtered "Other"
+  const totalFilteredCount = hasOtherCategory
+    ? rooms.length
+    : (responseData?.totalCount ?? rooms.length)
+  const totalPages = hasOtherCategory
+    ? Math.max(1, Math.ceil(rooms.length / pageSize))
+    : Math.max(
+        1,
+        responseData?.totalPages ??
+          Math.ceil((responseData?.totalCount ?? rooms.length) / pageSize),
+      )
 
-  // Slice rooms for current page
-  rooms = rooms.slice((page - 1) * pageSize, page * pageSize)
+  if (hasOtherCategory) {
+    rooms = rooms.slice((page - 1) * pageSize, page * pageSize)
+  }
 
   return (
     <>
@@ -290,27 +294,21 @@ const RoomsPage = () => {
                 className={`w-full flex flex-col px-4 pb-4 ${isFiltered ? "pt-4" : "pt-0"}`}
                 data-tour="rooms-category-section"
               >
-                {/* Tabs hidden temporarily to save vertical space */}
-                {/* <RoomsTabs tab={tab} setTab={setTab} /> */}
-
                 <div className="w-full">
                   <AnimatePresence mode="wait">
                     <FadeAnimation key={tab} className="w-full">
-                      {tab === "communicate" && (
-                        <CommunicateTab
-                          rooms={rooms}
-                          selectedCategories={categories}
-                          page={page}
-                          totalPages={totalPages}
-                          setPage={handleSetPage}
-                          languageType={languageType}
-                          requiredLevels={requiredLevelsArg}
-                          topics={topicsArg}
-                          isLoading={isLoadingRooms}
-                        />
-                      )}
-                      {tab === "teachers" && <TeachingTab />}
-                      {tab === "forum" && <ForumTab />}
+                      <CommunicateTab
+                        rooms={rooms}
+                        selectedCategories={categories}
+                        page={page}
+                        totalPages={totalPages}
+                        totalCount={totalFilteredCount}
+                        setPage={handleSetPage}
+                        languageType={languageType}
+                        requiredLevels={requiredLevelsArg}
+                        topics={topicsArg}
+                        isLoading={isLoadingRooms}
+                      />
                     </FadeAnimation>
                   </AnimatePresence>
                 </div>

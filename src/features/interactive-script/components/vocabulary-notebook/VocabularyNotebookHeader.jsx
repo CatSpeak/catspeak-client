@@ -1,6 +1,5 @@
 import React from "react"
 import { Gamepad } from "lucide-react"
-import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import PageTitle from "@/shared/components/ui/PageTitle"

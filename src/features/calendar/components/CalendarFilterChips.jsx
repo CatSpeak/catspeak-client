@@ -29,7 +29,7 @@ const CalendarFilterChips = ({
       case "amber":
       default:
         // Original amber accent (#F4AB1B)
-        return "h-8 rounded-full bg-[#F4AB1B] hover:bg-[#e09b15] active:bg-[#cc8b10] text-black text-sm font-semibold shadow-xs focus-visible:ring-2 focus-visible:ring-black/40"
+        return "h-8 rounded-full bg-[#F4AB1B] hover:bg-[#e09b15] active:bg-[#cc8b10] text-black text-sm font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-black/40"
     }
   }
 

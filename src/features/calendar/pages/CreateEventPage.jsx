@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import React, { useRef, useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate, useLocation, useParams } from "react-router-dom";
 import {
   Trash2,
   Clock,
@@ -9,10 +9,15 @@ import {
   AlertTriangle,
   BookmarkCheck,
 } from "lucide-react";
-import dayjs from "dayjs";
 import { toast } from "react-hot-toast";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useTimezone } from "@/shared/hooks/useTimezone";
+import {
+  SAFE_RASTER_IMAGE_EXTENSIONS,
+  SAFE_RASTER_IMAGE_MIME_TYPES,
+  validateUploadFile,
+} from "@/shared/utils/fileValidation";
+import { getSafeMediaUrl, getSafeRasterImageUrl } from "@/shared/utils/imageUtils";
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb";
 import { useEventForm } from "../hooks/useEventForm";
 import { communityCodeFromValue } from "../utils/community";
@@ -49,6 +54,7 @@ const eventTypeOptions = [
 const CreateEventPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { lang } = useParams();
   const { t } = useLanguage();
   const { formatTime } = useTimezone();
   const cal = t.calendar || {};
@@ -68,6 +74,11 @@ const CreateEventPage = () => {
   const [imagePreview, setImagePreview] = useState(
     editEvent?.thumbnailUrl || null,
   );
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState(null);
+  const [failedDraftThumbUrls, setFailedDraftThumbUrls] = useState(() => new Set());
+  const safeImagePreview = getSafeRasterImageUrl(imagePreview);
+  const imagePreviewError =
+    Boolean(safeImagePreview) && failedPreviewUrl === safeImagePreview;
   const fileInputRef = useRef(null);
 
   // Draft state
@@ -78,6 +89,23 @@ const CreateEventPage = () => {
   const [mobileTab, setMobileTab] = useState("create"); // "create" | "draft"
   const [draftSaved, setDraftSaved] = useState(false);
   const [showDeleteDraftConfirm, setShowDeleteDraftConfirm] = useState(null); // draft id
+  const [selectedCoords, setSelectedCoords] = useState(null);
+  const [selectedPlaceNames, setSelectedPlaceNames] = useState({
+    cityName: "",
+    countryName: "",
+  });
+  const [locationNames, setLocationNames] = useState({
+    cityName: "",
+    countryName: "",
+  });
+
+  const handleLocationNamesChange = useCallback(({ cityName = "", countryName = "" }) => {
+    setLocationNames((prev) =>
+      prev.cityName === cityName && prev.countryName === countryName
+        ? prev
+        : { cityName, countryName },
+    );
+  }, []);
 
   const handleSaveDraft = async () => {
     try {
@@ -160,36 +188,59 @@ const CreateEventPage = () => {
     }
   };
 
-  const workspaceEventsPath = "/workspace/my-calendar";
+  const workspaceEventsPath = "/workspace/events";
   // the return path should go back to workspace events or wherever it came from
   const returnPath = location.state?.from || workspaceEventsPath;
 
-  const breadcrumbItems = [
-    {
-      label: t.nav?.home || "Trang chủ",
-      onClick: () => navigate("/"),
-    },
-    {
-      label: t.nav?.workspace || "Không gian làm việc",
-      onClick: () => navigate("/workspace"),
-    },
-    {
-      label: cal.workspaceEventsTitle || "Sự kiện",
-      onClick: () => navigate("/workspace/my-calendar", { state: { activeTab: 'event' } }),
-    },
-    {
-      label: isEditing
-        ? cal.editEvent || "Chỉnh sửa sự kiện"
-        : cal.createEvent || "Tạo sự kiện",
-    },
-  ];
+  // R1-2: never build a URL with an empty lang segment ("//cat-speak").
+  const langFromState =
+    typeof location.state?.from === "string"
+      ? location.state.from.match(/^\/([a-z]{2})(?:\/|$)/i)?.[1]
+      : undefined;
+  const communityLang = lang || langFromState || "zh";
+
+  const breadcrumbItems = location.state?.fromCommunityCalendar || location.pathname.includes("/cat-speak/calendar/create")
+    ? [
+        {
+          label: t.nav?.home || "Trang chủ",
+          onClick: () => navigate("/"),
+        },
+        {
+          label: "Cat Speak",
+          onClick: () => navigate(`/${communityLang}/cat-speak`),
+        },
+        {
+          label: cal.schedule || "Thời gian biểu",
+          onClick: () => navigate(`/${communityLang}/cat-speak/calendar`),
+        },
+        {
+          label: isEditing
+            ? cal.editEvent || "Chỉnh sửa sự kiện"
+            : cal.createEvent || "Tạo sự kiện",
+        },
+      ]
+    : [
+        {
+          label: t.nav?.home || "Trang chủ",
+          onClick: () => navigate("/"),
+        },
+        {
+          label: t.nav?.workspace || "Không gian làm việc",
+          onClick: () => navigate("/workspace"),
+        },
+        {
+          label: cal.workspaceEventsTitle || "Sự kiện",
+          onClick: () => navigate("/workspace/events"),
+        },
+        {
+          label: isEditing
+            ? cal.editEvent || "Chỉnh sửa sự kiện"
+            : cal.createEvent || "Tạo sự kiện",
+        },
+      ];
 
   const handleClose = () => {
-    if (returnPath === workspaceEventsPath) {
-      navigate("/workspace/my-calendar", { state: { activeTab: 'event' } });
-    } else {
-      navigate(returnPath);
-    }
+    navigate(returnPath);
   };
 
   const handleSuccess = () => {
@@ -216,7 +267,6 @@ const CreateEventPage = () => {
     handleError,
     () => setSubmitStatus("validation_error"),
   );
-  console.log("form.eventColor =", form.eventColor);
 
   const handleDeleteConfirmed = async () => {
     try {
@@ -232,8 +282,17 @@ const CreateEventPage = () => {
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error(cal.imageTooLarge || "Ảnh sự kiện không được vượt quá 10MB");
+      const check = validateUploadFile(file, {
+        allowedExtensions: SAFE_RASTER_IMAGE_EXTENSIONS,
+        allowedMimeTypes: SAFE_RASTER_IMAGE_MIME_TYPES,
+        maxBytes: 10 * 1024 * 1024,
+      });
+      if (!check.valid) {
+        toast.error(
+          check.reason === "size"
+            ? cal.imageTooLarge || "Ảnh sự kiện không được vượt quá 10MB"
+            : cal.imageInvalidFormat || "Chỉ hỗ trợ ảnh định dạng PNG, JPEG hoặc WebP",
+        );
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
       }
@@ -252,6 +311,76 @@ const CreateEventPage = () => {
   const previewEnd = form.endTime
     ? formatTime(form.endTime)
     : "hh/mm";
+
+  // Debounce the location so the preview map does not geocode on every keystroke.
+  const [debouncedLocation, setDebouncedLocation] = useState(
+    (editEvent?.location || "").trim(),
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedLocation((form.eventLocation || "").trim());
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [form.eventLocation]);
+
+  const previewLocation = debouncedLocation;
+  const previewIsOnline = form.isOnline === true;
+  const previewCityName =
+    selectedPlaceNames.cityName || locationNames.cityName;
+  const previewCountryName =
+    selectedPlaceNames.countryName || locationNames.countryName;
+  const previewLat = selectedCoords?.lat ?? null;
+  const previewLng = selectedCoords?.lng ?? null;
+
+  const previewEvents = useMemo(() => {
+    if (!previewLocation || previewIsOnline) return [];
+    return [
+      {
+        id: "preview",
+        location: previewLocation,
+        cityName: previewCityName,
+        countryName: previewCountryName,
+        lat: previewLat,
+        lng: previewLng,
+        isOnline: false,
+      },
+    ];
+  }, [
+    previewLocation,
+    previewIsOnline,
+    previewCityName,
+    previewCountryName,
+    previewLat,
+    previewLng,
+  ]);
+
+  const handleLocationChange = (value) => {
+    form.setEventLocation(value);
+    setSelectedCoords(null);
+    setSelectedPlaceNames({ cityName: "", countryName: "" });
+    if (form.errors?.eventLocation) {
+      form.setErrors((prev) => ({ ...prev, eventLocation: undefined }));
+    }
+  };
+
+  const handleSelectPlace = ({
+    lat,
+    lon,
+    address,
+    cityName,
+    countryName,
+  } = {}) => {
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      setSelectedCoords({ lat, lon });
+    } else {
+      setSelectedCoords(null);
+    }
+    setSelectedPlaceNames({
+      cityName: cityName || "",
+      countryName: countryName || "",
+    });
+    if (address) form.setEventLocation(address);
+  };
 
   return (
     <div className=" min-h-screen bg-primaryBg dark:bg-[#0F0F0F]">
@@ -302,7 +431,7 @@ const CreateEventPage = () => {
               className={`flex-1 py-3.5 text-sm font-semibold transition-colors ${
                 mobileTab === "create"
                   ? "text-[#990011] dark:text-red-400 border-b-2 border-[#990011] dark:border-red-400"
-                  : "text-gray-400 border-b-2 border-transparent hover:text-gray-600 dark:hover:text-neutral-300"
+                  : "text-gray-400 dark:text-neutral-400 border-b-2 border-transparent hover:text-gray-600 dark:hover:text-neutral-300"
               }`}
             >
               {cal.createEventBtn || "Tạo sự kiện"}
@@ -313,7 +442,7 @@ const CreateEventPage = () => {
               className={`flex-1 py-3.5 text-sm font-semibold transition-colors relative ${
                 mobileTab === "draft"
                   ? "text-[#990011] dark:text-red-400 border-b-2 border-[#990011] dark:border-red-400"
-                  : "text-gray-400 border-b-2 border-transparent hover:text-gray-600 dark:hover:text-neutral-300"
+                  : "text-gray-400 dark:text-neutral-400 border-b-2 border-transparent hover:text-gray-600 dark:hover:text-neutral-300"
               }`}
             >
               {cal.draftTab || "Bản nháp"}
@@ -335,7 +464,7 @@ const CreateEventPage = () => {
             style={{ borderRadius: "0 0 16px 16px" }}
           >
             {drafts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+              <div className="flex flex-col items-center justify-center py-16 text-gray-400 dark:text-neutral-400">
                 <BookmarkCheck size={40} className="mb-3 opacity-30" />
                 <p className="text-sm">
                   {cal.noDrafts || "Chưa có bản nháp nào"}
@@ -343,7 +472,11 @@ const CreateEventPage = () => {
               </div>
             ) : (
               <div className="divide-y divide-[#F0F0F0] dark:divide-[#272727]">
-                {drafts.map((draft) => (
+                {drafts.map((draft) => {
+                  const safeDraftThumb = getSafeMediaUrl(draft.thumbnailUrl);
+                  const draftThumbError =
+                    Boolean(safeDraftThumb) && failedDraftThumbUrls.has(safeDraftThumb);
+                  return (
                   <div
                     key={draft.id}
                     className="flex items-start gap-3 p-4 hover:bg-[#FFF5F5] dark:hover:bg-[#242424] transition-colors cursor-pointer"
@@ -351,10 +484,18 @@ const CreateEventPage = () => {
                   >
                     {/* Thumbnail */}
                     <div className="w-12 h-12 rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-[#990011]">
-                      {draft.thumbnailUrl ? (
+                      {safeDraftThumb && !draftThumbError ? (
                         <img
-                          src={draft.thumbnailUrl}
+                          src={safeDraftThumb}
                           alt=""
+                          onError={() =>
+                            setFailedDraftThumbUrls((prev) => {
+                              if (prev.has(safeDraftThumb)) return prev;
+                              const next = new Set(prev);
+                              next.add(safeDraftThumb);
+                              return next;
+                            })
+                          }
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -371,7 +512,7 @@ const CreateEventPage = () => {
                           "Tên Event ngẫu nhiên"}
                       </p>
                       {(draft.startTime || draft.endTime) && (
-                        <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                        <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
                           <Clock size={11} />
                           <span>
                             {draft.startTime
@@ -385,7 +526,7 @@ const CreateEventPage = () => {
                         </div>
                       )}
                       {draft.location && (
-                        <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                        <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
                           <MapPin size={11} />
                           <span className="truncate">{draft.location}</span>
                         </div>
@@ -393,7 +534,7 @@ const CreateEventPage = () => {
                     </div>
                     {/* Price tag */}
                     <div className="shrink-0 text-right">
-                      <span className="text-xs text-gray-400">
+                      <span className="text-xs text-gray-400 dark:text-neutral-400">
                         {cal.filterPrice || "Giá cả"}
                       </span>
                       <p className="text-sm font-bold text-[#990011] dark:text-red-400">
@@ -403,7 +544,8 @@ const CreateEventPage = () => {
                       </p>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -440,17 +582,18 @@ const CreateEventPage = () => {
                 onClick={() => fileInputRef.current?.click()}
                 className="relative w-full aspect-video rounded-2xl border-2 border-dashed border-[#D0D0D0] dark:border-[#3F3F3F] bg-[#FAFAFA] dark:bg-[#242424] flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-[#990011]/40 dark:hover:border-red-400/40 hover:bg-[#990011]/3 transition-all overflow-hidden"
               >
-                {imagePreview ? (
+                {safeImagePreview && !imagePreviewError ? (
                   <img
-                    src={imagePreview}
+                    src={safeImagePreview}
                     alt="Preview"
+                    onError={() => setFailedPreviewUrl(safeImagePreview)}
                     className="w-full h-full object-contain absolute inset-0"
                   />
                 ) : (
                   <>
-                    <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-[#272727] flex items-center justify-center">
                       <svg
-                        className="w-5 h-5 text-gray-400"
+                        className="w-5 h-5 text-gray-400 dark:text-neutral-500"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -463,9 +606,9 @@ const CreateEventPage = () => {
                         />
                       </svg>
                     </div>
-                    <p className="text-sm text-gray-400 text-center px-4">
+                    <p className="text-sm text-gray-400 dark:text-neutral-400 text-center px-4">
                       {cal.imageUploadHint ||
-                        "Hỗ trợ định dạng png, jpeg và svg."}
+                        "Hỗ trợ định dạng png, jpeg và webp."}
                       <br />
                       <span className="text-xs">
                         {cal.imageUploadSize || "Kích cỡ dưới 10MB"}
@@ -476,7 +619,7 @@ const CreateEventPage = () => {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/svg+xml"
+                  accept="image/png,image/jpeg,image/webp"
                   className="hidden"
                   onChange={handleImageChange}
                 />
@@ -571,14 +714,9 @@ const CreateEventPage = () => {
                   form.setErrors((prev) => ({ ...prev, cityId: undefined }));
               }}
               eventLocation={form.eventLocation}
-              onLocationChange={(val) => {
-                form.setEventLocation(val);
-                if (form.errors?.eventLocation)
-                  form.setErrors((prev) => ({
-                    ...prev,
-                    eventLocation: undefined,
-                  }));
-              }}
+              onLocationChange={handleLocationChange}
+              onSelectPlace={handleSelectPlace}
+              onLocationNamesChange={handleLocationNamesChange}
               // description={form.description}
               // onDescriptionChange={form.setDescription}
               maxParticipants={form.maxParticipants}
@@ -603,7 +741,7 @@ const CreateEventPage = () => {
             {/* Description note */}
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-gray-700">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {cal.eventDescOptional || "Mô tả sự kiện (tùy chọn)"}
                 </label>
               </div>
@@ -612,9 +750,9 @@ const CreateEventPage = () => {
                 onChange={(e) => form.setDescription(e.target.value)}
                 placeholder={cal.descriptionPlaceholder || "Nội dung"}
                 rows={3}
-                className="w-full rounded-xl border border-[#C6C6C6] px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#990011] transition-colors resize-none"
+                className="w-full rounded-xl border border-[#C6C6C6] dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-4 py-3 text-sm text-gray-700 dark:text-white placeholder:text-gray-400 dark:placeholder:text-neutral-500 outline-none focus:border-[#990011] dark:focus:border-red-400 transition-colors resize-none"
               />
-              <span className="text-xs text-gray-400 text-right">
+              <span className="text-xs text-gray-500 dark:text-neutral-400 text-right">
                 {cal.descMaxChars || "Nội dung không được quá 150 từ"}
               </span>
             </div>
@@ -668,10 +806,11 @@ const CreateEventPage = () => {
                   className="w-14 h-14 rounded-full shrink-0 overflow-hidden flex items-center justify-center"
                   style={{ backgroundColor: form.eventColor || "#990011" }}
                 >
-                  {imagePreview ? (
+                  {safeImagePreview && !imagePreviewError ? (
                     <img
-                      src={imagePreview}
+                      src={safeImagePreview}
                       alt="Event"
+                      onError={() => setFailedPreviewUrl(safeImagePreview)}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -686,20 +825,20 @@ const CreateEventPage = () => {
                   <span className="text-base font-semibold text-black dark:text-white">
                     {previewTitle}
                   </span>
-                  <div className="flex items-center gap-1.5 text-sm text-gray-500 mt-1">
+                  <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-neutral-400 mt-1">
                     <Clock size={13} />
                     <span>
                       {previewStart} - {previewEnd}
                     </span>
                   </div>
                   {form.eventLocation && (
-                    <div className="flex items-center gap-1.5 text-sm text-gray-500 mt-0.5">
+                    <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-neutral-400 mt-0.5">
                       <MapPin size={13} />
                       <span className="truncate">{form.eventLocation}</span>
                     </div>
                   )}
                   {!form.eventLocation && (
-                    <div className="flex items-center gap-1.5 text-sm text-gray-400 mt-0.5 italic">
+                    <div className="flex items-center gap-1.5 text-sm text-gray-400 dark:text-neutral-500 mt-0.5 italic">
                       <MapPin size={13} />
                       <span>Địa chỉ sự kiện</span>
                     </div>
@@ -709,7 +848,7 @@ const CreateEventPage = () => {
             </div>
 
             {/* Placeholder info about preview */}
-            <p className="text-sm text-gray-400 px-1">
+            <p className="text-sm text-gray-400 dark:text-neutral-400 px-1">
               {cal.previewNote ||
                 "Thông tin hiển thị trước giúp bạn kiểm tra trước khi tạo sự kiện."}
             </p>
@@ -729,7 +868,7 @@ const CreateEventPage = () => {
                 </div>
                 <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl shadow-sm border border-border dark:border-[#3F3F3F] overflow-hidden">
                   {drafts.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-10 text-gray-400">
+                    <div className="flex flex-col items-center justify-center py-10 text-gray-400 dark:text-neutral-400">
                       <BookmarkCheck size={32} className="mb-2 opacity-30" />
                       <p className="text-sm">
                         {cal.noDrafts || "Chưa có bản nháp nào"}
@@ -737,7 +876,11 @@ const CreateEventPage = () => {
                     </div>
                   ) : (
                     <div className="divide-y divide-[#F0F0F0] dark:divide-[#272727]">
-                      {drafts.map((draft) => (
+                      {drafts.map((draft) => {
+                        const safeDraftThumb = getSafeMediaUrl(draft.thumbnailUrl);
+                        const draftThumbError =
+                          Boolean(safeDraftThumb) && failedDraftThumbUrls.has(safeDraftThumb);
+                        return (
                         <div
                           key={draft.id}
                           className="flex items-start gap-3 p-4 hover:bg-[#FFF5F5] dark:hover:bg-[#242424] transition-colors group"
@@ -747,10 +890,18 @@ const CreateEventPage = () => {
                             className="w-12 h-12 rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-[#990011] cursor-pointer"
                             onClick={() => handleLoadDraft(draft)}
                           >
-                            {draft.thumbnailUrl ? (
+                            {safeDraftThumb && !draftThumbError ? (
                               <img
-                                src={draft.thumbnailUrl}
+                                src={safeDraftThumb}
                                 alt=""
+                                onError={() =>
+                                  setFailedDraftThumbUrls((prev) => {
+                                    if (prev.has(safeDraftThumb)) return prev;
+                                    const next = new Set(prev);
+                                    next.add(safeDraftThumb);
+                                    return next;
+                                  })
+                                }
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -770,7 +921,7 @@ const CreateEventPage = () => {
                                 "Tên Event ngẫu nhiên"}
                             </p>
                             {(draft.startTime || draft.endTime) && (
-                              <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                              <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
                                 <Clock size={11} />
                                 <span>
                                   {draft.startTime
@@ -784,7 +935,7 @@ const CreateEventPage = () => {
                               </div>
                             )}
                             {draft.location && (
-                              <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                              <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
                                 <MapPin size={11} />
                                 <span className="truncate">
                                   {draft.location}
@@ -794,7 +945,7 @@ const CreateEventPage = () => {
                           </div>
                           {/* Right: price + delete */}
                           <div className="shrink-0 text-right flex flex-col items-end gap-1">
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-gray-400 dark:text-neutral-400">
                               {cal.filterPrice || "Giá cả"}
                             </span>
                             <p className="text-sm font-bold text-[#990011] dark:text-red-400">
@@ -808,14 +959,15 @@ const CreateEventPage = () => {
                               onClick={() =>
                                 setShowDeleteDraftConfirm(draft.id)
                               }
-                              className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-[#990011] dark:hover:text-red-400"
+                              className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 dark:text-neutral-400 hover:text-[#990011] dark:hover:text-red-400"
                               title="Xóa bản nháp"
                             >
                               <Trash2 size={13} />
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -824,28 +976,25 @@ const CreateEventPage = () => {
 
             {/* Map section */}
             <div className="mt-4">
-              <h2 className=" text-lg font-bold text-black dark:text-white mb-4">Bản đồ</h2>
-              <div className=" relative z-0 ">
-                <MapView
-                  dayEvents={
-                    form.eventLocation && !form.isOnline
-                      ? [
-                          {
-                            id: "preview",
-                            title: previewTitle || "Sự kiện được đánh dấu",
-                            location: form.eventLocation,
-                            isOnline: false,
-                          },
-                        ]
-                      : []
-                  }
-                  selectedEvent={
-                    form.eventLocation && !form.isOnline
-                      ? { id: "preview" }
-                      : null
-                  }
-                />
-              </div>
+              <h2 className=" text-lg font-bold text-black dark:text-white mb-4">
+                {cal.mapTitle || "Bản đồ"}
+              </h2>
+              {form.isOnline === true ? (
+                <div className="rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] p-6 text-sm text-gray-500 dark:text-neutral-400">
+                  {cal.onlineEventNoMap ||
+                    "This is an online event, so no map is shown."}
+                </div>
+              ) : (
+                <div className=" relative z-0 ">
+                  <MapView
+                    dayEvents={previewEvents}
+                    selectedEvent={
+                      previewEvents.length ? { id: "preview" } : null
+                    }
+                    visible={mobileTab === "create"}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -861,7 +1010,7 @@ const CreateEventPage = () => {
       >
         <div className="flex flex-col items-center text-center gap-3 pt-4">
           {/* Warning icon */}
-          <div className="w-20 h-20 rounded-full bg-yellow-100 flex items-center justify-center mb-1">
+          <div className="w-20 h-20 rounded-full bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center mb-1">
             <AlertTriangle size={40} className="text-yellow-500" />
           </div>
 
@@ -869,7 +1018,7 @@ const CreateEventPage = () => {
             {cal.confirmDeleteTitle || "Xóa sự kiện?"}
           </h2>
 
-          <p className="text-sm text-gray-500 leading-relaxed">
+          <p className="text-sm text-gray-500 dark:text-neutral-400 leading-relaxed">
             {cal.deleteEventWarning ||
               "Nếu bạn xóa sự kiện thì sự kiện vừa rồi phải tạo lại và hành động này không thể hoàn tác lại được. Bạn có chắc không?"}
           </p>
@@ -907,13 +1056,13 @@ const CreateEventPage = () => {
         bodyClassName="px-6 pb-6 pt-2"
       >
         <div className="flex flex-col items-center text-center gap-3 pt-4">
-          <div className="w-16 h-16 rounded-full bg-yellow-100 flex items-center justify-center mb-1">
+          <div className="w-16 h-16 rounded-full bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center mb-1">
             <AlertTriangle size={32} className="text-yellow-500" />
           </div>
           <h2 className="text-xl font-bold text-black dark:text-white">
             {cal.deleteDraftTitle || "Xóa bản nháp?"}
           </h2>
-          <p className="text-sm text-gray-500 leading-relaxed">
+          <p className="text-sm text-gray-500 dark:text-neutral-400 leading-relaxed">
             {cal.deleteDraftMsg || "Bản nháp này sẽ bị xóa vĩnh viễn."}
           </p>
           <div className="flex gap-3 w-full mt-2">
@@ -984,7 +1133,7 @@ const CreateEventPage = () => {
                   : cal.createEventFailed || "Tạo sự kiện thất bại"}
           </h2>
 
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-500 dark:text-neutral-400">
             {submitStatus === "success"
               ? isEditing
                 ? cal.updateEventSuccessMsg ||

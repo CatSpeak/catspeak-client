@@ -2,8 +2,35 @@ import React from "react"
 import { Clock } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import RenderHTML from "@/shared/components/ui/RenderHTML"
-import { getFileIcon } from "../../utils/fileUtils"
+import ProtectedImage from "@/shared/components/ui/ProtectedImage"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
+import {
+  isProtectedMediaUrl,
+  openAuthenticatedMediaInNewTab,
+} from "@/shared/utils/authenticatedMedia"
+import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
+
+const POST_THUMBNAIL_PLACEHOLDER = (
+  <div className="w-full h-[240px] md:h-[300px] bg-[#D9D9D9] dark:bg-[#2A2A2A] rounded-2xl"></div>
+)
+
+const PostThumbnail = ({ src }) => {
+  const safeSrc = getSafeMediaUrl(src)
+
+  if (!safeSrc) return POST_THUMBNAIL_PLACEHOLDER
+
+  return (
+    <div className="w-full rounded-2xl overflow-hidden bg-[#F8F9FA] dark:bg-[#222222]">
+      <ProtectedImage
+        src={safeSrc}
+        alt="Thumbnail"
+        fallback={POST_THUMBNAIL_PLACEHOLDER}
+        className="w-full h-auto object-cover max-h-[400px]"
+      />
+    </div>
+  )
+}
 
 /**
  * Hiển thị nội dung chi tiết của một bài đăng bảng tin.
@@ -31,13 +58,30 @@ const PostContent = ({ post = {} }) => {
     attachments = [],
   } = post
 
+  const openAttachment = async (url) => {
+    if (!url) return
+    try {
+      if (isProtectedMediaUrl(url)) {
+        await openAuthenticatedMediaInNewTab(url)
+        return
+      }
+    } catch (error) {
+      console.error("Không thể mở tệp đính kèm:", error)
+      return
+    }
+    const safeUrl = getSafeExternalHttpUrl(url)
+    if (safeUrl) {
+      window.open(safeUrl, "_blank", "noopener,noreferrer")
+    }
+  }
+
   return (
     <div className="bg-white dark:bg-[#1A1A1A] border border-transparent dark:border-[#3F3F3F] rounded-2xl md:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm space-y-4 md:space-y-6">
       {/* Header: Author + 3 dots */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Avatar
-            src={authorAvatar}
+            src={getSafeMediaUrl(authorAvatar)}
             name={authorName}
             alt={authorName}
             size={48}
@@ -63,13 +107,7 @@ const PostContent = ({ post = {} }) => {
       </h2>
 
       {/* Image / Thumbnail */}
-      {thumbnailUrl ? (
-        <div className="w-full rounded-2xl overflow-hidden bg-[#F8F9FA] dark:bg-[#222222]">
-          <img src={thumbnailUrl} alt="Thumbnail" className="w-full h-auto object-cover max-h-[400px]" />
-        </div>
-      ) : (
-        <div className="w-full h-[240px] md:h-[300px] bg-[#D9D9D9] dark:bg-[#2A2A2A] rounded-2xl"></div>
-      )}
+      <PostThumbnail src={thumbnailUrl} />
 
       {/* Content */}
       {content && (
@@ -84,11 +122,11 @@ const PostContent = ({ post = {} }) => {
           {attachments.map((file, idx) => (
             <div
               key={idx}
-              onClick={() => file.url && window.open(file.url, "_blank")}
+              onClick={() => openAttachment(file.url)}
               onKeyDown={(event) => {
                 if (file.url && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault()
-                  window.open(file.url, "_blank")
+                  openAttachment(file.url)
                 }
               }}
               role={file.url ? "button" : undefined}

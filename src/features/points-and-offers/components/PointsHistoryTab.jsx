@@ -10,6 +10,7 @@ import {
   Clock,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import WorkspaceGuestPrompt from "@/features/navigation/components/WorkspaceGuestPrompt"
 
 const PointsHistoryTab = ({
   pointHistory = [],
@@ -19,12 +20,17 @@ const PointsHistoryTab = ({
   onPageChange,
   historyPageSize = 10,
   isLoading = false,
+  isAuthenticated = true,
 }) => {
   const { t } = useLanguage()
   const pt = t.pointsAndOffers || {}
   const ht = pt.history || {}
   const ov = pt.overview || {}
   const hasItems = pointHistory.length > 0
+
+  if (isAuthenticated === false) {
+    return <WorkspaceGuestPrompt feature="points" />
+  }
 
   const getLocalizedHistoryTitle = (item) => {
     if (item.title === "Tích lũy điểm" || item.title === "Points Earned") {

@@ -1,13 +1,71 @@
 /* global process */
 import { defineConfig, loadEnv } from "vite"
 import react from "@vitejs/plugin-react"
+import fs from "fs"
 import path from "path"
 import { fileURLToPath } from "url"
-import livekitDevToken from "./plugins/livekitDevToken.js"
 import { handleMockRequest } from "./scripts/mock-server.mjs"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+
+const MIME_BY_EXT = {
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+}
+
+function selfHostTinyMcePlugin() {
+  const tinySrcDir = path.resolve(__dirname, "node_modules/tinymce")
+  const tinyDistDir = path.resolve(__dirname, "dist/tinymce")
+
+  const serveMiddleware = (req, res, next) => {
+    const reqUrl = (req.url || "").split("?")[0]
+    if (!reqUrl.startsWith("/tinymce/")) return next()
+    const relPath = reqUrl.slice("/tinymce/".length)
+    const filePath = path.resolve(tinySrcDir, relPath)
+    if (!filePath.startsWith(tinySrcDir + path.sep) || !fs.existsSync(filePath)) {
+      return next()
+    }
+    const stat = fs.statSync(filePath)
+    if (!stat.isFile()) return next()
+    const ext = path.extname(filePath).toLowerCase()
+    res.setHeader("Content-Type", MIME_BY_EXT[ext] || "application/octet-stream")
+    fs.createReadStream(filePath).pipe(res)
+  }
+
+  return {
+    name: "self-host-tinymce",
+    configureServer(server) {
+      server.middlewares.use(serveMiddleware)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serveMiddleware)
+    },
+    closeBundle() {
+      if (fs.existsSync(tinySrcDir)) {
+        fs.mkdirSync(tinyDistDir, { recursive: true })
+        fs.cpSync(tinySrcDir, tinyDistDir, { recursive: true })
+      }
+    },
+  }
+}
+
+const toOrigin = (rawUrl, fallback) => {
+  try {
+    return rawUrl && /^https?:\/\//i.test(rawUrl) ? new URL(rawUrl).origin : fallback
+  } catch {
+    return fallback
+  }
+}
+
+const R2_TARGET =
+  "https://3bef3ed6d4d479f38c51000461eeaa0f.r2.cloudflarestorage.com"
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -16,17 +74,34 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
   Object.assign(process.env, env)
 
-  const useMockApi = mode === "mock" || env.VITE_MOCK_API === "true"
-  const mockPort = Number(env.MOCK_API_PORT || 4000)
-  const mockTarget = `http://127.0.0.1:${mockPort}`
+  // `VITE_*_BASE_URL` may point at `/api` locally or an absolute API URL in
+  // other environments; proxy rules always need the bare origin.
+  const instructorOrigin = toOrigin(
+    env.VITE_INSTRUCTOR_API_BASE_URL,
+    "https://instructor-staging-api.catspeak.com.vn",
+  )
+  const socialOrigin = toOrigin(
+    env.VITE_SOCIAL_API_BASE_URL,
+    "https://social-staging-api.catspeak.com.vn",
+  )
+  const coreOrigin = toOrigin(
+    env.VITE_API_BASE_URL,
+    "https://staging-api.catspeak.com.vn",
+  )
+  const instructorSecure = instructorOrigin.startsWith("https://")
+  const socialSecure = socialOrigin.startsWith("https://")
+  const coreSecure = coreOrigin.startsWith("https://")
 
+  // `npm run dev:mock` (or VITE_MOCK_API=true): answer /api and /hubs from the
+  // local mock server before they reach the proxy rules below.
+  const useMockApi = mode === "mock" || env.VITE_MOCK_API === "true"
   const mockApiPlugin = {
     name: "catspeak-mock-api",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url || ""
         if (url.startsWith("/api") || url.startsWith("/hubs")) {
-          // Rewrite /api/social -> /api to match Vite's production/staging proxy rewrite
+          // Rewrite /api/social -> /api to match the social proxy rewrite
           if (url.startsWith("/api/social")) {
             req.url = url.replace(/^\/api\/social/, "/api")
           }
@@ -39,7 +114,11 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), ...(useMockApi ? [mockApiPlugin] : [])],
+    plugins: [
+      react(),
+      selfHostTinyMcePlugin(),
+      ...(useMockApi ? [mockApiPlugin] : []),
+    ],
     optimizeDeps: {
       // mediapipe wasm uses Emscripten Module['arguments'] which esbuild
       // incorrectly minifies to plain `arguments_` causing
@@ -51,7 +130,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     esbuild: {
-      keepNames: true,
+      drop: mode === "production" ? ["console", "debugger"] : [],
     },
     worker: {
       format: "es",
@@ -62,75 +141,100 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         "/api/v1/Instructors": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
         },
         "/api/v1/instructor": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
+        },
+        "/api/media": {
+          target: instructorOrigin,
+          changeOrigin: true,
+          secure: instructorSecure,
         },
         "/api/teacher": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
         },
         "/api/student": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
         },
         "/api/explore": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
         },
         "/api/personal-materials": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
+        },
+        // Student/vault voucher routes belong to the core API, so they must be
+        // matched before the broad instructor `/api/vouchers` rule below.
+        "/api/vouchers/templates": {
+          target: coreOrigin,
+          changeOrigin: true,
+          secure: coreSecure,
+        },
+        "/api/vouchers/inventory": {
+          target: coreOrigin,
+          changeOrigin: true,
+          secure: coreSecure,
+        },
+        "/api/vouchers/redeem": {
+          target: coreOrigin,
+          changeOrigin: true,
+          secure: coreSecure,
         },
         "/api/vouchers": {
-          target: useMockApi ? mockTarget : "https://instructor-staging-api.catspeak.com.vn",
+          target: instructorOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: instructorSecure,
         },
         "/api/v1/Payments": {
-          target: useMockApi ? mockTarget : "https://staging-api.catspeak.com.vn",
+          target: coreOrigin,
           changeOrigin: true,
-          secure: !useMockApi,
+          secure: coreSecure,
+        },
+        "/api/commission-tiers": {
+          target: instructorOrigin,
+          changeOrigin: true,
+          secure: instructorSecure,
         },
         "/api/social": {
-          target: useMockApi ? mockTarget : "https://social-staging-api.catspeak.com.vn",
+          target: socialOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: socialSecure,
           rewrite: (path) => path.replace(/^\/api\/social/, "/api"),
         },
         "/api": {
-          target: useMockApi ? mockTarget : "https://staging-api.catspeak.com.vn",
+          target: coreOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: coreSecure,
         },
         "/hubs/social": {
-          target: useMockApi ? mockTarget : "https://social-staging-api.catspeak.com.vn",
+          target: socialOrigin,
           changeOrigin: true,
-          secure: false,
+          secure: socialSecure,
           ws: true,
         },
         "/hubs": {
-          target: useMockApi ? mockTarget : "https://staging-api.catspeak.com.vn",
+          target: coreOrigin,
           changeOrigin: true,
-          // secure: true,
-          secure: false,
+          secure: coreSecure,
           ws: true,
         },
 
         "/r2": {
-          target:
-            "https://3bef3ed6d4d479f38c51000461eeaa0f.r2.cloudflarestorage.com",
+          target: R2_TARGET,
           changeOrigin: true,
-          secure: true,
+          secure: R2_TARGET.startsWith("https://"),
           rewrite: (path) => path.replace(/^\/r2/, ""),
         },
       },
@@ -179,8 +283,5 @@ export default defineConfig(({ mode }) => {
         "@context": path.resolve(__dirname, "./src/shared/context"),
       },
     },
-    // esbuild: {
-    //   drop: mode === "production" ? ["console", "debugger"] : [],
-    // },
   }
 })

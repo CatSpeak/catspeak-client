@@ -30,7 +30,6 @@ const GeneralSection = ({
   navigate: propNavigate,
   showActionsDropdown: propShowActionsDropdown,
   setShowActionsDropdown: propSetShowActionsDropdown,
-  onCompleteClass,
   onCancelClassClick,
   isActionPending = false,
   formatCurrency: propFormatCurrency,
@@ -100,7 +99,7 @@ const GeneralSection = ({
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-xs overflow-hidden flex flex-col ${className}`}
+      className={`bg-white dark:bg-[#1A1A1A] rounded-3xl border border-border dark:border-[#3F3F3F] shadow-sm overflow-hidden flex flex-col ${className}`}
     >
       {/* Visual Banner */}
       <div className="relative p-6 sm:p-8 min-h-[380px] flex flex-col justify-end text-white">
@@ -262,7 +261,7 @@ const GeneralSection = ({
               <span className="text-sm text-gray-400 dark:text-gray-400">
                 {cd.level || "Level"}
               </span>
-              <span className="inline-flex mt-1 items-center justify-center px-3 py-0.5 text-xs font-bold text-white bg-[#e3b709] rounded-full w-fit">
+              <span className="inline-flex mt-1 items-center justify-center px-3 py-0.5 text-xs font-bold text-gray-950 bg-[#e3b709] rounded-full w-fit">
                 {classData?.levels?.join(", ") || "—"}
               </span>
             </div>

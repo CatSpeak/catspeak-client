@@ -20,6 +20,22 @@ import {
   useLazyCheckUploadEligibilityQuery,
 } from "@/store/api/reelsApi";
 import { useGlobalTask } from "@/shared/hooks/useGlobalTask.jsx";
+import { useSubmitLock } from "@/shared/hooks/useSubmitLock";
+import {
+  SAFE_RASTER_IMAGE_EXTENSIONS,
+  SAFE_RASTER_IMAGE_MIME_TYPES,
+  validateUploadFile,
+} from "@/shared/utils/fileValidation";
+import {
+  MIN_TRIM_DURATION_SECONDS,
+  MAX_REEL_VIDEO_BYTES,
+  clampTrimRange,
+  isTrimRangeModified,
+  captureValidatedCoverFrame,
+  extractFilmstripFrames,
+  trimVideoFile,
+  isAbortError,
+} from "../utils/videoProcessing";
 
 export const DESCRIPTION_TRIGGER_REGEX =
   /(^|[\s([{])([@#])([\p{L}\p{N}_.-]{0,50})$/u;
@@ -44,17 +60,14 @@ export const buildChallengeDescription = (lockedHashtag, value = "") => {
 
   if (!lockedHashtag) return text;
 
-  // If the text already contains the locked hashtag, keep it as is
   if (text.includes(lockedHashtag)) {
     return text;
   }
 
-  // If text is empty or only whitespace, return the hashtag with a space
   if (!text.trim()) {
     return `${lockedHashtag} `;
   }
 
-  // If it doesn't contain the hashtag, append it at the end
   return `${text} ${lockedHashtag}`.slice(0, DESCRIPTION_MAX_LENGTH);
 };
 
@@ -127,8 +140,7 @@ export const useCreateReelContext = () => useContext(CreateReelContext);
 
 export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
   const { t } = useLanguage();
-  // RTK Query Mutation Hook
-  const [createReel, { isLoading, isSuccess, error: apiError }] =
+  const [createReel, { isSuccess, error: apiError }] =
     useCreateReelMutation();
   const lockedChallengeHashtag = useMemo(
     () => normalizeChallengeHashtag(challenge),
@@ -147,12 +159,28 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [privacy, setPrivacy] = useState("Public");
 
-  // File states & previews
+  // File states & previews (frame cover and custom cover are stored in separate slots
+  // so toggling between "Extract Frame" and "Custom Image" tabs never loses either cover)
   const [videoFile, setVideoFile] = useState(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState("");
-  const [coverFile, setCoverFile] = useState(null);
-  const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
-  const [coverType, setCoverType] = useState("frame"); // "frame" | "custom"
+  const [frameCoverFile, setFrameCoverFile] = useState(null);
+  const [frameCoverPreviewUrl, setFrameCoverPreviewUrl] = useState("");
+  const [customCoverFile, setCustomCoverFile] = useState(null);
+  const [customCoverPreviewUrl, setCustomCoverPreviewUrl] = useState("");
+  const [coverType, setCoverTypeState] = useState("frame"); // "frame" | "custom"
+
+  const coverFile = coverType === "custom" ? customCoverFile : frameCoverFile;
+  const coverPreviewUrl =
+    coverType === "custom" ? customCoverPreviewUrl : frameCoverPreviewUrl;
+
+  // Video dimensions & Trim states
+  const [videoDimensions, setVideoDimensions] = useState({ width: 0, height: 0 });
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
+  const [isTrimming, setIsTrimming] = useState(false);
+  const [trimProgress, setTrimProgress] = useState(0);
+  const [submitStage, setSubmitStage] = useState(""); // "" | "preparing-cover" | "checking-eligibility" | "trimming" | "uploading"
 
   // Upload progress state
   const [isUploading, setIsUploading] = useState(false);
@@ -175,7 +203,6 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
   const [generalError, setGeneralError] = useState("");
 
   // Cover Frame Picker states
-  const [videoDuration, setVideoDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isCapturing, setIsCapturing] = useState(false);
 
@@ -187,15 +214,228 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
   // Mobile Tab selector state
   const [mobileTab, setMobileTab] = useState("details"); // "details" | "preview"
 
-  // Refs
+  // Refs for DOM & race-free synchronization
   const videoInputRef = useRef(null);
   const coverInputRef = useRef(null);
   const videoRef = useRef(null);
   const descriptionInputRef = useRef(null);
   const descriptionHighlightRef = useRef(null);
+
+  // Monotonic video session ID: incremented whenever video is selected, discarded, or modal closes
+  const videoSessionRef = useRef(0);
+  const coverTypeRef = useRef("frame");
+  const videoPreviewUrlRef = useRef("");
+  const frameCoverPreviewUrlRef = useRef("");
+  const customCoverPreviewUrlRef = useRef("");
+
+  const setCoverType = useCallback((nextType) => {
+    coverTypeRef.current = nextType;
+    setCoverTypeState(nextType);
+  }, []);
+
   const filmstripRequestRef = useRef(0);
   const filmstripSourceRef = useRef("");
+  const filmstripAbortRef = useRef(null);
   const metadataSourceRef = useRef("");
+
+  const coverCaptureRequestRef = useRef(0);
+  const coverAbortRef = useRef(null);
+  const coverCaptureTimeoutRef = useRef(null);
+  const activeCoverPromiseRef = useRef(null);
+  const frameCoverStateRef = useRef({
+    sessionId: 0,
+    file: null,
+    capturedTime: null,
+    dirty: true,
+  });
+  const customCoverStateRef = useRef({
+    sessionId: 0,
+    file: null,
+  });
+
+  const trimStateRef = useRef({
+    start: 0,
+    end: 0,
+    duration: 0,
+  });
+  const trimmedVideoCacheRef = useRef(null);
+  const submitAbortRef = useRef(null);
+
+  const requestedFrameTimeRef = useRef(0);
+  const sliderSeekTimeoutRef = useRef(null);
+  const lastSliderSeekAtRef = useRef(0);
+
+  const isTrimmed = useMemo(
+    () => isTrimRangeModified(trimStart, trimEnd, videoDuration),
+    [trimStart, trimEnd, videoDuration],
+  );
+
+  const selectedTrimDuration = useMemo(() => {
+    if (!Number.isFinite(videoDuration) || videoDuration <= 0) return 0;
+    return Math.max(0, (trimEnd || videoDuration) - trimStart);
+  }, [trimStart, trimEnd, videoDuration]);
+
+  const replaceVideoPreviewUrl = useCallback((nextUrl) => {
+    if (videoPreviewUrlRef.current && videoPreviewUrlRef.current !== nextUrl) {
+      URL.revokeObjectURL(videoPreviewUrlRef.current);
+    }
+    videoPreviewUrlRef.current = nextUrl;
+    setVideoPreviewUrl(nextUrl);
+  }, []);
+
+  const replaceFrameCoverPreviewUrl = useCallback((nextUrl) => {
+    if (
+      frameCoverPreviewUrlRef.current &&
+      frameCoverPreviewUrlRef.current !== nextUrl
+    ) {
+      URL.revokeObjectURL(frameCoverPreviewUrlRef.current);
+    }
+    frameCoverPreviewUrlRef.current = nextUrl;
+    setFrameCoverPreviewUrl(nextUrl);
+  }, []);
+
+  const replaceCustomCoverPreviewUrl = useCallback((nextUrl) => {
+    if (
+      customCoverPreviewUrlRef.current &&
+      customCoverPreviewUrlRef.current !== nextUrl
+    ) {
+      URL.revokeObjectURL(customCoverPreviewUrlRef.current);
+    }
+    customCoverPreviewUrlRef.current = nextUrl;
+    setCustomCoverPreviewUrl(nextUrl);
+  }, []);
+
+  const setCoverFile = useCallback((nextFile) => {
+    if (coverTypeRef.current === "custom") {
+      setCustomCoverFile(nextFile);
+    } else {
+      setFrameCoverFile(nextFile);
+    }
+  }, []);
+
+  const setCoverPreviewUrl = useCallback(
+    (nextUrl) => {
+      if (coverTypeRef.current === "custom") {
+        replaceCustomCoverPreviewUrl(nextUrl);
+      } else {
+        replaceFrameCoverPreviewUrl(nextUrl);
+      }
+    },
+    [replaceCustomCoverPreviewUrl, replaceFrameCoverPreviewUrl],
+  );
+
+  // Only revoke active Object URLs on actual unmount (never revoke video or custom cover URL on tab switches!)
+  useEffect(() => {
+    return () => {
+      coverAbortRef.current?.abort();
+      filmstripAbortRef.current?.abort();
+      submitAbortRef.current?.abort();
+      if (videoPreviewUrlRef.current) {
+        URL.revokeObjectURL(videoPreviewUrlRef.current);
+        videoPreviewUrlRef.current = "";
+      }
+      if (frameCoverPreviewUrlRef.current) {
+        URL.revokeObjectURL(frameCoverPreviewUrlRef.current);
+        frameCoverPreviewUrlRef.current = "";
+      }
+      if (customCoverPreviewUrlRef.current) {
+        URL.revokeObjectURL(customCoverPreviewUrlRef.current);
+        customCoverPreviewUrlRef.current = "";
+      }
+    };
+  }, []);
+
+  const clearScheduledSliderSeek = useCallback(() => {
+    if (sliderSeekTimeoutRef.current !== null) {
+      window.clearTimeout(sliderSeekTimeoutRef.current);
+      sliderSeekTimeoutRef.current = null;
+    }
+  }, []);
+
+  const seekPreviewVideoThrottled = useCallback(
+    (targetTime) => {
+      const elapsedSinceLastSeek = Date.now() - lastSliderSeekAtRef.current;
+      const seekDelay = Math.max(0, 80 - elapsedSinceLastSeek);
+      clearScheduledSliderSeek();
+
+      const applySeek = () => {
+        const video = videoRef.current;
+        if (!video || video.readyState < 1) return;
+        if (Math.abs(video.currentTime - targetTime) > 0.03) {
+          try {
+            video.currentTime = targetTime;
+          } catch {
+            // Ignore transient seek error before metadata settles
+          }
+        }
+        lastSliderSeekAtRef.current = Date.now();
+      };
+
+      if (seekDelay === 0) {
+        applySeek();
+        return;
+      }
+
+      sliderSeekTimeoutRef.current = window.setTimeout(() => {
+        sliderSeekTimeoutRef.current = null;
+        applySeek();
+      }, seekDelay);
+    },
+    [clearScheduledSliderSeek],
+  );
+
+  const flushScheduledSliderSeek = useCallback(() => {
+    clearScheduledSliderSeek();
+    const video = videoRef.current;
+    if (!video || video.readyState < 1) return;
+
+    const targetTime = requestedFrameTimeRef.current;
+    if (Math.abs(video.currentTime - targetTime) > 0.03) {
+      try {
+        video.currentTime = targetTime;
+      } catch {
+        // Ignore
+      }
+    }
+    lastSliderSeekAtRef.current = Date.now();
+  }, [clearScheduledSliderSeek]);
+
+  const clearCoverCaptureTimeout = useCallback(() => {
+    if (coverCaptureTimeoutRef.current !== null) {
+      window.clearTimeout(coverCaptureTimeoutRef.current);
+      coverCaptureTimeoutRef.current = null;
+    }
+  }, []);
+
+  const abortAllMediaOperations = useCallback(() => {
+    clearCoverCaptureTimeout();
+    clearScheduledSliderSeek();
+    if (coverAbortRef.current) {
+      coverAbortRef.current.abort();
+      coverAbortRef.current = null;
+    }
+    if (filmstripAbortRef.current) {
+      filmstripAbortRef.current.abort();
+      filmstripAbortRef.current = null;
+    }
+    if (submitAbortRef.current) {
+      submitAbortRef.current.abort();
+      submitAbortRef.current = null;
+    }
+    activeCoverPromiseRef.current = null;
+  }, [clearCoverCaptureTimeout, clearScheduledSliderSeek]);
+
+  const cancelCoverCapture = useCallback(() => {
+    clearCoverCaptureTimeout();
+    clearScheduledSliderSeek();
+    coverCaptureRequestRef.current += 1;
+    if (coverAbortRef.current) {
+      coverAbortRef.current.abort();
+      coverAbortRef.current = null;
+    }
+    activeCoverPromiseRef.current = null;
+    setIsCapturing(false);
+  }, [clearCoverCaptureTimeout, clearScheduledSliderSeek]);
 
   const hashtagSearchArgs = useMemo(
     () => ({
@@ -230,6 +470,7 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     });
 
   const [checkUploadEligibility] = useLazyCheckUploadEligibilityQuery();
+  const { runLocked: runSubmitLocked } = useSubmitLock();
 
   const hashtagSuggestions = useMemo(
     () => hashtagResults.filter((item) => getHashtagName(item)),
@@ -253,11 +494,11 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
 
   const hasSettledDescriptionTrigger = Boolean(
     activeDescriptionTrigger &&
-    debouncedDescriptionTrigger &&
-    activeDescriptionTrigger.type === debouncedDescriptionTrigger.type &&
-    activeDescriptionTrigger.query === debouncedDescriptionTrigger.query &&
-    activeDescriptionTrigger.start === debouncedDescriptionTrigger.start &&
-    activeDescriptionTrigger.end === debouncedDescriptionTrigger.end,
+      debouncedDescriptionTrigger &&
+      activeDescriptionTrigger.type === debouncedDescriptionTrigger.type &&
+      activeDescriptionTrigger.query === debouncedDescriptionTrigger.query &&
+      activeDescriptionTrigger.start === debouncedDescriptionTrigger.start &&
+      activeDescriptionTrigger.end === debouncedDescriptionTrigger.end,
   );
 
   const showDescriptionSuggestions = hasSettledDescriptionTrigger;
@@ -290,7 +531,6 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     activeSuggestions.length,
   ]);
 
-  // Auto-resize textarea whenever description changes (covers programmatic updates)
   useEffect(() => {
     const el = descriptionInputRef.current;
     if (!el) return;
@@ -298,8 +538,349 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     el.style.height = el.scrollHeight + "px";
   }, [description]);
 
-  // Handle closing modal and resetting form/previews
-  const handleClose = useCallback(() => {
+  // Format seconds to readable timer format (MM:SS.t)
+  const formatTime = (seconds) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return "00:00.0";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    const ms = Math.floor((seconds % 1) * 10);
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}.${ms}`;
+  };
+
+  // Apply discovered video metadata cleanly once per session
+  const applyDiscoveredMetadata = useCallback(
+    (sessionId, duration, width, height) => {
+      if (sessionId !== videoSessionRef.current) return;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+
+      setVideoDuration((prev) =>
+        Math.abs((prev || 0) - duration) < 0.01 ? prev : duration,
+      );
+
+      if (width > 0 && height > 0) {
+        setVideoDimensions((prev) =>
+          prev.width === width && prev.height === height
+            ? prev
+            : { width, height },
+        );
+      }
+
+      if (trimStateRef.current.duration <= 0) {
+        trimStateRef.current = {
+          start: 0,
+          end: duration,
+          duration,
+        };
+        setTrimStart(0);
+        setTrimEnd(duration);
+      } else {
+        const clamped = clampTrimRange(
+          trimStateRef.current.start,
+          trimStateRef.current.end || duration,
+          duration,
+        );
+        trimStateRef.current = {
+          start: clamped.start,
+          end: clamped.end,
+          duration,
+        };
+        setTrimStart(clamped.start);
+        setTrimEnd(clamped.end);
+      }
+    },
+    [],
+  );
+
+  // Sequential background keyframe extraction engine across [segmentStart, segmentEnd]
+  const generateFilmstrip = useCallback(
+    async (
+      videoUrl,
+      duration,
+      {
+        segmentStart = 0,
+        segmentEnd = duration,
+        sessionId = videoSessionRef.current,
+      } = {},
+    ) => {
+      if (!videoUrl || !Number.isFinite(duration) || duration <= 0) return;
+      if (sessionId !== videoSessionRef.current) return;
+
+      const safeEnd =
+        Number.isFinite(segmentEnd) && segmentEnd > segmentStart
+          ? segmentEnd
+          : duration;
+      const sourceKey = `${sessionId}:${videoUrl}:${Math.round(segmentStart * 100)}:${Math.round(safeEnd * 100)}`;
+      if (filmstripSourceRef.current === sourceKey) return;
+
+      if (filmstripAbortRef.current) {
+        filmstripAbortRef.current.abort();
+      }
+      const abortController = new AbortController();
+      filmstripAbortRef.current = abortController;
+
+      const requestId = ++filmstripRequestRef.current;
+      filmstripSourceRef.current = sourceKey;
+
+      setIsExtractingFilmstrip(true);
+
+      try {
+        const frames = await extractFilmstripFrames(videoUrl, {
+          count: 6,
+          segmentStart,
+          segmentEnd: safeEnd,
+          signal: abortController.signal,
+        });
+
+        if (
+          requestId === filmstripRequestRef.current &&
+          sessionId === videoSessionRef.current &&
+          !abortController.signal.aborted
+        ) {
+          setFilmstripFrames(frames);
+        }
+      } catch (err) {
+        if (!isAbortError(err)) {
+          console.error("Error generating filmstrip:", err);
+        }
+      } finally {
+        if (
+          requestId === filmstripRequestRef.current &&
+          sessionId === videoSessionRef.current
+        ) {
+          setIsExtractingFilmstrip(false);
+        }
+      }
+    },
+    [],
+  );
+
+  /**
+   * Core race-safe, pixel-validated frame cover extraction.
+   * Returns the validated File (or null / throws if throwOnError = true).
+   */
+  const requestFrameCoverCapture = useCallback(
+    ({
+      targetTime = requestedFrameTimeRef.current,
+      allowFallbackTimestamps = false,
+      sessionId = videoSessionRef.current,
+      videoUrlOverride = null,
+      throwOnError = false,
+    } = {}) => {
+      const sourceUrl = videoUrlOverride || videoPreviewUrlRef.current;
+      if (!sourceUrl || sessionId !== videoSessionRef.current) {
+        return Promise.resolve(null);
+      }
+
+      if (coverAbortRef.current) {
+        coverAbortRef.current.abort();
+      }
+      const abortController = new AbortController();
+      coverAbortRef.current = abortController;
+
+      const requestId = ++coverCaptureRequestRef.current;
+      setIsCapturing(true);
+
+      clearCoverCaptureTimeout();
+      const timeoutId = window.setTimeout(() => {
+        if (coverCaptureTimeoutRef.current !== timeoutId) return;
+        coverCaptureTimeoutRef.current = null;
+        abortController.abort();
+        if (
+          requestId === coverCaptureRequestRef.current &&
+          sessionId === videoSessionRef.current
+        ) {
+          setIsCapturing(false);
+          if (coverTypeRef.current === "frame") {
+            setGeneralError(
+              t?.catSpeak?.reels?.createModal?.coverCaptureTimeout ||
+                "Preparing the cover took too long. Try another frame or upload a custom cover.",
+            );
+          }
+        }
+      }, 15000);
+      coverCaptureTimeoutRef.current = timeoutId;
+
+      const capturePromise = (async () => {
+        try {
+          const { start, end } = trimStateRef.current;
+          const result = await captureValidatedCoverFrame({
+            videoElement:
+              videoRef.current && videoRef.current.src === sourceUrl
+                ? videoRef.current
+                : null,
+            videoUrl: sourceUrl,
+            targetTime,
+            trimStart: start,
+            trimEnd: end > start ? end : null,
+            allowFallbackTimestamps,
+            maxDim: 1080,
+            quality: 0.88,
+            signal: abortController.signal,
+          });
+
+          if (
+            abortController.signal.aborted ||
+            requestId !== coverCaptureRequestRef.current ||
+            sessionId !== videoSessionRef.current
+          ) {
+            return null;
+          }
+
+          applyDiscoveredMetadata(
+            sessionId,
+            result.duration,
+            result.videoWidth,
+            result.videoHeight,
+          );
+
+          const newCoverUrl = URL.createObjectURL(result.file);
+          replaceFrameCoverPreviewUrl(newCoverUrl);
+          setFrameCoverFile(result.file);
+
+          requestedFrameTimeRef.current = result.capturedTime;
+          setCurrentTime(result.capturedTime);
+
+          // Sync visible frame picker element if needed
+          if (
+            videoRef.current &&
+            videoRef.current.readyState >= 1 &&
+            Math.abs(videoRef.current.currentTime - result.capturedTime) > 0.04
+          ) {
+            try {
+              videoRef.current.currentTime = result.capturedTime;
+            } catch {
+              // Ignore
+            }
+          }
+
+          frameCoverStateRef.current = {
+            sessionId,
+            file: result.file,
+            capturedTime: result.capturedTime,
+            dirty: false,
+          };
+
+          if (coverTypeRef.current === "frame") {
+            setValidationErrors((prev) => {
+              if (!prev.cover) return prev;
+              const next = { ...prev };
+              delete next.cover;
+              return next;
+            });
+            setGeneralError("");
+          }
+
+          // Kick off initial filmstrip once duration is known
+          if (result.duration > 0 && !filmstripSourceRef.current.startsWith(`${sessionId}:`)) {
+            const activeTrim = trimStateRef.current;
+            generateFilmstrip(sourceUrl, result.duration, {
+              segmentStart: activeTrim.start,
+              segmentEnd: activeTrim.end || result.duration,
+              sessionId,
+            });
+          }
+
+          return result.file;
+        } catch (err) {
+          if (isAbortError(err)) {
+            if (throwOnError) throw err;
+            return null;
+          }
+
+          if (
+            requestId === coverCaptureRequestRef.current &&
+            sessionId === videoSessionRef.current
+          ) {
+            console.error("Frame capture error:", err);
+            // Never keep a stale or invalid frame cover on failure!
+            replaceFrameCoverPreviewUrl("");
+            setFrameCoverFile(null);
+            frameCoverStateRef.current = {
+              sessionId,
+              file: null,
+              capturedTime: null,
+              dirty: true,
+            };
+
+            const errorMsg =
+              err?.code === "BLACK_FRAME"
+                ? t?.catSpeak?.reels?.createModal?.coverBlackFrameError ||
+                  "This frame is black or empty. Please pick another timestamp or upload a custom cover."
+                : t?.catSpeak?.reels?.createModal?.coverCaptureError ||
+                  "Could not capture that frame. Try another point or upload a custom cover.";
+            if (coverTypeRef.current === "frame" || throwOnError) {
+              setGeneralError(errorMsg);
+            }
+
+            if (throwOnError) {
+              throw new Error(errorMsg);
+            }
+          }
+          return null;
+        } finally {
+          if (
+            requestId === coverCaptureRequestRef.current &&
+            sessionId === videoSessionRef.current
+          ) {
+            clearCoverCaptureTimeout();
+            setIsCapturing(false);
+          }
+          if (activeCoverPromiseRef.current?.promise === capturePromise) {
+            activeCoverPromiseRef.current = null;
+          }
+        }
+      })();
+
+      activeCoverPromiseRef.current = {
+        sessionId,
+        promise: capturePromise,
+      };
+
+      return capturePromise;
+    },
+    [
+      applyDiscoveredMetadata,
+      clearCoverCaptureTimeout,
+      generateFilmstrip,
+      replaceFrameCoverPreviewUrl,
+      t,
+    ],
+  );
+
+  // Kept for backwards compatibility if called directly
+  const captureFrame = useCallback(
+    (targetTime) =>
+      requestFrameCoverCapture({
+        targetTime,
+        allowFallbackTimestamps: false,
+      }),
+    [requestFrameCoverCapture],
+  );
+
+  const resetAllMediaAndFormState = useCallback(() => {
+    videoSessionRef.current += 1;
+    abortAllMediaOperations();
+
+    coverCaptureRequestRef.current += 1;
+    filmstripRequestRef.current += 1;
+    filmstripSourceRef.current = "";
+    metadataSourceRef.current = "";
+    requestedFrameTimeRef.current = 0;
+    lastSliderSeekAtRef.current = 0;
+
+    frameCoverStateRef.current = {
+      sessionId: videoSessionRef.current,
+      file: null,
+      capturedTime: null,
+      dirty: true,
+    };
+    customCoverStateRef.current = {
+      sessionId: videoSessionRef.current,
+      file: null,
+    };
+    trimStateRef.current = { start: 0, end: 0, duration: 0 };
+    trimmedVideoCacheRef.current = null;
+
     setTitle("");
     setDescription(buildChallengeDescription(lockedChallengeHashtag));
     setActiveDescriptionTrigger(null);
@@ -307,21 +888,24 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     setActiveSuggestionIndex(0);
     setPrivacy("Public");
     setCoverType("frame");
+    setVideoDimensions({ width: 0, height: 0 });
     setVideoDuration(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setIsTrimming(false);
+    setTrimProgress(0);
+    setSubmitStage("");
     setCurrentTime(0);
     setFilmstripFrames([]);
     setIsExtractingFilmstrip(false);
     setPreviewMode("video");
     setMobileTab("details");
-    setIsUploading(false);
-    setCurrentUploadId(null);
-    filmstripRequestRef.current += 1;
-    filmstripSourceRef.current = "";
-    metadataSourceRef.current = "";
+    setIsCapturing(false);
 
     if (videoRef.current) {
       try {
         videoRef.current.pause();
+        videoRef.current.removeAttribute("src");
         videoRef.current.src = "";
         videoRef.current.load();
       } catch (err) {
@@ -329,43 +913,52 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
       }
     }
 
-    if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
+    replaceVideoPreviewUrl("");
     setVideoFile(null);
-    setVideoPreviewUrl("");
 
-    if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
-    setCoverFile(null);
-    setCoverPreviewUrl("");
+    replaceFrameCoverPreviewUrl("");
+    setFrameCoverFile(null);
+    replaceCustomCoverPreviewUrl("");
+    setCustomCoverFile(null);
+
+    if (videoInputRef.current) {
+      videoInputRef.current.value = "";
+    }
+    if (coverInputRef.current) {
+      coverInputRef.current.value = "";
+    }
 
     setIsVideoDragging(false);
     setIsCoverDragging(false);
     setValidationErrors({});
     setGeneralError("");
+  }, [
+    abortAllMediaOperations,
+    lockedChallengeHashtag,
+    replaceCustomCoverPreviewUrl,
+    replaceFrameCoverPreviewUrl,
+    replaceVideoPreviewUrl,
+    setCoverType,
+  ]);
 
+  // Handle closing modal and resetting form/previews
+  const handleClose = useCallback(() => {
+    resetAllMediaAndFormState();
+    setIsUploading(false);
+    setCurrentUploadId(null);
     if (onClose) onClose();
-  }, [lockedChallengeHashtag, videoPreviewUrl, coverPreviewUrl, onClose]);
+  }, [onClose, resetAllMediaAndFormState]);
 
   const handleMinimize = useCallback(() => {
+    // Do not allow minimizing mid-trim; cancel or wait for upload handoff
+    if (isTrimming || submitStage === "preparing-cover") return;
     if (onClose) onClose();
-  }, [onClose]);
+  }, [isTrimming, onClose, submitStage]);
 
   const handleCancelUpload = useCallback(() => {
     handleClose();
   }, [handleClose]);
 
-  // Revoke object URLs on unmount to avoid memory leaks
-  useEffect(() => {
-    return () => {
-      if (videoPreviewUrl) {
-        URL.revokeObjectURL(videoPreviewUrl);
-      }
-      if (coverPreviewUrl) {
-        URL.revokeObjectURL(coverPreviewUrl);
-      }
-    };
-  }, [videoPreviewUrl, coverPreviewUrl]);
-
-  // Handle modal success reset
   useEffect(() => {
     if (isSuccess) {
       toast.success(
@@ -379,363 +972,422 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
   }, [isSuccess, handleClose, t]);
 
   // Discard/Clear video file
-  const handleDiscardVideo = () => {
-    setTitle("");
-    setDescription(buildChallengeDescription(lockedChallengeHashtag));
-    setActiveDescriptionTrigger(null);
-    setDebouncedDescriptionTrigger(null);
-    setActiveSuggestionIndex(0);
-    setPrivacy("Public");
-    setCoverType("frame");
-    setVideoDuration(0);
-    setCurrentTime(0);
-    setFilmstripFrames([]);
-    setIsExtractingFilmstrip(false);
-    setPreviewMode("video");
-    setMobileTab("details");
-    filmstripRequestRef.current += 1;
-    filmstripSourceRef.current = "";
-    metadataSourceRef.current = "";
+  const handleDiscardVideo = useCallback(() => {
+    resetAllMediaAndFormState();
+    setIsUploading(false);
+  }, [resetAllMediaAndFormState]);
 
-    if (videoRef.current) {
-      try {
-        videoRef.current.pause();
-        videoRef.current.src = "";
-        videoRef.current.load();
-      } catch (err) {
-        console.warn("[CreateReelModal] Failed to discard video preview.", err);
+  // Handle Video select (supports rapid video switching cleanly)
+  const handleVideoSelect = useCallback(
+    (file) => {
+      if (!file) return;
+
+      const videoCheck = validateUploadFile(file, {
+        maxBytes: MAX_REEL_VIDEO_BYTES,
+      });
+      if (
+        !file.type.startsWith("video/") ||
+        (!videoCheck.valid && videoCheck.reason === "type")
+      ) {
+        setValidationErrors((prev) => ({
+          ...prev,
+          video:
+            t.catSpeak?.reels?.videoFormatError ||
+            "Please upload a valid video file.",
+        }));
+        return;
       }
+
+      if (!videoCheck.valid && videoCheck.reason === "size") {
+        setValidationErrors((prev) => ({
+          ...prev,
+          video:
+            t.catSpeak?.reels?.videoSizeError ||
+            "Video file size exceeds 100MB limit.",
+        }));
+        return;
+      }
+
+      // Increment session token & abort any previous video's cover/filmstrip/trim jobs
+      const nextSessionId = ++videoSessionRef.current;
+      abortAllMediaOperations();
+
+      setValidationErrors((prev) => {
+        const next = { ...prev };
+        delete next.video;
+        delete next.cover;
+        return next;
+      });
+      setGeneralError("");
+
+      const nextVideoUrl = URL.createObjectURL(file);
+      replaceVideoPreviewUrl(nextVideoUrl);
+      replaceFrameCoverPreviewUrl("");
+      replaceCustomCoverPreviewUrl("");
+
+      requestedFrameTimeRef.current = 0.1;
+      lastSliderSeekAtRef.current = 0;
+      filmstripRequestRef.current += 1;
+      filmstripSourceRef.current = "";
+      metadataSourceRef.current = "";
+      trimmedVideoCacheRef.current = null;
+      trimStateRef.current = { start: 0, end: 0, duration: 0 };
+      frameCoverStateRef.current = {
+        sessionId: nextSessionId,
+        file: null,
+        capturedTime: null,
+        dirty: true,
+      };
+      customCoverStateRef.current = {
+        sessionId: nextSessionId,
+        file: null,
+      };
+      if (coverInputRef.current) {
+        coverInputRef.current.value = "";
+      }
+
+      setVideoFile(file);
+      setVideoDimensions({ width: 0, height: 0 });
+      setVideoDuration(0);
+      setTrimStart(0);
+      setTrimEnd(0);
+      setIsTrimming(false);
+      setTrimProgress(0);
+      setSubmitStage("");
+      setCurrentTime(0);
+      setFilmstripFrames([]);
+      setFrameCoverFile(null);
+      setCustomCoverFile(null);
+      setCoverType("frame");
+
+      // Immediately start race-safe metadata + multi-timestamp non-black cover extraction
+      requestFrameCoverCapture({
+        targetTime: 0.1,
+        allowFallbackTimestamps: true,
+        sessionId: nextSessionId,
+        videoUrlOverride: nextVideoUrl,
+      });
+    },
+    [
+      abortAllMediaOperations,
+      replaceCustomCoverPreviewUrl,
+      replaceFrameCoverPreviewUrl,
+      replaceVideoPreviewUrl,
+      requestFrameCoverCapture,
+      setCoverType,
+      t,
+    ],
+  );
+
+  // Handle Custom Cover select (stored in its own slot so tab switching never loses it)
+  const handleCoverSelect = useCallback(
+    (file) => {
+      if (!file) return;
+
+      const maxSize = 5 * 1024 * 1024;
+      const coverCheck = validateUploadFile(file, {
+        allowedExtensions: SAFE_RASTER_IMAGE_EXTENSIONS,
+        allowedMimeTypes: SAFE_RASTER_IMAGE_MIME_TYPES,
+        maxBytes: maxSize,
+      });
+      if (!coverCheck.valid) {
+        setValidationErrors((prev) => ({
+          ...prev,
+          cover:
+            coverCheck.reason === "size"
+              ? t.catSpeak?.reels?.coverSizeError ||
+                "Image file size exceeds 5MB limit."
+              : t.catSpeak?.reels?.coverFormatError ||
+                "Please upload a valid image file.",
+        }));
+        return;
+      }
+
+      setValidationErrors((prev) => {
+        const next = { ...prev };
+        delete next.cover;
+        return next;
+      });
+      setGeneralError("");
+
+      const nextCoverUrl = URL.createObjectURL(file);
+      replaceCustomCoverPreviewUrl(nextCoverUrl);
+      setCustomCoverFile(file);
+      setCoverType("custom");
+
+      customCoverStateRef.current = {
+        sessionId: videoSessionRef.current,
+        file,
+      };
+    },
+    [replaceCustomCoverPreviewUrl, setCoverType, t],
+  );
+
+  // Cleanly toggle between "frame" and "custom" cover modes while preserving both covers in their own slots
+  const handleCoverTypeChange = useCallback(
+    (nextType) => {
+      if (nextType === coverTypeRef.current) return;
+
+      flushScheduledSliderSeek();
+      setGeneralError("");
+      setValidationErrors((prev) => {
+        if (!prev.cover) return prev;
+        const next = { ...prev };
+        delete next.cover;
+        return next;
+      });
+
+      if (nextType === "custom") {
+        setCoverType("custom");
+        return;
+      }
+
+      // Switching to "frame" -> keep any uploaded custom cover intact in customCoverStateRef,
+      // and reuse existing extracted frame cover if still valid for [trimStart, trimEnd]
+      setCoverType("frame");
+
+      const currentSessionId = videoSessionRef.current;
+      const { start, end, duration } = trimStateRef.current;
+      const upper = end > start ? end : duration || 100;
+      const currentFrameState = frameCoverStateRef.current;
+      const hasInFlightCapture =
+        activeCoverPromiseRef.current?.sessionId === currentSessionId;
+      const outOfBounds =
+        end > start &&
+        (currentFrameState.capturedTime === null ||
+          currentFrameState.capturedTime < start - 0.02 ||
+          currentFrameState.capturedTime > end + 0.02);
+
+      if (
+        currentFrameState.sessionId === currentSessionId &&
+        currentFrameState.file &&
+        !currentFrameState.dirty &&
+        !outOfBounds
+      ) {
+        return;
+      }
+
+      if (hasInFlightCapture && !currentFrameState.dirty && !outOfBounds) {
+        return;
+      }
+
+      const target = Math.max(
+        start,
+        Math.min(
+          requestedFrameTimeRef.current || start + 0.1,
+          Math.max(start, upper - 0.04),
+        ),
+      );
+      requestedFrameTimeRef.current = target;
+      setCurrentTime(target);
+      frameCoverStateRef.current = {
+        sessionId: currentSessionId,
+        file: null,
+        capturedTime: null,
+        dirty: true,
+      };
+
+      requestFrameCoverCapture({
+        targetTime: target,
+        allowFallbackTimestamps: true,
+      });
+    },
+    [flushScheduledSliderSeek, requestFrameCoverCapture, setCoverType],
+  );
+
+  const handleRemoveCustomCover = useCallback(() => {
+    replaceCustomCoverPreviewUrl("");
+    setCustomCoverFile(null);
+    customCoverStateRef.current = {
+      sessionId: videoSessionRef.current,
+      file: null,
+    };
+    if (coverInputRef.current) {
+      coverInputRef.current.value = "";
     }
-
-    if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
-    setVideoFile(null);
-    setVideoPreviewUrl("");
-
-    if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
-    setCoverFile(null);
-    setCoverPreviewUrl("");
-
-    setIsVideoDragging(false);
-    setIsCoverDragging(false);
-    setValidationErrors({});
-    setGeneralError("");
-  };
-
-  // Handle Video select
-  const handleVideoSelect = (file) => {
-    if (!file) return;
-
-    // Verify file type
-    if (!file.type.startsWith("video/")) {
-      setValidationErrors((prev) => ({
-        ...prev,
-        video:
-          t.catSpeak?.reels?.videoFormatError ||
-          "Please upload a valid video file.",
-      }));
-      return;
-    }
-
-    // Verify size limit (100MB)
-    const maxSize = 100 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setValidationErrors((prev) => ({
-        ...prev,
-        video:
-          t.catSpeak?.reels?.videoSizeError ||
-          "Video file size exceeds 100MB limit.",
-      }));
-      return;
-    }
-
-    // Clear video error
     setValidationErrors((prev) => {
-      const next = { ...prev };
-      delete next.video;
-      return next;
-    });
-
-    // Revoke previous URL if any
-    if (videoPreviewUrl) {
-      URL.revokeObjectURL(videoPreviewUrl);
-    }
-
-    setVideoFile(file);
-    setVideoDuration(0);
-    setCurrentTime(0);
-    setFilmstripFrames([]);
-    filmstripRequestRef.current += 1;
-    filmstripSourceRef.current = "";
-    metadataSourceRef.current = "";
-    setVideoPreviewUrl(URL.createObjectURL(file));
-    setCoverType("frame"); // Default cover source to frame extraction on video select
-  };
-
-  // Handle Cover select
-  const handleCoverSelect = (file) => {
-    if (!file) return;
-
-    // Verify file type
-    if (!file.type.startsWith("image/")) {
-      setValidationErrors((prev) => ({
-        ...prev,
-        cover:
-          t.catSpeak?.reels?.coverFormatError ||
-          "Please upload a valid image file.",
-      }));
-      return;
-    }
-
-    // Verify size limit (e.g. 5MB)
-    const maxSize = 5 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setValidationErrors((prev) => ({
-        ...prev,
-        cover:
-          t.catSpeak?.reels?.coverSizeError ||
-          "Image file size exceeds 5MB limit.",
-      }));
-      return;
-    }
-
-    // Clear cover error
-    setValidationErrors((prev) => {
+      if (!prev.cover) return prev;
       const next = { ...prev };
       delete next.cover;
       return next;
     });
+    setGeneralError("");
+  }, [replaceCustomCoverPreviewUrl]);
 
-    // Revoke previous URL if any
-    if (coverPreviewUrl) {
-      URL.revokeObjectURL(coverPreviewUrl);
-    }
-
-    setCoverFile(file);
-    setCoverPreviewUrl(URL.createObjectURL(file));
-  };
-
-  // Format seconds to readable timer format (MM:SS.t)
-  const formatTime = (seconds) => {
-    if (isNaN(seconds)) return "00:00";
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    const ms = Math.floor((seconds % 1) * 10);
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}.${ms}`;
-  };
-
-  // Sequential background keyframe extraction engine.
-  const generateFilmstrip = useCallback(async (videoUrl, duration) => {
-    if (!videoUrl || !Number.isFinite(duration) || duration <= 0) return;
-
-    const sourceKey = `${videoUrl}:${Math.round(duration * 1000)}`;
-    if (filmstripSourceRef.current === sourceKey) return;
-
-    const requestId = filmstripRequestRef.current + 1;
-    filmstripRequestRef.current = requestId;
-    filmstripSourceRef.current = sourceKey;
-
-    setIsExtractingFilmstrip(true);
-    setFilmstripFrames([]);
-
-    let tempVideo = null;
-    let extractionCancelled = false;
-
-    const isStaleRequest = () => filmstripRequestRef.current !== requestId;
-
-    try {
-      tempVideo = document.createElement("video");
-
-      // Crucial: Chromium aggressively throttles video decoding for background/detached elements.
-      // Appending to DOM and styling off-screen tricks the browser into fully allocating decoding resources.
-      tempVideo.style.position = "fixed";
-      tempVideo.style.top = "0";
-      tempVideo.style.left = "-9999px";
-      tempVideo.style.width = "1px";
-      tempVideo.style.height = "1px";
-      tempVideo.style.opacity = "0.01";
-      tempVideo.style.pointerEvents = "none";
-      document.body.appendChild(tempVideo);
-
-      tempVideo.src = videoUrl;
-      tempVideo.muted = true;
-      tempVideo.playsInline = true;
-      tempVideo.crossOrigin = "anonymous";
-      tempVideo.preload = "auto";
-      tempVideo.load(); // Explicitly start loading metadata and media content
-
-      await new Promise((resolve) => {
-        tempVideo.onloadedmetadata = () => resolve();
-        setTimeout(resolve, 2000);
-      });
-
-      if (isStaleRequest()) {
-        extractionCancelled = true;
-        return;
-      }
-
-      const numberOfFrames = 6;
-      const frames = [];
-
-      for (let i = 0; i < numberOfFrames; i++) {
-        if (isStaleRequest()) {
-          extractionCancelled = true;
-          return;
-        }
-
-        // Distribute frames evenly from 5% to 95% of duration
-        const ratio = 0.05 + (0.9 / (numberOfFrames - 1)) * i;
-        const time = duration * ratio;
-
-        tempVideo.currentTime = time;
-
-        await new Promise((resolve) => {
-          const onSeeked = () => {
-            tempVideo.removeEventListener("seeked", onSeeked);
-            resolve();
-          };
-          tempVideo.addEventListener("seeked", onSeeked);
-          setTimeout(resolve, 800);
-        });
-
-        if (isStaleRequest()) {
-          extractionCancelled = true;
-          return;
-        }
-
-        // Draw video frame to small offscreen canvas (highly optimized)
-        const canvas = document.createElement("canvas");
-        const w = 120;
-        const h =
-          Math.round((tempVideo.videoHeight * w) / tempVideo.videoWidth) || 170;
-        canvas.width = w;
-        canvas.height = h;
-
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(tempVideo, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.6);
-          frames.push({ url: dataUrl, time });
-        }
-      }
-
-      if (!isStaleRequest()) {
-        setFilmstripFrames(frames);
-      }
-    } catch (err) {
-      if (!extractionCancelled) {
-        console.error("Error generating filmstrip:", err);
-      }
-    } finally {
-      if (tempVideo) {
-        tempVideo.pause();
-        tempVideo.src = "";
-        try {
-          tempVideo.load(); // Release hardware decoder resources
-        } catch (err) {
-          console.warn(
-            "[CreateReelModal] Failed to release filmstrip video.",
-            err,
-          );
-        }
-        if (tempVideo.parentNode) {
-          tempVideo.parentNode.removeChild(tempVideo);
-        }
-      }
-      if (!isStaleRequest()) {
-        setIsExtractingFilmstrip(false);
-      }
-    }
-  }, []);
-
-  // Handle video metadata loading once per selected source.
+  // Handle video metadata loading from the in-DOM <video ref={videoRef}>
   const handleVideoLoadedMetadata = useCallback(
     (e) => {
-      const duration = e.target.duration;
+      const el = e.currentTarget;
+      const duration = el.duration;
       if (!Number.isFinite(duration) || duration <= 0) return;
 
-      const sourceKey = `${videoPreviewUrl}:${Math.round(duration * 1000)}`;
-      setVideoDuration((currentDuration) =>
-        Math.abs((currentDuration || 0) - duration) < 0.01
-          ? currentDuration
-          : duration,
+      const sessionId = videoSessionRef.current;
+      const sourceUrl = videoPreviewUrlRef.current;
+      if (!sourceUrl) return;
+
+      applyDiscoveredMetadata(
+        sessionId,
+        duration,
+        el.videoWidth || 0,
+        el.videoHeight || 0,
       );
 
+      const sourceKey = `${sessionId}:${sourceUrl}:${Math.round(duration * 1000)}`;
       if (metadataSourceRef.current === sourceKey) return;
       metadataSourceRef.current = sourceKey;
 
-      const initialTime = Math.min(0.1, Math.max(duration - 0.01, 0));
-      setCurrentTime(initialTime);
-      e.target.currentTime = initialTime; // Seek once to extract the default cover frame.
-
-      // Trigger background keyframe extraction
-      generateFilmstrip(videoPreviewUrl, duration);
+      generateFilmstrip(sourceUrl, duration, {
+        segmentStart: trimStateRef.current.start,
+        segmentEnd: trimStateRef.current.end || duration,
+        sessionId,
+      });
     },
-    [generateFilmstrip, videoPreviewUrl],
+    [applyDiscoveredMetadata, generateFilmstrip],
   );
 
-  // Video Seeked capture frame (initial capture only)
-  const handleVideoSeeked = () => {
-    if (!videoRef.current) return;
-    // High-performance: only capture if paused and coverFile is empty
-    if (videoRef.current.paused && !coverFile) {
-      captureFrame();
-    }
-  };
-
-  // Canvas Frame Capture pipeline (initial capture)
-  const captureFrame = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    setIsCapturing(true);
-    try {
-      const canvas = document.createElement("canvas");
-      const maxDim = 720;
-      let w = video.videoWidth || 640;
-      let h = video.videoHeight || 360;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) {
-          h = Math.round((h * maxDim) / w);
-          w = maxDim;
-        } else {
-          w = Math.round((w * maxDim) / h);
-          h = maxDim;
-        }
-      }
-      canvas.width = w;
-      canvas.height = h;
-
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, w, h);
-
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            setIsCapturing(false);
-            return;
-          }
-
-          const file = new File([blob], "cover.jpg", { type: "image/jpeg" });
-          const newUrl = URL.createObjectURL(file);
-
-          setCoverPreviewUrl((prevUrl) => {
-            if (prevUrl) {
-              URL.revokeObjectURL(prevUrl);
-            }
-            return newUrl;
-          });
-
-          setCoverFile(file);
-          setIsCapturing(false);
-        },
-        "image/jpeg",
-        0.85,
-      );
-    } catch (err) {
-      console.error("Frame capture error:", err);
-      setIsCapturing(false);
-    }
+  const handleVideoSeeked = useCallback(() => {
+    // Seek synchronization is handled deterministically by seekVideoToTime / requestFrameCoverCapture
   }, []);
+
+  // ── Video Trimming Handlers ────────────────────────────────────────────────
+  const handleTrimStartChange = useCallback(
+    (rawStart) => {
+      const duration = trimStateRef.current.duration || videoDuration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+
+      const minSpan = Math.min(MIN_TRIM_DURATION_SECONDS, duration);
+      const currentEnd = trimStateRef.current.end || duration;
+      const nextStart = Math.max(
+        0,
+        Math.min(Number(rawStart) || 0, Math.max(0, currentEnd - minSpan)),
+      );
+      const roundedStart = Math.round(nextStart * 100) / 100;
+
+      trimStateRef.current = {
+        start: roundedStart,
+        end: currentEnd,
+        duration,
+      };
+      trimmedVideoCacheRef.current = null;
+      setTrimStart(roundedStart);
+
+      // Preview trim start position in the video element
+      seekPreviewVideoThrottled(roundedStart);
+
+      // Keep cover timestamp inside [trimStart, trimEnd]
+      if (requestedFrameTimeRef.current < roundedStart) {
+        requestedFrameTimeRef.current = roundedStart;
+        setCurrentTime(roundedStart);
+        frameCoverStateRef.current.dirty = true;
+      }
+    },
+    [seekPreviewVideoThrottled, videoDuration],
+  );
+
+  const handleTrimEndChange = useCallback(
+    (rawEnd) => {
+      const duration = trimStateRef.current.duration || videoDuration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+
+      const minSpan = Math.min(MIN_TRIM_DURATION_SECONDS, duration);
+      const currentStart = trimStateRef.current.start || 0;
+      const nextEnd = Math.min(
+        duration,
+        Math.max(Number(rawEnd) || duration, Math.min(duration, currentStart + minSpan)),
+      );
+      const roundedEnd = Math.round(nextEnd * 100) / 100;
+
+      trimStateRef.current = {
+        start: currentStart,
+        end: roundedEnd,
+        duration,
+      };
+      trimmedVideoCacheRef.current = null;
+      setTrimEnd(roundedEnd);
+
+      // Preview trim end position in the video element
+      seekPreviewVideoThrottled(Math.max(currentStart, roundedEnd - 0.04));
+
+      // Keep cover timestamp inside [trimStart, trimEnd]
+      const maxCoverTime = Math.max(currentStart, roundedEnd - 0.04);
+      if (requestedFrameTimeRef.current > maxCoverTime) {
+        requestedFrameTimeRef.current = maxCoverTime;
+        setCurrentTime(maxCoverTime);
+        frameCoverStateRef.current.dirty = true;
+      }
+    },
+    [seekPreviewVideoThrottled, videoDuration],
+  );
+
+  const handleTrimCommit = useCallback(() => {
+    const { start, end, duration } = trimStateRef.current;
+    const sourceUrl = videoPreviewUrlRef.current;
+    if (!sourceUrl || duration <= 0) return;
+
+    generateFilmstrip(sourceUrl, duration, {
+      segmentStart: start,
+      segmentEnd: end || duration,
+      sessionId: videoSessionRef.current,
+    });
+
+    if (coverTypeRef.current === "frame") {
+      const captured = frameCoverStateRef.current.capturedTime;
+      const outOfBounds =
+        captured === null || captured < start - 0.02 || captured > end + 0.02;
+      if (
+        frameCoverStateRef.current.dirty ||
+        !frameCoverStateRef.current.file ||
+        outOfBounds
+      ) {
+        const clampedCoverTime = Math.max(
+          start,
+          Math.min(requestedFrameTimeRef.current, Math.max(start, end - 0.04)),
+        );
+        requestedFrameTimeRef.current = clampedCoverTime;
+        setCurrentTime(clampedCoverTime);
+        requestFrameCoverCapture({
+          targetTime: clampedCoverTime,
+          allowFallbackTimestamps: true,
+        });
+      } else {
+        // Restore frame preview to selected cover timestamp
+        seekPreviewVideoThrottled(captured);
+      }
+    }
+  }, [
+    generateFilmstrip,
+    requestFrameCoverCapture,
+    seekPreviewVideoThrottled,
+  ]);
+
+  const handleTrimReset = useCallback(() => {
+    const duration = trimStateRef.current.duration || videoDuration;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+
+    trimStateRef.current = { start: 0, end: duration, duration };
+    trimmedVideoCacheRef.current = null;
+    setTrimStart(0);
+    setTrimEnd(duration);
+
+    const sourceUrl = videoPreviewUrlRef.current;
+    if (sourceUrl) {
+      generateFilmstrip(sourceUrl, duration, {
+        segmentStart: 0,
+        segmentEnd: duration,
+        sessionId: videoSessionRef.current,
+      });
+    }
+
+    if (
+      coverTypeRef.current === "frame" &&
+      (!frameCoverStateRef.current.file || frameCoverStateRef.current.dirty)
+    ) {
+      requestFrameCoverCapture({
+        targetTime: requestedFrameTimeRef.current || 0.1,
+        allowFallbackTimestamps: true,
+      });
+    }
+  }, [generateFilmstrip, requestFrameCoverCapture, videoDuration]);
 
   // Drag & drop handlers for Video
   const handleVideoDrag = (e) => {
@@ -779,29 +1431,48 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     }
   };
 
-  // Interactive Slider and Keyframe Actions
+  // Interactive Cover Frame Slider and Keyframe Actions (clamped to active [trimStart, trimEnd])
   const handleSliderChange = (e) => {
-    const newTime = parseFloat(e.target.value);
-    setCurrentTime(newTime);
-    if (videoRef.current) {
-      videoRef.current.currentTime = newTime;
-    }
+    const rawTime = parseFloat(e.target.value);
+    const { start, end, duration } = trimStateRef.current;
+    const upperBound = end > start ? end : duration || 100;
+    const clampedTime = Math.max(
+      start,
+      Math.min(rawTime, Math.max(start, upperBound - 0.04)),
+    );
+
+    requestedFrameTimeRef.current = clampedTime;
+    cancelCoverCapture();
+    frameCoverStateRef.current.dirty = true;
+    setCurrentTime(clampedTime);
+    seekPreviewVideoThrottled(clampedTime);
   };
 
   const handleSliderRelease = () => {
-    captureFrame();
+    flushScheduledSliderSeek();
+    requestFrameCoverCapture({
+      targetTime: requestedFrameTimeRef.current,
+      allowFallbackTimestamps: false,
+    });
   };
 
   const handleKeyframeSelect = (time) => {
-    setCurrentTime(time);
-    if (videoRef.current) {
-      videoRef.current.currentTime = time;
-      const onSeeked = () => {
-        videoRef.current.removeEventListener("seeked", onSeeked);
-        captureFrame();
-      };
-      videoRef.current.addEventListener("seeked", onSeeked);
-    }
+    const { start, end, duration } = trimStateRef.current;
+    const upperBound = end > start ? end : duration || time;
+    const clampedTime = Math.max(
+      start,
+      Math.min(time, Math.max(start, upperBound - 0.04)),
+    );
+
+    requestedFrameTimeRef.current = clampedTime;
+    frameCoverStateRef.current.dirty = true;
+    setCurrentTime(clampedTime);
+    clearScheduledSliderSeek();
+
+    requestFrameCoverCapture({
+      targetTime: clampedTime,
+      allowFallbackTimestamps: false,
+    });
   };
 
   const updateDescriptionTrigger = useCallback((value, caretPosition) => {
@@ -848,7 +1519,6 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
           const selStart = input.selectionStart ?? val.length;
           const selEnd = input.selectionEnd ?? selStart;
 
-          // Snap the caret if it is strictly inside the hashtag range
           if (selStart === selEnd) {
             if (selStart > startIndex && selStart < endIndex) {
               const midPoint =
@@ -1022,111 +1692,295 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     [lockedChallengeHashtag],
   );
 
-  // Form Submit Handler
+  // Synchronized Form Submit Handler (Race-condition free: Cover -> Quota -> Trim -> Upload)
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
 
-    // Reset errors
-    setValidationErrors({});
-    setGeneralError("");
+    await runSubmitLocked(async () => {
+      setValidationErrors({});
+      setGeneralError("");
 
-    // Validate requirements
-    const errors = {};
-    if (!videoFile) {
-      errors.video =
-        t?.catSpeak?.reels?.videoRequiredError || "A video file is required.";
-    }
-    if (!title.trim()) {
-      errors.title =
-        t?.catSpeak?.reels?.titleRequiredError || "A title is required.";
-    }
+      const sessionId = videoSessionRef.current;
+      const sourceVideoFile = videoFile;
+      const sourceVideoUrl = videoPreviewUrlRef.current;
+      const cleanTitle = title.trim();
+      const cleanDescription = description.trim();
+      const selectedPrivacy = privacy;
+      const selectedCoverType = coverTypeRef.current;
 
-    if (Object.keys(errors).length > 0) {
-      setValidationErrors(errors);
-      return;
-    }
+      // 1. Synchronous Form Validation
+      const errors = {};
+      if (!sourceVideoFile || !sourceVideoUrl) {
+        errors.video =
+          t?.catSpeak?.reels?.videoRequiredError || "A video file is required.";
+      }
+      if (!cleanTitle) {
+        errors.title =
+          t?.catSpeak?.reels?.titleRequiredError || "A title is required.";
+      }
+      if (
+        selectedCoverType === "custom" &&
+        (customCoverStateRef.current.sessionId !== sessionId ||
+          !customCoverStateRef.current.file)
+      ) {
+        errors.cover =
+          t?.catSpeak?.reels?.createModal?.coverRequiredError ||
+          "Please provide a valid cover image before posting.";
+      }
 
-    try {
-      setIsUploading(true);
+      if (Object.keys(errors).length > 0) {
+        setValidationErrors(errors);
+        const firstErrorMsg = errors.video || errors.title || errors.cover;
+        if (firstErrorMsg) {
+          toast.error(firstErrorMsg);
+        }
+        if (errors.title || errors.cover) {
+          setMobileTab("details");
+          window.requestAnimationFrame(() => {
+            const titleEl = document.getElementById("title");
+            if (errors.title && titleEl) {
+              titleEl.scrollIntoView({ behavior: "smooth", block: "center" });
+              titleEl.focus();
+            }
+          });
+        }
+        return;
+      }
 
-      // 1. Check upload eligibility with BE before closing modal and starting upload
+      if (submitAbortRef.current) {
+        submitAbortRef.current.abort();
+      }
+      const submitAbort = new AbortController();
+      submitAbortRef.current = submitAbort;
+
       try {
-        await checkUploadEligibility().unwrap();
-      } catch (checkErr) {
-        const fallbackMsg =
-          t?.catSpeak?.reels?.monthlyQuotaExceeded ||
-          "Bạn đã đạt giới hạn tải lên tối đa 5 Reels trong tháng này. Vui lòng nâng cấp lên gói Pro để đăng thêm Reels!";
-        const errMsg =
-          checkErr?.data?.message || checkErr?.message || fallbackMsg;
-        setGeneralError(errMsg);
-        setIsUploading(false);
-        return; // BLOCK SUBMISSION: Keep modal open and display Alert box at top!
-      }
+        setIsUploading(true);
 
-      const formData = new FormData();
-      formData.append("Title", title.trim());
-      formData.append("Description", description.trim());
-      formData.append("Privacy", privacy);
-      formData.append("VideoFile", videoFile);
+        // 2. Guarantee Cover is completely generated, non-black, and belongs to the CURRENT video session
+        let finalCoverFile = null;
+        if (selectedCoverType === "custom") {
+          finalCoverFile = customCoverStateRef.current.file;
+        } else {
+          setSubmitStage("preparing-cover");
 
-      if (challenge?.challengeId) {
-        formData.append("ChallengeId", String(challenge.challengeId));
-      }
+          // Wait for any in-flight automatic cover capture for this exact video session
+          if (
+            activeCoverPromiseRef.current &&
+            activeCoverPromiseRef.current.sessionId === sessionId &&
+            !frameCoverStateRef.current.dirty
+          ) {
+            await activeCoverPromiseRef.current.promise;
+          }
 
-      if (coverFile) {
-        formData.append("CoverFile", coverFile);
-      }
+          if (
+            submitAbort.signal.aborted ||
+            sessionId !== videoSessionRef.current
+          ) {
+            return;
+          }
 
-      const taskTitle = t?.catSpeak?.reels?.createReelTitle || "Đăng Reel mới";
-      formData.append("TaskTitle", taskTitle);
+          const { start: checkStart, end: checkEnd } = trimStateRef.current;
+          const currentCoverState = frameCoverStateRef.current;
+          const coverOutOfTrimRange =
+            checkEnd > checkStart &&
+            (currentCoverState.capturedTime === null ||
+              currentCoverState.capturedTime < checkStart - 0.02 ||
+              currentCoverState.capturedTime > checkEnd + 0.02);
 
-      const createdTaskId = startTask({
-        title: taskTitle,
-        taskType: "ReelUpload",
-        isUploadTask: true,
-        url: "/Reels",
-        method: "POST",
-        data: formData,
-        isHidden: false,
-        onSuccess: () => {
-          toast.success(
-            t?.catSpeak?.reels?.uploadSuccess || "Reel uploaded successfully!",
-          );
-          const tags = [
-            { type: "Reels", id: "FEED" },
-            { type: "Reels", id: "USER_REELS" },
-          ];
-          if (challenge?.challengeId) {
-            tags.push({
-              type: "Reels",
-              id: `CHALLENGE_${challenge.challengeId}`,
+          if (
+            currentCoverState.sessionId === sessionId &&
+            currentCoverState.file &&
+            currentCoverState.file.size > 0 &&
+            !currentCoverState.dirty &&
+            !coverOutOfTrimRange
+          ) {
+            finalCoverFile = currentCoverState.file;
+          } else {
+            const targetCoverTime =
+              checkEnd > checkStart
+                ? Math.max(
+                    checkStart,
+                    Math.min(
+                      requestedFrameTimeRef.current || checkStart + 0.1,
+                      Math.max(checkStart, checkEnd - 0.04),
+                    ),
+                  )
+                : requestedFrameTimeRef.current || 0.1;
+
+            finalCoverFile = await requestFrameCoverCapture({
+              targetTime: targetCoverTime,
+              allowFallbackTimestamps: true,
+              sessionId,
+              videoUrlOverride: sourceVideoUrl,
+              throwOnError: true,
             });
           }
-          store.dispatch(reelsApi.util.invalidateTags(tags));
-        },
-        onError: (err) => {
+        }
+
+        if (
+          submitAbort.signal.aborted ||
+          sessionId !== videoSessionRef.current
+        ) {
+          return;
+        }
+
+        if (!finalCoverFile || finalCoverFile.size <= 0) {
+          setGeneralError(
+            t?.catSpeak?.reels?.createModal?.coverRequiredError ||
+              "Please provide a valid cover image before posting.",
+          );
+          return;
+        }
+
+        // 3. Check upload eligibility with BE before running potentially longer trim or upload
+        setSubmitStage("checking-eligibility");
+        try {
+          await checkUploadEligibility().unwrap();
+        } catch (checkErr) {
+          const fallbackMsg =
+            t?.catSpeak?.reels?.monthlyQuotaExceeded ||
+            "Bạn đã đạt giới hạn tải lên tối đa 5 Reels trong tháng này. Vui lòng nâng cấp lên gói Pro để đăng thêm Reels!";
           const errMsg =
-            err?.message ||
-            t?.catSpeak?.reels?.uploadFailed ||
-            "Failed to upload Reel. Please try again.";
-          toast.error(errMsg);
-        },
-      });
-      setCurrentUploadId(createdTaskId);
+            checkErr?.data?.message || checkErr?.message || fallbackMsg;
+          setGeneralError(errMsg);
+          return;
+        }
 
-      setIsUploading(false);
+        if (
+          submitAbort.signal.aborted ||
+          sessionId !== videoSessionRef.current
+        ) {
+          return;
+        }
 
-      // Close modal immediately after eligibility check passes
-      if (onClose) onClose();
-    } catch (err) {
-      setIsUploading(false);
-      const errMsg =
-        err?.data?.message ||
-        err?.message ||
-        t?.catSpeak?.reels?.uploadFailed ||
-        "Failed to upload Reel. Please try again.";
-      setGeneralError(errMsg);
-    }
+        // 4. Trim video file if user adjusted [trimStart, trimEnd]
+        let finalVideoFile = sourceVideoFile;
+        const {
+          start: activeTrimStart,
+          end: activeTrimEnd,
+          duration: activeDuration,
+        } = trimStateRef.current;
+
+        if (
+          isTrimRangeModified(activeTrimStart, activeTrimEnd, activeDuration)
+        ) {
+          const cached = trimmedVideoCacheRef.current;
+          if (
+            cached &&
+            cached.sessionId === sessionId &&
+            Math.abs(cached.start - activeTrimStart) < 0.01 &&
+            Math.abs(cached.end - activeTrimEnd) < 0.01 &&
+            cached.file?.size > 0
+          ) {
+            finalVideoFile = cached.file;
+          } else {
+            setSubmitStage("trimming");
+            setIsTrimming(true);
+            setTrimProgress(0);
+
+            finalVideoFile = await trimVideoFile(sourceVideoFile, {
+              startTime: activeTrimStart,
+              endTime: activeTrimEnd,
+              totalDuration: activeDuration,
+              onProgress: (pct) => {
+                if (sessionId === videoSessionRef.current) {
+                  setTrimProgress(pct);
+                }
+              },
+              signal: submitAbort.signal,
+            });
+
+            if (
+              submitAbort.signal.aborted ||
+              sessionId !== videoSessionRef.current
+            ) {
+              return;
+            }
+
+            trimmedVideoCacheRef.current = {
+              sessionId,
+              start: activeTrimStart,
+              end: activeTrimEnd,
+              file: finalVideoFile,
+            };
+          }
+        }
+
+        if (
+          submitAbort.signal.aborted ||
+          sessionId !== videoSessionRef.current
+        ) {
+          return;
+        }
+
+        // 5. Build FormData & Dispatch Background Upload
+        setSubmitStage("uploading");
+        const formData = new FormData();
+        formData.append("Title", cleanTitle);
+        formData.append("Description", cleanDescription);
+        formData.append("Privacy", selectedPrivacy);
+        formData.append("VideoFile", finalVideoFile);
+        formData.append("CoverFile", finalCoverFile);
+
+        if (challenge?.challengeId) {
+          formData.append("ChallengeId", String(challenge.challengeId));
+        }
+
+        const taskTitle =
+          t?.catSpeak?.reels?.createReelTitle || "Đăng Reel mới";
+        formData.append("TaskTitle", taskTitle);
+
+        const createdTaskId = startTask({
+          title: taskTitle,
+          taskType: "ReelUpload",
+          isUploadTask: true,
+          url: "/Reels",
+          method: "POST",
+          data: formData,
+          isHidden: false,
+          onSuccess: () => {
+            toast.success(
+              t?.catSpeak?.reels?.uploadSuccess ||
+                "Reel uploaded successfully!",
+            );
+            const tags = [
+              { type: "Reels", id: "FEED" },
+              { type: "Reels", id: "USER_REELS" },
+            ];
+            if (challenge?.challengeId) {
+              tags.push({
+                type: "Reels",
+                id: `CHALLENGE_${challenge.challengeId}`,
+              });
+            }
+            store.dispatch(reelsApi.util.invalidateTags(tags));
+          },
+          onError: (err) => {
+            const errMsg =
+              err?.message ||
+              t?.catSpeak?.reels?.uploadFailed ||
+              "Failed to upload Reel. Please try again.";
+            toast.error(errMsg);
+          },
+        });
+        setCurrentUploadId(createdTaskId);
+
+        if (onClose) onClose();
+      } catch (err) {
+        if (isAbortError(err)) return;
+        const errMsg =
+          err?.data?.message ||
+          err?.message ||
+          t?.catSpeak?.reels?.createModal?.trimError ||
+          t?.catSpeak?.reels?.uploadFailed ||
+          "Failed to upload Reel. Please try again.";
+        setGeneralError(errMsg);
+      } finally {
+        setIsTrimming(false);
+        setSubmitStage("");
+        setIsUploading(false);
+      }
+    });
   };
 
   const value = {
@@ -1152,6 +2006,9 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     setCoverPreviewUrl,
     coverType,
     setCoverType,
+    handleCoverTypeChange,
+    handleRemoveCustomCover,
+    videoDimensions,
     isVideoDragging,
     setIsVideoDragging,
     isCoverDragging,
@@ -1162,6 +2019,17 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     setGeneralError,
     videoDuration,
     setVideoDuration,
+    trimStart,
+    trimEnd,
+    isTrimmed,
+    selectedTrimDuration,
+    isTrimming,
+    trimProgress,
+    submitStage,
+    handleTrimStartChange,
+    handleTrimEndChange,
+    handleTrimCommit,
+    handleTrimReset,
     currentTime,
     setCurrentTime,
     isCapturing,
@@ -1202,7 +2070,10 @@ export const CreateReelProvider = ({ children, open, onClose, challenge }) => {
     generateFilmstrip,
     handleVideoLoadedMetadata,
     handleVideoSeeked,
+    cancelCoverCapture,
+    flushScheduledSliderSeek,
     captureFrame,
+    requestFrameCoverCapture,
     handleVideoDrag,
     handleVideoDrop,
     handleCoverDrag,

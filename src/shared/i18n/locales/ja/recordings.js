@@ -1,6 +1,13 @@
 export default {
   title: "録画",
   refresh: "更新",
+  planRequiredTitle: "Proプランが必要です",
+  planRequired:
+    "通話の録画には録画権限のあるプランが必要です。CatSpeak Proにアップグレードして通話を録画し、録画を管理しましょう！",
+  upgradeToPro: "Proにアップグレード",
+  proRequired:
+    "録画機能はProアカウント（またはクラスルームの講師）専用です。この通話を録画するにはProプランにアップグレードしてください！",
+  proBadge: "Pro",
   storage: {
     title: "ストレージ",
     used: "{{used}} / {{limit}} MB",
@@ -13,6 +20,8 @@ export default {
       "ストレージ容量超過のため録画は自動停止しました。途中までの録画は保存されています。",
   },
   errors: {
+    proRequired:
+      "録画機能はProアカウント（またはクラスルームの講師）専用です。この通話を録画するにはProプランにアップグレードしてください！",
     noRoom: "アクティブなルームがありません — 録画できません。",
     noEgress:
       "録画は開始しましたが、egress IDを受け取れませんでした。停止が機能しない可能性があります。",
@@ -35,7 +44,6 @@ export default {
   filters: {
     all: "すべて",
     local: "ローカル",
-    drive: "Google Drive",
   },
   status: {
     completed: "完了",
@@ -44,10 +52,17 @@ export default {
   },
   player: {
     title: "録画",
+    defaultTitle: "講義動画",
+    loadingVideo: "動画を読み込み中...",
     videoNotAvailable: "動画ファイルを利用できません。",
+    videoLoadError: "講義動画を再生できません。",
+    retry: "再試行",
     browserNotSupported: "お使いのブラウザは動画タグに対応していません。",
     urlExpiry: "URLは60分で有効期限切れになります",
     meetingIdFallback: "録画 #{{id}}",
+    sessionBadge: "第{{number}}回",
+    publishedBadge: "講義室に公開済み",
+    draftBadge: "下書き（未公開）",
   },
   deleteModal: {
     title: "録画を削除しますか？",
@@ -63,13 +78,32 @@ export default {
     download: "録画をダウンロード",
     downloadUnavailable: "ファイルを利用できません",
     delete: "録画を削除",
-    savedToDrive: "Driveに保存",
     startSuccess: "録画を開始しました",
     stopSuccess: "録画を停止しました — アップロードを処理中…",
     deleteSuccess: "録画を削除しました",
     deleteFailed: "録画の削除に失敗しました。",
     viewRecordings: "録画を見る",
-    uploadingToDrive: "Google Driveにアップロード中...",
-    uploadToDrive: "Driveにアップロード",
+  },
+  studentClass: {
+    loading: "講義動画を読み込み中...",
+    errorTitle: "このクラスの講義動画を読み込めませんでした",
+    errorDesc: "ネットワーク接続またはアクセス権限を確認してください。",
+    retry: "再試行",
+    bannerTitle: "クラス講義動画",
+    bannerDesc: "講師が公開した録画セッションを振り返る",
+    bannerDescWithClass: "クラス{{className}}の講師が公開した録画セッションを振り返る",
+    totalVideos: "合計: {{count}}本の動画",
+    searchPlaceholder: "タイトル、セッション番号、日付で動画を検索...",
+    syncing: "同期中...",
+    emptySearchTitle: "該当する講義動画が見つかりません",
+    emptySearchDesc: "セッション番号や日付など別のキーワードで検索してください。",
+    emptyTitle: "講義動画はまだありません",
+    emptyDesc: "講師がクラスに公開すると、完了したセッションがここに表示されます。",
+    sessionBadge: "セッション {{number}}",
+    lectureFallback: "講義動画",
+    viewLecture: "講義を見る",
+    paginationInfo: "{{page}} / {{totalPages}}ページを表示（全{{total}}本の動画）",
+    prevPage: "前のページ",
+    nextPage: "次のページ",
   },
 }

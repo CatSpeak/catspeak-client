@@ -19,6 +19,16 @@ export const en = {
       redeemNow: "Redeem Vouchers Now",
     },
 
+    // Guest CTA
+    guest: {
+      ctaTitle: "Log in to earn points & redeem offers",
+      ctaDescription:
+        "Create a CatSpeak account to earn points from learning and course reviews, then redeem them for valuable tuition vouchers.",
+      login: "Log in",
+      register: "Sign up now",
+      offersTitle: "Available offers",
+    },
+
     // Overview Tab
     overview: {
       stats: {
@@ -97,6 +107,9 @@ export const en = {
         exploreAction: "Explore offers",
       },
       item: {
+        badgeUnused: "Unused",
+        badgeUsed: "Used",
+        badgeExpired: "Expired",
         copyCode: "Copy code",
         useNow: "Use now",
         copyTooltip: "Copy code",

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { Copy, Mic, Video, Volume2, Info, Check, X, Edit2 } from "lucide-react"
 import Dropdown from "@/shared/components/ui/Dropdown"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -9,15 +9,17 @@ import VideoPreview from "./VideoPreview"
 import RoomInformation from "./RoomInformation"
 import EditNickname from "./EditNickName"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import meetingFallbackImageZH from "@/shared/assets/images/rooms/THUMBNAIL-TQ.png"
-import meetingFallbackImageEN from "@/shared/assets/images/rooms/THUMBNAIL-ANH.png"
-import meetingFallbackImageJP from "@/shared/assets/images/rooms/THUMBNAIL-NHAT.jpg"
+import { getRoomFallbackThumbnail } from "@/features/rooms/utils/roomFallbackThumbnail"
 import FullscreenOverlayShell from "@/layouts/VideoCallLayout/FullscreenOverlayShell"
-import { getCommunityPath } from "@/shared/utils/navigation"
 import VirtualBackgroundModal from "@/features/video-call/components/VirtualBackgroundModal"
 import EditNicknameModal from "./EditNicknameModal"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
 import { filterHumanParticipants } from "@/features/video-call/utils/participantIdentity"
+import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  useCreateRoomInviteLinkMutation,
+  useGetRoomByIdQuery,
+} from "@/store/api/roomsApi"
 
 import DeviceSettingsModal from "./DeviceSettingsModal"
 import { detectWebView } from "@/shared/utils/isWebView"
@@ -41,19 +43,36 @@ const WaitingScreen = ({
   deviceSelection,
 }) => {
   const navigate = useNavigate()
+  const { t } = useLanguage()
+
+  // RC-05: always resolve the live participant snapshot from the API on mount
+  // (opening the lobby or returning from a call). The room prop can be a stale
+  // Redux/cache copy; the canonical numeric id is the only valid cache key.
+  const numericRoomId = Number(room?.id)
+  const apiRoomId =
+    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+  const { data: freshRoomData } = useGetRoomByIdQuery(apiRoomId, {
+    skip: !apiRoomId,
+    refetchOnMountOrArgChange: true,
+  })
+  const freshRoom = freshRoomData?.data ?? freshRoomData
+  const [createInviteLink] = useCreateRoomInviteLinkMutation()
+
   // Human-only: API details are already filtered, this guards stale caches.
   const participants = filterHumanParticipants(
-    room?.currentParticipants || session?.participants || [],
+    freshRoom?.currentParticipants ||
+      room?.currentParticipants ||
+      session?.participants ||
+      [],
   )
-  const meetingFallbackImage =
-    room?.languageType === "Japanese"
-      ? meetingFallbackImageJP
-      : "Chinese" === room?.languageType
-        ? meetingFallbackImageZH
-        : meetingFallbackImageEN
-  const { t, language } = useLanguage()
-  const { lang } = useParams()
-  const effectiveParticipantCount = participantCount ?? participants.length
+  const meetingFallbackImage = getRoomFallbackThumbnail(room?.languageType)
+  const liveParticipantCount = freshRoom?.currentParticipantCount
+  const effectiveParticipantCount =
+    liveParticipantCount ?? participantCount ?? participants.length
+  const roomFullText = (
+    t.rooms.waitingScreen.roomFull ||
+    "Phòng đã đủ người (tối đa {{max}})."
+  ).replaceAll("{{max}}", String(maxParticipants))
   const [isBgModalOpen, setIsBgModalOpen] = useState(false)
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
 
@@ -63,14 +82,20 @@ const WaitingScreen = ({
   const [showButtonSpinner, setShowButtonSpinner] = useState(false)
   const [isLongJoining, setIsLongJoining] = useState(false)
   const [longProgress, setLongProgress] = useState(25)
+  const [wasJoining, setWasJoining] = useState(isJoining)
 
-  useEffect(() => {
+  // Reset the wait-time indicators as soon as a join attempt finishes.
+  if (wasJoining !== isJoining) {
+    setWasJoining(isJoining)
     if (!isJoining) {
       setShowButtonSpinner(false)
       setIsLongJoining(false)
       setLongProgress(25)
-      return
     }
+  }
+
+  useEffect(() => {
+    if (!isJoining) return undefined
 
     // Instant (< 200ms): suppress indicator
     const instantTimer = setTimeout(() => {
@@ -104,6 +129,8 @@ const WaitingScreen = ({
       baseUrl: window.location.href,
       room,
       successMessage: t?.rooms?.waitingScreen?.linkCopied,
+      isHost: isRoomHost(room, user?.accountId),
+      requestInviteLink: (id) => createInviteLink(id).unwrap(),
     })
   }
 
@@ -134,7 +161,7 @@ const WaitingScreen = ({
         session={session}
         room={room}
         participants={participants}
-        participantCount={participantCount}
+        participantCount={effectiveParticipantCount}
         className="block lg:hidden mb-4 shrink-0"
       />
 
@@ -170,7 +197,7 @@ const WaitingScreen = ({
             session={session}
             room={room}
             participants={participants}
-            participantCount={participantCount}
+            participantCount={effectiveParticipantCount}
             className="hidden lg:block"
           />
 
@@ -188,7 +215,7 @@ const WaitingScreen = ({
                     : t.rooms.waitingScreen.joinNow
                 }
                 aria-disabled={isFull || isJoining}
-                title={isFull ? t.rooms.waitingScreen.roomFull : undefined}
+                title={isFull ? roomFullText : undefined}
                 className="w-full sm:flex-1"
               >
                 {t.rooms.waitingScreen.joinNow}
@@ -221,7 +248,7 @@ const WaitingScreen = ({
 
             {isFull && (
               <p className="text-sm text-red-600 dark:text-red-400">
-                {t.rooms.waitingScreen.roomFull} ({effectiveParticipantCount}/
+                {roomFullText} ({effectiveParticipantCount}/
                 {maxParticipants})
               </p>
             )}

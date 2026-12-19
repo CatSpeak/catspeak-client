@@ -19,6 +19,7 @@ import {
 import toast from "react-hot-toast"
 import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useTimezone } from "@/shared/hooks/useTimezone"
 import AuthModalContext from "@/shared/context/AuthModalContext"
 import { useGetExploreTeacherCompetencyQuery } from "@/store/api/exploreTeachersApi"
 import {
@@ -29,12 +30,14 @@ import {
 import { openWidget } from "@/store/slices/messageWidgetSlice"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import TeacherReviewsModal from "../components/TeacherReviewsModal"
+import { getTeacherTagLabel } from "../constants/teacherEvaluation"
 import {
   getTeacherInitials,
   getTeacherHeadline,
   formatRating,
   formatTeacherNumber,
 } from "../utils/teacherUtils"
+import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
 
 /**
  * Trang Hồ sơ Năng lực Chuyên sâu của Giảng viên (EX-GV-03, Ticket 09)
@@ -44,6 +47,7 @@ const TeacherCompetencyPage = () => {
   const location = useLocation()
   const dispatch = useDispatch()
   const { t } = useLanguage()
+  const { formatDate } = useTimezone()
   const { user: authUser, isAuthenticated } = useAuth()
   const authModalCtx = useContext(AuthModalContext)
 
@@ -85,7 +89,7 @@ const TeacherCompetencyPage = () => {
   // Unfollow Modal & Reviews Modal States
   const [isUnfollowModalOpen, setIsUnfollowModalOpen] = useState(false)
   const [isReviewsModalOpen, setIsReviewsModalOpen] = useState(false)
-  const [avatarError, setAvatarError] = useState(false)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null)
 
   // ─── Action Handlers ───
   const handleMessageClick = () => {
@@ -109,7 +113,7 @@ const TeacherCompetencyPage = () => {
       try {
         await followUser(teacherAccountId).unwrap()
         toast.success(t.courses?.followSuccess || "Đã theo dõi giảng viên")
-      } catch (err) {
+      } catch {
         toast.error(
           t.courses?.errorOccurred || "Không thể thực hiện hành động này"
         )
@@ -123,7 +127,7 @@ const TeacherCompetencyPage = () => {
       await unfollowUser(teacherAccountId).unwrap()
       setIsUnfollowModalOpen(false)
       toast.success(t.courses?.unfollowSuccess || "Đã hủy theo dõi")
-    } catch (err) {
+    } catch {
       toast.error(t.courses?.errorOccurred || "Không thể hủy theo dõi")
     }
   }
@@ -151,7 +155,7 @@ const TeacherCompetencyPage = () => {
   if (isError || !teacher) {
     return (
       <div className="min-h-[70vh] bg-[#F8F9FA] dark:bg-[#121212] flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-[#3F3F3F] p-8 text-center shadow-xs">
+        <div className="max-w-md w-full bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-[#3F3F3F] p-8 text-center shadow-sm">
           <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-[#FF6B6B] flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             !
           </div>
@@ -172,7 +176,7 @@ const TeacherCompetencyPage = () => {
             </button>
             <Link
               to="/explore-courses"
-              className="px-5 py-2 rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               {t.courses?.backToExplore || "Khám phá khóa học"}
             </Link>
@@ -184,14 +188,25 @@ const TeacherCompetencyPage = () => {
 
   // Teacher fields
   const fullName = teacher.fullName || "Giảng viên"
+  const safeAvatarUrl = getSafeMediaUrl(teacher.avatarUrl)
+  const avatarError = Boolean(safeAvatarUrl) && failedAvatarUrl === safeAvatarUrl
   const initials = getTeacherInitials(fullName)
   const headline = getTeacherHeadline(
     teacher,
-    t.courses?.defaultTeacherHeadline || "Giảng viên ngôn ngữ"
+    t.courses?.student?.defaultTeacherHeadline ||
+      t.courses?.defaultTeacherHeadline ||
+      "Giảng viên ngôn ngữ",
+    t.courses?.student?.teacherLanguageHeadline || "Giảng viên {{languages}}",
+    t.courses?.student?.languages,
   )
   const ratingValue = formatRating(teacher.rating)
+  const numericRating = Number(teacher.rating) || 0
   const reviewCount = teacher.reviewCount || 0
-  const activeClassCount = teacher.activeClassCount || 0
+  const activeClassCount = teacher.activeClassCount ?? 0
+  const yearsOfExperience = Number(teacher.yearsOfExperience) || 0
+  const lastUpdatedDisplay = teacher.lastUpdatedAt
+    ? formatDate(teacher.lastUpdatedAt)
+    : null
   const teachingMotto = teacher.teachingMotto
   const introduction = teacher.introduction
   const certificates = teacher.certificates || []
@@ -250,16 +265,16 @@ const TeacherCompetencyPage = () => {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col gap-6">
         {/* ─── Compact Teacher Identity Header Card ─── */}
-        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
           {/* Avatar + Identity + Stats */}
           <div className="flex items-center gap-4 min-w-0">
             {/* Avatar 72x72 */}
-            <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-full overflow-hidden bg-slate-100 dark:bg-[#222222] border border-slate-200 dark:border-[#3F3F3F] shadow-2xs shrink-0 flex items-center justify-center select-none">
-              {teacher.avatarUrl && !avatarError ? (
+            <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-full overflow-hidden bg-slate-100 dark:bg-[#222222] border border-slate-200 dark:border-[#3F3F3F] shadow-sm shrink-0 flex items-center justify-center select-none">
+              {safeAvatarUrl && !avatarError ? (
                 <img
-                  src={teacher.avatarUrl}
+                  src={safeAvatarUrl}
                   alt={fullName}
-                  onError={() => setAvatarError(true)}
+                  onError={() => setFailedAvatarUrl(safeAvatarUrl)}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -275,17 +290,19 @@ const TeacherCompetencyPage = () => {
                 <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white truncate">
                   {fullName}
                 </h1>
-                <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/50 text-[11px] font-bold select-none">
-                  <ShieldCheck size={13} className="text-emerald-600 dark:text-emerald-400" />
-                  <span>
-                    {t.courses?.verifiedBadge ||
-                      "Giảng viên được xác minh bởi Cat Speak"}
-                  </span>
-                </div>
+                {Boolean(teacher.isVerified) && (
+                  <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/50 text-[11px] font-bold select-none">
+                    <ShieldCheck size={13} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>
+                      {t.courses?.verifiedBadge ||
+                        "Giảng viên được xác minh bởi Cat Speak"}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Headline */}
-              <div className="text-xs text-slate-600 dark:text-gray-400 truncate font-medium">
+              <div className="text-xs text-slate-600 dark:text-neutral-300 truncate font-medium">
                 {headline}
               </div>
 
@@ -294,23 +311,37 @@ const TeacherCompetencyPage = () => {
                 <div className="flex items-center gap-1">
                   <Star size={13} className="text-amber-400 fill-amber-400" />
                   <span>{ratingValue}</span>
-                  <span className="text-slate-400 dark:text-gray-500 font-normal">
+                  <span className="text-slate-600 dark:text-neutral-300 font-normal">
                     ({formatTeacherNumber(reviewCount)})
                   </span>
                 </div>
 
-                <span className="text-slate-200 dark:text-gray-700">│</span>
+                {yearsOfExperience > 0 && (
+                  <>
+                    <span className="text-slate-200 dark:text-gray-700">│</span>
 
-                <div className="flex items-center gap-1 text-slate-700 dark:text-gray-300">
-                  <Trophy size={13} className="text-amber-500" />
-                  <span>5 Năm KN</span>
-                </div>
+                    <div className="flex items-center gap-1 text-slate-700 dark:text-gray-300">
+                      <Trophy size={13} className="text-amber-500" />
+                      <span>
+                        {(t.courses?.yearsExp || "{{count}} Năm KN").replace(
+                          "{{count}}",
+                          yearsOfExperience
+                        )}
+                      </span>
+                    </div>
+                  </>
+                )}
 
                 <span className="text-slate-200 dark:text-gray-700">│</span>
 
                 <div className="flex items-center gap-1 text-slate-700 dark:text-gray-300">
                   <BookOpen size={13} className="text-blue-600 dark:text-blue-400" />
-                  <span>{activeClassCount || 10} Khóa</span>
+                  <span>
+                    {(t.courses?.openClassesCount || "{{count}} lớp đang mở").replace(
+                      "{{count}}",
+                      activeClassCount
+                    )}
+                  </span>
                 </div>
               </div>
             </div>
@@ -322,7 +353,7 @@ const TeacherCompetencyPage = () => {
               <button
                 type="button"
                 onClick={handleMessageClick}
-                className="px-4 py-2 rounded-xl border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-[#990011]/5 dark:hover:bg-red-950/30 transition-colors font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
+                className="px-4 py-2 rounded-xl border border-[#990011] dark:border-[#FF6B6B] text-[#990011] dark:text-[#FF6B6B] hover:bg-[#990011]/5 dark:hover:bg-red-950/30 transition-colors font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98]"
               >
                 <MessageSquare size={14} />
                 <span>{t.courses?.sendMessage || "Nhắn tin"}</span>
@@ -332,9 +363,9 @@ const TeacherCompetencyPage = () => {
                 type="button"
                 onClick={handleFollowClick}
                 disabled={isFollowActionPending}
-                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all active:scale-[0.98] ${isFollowing
+                className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm transition-all active:scale-[0.98] ${isFollowing
                     ? "bg-slate-50 dark:bg-[#222222] border border-slate-300 dark:border-[#3F3F3F] text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-[#2A2A2A]"
-                    : "bg-[#990011] hover:bg-[#80000e] dark:bg-[#FF6B6B] dark:hover:bg-[#ff8585] dark:text-[#1A1A1A] text-white"
+                    : "bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white"
                   }`}
               >
                 {isFollowing ? (
@@ -359,7 +390,7 @@ const TeacherCompetencyPage = () => {
           <div className="lg:col-span-8 flex flex-col gap-6">
             {/* 1. Teaching Motto */}
             {teachingMotto && (
-              <div className="p-6 rounded-2xl bg-gradient-to-r from-red-50/70 via-amber-50/40 to-slate-50 dark:from-red-950/30 dark:via-amber-950/20 dark:to-[#1A1A1A] border border-red-100/80 dark:border-red-900/40 shadow-2xs relative overflow-hidden">
+              <div className="p-6 rounded-2xl bg-gradient-to-r from-red-50/70 via-amber-50/40 to-slate-50 dark:from-red-950/30 dark:via-amber-950/20 dark:to-[#1A1A1A] border border-red-100/80 dark:border-red-900/40 shadow-sm relative overflow-hidden">
                 <Quote
                   size={48}
                   className="absolute -bottom-2 -right-2 text-[#990011]/10 dark:text-[#FF6B6B]/10 pointer-events-none"
@@ -377,7 +408,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 2. Introduction ("Giới thiệu bản thân") */}
             {introduction && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-4">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-4">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -389,16 +420,20 @@ const TeacherCompetencyPage = () => {
                   {introduction}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-[#2E2E2E] text-xs text-slate-400 dark:text-gray-500 font-medium">
-                  {t.courses?.lastUpdated?.replace("{{time}}", "2 ngày trước") ||
-                    "Cập nhật lần cuối: 2 ngày trước"}
-                </div>
+                {lastUpdatedDisplay && (
+                  <div className="pt-3 border-t border-slate-100 dark:border-[#2E2E2E] text-xs text-slate-600 dark:text-neutral-300 font-medium">
+                    {(t.courses?.lastUpdated || "Cập nhật lần cuối: {{time}}").replace(
+                      "{{time}}",
+                      lastUpdatedDisplay
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
             {/* 3. Certificates & Credentials ("Chứng chỉ & Bằng cấp") */}
             {certificates.length > 0 && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-5">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -421,7 +456,7 @@ const TeacherCompetencyPage = () => {
                           </h3>
                         </div>
                         {cert.issuedYear && (
-                          <span className="text-[11px] font-bold text-slate-400 dark:text-gray-400 shrink-0">
+                          <span className="text-[11px] font-bold text-slate-600 dark:text-neutral-300 shrink-0">
                             {cert.issuedYear}
                           </span>
                         )}
@@ -446,7 +481,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 4. Education ("Học vấn") */}
             {education.length > 0 && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-5">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -470,7 +505,7 @@ const TeacherCompetencyPage = () => {
                             {edu.school}
                           </h3>
                           {edu.period && (
-                            <span className="text-xs text-slate-400 dark:text-gray-400 font-medium">
+                            <span className="text-xs text-slate-600 dark:text-neutral-300 font-medium">
                               Niên khóa: {edu.period}
                             </span>
                           )}
@@ -496,7 +531,7 @@ const TeacherCompetencyPage = () => {
 
             {/* 5. Experience Timeline ("Kinh nghiệm giảng dạy") */}
             {experience.length > 0 && (
-              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-5">
+              <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-5">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -514,7 +549,7 @@ const TeacherCompetencyPage = () => {
                       <div key={index} className="relative">
                         {/* Dot indicator on timeline */}
                         <span
-                          className={`absolute -left-[31px] sm:-left-[39px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#1A1A1A] shadow-xs ${isCurrent
+                          className={`absolute -left-[31px] sm:-left-[39px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#1A1A1A] shadow-sm ${isCurrent
                               ? "bg-emerald-500 ring-4 ring-emerald-100 dark:ring-emerald-950/50"
                               : "bg-slate-300 dark:bg-gray-600"
                             }`}
@@ -546,7 +581,7 @@ const TeacherCompetencyPage = () => {
 
                           {/* Location */}
                           {exp.location && (
-                            <div className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-gray-400">
+                            <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-neutral-300">
                               <MapPin size={11} />
                               <span>{exp.location}</span>
                             </div>
@@ -570,7 +605,7 @@ const TeacherCompetencyPage = () => {
             {teachingMethods &&
               (teachingMethods.tags?.length > 0 ||
                 teachingMethods.description) && (
-                <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 sm:p-7 flex flex-col gap-4">
+                <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 sm:p-7 flex flex-col gap-4">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B] shrink-0" />
                     <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -606,7 +641,7 @@ const TeacherCompetencyPage = () => {
 
           {/* ─── Right Column (4 cols): Sticky Reviews Sidebar ─── */}
           <div className="lg:col-span-4 sticky top-6 flex flex-col gap-6">
-            <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-2xs p-6 flex flex-col gap-5">
+            <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200/90 dark:border-[#3F3F3F] shadow-sm p-6 flex flex-col gap-5">
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -623,16 +658,20 @@ const TeacherCompetencyPage = () => {
                   {ratingValue}
                 </span>
                 <div className="flex flex-col">
-                  <div className="flex items-center gap-0.5 text-amber-400">
+                  <div className="flex items-center gap-0.5">
                     {[1, 2, 3, 4, 5].map((s) => (
                       <Star
                         key={s}
                         size={14}
-                        className="fill-amber-400 text-amber-400"
+                        className={
+                          s <= Math.round(numericRating)
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-slate-300 dark:text-gray-600"
+                        }
                       />
                     ))}
                   </div>
-                  <span className="text-[11px] text-slate-400 dark:text-gray-400 mt-0.5">
+                  <span className="text-[11px] text-slate-600 dark:text-neutral-300 mt-0.5">
                     {t.courses?.basedOnReviews?.replace(
                       "{{count}}",
                       formatTeacherNumber(reviewCount)
@@ -682,7 +721,14 @@ const TeacherCompetencyPage = () => {
                       className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#222222] border border-slate-100 dark:border-[#333333] flex flex-col gap-1.5 text-xs"
                     >
                       <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                        <span>{rev.studentName}</span>
+                        <span className="flex items-center gap-1.5">
+                          {rev.studentName}
+                          {rev.isAnonymous && (
+                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 dark:bg-[#2A2A2A] dark:text-gray-400">
+                              {t.courses?.anonymousBadge || "Ẩn danh"}
+                            </span>
+                          )}
+                        </span>
                         <div className="flex items-center gap-0.5 text-amber-400">
                           {[1, 2, 3, 4, 5].map((s) => (
                             <Star
@@ -698,9 +744,24 @@ const TeacherCompetencyPage = () => {
                         </div>
                       </div>
 
-                      <p className="text-slate-600 dark:text-gray-300 italic leading-relaxed text-[11px]">
-                        "{rev.comment}"
-                      </p>
+                      {Array.isArray(rev.highlightTags) && rev.highlightTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {rev.highlightTags.map((code) => (
+                            <span
+                              key={code}
+                              className="rounded-full border border-[#990011]/15 bg-[#990011]/5 px-1.5 py-0.5 text-[9px] font-medium text-[#990011] dark:border-[#FF6B6B]/25 dark:bg-[#FF6B6B]/10 dark:text-[#FF8A8A]"
+                            >
+                              {getTeacherTagLabel(code, t.courses?.teacherReviewTags)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {rev.comment ? (
+                        <p className="text-slate-600 dark:text-gray-300 italic leading-relaxed text-[11px]">
+                          "{rev.comment}"
+                        </p>
+                      ) : null}
 
                       {rev.className && (
                         <Link

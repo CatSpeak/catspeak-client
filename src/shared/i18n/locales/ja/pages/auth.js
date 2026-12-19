@@ -73,6 +73,7 @@ export default {
     chinese: "中国語",
     english: "英語",
     japanese: "日本語",
+    vietnamese: "ベトナム語",
   },
   countryPlaceholder: "住んでいる国を選択",
   searchCountryPlaceholder: "国を検索...",
@@ -112,6 +113,12 @@ export default {
   passwordChangedSubtitle: "パスワードが正常に更新されました。",
   loginNowButton: "今すぐログイン",
   verifyEmailTitle: "メールアドレスを確認",
+  verifyEmailOtpSubtitle:
+    "メールに送信された6桁の確認コードを入力してください。",
+  emailVerifiedTitle: "メールアドレスの確認が完了しました！",
+  emailVerifiedSubtitle:
+    "メールアドレスをご確認いただきありがとうございます。Cat Speak のすべての機能をご利用いただけます。",
+  backToHome: "ホームに戻る",
   verifyEmailSubtitle: "6桁のコードを送信しました",
   editEmail: "メールを編集",
   updateEmail: "メールを更新",
@@ -175,6 +182,10 @@ export default {
     COMMON_VALIDATION_FAILED: "1つ以上の入力エラーが発生しました。",
   },
   loginFailed: "ログインに失敗しました。もう一度お試しください。",
+  googleDivider: "または",
+  googleLoginFailed: "Google ログインに失敗しました。もう一度お試しください。",
+  googleTokenInvalid: "Google 認証に失敗しました。",
+  googleAccountLocked: "この Google アカウントはロックされています。",
   serverConnectionRestored: "サーバー接続が復旧しました！",
   emailOptIn:
     "CatSpeakからメール通知＆最新情報を受け取りたい",

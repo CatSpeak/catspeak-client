@@ -107,12 +107,14 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
       const dueDateMs = getTimestamp(assignment.dueDate);
       const remainingMs = dueDateMs - nowMs;
       const isExpired = dueDateMs > 0 && dueDateMs < nowMs;
+      const allowLateSubmission = assignment.allowLateSubmission === true;
 
       let status = "pending";
       let statusLabel = filterT.statusPending;
       let scoreText = null;
       let footerText = "";
       let actionText = gradingT.studentTab.startTask;
+      let isActionable = true;
 
       if (subStatus) {
         const hasScore = submission?.grade != null;
@@ -135,7 +137,15 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
       } else if (isExpired) {
         status = "overdue";
         statusLabel = filterT.statusOverdue;
-        actionText = gradingT.studentTab.closed;
+        if (allowLateSubmission) {
+          actionText = gradingT.studentTab.submitLate || gradingT.studentTab.startTask;
+        } else {
+          // Overdue + no late submission: the submit action is locked, but the
+          // card stays openable so the student can read the prompt and the
+          // teacher's attachments.
+          actionText = gradingT.studentTab.viewDetails || gradingT.studentTab.closed;
+          isActionable = true;
+        }
       }
 
       items.push({
@@ -149,6 +159,8 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
         createdAtMs: getTimestamp(assignment.createdAt),
         status,
         statusLabel,
+        isActionable,
+        canOpenDetail: true,
         timeRemainingText: status === "pending" ? calculateTimeRemaining(remainingMs) : "",
         deadlineText: assignment.dueDate
           ? gradingT.studentTab.deadline.replace(
@@ -169,19 +181,32 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
         (typeof quiz.recordStatus === "string"
           ? quiz.recordStatus.toLowerCase()
           : null);
+      const openTimestamp = getTimestamp(quiz.openTime);
       const closeTimestamp = getTimestamp(quiz.closeTime);
+      const quizApiStatus = String(quiz.status || "").trim().toLowerCase();
       const remainingMs = closeTimestamp - nowMs;
-      const isExpired = closeTimestamp > 0 && closeTimestamp < nowMs;
+      const isUpcoming =
+        !subStatus &&
+        (quizApiStatus === "upcoming" ||
+          (openTimestamp > 0 && openTimestamp > nowMs));
+      const isExpired =
+        quizApiStatus === "closed" ||
+        (closeTimestamp > 0 && closeTimestamp < nowMs);
 
       let status = "pending";
       let statusLabel = filterT.statusPending;
       let scoreText = null;
       let footerText = "";
       let actionText = gradingT.studentTab.startTask;
+      let isActionable = true;
 
       if (subStatus) {
         const hasScore = submission?.grade != null;
-        if (subStatus === "returned" || hasScore) {
+        if (subStatus === "inprogress" || subStatus === "in_progress") {
+          status = "pending";
+          statusLabel = filterT.statusPending;
+          actionText = gradingT.continueQuizBtn || gradingT.studentTab.startTask;
+        } else if (subStatus === "returned" || hasScore) {
           status = "returned";
           statusLabel = gradingT.studentTab.statusReturned;
           scoreText = hasScore ? String(submission.grade) : null;
@@ -197,11 +222,25 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
           footerText = gradingT.studentTab.pendingGrading;
           actionText = gradingT.studentTab.viewDetails;
         }
+      } else if (isUpcoming) {
+        status = "upcoming";
+        statusLabel = gradingT.studentTab?.statusUpcoming || "Sắp mở";
+        actionText = gradingT.studentTab?.notOpenYet || "Chưa mở";
+        isActionable = false;
       } else if (isExpired) {
         status = "overdue";
         statusLabel = filterT.statusOverdue;
         actionText = gradingT.studentTab.closed;
+        isActionable = false;
       }
+
+      const upcomingTimeText =
+        status === "upcoming" && quiz.openTime
+          ? (gradingT.studentTab?.opensAt || "Mở {{date}}").replace(
+              "{{date}}",
+              formatDateTime(quiz.openTime),
+            )
+          : "";
 
       items.push({
         type: "quiz",
@@ -214,7 +253,12 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
         createdAtMs: getTimestamp(quiz.createdAt),
         status,
         statusLabel,
-        timeRemainingText: status === "pending" ? calculateTimeRemaining(remainingMs) : "",
+        isActionable,
+        canOpenDetail: isActionable,
+        timeRemainingText:
+          status === "pending"
+            ? calculateTimeRemaining(remainingMs)
+            : upcomingTimeText,
         deadlineText: quiz.closeTime
           ? gradingT.studentTab.deadline.replace(
             "{{date}}",
@@ -249,10 +293,11 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
       .sort((a, b) => {
         const getStatusWeight = (status) => {
           if (status === "pending") return 1;
-          if (status === "submitted" || status === "late") return 2;
-          if (status === "graded" || status === "returned") return 3;
-          if (status === "overdue") return 4;
-          return 5;
+          if (status === "upcoming") return 2;
+          if (status === "submitted" || status === "late") return 3;
+          if (status === "graded" || status === "returned") return 4;
+          if (status === "overdue") return 5;
+          return 6;
         };
 
         const weightA = getStatusWeight(a.status);
@@ -302,7 +347,9 @@ export const useStudentGradingData = ({ classId, gradingT, filterT, formatDateTi
     handleTabChange,
     handleTypeChange,
     isLoading,
-    isError: isAssignmentsError || isQuizzesError,
+    isError: isAssignmentsError && isQuizzesError,
+    assignmentsError: isAssignmentsError,
+    quizzesError: isQuizzesError,
     retry: () => {
       if (!classId) return;
       refetchAssignments();

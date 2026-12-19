@@ -62,7 +62,14 @@ const ClassScheduleCalendarPreview = ({
     const rawSessions = scheduleData?.data || []
     const dates = new Set()
     rawSessions.forEach((s) => {
-      const zoneDate = getZoneDateStr(s.date, s.startTime) || (s.date ? String(s.date).slice(0, 10) : "")
+      const isoStart =
+        s.rawStartTime ||
+        (typeof s.startTime === "string" && s.startTime.includes("T")
+          ? s.startTime
+          : null)
+      const zoneDate = isoStart
+        ? getZoneDateStr(isoStart)
+        : (s.date ? String(s.date).slice(0, 10) : "")
       if (zoneDate && (!editingClassId || String(s.class?.id) !== String(editingClassId))) {
         dates.add(zoneDate)
       }
@@ -92,7 +99,7 @@ const ClassScheduleCalendarPreview = ({
   const monthYearTitle = useMemo(() => {
     if (language === "vi") {
       return `Tháng ${currentViewDate.month() + 1} ${currentViewDate.year()}`
-    } else if (language === "zh") {
+    } else if (language === "zh" || language === "ja") {
       return `${currentViewDate.year()}年${currentViewDate.month() + 1}月`
     }
     return currentViewDate.format("MMMM YYYY")
@@ -174,7 +181,7 @@ const ClassScheduleCalendarPreview = ({
             onClick={() => setViewMode("list")}
             className={`p-1.5 rounded-full transition-all cursor-pointer ${
               viewMode === "list"
-                ? "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] shadow-sm"
+                ? "bg-[#990011] dark:bg-[#B20514] text-white shadow-sm"
                 : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
             }`}
             title="List view"
@@ -187,7 +194,7 @@ const ClassScheduleCalendarPreview = ({
             onClick={() => setViewMode("calendar")}
             className={`p-1.5 rounded-full transition-all cursor-pointer ${
               viewMode === "calendar"
-                ? "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A] shadow-sm"
+                ? "bg-[#990011] dark:bg-[#B20514] text-white shadow-sm"
                 : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
             }`}
             title="Calendar view"
@@ -308,7 +315,7 @@ const ClassScheduleCalendarPreview = ({
                   <div className="flex items-center gap-2">
                     <span
                       className={`w-5 h-5 rounded-full font-bold text-[10px] flex items-center justify-center shrink-0 ${
-                        isPast ? "bg-gray-400 dark:bg-gray-600 text-white" : "bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-[#1A1A1A]"
+                        isPast ? "bg-gray-400 dark:bg-gray-600 text-white" : "bg-[#990011] dark:bg-[#B20514] text-white"
                       }`}
                     >
                       {idx + 1}

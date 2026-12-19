@@ -97,7 +97,7 @@ const AddLinkModal = ({
           <button
             type="submit"
             onClick={handleSubmit}
-            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#FF6B6B] text-white dark:text-gray-950 font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#ff8080] transition-colors"
+            className="flex-1 h-[52px] rounded-full bg-[#990011] dark:bg-[#B20514] text-white font-medium text-base flex justify-center items-center gap-2 hover:bg-[#80000e] dark:hover:bg-[#990011] transition-colors"
           >
             {mode === "edit" ? (dict.save || "Lưu") : (dict.add || "Thêm liên kết")} <Plus size={18} strokeWidth={2} />
           </button>

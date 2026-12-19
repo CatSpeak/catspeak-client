@@ -48,14 +48,18 @@ const BannedListTab = () => {
   }, [bannedData])
 
   const handleUnban = async (targetAccountId, name) => {
-    if (!currentRoomId) return
+    if (!currentRoomId || isUnbanning) return
     try {
       await unbanParticipant({ id: currentRoomId, targetAccountId }).unwrap()
       toast.success(
-        `${pl.successUnban || "Đã gỡ cấm thành viên"} ${name ? `(${name})` : ""}`
+        `${pl.successUnban || "Unbanned member"} ${name ? `(${name})` : ""}`
       )
     } catch (err) {
-      toast.error(err?.data?.message || "Không thể gỡ cấm. Vui lòng thử lại.")
+      toast.error(
+        err?.data?.message ||
+          pl.unbanFailed ||
+          "Could not unban. Please try again.",
+      )
     }
   }
 
@@ -64,13 +68,13 @@ const BannedListTab = () => {
       {/* Subtitle description */}
       <p className="text-sm text-[#606060] dark:text-[#AAAAAA] px-1">
         {pl.bannedListDesc ||
-          "Danh sách các thành viên đã bị Host mời ra khỏi phòng và cấm tham gia lại."}
+          "Members removed by the host and banned from rejoining are listed here."}
       </p>
 
       {/* Loading state */}
       {isBannedLoading ? (
         <div className="bg-white dark:bg-[#272727] rounded-xl border border-[#e5e5e5] dark:border-[#3F3F3F] p-8 text-center text-sm text-neutral-400 dark:text-[#AAAAAA]">
-          {t?.rooms?.waitingScreen?.loading || pl.loading || "Đang tải..."}
+          {t?.rooms?.waitingScreen?.loading || pl.loading || "Loading..."}
         </div>
       ) : isBannedError ? (
         <div className="bg-white dark:bg-[#272727] rounded-xl border border-[#e5e5e5] dark:border-[#3F3F3F] p-8 flex flex-col items-center justify-center text-center gap-3">
@@ -79,7 +83,7 @@ const BannedListTab = () => {
           </div>
           <span className="text-sm text-neutral-600 dark:text-[#AAAAAA] max-w-sm">
             {pl.forbiddenBannedList ||
-              "Bạn không có quyền xem danh sách bị cấm của phòng này."}
+              "You do not have permission to view this room's ban list."}
           </span>
         </div>
       ) : bannedList.length === 0 ? (
@@ -90,10 +94,10 @@ const BannedListTab = () => {
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-sm font-semibold text-neutral-800 dark:text-white">
-              {pl.noBannedMembersTitle || "Chưa có thành viên nào bị cấm"}
+              {pl.noBannedMembersTitle || "No banned members yet"}
             </span>
             <span className="text-xs text-neutral-500 dark:text-[#AAAAAA] max-w-sm">
-              {pl.noBannedMembersDesc || "Các thành viên bị Host mời ra khỏi phòng và cấm truy cập lại sẽ hiển thị tại đây."}
+              {pl.noBannedMembersDesc || "Members removed by the host and banned from rejoining will appear here."}
             </span>
           </div>
         </div>
@@ -108,27 +112,24 @@ const BannedListTab = () => {
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar
                   src={item.avatarImageUrl}
-                  name={item.fullName || item.email}
+                  name={item.fullName}
                   size={40}
                 />
                 <div className="flex flex-col min-w-0">
                   <span className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">
-                    {item.fullName || item.email || `User #${item.accountId}`}
+                    {item.fullName || `User #${item.accountId}`}
                   </span>
-                  {item.email && (
-                    <span className="text-xs text-neutral-500 dark:text-[#AAAAAA] truncate">
-                      {item.email}
-                    </span>
-                  )}
+                  {/* RC-08: raw email is PII and is no longer returned/rendered. */}
+                  <span className="text-xs text-neutral-500 dark:text-[#AAAAAA] truncate">
+                    {pl.bannedTabShort || "Bị cấm"}
+                  </span>
                 </div>
               </div>
 
               <button
                 type="button"
-                className="shrink-0 text-xs font-semibold px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-[#3F3F3F] text-neutral-700 dark:text-neutral-200 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-900/50 transition-all disabled:opacity-50 flex items-center gap-1.5"
-                onClick={() =>
-                  handleUnban(item.accountId, item.fullName || item.email)
-                }
+                className="shrink-0 min-h-[36px] text-xs font-semibold px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-[#3F3F3F] text-neutral-700 dark:text-neutral-200 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-900/50 transition-all disabled:opacity-50 flex items-center gap-1.5"
+                onClick={() => handleUnban(item.accountId, item.fullName)}
                 disabled={isUnbanning}
               >
                 <UserCheck size={14} />

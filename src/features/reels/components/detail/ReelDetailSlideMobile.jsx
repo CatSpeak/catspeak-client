@@ -17,7 +17,8 @@ import ReelMoreMenu from "./ReelMoreMenu";
 import toast from "react-hot-toast";
 
 import { useLanguage } from "@/shared/context/LanguageContext";
-import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation } from "@/store/api/reelsApi";
+import { useGetReelCommentsQuery, useGetAllBookmarkedReelsQuery, useBookmarkReelMutation, useReportReelCommentMutation } from "@/store/api/reelsApi";
+import ContentReportModal from "@/shared/components/modals/ContentReportModal";
 import { useReelInteractions } from "../../hooks/useReelInteractions";
 import { useVideoPlayback } from "../../hooks/useVideoPlayback";
 import { useAuthModal } from "@/shared/context/AuthModalContext";
@@ -91,9 +92,10 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
   const [replyTarget, setReplyTarget] = useState(null);
   const [isInputModalOpen, setIsInputModalOpen] = useState(false);
   const [viewportOffset, setViewportOffset] = useState(0);
-  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
+  const [reportingComment, setReportingComment] = useState(null);
+  const [reportReelComment, { isLoading: isReportingComment }] = useReportReelCommentMutation();
 
   // Track iOS Safari visual viewport offset to counteract keyboard push-up
   useEffect(() => {
@@ -121,7 +123,6 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
   const {
     handleLike,
     handleShare,
-    handleBookmark,
     handleCommentSubmit,
     handleCommentDelete,
     isPostingComment,
@@ -174,7 +175,9 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
         // Fallback: just unbookmark from default
         try {
           await bookmarkReel({ reelId: reel.id }).unwrap()
-        } catch {}
+        } catch {
+          // Fallback unbookmark failure is non-fatal; the UI keeps its state.
+        }
       }
     } else {
       setShowPlaylistModal(true)
@@ -189,6 +192,14 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
   }, []);
 
   const handleDelete = (commentId) => handleCommentDelete(commentId);
+
+  const handleReportComment = useCallback((comment) => {
+    if (!isAuthenticated) {
+      openAuthModal();
+      return;
+    }
+    setReportingComment(comment);
+  }, [isAuthenticated, openAuthModal, setReportingComment]);
 
   const handlePostComment = (e) => {
     e.preventDefault();
@@ -234,13 +245,22 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
     <div className="w-full h-full relative bg-black flex flex-col justify-center overflow-hidden select-none">
       {hasVideo ? (
         <>
+          {reel.thumbnailUrl && (
+            <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+              <img
+                src={reel.thumbnailUrl}
+                alt=""
+                aria-hidden="true"
+                className="w-full h-full object-cover blur-2xl scale-110 opacity-50"
+              />
+            </div>
+          )}
           <video
             ref={videoRef}
             src={reel.videoUrl}
             preload={shouldPreload ? "auto" : "metadata"}
             poster={reel.thumbnailUrl || undefined}
             muted={isEffectivelyMuted}
-            autoPlay={isActive}
             loop
             playsInline
             onClick={handlePlayPause}
@@ -251,12 +271,14 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             onTimeUpdate={handleTimeUpdate}
-            className="w-full h-full object-contain"
+            className="relative z-10 w-full h-full object-contain"
           />
 
           {/* Top Header: Back Button & Volume Control */}
           <div className="absolute top-6 left-4 z-20">
             <button
+              data-reel-close="true"
+              aria-label="Back"
               onClick={(e) => {
                 e.stopPropagation();
                 if (typeof onClose === "function") onClose();
@@ -375,7 +397,13 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
                 />
               </div>
               <span className="text-white text-xs font-semibold drop-shadow-md">
-                {isBookmarked ? (language?.saved || "Saved") : (language?.save || "Save")}
+                {isBookmarked
+                  ? t?.catSpeak?.reels?.detail?.saved ||
+                    t?.common?.saved ||
+                    "Đã lưu"
+                  : t?.catSpeak?.reels?.detail?.save ||
+                    t?.common?.save ||
+                    "Lưu"}
               </span>
             </button>
 
@@ -503,6 +531,7 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
                   currentUser={currentUser}
                   onReply={handleReply}
                   onDelete={handleDelete}
+                  onReport={handleReportComment}
                 />
               ))}
             </div>
@@ -607,6 +636,22 @@ const ReelDetailSlideMobile = React.memo(function ReelDetailSlideMobile({
           onClose={() => setShowPlaylistModal(false)}
         />
       )}
+
+      <ContentReportModal
+        open={Boolean(reportingComment)}
+        onClose={() => setReportingComment(null)}
+        isLoading={isReportingComment}
+        onSubmit={async ({ category, reasonKey, description }) => {
+          if (!reportingComment?.reelCommentId) return;
+          await reportReelComment({
+            reelId: reel.id,
+            commentId: reportingComment.reelCommentId,
+            category,
+            reasonKey,
+            description,
+          }).unwrap();
+        }}
+      />
     </div>
   );
 });

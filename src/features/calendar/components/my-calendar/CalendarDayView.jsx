@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { IconButton } from '@/shared/components/ui/buttons'
 import EventBlock from './EventBlock'
@@ -10,8 +10,20 @@ import { HOURS, DAY_NAME_MAP } from '@/features/calendar/data/calendarConstants'
 import { parseEventsForDay, layoutEventClusters } from '@/features/calendar/utils/eventLayoutUtils'
 import useFilterModal from '@/features/calendar/hooks/useFilterModal'
 
+const formatGmtLabel = (timeZone) => {
+  try {
+    const offset = dayjs().tz(timeZone).utcOffset() / 60
+    const sign = offset >= 0 ? '+' : ''
+    return `GMT ${sign}${Number.isInteger(offset) ? offset : offset.toFixed(1)}`
+  } catch {
+    return timeZone
+  }
+}
+
 const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilters = null, onApplyFilter, onShareEvent, hideHeader = false }) => {
-  const { formatScheduleDays, parseIsoToZoneDate } = useTimezone()
+  const { formatScheduleDays, parseIsoToZoneDate, getZoneDateStr, formatTime, userTimeZone } = useTimezone()
+  const tzLabel = formatGmtLabel(userTimeZone)
+  const scrollRef = useRef(null)
   const { filterOpen, filterOpenCount, openFilter, closeFilter, handleApplyFilter } = useFilterModal(onApplyFilter)
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [prevDate, setPrevDate] = useState(date)
@@ -21,6 +33,26 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
     setSelectedEvent(null)
   }
 
+  const dDate = targetDate || dayjs()
+  const dayLabel = formatScheduleDays([DAY_NAME_MAP[dDate.day()]])
+  const formattedDate = dDate.format('D/M')
+  const dateStr = dDate.format('YYYY-MM-DD')
+
+  const todayStr = getZoneDateStr(new Date())
+  const isToday = dateStr === todayStr
+  const currentTime = formatTime(new Date())
+  const [zoneHour, zoneMinute] = currentTime.split(':').map(Number)
+  const currentHour = Number.isFinite(zoneHour) ? zoneHour : 0
+  const currentMin = Number.isFinite(zoneMinute) ? zoneMinute : 0
+
+  useEffect(() => {
+    if (selectedEvent) return
+    const node = scrollRef.current
+    if (!node) return
+    const targetMinutes = isToday ? currentHour * 60 + currentMin : 7 * 60
+    node.scrollTop = Math.max(0, targetMinutes - 60)
+  }, [selectedEvent, dateStr, isToday, currentHour, currentMin])
+
   if (selectedEvent) {
     return (
       <div className="flex flex-col min-h-0 w-full border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] rounded-xl h-full flex-1">
@@ -28,16 +60,6 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
       </div>
     )
   }
-
-  const dDate = targetDate || dayjs()
-  const dayLabel = formatScheduleDays([DAY_NAME_MAP[dDate.day()]])
-  const formattedDate = dDate.format('D/M')
-  const dateStr = dDate.format('YYYY-MM-DD')
-
-  const now = dayjs()
-  const isToday = dateStr === now.format('YYYY-MM-DD')
-  const currentHour = now.hour()
-  const currentMin = now.minute()
 
   // Use shared utils for event parsing and layout
   const parsedEvents = parseEventsForDay(events, dateStr, parseIsoToZoneDate)
@@ -49,7 +71,7 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
       {!hideHeader && (
         <div className="flex items-center justify-between px-6 pt-6 pb-2 border-b border-border dark:border-[#3F3F3F]">
           <div className="flex items-center gap-4">
-            <div className="text-xs font-medium text-gray-400 dark:text-neutral-500 w-12 shrink-0">GMT +7</div>
+            <div className="text-xs font-medium text-gray-400 dark:text-neutral-500 w-16 shrink-0 truncate" title={userTimeZone}>{tzLabel}</div>
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-gray-500 dark:text-neutral-400">{dayLabel}</span>
               <span className={`text-2xl font-bold ${isToday ? 'text-[#990011] dark:text-red-400' : 'text-[#1A1A1A] dark:text-white'}`}>
@@ -70,7 +92,12 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
       )}
 
       {/* Time Grid Scrollable */}
-      <div className="flex-1 overflow-y-auto relative scrollbar-app">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto relative scrollbar-app">
+        {hideHeader && (
+          <div className="px-4 pt-2 text-[11px] font-medium text-gray-400 dark:text-neutral-500" title={userTimeZone}>
+            {tzLabel}
+          </div>
+        )}
         <div className="flex relative pt-4 pb-4">
           {/* Y-Axis */}
           <div className="w-16 flex flex-col shrink-0 items-center">
@@ -110,7 +137,7 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
                 style={{ top: `${(currentHour * 60) + currentMin}px` }}
               >
                 <span className="absolute text-xs font-bold text-red-500 dark:text-red-400 bg-white dark:bg-[#1A1A1A] pr-1 -left-12">
-                  {now.format('H:mm')}
+                  {currentTime}
                 </span>
               </div>
             )}

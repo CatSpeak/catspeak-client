@@ -4,7 +4,8 @@ import FluentCard from "@/shared/components/ui/FluentCard"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
 import { DatePicker } from "@/shared/components/ui/inputs"
 import Dropdown from "@/shared/components/ui/Dropdown"
-import { countryOptions, getCountryOption } from "@/shared/constants/countriesOptions"
+import { countryOptions, getCountryLabel, getCountryOption } from "@/shared/constants/countriesOptions"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import { useUpdateInstructorBasicInfoMutation } from "@/store/api/instructorApi"
 import { parseApiError } from "@/shared/utils/apiError"
 import { toast } from "@/shared/utils/toastBridge"
@@ -35,12 +36,14 @@ const toCountryValue = (raw) => {
 }
 
 const Row = ({ icon, label, children }) => (
-  <div className="flex items-center gap-3 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0">
-    <span className="flex shrink-0 items-center text-[#101828] dark:text-neutral-300">{icon}</span>
-    <span className="w-[150px] shrink-0 text-xs font-medium text-[#101828] dark:text-neutral-300">
-      {label}
-    </span>
-    <div className="min-w-0 flex-1">{children}</div>
+  <div className="flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3">
+    <div className="flex items-center gap-2.5 sm:w-[182px] sm:shrink-0">
+      <span className="flex shrink-0 items-center text-[#101828] dark:text-neutral-300">{icon}</span>
+      <span className="text-xs font-medium text-[#101828] dark:text-neutral-300">
+        {label}
+      </span>
+    </div>
+    <div className="w-full min-w-0 sm:flex-1">{children}</div>
   </div>
 )
 
@@ -48,6 +51,7 @@ const inputClass = "!h-9 !rounded-[7px] !px-3 text-xs"
 
 const PersonalInfoCard = ({ profile, t }) => {
   const ins = t.profile?.instructor || {}
+  const { language } = useLanguage()
   const [updateBasicInfo, { isLoading: isSaving }] =
     useUpdateInstructorBasicInfoMutation()
 
@@ -89,6 +93,29 @@ const PersonalInfoCard = ({ profile, t }) => {
     () => getCountryOption(rawNationality),
     [rawNationality],
   )
+  const nationalityLabel = useMemo(
+    () => getCountryLabel(rawNationality, "", language),
+    [rawNationality, language],
+  )
+
+  const rawNativeLanguage = pick(profile, "nativeLanguage", "NativeLanguage")
+  const nativeLanguageLabel = useMemo(() => {
+    if (!rawNativeLanguage) return ""
+    const normalized = String(rawNativeLanguage).trim().toLowerCase()
+    const aliases = {
+      vietnamese: "Tiếng Việt",
+      chinese: "中文",
+      japanese: "日本語",
+      english: "English",
+    }
+    const canonical = aliases[normalized] || String(rawNativeLanguage).trim()
+    const option = nativeLanguageOptions.find(
+      (item) =>
+        item.value.toLowerCase() === canonical.toLowerCase() ||
+        item.label.toLowerCase() === normalized,
+    )
+    return option?.label || String(rawNativeLanguage).trim()
+  }, [nativeLanguageOptions, rawNativeLanguage])
 
   const startEdit = () => {
     const rawDob = pick(profile, "dateOfBirth", "DateOfBirth")
@@ -210,7 +237,7 @@ const PersonalInfoCard = ({ profile, t }) => {
       padding="p-5"
       className="!justify-start gap-2.5"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-[#101828] dark:text-white">
           {ins.approvedPersonalInfo || "Thông tin cá nhân"}
         </h2>
@@ -293,7 +320,7 @@ const PersonalInfoCard = ({ profile, t }) => {
                   </span>
                   <ChevronDown
                     size={14}
-                    className={`shrink-0 text-[#667085] transition-transform duration-200 ${
+                    className={`shrink-0 text-[#667085] dark:text-neutral-400 transition-transform duration-200 ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -334,7 +361,7 @@ const PersonalInfoCard = ({ profile, t }) => {
                   </span>
                   <ChevronDown
                     size={14}
-                    className={`shrink-0 text-[#667085] transition-transform duration-200 ${
+                    className={`shrink-0 text-[#667085] dark:text-neutral-400 transition-transform duration-200 ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -385,11 +412,11 @@ const PersonalInfoCard = ({ profile, t }) => {
             {nationalityOption ? (
               <span className="inline-flex items-center gap-2 text-xs text-[#101828] dark:text-neutral-200">
                 {nationalityOption.icon}
-                <span>{nationalityOption.label}</span>
+                <span>{nationalityLabel}</span>
               </span>
             ) : (
               <span className="break-words text-xs text-[#101828] dark:text-neutral-200">
-                {rawNationality || "—"}
+                {nationalityLabel || "—"}
               </span>
             )}
           </Row>
@@ -398,7 +425,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             label={ins.nativeLanguage || "Ngôn ngữ mẹ đẻ"}
           >
             <span className="break-words text-xs text-[#101828] dark:text-neutral-200">
-              {pick(profile, "nativeLanguage", "NativeLanguage") || "—"}
+              {nativeLanguageLabel || "—"}
             </span>
           </Row>
           <Row icon={<MapPin size={20} />} label={ins.address || "Địa chỉ"}>
@@ -427,7 +454,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             containerClassName="!gap-1"
             disabled={isSaving}
           />
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={cancelEdit}

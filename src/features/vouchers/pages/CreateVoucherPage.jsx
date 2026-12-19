@@ -16,6 +16,10 @@ import {
 } from "@/store/api/coursesApi"
 import { SCOPE_TYPES } from "../constants/voucherConstants"
 import { useVoucherFormState } from "../hooks/useVoucherFormState"
+import {
+  useFormDirtyState,
+  useUnsavedChangesGuard,
+} from "@/shared/hooks/useUnsavedChangesGuard"
 import Step1TeacherForm from "../components/form/Step1TeacherForm"
 import Step2TeacherDeposit from "../components/form/Step2TeacherDeposit"
 import VoucherFormSkeleton from "../components/form/VoucherFormSkeleton"
@@ -45,10 +49,13 @@ const CreateVoucherPage = () => {
 
   // Fetch voucher details if in Edit mode
   const {
-    data: voucherDetail,
+    data: fetchedVoucherDetail,
     isLoading: isLoadingDetail,
     isError: isDetailError,
   } = useGetVoucherByIdQuery(id, { skip: !isEditing })
+
+  // Unwrap consistently with VoucherDetailPage (API may return { data: {...} })
+  const voucherDetail = fetchedVoucherDetail?.data || fetchedVoucherDetail
 
   // Fetch teacher's courses & classes for scope selection
   const { data: coursesData } = useGetAllCoursesQuery({
@@ -63,11 +70,16 @@ const CreateVoucherPage = () => {
   const teacherCourses = coursesData?.data || []
   const teacherClasses = classesData?.data || []
 
-  // Check if voucher status allows editing
+  // Draft and Rejected (while unused) can be edited and resubmitted.
   const isDraftStatus =
     !isEditing ||
     voucherDetail?.status === "Draft" ||
-    voucherDetail?.status === 1
+    voucherDetail?.status === 1 ||
+    ((voucherDetail?.status === "Rejected" ||
+      voucherDetail?.status === 8) &&
+      Number(voucherDetail?.usedCount || 0) === 0)
+  const isReadOnlyDueToUsage =
+    isEditing && Number(voucherDetail?.usedCount || 0) > 0
 
   // Use custom form state hook
   const {
@@ -85,6 +97,19 @@ const CreateVoucherPage = () => {
     isSavingDraft,
     isGeneratingCode,
   } = useVoucherFormState(voucherDetail, id)
+
+  const isVoucherFormHydrated =
+    !isEditing || Boolean(form.title || form.code)
+  const isDirty = useFormDirtyState(form, {
+    ready: isVoucherFormHydrated,
+    resetKey: id || "new-voucher",
+  })
+  const { confirmLeave } = useUnsavedChangesGuard(isDirty, {
+    enabled: !isSubmitting && !isSavingDraft && !submittedVoucherData,
+    message:
+      t?.vouchers?.form?.unsavedChangesPrompt ||
+      "Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi sẽ bị mất.",
+  })
 
   // Resolve whether this is a Course-level voucher vs a Single-Class voucher
   const courseList = form.courseIds?.length
@@ -144,7 +169,7 @@ const CreateVoucherPage = () => {
     const items = [
       {
         label: t?.courses?.title || "Khóa học của tôi",
-        onClick: () => navigate("/workspace/courses"),
+        onClick: () => confirmLeave(() => navigate("/workspace/courses")),
       },
     ]
 
@@ -153,19 +178,23 @@ const CreateVoucherPage = () => {
         const cId = matchedClass?.courseId || targetCourseId
         items.push({
           label: resolvedCourseName || "Khóa học",
-          onClick: () => navigate(`/workspace/courses/details/${cId}`),
+          onClick: () => confirmLeave(() => navigate(`/workspace/courses/details/${cId}`)),
         })
       }
       items.push({
         label: resolvedClassName || "Lớp học",
         onClick: () =>
-          navigate(`/workspace/courses/class/${targetClassId}?tab=vouchers`),
+          confirmLeave(() =>
+            navigate(`/workspace/courses/class/${targetClassId}?tab=vouchers`),
+          ),
       })
     } else if (targetCourseId) {
       items.push({
         label: resolvedCourseName || "Khóa học",
         onClick: () =>
-          navigate(`/workspace/courses/details/${targetCourseId}?tab=vouchers`),
+          confirmLeave(() =>
+            navigate(`/workspace/courses/details/${targetCourseId}?tab=vouchers`),
+          ),
       })
     }
 
@@ -183,6 +212,7 @@ const CreateVoucherPage = () => {
     pageTitle,
     t?.courses?.title,
     navigate,
+    confirmLeave,
   ])
 
   // Handle advancing to Step 2 with client-side validation
@@ -207,11 +237,13 @@ const CreateVoucherPage = () => {
       setCurrentStep(1)
       return
     }
-    if (window.history.state && window.history.state.idx > 0) {
-      navigate(-1)
-    } else {
-      navigate("/workspace/courses")
-    }
+    confirmLeave(() => {
+      if (window.history.state && window.history.state.idx > 0) {
+        navigate(-1)
+      } else {
+        navigate("/workspace/courses")
+      }
+    })
   }
 
   if (isEditing && isLoadingDetail) {
@@ -220,7 +252,7 @@ const CreateVoucherPage = () => {
 
   if (isEditing && (isDetailError || !voucherDetail)) {
     return (
-      <div className="p-8 text-center bg-white dark:bg-[#1A1A1A] rounded-3xl border border-slate-200 dark:border-[#3F3F3F] max-w-lg mx-auto my-12 shadow-xs">
+      <div className="p-8 text-center bg-white dark:bg-[#1A1A1A] rounded-3xl border border-slate-200 dark:border-[#3F3F3F] max-w-lg mx-auto my-12 shadow-sm">
         <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
         <h3 className="text-base font-bold text-slate-900 dark:text-white">
           {t?.vouchers?.notFound || "Không tìm thấy thông tin voucher"}
@@ -229,20 +261,21 @@ const CreateVoucherPage = () => {
           {t?.vouchers?.notFoundDesc ||
             "Voucher không tồn tại hoặc bạn không có quyền truy cập."}
         </p>
-        <button
-          type="button"
-          onClick={handleGoBack}
-          className="px-4 py-2 bg-slate-900 dark:bg-neutral-800 text-white text-xs font-semibold rounded-xl cursor-pointer"
-        >
+        <PillButton type="button" variant="primary" onClick={handleGoBack}>
           {t?.vouchers?.back || "Quay lại"}
-        </button>
+        </PillButton>
       </div>
     )
   }
 
-  // Prevent editing non-draft vouchers (BR-VC-18)
+  // Prevent editing non-draft/rejected or already-used vouchers (BR-VC-18)
   if (isEditing && !isDraftStatus) {
-    return <CannotEditVoucher voucher={voucherDetail} />
+    return (
+      <CannotEditVoucher
+        voucher={voucherDetail}
+        reason={isReadOnlyDueToUsage ? "used" : "status"}
+      />
+    )
   }
 
   // If submitted from Step 2, show Pending Deposit screen
@@ -306,10 +339,13 @@ const CreateVoucherPage = () => {
             teacherCourses={teacherCourses}
             teacherClasses={teacherClasses}
             estimatedDeposit={estimatedDeposit}
+            isEditing={isEditing}
+            isDraft={isDraftStatus}
           />
         ) : (
           <Step2TeacherDeposit
             voucherId={currentVoucherId || id}
+            voucherStatus={voucherDetail?.status}
             form={form}
             estimatedDeposit={estimatedDeposit}
             isSubmitting={isSubmitting}

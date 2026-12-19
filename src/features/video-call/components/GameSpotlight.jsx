@@ -2,8 +2,9 @@ import { useGame } from "@/features/games/context/GameContext"
 import PictureITOverlay from "@/features/games/components/picture-it/components/PictureITOverlay"
 import CrackItOverlay from "@/features/games/components/crack-it/CrackItOverlay"
 
-const pickOverlay = (mode, isMain) => {
-  const { gameType } = useGame()
+// Plain helper (no hooks) — the game type is resolved by the caller so the
+// component never calls `useGame()` from a nested conditional branch.
+const pickOverlay = (gameType, mode, isMain) => {
   if (gameType === "picture_it" || gameType === "picture-it") {
     return <PictureITOverlay mode={mode} isMain={isMain} />
   }
@@ -21,9 +22,9 @@ const pickOverlay = (mode, isMain) => {
  * - Khi game idle: trả về null.
  */
 export const GameSpotlight = ({ isMain = true }) => {
-  const { gameState } = useGame()
+  const { gameState, gameType } = useGame()
   if (gameState === "idle") return null
-  return pickOverlay("embedded", isMain)
+  return pickOverlay(gameType, "embedded", isMain)
 }
 
 /**
@@ -31,9 +32,9 @@ export const GameSpotlight = ({ isMain = true }) => {
  * Khi game idle: trả về null. Luôn ở chế độ main.
  */
 export const GameFullscreenOverlay = () => {
-  const { gameState } = useGame()
+  const { gameState, gameType } = useGame()
   if (gameState === "idle") return null
-  return pickOverlay("fullscreen", true)
+  return pickOverlay(gameType, "fullscreen", true)
 }
 
 export default GameSpotlight

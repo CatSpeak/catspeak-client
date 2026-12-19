@@ -33,9 +33,14 @@ export function resolveCallPolicy(egressProfile, highQuality = false) {
     dynacast: true,
     publish: {
       cameraPreset: publishCapped ? "h360" : "h720",
-      simulcastPresets: publishCapped ? ["h180", "h360"] : null,
-      screenShareEncoding: capped
-        ? { maxBitrate: 400000, maxFramerate: 15 }
+      simulcastPresets: publishCapped
+        ? ["h180", "h360"]
+        : ["h180", "h360", "h720"],
+      videoEncoding: publishCapped
+        ? null
+        : { maxBitrate: 1_000_000, maxFramerate: 24 },
+      screenShareEncoding: publishCapped
+        ? { maxBitrate: 1_200_000, maxFramerate: 12 }
         : null,
     },
     subscribe: {
@@ -81,7 +86,8 @@ export function resolveSubscriptionPlan(
     if (publication.isLocal) return decision
 
     if (publication.source === TRACK_SOURCE_SCREEN_SHARE) {
-      return isStandard ? { ...decision, quality: VIDEO_QUALITY_LOW } : decision
+      // Keep screen share sharp across profiles so text/slides stay readable.
+      return decision
     }
 
     if (publication.source !== TRACK_SOURCE_CAMERA) return decision
@@ -138,6 +144,13 @@ export function resolveEffectiveSubscriptionPlan(connectionQuality, basePlan) {
     if (audioOnly || !decision.essential) {
       if (!decision.subscribed && !decision.quality) return decision
       return { ...decision, subscribed: false, quality: null }
+    }
+
+    // On POOR, degrade cameras to LOW but keep screen share subscribed and readable
+    // (including when recovering from LOST -> POOR).
+    if (decision.source === TRACK_SOURCE_SCREEN_SHARE) {
+      if (decision.subscribed && decision.quality === null) return decision
+      return { ...decision, subscribed: true, quality: null }
     }
 
     if (decision.subscribed && decision.quality === VIDEO_QUALITY_LOW) {

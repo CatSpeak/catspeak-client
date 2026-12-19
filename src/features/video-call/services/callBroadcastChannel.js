@@ -36,12 +36,18 @@ export function broadcastCallEvent(type, payload = {}) {
   }
 }
 
+// A cross-tab BroadcastChannel round trip (ping → pong) completes in well under
+// a frame on the same machine, so the old 300ms window only added join latency.
+// The promise still resolves the instant a PONG arrives; this is just the
+// fallback for the "no other tab is in a call" case.
+const PING_TIMEOUT_MS = 120
+
 /**
  * Ping other tabs to check if any tab is in an active call.
  * Returns a promise resolving to call payload if an active call tab responds within timeout,
  * or null if no tab is in a call.
  */
-export function pingActiveCall(timeoutMs = 300) {
+export function pingActiveCall(timeoutMs = PING_TIMEOUT_MS) {
   return new Promise((resolve) => {
     const ch = getChannel()
     if (!ch) {

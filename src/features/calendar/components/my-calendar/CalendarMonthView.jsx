@@ -1,5 +1,4 @@
 import React from "react"
-import dayjs from "dayjs"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
@@ -28,6 +27,7 @@ const CalendarMonthView = ({
   const startDay = (currentDate.startOf("month").day() + 6) % 7 // Make Monday = 0
   const prevDays = currentDate.subtract(1, "month").daysInMonth()
   const daysInMonth = currentDate.daysInMonth()
+  const todayStr = getZoneDateStr(new Date())
 
   const calendarDates = Array.from({ length: 42 }, (_, i) => {
     const dayValue = i - startDay + 1
@@ -93,8 +93,7 @@ const CalendarMonthView = ({
             )
           }
 
-          const isToday =
-            day === dayjs().date() && currentDate.isSame(dayjs(), "month")
+          const isToday = dateObj.dateStr === todayStr
           const isSelected = day === selectedDate
           const dayEvents = events.filter((ev) => {
             if (!ev.startTime) return false

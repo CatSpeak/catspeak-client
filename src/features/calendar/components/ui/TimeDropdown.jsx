@@ -3,26 +3,25 @@ import { createPortal } from "react-dom"
 import { ChevronDown } from "lucide-react"
 import { AnimatePresence } from "framer-motion"
 import { FluentAnimation } from "@/shared/components/ui/animations"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 const TimeDropdown = ({
   value,
   onChange,
   color = "#990011",
   className = "",
+  placeholder,
+  preferDirection = "auto",
 }) => {
+  const { t } = useLanguage()
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef(null)
   const portalRef = useRef(null)
 
-  const [selectedTime, setSelectedTime] = useState(
+  const [internalTime, setInternalTime] = useState(
     value !== undefined && value !== null ? value : ""
   )
-
-  useEffect(() => {
-    if (value !== undefined) {
-      setSelectedTime(value || "")
-    }
-  }, [value])
+  const selectedTime = value !== undefined && value !== null ? value : internalTime
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -54,17 +53,23 @@ const TimeDropdown = ({
         const spaceAbove = rect.top
 
         // TimeDropdown list is ~220px tall
-        const flipUp = spaceBelow < 240 && spaceAbove > spaceBelow
+        const flipUp =
+          preferDirection === "up"
+            ? spaceAbove >= 160
+            : spaceBelow < 240 && spaceAbove > spaceBelow
 
         const forceAlignRight = rect.left + rect.width > window.innerWidth
+        const availableSpace = flipUp ? spaceAbove : spaceBelow
+        const menuHeight = Math.max(120, Math.min(220, availableSpace - 8))
 
         setPortalCoords({
-          top: rect.top + window.scrollY,
-          left: rect.left + window.scrollX,
+          top: rect.top,
+          left: rect.left,
           width: rect.width,
           height: rect.height,
           flipUp,
           forceAlignRight,
+          menuHeight,
         })
       }
     }
@@ -78,10 +83,10 @@ const TimeDropdown = ({
         window.removeEventListener("scroll", handleScroll, true)
       }
     }
-  }, [isOpen])
+  }, [isOpen, preferDirection])
 
   const handleTimeSelect = (time) => {
-    setSelectedTime(time)
+    setInternalTime(time)
     if (onChange) onChange(time)
     setIsOpen(false)
   }
@@ -101,7 +106,7 @@ const TimeDropdown = ({
   const displayTimes = [...times]
   if (trimmedSelectedTime && !displayTimes.includes(trimmedSelectedTime)) {
     displayTimes.push(trimmedSelectedTime)
-    displayTimes.sort()
+    displayTimes.sort((a, b) => a.localeCompare(b))
   }
 
   // Ensure no empty options are ever displayed
@@ -153,7 +158,7 @@ const TimeDropdown = ({
               : "text-gray-500 dark:text-[#AAAAAA]"
           }`}
         >
-          {selectedTime || "Chọn giờ"}
+          {selectedTime || placeholder || t.calendar?.selectTime || "Chọn giờ"}
         </span>
         <ChevronDown
           size={18}
@@ -170,7 +175,7 @@ const TimeDropdown = ({
               <div
                 ref={portalRef}
                 style={{
-                  position: "absolute",
+                  position: "fixed",
                   top: portalCoords.top,
                   left: portalCoords.left,
                   width: portalCoords.width,
@@ -192,7 +197,7 @@ const TimeDropdown = ({
                     } pointer-events-none`}
                     style={{
                       width: Math.max(portalCoords.width, 110),
-                      height: 220,
+                      height: portalCoords.menuHeight || 220,
                     }}
                   >
                     <FluentAnimation

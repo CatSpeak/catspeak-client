@@ -47,7 +47,7 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
           <IconButton
             onClick={onBack}
             variant="ghost"
-            aria-label={t.common?.back || t.messages?.back || "Back"}
+            aria-label={t.back || t.common?.back || t.messages?.back || "Back"}
           >
             <ArrowLeft />
           </IconButton>
@@ -67,8 +67,8 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
           <IconButton
             onClick={onClose}
             variant="ghost"
-            aria-label={t?.messages?.close || t?.common?.close || "Close"}
-            title={t?.messages?.close || t?.common?.close || "Close"}
+            aria-label={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+            title={t?.messages?.close || t?.close || t?.common?.close || "Close"}
           >
             <X />
           </IconButton>
@@ -84,7 +84,7 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
         <IconButton
           onClick={onBack}
           variant="ghost"
-          aria-label={t.common?.back || t.messages?.back || "Back"}
+          aria-label={t.back || t.common?.back || t.messages?.back || "Back"}
         >
           <ArrowLeft />
         </IconButton>
@@ -115,8 +115,8 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
         <IconButton
           onClick={onClose}
           variant="ghost"
-          aria-label={t?.messages?.close || t?.common?.close || "Close"}
-          title={t?.messages?.close || t?.common?.close || "Close"}
+          aria-label={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+          title={t?.messages?.close || t?.close || t?.common?.close || "Close"}
         >
           <X />
         </IconButton>

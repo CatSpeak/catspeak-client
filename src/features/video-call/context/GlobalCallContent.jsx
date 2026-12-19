@@ -1,8 +1,15 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  useLayoutEffect,
+} from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { selectCurrentToken } from "@/store/slices/authSlice"
 import {
-  useRoomContext,
+  useMaybeRoomContext,
   useParticipants,
   useLocalParticipant,
   useConnectionState,
@@ -12,7 +19,7 @@ import { ConnectionState, RoomEvent, Track, VideoPresets } from "livekit-client"
 import { toast } from "react-hot-toast"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { leaveCall } from "@/store/slices/videoCallSlice"
-import { useVideoCallSignaling } from "@/features/video-call/hooks/useVideoCallSignaling"
+import { GlobalVideoCallContext } from "./videoCallContext"
 
 import { useVideoCall } from "@/features/video-call/hooks/useVideoCall"
 import { useScreenShare } from "@/features/video-call/hooks/useScreenShare"
@@ -27,11 +34,6 @@ import {
   parseMetadata,
 } from "@/features/video-call/hooks/useParticipantList"
 import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetadataUtils"
-import {
-  useStartAssistantMutation,
-  useStopAssistantMutation,
-  useGetAssistantStatusQuery,
-} from "@/store/api/assistantApi"
 import { useGetRecordingsBySessionQuery } from "@/store/api/recordingsApi"
 import { useParticipantAudioEffect } from "@/features/video-call/hooks/useParticipantAudioEffect"
 import { useSavedParticipantVolumes } from "@/features/video-call/hooks/useSavedParticipantVolumes"
@@ -42,6 +44,7 @@ import {
 } from "@/features/video-call/hooks/useNavigateRef"
 import { useSpeakingStats } from "@/features/video-call/hooks/useSpeakingStats"
 import RoomClosingWarningModal from "@/features/video-call/components/RoomClosingWarningModal"
+import DesktopScreenPickerModal from "@/features/video-call/components/DesktopScreenPickerModal"
 import { useRoomLifecycle } from "@/features/video-call/hooks/useRoomLifecycle.jsx"
 import { roomsApi } from "@/store/api/roomsApi"
 import {
@@ -49,7 +52,11 @@ import {
   useGetRoomStateQuery,
   useGetRoomParticipantsQuery,
 } from "@/store/api/roomsApi"
-import { normalizeCoHost } from "@/features/co-host/constants"
+import {
+  CO_HOST_PERMISSIONS,
+  hasCoHostPermission,
+  normalizeCoHost,
+} from "@/features/co-host/constants"
 import { useChatManager } from "@/features/video-call/hooks/useChatManager"
 import { useSubtitleControls } from "@/features/video-call/hooks/useSubtitleControls"
 import { useDeviceSelection } from "@/features/rooms/hooks/useDeviceSelection"
@@ -59,16 +66,21 @@ import {
 } from "@/features/video-call/utils/roomSettingHelpers"
 import RoomSettingsModal from "@/features/video-call/components/settings/RoomSettingsModal"
 import {
+  canViewSpeakingTimeBalance,
+  isCustomRoom,
   isRoomHost,
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
 import { resolveCallPolicy } from "@/features/video-call/utils/callPolicy"
+import { applyRoomSettingsChanged } from "@/features/video-call/utils/annotationPolicy"
 import {
   moderationNoticeSeverity,
   resolveBlockAllMicsNotice,
   resolveRestrictionNotice,
 } from "@/features/video-call/utils/moderationNotice"
+import { isAuthorizedModerationSender } from "@/features/video-call/utils/moderationAuth"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
+import { formatScreenShareTakeoverMessage } from "@/features/video-call/utils/screenShareTakeover"
 
 const roomParticipantsList = (draft) =>
   Array.isArray(draft) ? draft : Array.isArray(draft?.data) ? draft.data : null
@@ -99,11 +111,9 @@ const writeCachedRestriction = (list, restriction) => {
  * Orchestrates LiveKit hooks, extracted action hooks, and composes
  * the context value that both the full call page and PiP widget consume.
  *
- * @param {{ children: React.ReactNode, ContextProvider: React.Provider }} props
+ * @param {{ receiveSystemMsgs: boolean, setReceiveSystemMsgs: Function, onSync: Function, onClear: Function }} props
  */
 const GlobalCallContent = ({
-  children,
-  ContextProvider,
   receiveSystemMsgs,
   setReceiveSystemMsgs,
   joinLeaveSound,
@@ -111,6 +121,8 @@ const GlobalCallContent = ({
   panelState,
   speakingAssistantEnabled,
   setSpeakingAssistantEnabled,
+  onSync,
+  onClear,
 }) => {
   const { t, language } = useLanguage()
   const dispatch = useDispatch()
@@ -120,8 +132,15 @@ const GlobalCallContent = ({
   // cath-api room id separately (callInfo.apiRoomId). Every room-governance
   // call and the SignalR room group must use the numeric id.
   const urlRoomId = callInfo?.roomId || roomData?.id
+  // Canonical RTK Query key: a positive integer cath-api room id, else null.
+  // A "class-42" string or numeric string must never become a cache key.
+  const numericApiRoomId = Number(
+    callInfo?.apiRoomId ?? roomData?.id ?? callInfo?.roomId,
+  )
   const apiRoomId =
-    callInfo?.apiRoomId ?? (Number(urlRoomId) > 0 ? Number(urlRoomId) : null)
+    Number.isInteger(numericApiRoomId) && numericApiRoomId > 0
+      ? numericApiRoomId
+      : null
   const currentRoomId = apiRoomId ?? urlRoomId
   const isAISession = callInfo?.isAISession ?? false
 
@@ -231,20 +250,92 @@ const GlobalCallContent = ({
   const [pinnedParticipantId, setPinnedParticipantId] = useState(null)
 
   // ── LiveKit hooks & Device Selection ──
-  let lkRoom = null
-  try {
-    lkRoom = useRoomContext()
-  } catch {
-    lkRoom = null
-  }
+  const lkRoom = useMaybeRoomContext() ?? null
 
   const deviceSelection = useDeviceSelection()
+  const deviceSelectionRef = useRef(deviceSelection)
+  useEffect(() => {
+    deviceSelectionRef.current = deviceSelection
+  }, [deviceSelection])
   const [showRoomSettings, setShowRoomSettings] = useState(false)
   const [activeSettingsTab, setActiveSettingsTab] = useState("audio-video")
 
   const allParticipants = useParticipants()
   const localPart = useLocalParticipant()
   const localParticipant = localPart?.localParticipant ?? null
+
+  // Room policy + co-host state are read before the SignalR subscription so
+  // the RoomSettingsChanged handler can compare previous policy, gate the mic
+  // and patch the same canonical cache key ControlBar reads.
+  const isHostUser = isRoomHost(roomData, user?.accountId)
+  const { data: liveCoHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const liveCoHost = normalizeCoHost(liveCoHostData)
+  const canSelfUnmute =
+    isHostUser ||
+    hasCoHostPermission(
+      liveCoHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.ALLOW_SELF_UNMUTE,
+    )
+  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
+  })
+  const roomStateSettings =
+    (roomStateData?.data ?? roomStateData)?.settings ?? {}
+
+  // Neutral self-unmute policy notice: Custom rooms must say "members", not
+  // "students". Shared toast id dedups the SignalR push against the legacy
+  // moderation DataPacket so a policy change never double-toasts.
+  const notifySelfUnmutePolicy = useCallback(
+    (allow) => {
+      const pl = t.rooms?.videoCall?.participantList || {}
+      const isCustom = isCustomRoom(roomData?.roomType)
+      const onText = isCustom
+        ? pl.selfUnmuteOnRoom || pl.selfUnmuteOn
+        : pl.selfUnmuteOn
+      const offText = isCustom
+        ? pl.selfUnmuteOffRoom || pl.selfUnmuteOff
+        : pl.selfUnmuteOff
+      toast.info(allow ? onText : offText, { id: "self-unmute-policy" })
+    },
+    [t, roomData?.roomType],
+  )
+
+  // Applies `allowSelfUnmute` to the cache, force-mutes an already-open mic
+  // when the member may no longer self-unmute, then announces the change.
+  const handleSelfUnmutePolicyChange = useCallback(
+    (allow) => {
+      if (apiRoomId) {
+        dispatch(
+          roomsApi.util.updateQueryData("getRoomState", apiRoomId, (draft) =>
+            applyRoomSettingsChanged(draft, { allowSelfUnmute: allow }),
+          ),
+        )
+        dispatch(
+          roomsApi.util.invalidateTags([{ type: "RoomState", id: apiRoomId }]),
+        )
+      }
+      if (!allow && !canSelfUnmute) {
+        try {
+          if (localParticipant?.isMicrophoneEnabled) {
+            localParticipant.setMicrophoneEnabled(false)
+          }
+        } catch {
+          /* ignore mic-lock errors */
+        }
+      }
+      notifySelfUnmutePolicy(allow)
+    },
+    [
+      apiRoomId,
+      canSelfUnmute,
+      localParticipant,
+      dispatch,
+      notifySelfUnmutePolicy,
+    ],
+  )
 
   // Ticket 04 (egress): live high-quality state. Initialised from the token
   // and kept in sync from the RoomState cache (single store) + moderation channel.
@@ -324,7 +415,8 @@ const GlobalCallContent = ({
 
     const syncActiveDevices = async () => {
       try {
-        deviceSelection.refreshDevices?.()
+        const currentSelection = deviceSelectionRef.current
+        currentSelection.refreshDevices?.()
 
         const activeMic =
           (await lkRoom.getActiveDevice?.("audioinput")) ||
@@ -340,17 +432,17 @@ const GlobalCallContent = ({
             ?.getTrackPublication?.("camera")
             ?.track?.mediaStreamTrack?.getSettings()?.deviceId
 
-        if (activeMic && activeMic !== deviceSelection.selectedMic) {
-          deviceSelection.setSelectedMic(activeMic)
+        if (activeMic && activeMic !== currentSelection.selectedMic) {
+          currentSelection.setSelectedMic(activeMic)
         }
         if (
           activeSpeaker &&
-          activeSpeaker !== deviceSelection.selectedSpeaker
+          activeSpeaker !== currentSelection.selectedSpeaker
         ) {
-          deviceSelection.setSelectedSpeaker(activeSpeaker)
+          currentSelection.setSelectedSpeaker(activeSpeaker)
         }
-        if (activeCam && activeCam !== deviceSelection.selectedCamera) {
-          deviceSelection.setSelectedCamera(activeCam)
+        if (activeCam && activeCam !== currentSelection.selectedCamera) {
+          currentSelection.setSelectedCamera(activeCam)
         }
       } catch (err) {
         console.warn("[GlobalCallContent] Sync active devices warning:", err)
@@ -440,77 +532,11 @@ const GlobalCallContent = ({
     callInfo?.sessionId || parseMetadata(localParticipant?.metadata)?.sessionId
   const token = useSelector(selectCurrentToken)
 
-  // ── Speaking Assistant Integration ──
-  const [activeDispatchId, setActiveDispatchId] = useState(null)
-  const [startAssistant] = useStartAssistantMutation()
-  const [stopAssistant] = useStopAssistantMutation()
-
-  const { data: assistantStatus } = useGetAssistantStatusQuery(sessionId, {
-    skip: !sessionId || !isConnected,
-  })
-
+  // Keep speakingAssistantEnabled handler synchronized if toggled in legacy consumers
   useEffect(() => {
-    if (assistantStatus?.dispatchId) {
-      setActiveDispatchId(assistantStatus.dispatchId)
-    }
-  }, [assistantStatus])
-
-  const hasTriggeredInitial = useRef(false)
-  const prevEnabled = useRef(speakingAssistantEnabled)
-
-  useEffect(() => {
-    if (!sessionId || !isConnected) return
-
-    const triggerToggle = async () => {
-      if (speakingAssistantEnabled) {
-        try {
-          const res = await startAssistant({ sessionId }).unwrap()
-          if (res?.dispatchId) {
-            setActiveDispatchId(res.dispatchId)
-          }
-        } catch (err) {
-          console.error("Failed to start speaking assistant:", err)
-          toast.error(
-            err?.data?.message || "Failed to start speaking assistant",
-          )
-          setSpeakingAssistantEnabled(false)
-          prevEnabled.current = false
-        }
-      } else {
-        const dispatchIdToStop = activeDispatchId || assistantStatus?.dispatchId
-        if (dispatchIdToStop) {
-          try {
-            await stopAssistant({
-              sessionId,
-              dispatchId: dispatchIdToStop,
-            }).unwrap()
-            setActiveDispatchId(null)
-          } catch (err) {
-            console.error("Failed to stop speaking assistant:", err)
-            toast.error(
-              err?.data?.message || "Failed to stop speaking assistant",
-            )
-          }
-        }
-      }
-    }
-
-    const isInitialRun = !hasTriggeredInitial.current
-    if (isInitialRun || speakingAssistantEnabled !== prevEnabled.current) {
-      hasTriggeredInitial.current = true
-      prevEnabled.current = speakingAssistantEnabled
-      triggerToggle()
-    }
-  }, [
-    speakingAssistantEnabled,
-    setSpeakingAssistantEnabled,
-    isConnected,
-    sessionId,
-    activeDispatchId,
-    assistantStatus,
-    startAssistant,
-    stopAssistant,
-  ])
+    if (!speakingAssistantEnabled) return
+    setSpeakingAssistantEnabled(false)
+  }, [speakingAssistantEnabled, setSpeakingAssistantEnabled])
 
   const [isRecording, setIsRecording] = useState(false)
   const [egressId, setEgressId] = useState(null)
@@ -566,7 +592,10 @@ const GlobalCallContent = ({
     }
   }, [sessionRecordings, t])
 
-  useVideoChatSignalR(
+  const {
+    isConnected: isSignalRConnected,
+    connection: signalRConnection,
+  } = useVideoChatSignalR(
     sessionId,
     token,
     (event, data) => {
@@ -574,17 +603,36 @@ const GlobalCallContent = ({
         // Ticket 01: single store = RTK Query cache. Patch the room state in
         // place so every client (incl. late joiners) reflects policy instantly.
         const settings = data?.settings
-        if (settings && currentRoomId) {
+        if (settings && apiRoomId) {
+          const previousAllowSelfUnmute =
+            typeof roomStateSettings.allowSelfUnmute === "boolean"
+              ? roomStateSettings.allowSelfUnmute
+              : true
           dispatch(
-            roomsApi.util.updateQueryData(
-              "getRoomState",
-              currentRoomId,
-              (draft) => {
-                if (!draft?.settings) return
-                draft.settings = { ...draft.settings, ...settings }
-              },
+            roomsApi.util.updateQueryData("getRoomState", apiRoomId, (draft) =>
+              applyRoomSettingsChanged(draft, settings),
             ),
           )
+          dispatch(
+            roomsApi.util.invalidateTags([{ type: "RoomState", id: apiRoomId }]),
+          )
+          // RC-06: when self-unmute is revoked, drop an already-open mic
+          // immediately (not on the next click) and announce it neutrally.
+          if (
+            typeof settings.allowSelfUnmute === "boolean" &&
+            settings.allowSelfUnmute !== previousAllowSelfUnmute
+          ) {
+            if (!settings.allowSelfUnmute && !canSelfUnmute) {
+              try {
+                if (localParticipant?.isMicrophoneEnabled) {
+                  localParticipant.setMicrophoneEnabled(false)
+                }
+              } catch {
+                /* ignore mic-lock errors */
+              }
+            }
+            notifySelfUnmutePolicy(settings.allowSelfUnmute)
+          }
         }
         return
       }
@@ -597,7 +645,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 draft.coHost = coHost
                   ? {
@@ -611,7 +659,7 @@ const GlobalCallContent = ({
             ),
           )
           dispatch(
-            roomsApi.util.updateQueryData("getRoomCoHost", currentRoomId, () =>
+            roomsApi.util.updateQueryData("getRoomCoHost", apiRoomId, () =>
               coHost
                 ? {
                     coHostAccountId: coHost.accountId,
@@ -740,7 +788,7 @@ const GlobalCallContent = ({
         watchTogether.stopLocal?.()
       }
     },
-    currentRoomId,
+    apiRoomId,
   )
 
   const prevConnectionState = useRef(connectionState)
@@ -768,19 +816,9 @@ const GlobalCallContent = ({
   }, [connectionState, isRecording, t])
 
   const videoCallState = useVideoCall(t)
-  const isHostUser = isRoomHost(roomData, user?.accountId)
-  // Ticket 05: co-host + server policies for share/record gates.
-  const { data: liveCoHostData } = useGetRoomCoHostQuery(currentRoomId, {
-    skip: !currentRoomId,
-  })
-  const liveCoHost = normalizeCoHost(liveCoHostData)
   // Ticket 02: student-share + member-recording gates come from the room-state
-  // cache (single store) instead of standalone policy GETs.
-  const { data: roomStateData } = useGetRoomStateQuery(currentRoomId, {
-    skip: !currentRoomId,
-  })
-  const roomStateSettings =
-    (roomStateData?.data ?? roomStateData)?.settings ?? {}
+  // cache (single store). The state + co-host slice are read above so the
+  // SignalR RoomSettingsChanged handler can read the previous policy.
   const allowStudentShare = roomStateSettings.allowStudentShare ?? true
   const allowMemberRecording = roomStateSettings.allowMemberRecording ?? true
 
@@ -815,16 +853,27 @@ const GlobalCallContent = ({
     setStartedByAccountId,
     sessionId,
     roomId: currentRoomId,
+    room: roomData,
     isHost: isRoomHost(roomData, user?.accountId),
     accountId: user?.accountId,
     coHost: liveCoHost,
     allowMemberRecording,
   })
 
+  const isRecordingStarter = Boolean(
+    isRecording &&
+      startedByAccountId != null &&
+      ((user?.accountId != null &&
+        String(startedByAccountId) === String(user.accountId)) ||
+        (localParticipant?.identity != null &&
+          String(startedByAccountId) === String(localParticipant.identity))),
+  )
+
   const recordingStatus = useRecordingStatus(
     isRecording,
     recordingState.confirmStopRecording,
     sessionId,
+    { isRecordingStarter },
   )
 
   const subtitleControls = useSubtitleControls({
@@ -869,6 +918,7 @@ const GlobalCallContent = ({
     isCurrentUserPrompting,
     startNewThread,
     continueThread,
+    appendAssistantTurn,
     getConversationThread,
     triggerStarterGreeting,
     loadMoreMeetingSuggestions,
@@ -923,6 +973,21 @@ const GlobalCallContent = ({
       try {
         const decoded = new TextDecoder().decode(payload)
         const data = JSON.parse(decoded)
+        if (
+          !isAuthorizedModerationSender({
+            participant,
+            data,
+            roomData,
+            liveCoHost,
+          })
+        ) {
+          console.warn("[Moderation] Ignored unauthorized moderation packet", {
+            action: data?.action,
+            senderIdentity: participant?.identity,
+          })
+          return
+        }
+
         const currentAccId =
           user?.accountId != null ? String(user.accountId) : null
         const localIdent =
@@ -972,11 +1037,9 @@ const GlobalCallContent = ({
         }
 
         if (data.action === "SELF_UNMUTE_POLICY") {
-          toast.info(
-            data.allow
-              ? pl.selfUnmuteOn || "Host đã cho phép học viên tự bật mic."
-              : pl.selfUnmuteOff || "Host đã tắt quyền học viên tự bật mic.",
-          )
+          // Legacy moderation DataPacket — same shared toast id and cache patch
+          // as the SignalR RoomSettingsChanged handler so it never double-toasts.
+          handleSelfUnmutePolicyChange(data.allow !== false)
           return
         }
 
@@ -998,7 +1061,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = {
@@ -1024,7 +1087,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = {
@@ -1053,7 +1116,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = { ...draft.settings, highQuality: enabled }
@@ -1076,7 +1139,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = { ...draft.settings, roomLocked: locked }
@@ -1137,7 +1200,7 @@ const GlobalCallContent = ({
           dispatch(
             roomsApi.util.updateQueryData(
               "getRoomState",
-              currentRoomId,
+              apiRoomId,
               (draft) => {
                 if (!draft?.settings) return
                 draft.settings = {
@@ -1183,6 +1246,7 @@ const GlobalCallContent = ({
 
         if (data.action === "KICK_PARTICIPANT") {
           toast.error(pl.kickedByHost || "Bạn đã bị Host mời ra khỏi phòng.", {
+            id: "participant-kicked",
             duration: 5000,
           })
           actions.handleLeaveSession()
@@ -1227,7 +1291,21 @@ const GlobalCallContent = ({
     return () => {
       lkRoom.off(RoomEvent.DataReceived, handleModerationData)
     }
-  }, [lkRoom, localParticipant, user?.accountId, roomData, actions])
+  }, [
+    lkRoom,
+    localParticipant,
+    user?.accountId,
+    roomData,
+    liveCoHost,
+    actions,
+    currentRoomId,
+    apiRoomId,
+    dispatch,
+    isRecording,
+    recordingState,
+    handleSelfUnmutePolicyChange,
+    t.rooms?.videoCall?.participantList,
+  ])
 
   // ── Room Lifecycle ──
   const activeSessionId = callInfo?.sessionId || localMetadata?.sessionId
@@ -1236,6 +1314,8 @@ const GlobalCallContent = ({
     activeSessionId,
     language,
     t,
+    signalRConnection,
+    isSignalingConnected: isSignalRConnected,
   })
 
   // ── Student Floating Speaking Widget ──
@@ -1266,200 +1346,302 @@ const GlobalCallContent = ({
     isError: isSpeakingStatsError,
     refetchStats: refetchSpeakingStats,
   } = useSpeakingStats(lkRoom, activeSessionId, {
+    // F15: the AI endpoint requires Teacher/Host/Admin; students would get 403.
     enabled:
       isSpeakingTimeBalanceSupported(roomData) &&
+      canViewSpeakingTimeBalance(user, isHostUser) &&
       (panelState.showSpeakingTimeBalance || showStudentSpeakingWidget),
     pollingInterval: 60000,
+    // Only the numeric cath-api room id is valid for the AI service; class
+    // rooms also carry "class-{id}" in the URL, which must never be sent.
+    roomId: apiRoomId,
   })
 
   // ── Context value ──
-  const value = {
-    // Call lifecycle
-    isInCall,
-    isPiP,
-    enterPiP: actions.enterPiP,
-    exitPiP: actions.exitPiP,
-    returnToCall: actions.returnToCall,
-    isPiPSupported: actions.isPiPSupported,
-    showLeaveModal,
-    promptLeaveCall,
-    cancelLeaveCall,
+  const value = useMemo(
+    () => ({
+      // Call lifecycle
+      isInCall,
+      isPiP,
+      enterPiP: actions.enterPiP,
+      exitPiP: actions.exitPiP,
+      returnToCall: actions.returnToCall,
+      isPiPSupported: actions.isPiPSupported,
+      showLeaveModal,
+      promptLeaveCall,
+      cancelLeaveCall,
 
-    // Session
-    id: currentRoomId,
-    sessionId: callInfo?.sessionId || localMetadata?.sessionId,
-    closingRemainingSeconds,
-    navigate: getNavigate(),
-    location: getLocation(),
-    room: roomData,
-    lkRoom,
-    lkRoomName: lkRoom?.name,
-    sessionError: null,
+      // Session
+      id: currentRoomId,
+      sessionId: callInfo?.sessionId || localMetadata?.sessionId,
+      closingRemainingSeconds,
+      navigate: getNavigate(),
+      location: getLocation(),
+      room: roomData,
+      lkRoom,
+      lkRoomName: lkRoom?.name,
+      sessionError: null,
 
-    // Speaking stats
-    speakingStatsMap,
-    speakingParticipantsList,
-    roomTotalDuration,
-    roomTotalStudentDuration,
-    roomTotalDurationMs,
-    roomTotalStudentDurationMs,
-    speakingTeacherDurationMs,
-    speakingTeacherDurationSeconds,
-    speakingTeacherSpeakingPercent,
-    speakingStudentSpeakingPercent,
-    speakingTeacherStatus,
-    speakingStudentCount,
-    speakingExpectedSharePercent,
-    speakingHasAnySpeechData,
-    speakingLowSpeakingCount,
-    speakingHasWarning,
-    speakingStatsLastUpdated,
-    isSpeakingStatsLoading,
-    isSpeakingStatsFetching,
-    isSpeakingStatsError,
-    refetchSpeakingStats,
+      // Speaking stats
+      speakingStatsMap,
+      speakingParticipantsList,
+      roomTotalDuration,
+      roomTotalStudentDuration,
+      roomTotalDurationMs,
+      roomTotalStudentDurationMs,
+      speakingTeacherDurationMs,
+      speakingTeacherDurationSeconds,
+      speakingTeacherSpeakingPercent,
+      speakingStudentSpeakingPercent,
+      speakingTeacherStatus,
+      speakingStudentCount,
+      speakingExpectedSharePercent,
+      speakingHasAnySpeechData,
+      speakingLowSpeakingCount,
+      speakingHasWarning,
+      speakingStatsLastUpdated,
+      isSpeakingStatsLoading,
+      isSpeakingStatsFetching,
+      isSpeakingStatsError,
+      refetchSpeakingStats,
 
-    // User
-    user,
-    currentUserId: user?.accountId,
+      // User
+      user,
+      currentUserId: user?.accountId,
 
-    // Participants
-    localParticipant,
-    participants,
-    isHandRaised,
+      // Participants
+      localParticipant,
+      participants,
+      isHandRaised,
 
-    // Ticket 02: moderation restriction state
-    restrictionByAccountId,
-    isChatRestricted: localRestriction.isChatRestricted,
-    isVoiceRestricted: localRestriction.isVoiceRestricted,
+      // Ticket 02: moderation restriction state
+      restrictionByAccountId,
+      isChatRestricted: localRestriction.isChatRestricted,
+      isVoiceRestricted: localRestriction.isVoiceRestricted,
 
-    // Media state
-    micOn: videoCallState.micOn,
-    cameraOn: videoCallState.cameraOn,
-    isConnected,
-    isTogglingMic: videoCallState.isTogglingMic,
-    isTogglingCam: videoCallState.isTogglingCam,
+      // Media state
+      micOn: videoCallState.micOn,
+      cameraOn: videoCallState.cameraOn,
+      isConnected,
+      isTogglingMic: videoCallState.isTogglingMic,
+      isTogglingCam: videoCallState.isTogglingCam,
 
-    // Beauty
-    beautyOptions,
-    setBeautyOptions,
-    switchBeauty: videoCallState.switchBeauty,
-    processorStatus: videoCallState.processorStatus,
+      // Beauty
+      beautyOptions,
+      setBeautyOptions,
+      switchBeauty: videoCallState.switchBeauty,
+      processorStatus: videoCallState.processorStatus,
 
-    // UI panels
-    ...panelState,
-    showStudentSpeakingWidget,
-    setShowStudentSpeakingWidget,
-    showTroubleshoot: panelState.showTroubleshoot,
-    setShowTroubleshoot: panelState.setShowTroubleshoot,
-    unreadRoomChat,
-    setUnreadRoomChat,
-    unreadAiChat,
-    setUnreadAiChat,
-    showCC,
-    setShowCC,
-    isAISession,
-    isHost: isRoomHost(roomData, user),
+      // UI panels
+      ...panelState,
+      showStudentSpeakingWidget,
+      setShowStudentSpeakingWidget,
+      showTroubleshoot: panelState.showTroubleshoot,
+      setShowTroubleshoot: panelState.setShowTroubleshoot,
+      unreadRoomChat,
+      setUnreadRoomChat,
+      unreadAiChat,
+      setUnreadAiChat,
+      showCC,
+      setShowCC,
+      isAISession,
+      isHost: isRoomHost(roomData, user),
 
-    // Room subtitles
-    showRoomSubtitles,
-    setShowRoomSubtitles,
-    subtitleSelectedLanguage,
-    setSubtitleSelectedLanguage,
-    isSubtitleActive: showRoomSubtitles,
-    isStartingSubtitles: subtitleControls.isStarting,
-    isStoppingSubtitles: subtitleControls.isStopping,
-    subtitleSupportedLangs: subtitleControls.subtitleSupportedLangs,
-    startSubtitles: subtitleControls.startSubtitles,
-    stopSubtitles: subtitleControls.stopSubtitles,
-    changeSubtitleLanguage: subtitleControls.changeSubtitleLanguage,
+      // Room subtitles
+      showRoomSubtitles,
+      setShowRoomSubtitles,
+      subtitleSelectedLanguage,
+      setSubtitleSelectedLanguage,
+      isSubtitleActive: showRoomSubtitles,
+      isStartingSubtitles: subtitleControls.isStarting,
+      isStoppingSubtitles: subtitleControls.isStopping,
+      subtitleSupportedLangs: subtitleControls.subtitleSupportedLangs,
+      startSubtitles: subtitleControls.startSubtitles,
+      stopSubtitles: subtitleControls.stopSubtitles,
+      changeSubtitleLanguage: subtitleControls.changeSubtitleLanguage,
 
-    // Chat
-    messages: chatMessages,
-    aiMessages: combinedAiMessages,
-    addOptimisticAiMessage,
-    chatPublicAi,
-    chatPrivateAi,
-    receiveSystemMsgs,
-    setReceiveSystemMsgs,
-    speakingAssistantEnabled,
-    setSpeakingAssistantEnabled,
-    joinLeaveSound,
-    setJoinLeaveSound,
-    updateAiInteraction,
-    isCurrentUserPrompting,
-    startNewThread,
-    continueThread,
-    getConversationThread,
-    triggerStarterGreeting,
-    loadMoreMeetingSuggestions,
+      // Chat
+      messages: chatMessages,
+      aiMessages: combinedAiMessages,
+      addOptimisticAiMessage,
+      chatPublicAi,
+      chatPrivateAi,
+      receiveSystemMsgs,
+      setReceiveSystemMsgs,
+      speakingAssistantEnabled,
+      setSpeakingAssistantEnabled,
+      joinLeaveSound,
+      setJoinLeaveSound,
+      updateAiInteraction,
+      isCurrentUserPrompting,
+      startNewThread,
+      continueThread,
+      appendAssistantTurn,
+      getConversationThread,
+      triggerStarterGreeting,
+      loadMoreMeetingSuggestions,
 
-    // Actions
-    handleToggleMic: actions.handleToggleMic,
-    handleToggleCam: actions.handleToggleCam,
-    handleSendMessage: actions.handleSendMessage,
-    handleLeaveSession: actions.handleLeaveSession,
-    handleCopyLink: actions.handleCopyLink,
+      // Actions
+      handleToggleMic: actions.handleToggleMic,
+      handleToggleCam: actions.handleToggleCam,
+      handleSendMessage: actions.handleSendMessage,
+      handleLeaveSession: actions.handleLeaveSession,
+      handleCopyLink: actions.handleCopyLink,
 
-    // Screen share
-    screenShareOn: screenShareState.screenShareOn,
-    screenShareTrackRef: screenShareState.screenShareTrackRef,
-    screenShareTracks: screenShareState.screenShareTracks,
-    screenSharePresenterId: screenShareState.presenterId,
-    isLocalScreenShare: screenShareState.isLocalScreenShare,
-    presenterDisplayName: screenShareState.presenterDisplayName,
-    handleToggleScreenShare: actions.handleToggleScreenShare,
-    isTogglingScreenShare: screenShareState.isTogglingScreenShare,
-    canShareScreen: screenShareState.canShareScreen,
-    // Watch together (YouTube, client-sync over the watch-sync DataChannel)
-    mediaActive: watchTogether.isMediaActive,
-    mediaVideoId: watchTogether.videoId,
-    mediaTitle: watchTogether.mediaTitle,
-    isMediaHost: watchTogether.isMediaHost,
-    isStartingMedia: watchTogether.isStarting,
-    isStoppingMedia: watchTogether.isStopping,
-    startMedia: watchTogether.startMedia,
-    stopMedia: watchTogether.stopMedia,
-    mediaPlayerRef: watchTogether.playerRef,
-    needsTapToSync: watchTogether.needsTapToSync,
-    syncError: watchTogether.syncError,
-    tapToSync: watchTogether.tapToSync,
-    reportSyncError: watchTogether.reportError,
-    showWatchTogether,
-    setShowWatchTogether,
-    // Recording
-    isRecording: isRecording,
-    isTogglingRecording: recordingState.isTogglingRecording,
-    handleToggleRecording: recordingState.handleToggleRecording,
-    showStopModal: recordingState.showStopModal,
-    confirmStopRecording: recordingState.confirmStopRecording,
-    cancelStopRecording: recordingState.cancelStopRecording,
-    egressId: egressId,
-    startedByAccountId: startedByAccountId,
-    recordingStatus,
-    layoutMode,
-    setLayoutMode,
-    pinnedParticipantId,
-    setPinnedParticipantId,
-    // Ticket 04 (egress): live high-quality room policy
-    roomHighQuality,
-    setRoomHighQuality,
-    maxTiles,
-    setMaxTiles,
-    hideEmptyTiles,
-    setHideEmptyTiles,
+      // Screen share
+      screenShareOn: screenShareState.screenShareOn,
+      screenShareTrackRef: screenShareState.screenShareTrackRef,
+      screenShareTracks: screenShareState.screenShareTracks,
+      screenSharePresenterId: screenShareState.presenterId,
+      isLocalScreenShare: screenShareState.isLocalScreenShare,
+      presenterDisplayName: screenShareState.presenterDisplayName,
+      handleToggleScreenShare: actions.handleToggleScreenShare,
+      isTogglingScreenShare: screenShareState.isTogglingScreenShare,
+      canShareScreen: screenShareState.canShareScreen,
+      // Ticket 08/09: selected desktop source, including full-display displayId.
+      screenShareSelection: screenShareState.screenShareSelection,
+      // Watch together (YouTube, client-sync over the watch-sync DataChannel)
+      mediaActive: watchTogether.isMediaActive,
+      mediaVideoId: watchTogether.videoId,
+      mediaTitle: watchTogether.mediaTitle,
+      isMediaHost: watchTogether.isMediaHost,
+      isStartingMedia: watchTogether.isStarting,
+      isStoppingMedia: watchTogether.isStopping,
+      startMedia: watchTogether.startMedia,
+      stopMedia: watchTogether.stopMedia,
+      mediaPlayerRef: watchTogether.playerRef,
+      needsTapToSync: watchTogether.needsTapToSync,
+      syncError: watchTogether.syncError,
+      tapToSync: watchTogether.tapToSync,
+      reportSyncError: watchTogether.reportError,
+      showWatchTogether,
+      setShowWatchTogether,
+      // Recording
+      isRecording: isRecording,
+      isTogglingRecording: recordingState.isTogglingRecording,
+      hasPersonalRecordPrivilege: recordingState.hasPersonalRecordPrivilege,
+      handleToggleRecording: recordingState.handleToggleRecording,
+      showStopModal: recordingState.showStopModal,
+      confirmStopRecording: recordingState.confirmStopRecording,
+      cancelStopRecording: recordingState.cancelStopRecording,
+      egressId: egressId,
+      startedByAccountId: startedByAccountId,
+      recordingStatus,
+      layoutMode,
+      setLayoutMode,
+      pinnedParticipantId,
+      setPinnedParticipantId,
+      // Ticket 04 (egress): live high-quality room policy
+      roomHighQuality,
+      setRoomHighQuality,
+      maxTiles,
+      setMaxTiles,
+      hideEmptyTiles,
+      setHideEmptyTiles,
 
-    deviceSelection,
-    showRoomSettings,
-    setShowRoomSettings,
-    activeSettingsTab,
-    setActiveSettingsTab,
-  }
+      deviceSelection,
+      showRoomSettings,
+      setShowRoomSettings,
+      activeSettingsTab,
+      setActiveSettingsTab,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      isInCall,
+      isPiP,
+      showLeaveModal,
+      isConnected,
+      currentRoomId,
+      callInfo,
+      localMetadata,
+      closingRemainingSeconds,
+      roomData,
+      lkRoom,
+      speakingStatsMap,
+      speakingParticipantsList,
+      roomTotalDuration,
+      roomTotalStudentDuration,
+      roomTotalDurationMs,
+      roomTotalStudentDurationMs,
+      speakingTeacherDurationMs,
+      speakingTeacherDurationSeconds,
+      speakingTeacherSpeakingPercent,
+      speakingStudentSpeakingPercent,
+      speakingTeacherStatus,
+      speakingStudentCount,
+      speakingExpectedSharePercent,
+      speakingHasAnySpeechData,
+      speakingLowSpeakingCount,
+      speakingHasWarning,
+      speakingStatsLastUpdated,
+      isSpeakingStatsLoading,
+      isSpeakingStatsFetching,
+      isSpeakingStatsError,
+      refetchSpeakingStats,
+      user,
+      localParticipant,
+      participants,
+      isHandRaised,
+      restrictionByAccountId,
+      localRestriction,
+      videoCallState,
+      beautyOptions,
+      panelState,
+      showStudentSpeakingWidget,
+      unreadRoomChat,
+      unreadAiChat,
+      showCC,
+      isAISession,
+      showRoomSubtitles,
+      subtitleSelectedLanguage,
+      subtitleControls,
+      chatMessages,
+      combinedAiMessages,
+      addOptimisticAiMessage,
+      chatPublicAi,
+      chatPrivateAi,
+      receiveSystemMsgs,
+      speakingAssistantEnabled,
+      joinLeaveSound,
+      updateAiInteraction,
+      isCurrentUserPrompting,
+      startNewThread,
+      continueThread,
+      appendAssistantTurn,
+      getConversationThread,
+      triggerStarterGreeting,
+      loadMoreMeetingSuggestions,
+      actions,
+      screenShareState,
+      watchTogether,
+      showWatchTogether,
+      isRecording,
+      recordingState,
+      egressId,
+      startedByAccountId,
+      recordingStatus,
+      layoutMode,
+      pinnedParticipantId,
+      roomHighQuality,
+      maxTiles,
+      hideEmptyTiles,
+      deviceSelection,
+      showRoomSettings,
+      activeSettingsTab,
+    ],
+  )
+
+  // Publish the live room + context value to GlobalVideoCallProvider so the
+  // fixed app tree (outside this lazy chunk) can consume the same context.
+  useLayoutEffect(() => {
+    onSync?.(lkRoom, value)
+  }, [lkRoom, value, onSync])
+
+  useEffect(() => () => onClear?.(), [onClear])
 
   return (
-    <ContextProvider value={value}>
+    <GlobalVideoCallContext.Provider value={value}>
       <RoomAudioRenderer />
-      {children}
       <RoomClosingWarningModal
         remainingSeconds={closingRemainingSeconds}
         t={t}
@@ -1477,21 +1659,32 @@ const GlobalCallContent = ({
           t.rooms?.videoCall?.screenShare?.takeoverTitle ||
           "Chia sẻ màn hình thay thế?"
         }
-        message={
-          typeof t.rooms?.videoCall?.screenShare?.takeoverMessage === "string"
-            ? t.rooms.videoCall.screenShare.takeoverMessage.replace(
-                "{{name}}",
-                screenShareState.presenterDisplayName,
-              )
-            : `${screenShareState.presenterDisplayName} đang chia sẻ màn hình. Bắt đầu chia sẻ màn hình mới sẽ dừng phần trình bày của ${screenShareState.presenterDisplayName}.`
-        }
+        message={formatScreenShareTakeoverMessage(
+          t.rooms?.videoCall?.screenShare?.takeoverMessage,
+          screenShareState.presenterDisplayName,
+        )}
         confirmText={
           t.rooms?.videoCall?.screenShare?.takeoverConfirm || "Chia sẻ thay thế"
         }
         confirmVariant="primary"
         isPending={screenShareState.isTogglingScreenShare}
       />
-    </ContextProvider>
+      <DesktopScreenPickerModal
+        open={screenShareState.showScreenPicker}
+        onClose={screenShareState.closeScreenPicker}
+        onConfirm={screenShareState.confirmScreenPicker}
+        onRefresh={screenShareState.refreshScreenSources}
+        onOpenPermissionSettings={
+          screenShareState.openScreenPermissionSettings
+        }
+        sources={screenShareState.screenSources}
+        permission={screenShareState.screenPermission}
+        loading={screenShareState.isLoadingScreenSources}
+        error={screenShareState.screenPickerError}
+        isPending={screenShareState.isTogglingScreenShare}
+        t={t}
+      />
+    </GlobalVideoCallContext.Provider>
   )
 }
 

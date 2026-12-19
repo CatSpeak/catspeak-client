@@ -56,8 +56,29 @@ test("invalid students, owner and oversized invitations are rejected", () => {
 test("existing API accepts weekly and daily templates with a fixed time-zone offset", () => {
   assert.doesNotThrow(() => assertExistingScheduleSupport({ interval: 1 }, generateClassRecurrence(make()), "Asia/Ho_Chi_Minh"))
 })
-test("existing API cannot save a preview with an interval greater than one", () => {
-  assert.throws(() => assertExistingScheduleSupport({ interval: 2 }, generateClassRecurrence(make()), "Asia/Ho_Chi_Minh"), /preview only/)
+test("existing API now saves a multi-week interval", () => {
+  assert.doesNotThrow(() => assertExistingScheduleSupport({ interval: 2 }, generateClassRecurrence(make({ recurrence: { interval: 2 } })), "Asia/Ho_Chi_Minh"))
+})
+test("weekly intervals are limited to one through four weeks", () => {
+  for (const interval of [0, 5, 1.5]) {
+    assert.throws(() => generateClassRecurrence(make({ recurrence: { interval } })), /1 to 4/)
+  }
+})
+test("single class produces exactly the start-date session", () => {
+  const result = generateClassRecurrence(make({ sessions: 24, recurrence: { frequency: "single" } }))
+  assert.deepEqual(result.map(d => d.dateStr), ["2026-10-12"])
+  assert.equal(result.length, 1)
+})
+test("single class can produce a session on an otherwise unselected day", () => {
+  const result = generateClassRecurrence(make({ startDate: "2026-10-14", recurrence: { frequency: "single" }, checkedDays: {} }))
+  assert.deepEqual(result.map(d => d.dateStr), ["2026-10-14"])
+})
+test("until end condition stops on the inclusive end date", () => {
+  const result = generateClassRecurrence(make({ sessions: 500, recurrence: { endCondition: "until", endDate: "2026-11-02" } }))
+  assert.deepEqual(result.map(d => d.dateStr), [
+    "2026-10-12", "2026-10-14", "2026-10-19", "2026-10-21",
+    "2026-10-26", "2026-10-28", "2026-11-02",
+  ])
 })
 test("existing API cannot save a series crossing a time-zone offset change", () => {
   const dates = generateClassRecurrence(make({ startDate: "2026-03-02", sessions: 2, checkedDays: { monday: true }, timeZone: "America/New_York" }))

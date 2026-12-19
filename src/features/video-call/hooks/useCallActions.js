@@ -4,13 +4,15 @@ import { toast } from "react-hot-toast";
 
 import { handleMediaError } from "@/shared/utils/mediaErrorUtils";
 import { useMaskTextMutation } from "@/store/api/moderationApi";
+import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi";
 import { getCommunityPath } from "@/shared/utils/navigation";
-import { getShareUrlWithVersion } from "@/shared/utils/shareUtils";
+import { copyRoomLink } from "@/shared/utils/shareUtils";
 import {
   setPiP as setPiPAction,
+  setPipFallbackMode,
   leaveCall as leaveCallAction,
 } from "@/store/slices/videoCallSlice";
-import { getNavigate, getLocation } from "./useNavigateRef";
+import { getNavigate } from "./useNavigateRef";
 
 /**
  * All user-facing action handlers for a video call.
@@ -48,6 +50,7 @@ export const useCallActions = ({
   // [Moderation] Chat phòng meet đi thẳng client → LiveKit → client, không qua
   // backend .NET, nên đây là chỗ DUY NHẤT chặn được từ vi phạm trong phòng.
   const [maskText] = useMaskTextMutation();
+  const [createInviteLink] = useCreateRoomInviteLinkMutation();
 
   // ── Media toggles ──
 
@@ -88,7 +91,7 @@ export const useCallActions = ({
         t?.rooms?.videoCall?.screenShare?.error ?? "Failed to share screen.",
       );
     }
-  }, [screenShareState.toggleScreenShare, t]);
+  }, [screenShareState, t]);
 
   // ── Chat ──
 
@@ -165,8 +168,17 @@ export const useCallActions = ({
     const url = callInfo?.callPath
       ? `${window.location.origin}${callInfo.callPath}`
       : window.location.href;
-    copyRoomLink({ baseUrl: url, room: callInfo?.roomData });
-  }, [callInfo?.callPath, callInfo?.roomData]);
+    const room = callInfo?.roomData;
+    const isHost =
+      room?.creatorId != null &&
+      String(room.creatorId) === String(callInfo?.user?.accountId ?? "");
+    copyRoomLink({
+      baseUrl: url,
+      room,
+      isHost,
+      requestInviteLink: (id) => createInviteLink(id).unwrap(),
+    });
+  }, [callInfo, createInviteLink]);
 
   // ── PiP transitions ──
 
@@ -196,33 +208,63 @@ export const useCallActions = ({
   }, [])
 
   const enterPiP = useCallback(
-    (navigateTo) => {
-      // 1. Document Picture-in-Picture (Desktop Chrome / Edge / Chrome Android)
-      if ("documentPictureInPicture" in window) {
-        if (!window.documentPictureInPicture?.window) {
-          console.log("[Auto-PiP] Calling documentPictureInPicture.requestWindow()...")
-          window.__pipWindowPromise = window.documentPictureInPicture
-            .requestWindow({
-              width: 400,
-              height: 300,
-            })
-            .then((win) => {
-              console.log("[Auto-PiP] Document PiP window successfully created:", win)
-              return win
-            })
-            .catch((err) => {
-              console.error("[Auto-PiP] Failed to request PiP window:", err)
-              return null
-            })
-        }
+    async (navigateTo) => {
+      const navigate = getNavigate();
+      const explicitTarget =
+        typeof navigateTo === "string" && navigateTo ? navigateTo : null;
 
-        dispatch(setPiPAction(true));
-        setActiveSidePanel(null);
-        const navigate = getNavigate();
-        if (navigateTo && navigate) {
-          navigate(navigateTo);
+      // In-app fallback: never silently no-op, never leave isPiP=true invisible.
+      const enterInAppFallback = (reason) => {
+        console.warn("[PiP] Falling back to in-app floating widget:", reason);
+        if (navigate) {
+          dispatch(setPipFallbackMode(true));
+          dispatch(setPiPAction(true));
+          setActiveSidePanel(null);
+          navigate(explicitTarget || getCommunityPath(language));
+          toast.success(
+            t?.rooms?.videoCall?.pipFallback ||
+              "Picture-in-Picture is blocked by your browser — showing the in-app mini player instead.",
+            { icon: "🪟", duration: 5000 },
+          );
+          return;
         }
-        return;
+        // No navigation available → do not leave an invisible PiP state behind.
+        dispatch(setPipFallbackMode(false));
+        dispatch(setPiPAction(false));
+        toast.error(
+          t?.rooms?.videoCall?.pipNotAvailable ||
+            "Picture-in-Picture is not available in this environment.",
+        );
+      };
+
+      // 1. Document Picture-in-Picture (Desktop Chrome / Edge / Chrome Android)
+      if (typeof window !== "undefined" && "documentPictureInPicture" in window) {
+        try {
+          // requestWindow() must run inside the click gesture — call it first.
+          const pipWin = await window.documentPictureInPicture.requestWindow({
+            width: 400,
+            height: 300,
+          });
+          if (!pipWin || pipWin.closed) {
+            enterInAppFallback("requestWindow returned no usable window");
+            return;
+          }
+          window.__pipWindow = pipWin;
+          window.__activePipWindow = pipWin;
+          dispatch(setPipFallbackMode(false));
+          dispatch(setPiPAction(true));
+          setActiveSidePanel(null);
+          if (explicitTarget && navigate) navigate(explicitTarget);
+          toast.success(
+            t?.rooms?.videoCall?.pipActivated ||
+              "Picture-in-Picture activated",
+            { icon: "🪟", duration: 4000 },
+          );
+          return;
+        } catch (err) {
+          enterInAppFallback(err);
+          return;
+        }
       }
 
       // 2. Native Video Picture-in-Picture Fallback (iOS Safari / Standard Video PiP)
@@ -253,35 +295,38 @@ export const useCallActions = ({
           document.pictureInPictureEnabled &&
           typeof targetVideo.requestPictureInPicture === "function"
         ) {
-          targetVideo.requestPictureInPicture().catch((err) => {
+          try {
+            await targetVideo.requestPictureInPicture();
+            toast.success(
+              t?.rooms?.videoCall?.pipActivated ||
+                "Picture-in-Picture activated",
+            );
+            return;
+          } catch (err) {
             console.error("Failed requestPictureInPicture:", err);
-          });
-          return;
+          }
         }
       }
 
-      // 3. Fallback inside Single Page App (Redux state PiP widget)
-      dispatch(setPiPAction(true));
-      setActiveSidePanel(null);
-      const navigate = getNavigate();
-      if (navigateTo && navigate) {
-        navigate(navigateTo);
-      }
+      // 3. Nothing native worked → in-app floating widget + navigate away
+      enterInAppFallback("no native PiP support");
     },
-    [dispatch, setActiveSidePanel, t],
+    [dispatch, setActiveSidePanel, t, language],
   );
 
   const exitPiP = useCallback(() => {
+    dispatch(setPipFallbackMode(false));
     dispatch(setPiPAction(false));
   }, [dispatch]);
 
   const returnToCall = useCallback(() => {
     const navigate = getNavigate();
     if (callInfo?.callPath && navigate) {
+      dispatch(setPipFallbackMode(false));
       dispatch(setPiPAction(false));
       navigate(callInfo.callPath);
     }
-  }, [dispatch, callInfo?.callPath]);
+  }, [dispatch, callInfo]);
 
   return {
     handleToggleMic,

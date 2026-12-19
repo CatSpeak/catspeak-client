@@ -1,42 +1,53 @@
-import React, { useState, useRef, useEffect } from "react"
+import React, { useState, useRef, useEffect, useCallback } from "react"
 import { useParams, useNavigate, Link } from "react-router-dom"
+import { useDispatch, useStore } from "react-redux"
 import NewsDetailActionBar from "../components/NewsDetailActionBar"
 import {
   useGetPostByIdQuery,
-  useGetPostBySlugQuery,
+  useGetPublicPostBySlugQuery,
   useGetSharedPostQuery,
   useGetPostReactionsQuery,
-  useSharePostMutation,
+  useReportPostMutation,
 } from "@/store/api/social/postsApi"
+import { updatePostInCaches } from "@/store/api/social/utils/postsCacheUtils"
 import usePostReaction from "@/shared/hooks/usePostReaction"
+import useSharePost from "@/shared/hooks/useSharePost"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
+import { useAuthModal } from "@/shared/context/AuthModalContext"
+import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import PostContent from "../components/PostContent"
 import CommentsSection from "../components/CommentsSection"
 import NewsArticleHeader from "../components/NewsArticleHeader"
 import ShareModal from "../components/ShareModal"
 import RelatedNewsSection from "../components/RelatedNewsSection"
 import NewsDetailSkeleton from "../components/NewsDetailSkeleton"
-import { getImageUrl } from "@/shared/utils/imageUtils"
+import { getImageUrl, getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
-import { useAuthModal } from "@/shared/context/AuthModalContext"
-import { useAuth } from "@/features/auth"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
+import {
+  downloadAuthenticatedFile,
+  isProtectedMediaUrl,
+} from "@/shared/utils/authenticatedMedia"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
-import { ArrowLeft, Download } from "lucide-react"
+import { ArrowLeft, Download, Flag } from "lucide-react"
 
 const NewsDetailPage = () => {
   const { lang: paramLang, slug } = useParams()
-  const { isAuthenticated } = useAuth()
-  const { openAuthModal } = useAuthModal()
 
   const navigate = useNavigate()
+  const dispatch = useDispatch()
+  const store = useStore()
   const { t, language } = useLanguage()
+  const { user, isAuthenticated } = useAuth()
+  const { openAuthModal } = useAuthModal()
+  const [reportPost, { isLoading: isReporting }] = useReportPostMutation()
   const lang = paramLang || language || "vi"
   const commentsRef = useRef(null)
 
   const [trySharedFallback, setTrySharedFallback] = useState(false)
+  const [unavailableSidebarPostId, setUnavailableSidebarPostId] = useState(null)
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false)
 
   const isNumeric = !isNaN(Number(slug))
   const isSharedTokenInitially =
@@ -48,21 +59,18 @@ const NewsDetailPage = () => {
     data: slugData,
     isLoading: slugLoading,
     error: slugError,
-    refetch: refetchSlug,
-  } = useGetPostBySlugQuery(slug, { skip: !isSlug })
+  } = useGetPublicPostBySlugQuery(slug, { skip: !isSlug })
 
   const {
     data: normalData,
     isLoading: normalLoading,
     error: normalError,
-    refetch: refetchNormal,
   } = useGetPostByIdQuery(slug, { skip: !isNumeric })
 
   const {
     data: sharedData,
     isLoading: sharedLoading,
     error: sharedError,
-    refetch: refetchShared,
   } = useGetSharedPostQuery(slug, { skip: !isSharedToken })
 
   useEffect(() => {
@@ -94,76 +102,97 @@ const NewsDetailPage = () => {
       : slugError
   const newsItem = data?.data ?? data ?? null
   const postId = newsItem?.postId
+  const currentDetailPostId = newsItem?.postId || newsItem?.id
+  const hasRelatedSidebar =
+    !currentDetailPostId || unavailableSidebarPostId !== currentDetailPostId
+
+  const handleRelatedAvailabilityChange = useCallback(
+    (available) => {
+      setUnavailableSidebarPostId((prev) => {
+        const next = available ? null : currentDetailPostId
+        return prev === next ? prev : next
+      })
+    },
+    [currentDetailPostId],
+  )
   const { data: postReactions } = useGetPostReactionsQuery(postId, {
     skip: !postId,
   })
-  const { handleReact } = usePostReaction(newsItem)
 
-  const [sharePost] = useSharePostMutation()
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false)
-  const [shareUrl, setShareUrl] = useState("")
-  const [previewDoc, setPreviewDoc] = useState(null)
-
-  const handleShare = async () => {
-    if (!newsItem?.postId) return
-    try {
-      const result = await sharePost(newsItem.postId).unwrap()
-      let url =
-        (typeof result === "string" ? result : result?.shareLink) ||
-        window.location.href
-
-      if (url && !url.startsWith("http")) {
-        url = url.startsWith("/") ? url : `/${url}`
-        url = `${window.location.origin}${url}`
-      }
-
-      const finalShareUrl = url
-        ? getShareUrlWithVersion(url)
-        : window.location.href
-
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: newsItem.title || "CatSpeak",
-            text: newsItem.excerpt || newsItem.title || "",
-            url: finalShareUrl,
-          })
-        } catch (err) {
-          if (err.name === "NotAllowedError") {
-            setShareUrl(finalShareUrl)
-            setIsShareModalOpen(true)
-          } else if (err.name !== "AbortError") {
-            console.error("Share failed", err)
-          }
-        }
-      } else {
-        setShareUrl(finalShareUrl)
-        setIsShareModalOpen(true)
-      }
-    } catch (e) {
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: newsItem?.title || "CatSpeak",
-            text: newsItem?.excerpt || newsItem?.title || "",
-            url: window.location.href,
-          })
-        } catch (err) {
-          if (err.name !== "AbortError") {
-            console.error("Share failed", err)
-          }
-        }
-      } else {
-        console.error("Share failed", e)
+  // Because getPublicPostBySlug intentionally omits Authorization so Cloudflare can
+  // cache public articles for logged-in users too, hydrate currentUserReaction from
+  // the lightweight authenticated /reactions endpoint once it loads.
+  const currentAccountId = user?.accountId ?? user?.id ?? null
+  useEffect(() => {
+    if (!postId || !postReactions || !currentAccountId) return
+    const reactionGroups = [
+      ["Like", postReactions.like || postReactions.Like || []],
+      ["Love", postReactions.love || postReactions.Love || []],
+      ["Haha", postReactions.haha || postReactions.Haha || []],
+    ]
+    let resolvedReaction = null
+    let totalCount = 0
+    for (const [typeName, users] of reactionGroups) {
+      if (!Array.isArray(users)) continue
+      totalCount += users.length
+      if (
+        !resolvedReaction &&
+        users.some((u) => String(u?.accountId) === String(currentAccountId))
+      ) {
+        resolvedReaction = typeName
       }
     }
+
+    updatePostInCaches(store.getState(), dispatch, postId, (draft) => {
+      draft.currentUserReaction = resolvedReaction
+      draft.totalReactions = totalCount
+    })
+  }, [postId, postReactions, currentAccountId, dispatch, store])
+
+  const { handleReact } = usePostReaction(newsItem)
+
+  const {
+    shareUrl,
+    sharePreview,
+    isShareModalOpen,
+    setIsShareModalOpen,
+    handleShare: triggerShare,
+  } = useSharePost()
+  const [previewDoc, setPreviewDoc] = useState(null)
+
+  // H5: attachment paths may be relative (`/api/post/...`, `/uploads/...`).
+  // Resolve them through getImageUrl first, then download protected API media
+  // with the bearer token instead of a bare cross-origin <a href>.
+  const handleDownloadDocument = (doc) => {
+    const safeUrl = getSafeMediaUrl(doc.mediaUrl)
+    if (!safeUrl) return
+    if (isProtectedMediaUrl(safeUrl)) {
+      downloadAuthenticatedFile(safeUrl, doc.fileName || "download").catch((err) =>
+        console.error("Failed to download document", err),
+      )
+      return
+    }
+    const link = document.createElement("a")
+    link.href = safeUrl
+    link.download = doc.fileName || "download"
+    link.target = "_blank"
+    link.rel = "noopener noreferrer"
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
+
+  const handleShare = (e) => {
+    triggerShare(e, newsItem)
   }
 
   if (isLoading) {
     return <NewsDetailSkeleton />
   }
 
-  const isGlobalNews = Number(newsItem?.postType) === 2
+  const isGlobalNews =
+    Number(newsItem?.postType) === 2 ||
+    String(newsItem?.postType || "").toLowerCase() === "socialpost"
 
   if (error || !newsItem || newsItem.privacy !== "Public") {
     return (
@@ -193,11 +222,41 @@ const NewsDetailPage = () => {
   )
   const labels = t.news?.newsDetail
 
+  const currentUserId = user?.accountId ?? user?.id ?? user?.userId
+  const postAuthorId = newsItem?.accountId ?? newsItem?.authorId ?? newsItem?.userId
+  const isPostOwner =
+    currentUserId != null &&
+    postAuthorId != null &&
+    String(currentUserId) === String(postAuthorId)
+
+  const handleOpenReport = () => {
+    if (!isAuthenticated) {
+      openAuthModal("login")
+      return
+    }
+    setIsReportModalOpen(true)
+  }
+
+  const handleSubmitNewsReport = async ({ category, reasonKey, description }) => {
+    const targetPostId = newsItem?.postId || newsItem?.id
+    if (!targetPostId) return
+    await reportPost({
+      postId: targetPostId,
+      category,
+      reasonKey,
+      description,
+    }).unwrap()
+  }
+
   return (
     <div className="min-h-screen w-full bg-primaryBg">
-      <div className="mx-auto w-full max-w-7xl p-4">
+      <div
+        className={`mx-auto w-full p-4 transition-[max-width] duration-200 ${
+          hasRelatedSidebar ? "max-w-7xl" : "max-w-3xl"
+        }`}
+      >
         {/* ── Back Navigation Link ── */}
-        <div className="mb-2 relative z-10">
+        <div className="mb-2 relative z-10 flex items-center justify-between gap-3">
           <Link
             to={backPath}
             className="group relative z-10 inline-flex items-center gap-2 min-h-[48px] min-w-[48px] -my-3 py-3 text-sm text-gray-500 transition-colors hover:text-gray-900 dark:text-[#AAAAAA] dark:hover:text-white focus:outline-none touch-manipulation cursor-pointer"
@@ -210,10 +269,30 @@ const NewsDetailPage = () => {
                 : t.news?.catSpeakNews || "Bản tin CatSpeak"}
             </span>
           </Link>
+
+          {isGlobalNews && !isPostOwner && (
+            <button
+              type="button"
+              onClick={handleOpenReport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-gray-500 hover:text-cath-red-700 hover:bg-cath-red-50 dark:text-[#AAAAAA] dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              <span>
+                {t?.catSpeak?.reels?.detail?.reportModal?.title ||
+                  (language === "vi" ? "Báo cáo" : "Report")}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* ── Main Layout: Article (Left) & Related News (Right) ── */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div
+          className={
+            hasRelatedSidebar
+              ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]"
+              : "grid grid-cols-1 items-start gap-4"
+          }
+        >
           {/* ── Left Column: Main Article & Comments ── */}
           <div className="min-w-0">
             <article aria-labelledby="news-article-title" className="min-w-0">
@@ -235,7 +314,8 @@ const NewsDetailPage = () => {
                 <PostContent
                   html={newsItem.content}
                   contentUrl={newsItem.contentUrl || newsItem.ContentUrl}
-                  className="[&>div:first-child>:first-child]:!mt-0 [&_img]:!rounded-none [&_img]:!shadow-none [&_figure]:max-w-full [&_iframe]:max-w-full [&_video]:max-w-full [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
+                  fallback={newsItem.excerpt}
+                  className="[&>div:first-child>:first-child]:!mt-0 [&_img]:!shadow-none [&_figure]:max-w-full [&_iframe]:max-w-full [&_video]:max-w-full [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
                 />
 
                 {documentMedia.length > 0 && (
@@ -255,11 +335,12 @@ const NewsDetailPage = () => {
                         className="cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-[#272727]"
                         rightAction={
                           <IconButton
-                            as="a"
-                            href={getImageUrl(doc.mediaUrl)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
+                            as="button"
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDownloadDocument(doc)
+                            }}
                             variant="ghost"
                             size="sm"
                             className="shrink-0"
@@ -308,10 +389,18 @@ const NewsDetailPage = () => {
           </div>
 
           {/* ── Right Column: Related News (Sticky Sidebar) ── */}
-          <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+          <aside
+            className={
+              hasRelatedSidebar
+                ? "min-w-0 lg:sticky lg:top-20 lg:self-start"
+                : "hidden"
+            }
+          >
             <RelatedNewsSection
+              key={newsItem.postId || newsItem.id}
               currentPostId={newsItem.postId || newsItem.id}
               postType={isGlobalNews ? "2" : "1"}
+              onAvailabilityChange={handleRelatedAvailabilityChange}
             />
           </aside>
         </div>
@@ -322,6 +411,7 @@ const NewsDetailPage = () => {
         open={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         shareUrl={shareUrl}
+        preview={sharePreview}
       />
 
       {/* ── Document Preview Modal ──────────────────────────────── */}
@@ -331,6 +421,20 @@ const NewsDetailPage = () => {
           onClose={() => setPreviewDoc(null)}
           item={previewDoc}
           recordMaterialView={false}
+        />
+      )}
+
+      {isGlobalNews && (
+        <ContentReportModal
+          open={isReportModalOpen}
+          onClose={() => setIsReportModalOpen(false)}
+          onSubmit={handleSubmitNewsReport}
+          isLoading={isReporting}
+          question={
+            language === "vi"
+              ? "Tại sao bạn báo cáo bài viết này?"
+              : "Why are you reporting this post?"
+          }
         />
       )}
     </div>

@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { Copy, Check } from "lucide-react"
+import { Copy, Check, QrCode } from "lucide-react"
 import { toast } from "react-hot-toast"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import Divider from "@/shared/components/ui/Divider"
@@ -8,6 +8,8 @@ import { Checkbox } from "@/shared/components/ui/inputs"
 import { PillButton, IconButton } from "@/shared/components/ui/buttons"
 import { LoadingSpinner, Skeleton } from "@/shared/components/ui/indicators"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getSafeRasterImageUrl } from "@/shared/utils/imageUtils"
+import PolicyModal from "@/features/auth/components/popups/PolicyModal"
 import {
   useGetVoucherDepositInfoQuery,
   useSubmitVoucherDepositMutation,
@@ -17,6 +19,7 @@ import { DISCOUNT_TYPES } from "../../constants/voucherConstants"
 
 const Step2TeacherDeposit = ({
   voucherId,
+  voucherStatus,
   form = {},
   estimatedDeposit = 0,
   onConfirmSuccess,
@@ -29,6 +32,8 @@ const Step2TeacherDeposit = ({
   const [copiedField, setCopiedField] = useState(null)
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
+  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false)
+  const [failedQrUrl, setFailedQrUrl] = useState(null)
 
   // 1. Fetch official bank details & VietQR image URL from backend
   const { data: depositInfoData, isLoading: isLoadingDepositInfo } =
@@ -37,7 +42,7 @@ const Step2TeacherDeposit = ({
     })
 
   // 2. Mutation to submit deposit confirmation (PendingDeposit -> PendingApproval)
-  const [submitDepositMutation, { isLoading: isSubmittingDeposit }] =
+  const [submitVoucherDeposit, { isLoading: isSubmittingDeposit }] =
     useSubmitVoucherDepositMutation()
 
   const depositInfo = depositInfoData?.data || depositInfoData || {}
@@ -58,11 +63,12 @@ const Step2TeacherDeposit = ({
   const bankAccountNumber = depositInfo.bankAccountNumber || "30218037"
 
   // VietQR direct image URL (prefer backend direct URL)
+  const fallbackVietQrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankName)}-${encodeURIComponent(bankAccountNumber)}-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(
+    transactionContent,
+  )}&accountName=${encodeURIComponent(bankAccountName)}`
   const vietQrUrl =
-    depositInfo.vietQrUrl ||
-    `https://img.vietqr.io/image/${bankName}-${bankAccountNumber}-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(
-      transactionContent,
-    )}&accountName=${encodeURIComponent(bankAccountName)}`
+    getSafeRasterImageUrl(depositInfo.vietQrUrl) || fallbackVietQrUrl
+  const qrLoadError = Boolean(vietQrUrl) && failedQrUrl === vietQrUrl
 
   const handleCopy = (text, fieldName) => {
     if (!text) return
@@ -75,24 +81,34 @@ const Step2TeacherDeposit = ({
     setTimeout(() => setCopiedField(null), 2000)
   }
 
+  // A voucher that already exists in PendingDeposit must NOT be PUT-ed again
+  // (only Draft/Rejected are updatable); it only needs submit-deposit.
+  const isAlreadyPendingDeposit =
+    voucherStatus === "PendingDeposit" || voucherStatus === 6
+
   const handleConfirmDeposit = async () => {
     let targetVoucherId = voucherId
     setIsConfirming(true)
 
     try {
-      // Save or create voucher with isDraft: false (creates directly in PendingApproval status)
-      if (saveVoucher) {
+      if (targetVoucherId && !isAlreadyPendingDeposit && saveVoucher) {
+        // Save the in-progress draft/rejected form before depositing.
         const savedId = await saveVoucher(false)
-        if (savedId) {
-          targetVoucherId = savedId
-        } else {
-          return
-        }
-      }
-
-      if (!targetVoucherId && onConfirmAndCreate) {
+        if (!savedId) return
+        targetVoucherId = savedId
+      } else if (!targetVoucherId && saveVoucher) {
+        // POST /vouchers with isDraft:false creates a PendingDeposit voucher.
+        const savedId = await saveVoucher(false)
+        if (!savedId) return
+        targetVoucherId = savedId
+      } else if (!targetVoucherId && onConfirmAndCreate) {
         await onConfirmAndCreate()
         return
+      }
+
+      // Transition PendingDeposit -> PendingApproval.
+      if (targetVoucherId) {
+        await submitVoucherDeposit(targetVoucherId).unwrap()
       }
 
       toast.success(
@@ -139,16 +155,25 @@ const Step2TeacherDeposit = ({
               {isLoadingDepositInfo ? (
                 <Skeleton className="w-full aspect-square rounded-xl" />
               ) : (
-                <img
-                  src={vietQrUrl}
-                  alt="VietQR CatSpeak"
-                  className="w-full aspect-square object-contain rounded-2xl"
-                  onError={(e) => {
-                    e.target.onerror = null
-                    e.target.src =
-                      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='1.5'><rect width='18' height='18' x='3' y='3' rx='2'/><path d='M7 7h.01M7 17h.01M17 7h.01M17 17h.01M12 12h.01'/></svg>"
-                  }}
-                />
+                <div className="bg-white p-2 rounded-2xl shadow-sm">
+                  {qrLoadError ? (
+                    <div
+                      className="w-full aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 text-slate-600 p-4 text-center"
+                      role="img"
+                      aria-label="VietQR fallback"
+                    >
+                      <QrCode className="w-16 h-16 text-slate-700" aria-hidden="true" />
+                      <span className="text-xs font-medium">{bankAccountNumber}</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={vietQrUrl}
+                      alt="VietQR CatSpeak"
+                      className="w-full aspect-square object-contain rounded-xl"
+                      onError={() => setFailedQrUrl(vietQrUrl)}
+                    />
+                  )}
+                </div>
               )}
             </div>
             <span className="text-sm text-secondary text-center font-medium">
@@ -203,7 +228,7 @@ const Step2TeacherDeposit = ({
               >
                 {copiedField ===
                 (t?.vouchers?.deposit?.accountNumber || "Số tài khoản") ? (
-                  <Check className="text-emerald-600" />
+                  <Check className="text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="text-secondary" />
                 )}
@@ -232,7 +257,7 @@ const Step2TeacherDeposit = ({
               >
                 {copiedField ===
                 (t?.vouchers?.deposit?.depositAmount || "Số tiền cọc") ? (
-                  <Check className="text-emerald-600" />
+                  <Check className="text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="text-secondary" />
                 )}
@@ -268,7 +293,7 @@ const Step2TeacherDeposit = ({
                 {copiedField ===
                 (t?.vouchers?.deposit?.transactionContent ||
                   "Nội dung chuyển khoản") ? (
-                  <Check className="text-emerald-600" />
+                  <Check className="text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="text-cath-red-700 dark:text-red-400" />
                 )}
@@ -306,7 +331,7 @@ const Step2TeacherDeposit = ({
           </h4>
 
           <div className="space-y-1">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.code || "Mã voucher:"}
               </span>
@@ -315,7 +340,7 @@ const Step2TeacherDeposit = ({
               </span>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.title || "Tên chương trình:"}
               </span>
@@ -324,7 +349,7 @@ const Step2TeacherDeposit = ({
               </span>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.discountType || "Loại giảm giá:"}
               </span>
@@ -335,7 +360,7 @@ const Step2TeacherDeposit = ({
               </span>
             </div>
 
-            <div className="flex justify-between text-cath-red-700 dark:text-red-400 font-semibold">
+            <div className="flex justify-between gap-3 text-cath-red-700 dark:text-red-400 font-semibold">
               <span>{t?.vouchers?.deposit?.discountValue || "Mức giảm:"}</span>
               <span>
                 {isPercent
@@ -345,7 +370,7 @@ const Step2TeacherDeposit = ({
             </div>
 
             {isPercent && form.maxDiscountAmount && (
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <span className="text-secondary">
                   {t?.vouchers?.deposit?.maxDiscount || "Giảm tối đa:"}
                 </span>
@@ -354,7 +379,7 @@ const Step2TeacherDeposit = ({
             )}
 
             {Number(form.maxBudget) > 0 && (
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <span className="text-secondary">
                   {t?.vouchers?.deposit?.maxBudget || "Ngân sách tối đa:"}
                 </span>
@@ -362,7 +387,7 @@ const Step2TeacherDeposit = ({
               </div>
             )}
 
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.usageLimit || "Số lượt sử dụng:"}
               </span>
@@ -372,7 +397,7 @@ const Step2TeacherDeposit = ({
               </span>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.validity || "Thời hạn:"}
               </span>
@@ -392,7 +417,7 @@ const Step2TeacherDeposit = ({
           </h4>
 
           <div className="space-y-1">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.maxDiscountPerUsage ||
                   "Giá trị giảm tối đa/lượt:"}
@@ -400,7 +425,7 @@ const Step2TeacherDeposit = ({
               <span>{formatCurrency(maxDiscountPerUsage)}</span>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-secondary">
                 {t?.vouchers?.deposit?.totalUsages || "Tổng lượt:"}
               </span>
@@ -408,7 +433,7 @@ const Step2TeacherDeposit = ({
             </div>
 
             {Number(form.maxBudget) > 0 && (
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <span className="text-secondary">
                   {t?.vouchers?.deposit?.budgetLimit || "Giới hạn ngân sách:"}
                 </span>
@@ -418,7 +443,7 @@ const Step2TeacherDeposit = ({
 
             <Divider />
 
-            <div className="flex justify-between items-baseline">
+            <div className="flex justify-between gap-3 items-baseline">
               <span className="font-bold">
                 {t?.vouchers?.deposit?.depositRequired || "Cọc bắt buộc:"}
               </span>
@@ -439,13 +464,29 @@ const Step2TeacherDeposit = ({
             />
             <span className="text-sm">
               {t?.vouchers?.deposit?.termsPrefix || "Tôi đồng ý với"}{" "}
-              <strong className="text-cath-red-700 dark:text-red-400 hover:underline">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsTermsModalOpen(true)
+                }}
+                className="font-bold text-cath-red-700 dark:text-red-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/40 rounded"
+              >
                 {t?.vouchers?.deposit?.termsLink ||
                   "Điều khoản cọc và hoàn tiền"}
-              </strong>{" "}
+              </button>{" "}
               {t?.vouchers?.deposit?.termsSuffix || "của Cat Speak."}
             </span>
           </div>
+
+          <PolicyModal
+            open={isTermsModalOpen}
+            onClose={() => setIsTermsModalOpen(false)}
+            title={
+              t?.vouchers?.deposit?.termsLink || "Điều khoản cọc và hoàn tiền"
+            }
+            policyKey="payment"
+          />
 
           {/* Submit Action Button */}
           <PillButton
