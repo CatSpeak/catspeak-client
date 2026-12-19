@@ -31,10 +31,11 @@ const DEFAULT_TIMEZONE = {
 
 const WEEKDAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-const parseOptionalCoordinate = (value) => {
+const parseOptionalCoordinate = (value, min = -Infinity, max = Infinity) => {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
+  return parsed;
 };
 
 export const useEventForm = (
@@ -73,8 +74,22 @@ export const useEventForm = (
   const initialTicketPrice = editEvent?.ticketPrice ?? null;
   const initialEventTopicId =
     editEvent?.topic?.id ?? editEvent?.eventTopicId ?? "";
-  const initialLatitude = parseOptionalCoordinate(editEvent?.latitude);
-  const initialLongitude = parseOptionalCoordinate(editEvent?.longitude);
+  const initialLatitude = parseOptionalCoordinate(
+    editEvent?.overriddenLatitude ?? editEvent?.latitude,
+    -90,
+    90,
+  );
+  const initialLongitude = parseOptionalCoordinate(
+    editEvent?.overriddenLongitude ?? editEvent?.longitude,
+    -180,
+    180,
+  );
+  const hadInitialCoords =
+    (parseOptionalCoordinate(editEvent?.latitude, -90, 90) !== null &&
+      parseOptionalCoordinate(editEvent?.longitude, -180, 180) !== null) ||
+    (parseOptionalCoordinate(editEvent?.overriddenLatitude, -90, 90) !== null &&
+      parseOptionalCoordinate(editEvent?.overriddenLongitude, -180, 180) !==
+        null);
   const isEditMode = Boolean(editEvent);
 
   const initTzId = userTimeZone || DEFAULT_TIMEZONE.id;
@@ -349,6 +364,7 @@ export const useEventForm = (
         eventTopicId,
         latitude,
         longitude,
+        hadInitialCoords,
         originalStartTime: editEvent?.startTime,
         originalEndTime: editEvent?.endTime,
         isDraft,
@@ -374,10 +390,20 @@ export const useEventForm = (
           editEvent.occurrenceId &&
           choice === "occurrence"
         ) {
+          const {
+            latitude: lat,
+            longitude: lng,
+            clearCoordinates,
+            ...restPayload
+          } = payload;
           await updateEventOccurrence({
             eventId: editEvent.eventId || parentId,
             occurrenceId: editEvent.occurrenceId,
-            ...payload,
+            ...restPayload,
+            ...(lat !== undefined && lng !== undefined
+              ? { overriddenLatitude: lat, overriddenLongitude: lng }
+              : {}),
+            ...(clearCoordinates ? { clearCoordinates: true } : {}),
           }).unwrap();
         } else {
           const finalFormData = objectToFormData(payload);

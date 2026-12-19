@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { Plus, Ticket } from "lucide-react"
+import { ChevronDown, LayoutGrid, Map, Plus, Ticket } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -15,6 +15,8 @@ import DiscoveryTopicChips, {
 import DiscoveryFilterPanel from "../components/DiscoveryFilterPanel"
 import DiscoveryMobileFilterDrawer from "../components/DiscoveryMobileFilterDrawer"
 import DiscoveryEventsFeed from "../components/DiscoveryEventsFeed"
+import DiscoveryMapPromoCard from "../components/DiscoveryMapPromoCard"
+import DiscoveryMapView from "../components/DiscoveryMapView"
 import EventDetailModal from "../components/EventDetailModal/index"
 import CreateEventPermissionModal from "../components/CreateEventPermissionModal"
 import { useDiscoveryCalendarState } from "../hooks/useDiscoveryCalendarState"
@@ -27,9 +29,10 @@ import {
   buildActiveFilterChips,
   groupEventsByWeek,
   splitUpcomingAndEnded,
+  translateKey,
 } from "../utils/discoveryUtils"
 import { normalizeTopics } from "../utils/discoveryTopicFacets"
-import { extractTopics, unwrapPayload } from "../utils/discoveryResponse"
+import { eventIdentity, extractTopics, unwrapPayload } from "../utils/discoveryResponse"
 
 const EMPTY_LIST = []
 const CalendarPage = () => {
@@ -65,6 +68,7 @@ const CalendarPage = () => {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [isPermissionOpen, setIsPermissionOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
+  const [mapSelection, setMapSelection] = useState(null)
 
   const community = useMemo(() => {
     const routeLang = typeof lang === "string" ? lang.trim().toLowerCase() : ""
@@ -128,10 +132,53 @@ const CalendarPage = () => {
   }
 
   const discoverPayload = useMemo(() => unwrapPayload(currentData), [currentData])
+  const isMapView = filters.view === "map"
+  const onlineCount = Number.isFinite(Number(discoverPayload?.onlineCount))
+    ? Number(discoverPayload.onlineCount)
+    : 0
+  const offlineCount = Number.isFinite(Number(discoverPayload?.offlineCount))
+    ? Number(discoverPayload.offlineCount)
+    : 0
+  const hasSplitCounts =
+    discoverPayload?.onlineCount !== undefined &&
+    discoverPayload?.onlineCount !== null &&
+    discoverPayload?.offlineCount !== undefined &&
+    discoverPayload?.offlineCount !== null &&
+    Number.isFinite(Number(discoverPayload.onlineCount)) &&
+    Number.isFinite(Number(discoverPayload.offlineCount))
+  const excludedOnlineCount = Number.isFinite(
+    Number(discoverPayload?.excludedOnlineCount),
+  )
+    ? Number(discoverPayload.excludedOnlineCount)
+    : isMapView
+      ? onlineCount
+      : 0
   const cities = useMemo(
     () => (Array.isArray(discoverPayload?.cities) ? discoverPayload.cities : EMPTY_LIST),
     [discoverPayload],
   )
+  const selectedCityName = useMemo(() => {
+    if (!filters.cityId) return ""
+    const targetId = String(filters.cityId)
+    const match = cities.find(
+      (c) => String(c.cityId ?? c.id ?? "") === targetId,
+    )
+    return match?.cityName || match?.name || ""
+  }, [cities, filters.cityId])
+
+  const mapSelectionScope = [
+    filters.q,
+    filters.format,
+    filters.cityId,
+    filters.topicSlugs.join(","),
+    filters.price,
+    filters.date,
+    filters.show,
+  ].join("|")
+  const selectedMapEvent =
+    isMapView && mapSelection && mapSelection.scopeKey === mapSelectionScope
+      ? mapSelection.event
+      : null
   const topicFacets = useMemo(() => {
     const raw =
       discoverPayload?.topicFacets ??
@@ -244,7 +291,69 @@ const CalendarPage = () => {
     (value) => setFilter("sort", value),
     [setFilter],
   )
-  const handleClearAll = useCallback(() => clearAllFilters(), [clearAllFilters])
+  const handleViewChange = useCallback(
+    (nextView) => {
+      const normalized = nextView === "map" ? "map" : "list"
+      if (normalized !== "map") {
+        setMapSelection(null)
+      }
+      setFilter("view", normalized)
+    },
+    [setFilter],
+  )
+  const handleSelectMapPin = useCallback(
+    (event) => {
+      setMapSelection(
+        event ? { event, scopeKey: mapSelectionScope } : null,
+      )
+    },
+    [mapSelectionScope],
+  )
+  const handleSeeOnMap = useCallback(
+    (event) => {
+      if (!event) return
+      const nextFormat =
+        filters.format === "online" ? "all" : filters.format
+      const scopeKey = [
+        filters.q,
+        nextFormat,
+        filters.cityId,
+        filters.topicSlugs.join(","),
+        filters.price,
+        filters.date,
+        filters.show,
+      ].join("|")
+      setMapSelection({ event, scopeKey })
+      if (filters.format === "online") {
+        updateFilters({ view: "map", format: "all" })
+      } else {
+        setFilter("view", "map")
+      }
+    },
+    [
+      filters.cityId,
+      filters.date,
+      filters.format,
+      filters.price,
+      filters.q,
+      filters.show,
+      filters.topicSlugs,
+      setFilter,
+      updateFilters,
+    ],
+  )
+  const handleOpenMapFromPromo = useCallback(() => {
+    setMapSelection(null)
+    if (filters.format === "online") {
+      updateFilters({ view: "map", format: "all" })
+    } else {
+      setFilter("view", "map")
+    }
+  }, [filters.format, setFilter, updateFilters])
+  const handleClearAll = useCallback(() => {
+    setMapSelection(null)
+    clearAllFilters()
+  }, [clearAllFilters])
 
   const activeFilterChips = useMemo(
     () =>
@@ -375,6 +484,47 @@ const CalendarPage = () => {
       />
     ) : null
 
+  const showMapPromo =
+    !isMapView &&
+    filters.format !== "online" &&
+    offlineCount > 0 &&
+    !effectiveSignInPrompt
+  const mapPromoNode = showMapPromo ? (
+    <DiscoveryMapPromoCard
+      offlineCount={offlineCount}
+      cityName={selectedCityName}
+      onOpenMap={handleOpenMapFromPromo}
+      t={t}
+      isDayView={isConcreteDayView}
+      selectedDateLabel={dayHeading}
+      isRegisteredView={isRegisteredFeed}
+    />
+  ) : null
+
+  const eventCountLabel = translateKey(
+    t,
+    total === 1
+      ? "calendar.discovery.dayEventCountOne"
+      : "calendar.discovery.dayEventCountOther",
+    { count: total },
+    total === 1 ? `${total} event` : `${total} events`,
+  )
+  const onlineSummaryLabel = (
+    discovery.format?.online ||
+    translateKey(t, "calendar.discovery.format.online", undefined, "online")
+  ).toLowerCase()
+  const inPersonSummaryLabel = (
+    discovery.format?.inPerson ||
+    translateKey(t, "calendar.discovery.format.inPerson", undefined, "in person")
+  ).toLowerCase()
+
+  const headerSummary =
+    !effectiveSignInPrompt && !showInitialLoading
+      ? hasSplitCounts
+        ? `${eventCountLabel} · ${onlineCount} ${onlineSummaryLabel}, ${offlineCount} ${inPersonSummaryLabel}`
+        : showingLabel
+      : ""
+
   const filterPanelProps = {
     topics,
     topicFacets,
@@ -466,63 +616,172 @@ const CalendarPage = () => {
           </aside>
 
           <section aria-label={title} className="flex min-w-0 flex-col gap-5">
-            <DiscoveryEventsFeed
-              discovery={discovery}
-              items={allItems}
-              weekGroups={weekGroups}
-              weekGroupLabels={weekGroupLabels}
-              title={title}
-              showingLabel={showingLabel}
-              hasMore={hasMore}
-              isLoadingMore={isLoadingMore}
-              loadingMoreLabel={loadingMoreLabel}
-              loadMoreLabel={loadMoreLabel}
-              showInitialLoading={showInitialLoading}
-              showError={showError}
-              showEmpty={showEmpty}
-              isFiltered={hasActiveFilters}
-              onRetry={refetch}
-              onLoadMore={handleLoadMore}
-              onClearTopics={clearTopics}
-              onClearAll={handleClearAll}
-              clearAllLabel={discovery.clearAll || "Clear all"}
-              onSelectEvent={handleSelectEvent}
-              sort={filters.sort}
-              onSortChange={handleSortChange}
-              sortLabel={discovery.sortLabel || "Sort by"}
-              endedItems={endedItems}
-              endedGroupLabel={discovery.endedGroup || "Ended"}
-              showSavedSignInPrompt={effectiveShowSavedSignIn}
-              savedSignInTitle={
-                discovery.savedSignInTitle || "Sign in to see saved events"
-              }
-              savedSignInSubtitle={
-                discovery.savedSignInSubtitle ||
-                "Save upcoming events to revisit them anytime."
-              }
-              showRegisteredSignInPrompt={effectiveShowRegisteredSignIn}
-              registeredSignInTitle={
-                discovery.registeredSignInTitle ||
-                "Sign in to see your registered events"
-              }
-              registeredSignInSubtitle={
-                discovery.registeredSignInSubtitle ||
-                "Your confirmed and waitlisted registrations will appear here once you sign in."
-              }
-              signInButtonLabel={discovery.signInButton || "Sign in"}
-              onSignInClick={handleSignInRedirect}
-              emptyTitle={emptyTitle}
-              emptySubtitle={emptySubtitle}
-              isDayView={isConcreteDayView}
-              dayViewEyebrow={discovery.browsingByDate || "Browsing by date"}
-              dayTitle={dayHeading}
-              dayStripProps={dayStripProps}
-              activeChipsNode={activeChipsNode}
-              emptyDayProps={emptyDayProps}
-              getIsSaved={bookmarkController.getIsSaved}
-              isBookmarkPending={bookmarkController.isBookmarkPending}
-              onToggleBookmark={bookmarkController.toggleBookmark}
-            />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white sm:text-xl">
+                  {title}
+                </h2>
+                {headerSummary && (
+                  <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-300">
+                    {headerSummary}
+                  </p>
+                )}
+              </div>
+
+              {!effectiveSignInPrompt && (
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                    <span>{discovery.sortLabel || "Sort by"}</span>
+                    <span className="relative inline-flex items-center">
+                      <select
+                        aria-label={discovery.sortLabel || "Sort by"}
+                        value={filters.sort || "soonest"}
+                        onChange={(event) => handleSortChange(event.target.value)}
+                        className="h-[44px] min-h-[44px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-8 text-sm font-semibold leading-[42px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                      >
+                        <option value="soonest">
+                          {discovery.sort?.soonest || "Soonest first"}
+                        </option>
+                        <option value="newest">
+                          {discovery.sort?.newest || "Newest"}
+                        </option>
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
+                      />
+                    </span>
+                  </label>
+
+                  <div
+                    role="group"
+                    aria-label={discovery.viewModeLabel || "View mode"}
+                    className="inline-flex items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a]"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={!isMapView}
+                      onClick={() => handleViewChange("list")}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                        !isMapView
+                          ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                          : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      }`}
+                    >
+                      <LayoutGrid size={15} aria-hidden="true" />
+                      <span>{discovery.gridView || "Grid"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isMapView}
+                      onClick={() => handleViewChange("map")}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                        isMapView
+                          ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                          : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      }`}
+                    >
+                      <Map size={15} aria-hidden="true" />
+                      <span>{discovery.mapInPerson || "Map · in person"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {isMapView && !effectiveSignInPrompt ? (
+              showError ? (
+                <div
+                  role="alert"
+                  className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]"
+                >
+                  <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
+                    {discovery.errorTitle || "Couldn't load events"}
+                  </h2>
+                  <PillButton onClick={() => refetch()} variant="secondary">
+                    {discovery.retry || "Retry"}
+                  </PillButton>
+                </div>
+              ) : (
+                <DiscoveryMapView
+                  events={allItems}
+                  cities={cities}
+                  cityId={filters.cityId}
+                  onCityChange={handleCityChange}
+                  excludedOnlineCount={excludedOnlineCount}
+                  onViewList={() => handleViewChange("list")}
+                  selectedIdentity={
+                    selectedMapEvent ? eventIdentity(selectedMapEvent) : null
+                  }
+                  onSelectPin={handleSelectMapPin}
+                  onViewDetails={handleSelectEvent}
+                  isLoading={showInitialLoading}
+                  t={t}
+                  lang={community}
+                  timeZone={timeZone}
+                />
+              )
+            ) : (
+              <DiscoveryEventsFeed
+                discovery={discovery}
+                items={allItems}
+                weekGroups={weekGroups}
+                weekGroupLabels={weekGroupLabels}
+                title={title}
+                showingLabel={showingLabel}
+                hasMore={hasMore}
+                isLoadingMore={isLoadingMore}
+                loadingMoreLabel={loadingMoreLabel}
+                loadMoreLabel={loadMoreLabel}
+                showInitialLoading={showInitialLoading}
+                showError={showError}
+                showEmpty={showEmpty}
+                isFiltered={hasActiveFilters}
+                onRetry={refetch}
+                onLoadMore={handleLoadMore}
+                onClearTopics={clearTopics}
+                onClearAll={handleClearAll}
+                clearAllLabel={discovery.clearAll || "Clear all"}
+                onSelectEvent={handleSelectEvent}
+                onSeeOnMap={handleSeeOnMap}
+                mapPromoNode={mapPromoNode}
+                sort={filters.sort}
+                sortLabel={discovery.sortLabel || "Sort by"}
+                endedItems={endedItems}
+                endedGroupLabel={discovery.endedGroup || "Ended"}
+                showSavedSignInPrompt={effectiveShowSavedSignIn}
+                savedSignInTitle={
+                  discovery.savedSignInTitle || "Sign in to see saved events"
+                }
+                savedSignInSubtitle={
+                  discovery.savedSignInSubtitle ||
+                  "Save upcoming events to revisit them anytime."
+                }
+                showRegisteredSignInPrompt={effectiveShowRegisteredSignIn}
+                registeredSignInTitle={
+                  discovery.registeredSignInTitle ||
+                  "Sign in to see your registered events"
+                }
+                registeredSignInSubtitle={
+                  discovery.registeredSignInSubtitle ||
+                  "Your confirmed and waitlisted registrations will appear here once you sign in."
+                }
+                signInButtonLabel={discovery.signInButton || "Sign in"}
+                onSignInClick={handleSignInRedirect}
+                emptyTitle={emptyTitle}
+                emptySubtitle={emptySubtitle}
+                isDayView={isConcreteDayView}
+                dayViewEyebrow={discovery.browsingByDate || "Browsing by date"}
+                dayTitle={dayHeading}
+                dayStripProps={dayStripProps}
+                activeChipsNode={activeChipsNode}
+                emptyDayProps={emptyDayProps}
+                getIsSaved={bookmarkController.getIsSaved}
+                isBookmarkPending={bookmarkController.isBookmarkPending}
+                onToggleBookmark={bookmarkController.toggleBookmark}
+              />
+            )}
           </section>
         </div>
       </div>

@@ -123,15 +123,15 @@ const DiscoverySpotlight = ({ slides: propSlides = [] }) => {
                   isSingle ? "md:justify-center md:gap-3 md:p-6 lg:p-8" : ""
                 }`}
               >
-                <h3
-                  className={`line-clamp-2 font-bold leading-snug text-neutral-900 dark:text-white ${
+                <span
+                  className={`block line-clamp-2 font-bold leading-snug text-neutral-900 dark:text-white ${
                     isSingle
                       ? "text-base sm:text-xl lg:text-2xl"
                       : "text-base sm:text-lg"
                   }`}
                 >
                   {slide.title || t?.workshops?.heroCarousel?.comingSoonTitle}
-                </h3>
+                </span>
 
                 {slide.subtext && (
                   <p

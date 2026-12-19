@@ -2,7 +2,11 @@ import { useEffect, useId, useState } from "react";
 import { MapPin, Search, SlidersHorizontal, Video, X } from "lucide-react";
 
 import { formatShortDateLabel, isIsoDateKey } from "../utils/discoveryDateUtils";
-import { getTopicLabel, getTopicSubtitle } from "../utils/discoveryUtils";
+import {
+  getTopicLabel,
+  getTopicSubtitle,
+  translateKey,
+} from "../utils/discoveryUtils";
 import {
   getAllTopicsFacetCount,
   getTopicFacetCount,
@@ -23,6 +27,15 @@ const FORMAT_PILL_INACTIVE =
 
 const OPTION_CLASSES =
   "bg-white text-neutral-900 dark:bg-[#1a1a1a] dark:text-neutral-100";
+
+const DATE_PRESET_FALLBACK_LABELS = {
+  any: "Any date",
+  today: "Today",
+  tomorrow: "Tomorrow",
+  thisWeekend: "This weekend",
+  thisWeek: "This week",
+  nextWeek: "Next week",
+};
 
 export const DiscoveryActiveFilterChips = ({
   chips = [],
@@ -130,7 +143,19 @@ const DiscoveryTopicChips = ({
   const allLocationsLabel = discovery.allLocations || "All locations";
   const dateLabel = discovery.datePlaceholder || "Date";
   const datePresets = discovery.datePresets || {};
-  const readDateLabel = (key, fallback) => datePresets[key] || (typeof t === "function" ? t(`calendar.discovery.datePresets.${fallback}`) : "");
+  const readDateLabel = (key, fallback) => {
+    const fallbackLabel = DATE_PRESET_FALLBACK_LABELS[key] || fallback || key;
+    if (datePresets[key]) return datePresets[key];
+    const translated = translateKey(
+      t,
+      `calendar.discovery.datePresets.${key}`,
+      undefined,
+      fallbackLabel,
+    );
+    return typeof translated === "string" && translated.trim()
+      ? translated
+      : fallbackLabel;
+  };
   const selectedDateValue = typeof dateValue === "string" ? dateValue : "";
   const dateShortLabel = isIsoDateKey(selectedDateValue) ? formatShortDateLabel(selectedDateValue, dateLang || lang) : "";
   const datePresetOptions = [
@@ -138,9 +163,18 @@ const DiscoveryTopicChips = ({
     ["this_weekend", "thisWeekend"], ["this_week", "thisWeek"], ["next_week", "nextWeek"],
   ].map(([value, key]) => ({ value, label: readDateLabel(key, key) }));
   if (dateShortLabel) {
-    const dateFromCalendarLabel = typeof t === "function"
-      ? t("calendar.discovery.datePresets.fromCalendar", { date: dateShortLabel })
-      : (datePresets.fromCalendar || "").replace("{{date}}", dateShortLabel);
+    const dateFromCalendarFallback = `${dateShortLabel} (from calendar)`;
+    const rawDateFromCalendarLabel = datePresets.fromCalendar ||
+      translateKey(
+        t,
+        "calendar.discovery.datePresets.fromCalendar",
+        { date: dateShortLabel },
+        dateFromCalendarFallback,
+      );
+    const dateFromCalendarLabel =
+      typeof rawDateFromCalendarLabel === "string" && rawDateFromCalendarLabel.trim()
+        ? rawDateFromCalendarLabel.replace(/\{\{date\}\}/g, dateShortLabel)
+        : dateFromCalendarFallback;
     datePresetOptions.push({ value: selectedDateValue, label: dateFromCalendarLabel });
   }
   const formatLabel = discovery.formatPlaceholder || "Format";
@@ -309,7 +343,7 @@ const DiscoveryTopicChips = ({
           <button
             type="button"
             onClick={() => onOpenMobileFilters?.()}
-            className="ml-auto inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:px-4 sm:text-sm dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:bg-neutral-800 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] lg:hidden"
+            className="ml-auto inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:px-4 sm:text-sm dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:bg-neutral-800 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] lg:hidden"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
             <span>{filtersLabel}</span>

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Bookmark, Ticket } from "lucide-react";
 
 import { PillButton } from "@/shared/components/ui/buttons";
@@ -56,6 +57,7 @@ const DiscoveryEventsFeed = ({
   activeChipsNode = null,
   emptyDayProps = null,
   mapPromoNode = null,
+  onSeeOnMap,
   getIsSaved,
   isBookmarkPending,
   onToggleBookmark,
@@ -136,12 +138,18 @@ const DiscoveryEventsFeed = ({
 
   const showSortControl =
     typeof onSortChange === "function" && !showSignInPrompt;
+  const hasMultiWeekPromoSlot =
+    !showInitialLoading &&
+    !showError &&
+    !isDayView &&
+    weekGroups.length > 1;
 
   const renderEventCard = (event, key) => (
     <DiscoveryEventCard
       key={key}
       event={event}
       onSelect={onSelectEvent}
+      onSeeOnMap={onSeeOnMap}
       isSaved={
         typeof getIsSaved === "function"
           ? Boolean(getIsSaved(event))
@@ -271,38 +279,46 @@ const DiscoveryEventsFeed = ({
           {!showInitialLoading &&
             !showError &&
             !isDayView &&
-            weekGroups.map((group) => {
+            weekGroups.map((group, groupIndex) => {
               const groupLabel =
                 weekGroupLabels[group.key] ||
                 WEEK_FALLBACK_LABELS[group.key] ||
                 "Later";
               return (
-                <section
-                  key={group.key}
-                  aria-labelledby={`discovery-week-${group.key}`}
-                  className="flex flex-col gap-3"
-                >
-                  <div className="flex items-center gap-2">
-                    <h2
-                      id={`discovery-week-${group.key}`}
-                      className="text-lg font-bold text-neutral-900 dark:text-white"
-                    >
-                      {groupLabel}
-                    </h2>
-                    <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-neutral-200 px-2 text-xs font-bold tabular-nums text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100">
-                      {group.items.length}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {group.items.map((event, index) =>
-                      renderEventCard(event, `${eventIdentity(event)}-${index}`),
-                    )}
-                  </div>
-                </section>
+                <Fragment key={group.key}>
+                  <section
+                    aria-labelledby={`discovery-week-${group.key}`}
+                    className="flex flex-col gap-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <h2
+                        id={`discovery-week-${group.key}`}
+                        className="text-lg font-bold text-neutral-900 dark:text-white"
+                      >
+                        {groupLabel}
+                      </h2>
+                      <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-neutral-200 px-2 text-xs font-bold tabular-nums text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100">
+                        {group.items.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                      {group.items.map((event, index) =>
+                        renderEventCard(
+                          event,
+                          `${eventIdentity(event)}-${index}`,
+                        ),
+                      )}
+                    </div>
+                  </section>
+                  {hasMultiWeekPromoSlot && groupIndex === 0 && mapPromoNode}
+                </Fragment>
               );
             })}
 
-          {!showInitialLoading && !showError && mapPromoNode}
+          {!showInitialLoading &&
+            !showError &&
+            !hasMultiWeekPromoSlot &&
+            mapPromoNode}
 
           {!showInitialLoading && !showError && items.length > 0 && (
             <div className="flex flex-col items-center gap-3 pt-2">

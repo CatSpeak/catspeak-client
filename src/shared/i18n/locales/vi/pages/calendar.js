@@ -507,5 +507,47 @@ export default {
       "{{count}} sự kiện trực tiếp đã đăng ký phù hợp với bộ lọc của bạn.",
     showHelperRegistered:
       "Hiển thị sự kiện đã xác nhận và danh sách chờ của bạn.",
+    gridView: "Lưới",
+    mapView: "Bản đồ",
+    mapInPerson: "Bản đồ · trực tiếp",
+    viewModeLabel: "Chế độ xem",
+    seeOnMap: "Xem trên bản đồ",
+    openMapView: "Mở chế độ xem bản đồ",
+    exploreInPerson: "Khám phá trực tiếp",
+    mapPromoTitle: "Gặp gỡ học viên trực tiếp",
+    mapPromoBody:
+      "{{count}} sự kiện trực tiếp phù hợp với bộ lọc của bạn. Mở bản đồ để xem địa điểm và khoảng cách.",
+    mapPromoBodyPlural:
+      "{{count}} sự kiện trực tiếp phù hợp với bộ lọc của bạn. Mở bản đồ để xem chúng ở đâu và gần đến mức nào.",
+    mapPromoCityBody:
+      "{{count}} sự kiện trực tiếp tại {{city}} phù hợp với bộ lọc của bạn. Mở bản đồ để xem địa điểm và khoảng cách.",
+    mapPromoCityBodyPlural:
+      "{{count}} sự kiện trực tiếp tại {{city}} phù hợp với bộ lọc của bạn. Mở bản đồ để xem chúng ở đâu và gần đến mức nào.",
+    mapPromoAnywhere: "Mọi nơi",
+    inPersonEventsIn: "Sự kiện trực tiếp tại",
+    useMyLocation: "Dùng vị trí của tôi",
+    locating: "Đang xác định vị trí...",
+    locationDenied: "Quyền truy cập vị trí bị từ chối.",
+    locationUnavailable: "Không thể lấy vị trí của bạn.",
+    onlineExcludedNotice:
+      "{{count}} sự kiện trực tuyến không có trên bản đồ — xem danh sách",
+    onlineExcludedNoticePlural:
+      "{{count}} sự kiện trực tuyến không có trên bản đồ — xem danh sách",
+    onlineExcludedViewList: "xem danh sách",
+    hoverRowHint: "di chuột qua một hàng để tìm thấy nó trên bản đồ",
+    inPersonCountLabel: "{{count}} sự kiện trực tiếp",
+    inPersonCountLabelPlural: "{{count}} sự kiện trực tiếp",
+    inPersonOnlyNote: "Chỉ sự kiện trực tiếp",
+    closePreview: "Đóng xem trước",
+    viewDetails: "Xem chi tiết",
+    noInPersonEvents:
+      "Không có sự kiện trực tiếp nào phù hợp với bộ lọc của bạn",
+    noInPersonEventsHint:
+      "Hãy thử chọn địa điểm khác hoặc chuyển lại danh sách để xem sự kiện trực tuyến.",
+    clearLocationFilter: "Hiển thị tất cả địa điểm",
+    switchToListView: "Xem danh sách",
+    mapZoomIn: "Phóng to",
+    mapZoomOut: "Thu nhỏ",
+    geocodingPins: "Đang xác định địa điểm...",
   },
 };

@@ -15,6 +15,44 @@ const SHOW_OPTIONS = [
   { value: "saved", labelKey: "calendar.discovery.show.saved" },
 ];
 
+const FALLBACK_LABELS = {
+  "calendar.discovery.dayEventCountOne": "{{count}} event",
+  "calendar.discovery.dayEventCountOther": "{{count}} events",
+  "calendar.discovery.browseByDate": "Browse by date",
+  "calendar.discovery.prevMonth": "Previous month",
+  "calendar.discovery.nextMonth": "Next month",
+  "calendar.discovery.showHeading": "Show",
+  "calendar.discovery.show.all": "All",
+  "calendar.discovery.show.registered": "Registered",
+  "calendar.discovery.show.saved": "Saved",
+  "calendar.discovery.legend.hasEvents": "Has events",
+  "calendar.discovery.legend.registered": "Registered",
+  "calendar.discovery.legend.waitlisted": "Waitlisted",
+  "calendar.discovery.legend.saved": "Saved",
+  "calendar.discovery.legend.today": "Today",
+  "calendar.discovery.showingDateInResults": "Showing {{date}} in the results",
+  "calendar.discovery.clearDate": "Clear date",
+  "calendar.discovery.pickDayHint": "Pick a day to filter the results by date.",
+};
+
+const interpolateFallback = (template, options) => {
+  if (typeof template !== "string") return "";
+  if (!options || typeof options !== "object") return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+    options[name] !== undefined && options[name] !== null
+      ? String(options[name])
+      : "",
+  );
+};
+
+const translateWithFallback = (t, key, options) => {
+  const fallback = interpolateFallback(FALLBACK_LABELS[key] ?? key, options);
+  const translated = translateKey(t, key, options, fallback);
+  return typeof translated === "string" && translated.trim()
+    ? translated
+    : fallback;
+};
+
 const NAV_BUTTON_CLASS =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white";
 
@@ -45,7 +83,7 @@ const DiscoveryMiniCalendar = ({
   t,
   className = "",
 }) => {
-  const tr = (key, options) => translateKey(t, key, options);
+  const tr = (key, options) => translateWithFallback(t, key, options);
   const activeShow = show === "registered" || show === "saved" ? show : "all";
   const { year, monthIndex } = normalizeMonthYear(monthYear);
   const monthLabel = formatMonthYearLabel(year, monthIndex, lang);

@@ -6,6 +6,32 @@ import {
   formatShortDateLabel,
 } from "../utils/discoveryDateUtils";
 
+const FALLBACK_LABELS = {
+  "calendar.discovery.emptyDayTitle": "No events on {{date}}",
+  "calendar.discovery.emptyDaySubtitle":
+    "Nothing is scheduled that day with your current filters. Jump to the closest day that has something on.",
+  "calendar.discovery.closestDatesHeading": "Closest dates with events",
+  "calendar.discovery.seeAllDates": "See all dates",
+};
+
+const interpolateFallback = (template, options) => {
+  if (typeof template !== "string") return "";
+  if (!options || typeof options !== "object") return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+    options[name] !== undefined && options[name] !== null
+      ? String(options[name])
+      : "",
+  );
+};
+
+const translateWithFallback = (t, key, options) => {
+  const fallback = interpolateFallback(FALLBACK_LABELS[key] ?? key, options);
+  const translated = translateKey(t, key, options, fallback);
+  return typeof translated === "string" && translated.trim()
+    ? translated
+    : fallback;
+};
+
 const DiscoveryEmptyDay = ({
   selectedDateKey,
   closestDates = { prev: null, next: null },
@@ -14,7 +40,7 @@ const DiscoveryEmptyDay = ({
   lang = "en",
   t,
 }) => {
-  const tr = (key, options) => translateKey(t, key, options);
+  const tr = (key, options) => translateWithFallback(t, key, options);
 
   const prev = closestDates?.prev || null;
   const next = closestDates?.next || null;

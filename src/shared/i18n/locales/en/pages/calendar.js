@@ -502,6 +502,47 @@ export default {
     mapPromoRegisteredBodyPlural:
       "{{count}} registered in-person events match your filters.",
     showHelperRegistered: "Show your confirmed and waitlisted events.",
+    gridView: "Grid",
+    mapView: "Map",
+    mapInPerson: "Map · in person",
+    viewModeLabel: "View mode",
+    seeOnMap: "See on map",
+    openMapView: "Open map view",
+    exploreInPerson: "Explore in person",
+    mapPromoTitle: "Meet learners in person",
+    mapPromoBody:
+      "{{count}} in-person event matches your filters. Open the map to see where it is and how close.",
+    mapPromoBodyPlural:
+      "{{count}} in-person events match your filters. Open the map to see where they are and how close.",
+    mapPromoCityBody:
+      "{{count}} in-person event in {{city}} matches your filters. Open the map to see where it is and how close.",
+    mapPromoCityBodyPlural:
+      "{{count}} in-person events in {{city}} match your filters. Open the map to see where they are and how close.",
+    mapPromoAnywhere: "Anywhere",
+    inPersonEventsIn: "In-person events in",
+    useMyLocation: "Use my location",
+    locating: "Locating...",
+    locationDenied: "Location permission denied.",
+    locationUnavailable: "Couldn't get your location.",
+    onlineExcludedNotice:
+      "{{count}} online event isn't on the map — view list",
+    onlineExcludedNoticePlural:
+      "{{count}} online events aren't on the map — view list",
+    onlineExcludedViewList: "view list",
+    hoverRowHint: "hover a row to find it on the map",
+    inPersonCountLabel: "{{count}} in-person event",
+    inPersonCountLabelPlural: "{{count}} in-person events",
+    inPersonOnlyNote: "In-person events only",
+    closePreview: "Close preview",
+    viewDetails: "View details",
+    noInPersonEvents: "No in-person events match your filters",
+    noInPersonEventsHint:
+      "Try choosing another location or switch back to the list to see online events.",
+    clearLocationFilter: "Show all locations",
+    switchToListView: "View list",
+    mapZoomIn: "Zoom in",
+    mapZoomOut: "Zoom out",
+    geocodingPins: "Locating venues...",
   },
 };
 

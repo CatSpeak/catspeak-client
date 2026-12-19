@@ -106,6 +106,7 @@ const DiscoveryEventCard = ({
   isSaved = false,
   isBookmarkPending = false,
   onToggleBookmark,
+  onSeeOnMap,
 }) => {
   const params = useParams();
   const { t, language } = useLanguage();
@@ -130,7 +131,9 @@ const DiscoveryEventCard = ({
   const isOnline = Boolean(event?.isOnline);
   const formatLabel = isOnline
     ? t?.calendar?.discovery?.online || t?.calendar?.online || "Online"
-    : t?.calendar?.discovery?.inPerson || "In person";
+    : t?.calendar?.discovery?.format?.inPerson ||
+      t?.calendar?.discovery?.inPerson ||
+      "In person";
 
   const location =
     formatLocation(event?.location, event?.cityName, event?.countryName) ||
@@ -205,13 +208,16 @@ const DiscoveryEventCard = ({
 
   return (
     <article className="relative h-full min-w-0">
-      <button
-        type="button"
-        onClick={() => onSelect?.(event)}
-        className={`group flex h-full min-h-[44px] w-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--cath-primary,#990011)] hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 dark:border-neutral-800 dark:bg-[#1a1a1a] dark:hover:border-red-400 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
+      <div
+        className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--cath-primary,#990011)] hover:shadow-md dark:border-neutral-800 dark:bg-[#1a1a1a] dark:hover:border-red-400 ${
           isEnded ? "opacity-75" : ""
         }`}
       >
+        <button
+          type="button"
+          onClick={() => onSelect?.(event)}
+          className="flex min-h-[44px] w-full flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cath-primary,#990011)] dark:focus-visible:ring-red-400"
+        >
         {/* Thumbnail header with themed fallback tile */}
         <div
           className={`relative aspect-[16/9] w-full overflow-hidden ${
@@ -302,6 +308,23 @@ const DiscoveryEventCard = ({
             </div>
           )}
         </div>
+        </button>
+
+        {!isOnline && typeof onSeeOnMap === "function" && (
+          <div className="px-4 pb-3">
+            <button
+              type="button"
+              onClick={(clickEvent) => {
+                clickEvent.stopPropagation();
+                onSeeOnMap(event);
+              }}
+              className="-my-1.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-md text-xs font-semibold text-[#990011] transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] focus-visible:ring-offset-2 dark:text-[#ff8a8a] dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a]"
+            >
+              <MapPin size={13} aria-hidden="true" />
+              {t?.calendar?.discovery?.seeOnMap || "See on map"}
+            </button>
+          </div>
+        )}
 
         {/* Bottom meta strip: topic, price, status */}
         <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
@@ -356,7 +379,7 @@ const DiscoveryEventCard = ({
             )}
           </span>
         </div>
-      </button>
+      </div>
 
       <button
         type="button"

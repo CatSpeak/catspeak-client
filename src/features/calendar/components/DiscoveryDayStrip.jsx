@@ -7,6 +7,33 @@ import {
   getWeekdayShortLabels,
 } from "../utils/discoveryDateUtils";
 
+const FALLBACK_LABELS = {
+  "calendar.discovery.prevWeek": "Previous week",
+  "calendar.discovery.nextWeek": "Next week",
+  "calendar.discovery.allDates": "All dates",
+  "calendar.discovery.noneShort": "none",
+  "calendar.discovery.dayEventCountOne": "{{count}} event",
+  "calendar.discovery.dayEventCountOther": "{{count}} events",
+};
+
+const interpolateFallback = (template, options) => {
+  if (typeof template !== "string") return "";
+  if (!options || typeof options !== "object") return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+    options[name] !== undefined && options[name] !== null
+      ? String(options[name])
+      : "",
+  );
+};
+
+const translateWithFallback = (t, key, options) => {
+  const fallback = interpolateFallback(FALLBACK_LABELS[key] ?? key, options);
+  const translated = translateKey(t, key, options, fallback);
+  return typeof translated === "string" && translated.trim()
+    ? translated
+    : fallback;
+};
+
 const DiscoveryDayStrip = ({
   anchorDateKey,
   selectedDateKey,
@@ -19,7 +46,7 @@ const DiscoveryDayStrip = ({
   lang = "en",
   t,
 }) => {
-  const tr = (key, options) => translateKey(t, key, options);
+  const tr = (key, options) => translateWithFallback(t, key, options);
 
   const cells = buildWeekStripCells(
     anchorDateKey,
@@ -52,7 +79,7 @@ const DiscoveryDayStrip = ({
 
       <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
         {cells.map((cell) => {
-          const isDisabled = cell.isPast && !cell.isSelected;
+          const isDisabled = cell.isPast;
           const weekdayLabel =
             weekdayLabels[cell.weekdayIndex] !== undefined
               ? String(weekdayLabels[cell.weekdayIndex]).toUpperCase()

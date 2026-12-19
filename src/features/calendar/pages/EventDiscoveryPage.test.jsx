@@ -4,10 +4,12 @@ import { createRoot } from "react-dom/client"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import enCalendar from "@/shared/i18n/locales/en/pages/calendar"
+import viCalendar from "@/shared/i18n/locales/vi/pages/calendar"
 import enWorkshops from "@/shared/i18n/locales/en/components/workshops"
 
 const mocks = vi.hoisted(() => ({
   language: "en",
+  calendarLocale: null,
   isAuthenticated: true,
   isTeacher: false,
   discoverArgs: null,
@@ -23,12 +25,18 @@ const mocks = vi.hoisted(() => ({
   triggerDiscover: vi.fn(),
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
+  updateEventOccurrence: vi.fn(),
   saveEventBookmark: vi.fn(),
   deleteEventBookmark: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   navigate: vi.fn(),
   openAuthModal: vi.fn(),
+  mapFlyTo: vi.fn(),
+  mapSetView: vi.fn(),
+  mapFitBounds: vi.fn(),
+  mapZoom: 6,
+  mapContainsPin: true,
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -52,7 +60,7 @@ vi.mock("@/store/slices/authSlice", async (importOriginal) => ({
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     language: mocks.language,
-    t: { calendar: enCalendar, workshops: enWorkshops, validation: { calendar: {} } },
+    t: { calendar: mocks.calendarLocale || enCalendar, workshops: enWorkshops, validation: { calendar: {} } },
   }),
 }))
 vi.mock("@/shared/context/AuthModalContext", () => ({
@@ -91,7 +99,7 @@ vi.mock("@/store/api/eventsApi", () => ({
   useCreateEventMutation: () => [mocks.createEvent, { isLoading: false }],
   useUpdateEventMutation: () => [mocks.updateEvent, { isLoading: false }],
   useUpdateEventSeriesMutation: () => [vi.fn(), { isLoading: false }],
-  useUpdateEventOccurrenceMutation: () => [vi.fn(), { isLoading: false }],
+  useUpdateEventOccurrenceMutation: () => [mocks.updateEventOccurrence, { isLoading: false }],
   useSaveEventBookmarkMutation: () => [mocks.saveEventBookmark, { isLoading: false }],
   useDeleteEventBookmarkMutation: () => [mocks.deleteEventBookmark, { isLoading: false }],
 }))
@@ -112,9 +120,42 @@ vi.mock("../components/CreateEventPermissionModal", () => ({
   default: ({ open, onClose }) =>
     open ? <div data-testid="permission-modal"><button type="button" onClick={onClose}>Close</button></div> : null,
 }))
+vi.mock("../components/EventDetailModal/SharePopover", () => ({
+  default: () => null,
+}))
+vi.mock("react-leaflet", () => ({
+  MapContainer: ({ children }) => <div data-testid="discovery-leaflet-map">{children}</div>,
+  TileLayer: () => <div data-testid="discovery-tile-layer" />,
+  Marker: ({ eventHandlers }) => (
+    <button type="button" data-testid="discovery-map-marker" onClick={() => eventHandlers?.click?.()} />
+  ),
+  CircleMarker: () => <div data-testid="discovery-user-marker" />,
+  useMap: () => ({
+    flyTo: mocks.mapFlyTo,
+    setView: mocks.mapSetView,
+    fitBounds: mocks.mapFitBounds,
+    invalidateSize: vi.fn(),
+    getContainer: () => null,
+    getZoom: () => mocks.mapZoom,
+    getBounds: () => ({ contains: () => mocks.mapContainsPin }),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+  }),
+}))
+vi.mock("leaflet/dist/leaflet.css", () => ({}))
+vi.mock("leaflet", () => ({
+  default: {
+    divIcon: vi.fn((opts) => opts),
+    Icon: { Default: { prototype: {}, mergeOptions: vi.fn() } },
+  },
+}))
+vi.mock("@/shared/utils/geocode", () => ({
+  geocodeAddress: vi.fn(async () => null),
+}))
 
 import CalendarPage from "./CalendarPage"
 import DiscoverySpotlight from "../components/DiscoverySpotlight"
+import EventDetailHeader from "../components/EventDetailModal/EventDetailHeader"
 import { formatMonthYearLabel, formatShortDateLabel } from "../utils/discoveryDateUtils"
 import { groupEventsByWeek, isSafeHttpUrl } from "../utils/discoveryUtils"
 import { mapFormToPayload } from "../utils/mapFormToPayload"
@@ -235,6 +276,16 @@ describe("discoveryUtils: groupEventsByWeek & isSafeHttpUrl", () => {
     ])
   })
 
+  it("places ongoing events with startTime < startOfThisWeek into thisWeek instead of later", () => {
+    const now = new Date(2026, 11, 16, 12, 0, 0, 0) // Wed Dec 16, 2026 (Monday = Dec 14)
+    const groups = groupEventsByWeek([
+      { id: "started-last-week", startTime: new Date(2026, 11, 10, 9, 0, 0, 0).toISOString(), isEnded: false },
+    ], now)
+    expect(groups).toEqual([
+      { key: "thisWeek", items: [expect.objectContaining({ id: "started-last-week" })] },
+    ])
+  })
+
   it.each([
     "javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "//evil.example/img.png",
     "\\\\evil\\share\\a.png", "https://evil.example\\path.png", "https://example.com/\nfoo.png",
@@ -251,6 +302,7 @@ describe("CalendarPage Event Discovery", () => {
   let mounted
   beforeEach(() => {
     mocks.language = "en"
+    mocks.calendarLocale = null
     mocks.isAuthenticated = true
     mocks.isTeacher = false
     mocks.discoverArgs = null
@@ -288,6 +340,12 @@ describe("CalendarPage Event Discovery", () => {
     }))
     mocks.toastError.mockReset()
     mocks.toastSuccess.mockReset()
+    mocks.updateEventOccurrence.mockReset()
+    mocks.mapFlyTo.mockReset()
+    mocks.mapSetView.mockReset()
+    mocks.mapFitBounds.mockReset()
+    mocks.mapZoom = 6
+    mocks.mapContainsPin = true
     sessionStorage.clear()
     document.body.style.overflow = ""
   })
@@ -1053,5 +1111,302 @@ describe("Create/Edit Event topic & coordinate helpers", () => {
     const onlineWithCoords = mapFormToPayload({ ...base, isOnline: true, latitude: 10.7769, longitude: 106.7009 })
     expect(onlineWithCoords).not.toHaveProperty("latitude")
     expect(onlineWithCoords).not.toHaveProperty("longitude")
+    expect(onlineWithCoords).not.toHaveProperty("clearCoordinates")
+
+    const clearedCoords = mapFormToPayload({ ...base, latitude: null, longitude: null, hadInitialCoords: true })
+    expect(clearedCoords).not.toHaveProperty("latitude")
+    expect(clearedCoords).not.toHaveProperty("longitude")
+    expect(clearedCoords.clearCoordinates).toBe(true)
+
+    const switchedToOnline = mapFormToPayload({ ...base, isOnline: true, latitude: 10.7769, longitude: 106.7009, hadInitialCoords: true })
+    expect(switchedToOnline).not.toHaveProperty("latitude")
+    expect(switchedToOnline).not.toHaveProperty("longitude")
+    expect(switchedToOnline.clearCoordinates).toBe(true)
+
+    const updatedCoords = mapFormToPayload({ ...base, latitude: 21.0285, longitude: 105.8542, hadInitialCoords: true })
+    expect(updatedCoords.latitude).toBe(21.0285)
+    expect(updatedCoords.longitude).toBe(105.8542)
+    expect(updatedCoords).not.toHaveProperty("clearCoordinates")
+  })
+
+  it("useEventForm sends overriddenLatitude/overriddenLongitude or clearCoordinates for occurrence edits without event-level lat/lng", async () => {
+    const onSuccess = vi.fn()
+    mocks.updateEventOccurrence.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }))
+    let latestForm
+    const InterceptHarness = ({ editEvent }) => {
+      const form = useEventForm(onSuccess, editEvent, (payload, performSave) => performSave(payload, "occurrence"))
+      React.useEffect(() => {
+        latestForm = form
+      })
+      return null
+    }
+    const futureStart = new Date(Date.now() + 3_600_000)
+    const futureEnd = new Date(Date.now() + 7_200_000)
+    const baseEdit = {
+      id: 901,
+      eventId: 50,
+      occurrenceId: 901,
+      isRecurring: true,
+      title: "Recurring Offline",
+      isOnline: false,
+      location: "District 1, HCMC",
+      countryId: 1,
+      cityId: 2,
+      maxParticipants: 20,
+      latitude: 10.7769,
+      longitude: 106.7009,
+      startTime: futureStart.toISOString(),
+      endTime: futureEnd.toISOString(),
+    }
+
+    mounted = mountRoute(<InterceptHarness editEvent={baseEdit} />)
+    act(() => {
+      latestForm.setLatitude(21.0285)
+      latestForm.setLongitude(105.8542)
+    })
+    await act(async () => { await latestForm.handleSubmit() })
+
+    expect(mocks.updateEventOccurrence).toHaveBeenCalledTimes(1)
+    const updateArg = mocks.updateEventOccurrence.mock.calls[0][0]
+    expect(updateArg.overriddenLatitude).toBe(21.0285)
+    expect(updateArg.overriddenLongitude).toBe(105.8542)
+    expect(updateArg).not.toHaveProperty("latitude")
+    expect(updateArg).not.toHaveProperty("longitude")
+    expect(updateArg).not.toHaveProperty("clearCoordinates")
+
+    cleanupMount(mounted)
+    mocks.updateEventOccurrence.mockClear()
+    mounted = mountRoute(<InterceptHarness editEvent={baseEdit} />)
+    act(() => {
+      latestForm.setLatitude(null)
+      latestForm.setLongitude(null)
+    })
+    await act(async () => { await latestForm.handleSubmit() })
+
+    expect(mocks.updateEventOccurrence).toHaveBeenCalledTimes(1)
+    const clearArg = mocks.updateEventOccurrence.mock.calls[0][0]
+    expect(clearArg.eventId).toBe(50)
+    expect(clearArg.occurrenceId).toBe(901)
+    expect(clearArg.clearCoordinates).toBe(true)
+    expect(clearArg).not.toHaveProperty("latitude")
+    expect(clearArg).not.toHaveProperty("longitude")
+    expect(clearArg).not.toHaveProperty("overriddenLatitude")
+    expect(clearArg).not.toHaveProperty("overriddenLongitude")
+  })
+})
+
+describe("EventDetailHeader bookmark toggle", () => {
+  let mounted
+  afterEach(() => { cleanupMount(mounted); mounted = null })
+
+  it("renders bookmark button for published events and fires onToggleBookmark with current saved state", () => {
+    const onToggle = vi.fn()
+    const ev = { eventId: 101, occurrenceId: 201, title: "Header Event", visibilityScope: "PUBLIC" }
+    mounted = mountRoute(
+      <EventDetailHeader ev={ev} isSaved={false} isBookmarkPending={false} onToggleBookmark={onToggle} />,
+    )
+    const saveBtn = mounted.container.querySelector(`button[aria-label="${enCalendar.discovery.saveEvent}"]`)
+    expect(saveBtn).not.toBeNull()
+    expect(saveBtn.getAttribute("aria-pressed")).toBe("false")
+    act(() => { saveBtn.click() })
+    expect(onToggle).toHaveBeenCalledWith(ev, false)
+
+    cleanupMount(mounted)
+    mounted = mountRoute(
+      <EventDetailHeader ev={ev} isSaved={true} isBookmarkPending={true} onToggleBookmark={onToggle} />,
+    )
+    const savedBtn = mounted.container.querySelector(`button[aria-label="${enCalendar.discovery.unsaveEvent}"]`)
+    expect(savedBtn).not.toBeNull()
+    expect(savedBtn.getAttribute("aria-pressed")).toBe("true")
+    expect(savedBtn.disabled).toBe(true)
+  })
+})
+
+describe("Ticket 4 Map View, Promo Card & See on map", () => {
+  let mounted
+  beforeEach(() => {
+    mocks.language = "en"
+    mocks.calendarLocale = null
+    mocks.isAuthenticated = true
+    mocks.isTeacher = false
+    mocks.discoverArgs = null
+    mocks.discoverOptions = null
+    mocks.discoverFetching = false
+    mocks.discoverIsError = false
+    mocks.discoverError = null
+    mocks.topicsData = { items: DEFAULT_TOPICS }
+    mocks.discoverData = {
+      events: [
+        { eventId: 101, occurrenceId: 201, title: "HSK Prep Night", startTime: "2026-12-18T10:00:00Z", primaryTopic: { slug: "exam-prep" }, isOnline: true },
+        { eventId: 102, occurrenceId: 202, title: "Career Coffee", startTime: "2026-12-19T10:00:00Z", primaryTopic: { slug: "career" }, isOnline: false, location: "District 1, HCMC", latitude: 10.7769, longitude: 106.7009 },
+      ],
+      cities: [
+        { cityId: 2, cityName: "Ho Chi Minh City" },
+        { cityId: 3, cityName: "Hanoi" },
+      ],
+      onlineCount: 1,
+      offlineCount: 1,
+      excludedOnlineCount: 1,
+      total: 2,
+      hasMore: false,
+      topicFacets: { all: 2, "exam-prep": { count: 1 }, career: { count: 1 } },
+    }
+    mocks.mapFlyTo.mockReset()
+    mocks.mapSetView.mockReset()
+    mocks.mapFitBounds.mockReset()
+    mocks.mapZoom = 6
+    mocks.mapContainsPin = true
+  })
+  afterEach(() => { cleanupMount(mounted); mounted = null })
+
+  it("toggles between Grid and Map · in person views and updates view=map query", () => {
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+    const viewGroup = container.querySelector(`[role="group"][aria-label="${enCalendar.discovery.viewModeLabel}"]`)
+    const gridBtn = findBtn(viewGroup, enCalendar.discovery.gridView)
+    const mapBtn = findBtn(viewGroup, enCalendar.discovery.mapInPerson)
+
+    expect(gridBtn.getAttribute("aria-pressed")).toBe("true")
+    expect(mapBtn.getAttribute("aria-pressed")).toBe("false")
+    expect(container.querySelector('[data-testid="discovery-leaflet-map"]')).toBeNull()
+
+    act(() => { mapBtn.click() })
+    expect(mocks.discoverArgs.view).toBe("map")
+    expect(mapBtn.getAttribute("aria-pressed")).toBe("true")
+    expect(gridBtn.getAttribute("aria-pressed")).toBe("false")
+    expect(container.querySelector('[data-testid="discovery-leaflet-map"]')).not.toBeNull()
+
+    act(() => { gridBtn.click() })
+    expect(mocks.discoverArgs.view).toBeUndefined()
+    expect(container.querySelector('[data-testid="discovery-leaflet-map"]')).toBeNull()
+  })
+
+  it("renders inline Meet learners in person promo card with generic or city copy and hides when online or offlineCount=0", () => {
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+    expect(container.textContent).toContain(enCalendar.discovery.mapPromoTitle)
+    expect(container.textContent).toContain("1 in-person event matches your filters.")
+
+    const citySelect = container.querySelector('select[aria-label="In-person location"]')
+    act(() => {
+      setNativeValue(citySelect, "2")
+      citySelect.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(container.textContent).toContain("1 in-person event in Ho Chi Minh City matches your filters.")
+
+    const formatGroup = container.querySelector('[role="group"][aria-label="Format"]')
+    const onlineBtn = Array.from(formatGroup.querySelectorAll("button")).find((b) => b.textContent.trim() === "Online")
+    act(() => { onlineBtn.click() })
+    expect(container.textContent).not.toContain(enCalendar.discovery.mapPromoTitle)
+
+    cleanupMount(mounted)
+    mocks.discoverData = { ...mocks.discoverData, offlineCount: 0 }
+    mounted = mountRoute(<CalendarPage />)
+    expect(mounted.container.textContent).not.toContain(enCalendar.discovery.mapPromoTitle)
+  })
+
+  it("opens map view with selected pin preview on See on map, zooms in from zoom 6, and opens EventDetailModal on View details", () => {
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+    const seeOnMapBtn = findBtn(container, enCalendar.discovery.seeOnMap)
+    expect(seeOnMapBtn).not.toBeUndefined()
+    expect(seeOnMapBtn.className).toContain("min-h-[44px]")
+
+    act(() => { seeOnMapBtn.click() })
+    expect(mocks.discoverArgs.view).toBe("map")
+    expect(mocks.mapFlyTo).toHaveBeenCalledWith(
+      [10.7769, 106.7009],
+      13,
+      expect.objectContaining({ animate: true }),
+    )
+    const previewDialog = container.querySelector('[role="dialog"][aria-label="Career Coffee"]')
+    expect(previewDialog).not.toBeNull()
+
+    act(() => { findBtn(previewDialog, enCalendar.discovery.viewDetails).click() })
+    const modal = container.querySelector('[data-testid="event-detail-modal"]')
+    expect(modal?.dataset.eventId).toBe("102")
+    expect(modal?.dataset.occurrenceId).toBe("202")
+    act(() => { container.querySelector('[data-testid="close-detail-modal"]').click() })
+
+    // Changing a filter clears selectedMapEvent cleanly
+    const citySelect = container.querySelector('select[aria-label="In-person location"]')
+    act(() => {
+      setNativeValue(citySelect, "3")
+      citySelect.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(container.querySelector('[role="dialog"][aria-label="Career Coffee"]')).toBeNull()
+  })
+
+  it("shows online excluded notice pill on map view and returns to Grid view when clicked", () => {
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?view=map")
+    const { container } = mounted
+    const noticeBtn = findBtn(container, "1 online event isn't on the map — view list")
+    expect(noticeBtn).not.toBeUndefined()
+
+    act(() => { noticeBtn.click() })
+    expect(mocks.discoverArgs.view).toBeUndefined()
+    expect(container.querySelector('[data-testid="discovery-leaflet-map"]')).toBeNull()
+  })
+
+  it("renders localized headerSummary in Vietnamese without hardcoded English 'events' and applies polish classes", () => {
+    mocks.language = "vi"
+    mocks.calendarLocale = viCalendar
+    mocks.discoverData = {
+      ...mocks.discoverData,
+      events: [],
+      total: 0,
+      onlineCount: 0,
+      offlineCount: 0,
+      excludedOnlineCount: 0,
+    }
+    mounted = mountRoute(<CalendarPage />, "/vi/cat-speak/calendar")
+    const { container } = mounted
+
+    expect(container.textContent).toContain("0 sự kiện · 0 trực tuyến, 0 trực tiếp")
+    expect(container.textContent).not.toMatch(/\b0\s+events?\b/i)
+
+    const filtersBtn = findBtn(container, viCalendar.discovery.filtersButton)
+    expect(filtersBtn?.className).toContain("min-h-[44px]")
+    const sortSelect = container.querySelector(`select[aria-label="${viCalendar.discovery.sortLabel}"]`)
+    expect(sortSelect?.className).toContain("h-[44px]")
+    expect(sortSelect?.className).toContain("appearance-none")
+  })
+
+  it("falls back EventThumb to topic gradient monogram when a remote thumbnailUrl fails to load in map view", () => {
+    mocks.discoverData = {
+      ...mocks.discoverData,
+      events: [
+        {
+          eventId: 102,
+          occurrenceId: 202,
+          title: "Broken Thumb Meetup",
+          startTime: "2026-12-19T10:00:00Z",
+          thumbnailUrl: "https://cdn.example.com/missing.jpg",
+          primaryTopic: { slug: "career" },
+          isOnline: false,
+          location: "District 1, HCMC",
+          latitude: 10.7769,
+          longitude: 106.7009,
+        },
+      ],
+      onlineCount: 0,
+      offlineCount: 1,
+      excludedOnlineCount: 0,
+      total: 1,
+    }
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?view=map")
+    const { container } = mounted
+    const rowBtn = findBtn(container, "Broken Thumb Meetup")
+    expect(rowBtn).not.toBeUndefined()
+    const brokenImg = rowBtn.querySelector('img[src="https://cdn.example.com/missing.jpg"]')
+    expect(brokenImg).not.toBeNull()
+
+    act(() => {
+      brokenImg.dispatchEvent(new Event("error"))
+    })
+    expect(rowBtn.querySelector('img[src="https://cdn.example.com/missing.jpg"]')).toBeNull()
+    const fallbackTile = rowBtn.querySelector("span.bg-gradient-to-br")
+    expect(fallbackTile).not.toBeNull()
+    expect(fallbackTile.textContent).toBe("B")
   })
 })

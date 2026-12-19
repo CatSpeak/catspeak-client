@@ -509,5 +509,46 @@ export default {
       "フィルターに一致する登録済みの対面イベント {{count}} 件。",
     showHelperRegistered:
       "確認済みおよびキャンセル待ちのイベントを表示します。",
+    gridView: "グリッド",
+    mapView: "地図",
+    mapInPerson: "地図・対面",
+    viewModeLabel: "表示モード",
+    seeOnMap: "地図で見る",
+    openMapView: "地図ビューを開く",
+    exploreInPerson: "対面で見つける",
+    mapPromoTitle: "学習者と直接会いましょう",
+    mapPromoBody:
+      "フィルターに一致する対面イベントが {{count}} 件あります。地図を開いて開催場所と近さを確認しましょう。",
+    mapPromoBodyPlural:
+      "フィルターに一致する対面イベントが {{count}} 件あります。地図を開いて開催場所と近さを確認しましょう。",
+    mapPromoCityBody:
+      "{{city}} でフィルターに一致する対面イベントが {{count}} 件あります。地図を開いて開催場所と近さを確認しましょう。",
+    mapPromoCityBodyPlural:
+      "{{city}} でフィルターに一致する対面イベントが {{count}} 件あります。地図を開いて開催場所と近さを確認しましょう。",
+    mapPromoAnywhere: "どこでも",
+    inPersonEventsIn: "対面イベント：",
+    useMyLocation: "現在地を使う",
+    locating: "現在地を取得中...",
+    locationDenied: "位置情報の許可が拒否されました。",
+    locationUnavailable: "現在地を取得できませんでした。",
+    onlineExcludedNotice:
+      "オンラインイベント {{count}} 件は地図に表示されません — リストを見る",
+    onlineExcludedNoticePlural:
+      "オンラインイベント {{count}} 件は地図に表示されません — リストを見る",
+    onlineExcludedViewList: "リストを見る",
+    hoverRowHint: "行にカーソルを合わせると地図上で確認できます",
+    inPersonCountLabel: "対面イベント {{count}} 件",
+    inPersonCountLabelPlural: "対面イベント {{count}} 件",
+    inPersonOnlyNote: "対面イベントのみ",
+    closePreview: "プレビューを閉じる",
+    viewDetails: "詳細を見る",
+    noInPersonEvents: "フィルターに一致する対面イベントはありません",
+    noInPersonEventsHint:
+      "別の場所を選択するか、リスト表示に戻ってオンラインイベントを確認してください。",
+    clearLocationFilter: "すべての場所を表示",
+    switchToListView: "リスト表示",
+    mapZoomIn: "拡大",
+    mapZoomOut: "縮小",
+    geocodingPins: "会場を特定中...",
   },
 }

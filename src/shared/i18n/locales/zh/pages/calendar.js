@@ -491,5 +491,46 @@ export default {
     mapPromoRegisteredBodyPlural:
       "有 {{count}} 个符合筛选条件的已报名线下活动。",
     showHelperRegistered: "显示你已确认和候补的活动。",
+    gridView: "网格",
+    mapView: "地图",
+    mapInPerson: "地图 · 线下",
+    viewModeLabel: "视图模式",
+    seeOnMap: "在地图上查看",
+    openMapView: "打开地图视图",
+    exploreInPerson: "线下探索",
+    mapPromoTitle: "与学员面对面交流",
+    mapPromoBody:
+      "有 {{count}} 个符合筛选条件的线下活动。打开地图查看地点和距离。",
+    mapPromoBodyPlural:
+      "有 {{count}} 个符合筛选条件的线下活动。打开地图查看它们的位置和距离。",
+    mapPromoCityBody:
+      "{{city}} 有 {{count}} 个符合筛选条件的线下活动。打开地图查看地点和距离。",
+    mapPromoCityBodyPlural:
+      "{{city}} 有 {{count}} 个符合筛选条件的线下活动。打开地图查看它们的位置和距离。",
+    mapPromoAnywhere: "不限地点",
+    inPersonEventsIn: "线下活动位于",
+    useMyLocation: "使用我的位置",
+    locating: "正在定位...",
+    locationDenied: "位置权限被拒绝。",
+    locationUnavailable: "无法获取你的位置。",
+    onlineExcludedNotice:
+      "{{count}} 个线上活动不在地图上 — 查看列表",
+    onlineExcludedNoticePlural:
+      "{{count}} 个线上活动不在地图上 — 查看列表",
+    onlineExcludedViewList: "查看列表",
+    hoverRowHint: "将鼠标悬停在行上可在地图中找到它",
+    inPersonCountLabel: "{{count}} 个线下活动",
+    inPersonCountLabelPlural: "{{count}} 个线下活动",
+    inPersonOnlyNote: "仅线下活动",
+    closePreview: "关闭预览",
+    viewDetails: "查看详情",
+    noInPersonEvents: "没有符合筛选条件的线下活动",
+    noInPersonEventsHint:
+      "请尝试选择其他地点，或切换回列表查看线上活动。",
+    clearLocationFilter: "显示所有地点",
+    switchToListView: "查看列表",
+    mapZoomIn: "放大地图",
+    mapZoomOut: "缩小地图",
+    geocodingPins: "正在定位场地...",
   },
 };

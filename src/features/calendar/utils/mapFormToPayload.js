@@ -39,6 +39,7 @@ export const mapFormToPayload = ({
   eventTopicId,
   latitude,
   longitude,
+  hadInitialCoords = false,
   isDraft,
 }) => {
   /** Split "cond1, cond2" → [{ conditionType:'', category:'', title:'cond1', description:'' }, …] */
@@ -114,6 +115,8 @@ export const mapFormToPayload = ({
   if (hasValidCoords && !isOnline) {
     payload.latitude = parsedLatitude;
     payload.longitude = parsedLongitude;
+  } else if (hadInitialCoords && (!hasValidCoords || isOnline)) {
+    payload.clearCoordinates = true;
   }
 
   if (isRecurring && frequency) {
