@@ -1,5 +1,6 @@
 import React from "react"
 import { AlertTriangle } from "lucide-react"
+import Skeleton from "@/shared/components/ui/indicators/Skeleton"
 
 /**
  * StorageBar — displays the user's recording storage usage as a visual progress bar.
@@ -35,14 +36,15 @@ const StorageBar = ({
 
   if (isLoading) {
     return (
-      <div className="w-full animate-pulse">
-        <div className="flex items-baseline mb-3">
-          <div className="h-8 w-24 rounded bg-gray-200" />
-          <div className="h-4 w-20 rounded bg-gray-200 ml-2" />
+      <div aria-hidden="true" className="w-full">
+        <div className="mb-2 flex h-9 items-end gap-2 pb-1">
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-3.5 w-24" />
         </div>
-        <div className="h-1.5 w-full bg-gray-100 rounded-full" />
-        <div className="mt-3 flex gap-4">
-          <div className="h-4 w-20 rounded bg-gray-200" />
+        <Skeleton className="h-2 w-full rounded-full" />
+        <div className="mt-4 flex h-4 items-center gap-1">
+          <Skeleton className="size-2 rounded-full" />
+          <Skeleton className="h-3 w-16" />
         </div>
       </div>
     )
@@ -55,7 +57,7 @@ const StorageBar = ({
         <span className="text-3xl text-gray-800 dark:text-white">
           {usedFormatted}
         </span>
-        <span className="text-sm text-gray-500 dark:text-neutral-400 ml-2">
+        <span className="text-sm text-secondary ml-2">
           {t?.recordings?.storage?.limit_used?.replace(
             "{{limit}}",
             limitFormatted,
@@ -74,15 +76,15 @@ const StorageBar = ({
       {/* Legend */}
       <div className="mt-4 flex items-center justify-between">
         <div className="flex items-center gap-4 text-xs font-medium text-gray-600 dark:text-neutral-300">
-          <div className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full ${barColor}`} />
+          <div className="flex items-center gap-1">
+            <div className={`w-2 h-2 rounded-full ${barColor}`} />
             <span>{t?.recordings?.storage?.title || "Recordings"}</span>
           </div>
         </div>
 
         {isQuotaExceeded && (
-          <div className="flex items-center gap-1.5 text-xs text-red-600">
-            <AlertTriangle className="h-3.5 w-3.5" />
+          <div className="flex items-center gap-1 text-xs text-red-600">
+            <AlertTriangle className="h-2 w-2" />
             <span>
               {t?.recordings?.storage?.quotaExceeded || "Storage full"}
             </span>

@@ -11,11 +11,9 @@ import {
 } from "lucide-react"
 import { formatDuration, formatFileSize } from "../utils/formatUtils"
 import { useTimezone } from "@/shared/hooks/useTimezone"
-import { FaGoogleDrive } from "react-icons/fa"
-import { useGoogleLogin } from "@react-oauth/google"
-import { useUploadRecordingToDriveMutation } from "@/store/api/recordingsApi"
 import toast from "react-hot-toast"
 import { RECORDING_STATUS } from "../constants/recordingStatus"
+import RecordingCardFrame from "./RecordingCardFrame"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
@@ -41,45 +39,6 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
     status === RECORDING_STATUS.PARTIAL_COMPLETED
   const hasFileSizeBytes = fileSizeBytes > 0
   const hasFile = isCompleted && fileUrl && hasFileSizeBytes
-
-  const [uploadToDrive, { isLoading: isUploading }] =
-    useUploadRecordingToDriveMutation()
-
-  const loginWithGoogle = useGoogleLogin({
-    scope: "https://www.googleapis.com/auth/drive.file",
-    onSuccess: async (tokenResponse) => {
-      const loadingToastId = toast.loading(
-        t?.recordings?.actions?.uploadingToDrive ||
-          "Đang tải lên Google Drive...",
-      )
-      try {
-        await uploadToDrive({
-          recordingId,
-          googleAccessToken: tokenResponse.access_token,
-        }).unwrap()
-        toast.success(
-          t?.recordings?.actions?.uploadDriveSuccess ||
-            "Đã lưu bản ghi vào Google Drive!",
-          { id: loadingToastId },
-        )
-      } catch (err) {
-        console.error("Upload to drive failed:", err)
-        toast.error(
-          err?.data?.message ||
-            t?.recordings?.actions?.uploadDriveFailed ||
-            "Tải lên thất bại",
-          { id: loadingToastId },
-        )
-      }
-    },
-    onError: (error) => {
-      console.error("Google Login failed", error)
-      toast.error(
-        t?.recordings?.actions?.googleLoginFailed ||
-          "Đăng nhập Google thất bại",
-      )
-    },
-  })
 
   const handleDownload = async (e) => {
     e.stopPropagation()
@@ -108,16 +67,16 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
   }
 
   return (
-    <div className="group flex flex-col gap-4 rounded-xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] min-h-[72px] px-4 py-4 sm:py-2 sm:flex-row sm:items-center sm:justify-between">
+    <RecordingCardFrame>
       {/* Left: metadata */}
-      <div className="flex flex-col">
+      <div className="flex min-w-0 flex-col gap-4 break-words sm:gap-0">
         {/* Top row: meeting ID & potential status badge */}
         <div className="flex items-center gap-2 flex-wrap">
           <span title={meetingId}>{meetingId}</span>
         </div>
 
         {/* Meta row: date, duration, size */}
-        <div className="flex items-center gap-4 text-sm text-[#606060] dark:text-[#AAAAAA] flex-wrap">
+        <div className="flex flex-col text-sm text-secondary sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
           <span className="flex items-center gap-2">
             <Calendar size={18} />
             {formatDateTime(createdAt)}
@@ -135,17 +94,15 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
         </div>
 
         {/* File unavailable warning */}
-        {isCompleted &&
-          !fileUrl &&
-          status !== RECORDING_STATUS.UPLOADED_TO_DRIVE && (
-            <div className="flex items-center gap-1.5 text-xs text-amber-600">
-              <AlertCircle className="h-3.5 w-3.5" />
-              <span>
-                {t?.recordings?.list?.fileUnavailable ||
-                  "File unavailable — recording may still be processing"}
-              </span>
-            </div>
-          )}
+        {isCompleted && !fileUrl && (
+          <div className="flex items-center gap-1.5 text-xs text-amber-600">
+            <AlertCircle className="h-3.5 w-3.5" />
+            <span>
+              {t?.recordings?.list?.fileUnavailable ||
+                "File unavailable — recording may still be processing"}
+            </span>
+          </div>
+        )}
 
         {/* Processing status warning */}
         {(status === "started" || status === "stopping") && (
@@ -160,62 +117,33 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
       </div>
 
       {/* Right: action buttons */}
-      <div className="flex items-center gap-2 flex-shrink-0">
-        {status === RECORDING_STATUS.UPLOADED_TO_DRIVE ? (
-          <div className="flex items-center gap-2 px-4 h-10 rounded-full bg-primaryBg dark:bg-[#242424] text-gray-800 dark:text-white text-sm">
-            <FaGoogleDrive size={20} />
-            {t?.recordings?.actions?.savedToDrive || "Saved to Drive"}
-          </div>
-        ) : (
-          <>
-            {/* Play */}
-            <IconButton
-              onClick={() => hasFile && onPlay?.(recording)}
-              disabled={!hasFile}
-              title={
-                hasFile
-                  ? t?.recordings?.actions?.play || "Play recording"
-                  : t?.recordings?.actions?.playUnavailable ||
-                    "File not available"
-              }
-            >
-              <Play />
-            </IconButton>
+      <div className="mt-auto flex shrink-0 items-center self-end sm:mt-0 sm:self-center">
+        {/* Play */}
+        <IconButton
+          onClick={() => hasFile && onPlay?.(recording)}
+          disabled={!hasFile}
+          title={
+            hasFile
+              ? t?.recordings?.actions?.play || "Play recording"
+              : t?.recordings?.actions?.playUnavailable || "File not available"
+          }
+        >
+          <Play />
+        </IconButton>
 
-            {/* Download */}
-            <IconButton
-              onClick={handleDownload}
-              disabled={!hasFile}
-              title={
-                hasFile
-                  ? t?.recordings?.actions?.download || "Download recording"
-                  : t?.recordings?.actions?.downloadUnavailable ||
-                    "File not available"
-              }
-            >
-              <Download />
-            </IconButton>
-
-            {/* Upload to Google Drive */}
-            <IconButton
-              onClick={() => loginWithGoogle()}
-              disabled={!hasFile || isUploading}
-              title={
-                hasFile
-                  ? t?.recordings?.actions?.uploadToDrive ||
-                    "Tải lên Google Drive"
-                  : t?.recordings?.actions?.uploadUnavailable ||
-                    "File không có sẵn"
-              }
-            >
-              {isUploading ? (
-                <Loader2 className="animate-spin text-blue-600" />
-              ) : (
-                <FaGoogleDrive />
-              )}
-            </IconButton>
-          </>
-        )}
+        {/* Download */}
+        <IconButton
+          onClick={handleDownload}
+          disabled={!hasFile}
+          title={
+            hasFile
+              ? t?.recordings?.actions?.download || "Download recording"
+              : t?.recordings?.actions?.downloadUnavailable ||
+                "File not available"
+          }
+        >
+          <Download />
+        </IconButton>
 
         {/* Delete */}
         <IconButton
@@ -225,7 +153,7 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
           <Trash2 />
         </IconButton>
       </div>
-    </div>
+    </RecordingCardFrame>
   )
 }
 

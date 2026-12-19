@@ -45,7 +45,6 @@ export default {
   filters: {
     all: "Tất cả",
     local: "Cục bộ",
-    drive: "Google Drive",
   },
   status: {
     completed: "hoàn thành",
@@ -80,14 +79,11 @@ export default {
     download: "Tải xuống bản ghi",
     downloadUnavailable: "Không có file",
     delete: "Xóa bản ghi",
-    savedToDrive: "Đã lưu trên Drive",
     startSuccess: "Đã bắt đầu ghi hình",
     stopSuccess: "Đã dừng ghi hình — đang tải lên…",
     deleteSuccess: "Đã xóa bản ghi",
     deleteFailed: "Không thể xóa bản ghi.",
     viewRecordings: "Xem bản ghi",
-    uploadingToDrive: "Đang tải lên Google Drive...",
-    uploadToDrive: "Tải lên Drive",
   },
   studentClass: {
     loading: "Đang tải danh sách video bài giảng...",

@@ -38,7 +38,6 @@ export default {
   filters: {
     all: "全部",
     local: "本地",
-    drive: "Google Drive",
   },
   status: {
     completed: "已完成",
@@ -73,14 +72,11 @@ export default {
     download: "下载录音",
     downloadUnavailable: "文件不可用",
     delete: "删除录音",
-    savedToDrive: "已保存到 Drive",
     startSuccess: "录音已开始",
     stopSuccess: "录音已停止 — 正在上传处理…",
     deleteSuccess: "录音已删除",
     deleteFailed: "无法删除录音。",
     viewRecordings: "查看录音",
-    uploadingToDrive: "正在上传到 Google Drive...",
-    uploadToDrive: "上传到 Drive",
   },
   studentClass: {
     loading: "正在加载课程录像...",

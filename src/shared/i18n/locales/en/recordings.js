@@ -44,7 +44,6 @@ export default {
   filters: {
     all: "All",
     local: "Local",
-    drive: "Google Drive",
   },
   status: {
     completed: "completed",
@@ -79,14 +78,11 @@ export default {
     download: "Download recording",
     downloadUnavailable: "File not available",
     delete: "Delete recording",
-    savedToDrive: "Saved to Drive",
     startSuccess: "Recording started",
     stopSuccess: "Recording stopped — processing upload…",
     deleteSuccess: "Recording deleted",
     deleteFailed: "Failed to delete recording.",
     viewRecordings: "View Recordings",
-    uploadingToDrive: "Uploading to Google Drive...",
-    uploadToDrive: "Upload to Drive",
   },
   studentClass: {
     loading: "Loading lecture videos...",
