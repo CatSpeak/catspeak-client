@@ -123,26 +123,26 @@ const DiscoveryMiniCalendar = ({
 
   const getCellToneClass = (cell) => {
     if (cell.isSelected) {
-      return "bg-[var(--cath-primary)] text-white font-bold rounded-lg shadow-sm";
+      return "bg-[var(--cath-primary)] text-white font-extrabold rounded-lg shadow-sm";
     }
     if (cell.isToday) {
-      return "border border-[var(--cath-primary)] rounded-lg font-bold text-neutral-900 dark:text-white";
+      return "border-2 border-[var(--cath-primary)] rounded-lg font-extrabold text-neutral-950 dark:border-rose-500 dark:text-white";
     }
-    if (!cell.isCurrentMonth) return "text-neutral-400 dark:text-neutral-600";
-    return "text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800";
+    if (!cell.isCurrentMonth) return "font-semibold text-neutral-400 dark:text-neutral-500";
+    return "font-bold text-neutral-950 dark:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800";
   };
 
   return (
     <section
       aria-label={tr("calendar.discovery.browseByDate")}
-      className={`rounded-2xl border bg-white dark:bg-neutral-900 p-4 shadow-sm transition-colors ${
+      className={`rounded-2xl bg-white dark:bg-neutral-900 p-4 shadow-sm transition-colors ${
         hasSelectedDate
-          ? "border-[var(--cath-primary)] ring-1 ring-[#990011]/15 dark:border-rose-500/80 dark:ring-rose-500/20"
-          : "border-neutral-200/80 dark:border-neutral-800"
+          ? "border-2 border-[var(--cath-primary)] dark:border-rose-500"
+          : "border-[1.5px] border-neutral-200 dark:border-neutral-700"
       } ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
+        <h3 className="text-[15px] font-extrabold leading-tight text-neutral-950 dark:text-white">
           {tr("calendar.discovery.browseByDate")}
         </h3>
         <div className="flex items-center gap-1">
@@ -152,9 +152,9 @@ const DiscoveryMiniCalendar = ({
             onClick={() => onPrevMonth?.()}
             className={NAV_BUTTON_CLASS}
           >
-            <ChevronLeft size={16} aria-hidden="true" />
+            <ChevronLeft size={16} strokeWidth={2.5} aria-hidden="true" />
           </button>
-          <span className="min-w-[84px] text-center text-xs font-semibold text-neutral-700 dark:text-neutral-200">
+          <span className="min-w-[84px] text-center text-xs font-bold text-neutral-900 dark:text-neutral-100">
             {monthLabel}
           </span>
           <button
@@ -163,7 +163,7 @@ const DiscoveryMiniCalendar = ({
             onClick={() => onNextMonth?.()}
             className={NAV_BUTTON_CLASS}
           >
-            <ChevronRight size={16} aria-hidden="true" />
+            <ChevronRight size={16} strokeWidth={2.5} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -185,10 +185,10 @@ const DiscoveryMiniCalendar = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onShowChange?.(option.value)}
-                className={`inline-flex min-h-[32px] items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
+                className={`inline-flex min-h-[32px] items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
                   isActive
-                    ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white"
-                    : "bg-transparent text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
+                    ? "bg-white text-neutral-950 shadow-sm dark:bg-neutral-950 dark:text-white"
+                    : "bg-transparent text-neutral-600 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"
                 }`}
               >
                 {tr(option.labelKey)}
@@ -202,7 +202,7 @@ const DiscoveryMiniCalendar = ({
         {weekdayLabels.map((label, index) => (
           <span
             key={`${label}-${index}`}
-            className="py-1 text-center text-[10px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400"
+            className="py-1 text-center text-[10px] font-extrabold uppercase tracking-wide text-neutral-600 dark:text-neutral-300"
           >
             {label}
           </span>
@@ -222,8 +222,8 @@ const DiscoveryMiniCalendar = ({
             onClick={() => {
               if (!cell.isPast) onSelectDate?.(cell.dateKey);
             }}
-            className={`flex h-9 flex-col items-center justify-center rounded-lg text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
-              cell.isPast ? "opacity-40 cursor-not-allowed" : ""
+            className={`flex h-9 flex-col items-center justify-center rounded-lg text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
+              cell.isPast ? "opacity-45 cursor-not-allowed" : ""
             } ${getCellToneClass(cell)}`}
           >
             <span>{cell.dayNumber}</span>
@@ -234,7 +234,7 @@ const DiscoveryMiniCalendar = ({
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-neutral-100 pt-2 text-[10px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-neutral-200/80 pt-2 text-[10px] font-medium text-neutral-600 dark:border-neutral-800 dark:text-neutral-300">
         <span className="inline-flex items-center gap-1">
           <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--cath-primary)]" />
           {tr("calendar.discovery.legend.hasEvents")}
@@ -252,27 +252,27 @@ const DiscoveryMiniCalendar = ({
           {tr("calendar.discovery.legend.saved")}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm border border-[var(--cath-primary)]" />
+          <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm border-[1.5px] border-[var(--cath-primary)] dark:border-rose-500" />
           {tr("calendar.discovery.legend.today")}
         </span>
       </div>
 
       {hasSelectedDate ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-neutral-800">
-          <p className="text-xs font-medium text-neutral-700 dark:text-neutral-200">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200/80 pt-2 dark:border-neutral-800">
+          <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">
             {tr("calendar.discovery.showingDateInResults", { date: selectedLabel })}{" "}
             <span aria-hidden="true">→</span>
           </p>
           <button
             type="button"
             onClick={() => onClearDate?.()}
-            className="inline-flex min-h-[32px] items-center rounded-lg px-2 text-xs font-semibold text-[var(--cath-primary)] transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-rose-400 dark:hover:bg-neutral-800"
+            className="inline-flex min-h-[32px] items-center rounded-lg px-2 text-xs font-bold text-[var(--cath-primary)] transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-rose-400 dark:hover:bg-neutral-800"
           >
             {tr("calendar.discovery.clearDate")}
           </button>
         </div>
       ) : (
-        <p className="mt-2 border-t border-neutral-100 pt-2 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+        <p className="mt-2 border-t border-neutral-200/80 pt-2 text-xs font-medium text-neutral-600 dark:border-neutral-800 dark:text-neutral-300">
           {tr("calendar.discovery.pickDayHint")}
         </p>
       )}

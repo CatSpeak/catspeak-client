@@ -40,14 +40,14 @@ const DiscoveryDayStrip = ({
   };
 
   return (
-    <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-neutral-200 bg-white p-1.5 dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="flex items-center gap-1 overflow-x-auto rounded-xl border-[1.5px] border-neutral-200 bg-white p-1.5 dark:border-neutral-700 dark:bg-neutral-900">
       <button
         type="button"
         aria-label={tr("calendar.discovery.prevWeek")}
         onClick={() => onPrevWeek?.()}
-        className="inline-flex h-8 w-8 md:h-8 md:w-7 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
+        className="inline-flex h-8 w-8 md:h-8 md:w-7 shrink-0 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-neutral-200 dark:hover:bg-neutral-800 dark:hover:text-white"
       >
-        <ChevronLeft size={16} aria-hidden="true" />
+        <ChevronLeft size={16} strokeWidth={2.5} aria-hidden="true" />
       </button>
 
       <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
@@ -82,24 +82,24 @@ const DiscoveryDayStrip = ({
               }`}
             >
               <span
-                className={`text-[10px] font-bold uppercase tracking-wide ${
+                className={`text-[10px] font-extrabold uppercase tracking-wide ${
                   cell.isSelected
                     ? "text-white dark:text-neutral-900"
-                    : "text-neutral-500 dark:text-neutral-400"
+                    : "text-neutral-600 dark:text-neutral-300"
                 }`}
               >
                 {weekdayLabel}
               </span>
-              <span className="text-sm font-bold leading-tight">
+              <span className="text-[15px] font-extrabold leading-tight">
                 {cell.dayNumber}
               </span>
               <span
                 className={`text-[10px] leading-tight ${
                   cell.isSelected
-                    ? "font-semibold text-white dark:text-neutral-900"
+                    ? "font-bold text-white dark:text-neutral-900"
                     : hasEvents
-                      ? "font-semibold text-[var(--cath-primary)]"
-                      : "text-neutral-500 dark:text-neutral-400"
+                      ? "font-bold text-[var(--cath-primary)]"
+                      : "font-medium text-neutral-500 dark:text-neutral-400"
                 }`}
               >
                 {countLabel}
@@ -113,9 +113,9 @@ const DiscoveryDayStrip = ({
         type="button"
         aria-label={tr("calendar.discovery.nextWeek")}
         onClick={() => onNextWeek?.()}
-        className="inline-flex h-8 w-8 md:h-8 md:w-7 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
+        className="inline-flex h-8 w-8 md:h-8 md:w-7 shrink-0 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] dark:text-neutral-200 dark:hover:bg-neutral-800 dark:hover:text-white"
       >
-        <ChevronRight size={16} aria-hidden="true" />
+        <ChevronRight size={16} strokeWidth={2.5} aria-hidden="true" />
       </button>
 
       <span
@@ -127,10 +127,10 @@ const DiscoveryDayStrip = ({
         type="button"
         aria-pressed={!selectedDateKey}
         onClick={() => onAllDates?.()}
-        className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
+        className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
           !selectedDateKey
             ? "bg-[var(--cath-primary)] text-white"
-            : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            : "border border-neutral-200 text-neutral-800 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"
         }`}
       >
         {tr("calendar.discovery.allDates")}
