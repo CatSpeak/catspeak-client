@@ -1,5 +1,9 @@
 export default {
   title: "Vocabulary Galaxy",
+  pageTitle: "My Vocabulary",
+  viewSwitcherLabel: "Vocabulary views",
+  tabGalaxy: "Galaxy",
+  tabNotebook: "Notebook",
   subtitle: "Explore vocabulary as stars, grouped into constellations by topic.",
   hint: "Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan",
   hintMouse: [

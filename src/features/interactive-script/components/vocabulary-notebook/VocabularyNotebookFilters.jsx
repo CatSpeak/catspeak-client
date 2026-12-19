@@ -57,13 +57,13 @@ export const VocabularyNotebookFilters = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto pb-2 sm:pb-0">
-        <Dropdown
+        {/* <Dropdown
           options={languageOptions}
           value={languageFilter}
           onChange={(val) => setLanguageFilter(val)}
           placeholder={v?.language || 'Ngôn ngữ'}
           dropdownClassName="w-48"
-        />
+        /> */}
 
         <Dropdown
           options={scriptOptions}

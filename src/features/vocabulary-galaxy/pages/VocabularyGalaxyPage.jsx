@@ -1,23 +1,16 @@
 import React, { Suspense, lazy, useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { BookOpen, Orbit, Sparkles } from "lucide-react"
-import {
-  AnimatePresence,
-  motion as Motion,
-  useReducedMotion,
-} from "framer-motion"
+import { motion as Motion, useReducedMotion } from "framer-motion"
 import { FEATURES } from "@/shared/config/featureFlags"
-import {
-  M3_MOTION,
-  getTabTransition,
-  tabContentVariants,
-} from "@/shared/constants/motion"
+import { getTabTransition, tabContentVariants } from "@/shared/constants/motion"
 import DueReminderBanner from "@/features/vocabulary-practice/components/DueReminderBanner"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import EmptyState from "@/shared/components/ui/indicators/EmptyState"
 import ErrorState from "@/shared/components/ui/indicators/ErrorState"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
+import Tabs from "@/shared/components/ui/navigation/Tabs"
 import { notebookPaths } from "@/features/ai-tutor/utils/flashcardReview"
 import GalaxyLoading from "../components/GalaxyLoading"
 import { useGalaxyWords } from "../hooks/useGalaxyWords"
@@ -71,7 +64,6 @@ const VocabularyGalaxyPage = () => {
   const isNotebook = searchParams.get("view") === VIEW_NOTEBOOK
   const view = isNotebook ? VIEW_NOTEBOOK : VIEW_GALAXY
   const g = t?.vocabularyGalaxy || {}
-  const reduceMotion = useReducedMotion()
 
   // View mở lúc vào trang thì hiện ngay; view mở sau mới chạy hiệu ứng vào.
   const [initialView] = useState(view)
@@ -84,55 +76,50 @@ const VocabularyGalaxyPage = () => {
 
   const data = useMock ? mock : real
 
-  const galaxyTitle =
-    g.title || t?.common?.vocabularyGalaxy || "Ngân hà từ vựng"
-  const notebookTitle = t?.vocabularyNotebook?.title || "Sổ từ vựng"
+  const viewTabs = [
+    { id: VIEW_GALAXY, 
+      label: g.vocabularyGalaxy || "Ngân hà từ vựng", 
+      icon: Orbit 
+    },
+    {
+      id: VIEW_NOTEBOOK,
+      label: g.vocabularyNotebook || "Sổ tay từ vựng",
+      icon: BookOpen,
+    },
+  ]
 
-  // Giữ nguyên các param khác chỉ bật/tắt "view".
-  const toggleView = () => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (isNotebook) next.delete("view")
-        else next.set("view", VIEW_NOTEBOOK)
-        return next
-      },
-      { replace: true },
-    )
+  // Mỗi lần đổi tab là một bước lịch sử để nút 
+  // Quay lại về đúng tab trước.
+  const changeView = (nextView) => {
+    if (nextView === view) return
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (nextView === VIEW_NOTEBOOK){ 
+        next.set("view", VIEW_NOTEBOOK)
+      } else {
+        next.delete("view")
+      }
+      return next
+    })
   }
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-3 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <PageTitle>
-            <AnimatePresence mode="wait" initial={false}>
-              <Motion.span
-                key={view}
-                className="inline-block"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : M3_MOTION.standard.effects.fast
-                }
-              >
-                {isNotebook ? notebookTitle : galaxyTitle}
-              </Motion.span>
-            </AnimatePresence>
-          </PageTitle>
-          <PillButton
-            variant="secondary"
-            startIcon={isNotebook ? <Orbit /> : <BookOpen />}
-            onClick={toggleView}
-            onMouseEnter={loadNotebook}
-            onFocus={loadNotebook}
-          >
-            {isNotebook ? galaxyTitle : notebookTitle}
-          </PillButton>
-        </div>
+      <div
+        role="group"
+        aria-label={g.viewSwitcherLabel}
+        className="px-4 pt-2"
+        onMouseEnter={loadNotebook}
+        onFocusCapture={loadNotebook}
+      >
+        <Tabs
+          tabs={viewTabs}
+          activeTab={view}
+          onChange={changeView}
+          fullWidth="responsive"
+          height="h-12"
+          iconSize={20}
+        />
       </div>
 
       {mounted[VIEW_NOTEBOOK] && (
@@ -155,7 +142,7 @@ const VocabularyGalaxyPage = () => {
           animateOnMount={initialView !== VIEW_GALAXY}
         >
           {!useMock && FEATURES.vocabPractice && (
-            <div className="-mt-1 px-4 pb-4 empty:hidden">
+            <div className="px-4 py-3 empty:hidden">
               <DueReminderBanner />
             </div>
           )}

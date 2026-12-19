@@ -72,7 +72,6 @@ export default {
     levelAssessment: "レベル診断",
     learningPath: "5日間学習ロードマップ",
     speakingRoom: "スピーキングルーム",
-    vocabularyNotebook: "単語帳",
     historyProgress: "履歴と進捗",
     vocabularyGalaxy: "語彙ギャラクシー",
     vocabularyPractice: "語彙練習",

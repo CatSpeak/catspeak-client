@@ -5,19 +5,18 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import PageTitle from "@/shared/components/ui/PageTitle"
 
-export const VocabularyNotebookHeader = ({ totalWords, hideTitle = false, onReview }) => {
+export const VocabularyNotebookHeader = ({ totalWords, onReview }) => {
   const { t } = useLanguage()
   const v = t.vocabularyNotebook
 
-  const breadcrumbItems = [
-    { label: t.nav?.home || "Trang chủ", href: "/" },
-    { label: v?.title || "Sổ từ vựng", href: "/workspace/vocabulary" },
-  ]
+  //tạm thời không còn dùng
+  // const breadcrumbItems = [
+  //   { label: t.nav?.home || "Trang chủ", href: "/" },
+  //   { label: v?.title || "Sổ từ vựng", href: "/workspace/vocabulary" },
+  // ]
 
   return (
-    <div className={`flex flex-col gap-4 p-4 ${hideTitle ? "pt-0" : ""}`}>
-      {!hideTitle && <PageTitle>{v?.title}</PageTitle>}
-
+    <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500 dark:text-neutral-400">
           {v?.subtitle}

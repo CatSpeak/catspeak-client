@@ -1,5 +1,9 @@
 export default {
   title: "Ngân hà từ vựng",
+  pageTitle: "Từ vựng của tôi",
+  viewSwitcherLabel: "Chế độ xem từ vựng",
+  tabGalaxy: "Ngân hà",
+  tabNotebook: "Sổ từ vựng",
   subtitle: "Khám phá từ vựng như những vì sao, gom thành từng chòm theo chủ đề.",
   hint: "Kéo để xoay · cuộn hoặc chụm 2 ngón để thu phóng · chuột phải hoặc 2 ngón để di chuyển",
   hintMouse: [

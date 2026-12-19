@@ -961,7 +961,9 @@ const routesConfig = [
               },
               {
                 path: "vocabulary",
-                element: (
+                element: FEATURES.vocabGalaxy ? (
+                  <Navigate to="/workspace/vocabulary-galaxy?view=notebook" replace />
+                ) : (
                   <LazyRoute>
                     <VocabularyNotebookPage />
                   </LazyRoute>

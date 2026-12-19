@@ -1,5 +1,9 @@
 export default {
   title: "語彙ギャラクシー",
+  pageTitle: "マイ単語",
+  viewSwitcherLabel: "単語の表示切替",
+  tabGalaxy: "ギャラクシー",
+  tabNotebook: "単語帳",
   subtitle: "語彙を星として探索し、トピックごとの星座にまとめます。",
   hint: "ドラッグで回転 · スクロールまたはピンチでズーム · 右ドラッグまたは2本指で移動",
   hintMouse: [

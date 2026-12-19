@@ -72,7 +72,6 @@ export default {
     levelAssessment: "Level Assessment",
     learningPath: "5-Day Learning Path",
     speakingRoom: "Speaking Room",
-    vocabularyNotebook: "Vocabulary Notebook",
     historyProgress: "History & Progress",
     vocabularyGalaxy: "Vocabulary Galaxy",
     vocabularyPractice: "Vocabulary Practice",

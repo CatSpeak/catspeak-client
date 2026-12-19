@@ -11,7 +11,7 @@ import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/Delete
 import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
-const VocabularyNotebookPage = ({ hideTitle = false }) => {
+const VocabularyNotebookPage = () => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
   const [reviewing, setReviewing] = useState(false)
@@ -46,13 +46,13 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
   }
 
   // Bản phác: ôn bằng dữ liệu cứng, chưa dùng danh sách từ của sổ.
-  if (reviewing) return <VocabularyReview onExit={() => setReviewing(false)} />
+  if (reviewing) 
+    return <VocabularyReview onExit={() => setReviewing(false)} />
 
   return (
     <div className="w-full">
       <VocabularyNotebookHeader
         totalWords={allWordsCount}
-        hideTitle={hideTitle}
         onReview={() => setReviewing(true)}
       />
 

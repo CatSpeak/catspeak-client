@@ -1,5 +1,9 @@
 export default {
   title: "词汇银河",
+  pageTitle: "我的词汇",
+  viewSwitcherLabel: "词汇视图",
+  tabGalaxy: "银河",
+  tabNotebook: "词汇本",
   subtitle: "把词汇当作星星探索，按主题聚成星座。",
   hint: "拖动旋转 · 滚轮或双指缩放 · 右键拖动或双指平移",
   hintMouse: [
