@@ -1,6 +1,8 @@
-import { Bookmark } from "lucide-react";
+import { Bookmark, Ticket } from "lucide-react";
 
 import { PillButton } from "@/shared/components/ui/buttons";
+import DiscoveryDayStrip from "./DiscoveryDayStrip";
+import DiscoveryEmptyDay from "./DiscoveryEmptyDay";
 import DiscoveryEventCard from "./DiscoveryEventCard";
 import { eventIdentity } from "../utils/discoveryResponse";
 
@@ -38,12 +40,22 @@ const DiscoveryEventsFeed = ({
   showSavedSignInPrompt = false,
   savedSignInTitle,
   savedSignInSubtitle,
+  showRegisteredSignInPrompt = false,
+  registeredSignInTitle,
+  registeredSignInSubtitle,
   signInButtonLabel,
   onSignInClick,
   onClearAll,
   clearAllLabel,
   emptyTitle,
   emptySubtitle,
+  isDayView = false,
+  dayViewEyebrow,
+  dayTitle,
+  dayStripProps = null,
+  activeChipsNode = null,
+  emptyDayProps = null,
+  mapPromoNode = null,
   getIsSaved,
   isBookmarkPending,
   onToggleBookmark,
@@ -107,11 +119,23 @@ const DiscoveryEventsFeed = ({
     savedSignInSubtitle ||
     discovery.savedSignInSubtitle ||
     "Save upcoming events to revisit them anytime.";
+  const registeredTitle =
+    registeredSignInTitle ||
+    discovery.registeredSignInTitle ||
+    "Sign in to see your registered events";
+  const registeredSubtitle =
+    registeredSignInSubtitle ||
+    discovery.registeredSignInSubtitle ||
+    "Your confirmed and waitlisted registrations will appear here once you sign in.";
   const signInLabel =
     signInButtonLabel || discovery.signInButton || "Sign in";
+  const showSignInPrompt = showSavedSignInPrompt || showRegisteredSignInPrompt;
+  const resolvedDayEyebrow =
+    dayViewEyebrow || discovery.browsingByDate || "Browsing by date";
+  const resolvedDayHeading = dayTitle || title;
 
   const showSortControl =
-    typeof onSortChange === "function" && !showSavedSignInPrompt;
+    typeof onSortChange === "function" && !showSignInPrompt;
 
   const renderEventCard = (event, key) => (
     <DiscoveryEventCard
@@ -134,16 +158,20 @@ const DiscoveryEventsFeed = ({
 
   return (
     <>
-      {showSavedSignInPrompt ? (
+      {showSignInPrompt ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#990011]/10 text-[#990011] dark:bg-red-400/10 dark:text-[#ff8a8a]">
-            <Bookmark size={22} aria-hidden="true" />
+            {showRegisteredSignInPrompt ? (
+              <Ticket size={22} aria-hidden="true" />
+            ) : (
+              <Bookmark size={22} aria-hidden="true" />
+            )}
           </span>
           <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
-            {savedTitle}
+            {showRegisteredSignInPrompt ? registeredTitle : savedTitle}
           </h2>
           <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
-            {savedSubtitle}
+            {showRegisteredSignInPrompt ? registeredSubtitle : savedSubtitle}
           </p>
           <PillButton onClick={() => onSignInClick?.()}>
             {signInLabel}
@@ -151,6 +179,23 @@ const DiscoveryEventsFeed = ({
         </div>
       ) : (
         <>
+          {isDayView && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--cath-primary,#990011)] dark:text-rose-400">
+                  {resolvedDayEyebrow}
+                </span>
+                {resolvedDayHeading && (
+                  <h2 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-white sm:text-2xl">
+                    {resolvedDayHeading}
+                  </h2>
+                )}
+              </div>
+              {dayStripProps && <DiscoveryDayStrip {...dayStripProps} />}
+              {activeChipsNode}
+            </div>
+          )}
+
           {showInitialLoading && (
             <div
               role="status"
@@ -181,35 +226,51 @@ const DiscoveryEventsFeed = ({
             </div>
           )}
 
-          {showEmpty && (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
-                {resolvedEmptyTitle}
-              </h2>
-              <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
-                {resolvedEmptySubtitle}
-              </p>
-              {isFiltered && (
-                <PillButton
-                  onClick={() => {
-                    if (typeof onClearAll === "function") {
-                      onClearAll();
-                    } else {
-                      onClearTopics?.();
-                    }
-                  }}
-                  variant="secondary"
-                >
-                  {typeof onClearAll === "function"
-                    ? resolvedClearAllLabel
-                    : discovery.clearTopics || "Clear topics"}
-                </PillButton>
-              )}
-            </div>
-          )}
+          {showEmpty &&
+            (isDayView && emptyDayProps ? (
+              <DiscoveryEmptyDay {...emptyDayProps} />
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
+                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
+                  {resolvedEmptyTitle}
+                </h2>
+                <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
+                  {resolvedEmptySubtitle}
+                </p>
+                {isFiltered && (
+                  <PillButton
+                    onClick={() => {
+                      if (typeof onClearAll === "function") {
+                        onClearAll();
+                      } else {
+                        onClearTopics?.();
+                      }
+                    }}
+                    variant="secondary"
+                  >
+                    {typeof onClearAll === "function"
+                      ? resolvedClearAllLabel
+                      : discovery.clearTopics || "Clear topics"}
+                  </PillButton>
+                )}
+              </div>
+            ))}
 
           {!showInitialLoading &&
             !showError &&
+            !showEmpty &&
+            isDayView &&
+            items.length > 0 && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {items.map((event, index) =>
+                  renderEventCard(event, `${eventIdentity(event)}-${index}`),
+                )}
+              </div>
+            )}
+
+          {!showInitialLoading &&
+            !showError &&
+            !isDayView &&
             weekGroups.map((group) => {
               const groupLabel =
                 weekGroupLabels[group.key] ||
@@ -240,6 +301,8 @@ const DiscoveryEventsFeed = ({
                 </section>
               );
             })}
+
+          {!showInitialLoading && !showError && mapPromoNode}
 
           {!showInitialLoading && !showError && items.length > 0 && (
             <div className="flex flex-col items-center gap-3 pt-2">
@@ -276,7 +339,7 @@ const DiscoveryEventsFeed = ({
             </div>
           )}
 
-          {!showInitialLoading && !showError && endedList.length > 0 && (
+          {!showInitialLoading && !showError && !isDayView && endedList.length > 0 && (
             <section
               aria-label={endedLabel}
               className="flex flex-col gap-3"

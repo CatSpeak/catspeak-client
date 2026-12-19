@@ -453,5 +453,61 @@ export default {
     emptyFilteredTitle: "一致するイベントがありません",
     emptyFilteredSubtitle:
       "検索条件を変更するか、フィルターの一部をクリアしてみてください。",
+    datePresets: {
+      any: "すべての日付",
+      today: "今日",
+      tomorrow: "明日",
+      thisWeekend: "今週末",
+      thisWeek: "今週",
+      nextWeek: "来週",
+      fromCalendar: "{{date}}（カレンダーから）",
+    },
+    browseByDate: "日付で探す",
+    prevMonth: "前の月",
+    nextMonth: "次の月",
+    prevWeek: "前の週",
+    nextWeek: "次の週",
+    legend: {
+      hasEvents: "イベントあり",
+      registered: "登録済み",
+      waitlisted: "キャンセル待ち",
+      saved: "保存済み",
+      today: "今日",
+    },
+    pickDayHint: "日付を選択して結果を絞り込みます。",
+    showingDateInResults: "結果に {{date}} を表示中",
+    clearDate: "日付をクリア",
+    browsingByDate: "日付で表示中",
+    allDates: "すべての日付",
+    noneShort: "なし",
+    dayEventCountOne: "{{count}} 件のイベント",
+    dayEventCountOther: "{{count}} 件のイベント",
+    emptyDayTitle: "{{date}} にイベントはありません",
+    emptyDaySubtitle:
+      "現在のフィルターではこの日に予定されているものはありません。イベントがある最も近い日に移動してください。",
+    closestDatesHeading: "イベントがある最も近い日付",
+    seeAllDates: "すべての日付を見る",
+    registeredTitle: "登録済みのイベント",
+    registeredOnlyChip: "登録済みのみ",
+    registeredSignInTitle:
+      "登録済みのイベントを見るにはログインしてください",
+    registeredSignInSubtitle:
+      "ログインすると、確認済みおよびキャンセル待ちの登録がここに表示されます。",
+    emptyRegisteredTitle: "登録したイベントはまだありません",
+    emptyRegisteredSubtitle:
+      "今後のイベントを探して登録すると、ここで予定を確認できます。",
+    waitlistedBadge: "キャンセル待ち (#{{position}})",
+    waitlistedBadgeNoPos: "キャンセル待ち",
+    mapPromoDayTitle: "この日の対面イベントを地図で見る",
+    mapPromoDayBody:
+      "{{date}} のフィルターに一致する対面イベント {{count}} 件。",
+    mapPromoDayBodyPlural:
+      "{{date}} のフィルターに一致する対面イベント {{count}} 件。",
+    mapPromoRegisteredBody:
+      "フィルターに一致する登録済みの対面イベント {{count}} 件。",
+    mapPromoRegisteredBodyPlural:
+      "フィルターに一致する登録済みの対面イベント {{count}} 件。",
+    showHelperRegistered:
+      "確認済みおよびキャンセル待ちのイベントを表示します。",
   },
 }

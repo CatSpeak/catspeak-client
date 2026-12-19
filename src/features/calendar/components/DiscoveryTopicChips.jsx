@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { MapPin, Search, SlidersHorizontal, Video, X } from "lucide-react";
 
+import { formatShortDateLabel, isIsoDateKey } from "../utils/discoveryDateUtils";
 import { getTopicLabel, getTopicSubtitle } from "../utils/discoveryUtils";
 import {
   getAllTopicsFacetCount,
@@ -22,6 +23,62 @@ const FORMAT_PILL_INACTIVE =
 
 const OPTION_CLASSES =
   "bg-white text-neutral-900 dark:bg-[#1a1a1a] dark:text-neutral-100";
+
+export const DiscoveryActiveFilterChips = ({
+  chips = [],
+  activeFiltersLabel = "Active filters",
+  removeFilterTemplate = "Remove filter: {{label}}",
+  clearAllLabel = "Clear all",
+  onRemoveChip,
+  onClearAll,
+}) => {
+  const filterChips = Array.isArray(chips) ? chips.filter(Boolean) : [];
+  if (filterChips.length === 0) return null;
+
+  return (
+    <div
+      role="region"
+      aria-label={activeFiltersLabel}
+      className="flex flex-wrap items-center gap-2"
+    >
+      {filterChips.map((chip, index) => {
+        const chipLabel =
+          typeof chip === "string" ? chip : chip?.label || "";
+        const removeLabel = removeFilterTemplate.replace(
+          "{{label}}",
+          chipLabel,
+        );
+        const chipKey =
+          typeof chip === "string"
+            ? `${chipLabel}-${index}`
+            : chip?.id ?? chip?.key ?? `${chipLabel}-${index}`;
+        return (
+          <span
+            key={chipKey}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-neutral-200 bg-white pl-3 pr-0.5 text-xs font-semibold text-neutral-800 shadow-sm dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100"
+          >
+            <span>{chipLabel}</span>
+            <button
+              type="button"
+              onClick={() => onRemoveChip?.(chip)}
+              aria-label={removeLabel}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </span>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => onClearAll?.()}
+        className="inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-semibold text-[var(--cath-primary,#990011)] transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-red-300 dark:hover:bg-neutral-800"
+      >
+        {clearAllLabel}
+      </button>
+    </div>
+  );
+};
 
 const normalizeCities = (cities) => {
   const result = [];
@@ -54,6 +111,8 @@ const DiscoveryTopicChips = ({
   onCityChange,
   format = "all",
   onFormatChange,
+  dateValue = "",
+  onDateChange,
   activeFilterChips = [],
   onRemoveChip,
   onClearAll,
@@ -69,14 +128,24 @@ const DiscoveryTopicChips = ({
     discovery.inPersonLocation || discovery.locationPlaceholder || "Location";
   const allLocationsLabel = discovery.allLocations || "All locations";
   const dateLabel = discovery.datePlaceholder || "Date";
-  const dateComingSoonLabel =
-    discovery.dateComingSoon || "Date filter is coming soon.";
+  const datePresets = discovery.datePresets || {};
+  const readDateLabel = (key, fallback) => datePresets[key] || (typeof t === "function" ? t(`calendar.discovery.datePresets.${fallback}`) : "");
+  const selectedDateValue = typeof dateValue === "string" ? dateValue : "";
+  const dateShortLabel = isIsoDateKey(selectedDateValue) ? formatShortDateLabel(selectedDateValue, lang) : "";
+  const datePresetOptions = [
+    ["", "any"], ["today", "today"], ["tomorrow", "tomorrow"],
+    ["this_weekend", "thisWeekend"], ["this_week", "thisWeek"], ["next_week", "nextWeek"],
+  ].map(([value, key]) => ({ value, label: readDateLabel(key, key) }));
+  if (dateShortLabel) {
+    const dateFromCalendarLabel = typeof t === "function"
+      ? t("calendar.discovery.datePresets.fromCalendar", { date: dateShortLabel })
+      : (datePresets.fromCalendar || "").replace("{{date}}", dateShortLabel);
+    datePresetOptions.push({ value: selectedDateValue, label: dateFromCalendarLabel });
+  }
   const formatLabel = discovery.formatPlaceholder || "Format";
   const formatAll = discovery.format?.all || "All formats";
   const formatOnline = discovery.format?.online || "Online";
   const formatInPerson = discovery.format?.inPerson || "In person";
-  const comingSoonLabel =
-    discovery.searchComingSoon || "Search and advanced filters are coming soon.";
   const filtersLabel = discovery.filtersButton || "Filters";
   const activeFiltersLabel = discovery.activeFilters || "Active filters";
   const clearAllLabel = discovery.clearAll || "Clear all";
@@ -151,7 +220,7 @@ const DiscoveryTopicChips = ({
           )}
         </form>
 
-        <div className="border-t border-neutral-200 p-2 dark:border-neutral-800 lg:order-last lg:flex lg:items-center lg:border-t-0 lg:p-1.5">
+        <div className="order-last border-t border-neutral-200 p-2 dark:border-neutral-800 lg:flex lg:items-center lg:border-t-0 lg:p-1.5">
           <button
             type="submit"
             form={searchFormId}
@@ -163,7 +232,7 @@ const DiscoveryTopicChips = ({
           </button>
         </div>
 
-        <div className="flex min-h-[52px] shrink-0 flex-col justify-center px-3.5 py-2 lg:w-[200px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
+        <div className="flex min-h-[52px] shrink-0 flex-col justify-center px-3.5 py-2 lg:w-[180px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
           <span
             aria-hidden="true"
             className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
@@ -191,7 +260,7 @@ const DiscoveryTopicChips = ({
           </select>
         </div>
 
-        <div className="flex min-h-[52px] shrink-0 flex-col justify-center border-t border-neutral-200 px-3.5 py-2 dark:border-neutral-800 lg:w-[155px] lg:border-t-0 lg:border-l">
+        <div className="flex min-h-[52px] shrink-0 flex-col justify-center border-t border-neutral-200 px-3.5 py-2 dark:border-neutral-800 lg:w-[225px] lg:border-t-0 lg:border-l">
           <span
             aria-hidden="true"
             className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
@@ -199,20 +268,13 @@ const DiscoveryTopicChips = ({
             {dateLabel}
           </span>
           <select
-            disabled
             aria-label={dateLabel}
-            aria-describedby="discovery-date-hint"
-            title={comingSoonLabel}
-            defaultValue=""
-            className="h-7 w-full rounded bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-neutral-100"
+            value={selectedDateValue}
+            onChange={(event) => onDateChange?.(event.target.value)}
+            className="min-h-[30px] w-full truncate whitespace-nowrap rounded bg-transparent py-0 pr-6 text-sm font-semibold leading-tight text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-100 dark:focus-visible:ring-red-400"
           >
-            <option value="" className={OPTION_CLASSES}>
-              {dateLabel}
-            </option>
+            {datePresetOptions.map((option) => <option key={option.value} value={option.value} className={OPTION_CLASSES}>{option.label}</option>)}
           </select>
-          <span id="discovery-date-hint" className="sr-only">
-            {dateComingSoonLabel}
-          </span>
         </div>
       </div>
 
@@ -341,49 +403,14 @@ const DiscoveryTopicChips = ({
         </div>
       </div>
 
-      {filterChips.length > 0 && (
-        <div
-          role="region"
-          aria-label={activeFiltersLabel}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {filterChips.map((chip, index) => {
-            const chipLabel =
-              typeof chip === "string" ? chip : chip?.label || "";
-            const removeLabel = removeFilterTemplate.replace(
-              "{{label}}",
-              chipLabel,
-            );
-            const chipKey =
-              typeof chip === "string"
-                ? `${chipLabel}-${index}`
-                : chip?.id ?? chip?.key ?? `${chipLabel}-${index}`;
-            return (
-              <span
-                key={chipKey}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-neutral-200 bg-white pl-3 pr-0.5 text-xs font-semibold text-neutral-800 shadow-sm dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100"
-              >
-                <span>{chipLabel}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveChip?.(chip)}
-                  aria-label={removeLabel}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </span>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => onClearAll?.()}
-            className="inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-semibold text-[var(--cath-primary,#990011)] transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-red-300 dark:hover:bg-neutral-800"
-          >
-            {clearAllLabel}
-          </button>
-        </div>
-      )}
+      <DiscoveryActiveFilterChips
+        chips={filterChips}
+        activeFiltersLabel={activeFiltersLabel}
+        removeFilterTemplate={removeFilterTemplate}
+        clearAllLabel={clearAllLabel}
+        onRemoveChip={onRemoveChip}
+        onClearAll={onClearAll}
+      />
     </div>
   );
 };

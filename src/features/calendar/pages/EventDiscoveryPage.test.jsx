@@ -13,7 +13,12 @@ const mocks = vi.hoisted(() => ({
   discoverArgs: null,
   discoverOptions: null,
   discoverFetching: false,
+  discoverIsError: false,
+  discoverError: null,
   discoverData: { events: [], total: 0, hasMore: false, topicFacets: {} },
+  countsArgs: null,
+  countsOptions: null,
+  countsData: { counts: [] },
   topicsData: { items: [] },
   triggerDiscover: vi.fn(),
   createEvent: vi.fn(),
@@ -64,10 +69,23 @@ vi.mock("react-hot-toast", () => ({
 }))
 vi.mock("@/store/api/eventsApi", () => ({
   useGetEventTopicsQuery: () => ({ data: mocks.topicsData }),
+  useGetEventCountsQuery: (args, options) => {
+    mocks.countsArgs = args
+    mocks.countsOptions = options
+    return { data: mocks.countsData, isFetching: false }
+  },
   useDiscoverEventsQuery: (args, options) => {
     mocks.discoverArgs = args
     mocks.discoverOptions = options
-    return { data: mocks.discoverData, currentData: mocks.discoverData, isLoading: false, isFetching: mocks.discoverFetching, isError: false, refetch: vi.fn() }
+    return {
+      data: mocks.discoverData,
+      currentData: mocks.discoverData,
+      isLoading: false,
+      isFetching: mocks.discoverFetching,
+      isError: mocks.discoverIsError,
+      error: mocks.discoverError,
+      refetch: vi.fn(),
+    }
   },
   useLazyDiscoverEventsQuery: () => [mocks.triggerDiscover],
   useCreateEventMutation: () => [mocks.createEvent, { isLoading: false }],
@@ -237,6 +255,11 @@ describe("CalendarPage Event Discovery", () => {
     mocks.discoverArgs = null
     mocks.discoverOptions = null
     mocks.discoverFetching = false
+    mocks.discoverIsError = false
+    mocks.discoverError = null
+    mocks.countsArgs = null
+    mocks.countsOptions = null
+    mocks.countsData = { counts: [] }
     mocks.topicsData = { items: DEFAULT_TOPICS }
     mocks.discoverData = {
       events: [
@@ -712,6 +735,229 @@ describe("CalendarPage Event Discovery", () => {
     act(() => dialog.querySelector('button[aria-label="Close filters"]').click())
     expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(document.body.style.overflow).toBe("")
+  })
+
+  describe("Date Browse, Day View & Show: Registered", () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date("2026-12-16T12:00:00Z"))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it("disables past dates in the mini-calendar and enables today and upcoming dates", () => {
+      mounted = mountRoute(<CalendarPage />)
+      const aside = mounted.container.querySelector("aside")
+      const pastBtn = aside.querySelector('button[data-date="2026-12-15"]')
+      const todayBtn = aside.querySelector('button[data-date="2026-12-16"]')
+      const futureBtn = aside.querySelector('button[data-date="2026-12-22"]')
+
+      expect(pastBtn?.disabled).toBe(true)
+      expect(todayBtn?.disabled).toBe(false)
+      expect(todayBtn?.getAttribute("aria-current")).toBe("date")
+      expect(futureBtn?.disabled).toBe(false)
+    })
+
+    it("syncs mini-calendar click to ?date=YYYY-MM-DD, DATE dropdown, Frame A2 week strip, and omits date from daily-counts", () => {
+      mocks.countsData = {
+        counts: [
+          { date: "2026-12-22", totalEvents: 2 },
+          { date: "2026-12-24", totalEvents: 1 },
+        ],
+      }
+      mounted = mountRoute(<CalendarPage />)
+      const { container } = mounted
+      const aside = container.querySelector("aside")
+
+      act(() => aside.querySelector('button[data-date="2026-12-22"]').click())
+
+      expect(mocks.discoverArgs.date).toBe("2026-12-22")
+      expect(mocks.discoverArgs.dateFrom).toBeUndefined()
+      expect(mocks.discoverArgs.dateTo).toBeUndefined()
+      expect(mocks.countsArgs).not.toHaveProperty("date")
+
+      const dateSelect = container.querySelector('select[aria-label="Date"]')
+      expect(dateSelect.value).toBe("2026-12-22")
+      expect(dateSelect.selectedOptions[0].textContent).toContain("(from calendar)")
+
+      expect(container.textContent).toContain(enCalendar.discovery.browsingByDate)
+      expect(container.textContent).toContain("Tuesday, December 22")
+      expect(findBtn(container, enCalendar.discovery.allDates)).not.toBeUndefined()
+      expect(container.querySelector('#discovery-week-thisWeek')).toBeNull()
+      expect(container.querySelectorAll('[role="region"][aria-label="Active filters"]')).toHaveLength(1)
+    })
+
+    it("sends resolved dateFrom/dateTo to discoverEvents when selecting a DATE preset", () => {
+      mounted = mountRoute(<CalendarPage />)
+      const dateSelect = mounted.container.querySelector('select[aria-label="Date"]')
+
+      act(() => {
+        setNativeValue(dateSelect, "today")
+        dateSelect.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+      expect(mocks.discoverArgs.date).toBeUndefined()
+      expect(mocks.discoverArgs.dateFrom).toBe("2026-12-16")
+      expect(mocks.discoverArgs.dateTo).toBe("2026-12-16")
+
+      act(() => {
+        setNativeValue(dateSelect, "this_weekend")
+        dateSelect.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+      expect(mocks.discoverArgs.date).toBeUndefined()
+      expect(mocks.discoverArgs.dateFrom).toBe("2026-12-19")
+      expect(mocks.discoverArgs.dateTo).toBe("2026-12-20")
+      expect(
+        mounted.container.querySelector('[role="region"][aria-label="Active filters"]').textContent,
+      ).toContain(enCalendar.discovery.datePresets.thisWeekend)
+    })
+
+    it("renders Frame A3 empty day with closest upcoming prev/next jumps and resets on See all dates", () => {
+      mocks.discoverData = { events: [], total: 0, hasMore: false, topicFacets: {} }
+      mocks.countsData = {
+        counts: [
+          { date: "2026-12-10", totalEvents: 5 },
+          { date: "2026-12-18", totalEvents: 2 },
+          { date: "2026-12-26", totalEvents: 3 },
+        ],
+      }
+      mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?date=2026-12-22")
+      const { container } = mounted
+
+      expect(container.textContent).toContain("No events on Tuesday, December 22")
+      const emptySection = Array.from(container.querySelectorAll("section")).find(
+        (s) => s.querySelector(":scope > h3")?.textContent?.includes("No events on Tuesday, December 22"),
+      )
+      expect(emptySection).not.toBeUndefined()
+      expect(emptySection.querySelector('button[data-date="2026-12-10"]')).toBeNull()
+      const prevJump = emptySection.querySelector('button[data-date="2026-12-18"]')
+      const nextJump = emptySection.querySelector('button[data-date="2026-12-26"]')
+      expect(prevJump?.textContent).toContain("[2]")
+      expect(nextJump?.textContent).toContain("[3]")
+
+      act(() => nextJump.click())
+      expect(mocks.discoverArgs.date).toBe("2026-12-26")
+
+      act(() => findBtn(container, enCalendar.discovery.seeAllDates).click())
+      expect(mocks.discoverArgs.date).toBeUndefined()
+      expect(findBtn(container, enCalendar.discovery.allDates)).toBeUndefined()
+    })
+
+    it("wires Show: Registered for authenticated users with CONFIRMED/WAITLISTED badges and calendar markers", () => {
+      mocks.isAuthenticated = true
+      mocks.countsData = {
+        counts: [
+          { date: "2026-12-18", totalEvents: 1, registeredEvents: 1, waitlistedEvents: 0 },
+          { date: "2026-12-20", totalEvents: 1, registeredEvents: 0, waitlistedEvents: 1 },
+        ],
+      }
+      mocks.discoverData = {
+        events: [
+          {
+            eventId: 401,
+            occurrenceId: 501,
+            title: "Confirmed Meetup",
+            startTime: "2026-12-18T10:00:00Z",
+            registrationStatus: "CONFIRMED",
+            isRegistered: true,
+            isOnline: true,
+          },
+          {
+            eventId: 402,
+            occurrenceId: 502,
+            title: "Waitlisted Meetup",
+            startTime: "2026-12-20T10:00:00Z",
+            registrationStatus: "WAITLISTED",
+            waitlistPosition: 2,
+            isOnline: true,
+          },
+        ],
+        total: 2,
+        hasMore: false,
+        topicFacets: { all: 2 },
+      }
+
+      mounted = mountRoute(<CalendarPage />)
+      const { container } = mounted
+      const aside = container.querySelector("aside")
+      const showGroup = aside.querySelector('[role="group"][aria-label="Show"]')
+      const registeredBtn = Array.from(showGroup.querySelectorAll("button")).find(
+        (b) => b.textContent.trim() === enCalendar.discovery.show.registered,
+      )
+
+      act(() => registeredBtn.click())
+
+      expect(mocks.discoverArgs.show).toBe("registered")
+      expect(mocks.countsArgs.show).toBe("registered")
+      expect(container.querySelector("h1").textContent).toBe(enCalendar.discovery.registeredTitle)
+      expect(
+        container.querySelector('[role="region"][aria-label="Active filters"]').textContent,
+      ).toContain(enCalendar.discovery.registeredOnlyChip)
+
+      const confirmedCard = findEventCard(container, "Confirmed Meetup")
+      expect(confirmedCard.textContent).toContain("Registered")
+      expect(confirmedCard.querySelector("svg.w-3.h-3")).not.toBeNull()
+
+      const waitlistedCard = findEventCard(container, "Waitlisted Meetup")
+      expect(waitlistedCard.textContent).toContain("Waitlisted (#2)")
+
+      expect(
+        aside.querySelector('button[data-date="2026-12-18"] [data-marker="registered"]'),
+      ).not.toBeNull()
+      expect(
+        aside.querySelector('button[data-date="2026-12-20"] [data-marker="waitlisted"]'),
+      ).not.toBeNull()
+    })
+
+    it("gates Show: Registered for guests with a sign-in prompt and skips both discovery and daily-counts queries", () => {
+      mocks.isAuthenticated = false
+      mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=registered")
+
+      expect(mocks.discoverOptions?.skip).toBe(true)
+      expect(mocks.countsOptions?.skip).toBe(true)
+      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInTitle)
+      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInSubtitle)
+      expect(mounted.container.textContent).not.toContain("HSK Prep Night")
+
+      const signInBtn = findBtn(mounted.container, enCalendar.discovery.signInButton)
+      act(() => signInBtn.click())
+      expect(mocks.openAuthModal).toHaveBeenCalledWith(
+        "login",
+        "/en/cat-speak/calendar?show=registered",
+      )
+
+      cleanupMount(mounted)
+      mounted = null
+      mocks.openAuthModal.mockReset()
+      mounted = mountRoute(<CalendarPage />)
+      const showGroup = mounted.container
+        .querySelector("aside")
+        .querySelector('[role="group"][aria-label="Show"]')
+      const registeredBtn = Array.from(showGroup.querySelectorAll("button")).find(
+        (b) => b.textContent.trim() === enCalendar.discovery.show.registered,
+      )
+      act(() => registeredBtn.click())
+      expect(mocks.discoverOptions?.skip).toBe(true)
+      expect(mocks.countsOptions?.skip).toBe(true)
+      expect(mocks.openAuthModal).toHaveBeenCalledWith(
+        "login",
+        "/en/cat-speak/calendar?show=registered",
+      )
+    })
+
+    it("falls back to the Frame A4 Sign-In Prompt instead of an error card when show=registered gets 401 on a stale session", () => {
+      mocks.isAuthenticated = true
+      mocks.discoverIsError = true
+      mocks.discoverError = { status: 401 }
+
+      mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=registered")
+
+      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInTitle)
+      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInSubtitle)
+      expect(findBtn(mounted.container, enCalendar.discovery.signInButton)).not.toBeUndefined()
+      expect(mounted.container.textContent).not.toContain(enCalendar.discovery.errorTitle)
+    })
   })
 })
 

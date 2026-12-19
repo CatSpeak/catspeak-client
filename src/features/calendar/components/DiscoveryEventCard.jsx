@@ -4,7 +4,7 @@ import {
   Bookmark,
   Briefcase,
   CalendarDays,
-  CheckCircle2,
+  Check,
   Clock,
   Globe,
   GraduationCap,
@@ -31,6 +31,7 @@ import {
   getTopicLabel,
   getTopicSubtitle,
   isSafeHttpUrl,
+  translateKey,
 } from "../utils/discoveryUtils";
 
 const TOPIC_ICONS = {
@@ -155,23 +156,47 @@ const DiscoveryEventCard = ({
   const registrationStatus = String(
     event?.registrationStatus || "",
   ).toUpperCase();
-  const isConfirmed =
-    Boolean(event?.isRegistered) && registrationStatus === "CONFIRMED";
   const isWaitlisted =
     registrationStatus === "WAITLISTED" || Boolean(event?.isWaitlisted);
-  const waitlistPosition =
+  const isConfirmed =
+    !isWaitlisted &&
+    (registrationStatus === "CONFIRMED" ||
+      (Boolean(event?.isRegistered) &&
+        (!registrationStatus || registrationStatus === "CONFIRMED")));
+  const rawWaitlistPosition =
     event?.waitlistPosition ??
     event?.waitlistNumber ??
     event?.queuePosition ??
     null;
-  const waitlistedLabel =
-    waitlistPosition !== null && waitlistPosition !== ""
-      ? `${t?.calendar?.discovery?.waitlisted || "Waitlisted"} (#${waitlistPosition})`
-      : t?.calendar?.discovery?.waitlisted || "Waitlisted";
+  const waitlistPosition = Number(rawWaitlistPosition);
+  const hasWaitlistPosition =
+    rawWaitlistPosition !== null &&
+    rawWaitlistPosition !== "" &&
+    Number.isFinite(waitlistPosition) &&
+    waitlistPosition > 0;
+  const discovery = t?.calendar?.discovery || {};
+  const registeredLabel = translateKey(
+    t,
+    "calendar.discovery.registered",
+    undefined,
+    "Registered",
+  );
+  const waitlistedLabel = hasWaitlistPosition
+    ? translateKey(
+        t,
+        "calendar.discovery.waitlistedBadge",
+        { position: waitlistPosition },
+        `Waitlisted (#${waitlistPosition})`,
+      )
+    : translateKey(
+        t,
+        "calendar.discovery.waitlistedBadgeNoPos",
+        undefined,
+        discovery.waitlisted || "Waitlisted",
+      );
 
   const isEnded = Boolean(event?.isEnded);
   const savedState = Boolean(isSaved);
-  const discovery = t?.calendar?.discovery || {};
   const endedLabel = discovery.endedBadge || "Ended";
   const savedBadgeLabel = discovery.savedBadge || "Saved";
   const saveLabel = savedState
@@ -306,14 +331,14 @@ const DiscoveryEventCard = ({
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
             {isConfirmed && (
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-semibold leading-none text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                <CheckCircle2 size={12} aria-hidden="true" />
-                {t?.calendar?.discovery?.registered || "Registered"}
+                <Check className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+                {registeredLabel}
               </span>
             )}
 
             {isWaitlisted && (
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-semibold leading-none text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                <Hourglass size={12} aria-hidden="true" />
+                <Hourglass className="w-3 h-3" aria-hidden="true" />
                 {waitlistedLabel}
               </span>
             )}

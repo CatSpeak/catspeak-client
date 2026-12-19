@@ -448,6 +448,60 @@ export default {
     emptyFilteredTitle: "No matching events",
     emptyFilteredSubtitle:
       "Try adjusting your search or clearing some filters.",
+    datePresets: {
+      any: "Any date",
+      today: "Today",
+      tomorrow: "Tomorrow",
+      thisWeekend: "This weekend",
+      thisWeek: "This week",
+      nextWeek: "Next week",
+      fromCalendar: "{{date}} (from calendar)",
+    },
+    browseByDate: "Browse by date",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    prevWeek: "Previous week",
+    nextWeek: "Next week",
+    legend: {
+      hasEvents: "Has events",
+      registered: "Registered",
+      waitlisted: "Waitlisted",
+      saved: "Saved",
+      today: "Today",
+    },
+    pickDayHint: "Pick a day to filter the results by date.",
+    showingDateInResults: "Showing {{date}} in the results",
+    clearDate: "Clear date",
+    browsingByDate: "Browsing by date",
+    allDates: "All dates",
+    noneShort: "none",
+    dayEventCountOne: "{{count}} event",
+    dayEventCountOther: "{{count}} events",
+    emptyDayTitle: "No events on {{date}}",
+    emptyDaySubtitle:
+      "Nothing is scheduled that day with your current filters. Jump to the closest day that has something on.",
+    closestDatesHeading: "Closest dates with events",
+    seeAllDates: "See all dates",
+    registeredTitle: "Your registered events",
+    registeredOnlyChip: "Registered only",
+    registeredSignInTitle: "Sign in to see your registered events",
+    registeredSignInSubtitle:
+      "Your confirmed and waitlisted registrations will appear here once you sign in.",
+    emptyRegisteredTitle: "No registered events yet",
+    emptyRegisteredSubtitle:
+      "Browse upcoming events and register to keep track of your schedule here.",
+    waitlistedBadge: "Waitlisted (#{{position}})",
+    waitlistedBadgeNoPos: "Waitlisted",
+    mapPromoDayTitle: "See this day's in-person events on a map",
+    mapPromoDayBody:
+      "{{count}} in-person event matching your filters on {{date}}.",
+    mapPromoDayBodyPlural:
+      "{{count}} in-person events matching your filters on {{date}}.",
+    mapPromoRegisteredBody:
+      "{{count}} registered in-person event matches your filters.",
+    mapPromoRegisteredBodyPlural:
+      "{{count}} registered in-person events match your filters.",
+    showHelperRegistered: "Show your confirmed and waitlisted events.",
   },
 };
 

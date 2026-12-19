@@ -35,6 +35,10 @@ vi.mock("@/store/api/eventsApi", () => ({
       ],
     },
   }),
+  useGetEventCountsQuery: () => ({
+    data: { counts: [] },
+    isFetching: false,
+  }),
   useDiscoverEventsQuery: (args) => {
     state.discoverArgs = args
     const payload = {

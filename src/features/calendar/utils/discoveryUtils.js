@@ -1,3 +1,9 @@
+import {
+  formatShortDateLabel,
+  isDatePreset,
+  isIsoDateKey,
+} from "./discoveryDateUtils";
+
 export const EVENT_TOPIC_SLUGS = [
   "exam-prep",
   "language-exchange",
@@ -72,6 +78,27 @@ const TOPIC_TILE_GRADIENT_CLASSES = {
 const normalizeToken = (value) =>
   typeof value === "string" ? value.trim().toLowerCase() : "";
 
+export const translateKey = (t, key, options, fallback) => {
+  if (typeof t === "function") return t(key, options);
+  let current = t;
+  for (const part of String(key || "").split(".")) {
+    if (!current || typeof current !== "object") {
+      current = undefined;
+      break;
+    }
+    current = current[part];
+  }
+  if (typeof current !== "string") {
+    return fallback !== undefined ? fallback : key;
+  }
+  if (!options || typeof options !== "object") return current;
+  return current.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+    options[name] !== undefined && options[name] !== null
+      ? String(options[name])
+      : "",
+  );
+};
+
 const humanizeSlug = (slug) =>
   normalizeToken(slug)
     .split("-")
@@ -82,7 +109,12 @@ const humanizeSlug = (slug) =>
 export const getTopicLabel = (slug, t) => {
   const key = normalizeToken(slug);
   if (!key) return "";
-  const translated = t?.calendar?.discovery?.topics?.[key]?.label;
+  const translated = translateKey(
+    t,
+    `calendar.discovery.topics.${key}.label`,
+    undefined,
+    "",
+  );
   if (typeof translated === "string" && translated.trim()) return translated;
   return TOPIC_FALLBACK_LABELS[key] || humanizeSlug(key) || key;
 };
@@ -90,8 +122,12 @@ export const getTopicLabel = (slug, t) => {
 export const getTopicSubtitle = (slug, lang, t) => {
   if (normalizeToken(slug) !== "exam-prep") return null;
   const languageKey = normalizeToken(lang) || "vi";
-  const translated =
-    t?.calendar?.discovery?.topics?.["exam-prep"]?.subtitle?.[languageKey];
+  const translated = translateKey(
+    t,
+    `calendar.discovery.topics.exam-prep.subtitle.${languageKey}`,
+    undefined,
+    "",
+  );
   if (typeof translated === "string" && translated.trim()) return translated;
   return EXAM_PREP_SUBTITLES[languageKey] || null;
 };
@@ -273,8 +309,24 @@ const PRICE_FALLBACK_LABELS = {
 };
 
 const SHOW_FALLBACK_LABELS = {
-  registered: "Registered",
+  registered: "Registered only",
   saved: "Saved",
+};
+
+const DATE_PRESET_KEY_BY_VALUE = {
+  today: "today",
+  tomorrow: "tomorrow",
+  this_weekend: "thisWeekend",
+  this_week: "thisWeek",
+  next_week: "nextWeek",
+};
+
+const DATE_PRESET_FALLBACK_LABELS = {
+  today: "Today",
+  tomorrow: "Tomorrow",
+  this_weekend: "This weekend",
+  this_week: "This week",
+  next_week: "Next week",
 };
 
 const resolveLocalizedLabel = (value, lang) => {
@@ -370,8 +422,12 @@ export const buildActiveFilterChips = ({
       value: filters.format,
       label:
         formatLabels[labelKey] ||
-        FORMAT_FALLBACK_LABELS[filters.format] ||
-        filters.format,
+        translateKey(
+          t,
+          `calendar.discovery.format.${labelKey}`,
+          undefined,
+          FORMAT_FALLBACK_LABELS[filters.format] || filters.format,
+        ),
       onRemoveKey: "format",
     });
   }
@@ -411,25 +467,53 @@ export const buildActiveFilterChips = ({
       value: filters.price,
       label:
         priceLabels[filters.price] ||
-        PRICE_FALLBACK_LABELS[filters.price] ||
-        filters.price,
+        translateKey(
+          t,
+          `calendar.discovery.price.${filters.price}`,
+          undefined,
+          PRICE_FALLBACK_LABELS[filters.price] || filters.price,
+        ),
       onRemoveKey: "price",
     });
   }
 
   const date = typeof filters.date === "string" ? filters.date.trim() : "";
   if (date) {
-    chips.push({ key: "date", value: date, label: date, onRemoveKey: "date" });
+    let dateLabel = date;
+    if (isDatePreset(date)) {
+      const presetKey = DATE_PRESET_KEY_BY_VALUE[date] || date;
+      dateLabel = translateKey(
+        t,
+        `calendar.discovery.datePresets.${presetKey}`,
+        undefined,
+        DATE_PRESET_FALLBACK_LABELS[date] || date,
+      );
+    } else if (isIsoDateKey(date)) {
+      dateLabel = formatShortDateLabel(date, lang) || date;
+    }
+    chips.push({ key: "date", value: date, label: dateLabel, onRemoveKey: "date" });
   }
 
   if (filters.show && filters.show !== "all") {
+    const showLabel =
+      filters.show === "registered"
+        ? translateKey(
+            t,
+            "calendar.discovery.registeredOnlyChip",
+            undefined,
+            SHOW_FALLBACK_LABELS.registered,
+          )
+        : showLabels[filters.show] ||
+          translateKey(
+            t,
+            `calendar.discovery.show.${filters.show}`,
+            undefined,
+            SHOW_FALLBACK_LABELS[filters.show] || filters.show,
+          );
     chips.push({
       key: "show",
       value: filters.show,
-      label:
-        showLabels[filters.show] ||
-        SHOW_FALLBACK_LABELS[filters.show] ||
-        filters.show,
+      label: showLabel,
       onRemoveKey: "show",
     });
   }

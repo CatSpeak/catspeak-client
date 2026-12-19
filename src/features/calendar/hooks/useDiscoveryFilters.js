@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { isValidDateParam } from "../utils/discoveryDateUtils";
+
 export const ALLOWED_FORMATS = ["all", "online", "in_person"];
 export const ALLOWED_PRICES = ["all", "free", "paid"];
 export const ALLOWED_SHOWS = ["all", "registered", "saved"];
@@ -32,7 +34,6 @@ const MANAGED_KEYS = [
 ];
 
 const TOPIC_SLUG_PATTERN = /^[a-z0-9-]{1,64}$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const POSITIVE_INT_PATTERN = /^\d+$/;
 const MAX_Q_LENGTH = 200;
 
@@ -63,7 +64,7 @@ const normalizeCityId = (value) => {
 const normalizeDate = (value) => {
   if (typeof value !== "string") return "";
   const trimmed = value.trim();
-  return DATE_PATTERN.test(trimmed) ? trimmed : "";
+  return isValidDateParam(trimmed) ? trimmed : "";
 };
 
 const normalizeTopicSlug = (value) => {

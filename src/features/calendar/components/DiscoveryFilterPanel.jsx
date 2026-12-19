@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Check } from "lucide-react";
 
+import DiscoveryMiniCalendar from "./DiscoveryMiniCalendar";
 import { getTopicLabel, getTopicSubtitle } from "../utils/discoveryUtils";
 import {
   getAllTopicsFacetCount,
@@ -14,11 +15,6 @@ const ROW_ACTIVE =
   "border-[var(--cath-primary,#990011)] bg-neutral-50 dark:border-red-400 dark:bg-neutral-800";
 const ROW_INACTIVE =
   "border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-[#1a1a1a] dark:hover:border-neutral-600 dark:hover:bg-neutral-800";
-
-const SEGMENT_ACTIVE =
-  "bg-white text-neutral-900 shadow-sm dark:bg-[#1a1a1a] dark:text-white";
-const SEGMENT_INACTIVE =
-  "bg-transparent text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white";
 
 const DiscoveryFilterPanel = ({
   topics,
@@ -34,21 +30,15 @@ const DiscoveryFilterPanel = ({
   price = "all",
   onPriceChange,
   onClearAll,
+  miniCalendarProps = {},
 }) => {
   const reactId = useId();
-  const registeredHintId = `${reactId}-registered-coming-soon`;
   const priceGroupName = `${reactId}-price`;
 
   const discovery = t?.calendar?.discovery || {};
   const filtersHeadingLabel = discovery.filtersButton || "Filters";
   const topicsHeadingLabel = discovery.topicsHeading || "Topics";
   const allTopicsLabel = discovery.allTopics || "All topics";
-  const showHeadingLabel = discovery.showHeading || "Show";
-  const showAllLabel = discovery.show?.all || "All";
-  const showSavedLabel = discovery.show?.saved || "Saved";
-  const showRegisteredLabel = discovery.show?.registered || "Registered";
-  const registeredComingSoonLabel =
-    discovery.registeredComingSoon || "Registered filter is coming soon.";
   const priceHeadingLabel = discovery.priceHeading || "Price";
   const priceAnyLabel = discovery.price?.any || "Any price";
   const priceFreeLabel = discovery.price?.free || "Free";
@@ -63,24 +53,6 @@ const DiscoveryFilterPanel = ({
   const activePrice = price || "all";
   const hasActiveFilters =
     selectedSet.size > 0 || activeShow !== "all" || activePrice !== "all";
-
-  const showOptions = [
-    {
-      value: "all",
-      label: showAllLabel,
-      disabled: false,
-    },
-    {
-      value: "registered",
-      label: showRegisteredLabel,
-      disabled: true,
-    },
-    {
-      value: "saved",
-      label: showSavedLabel,
-      disabled: false,
-    },
-  ];
 
   const priceOptions = [
     { value: "all", label: priceAnyLabel },
@@ -242,42 +214,14 @@ const DiscoveryFilterPanel = ({
         </fieldset>
       </div>
 
-      <div className="mt-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#1a1a1a]">
-        <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-          {showHeadingLabel}
-        </h3>
-        <div
-          role="group"
-          aria-label={showHeadingLabel}
-          className="flex items-center gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800"
-        >
-          {showOptions.map((option) => {
-            const isActive = activeShow === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={isActive}
-                disabled={option.disabled}
-                aria-describedby={
-                  option.disabled ? registeredHintId : undefined
-                }
-                onClick={() => {
-                  if (!option.disabled) onShowChange?.(option.value);
-                }}
-                className={`inline-flex min-h-[38px] max-lg:min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-red-400 ${
-                  isActive ? SEGMENT_ACTIVE : SEGMENT_INACTIVE
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-        <span id={registeredHintId} className="sr-only">
-          {registeredComingSoonLabel}
-        </span>
-      </div>
+      <DiscoveryMiniCalendar
+        {...miniCalendarProps}
+        show={activeShow}
+        onShowChange={onShowChange}
+        lang={lang}
+        t={t}
+        className={`mt-4 ${miniCalendarProps.className || ""}`.trim()}
+      />
     </div>
   );
 };

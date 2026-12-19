@@ -167,7 +167,7 @@ export const eventsApi = baseApi.injectEndpoints({
     getEventCounts: builder.query({
       query: (params) => ({
         url: "/teacher/EventsPublic/daily-counts",
-        params,
+        params: buildDiscoverParams(params),
       }),
       providesTags: ["Events"],
     }),

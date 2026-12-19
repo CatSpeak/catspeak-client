@@ -452,5 +452,60 @@ export default {
     emptyFilteredTitle: "Không tìm thấy sự kiện phù hợp",
     emptyFilteredSubtitle:
       "Hãy thử điều chỉnh từ khóa tìm kiếm hoặc xóa bớt bộ lọc.",
+    datePresets: {
+      any: "Mọi ngày",
+      today: "Hôm nay",
+      tomorrow: "Ngày mai",
+      thisWeekend: "Cuối tuần này",
+      thisWeek: "Tuần này",
+      nextWeek: "Tuần sau",
+      fromCalendar: "{{date}} (từ lịch)",
+    },
+    browseByDate: "Duyệt theo ngày",
+    prevMonth: "Tháng trước",
+    nextMonth: "Tháng sau",
+    prevWeek: "Tuần trước",
+    nextWeek: "Tuần sau",
+    legend: {
+      hasEvents: "Có sự kiện",
+      registered: "Đã đăng ký",
+      waitlisted: "Danh sách chờ",
+      saved: "Đã lưu",
+      today: "Hôm nay",
+    },
+    pickDayHint: "Chọn một ngày để lọc kết quả theo ngày.",
+    showingDateInResults: "Đang hiển thị ngày {{date}} trong kết quả",
+    clearDate: "Xóa ngày",
+    browsingByDate: "Đang duyệt theo ngày",
+    allDates: "Tất cả các ngày",
+    noneShort: "không có",
+    dayEventCountOne: "{{count}} sự kiện",
+    dayEventCountOther: "{{count}} sự kiện",
+    emptyDayTitle: "Không có sự kiện vào {{date}}",
+    emptyDaySubtitle:
+      "Không có sự kiện nào được lên lịch vào ngày này với bộ lọc hiện tại. Hãy chuyển đến ngày gần nhất có sự kiện.",
+    closestDatesHeading: "Các ngày gần nhất có sự kiện",
+    seeAllDates: "Xem tất cả các ngày",
+    registeredTitle: "Sự kiện bạn đã đăng ký",
+    registeredOnlyChip: "Chỉ đã đăng ký",
+    registeredSignInTitle: "Đăng nhập để xem sự kiện bạn đã đăng ký",
+    registeredSignInSubtitle:
+      "Các đăng ký đã xác nhận và danh sách chờ của bạn sẽ hiển thị ở đây sau khi bạn đăng nhập.",
+    emptyRegisteredTitle: "Chưa có sự kiện nào được đăng ký",
+    emptyRegisteredSubtitle:
+      "Khám phá các sự kiện sắp tới và đăng ký để theo dõi lịch của bạn tại đây.",
+    waitlistedBadge: "Danh sách chờ (#{{position}})",
+    waitlistedBadgeNoPos: "Danh sách chờ",
+    mapPromoDayTitle: "Xem sự kiện trực tiếp trong ngày này trên bản đồ",
+    mapPromoDayBody:
+      "{{count}} sự kiện trực tiếp phù hợp với bộ lọc của bạn vào {{date}}.",
+    mapPromoDayBodyPlural:
+      "{{count}} sự kiện trực tiếp phù hợp với bộ lọc của bạn vào {{date}}.",
+    mapPromoRegisteredBody:
+      "{{count}} sự kiện trực tiếp đã đăng ký phù hợp với bộ lọc của bạn.",
+    mapPromoRegisteredBodyPlural:
+      "{{count}} sự kiện trực tiếp đã đăng ký phù hợp với bộ lọc của bạn.",
+    showHelperRegistered:
+      "Hiển thị sự kiện đã xác nhận và danh sách chờ của bạn.",
   },
 };
