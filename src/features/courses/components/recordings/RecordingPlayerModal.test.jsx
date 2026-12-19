@@ -41,6 +41,16 @@ vi.mock("@/shared/components/ui/Modal", () => ({
     ) : null,
 }))
 
+vi.mock("@/store/api/recordingsApi", () => ({
+  useGetRecordingStreamUrlQuery: () => ({
+    data: null,
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}))
+
 vi.mock("@/shared/utils/authenticatedMedia", () => ({
   useAuthenticatedMediaUrl: (url) => {
     mocks.authCalls.push(url)

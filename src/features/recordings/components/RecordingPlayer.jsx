@@ -1,14 +1,14 @@
 import React, { useMemo } from "react"
 import Modal from "@/shared/components/ui/Modal"
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
-import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
+import { useRecordingStreamUrl } from "../hooks/useRecordingStreamUrl"
 
 /**
  * RecordingPlayer — modal video player for call recordings.
  *
- * Resolves protected `/api/livekit/recordings/...` paths to the API origin
- * with Bearer auth via `useAuthenticatedMediaUrl`, and validates URLs via
- * `getSafeMediaUrl`.
+ * Resolves `/api/livekit/recordings/{id}/stream` paths via `stream-url`
+ * presigned URLs (falling back to `useAuthenticatedMediaUrl` for legacy URLs),
+ * and validates URLs via `getSafeMediaUrl`.
  */
 const RecordingPlayer = ({ open, onClose, recording, t }) => {
   const fileUrl = recording?.fileUrl
@@ -20,7 +20,7 @@ const RecordingPlayer = ({ open, onClose, recording, t }) => {
     url: resolvedVideoUrl,
     isLoading: isMediaLoading,
     error: mediaAuthError,
-  } = useAuthenticatedMediaUrl(open ? safeVideoUrl : null)
+  } = useRecordingStreamUrl(fileUrl, { enabled: Boolean(open) })
 
   if (!recording) return null
 

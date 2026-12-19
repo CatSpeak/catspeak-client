@@ -259,11 +259,33 @@ export function useRecording(lkRoom = null, syncState = {}) {
         return
       }
 
+      // ── 503 Service Unavailable — recording egress busy ────────────
+      if (
+        status === 503 ||
+        errorCode === "EGRESS_UNAVAILABLE" ||
+        errorCode === "RECORDING_EGRESS_BUSY"
+      ) {
+        const busyMsg =
+          err?.data?.message ||
+          t.recordings?.errors?.busy ||
+          "Máy chủ ghi hình đang bận. Vui lòng thử lại sau ít phút."
+        toast.error(busyMsg, {
+          icon: "⚠️",
+          duration: 6000,
+        })
+        console.warn("[Recording] Egress busy:", busyMsg)
+        return
+      }
+
+      const fallbackMsg = isRecording
+        ? t.recordings?.errors?.stopFailed ||
+          "Không thể dừng ghi hình. Vui lòng thử lại."
+        : t.recordings?.errors?.startFailed ||
+          "Không thể bắt đầu ghi hình. Vui lòng thử lại."
       const msg =
         err?.data?.message ||
-        err?.data ||
-        t.recordings?.list?.error ||
-        "Failed to process recording."
+        (typeof err?.data === "string" ? err.data : null) ||
+        fallbackMsg
       toast.error(msg)
       console.error("[Recording] toggle error:", err)
     } finally {
@@ -336,7 +358,12 @@ export function useRecording(lkRoom = null, syncState = {}) {
         { duration: 6000 },
       )
     } catch (err) {
-      toast.error(t.recordings?.list?.error || "Failed to process recording.")
+      const msg =
+        err?.data?.message ||
+        (typeof err?.data === "string" ? err.data : null) ||
+        t.recordings?.errors?.stopFailed ||
+        "Không thể dừng ghi hình. Vui lòng thử lại."
+      toast.error(msg)
       console.error("[Recording] confirm stop error:", err)
     } finally {
       setIsTogglingRecording(false)

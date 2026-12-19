@@ -3,9 +3,10 @@ import Modal from "@/shared/components/ui/Modal"
 import { Calendar, Clock, HardDrive, RefreshCw, Video, VideoOff } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
-import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
+import { useRecordingStreamUrl } from "@/features/recordings/hooks/useRecordingStreamUrl"
 
 const RecordingVideoViewport = ({
+  videoUrl,
   safeVideoUrl,
   rp,
   onRetry,
@@ -14,7 +15,8 @@ const RecordingVideoViewport = ({
     url: resolvedVideoUrl,
     isLoading: isMediaLoading,
     error: mediaAuthError,
-  } = useAuthenticatedMediaUrl(safeVideoUrl)
+    retry,
+  } = useRecordingStreamUrl(videoUrl, { enabled: Boolean(videoUrl) })
   const [hasPlaybackError, setHasPlaybackError] = useState(false)
 
   if (!safeVideoUrl) {
@@ -56,6 +58,7 @@ const RecordingVideoViewport = ({
           type="button"
           onClick={() => {
             setHasPlaybackError(false)
+            retry?.()
             onRetry?.()
           }}
           className="inline-flex items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/20 transition-colors cursor-pointer"
@@ -155,6 +158,7 @@ const RecordingPlayerModal = ({ open, onClose, recording }) => {
       <div className="relative w-full bg-black rounded-2xl overflow-hidden flex items-center justify-center min-h-[340px] max-h-[70vh] shadow-inner">
         <RecordingVideoViewport
           key={`${safeVideoUrl || "invalid"}:${openNonce}:${retryNonce}`}
+          videoUrl={open ? videoUrl : null}
           safeVideoUrl={open ? safeVideoUrl : null}
           rp={rp}
           onRetry={() => setRetryNonce((prev) => prev + 1)}

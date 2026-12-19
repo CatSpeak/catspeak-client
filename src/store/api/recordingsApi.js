@@ -78,6 +78,11 @@ export const recordingsApi = baseApi.injectEndpoints({
       query: (sessionId) => `/livekit/recordings/session/${sessionId}`,
       providesTags: ["Recordings"],
     }),
+    getRecordingStreamUrl: builder.query({
+      query: (recordingId) => `/livekit/recordings/${recordingId}/stream-url`,
+      keepUnusedDataFor: 60,
+      transformResponse: (response) => response?.data ?? response,
+    }),
   }),
 })
 
@@ -90,4 +95,5 @@ export const {
   useGetStorageQuery,
   useUploadRecordingToDriveMutation,
   useGetRecordingsBySessionQuery,
+  useGetRecordingStreamUrlQuery,
 } = recordingsApi
