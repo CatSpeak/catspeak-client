@@ -694,8 +694,8 @@ describe("CalendarPage Event Discovery", () => {
     expect(showGroup).not.toBeNull()
     expect(Array.from(showGroup.querySelectorAll("button")).map((b) => b.textContent.trim())).toEqual([
       enCalendar.discovery.show.all,
-      enCalendar.discovery.show.saved,
       enCalendar.discovery.show.registered,
+      enCalendar.discovery.show.saved,
     ])
     const priceFieldset = dialog.querySelector("fieldset")
     expect(priceFieldset).not.toBeNull()

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { MapPin, Search, SlidersHorizontal, Video, X } from "lucide-react";
 
 import { getTopicLabel, getTopicSubtitle } from "../utils/discoveryUtils";
 import {
@@ -10,18 +10,18 @@ import {
   TOPIC_DOT_CLASSES,
 } from "../utils/discoveryTopicFacets";
 
-const CONTROL_CLASSES =
-  "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-900 outline-none disabled:cursor-not-allowed disabled:opacity-70 dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100";
-
 const CHIP_SELECTED =
   "border-[var(--cath-primary,#990011)] bg-[var(--cath-primary,#990011)] text-white hover:brightness-110 dark:border-red-400 dark:bg-[#990011] dark:hover:brightness-110";
 const CHIP_UNSELECTED =
   "border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:border-neutral-600 dark:hover:bg-neutral-800";
 
 const FORMAT_PILL_ACTIVE =
-  "border-[#990011] bg-[#990011] text-white shadow-sm dark:border-red-400 dark:bg-[#990011] dark:text-white";
+  "bg-[#1a1a1a] text-white shadow-sm dark:bg-white dark:text-neutral-900";
 const FORMAT_PILL_INACTIVE =
-  "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800";
+  "bg-transparent text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800";
+
+const OPTION_CLASSES =
+  "bg-white text-neutral-900 dark:bg-[#1a1a1a] dark:text-neutral-100";
 
 const normalizeCities = (cities) => {
   const result = [];
@@ -83,6 +83,8 @@ const DiscoveryTopicChips = ({
   const removeFilterTemplate =
     discovery.removeFilter || "Remove filter: {{label}}";
 
+  const searchFormId = useId();
+
   const normalizedQuery =
     typeof searchQuery === "string" ? searchQuery : "";
   const [draftQuery, setDraftQuery] = useState(normalizedQuery);
@@ -102,9 +104,9 @@ const DiscoveryTopicChips = ({
     cityId === null || cityId === undefined ? "" : String(cityId);
   const activeFormat = format || "all";
   const formatOptions = [
-    { value: "all", label: formatAll },
-    { value: "online", label: formatOnline },
-    { value: "in_person", label: formatInPerson },
+    { value: "all", label: formatAll, Icon: null },
+    { value: "online", label: formatOnline, Icon: Video },
+    { value: "in_person", label: formatInPerson, Icon: MapPin },
   ];
   const filterChips = Array.isArray(activeFilterChips)
     ? activeFilterChips.filter(Boolean)
@@ -112,105 +114,130 @@ const DiscoveryTopicChips = ({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-neutral-200 bg-white p-3 shadow-sm dark:border-neutral-800 dark:bg-[#1a1a1a]">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSearchSubmit?.(draftQuery.trim());
-            }}
-            className="relative flex flex-1 min-w-0 items-center gap-2"
-          >
-            <div className="relative flex min-w-0 flex-1">
-              <Search
-                size={16}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
-              />
-              <input
-                type="search"
-                value={draftQuery}
-                onChange={(event) => setDraftQuery(event.target.value)}
-                placeholder={searchPlaceholderLabel}
-                aria-label={searchPlaceholderLabel}
-                className={`${CONTROL_CLASSES} flex-1 min-w-0 pl-9 [&::-webkit-search-cancel-button]:appearance-none ${
-                  draftQuery ? "pr-10" : ""
-                }`}
-              />
-              {draftQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftQuery("");
-                    onSearchSubmit?.("");
-                  }}
-                  aria-label={clearSearchLabel}
-                  className="absolute right-1.5 top-1/2 inline-flex h-11 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              )}
-            </div>
+      <div className="flex flex-col rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-[#1a1a1a] lg:flex-row lg:items-stretch">
+        <form
+          id={searchFormId}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearchSubmit?.(draftQuery.trim());
+          }}
+          className="relative flex min-w-0 flex-1 items-center border-b border-neutral-200 px-3.5 dark:border-neutral-800 lg:border-b-0"
+        >
+          <Search
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 text-neutral-500 dark:text-neutral-400"
+          />
+          <input
+            type="search"
+            value={draftQuery}
+            onChange={(event) => setDraftQuery(event.target.value)}
+            placeholder={searchPlaceholderLabel}
+            aria-label={searchPlaceholderLabel}
+            className="h-11 w-full min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-sm text-neutral-900 placeholder:text-neutral-500 outline-none dark:text-neutral-100 dark:placeholder:text-neutral-400 lg:h-full [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {draftQuery && (
             <button
-              type="submit"
-              aria-label={searchSubmitLabel}
-              className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#990011] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#7a000d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] focus-visible:ring-offset-2 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a]"
+              type="button"
+              onClick={() => {
+                setDraftQuery("");
+                onSearchSubmit?.("");
+              }}
+              aria-label={clearSearchLabel}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             >
-              <Search size={16} aria-hidden="true" />
-              <span>{searchSubmitLabel}</span>
+              <X size={16} aria-hidden="true" />
             </button>
-          </form>
+          )}
+        </form>
 
+        <div className="border-t border-neutral-200 p-2 dark:border-neutral-800 lg:order-last lg:flex lg:items-center lg:border-t-0 lg:p-1.5">
+          <button
+            type="submit"
+            form={searchFormId}
+            aria-label={searchSubmitLabel}
+            className="inline-flex h-11 min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#990011] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7a000d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] focus-visible:ring-offset-2 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] lg:w-auto"
+          >
+            <Search size={16} aria-hidden="true" />
+            <span>{searchSubmitLabel}</span>
+          </button>
+        </div>
+
+        <div className="flex min-h-[52px] shrink-0 flex-col justify-center px-3.5 py-2 lg:w-[200px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
+          <span
+            aria-hidden="true"
+            className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
+          >
+            {locationLabel}
+          </span>
           <select
             aria-label={locationLabel}
             value={selectedCityId}
             onChange={(event) => onCityChange?.(event.target.value)}
-            className={`${CONTROL_CLASSES} lg:w-[190px] shrink-0 min-w-0`}
+            className="h-7 w-full rounded bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-100 dark:focus-visible:ring-red-400"
           >
-            <option value="">{allLocationsLabel}</option>
+            <option value="" className={OPTION_CLASSES}>
+              {allLocationsLabel}
+            </option>
             {normalizedCities.map((city) => (
-              <option key={city.value} value={city.value}>
+              <option
+                key={city.value}
+                value={city.value}
+                className={OPTION_CLASSES}
+              >
                 {city.label}
               </option>
             ))}
           </select>
-
-          <div className="relative w-full lg:w-[140px] shrink-0 min-w-0">
-            <select
-              disabled
-              aria-label={dateLabel}
-              aria-describedby="discovery-date-hint"
-              title={comingSoonLabel}
-              defaultValue=""
-              className={`${CONTROL_CLASSES} lg:w-[140px] shrink-0 min-w-0`}
-            >
-              <option value="">{dateLabel}</option>
-            </select>
-            <span id="discovery-date-hint" className="sr-only">
-              {dateComingSoonLabel}
-            </span>
-          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-zinc-800">
+        <div className="flex min-h-[52px] shrink-0 flex-col justify-center border-t border-neutral-200 px-3.5 py-2 dark:border-neutral-800 lg:w-[155px] lg:border-t-0 lg:border-l">
+          <span
+            aria-hidden="true"
+            className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
+          >
+            {dateLabel}
+          </span>
+          <select
+            disabled
+            aria-label={dateLabel}
+            aria-describedby="discovery-date-hint"
+            title={comingSoonLabel}
+            defaultValue=""
+            className="h-7 w-full rounded bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-neutral-100"
+          >
+            <option value="" className={OPTION_CLASSES}>
+              {dateLabel}
+            </option>
+          </select>
+          <span id="discovery-date-hint" className="sr-only">
+            {dateComingSoonLabel}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:contents">
           <div
             role="group"
             aria-label={formatLabel}
-            className="flex flex-wrap items-center gap-2"
+            className="inline-flex shrink-0 items-center rounded-full border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a]"
           >
             {formatOptions.map((option) => {
               const isActive = activeFormat === option.value;
+              const Icon = option.Icon;
               return (
                 <button
                   key={option.value}
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => onFormatChange?.(option.value)}
-                  className={`inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl border px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:px-3.5 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
+                  className={`inline-flex min-h-[36px] max-lg:min-h-[40px] lg:min-h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:px-3 sm:text-sm dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
                     isActive ? FORMAT_PILL_ACTIVE : FORMAT_PILL_INACTIVE
                   }`}
                 >
-                  {option.label}
+                  {Icon && <Icon size={14} aria-hidden="true" />}
+                  <span>{option.label}</span>
                 </button>
               );
             })}
@@ -219,7 +246,7 @@ const DiscoveryTopicChips = ({
           <button
             type="button"
             onClick={() => onOpenMobileFilters?.()}
-            className="ml-auto inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:bg-neutral-800 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] lg:hidden"
+            className="ml-auto inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:px-4 sm:text-sm dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:bg-neutral-800 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] lg:hidden"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
             <span>{filtersLabel}</span>
@@ -230,83 +257,88 @@ const DiscoveryTopicChips = ({
             )}
           </button>
         </div>
-      </div>
 
-      <div
-        role="group"
-        aria-label={topicsHeadingLabel}
-        className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap lg:overflow-x-visible"
-      >
-        <button
-          type="button"
-          aria-pressed={isAllSelected}
-          onClick={() => onClearTopics?.()}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
-            isAllSelected ? CHIP_SELECTED : CHIP_UNSELECTED
-          }`}
+        <div
+          aria-hidden="true"
+          className="mx-0.5 hidden h-6 w-px shrink-0 bg-neutral-200 dark:bg-neutral-700 lg:block"
+        />
+
+        <div
+          role="group"
+          aria-label={topicsHeadingLabel}
+          className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:contents"
         >
-          <span>{allTopicsLabel}</span>
-          {allCount !== null && (
-            <span
-              className={`tabular-nums text-xs font-bold ${
-                isAllSelected
-                  ? "text-white"
-                  : "text-neutral-600 dark:text-neutral-300"
-              }`}
-            >
-              {allCount}
-            </span>
-          )}
-        </button>
-
-        {normalizedTopics.map((topic) => {
-          const isSelected = selectedSet.has(topic.slug);
-          const label = getTopicLabel(topic.slug, t);
-          const subtitle = getTopicSubtitle(topic.slug, lang, t);
-          const count = getTopicFacetCount(topicFacets, topic.slug);
-          const dotClass =
-            TOPIC_DOT_CLASSES[topic.colorToken] || TOPIC_DOT_CLASSES.neutral;
-
-          return (
-            <button
-              key={topic.slug}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => onToggleSlug?.(topic.slug)}
-              className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
-                isSelected ? CHIP_SELECTED : CHIP_UNSELECTED
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${dotClass} ${
-                  isSelected ? "ring-2 ring-white/80" : ""
-                }`}
-              />
-              <span>{label}</span>
-              {subtitle && (
-                <span
-                  className={`text-xs font-medium ${
-                    isSelected
-                      ? "text-white/90"
-                      : "text-neutral-600 dark:text-neutral-300"
-                  }`}
-                >
-                  · {subtitle}
-                </span>
-              )}
+          <button
+            type="button"
+            aria-pressed={isAllSelected}
+            onClick={() => onClearTopics?.()}
+            className={`inline-flex min-h-[36px] max-lg:min-h-[40px] lg:min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:text-sm dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
+              isAllSelected ? CHIP_SELECTED : CHIP_UNSELECTED
+            }`}
+          >
+            <span>{allTopicsLabel}</span>
+            {allCount !== null && (
               <span
                 className={`tabular-nums text-xs font-bold ${
-                  isSelected
+                  isAllSelected
                     ? "text-white"
                     : "text-neutral-600 dark:text-neutral-300"
                 }`}
               >
-                {count}
+                {allCount}
               </span>
-            </button>
-          );
-        })}
+            )}
+          </button>
+
+          {normalizedTopics.map((topic) => {
+            const isSelected = selectedSet.has(topic.slug);
+            const label = getTopicLabel(topic.slug, t);
+            const subtitle = getTopicSubtitle(topic.slug, lang, t);
+            const count = getTopicFacetCount(topicFacets, topic.slug);
+            const dotClass =
+              TOPIC_DOT_CLASSES[topic.colorToken] || TOPIC_DOT_CLASSES.neutral;
+
+            return (
+              <button
+                key={topic.slug}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onToggleSlug?.(topic.slug)}
+                className={`inline-flex min-h-[36px] max-lg:min-h-[40px] lg:min-h-[34px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 sm:text-sm dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
+                  isSelected ? CHIP_SELECTED : CHIP_UNSELECTED
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${dotClass} ${
+                    isSelected ? "ring-2 ring-white/80" : ""
+                  }`}
+                />
+                <span>{label}</span>
+                {subtitle && (
+                  <span
+                    className={`text-xs font-medium ${
+                      isSelected
+                        ? "text-white/90"
+                        : "text-neutral-600 dark:text-neutral-300"
+                    }`}
+                  >
+                    · {subtitle}
+                  </span>
+                )}
+                <span
+                  className={`tabular-nums text-xs font-bold ${
+                    isSelected
+                      ? "text-white"
+                      : "text-neutral-600 dark:text-neutral-300"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {filterChips.length > 0 && (
