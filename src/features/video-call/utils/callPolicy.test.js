@@ -28,9 +28,10 @@ test("standard profile caps publish and subscription settings", () => {
   assert.equal(policy.dynacast, true)
   assert.equal(policy.publish.cameraPreset, "h360")
   assert.deepEqual(policy.publish.simulcastPresets, ["h180", "h360"])
+  assert.equal(policy.publish.videoEncoding, null)
   assert.deepEqual(policy.publish.screenShareEncoding, {
-    maxBitrate: 400000,
-    maxFramerate: 15,
+    maxBitrate: 1_200_000,
+    maxFramerate: 12,
   })
   assert.equal(policy.subscribe.maxVideoTiles, MAX_FOREIGN_VIDEO_TILES)
   assert.equal(policy.subscribe.videoQuality, "low")
@@ -42,7 +43,11 @@ test("full profile keeps full-quality publish and subscription settings", () => 
   assert.equal(policy.egressProfile, EGRESS_PROFILE_FULL)
   assert.equal(policy.isForeign, false)
   assert.equal(policy.publish.cameraPreset, "h720")
-  assert.equal(policy.publish.simulcastPresets, null)
+  assert.deepEqual(policy.publish.simulcastPresets, ["h180", "h360", "h720"])
+  assert.deepEqual(policy.publish.videoEncoding, {
+    maxBitrate: 1_000_000,
+    maxFramerate: 24,
+  })
   assert.equal(policy.publish.screenShareEncoding, null)
   assert.equal(policy.subscribe.maxVideoTiles, null)
   assert.equal(policy.subscribe.videoQuality, null)
@@ -54,7 +59,11 @@ test("kill switch off (full profile) removes all caps", () => {
   assert.equal(policy.isForeign, false)
   assert.equal(policy.egressProfile, EGRESS_PROFILE_FULL)
   assert.equal(policy.publish.cameraPreset, "h720")
-  assert.equal(policy.publish.simulcastPresets, null)
+  assert.deepEqual(policy.publish.simulcastPresets, ["h180", "h360", "h720"])
+  assert.deepEqual(policy.publish.videoEncoding, {
+    maxBitrate: 1_000_000,
+    maxFramerate: 24,
+  })
   assert.equal(policy.subscribe.maxVideoTiles, null)
 })
 
@@ -62,7 +71,12 @@ test("high-quality room lifts the publish cap but never the foreign subscription
   const foreign = resolveCallPolicy("standard", true)
   assert.equal(foreign.highQuality, true)
   assert.equal(foreign.publish.cameraPreset, "h720")
-  assert.equal(foreign.publish.simulcastPresets, null)
+  assert.deepEqual(foreign.publish.simulcastPresets, ["h180", "h360", "h720"])
+  assert.deepEqual(foreign.publish.videoEncoding, {
+    maxBitrate: 1_000_000,
+    maxFramerate: 24,
+  })
+  assert.equal(foreign.publish.screenShareEncoding, null)
   assert.equal(foreign.subscribe.maxVideoTiles, MAX_FOREIGN_VIDEO_TILES)
   assert.equal(foreign.subscribe.videoQuality, "low")
 
@@ -295,7 +309,7 @@ test("standard plan keeps screen shares and audio fully subscribed", () => {
 
   const screen = decisionOf(plan, "TR_SS_bob")
   assert.equal(screen.subscribed, true)
-  assert.equal(screen.quality, VIDEO_QUALITY_LOW)
+  assert.equal(screen.quality, null)
 
   const mic = decisionOf(plan, "TR_mic_alice")
   assert.equal(mic.subscribed, true)
@@ -485,11 +499,15 @@ test("POOR keeps essentials at LOW and drops non-essential video for every profi
     base,
   )
 
-  for (const trackSid of ["TR_carol", "TR_bob", "TR_SS_erin"]) {
+  for (const trackSid of ["TR_carol", "TR_bob"]) {
     const decision = decisionOf(plan, trackSid)
     assert.equal(decision.subscribed, true, `${trackSid} stays subscribed`)
     assert.equal(decision.quality, VIDEO_QUALITY_LOW, `${trackSid} is LOW`)
   }
+
+  const screen = decisionOf(plan, "TR_SS_erin")
+  assert.equal(screen.subscribed, true, "TR_SS_erin stays subscribed")
+  assert.equal(screen.quality, null, "TR_SS_erin stays readable on POOR")
 
   for (const trackSid of ["TR_alice", "TR_dave"]) {
     const decision = decisionOf(plan, trackSid)
@@ -642,9 +660,9 @@ test("high-quality foreign plan still caps at two low-quality camera tiles", () 
   assert.equal(decisionOf(plan, "TR_alice").subscribed, false)
   assert.equal(decisionOf(plan, "TR_dave").subscribed, false)
 
-  // Screen shares stay subscribed but reduced, audio is untouched.
+  // Screen shares stay subscribed at full readability, audio is untouched.
   assert.equal(decisionOf(plan, "TR_SS_carol").subscribed, true)
-  assert.equal(decisionOf(plan, "TR_SS_carol").quality, VIDEO_QUALITY_LOW)
+  assert.equal(decisionOf(plan, "TR_SS_carol").quality, null)
 })
 
 test("high-quality domestic plan keeps the full grid", () => {

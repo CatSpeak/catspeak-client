@@ -214,6 +214,7 @@ export const useScreenShare = ({
 
         await room.localParticipant.setScreenShareEnabled(true, {
           audio: requestAudio,
+          contentHint: "detail",
         })
 
         const metadata = screenShareSelectionMetadata(source)
@@ -248,7 +249,10 @@ export const useScreenShare = ({
   const startScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
     try {
-      await room.localParticipant.setScreenShareEnabled(true, { audio: true })
+      await room.localParticipant.setScreenShareEnabled(true, {
+        audio: true,
+        contentHint: "detail",
+      })
     } finally {
       setIsTogglingScreenShare(false)
       setShowTakeoverModal(false)
