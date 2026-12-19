@@ -45,6 +45,7 @@ const NAV_T = vi.hoisted(() => ({
   workspaceReels: "Reels cá nhân",
   myLearning: "Góc học tập",
   vocabularyNotebook: "Sổ từ vựng",
+  vocabularyGalaxy: "Ngân hà từ vựng",
   myCalendar: "Lịch của tôi",
   myEvents: "Sự kiện của tôi",
   dashboard: "Bảng điều khiển",
@@ -101,6 +102,7 @@ vi.mock("./SidebarAccountCard", () => ({
 
 import DesktopSidebar from "./DesktopNav/DesktopSidebar"
 import MobileNavItems from "./MobileNav/MobileNavItems"
+import { FEATURES } from "@/shared/config/featureFlags"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -196,7 +198,9 @@ describe("BA-TASK-04 desktop workspace groups", () => {
   it("shows count pills, formatted points and indicator dots", () => {
     render(<DesktopSidebar />, "/workspace/dashboard")
 
-    const vocabulary = findLink("Sổ từ vựng")
+    const vocabulary = findLink(
+      FEATURES.vocabGalaxy ? "Ngân hà từ vựng" : "Sổ từ vựng",
+    )
     expect(
       vocabulary.querySelector('[data-testid="nav-item-badge"]').textContent,
     ).toBe("3")

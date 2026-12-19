@@ -102,7 +102,7 @@ export function saveVocabulary(body = {}) {
   const item = {
     id: `vocab-${Date.now()}`,
     ...body,
-    sourceLanguage: body.language,
+    sourceLanguage: body.sourceLanguage ?? body.language,
     targetLanguage: "Vietnamese",
     createdAt: new Date().toISOString(),
   }

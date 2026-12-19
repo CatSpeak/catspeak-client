@@ -128,7 +128,8 @@ const WordLookupPopover = ({
           phonetic: data.ipa,
           partOfSpeech: data.type,
           exampleSentence: data.examples?.[0] || "",
-          language: sourceLanguage,
+          // The API reads `sourceLanguage`; the notebook groups words by it.
+          sourceLanguage,
         }).unwrap()
         toast.success(
           t.widget?.lookup?.saveSuccess || "Đã lưu từ vào Sổ từ vựng!",

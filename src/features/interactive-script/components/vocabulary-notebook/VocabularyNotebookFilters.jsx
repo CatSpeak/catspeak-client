@@ -9,8 +9,6 @@ import { useLanguage } from '@/shared/context/LanguageContext';
 export const VocabularyNotebookFilters = ({
   searchQuery,
   setSearchQuery,
-  languageFilter,
-  setLanguageFilter,
   scriptFilter,
   setScriptFilter,
   sortBy,
@@ -21,15 +19,6 @@ export const VocabularyNotebookFilters = ({
 }) => {
   const { t } = useLanguage();
   const v = t.vocabularyNotebook?.filters;
-  const common = t.header?.languages;
-
-  const languageOptions = [
-    { label: `${v?.all || 'Tất cả'} ${v?.language?.toLowerCase() || 'ngôn ngữ'}`, value: 'all' },
-    { label: `${common?.en || 'Tiếng Anh'} (EN)`, value: 'en' },
-    { label: `${common?.zh || 'Tiếng Trung'} (ZH)`, value: 'zh' },
-    { label: `${common?.ja || 'Tiếng Nhật'} (JA)`, value: 'ja' }
-  ];
-
   const scriptOptions = [
     { label: `${v?.all || 'Tất cả'} ${v?.script?.toLowerCase() || 'kịch bản'}`, value: 'all' },
     ...availableScripts.map(script => ({
@@ -57,14 +46,6 @@ export const VocabularyNotebookFilters = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto pb-2 sm:pb-0">
-        {/* <Dropdown
-          options={languageOptions}
-          value={languageFilter}
-          onChange={(val) => setLanguageFilter(val)}
-          placeholder={v?.language || 'Ngôn ngữ'}
-          dropdownClassName="w-48"
-        /> */}
-
         <Dropdown
           options={scriptOptions}
           value={scriptFilter}

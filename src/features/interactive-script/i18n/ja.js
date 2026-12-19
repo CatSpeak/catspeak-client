@@ -2,6 +2,7 @@ export default {
   vocabularyNotebook: {
     title: "単語帳",
     subtitle: "会話やスクリプトから保存したすべての単語を保存・復習します。",
+    communityLabel: "{{language}}コミュニティ",
     reviewNow: "今すぐ復習",
     wordCount: "{{count}} 語",
     
@@ -39,7 +40,9 @@ export default {
       
       titleSearch: "結果が見つかりません",
       descSearch: "検索条件とフィルターに一致する単語はありません。",
-      clearBtn: "フィルターをクリア"
+      clearBtn: "フィルターをクリア",
+      titleCommunity: "{{language}}の単語はまだ保存されていません",
+      descCommunity: "他のコミュニティで保存した単語は単語帳に残っています。上部のバーでコミュニティを切り替えて確認するか、{{language}}のスクリプトから新しい単語を保存してください。",
     },
     
     deleteModal: {

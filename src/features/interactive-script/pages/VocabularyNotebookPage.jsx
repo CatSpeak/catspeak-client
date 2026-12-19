@@ -1,6 +1,5 @@
 import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { useLanguage } from "@/shared/context/LanguageContext"
 import { useVocabularyNotebook } from "../hooks/useVocabularyNotebook"
 import { VocabularyNotebookHeader } from "../components/vocabulary-notebook/VocabularyNotebookHeader"
 import { VocabularyNotebookFilters } from "../components/vocabulary-notebook/VocabularyNotebookFilters"
@@ -17,15 +16,14 @@ const VocabularyNotebookPage = () => {
   const [reviewing, setReviewing] = useState(false)
 
   const navigate = useNavigate()
-  const { language } = useLanguage()
 
   const {
     words,
     allWordsCount,
+    community,
+    otherCommunitiesCount,
     searchQuery,
     setSearchQuery,
-    languageFilter,
-    setLanguageFilter,
     scriptFilter,
     setScriptFilter,
     sortBy,
@@ -53,6 +51,7 @@ const VocabularyNotebookPage = () => {
     <div className="w-full">
       <VocabularyNotebookHeader
         totalWords={allWordsCount}
+        community={community}
         onReview={() => setReviewing(true)}
       />
 
@@ -66,8 +65,6 @@ const VocabularyNotebookPage = () => {
             <VocabularyNotebookFilters
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
-              languageFilter={languageFilter}
-              setLanguageFilter={setLanguageFilter}
               scriptFilter={scriptFilter}
               setScriptFilter={setScriptFilter}
               sortBy={sortBy}
@@ -120,7 +117,9 @@ const VocabularyNotebookPage = () => {
         ) : (
           <VocabularyEmptyState
             isSearch={false}
-            onAction={() => navigate(`/${language}/community`)}
+            community={community}
+            hasWordsElsewhere={otherCommunitiesCount > 0}
+            onAction={() => navigate(`/${community}/community`)}
           />
         )}
 

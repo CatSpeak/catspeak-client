@@ -1,23 +1,39 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useGetVocabulariesQuery, useDeleteVocabularyMutation } from '@/store/api/interactiveScriptApi';
+import { getClassLanguageCode, getCommunityLang } from '@/shared/utils/navigation';
+
+/**
+ * A word belongs to the community of its source language. `sourceLanguage` is
+ * stored either as a name ("Chinese") or a code ("zh"); words without a
+ * recognisable language are shown in every community so none get lost.
+ */
+export const belongsToCommunity = (word, community) => {
+  const code = getClassLanguageCode(word?.sourceLanguage);
+  return !code || code === community;
+};
 
 export const useVocabularyNotebook = () => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [languageFilter, setLanguageFilter] = useState('all');
   const [scriptFilter, setScriptFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  // We could do server-side filtering, but for now we'll do client-side filtering 
-  // since the API might not support all these filters natively yet.
+  // The API returns every saved word (all pages); the notebook only shows the
+  // words of the community the learner is in. Switching community reloads the
+  // page, so reading it once per mount is enough.
   const { data: apiResponse, isFetching } = useGetVocabulariesQuery();
-  const words = useMemo(
+  const [community] = useState(() => getCommunityLang());
+  const savedWords = useMemo(
     () =>
       apiResponse?.items ||
       apiResponse?.data ||
       (Array.isArray(apiResponse) ? apiResponse : []),
     [apiResponse],
+  );
+  const words = useMemo(
+    () => savedWords.filter((word) => belongsToCommunity(word, community)),
+    [savedWords, community],
   );
 
   const [deleteVocabularyMutation] = useDeleteVocabularyMutation();
@@ -52,23 +68,6 @@ export const useVocabularyNotebook = () => {
       );
     }
 
-    // Language filter
-    if (languageFilter !== 'all') {
-      const langMap = {
-        en: 'English',
-        vi: 'Vietnamese',
-        zh: 'Chinese',
-        ja: 'Japanese'
-      };
-      const langName = langMap[languageFilter];
-      result = result.filter(word => 
-        word.targetLanguage === languageFilter || 
-        word.sourceLanguage === languageFilter ||
-        word.targetLanguage === langName ||
-        word.sourceLanguage === langName
-      );
-    }
-
     // Script filter
     if (scriptFilter !== 'all') {
       result = result.filter(word => word.scriptId === scriptFilter);
@@ -93,7 +92,7 @@ export const useVocabularyNotebook = () => {
     });
 
     return result;
-  }, [words, searchQuery, languageFilter, scriptFilter, sortBy]);
+  }, [words, searchQuery, scriptFilter, sortBy]);
 
   // Pagination
   const totalPages = Math.ceil(filteredAndSortedWords.length / itemsPerPage);
@@ -140,7 +139,6 @@ export const useVocabularyNotebook = () => {
 
   const resetFilters = useCallback(() => {
     setSearchQuery('');
-    setLanguageFilter('all');
     setScriptFilter('all');
     setSortBy('newest');
     setCurrentPage(1);
@@ -150,11 +148,6 @@ export const useVocabularyNotebook = () => {
   // gets stuck on an empty page 2 after narrowing the result set.
   const handleSetSearchQuery = useCallback((value) => {
     setSearchQuery(value);
-    setCurrentPage(1);
-  }, []);
-
-  const handleSetLanguageFilter = useCallback((value) => {
-    setLanguageFilter(value);
     setCurrentPage(1);
   }, []);
 
@@ -174,10 +167,10 @@ export const useVocabularyNotebook = () => {
     filteredWords: filteredAndSortedWords,
     totalWords: filteredAndSortedWords.length,
     allWordsCount: words.length,
+    community,
+    otherCommunitiesCount: savedWords.length - words.length,
     searchQuery,
     setSearchQuery: handleSetSearchQuery,
-    languageFilter,
-    setLanguageFilter: handleSetLanguageFilter,
     scriptFilter,
     setScriptFilter: handleSetScriptFilter,
     sortBy,

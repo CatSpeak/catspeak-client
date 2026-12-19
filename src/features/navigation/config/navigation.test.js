@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { FEATURES } from "@/shared/config/featureFlags"
 import {
   dockNavGroups,
   getActiveDockSection,
@@ -117,7 +118,7 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "myCourses",
       "teachingTasks",
       "selfStudy",
-      "vocabularyNotebook",
+      "vocabularyGalaxy",
       "classSchedule",
       "myEvents",
       "manageMaterials",
@@ -294,7 +295,7 @@ describe("[BUG-10] workspace navigation for guests", () => {
   )
   const learnerItemKeys = [
     "myLearning",
-    "vocabularyNotebook",
+    "vocabularyGalaxy",
     "myCalendar",
     "myEvents",
     "myRooms",
@@ -403,7 +404,7 @@ describe("BA-TASK-04: grouped workspace navigation", () => {
     expect(byKey("teachingRooms")[0].indicator).toBe("hasActiveRoom")
     expect(byKey("recordings")[0].badge).toBe("recordingsCount")
     expect(byKey("sessionRecordings")[0].badge).toBe("recordingsCount")
-    expect(byKey("vocabularyNotebook")[0].badge).toBe("vocabCount")
+    expect(byKey("vocabularyGalaxy")[0].badge).toBe("vocabCount")
     expect(byKey("myCalendar")[0].indicator).toBe("hasUpcomingCalendar")
     expect(byKey("classSchedule")[0].indicator).toBe("hasUpcomingCalendar")
     expect(byKey("pointsAndOffers")[0].badgeFormat).toBe("points")

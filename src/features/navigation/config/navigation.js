@@ -21,6 +21,7 @@ import {
   Ticket,
   Gift,
   Bookmark,
+  Orbit,
   ClipboardCheck,
   Bot,
   Target,
@@ -68,10 +69,9 @@ export const workspaceGroups = [
     items: [
       { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
       {
-        key: "vocabularyNotebook",
-        path: "/workspace/vocabulary",
-        icon: Bookmark,
-        badge: "vocabCount",
+        key: "vocabularyGalaxy",
+        path: "/workspace/vocabulary-galaxy",
+        icon: Orbit,
       },
       {
         key: "myCalendar",
@@ -120,10 +120,9 @@ export const workspaceGroups = [
       },
       { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
       {
-        key: "vocabularyNotebook",
-        path: "/workspace/vocabulary",
-        icon: Bookmark,
-        badge: "vocabCount",
+        key: "vocabularyGalaxy",
+        path: "/workspace/vocabulary-galaxy",
+        icon: Orbit,
       },
       {
         key: "classSchedule",
