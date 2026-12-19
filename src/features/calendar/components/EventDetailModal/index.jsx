@@ -12,8 +12,74 @@ import EventDetailBody from "./EventDetailBody";
 import EventDetailFooter from "./EventDetailFooter";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useNavigate } from "react-router-dom";
+import { useEventBookmarks } from "../../hooks/useEventBookmarks";
 
-const EventDetailModal = ({ event, onClose, onEventReady }) => {
+const EventDetailHeaderWithLocalBookmarks = ({
+  ev,
+  onClose,
+  onBack,
+  t,
+  resolvedEventId,
+}) => {
+  const bookmarks = useEventBookmarks({ t });
+  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
+  return (
+    <EventDetailHeader
+      ev={ev}
+      onClose={onClose}
+      onBack={onBack}
+      isSaved={canBookmark ? bookmarks.getIsSaved(ev) : false}
+      isBookmarkPending={
+        canBookmark ? bookmarks.isBookmarkPending(resolvedEventId) : false
+      }
+      onToggleBookmark={
+        canBookmark ? bookmarks.toggleBookmark : undefined
+      }
+    />
+  );
+};
+
+const EventDetailHeaderSlot = ({
+  ev,
+  onClose,
+  onBack,
+  t,
+  resolvedEventId,
+  bookmarkController,
+}) => {
+  if (!bookmarkController) {
+    return (
+      <EventDetailHeaderWithLocalBookmarks
+        ev={ev}
+        onClose={onClose}
+        onBack={onBack}
+        t={t}
+        resolvedEventId={resolvedEventId}
+      />
+    );
+  }
+  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
+  return (
+    <EventDetailHeader
+      ev={ev}
+      onClose={onClose}
+      onBack={onBack}
+      isSaved={
+        canBookmark ? bookmarkController.getIsSaved(ev) : false
+      }
+      isBookmarkPending={
+        canBookmark
+          ? bookmarkController.isBookmarkPending(resolvedEventId)
+          : false
+      }
+      onToggleBookmark={
+        canBookmark ? bookmarkController.toggleBookmark : undefined
+      }
+    />
+  );
+};
+
+const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) => {
   const { t } = useLanguage();
   const cal = t.calendar || {};
   const navigate = useNavigate();
@@ -119,6 +185,7 @@ const EventDetailModal = ({ event, onClose, onEventReady }) => {
 
   if (!event) return null;
 
+  const resolvedEventId = actualEventId || eventId;
   // const headerColor = ev.color || "#B91264"
 
 
@@ -155,12 +222,15 @@ const EventDetailModal = ({ event, onClose, onEventReady }) => {
                     : ""
                 }
               >
-                <EventDetailHeader
+                <EventDetailHeaderSlot
                   ev={ev}
                   onClose={onClose}
                   onBack={
                     overrideEvent ? () => setOverrideEvent(null) : undefined
                   }
+                  t={t}
+                  resolvedEventId={resolvedEventId}
+                  bookmarkController={bookmarkController}
                 />
 
                 <EventDetailBody

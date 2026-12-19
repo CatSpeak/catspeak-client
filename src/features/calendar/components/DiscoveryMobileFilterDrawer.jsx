@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import DiscoveryFilterPanel from "./DiscoveryFilterPanel";
 
@@ -9,14 +9,48 @@ const DiscoveryMobileFilterDrawer = ({
   closeLabel,
   filterPanelProps,
 }) => {
+  const closeBtnRef = useRef(null);
+  const previouslyFocusedRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return undefined;
+
+    const previousActiveElement =
+      typeof document !== "undefined" ? document.activeElement : null;
+    previouslyFocusedRef.current = previousActiveElement;
+    const previousOverflow =
+      typeof document !== "undefined" ? document.body.style.overflow : "";
+    if (typeof document !== "undefined") {
+      document.body.style.overflow = "hidden";
+    }
+
+    closeBtnRef.current?.focus();
+
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose?.();
+      if (event.key === "Escape") onCloseRef.current?.();
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (typeof document !== "undefined") {
+        document.body.style.overflow = previousOverflow;
+      }
+      const restoreTarget =
+        previouslyFocusedRef.current || previousActiveElement;
+      if (
+        restoreTarget &&
+        typeof restoreTarget.focus === "function" &&
+        restoreTarget.isConnected !== false
+      ) {
+        restoreTarget.focus();
+      }
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -40,6 +74,7 @@ const DiscoveryMobileFilterDrawer = ({
             {title}
           </h2>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={() => onClose?.()}
             aria-label={closeLabel}

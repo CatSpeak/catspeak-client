@@ -52,6 +52,7 @@ vi.mock("@/store/api/eventsApi", () => ({
   }),
   useDeleteEventMutation: () => [vi.fn(), { isLoading: false }],
   useGetEventDraftsQuery: () => ({ data: mocks.drafts }),
+  useGetEventTopicsQuery: () => ({ data: { items: [] } }),
 }))
 
 vi.mock("@/shared/components/ui/Modal", () => ({

@@ -11,12 +11,17 @@ const mocks = vi.hoisted(() => ({
   isAuthenticated: true,
   isTeacher: false,
   discoverArgs: null,
+  discoverOptions: null,
   discoverFetching: false,
   discoverData: { events: [], total: 0, hasMore: false, topicFacets: {} },
   topicsData: { items: [] },
   triggerDiscover: vi.fn(),
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
+  saveEventBookmark: vi.fn(),
+  deleteEventBookmark: vi.fn(),
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
   navigate: vi.fn(),
   openAuthModal: vi.fn(),
 }))
@@ -25,7 +30,16 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => mocks.navigate,
 }))
-vi.mock("react-redux", () => ({ useSelector: () => mocks.isAuthenticated }))
+vi.mock("react-redux", () => ({
+  useDispatch: () => vi.fn(),
+  useSelector: () => mocks.isAuthenticated,
+}))
+vi.mock("@/features/auth/hooks/useAuth", () => ({
+  useAuth: () => ({
+    user: mocks.isAuthenticated ? { accountId: 7, id: 7 } : null,
+    isAuthenticated: mocks.isAuthenticated,
+  }),
+}))
 vi.mock("@/store/slices/authSlice", async (importOriginal) => ({
   ...(await importOriginal()),
   selectIsAuthenticated: () => mocks.isAuthenticated,
@@ -45,11 +59,14 @@ vi.mock("@/features/courses/components/RoleSwitcher", () => ({
 vi.mock("@/shared/hooks/useTimezone", () => ({
   useTimezone: () => ({ userTimeZone: "UTC", formatDateTime: (v) => String(v || ""), formatDate: (v) => String(v || "") }),
 }))
-vi.mock("react-hot-toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock("react-hot-toast", () => ({
+  toast: { error: mocks.toastError, success: mocks.toastSuccess },
+}))
 vi.mock("@/store/api/eventsApi", () => ({
   useGetEventTopicsQuery: () => ({ data: mocks.topicsData }),
-  useDiscoverEventsQuery: (args) => {
+  useDiscoverEventsQuery: (args, options) => {
     mocks.discoverArgs = args
+    mocks.discoverOptions = options
     return { data: mocks.discoverData, currentData: mocks.discoverData, isLoading: false, isFetching: mocks.discoverFetching, isError: false, refetch: vi.fn() }
   },
   useLazyDiscoverEventsQuery: () => [mocks.triggerDiscover],
@@ -57,6 +74,8 @@ vi.mock("@/store/api/eventsApi", () => ({
   useUpdateEventMutation: () => [mocks.updateEvent, { isLoading: false }],
   useUpdateEventSeriesMutation: () => [vi.fn(), { isLoading: false }],
   useUpdateEventOccurrenceMutation: () => [vi.fn(), { isLoading: false }],
+  useSaveEventBookmarkMutation: () => [mocks.saveEventBookmark, { isLoading: false }],
+  useDeleteEventBookmarkMutation: () => [mocks.deleteEventBookmark, { isLoading: false }],
 }))
 vi.mock("@/features/workshops/components/modals/ChinaWorkshopModal", () => ({ default: ({ open }) => (open ? <div data-testid="modal-china" /> : null) }))
 vi.mock("@/features/workshops/components/modals/CommunityMeetingModal", () => ({ default: ({ open }) => (open ? <div data-testid="modal-communityMeeting" /> : null) }))
@@ -110,6 +129,18 @@ const cleanupMount = (mounted) => {
 
 const findBtn = (rootEl, text) =>
   Array.from(rootEl.querySelectorAll("button")).find((b) => b.textContent.includes(text))
+
+const setNativeValue = (element, value) => {
+  const proto =
+    element.tagName === "SELECT"
+      ? window.HTMLSelectElement.prototype
+      : window.HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set
+  if (setter) setter.call(element, value)
+  else element.value = value
+}
+const findEventCard = (rootEl, title) =>
+  Array.from(rootEl.querySelectorAll("article")).find((el) => el.textContent.includes(title))
 
 describe("DiscoverySpotlight adaptive rendering", () => {
   let mounted
@@ -204,12 +235,17 @@ describe("CalendarPage Event Discovery", () => {
     mocks.isAuthenticated = true
     mocks.isTeacher = false
     mocks.discoverArgs = null
+    mocks.discoverOptions = null
     mocks.discoverFetching = false
     mocks.topicsData = { items: DEFAULT_TOPICS }
     mocks.discoverData = {
       events: [
         { eventId: 101, occurrenceId: 201, title: "HSK Prep Night", startTime: "2026-12-18T10:00:00Z", thumbnailUrl: "https://cdn.example.com/hsk.jpg", primaryTopic: { slug: "exam-prep" }, isOnline: true },
         { eventId: 102, occurrenceId: 202, title: "Career Coffee", startTime: "2026-12-19T10:00:00Z", thumbnailUrl: null, primaryTopic: { slug: "career" }, isOnline: false, location: "District 1, HCMC" },
+      ],
+      cities: [
+        { cityId: 2, cityName: "Ho Chi Minh City" },
+        { cityId: 3, cityName: "Hanoi" },
       ],
       total: 2,
       hasMore: false,
@@ -218,6 +254,18 @@ describe("CalendarPage Event Discovery", () => {
     mocks.triggerDiscover.mockReset()
     mocks.navigate.mockReset()
     mocks.openAuthModal.mockReset()
+    mocks.saveEventBookmark.mockReset()
+    mocks.deleteEventBookmark.mockReset()
+    mocks.saveEventBookmark.mockImplementation(() => ({
+      unwrap: () => Promise.resolve({}),
+    }))
+    mocks.deleteEventBookmark.mockImplementation(() => ({
+      unwrap: () => Promise.resolve({}),
+    }))
+    mocks.toastError.mockReset()
+    mocks.toastSuccess.mockReset()
+    sessionStorage.clear()
+    document.body.style.overflow = ""
   })
   afterEach(() => { cleanupMount(mounted); mounted = null })
 
@@ -358,6 +406,312 @@ describe("CalendarPage Event Discovery", () => {
       resolveStale({ events: [{ eventId: 999, occurrenceId: 999, title: "Stale Event", startTime: "2026-12-19T10:00:00Z" }], total: 5, hasMore: false })
     })
     expect(mounted.container.textContent).not.toContain("Stale Event")
+  })
+
+  it("wires keyword search, format pills, location, price radios, and sort into the discovery query", () => {
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+    expect(mocks.discoverArgs).toMatchObject({ community: "en", sort: "soonest", page: 1, pageSize: 24 })
+
+    const searchInput = container.querySelector('input[type="search"]')
+    act(() => {
+      setNativeValue(searchInput, "HSK")
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    const form = container.querySelector("form")
+    act(() => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })))
+    expect(mocks.discoverArgs.q).toBe("HSK")
+
+    const formatGroup = container.querySelector('[role="group"][aria-label="Format"]')
+    const clickFormat = (label) =>
+      Array.from(formatGroup.querySelectorAll("button"))
+        .find((b) => b.textContent.trim() === label)
+        .click()
+    act(() => clickFormat("Online"))
+    expect(mocks.discoverArgs.format).toBe("online")
+    act(() => clickFormat("In person"))
+    expect(mocks.discoverArgs.format).toBe("in_person")
+    act(() => clickFormat("All formats"))
+    expect(mocks.discoverArgs.format).toBeUndefined()
+
+    const citySelect = container.querySelector('select[aria-label="In-person location"]')
+    act(() => {
+      setNativeValue(citySelect, "2")
+      citySelect.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(mocks.discoverArgs.cityId).toBe(2)
+    expect(mocks.discoverArgs.format).toBeUndefined()
+    expect(mocks.discoverArgs.q).toBe("HSK")
+
+    const aside = container.querySelector("aside")
+    act(() => aside.querySelector('input[type="radio"][value="free"]').click())
+    expect(mocks.discoverArgs.price).toBe("free")
+    act(() => aside.querySelector('input[type="radio"][value="paid"]').click())
+    expect(mocks.discoverArgs.price).toBe("paid")
+    act(() => aside.querySelector('input[type="radio"][value="all"]').click())
+    expect(mocks.discoverArgs.price).toBeUndefined()
+
+    const changeSort = (value) => {
+      const sortSelect = container.querySelector('select[aria-label="Sort by"]')
+      act(() => {
+        setNativeValue(sortSelect, value)
+        sortSelect.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+    }
+    changeSort("newest")
+    expect(mocks.discoverArgs.sort).toBe("newest")
+    changeSort("soonest")
+    expect(mocks.discoverArgs.sort).toBe("soonest")
+  })
+
+  it("renders active filter chips with per-chip removal and Clear all while preserving ?occurrenceId=", () => {
+    mounted = mountRoute(
+      <CalendarPage />,
+      "/en/cat-speak/calendar?q=HSK&format=online&cityId=2&topic=exam-prep&price=free&sort=newest&occurrenceId=99",
+    )
+    const { container } = mounted
+    const modalOccurrence = () =>
+      container.querySelector('[data-testid="event-detail-modal"]')?.dataset.occurrenceId
+    const chipsRegion = () => container.querySelector('[role="region"][aria-label="Active filters"]')
+
+    expect(modalOccurrence()).toBe("99")
+    expect(chipsRegion()).not.toBeNull()
+    for (const label of ["HSK", "Online", "Ho Chi Minh City", "Exam Prep", "Free"]) {
+      expect(chipsRegion().textContent).toContain(label)
+    }
+
+    act(() => chipsRegion().querySelector('button[aria-label="Remove filter: Exam Prep"]').click())
+    expect(mocks.discoverArgs.topicSlugs).toBeUndefined()
+    expect(mocks.discoverArgs.q).toBe("HSK")
+    expect(chipsRegion().querySelector('button[aria-label="Remove filter: Exam Prep"]')).toBeNull()
+    expect(modalOccurrence()).toBe("99")
+
+    act(() => chipsRegion().querySelector('button[aria-label="Remove filter: Online"]').click())
+    expect(mocks.discoverArgs.format).toBeUndefined()
+    expect(mocks.discoverArgs.q).toBe("HSK")
+    expect(modalOccurrence()).toBe("99")
+
+    const clearBtn = Array.from(chipsRegion().querySelectorAll("button")).find(
+      (b) => b.textContent.trim() === enCalendar.discovery.clearAll,
+    )
+    act(() => clearBtn.click())
+    expect(chipsRegion()).toBeNull()
+    expect(mocks.discoverArgs).toMatchObject({ q: undefined, format: undefined, cityId: undefined, topicSlugs: undefined, price: undefined, sort: "soonest" })
+    expect(modalOccurrence()).toBe("99")
+  })
+
+  it("hydrates controls from URL params and keeps deep-link params isolated from filter edits and close", () => {
+    mounted = mountRoute(
+      <CalendarPage />,
+      "/en/cat-speak/calendar?q=HSK&format=in_person&cityId=2&topic=exam-prep&price=free&sort=newest&show=all&occurrenceId=99",
+    )
+    const { container } = mounted
+    const formatGroup = container.querySelector('[role="group"][aria-label="Format"]')
+    const formatBtn = (label) =>
+      Array.from(formatGroup.querySelectorAll("button")).find((b) => b.textContent.trim() === label)
+    const modalOccurrence = () =>
+      container.querySelector('[data-testid="event-detail-modal"]')?.dataset.occurrenceId
+    const hydrated = { q: "HSK", format: "in_person", cityId: 2, topicSlugs: ["exam-prep"], price: "free", sort: "newest" }
+
+    expect(container.querySelector('input[type="search"]').value).toBe("HSK")
+    expect(formatBtn("In person").getAttribute("aria-pressed")).toBe("true")
+    expect(container.querySelector('select[aria-label="In-person location"]').value).toBe("2")
+    const aside = container.querySelector("aside")
+    expect(aside.querySelectorAll('input[type="checkbox"]')[0].checked).toBe(true)
+    expect(aside.querySelector('input[type="radio"][value="free"]').checked).toBe(true)
+    expect(container.querySelector('select[aria-label="Sort by"]').value).toBe("newest")
+    expect(mocks.discoverOptions?.skip).toBeFalsy()
+    expect(mocks.discoverArgs).toMatchObject({ community: "en", ...hydrated, page: 1, pageSize: 24 })
+    expect(mocks.discoverArgs.show).toBeUndefined()
+    expect(modalOccurrence()).toBe("99")
+
+    act(() => formatBtn("Online").click())
+    expect(mocks.discoverArgs).toMatchObject({ ...hydrated, format: "online" })
+    expect(modalOccurrence()).toBe("99")
+
+    act(() => container.querySelector('[data-testid="close-detail-modal"]').click())
+    expect(container.querySelector('[data-testid="event-detail-modal"]')).toBeNull()
+    expect(mocks.discoverArgs).toMatchObject({ ...hydrated, format: "online" })
+
+    const clearBtn = Array.from(
+      container.querySelector('[role="region"][aria-label="Active filters"]').querySelectorAll("button"),
+    ).find((b) => b.textContent.trim() === enCalendar.discovery.clearAll)
+    act(() => clearBtn.click())
+    expect(mocks.discoverArgs).toMatchObject({ q: undefined, format: undefined, cityId: undefined, topicSlugs: undefined, price: undefined, sort: "soonest" })
+  })
+
+  it("optimistically toggles bookmarks for authenticated users and reverts with an error toast on rejection", async () => {
+    let resolveSave
+    mocks.saveEventBookmark.mockImplementationOnce(() => ({
+      unwrap: () => new Promise((resolve) => { resolveSave = resolve }),
+    }))
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+    const hskCard = () => findEventCard(container, "HSK Prep Night")
+    const labelBtn = (label) => hskCard().querySelector(`button[aria-label="${label}"]`)
+
+    const saveBtn = labelBtn("Save event")
+    expect(saveBtn).not.toBeNull()
+    expect(saveBtn.getAttribute("aria-pressed")).toBe("false")
+
+    await act(async () => { saveBtn.click() })
+    expect(mocks.saveEventBookmark).toHaveBeenCalledWith(101)
+    const pendingBtn = labelBtn("Remove from saved")
+    expect(pendingBtn).not.toBeNull()
+    expect(pendingBtn.getAttribute("aria-pressed")).toBe("true")
+    expect(pendingBtn.disabled).toBe(true)
+
+    await act(async () => { resolveSave({}) })
+    expect(labelBtn("Remove from saved").disabled).toBe(false)
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(enCalendar.discovery.bookmarkSaved)
+
+    await act(async () => { labelBtn("Remove from saved").click() })
+    expect(mocks.deleteEventBookmark).toHaveBeenCalledWith(101)
+    expect(labelBtn("Save event")).not.toBeNull()
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(enCalendar.discovery.bookmarkRemoved)
+
+    mocks.saveEventBookmark.mockImplementationOnce(() => ({
+      unwrap: () => Promise.reject(new Error("bookmark failed")),
+    }))
+    await act(async () => { labelBtn("Save event").click() })
+    expect(mocks.saveEventBookmark).toHaveBeenCalledTimes(2)
+    expect(mocks.toastError).toHaveBeenCalledWith(enCalendar.discovery.bookmarkError)
+    const revertedBtn = labelBtn("Save event")
+    expect(revertedBtn).not.toBeNull()
+    expect(revertedBtn.getAttribute("aria-pressed")).toBe("false")
+    expect(revertedBtn.disabled).toBe(false)
+  })
+
+  it("defers guest bookmarks into sessionStorage and replays them once authenticated", async () => {
+    mocks.isAuthenticated = false
+    mounted = mountRoute(<CalendarPage />)
+    let card = findEventCard(mounted.container, "HSK Prep Night")
+    await act(async () => { card.querySelector('button[aria-label="Save event"]').click() })
+    expect(mocks.saveEventBookmark).not.toHaveBeenCalled()
+    expect(mocks.openAuthModal).toHaveBeenCalledWith("login", "/en/cat-speak/calendar")
+    const stored = JSON.parse(sessionStorage.getItem("catspeak_pending_bookmark"))
+    expect(stored.eventId).toBe(101)
+    expect(typeof stored.createdAt).toBe("number")
+
+    cleanupMount(mounted)
+    mounted = null
+    mocks.isAuthenticated = true
+    mounted = mountRoute(<CalendarPage />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(sessionStorage.getItem("catspeak_pending_bookmark")).toBeNull()
+    expect(mocks.saveEventBookmark).toHaveBeenCalledTimes(1)
+    expect(mocks.saveEventBookmark).toHaveBeenCalledWith(101)
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(enCalendar.discovery.bookmarkSaved)
+    card = findEventCard(mounted.container, "HSK Prep Night")
+    expect(card.querySelector('button[aria-label="Remove from saved"]')).not.toBeNull()
+  })
+
+  it("gates Show: Saved for guests with a sign-in prompt and skips the discovery query", () => {
+    mocks.isAuthenticated = false
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=saved")
+    expect(mocks.discoverOptions?.skip).toBe(true)
+    expect(mocks.discoverArgs.show).toBe("saved")
+    expect(mounted.container.textContent).toContain(enCalendar.discovery.savedSignInTitle)
+    expect(mounted.container.textContent).toContain(enCalendar.discovery.savedSignInSubtitle)
+    expect(mounted.container.textContent).not.toContain("HSK Prep Night")
+
+    const signInBtn = findBtn(mounted.container, enCalendar.discovery.signInButton)
+    expect(signInBtn).not.toBeUndefined()
+    act(() => signInBtn.click())
+    expect(mocks.openAuthModal).toHaveBeenCalledWith("login", "/en/cat-speak/calendar?show=saved")
+
+    cleanupMount(mounted)
+    mounted = null
+    mocks.openAuthModal.mockReset()
+    mounted = mountRoute(<CalendarPage />)
+    const showGroup = mounted.container
+      .querySelector("aside")
+      .querySelector('[role="group"][aria-label="Show"]')
+    const savedBtn = Array.from(showGroup.querySelectorAll("button")).find(
+      (b) => b.textContent.trim() === enCalendar.discovery.show.saved,
+    )
+    act(() => savedBtn.click())
+    expect(mocks.discoverArgs.show).toBe("saved")
+    expect(mocks.discoverOptions?.skip).toBe(true)
+    expect(mocks.openAuthModal.mock.calls[0]?.[0]).toBe("login")
+    expect(mounted.container.textContent).toContain(enCalendar.discovery.savedSignInTitle)
+  })
+
+  it("shows saved upcoming and ended events at the tail for authenticated users with working unsave", async () => {
+    mocks.isAuthenticated = true
+    mocks.discoverData = {
+      events: [
+        { eventId: 301, occurrenceId: 401, title: "Upcoming Saved", startTime: "2026-12-25T10:00:00Z", isSaved: true, isOnline: true },
+        { eventId: 302, occurrenceId: 402, title: "Ended Saved", startTime: "2026-12-10T10:00:00Z", isSaved: true, isEnded: true, isOnline: false, location: "Hanoi" },
+      ],
+      total: 2,
+      hasMore: false,
+      topicFacets: { all: 2 },
+    }
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=saved")
+    const { container } = mounted
+    expect(mocks.discoverOptions?.skip).toBeFalsy()
+    expect(mocks.discoverArgs.show).toBe("saved")
+    expect(container.textContent).not.toContain(enCalendar.discovery.savedSignInTitle)
+    expect(container.textContent).toContain("Upcoming Saved")
+    const endedSection = container.querySelector('section[aria-label="Ended"]')
+    expect(endedSection).not.toBeNull()
+    expect(endedSection.textContent).toContain("Ended Saved")
+    expect(endedSection.textContent).toContain(enCalendar.discovery.endedBadge)
+    expect(endedSection.textContent).not.toContain("Upcoming Saved")
+
+    const upcomingCard = findEventCard(container, "Upcoming Saved")
+    const unsaveBtn = upcomingCard.querySelector('button[aria-label="Remove from saved"]')
+    expect(unsaveBtn).not.toBeNull()
+    expect(unsaveBtn.getAttribute("aria-pressed")).toBe("true")
+    await act(async () => { unsaveBtn.click() })
+    expect(mocks.deleteEventBookmark).toHaveBeenCalledWith(301)
+    expect(
+      findEventCard(container, "Upcoming Saved").querySelector('button[aria-label="Save event"]'),
+    ).not.toBeNull()
+
+    cleanupMount(mounted)
+    mounted = null
+    mocks.discoverData = { events: [], total: 0, hasMore: false, topicFacets: {} }
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=saved")
+    expect(mounted.container.textContent).toContain(enCalendar.discovery.emptySavedTitle)
+    expect(mounted.container.textContent).toContain(enCalendar.discovery.emptySavedSubtitle)
+  })
+
+  it("opens the mobile filter drawer with Show/Price controls and locks then restores body scroll", () => {
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+    expect(document.body.style.overflow).toBe("")
+    act(() => findBtn(container, "Filters").click())
+    const dialog = container.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(document.body.style.overflow).toBe("hidden")
+
+    const showGroup = dialog.querySelector('[role="group"][aria-label="Show"]')
+    expect(showGroup).not.toBeNull()
+    expect(Array.from(showGroup.querySelectorAll("button")).map((b) => b.textContent.trim())).toEqual([
+      enCalendar.discovery.show.all,
+      enCalendar.discovery.show.saved,
+      enCalendar.discovery.show.registered,
+    ])
+    const priceFieldset = dialog.querySelector("fieldset")
+    expect(priceFieldset).not.toBeNull()
+    expect(priceFieldset.textContent).toContain(enCalendar.discovery.priceHeading)
+    expect(priceFieldset.textContent).toContain(enCalendar.discovery.price.free)
+    expect(priceFieldset.textContent).toContain(enCalendar.discovery.price.paid)
+
+    const freeRadio = dialog.querySelector('input[type="radio"][value="free"]')
+    expect(freeRadio).not.toBeNull()
+    act(() => freeRadio.click())
+    expect(mocks.discoverArgs.price).toBe("free")
+    expect(dialog.querySelector('input[type="radio"][value="free"]').checked).toBe(true)
+
+    act(() => dialog.querySelector('button[aria-label="Close filters"]').click())
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.body.style.overflow).toBe("")
   })
 })
 

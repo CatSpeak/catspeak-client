@@ -288,6 +288,32 @@ export const eventsApi = baseApi.injectEndpoints({
       transformResponse: fixOvernightEvents,
       providesTags: ["Events"],
     }),
+
+    // POST /api/student/EventBookmarks/{eventId}
+    saveEventBookmark: builder.mutation({
+      query: (eventId) => ({
+        url: `/student/EventBookmarks/${eventId}`,
+        method: "POST",
+      }),
+      invalidatesTags: (result, error, eventId) => [
+        { type: "Events", id: eventId },
+        "Events",
+        "EventBookmarks",
+      ],
+    }),
+
+    // DELETE /api/student/EventBookmarks/{eventId}
+    deleteEventBookmark: builder.mutation({
+      query: (eventId) => ({
+        url: `/student/EventBookmarks/${eventId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (result, error, eventId) => [
+        { type: "Events", id: eventId },
+        "Events",
+        "EventBookmarks",
+      ],
+    }),
   }),
 });
 
@@ -314,4 +340,6 @@ export const {
   useGetEventTopicsQuery,
   useDiscoverEventsQuery,
   useLazyDiscoverEventsQuery,
+  useSaveEventBookmarkMutation,
+  useDeleteEventBookmarkMutation,
 } = eventsApi;

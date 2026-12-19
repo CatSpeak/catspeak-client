@@ -165,16 +165,19 @@ export const groupEventsByWeek = (items, now = new Date()) => {
   const buckets = { thisWeek: [], nextWeek: [], later: [] };
 
   list.forEach((item) => {
+    // Ended events are surfaced separately via splitUpcomingAndEnded.
+    if (item?.isEnded) return;
     const start = toValidDate(item?.startTime);
     if (!start) {
       buckets.later.push(item);
       return;
     }
     const time = start.getTime();
-    if (
-      time >= startOfThisWeek.getTime() &&
-      time <= endOfThisWeek.getTime()
-    ) {
+    if (time < startOfThisWeek.getTime()) {
+      // Ongoing / started-earlier events stay in thisWeek instead of falling
+      // through to later.
+      buckets.thisWeek.push(item);
+    } else if (time <= endOfThisWeek.getTime()) {
       buckets.thisWeek.push(item);
     } else if (
       time >= startOfNextWeek.getTime() &&
@@ -189,6 +192,17 @@ export const groupEventsByWeek = (items, now = new Date()) => {
   return ["thisWeek", "nextWeek", "later"]
     .filter((key) => buckets[key].length > 0)
     .map((key) => ({ key, items: buckets[key] }));
+};
+
+export const splitUpcomingAndEnded = (items) => {
+  const upcoming = [];
+  const ended = [];
+  const list = Array.isArray(items) ? items : [];
+  list.forEach((item) => {
+    if (item?.isEnded) ended.push(item);
+    else upcoming.push(item);
+  });
+  return { upcoming, ended };
 };
 
 export const formatEventPrice = (ticketPrice, t) => {
@@ -241,4 +255,184 @@ export const getSpotlightSlidesForCommunity = (slides, lang) => {
   if (!Array.isArray(slides) || slides.length === 0) return [];
   const limit = SPOTLIGHT_LIMITS[normalizeToken(lang)] ?? 1;
   return slides.slice(0, limit);
+};
+
+const FORMAT_LABEL_KEY_BY_VALUE = {
+  online: "online",
+  in_person: "inPerson",
+};
+
+const FORMAT_FALLBACK_LABELS = {
+  online: "Online",
+  in_person: "In person",
+};
+
+const PRICE_FALLBACK_LABELS = {
+  free: "Free",
+  paid: "Paid",
+};
+
+const SHOW_FALLBACK_LABELS = {
+  registered: "Registered",
+  saved: "Saved",
+};
+
+const resolveLocalizedLabel = (value, lang) => {
+  if (typeof value === "string") return value.trim();
+  if (value && typeof value === "object") {
+    const languageKey = normalizeToken(lang);
+    const candidate =
+      (languageKey && value[languageKey]) ||
+      value.en ||
+      value.vi ||
+      value.zh ||
+      value.ja ||
+      Object.values(value).find((entry) => typeof entry === "string");
+    if (typeof candidate === "string") return candidate.trim();
+  }
+  return "";
+};
+
+const findTopicChipLabel = (slug, topics, lang, t) => {
+  const list = Array.isArray(topics) ? topics : [];
+  const match = list.find((topic) => {
+    if (!topic) return false;
+    if (typeof topic === "string") return normalizeToken(topic) === slug;
+    const candidate =
+      topic.slug ?? topic.topicSlug ?? topic.value ?? topic.id ?? "";
+    return normalizeToken(String(candidate)) === slug;
+  });
+  if (match && typeof match === "object") {
+    const direct = resolveLocalizedLabel(
+      match.label ?? match.name ?? match.title,
+      lang,
+    );
+    if (direct) return direct;
+  }
+  return getTopicLabel(slug, t);
+};
+
+const findCityChipLabel = (cityId, cities, lang) => {
+  const target = String(cityId);
+  const list = Array.isArray(cities) ? cities : [];
+  const match = list.find((city) => {
+    if (!city) return false;
+    if (typeof city === "string") return city === target;
+    const candidate = city.id ?? city.cityId ?? city.value ?? city.code;
+    return (
+      candidate !== undefined &&
+      candidate !== null &&
+      String(candidate) === target
+    );
+  });
+  if (match && typeof match === "object") {
+    const direct = resolveLocalizedLabel(
+      match.label ?? match.name ?? match.cityName ?? match.title,
+      lang,
+    );
+    if (direct) return direct;
+  }
+  return target;
+};
+
+export const buildActiveFilterChips = ({
+  filters = {},
+  topics = [],
+  cities = [],
+  lang,
+  t,
+} = {}) => {
+  const discovery = t?.calendar?.discovery || {};
+  const formatLabels =
+    discovery.format && typeof discovery.format === "object"
+      ? discovery.format
+      : {};
+  const priceLabels =
+    discovery.price && typeof discovery.price === "object"
+      ? discovery.price
+      : {};
+  const showLabels =
+    discovery.show && typeof discovery.show === "object"
+      ? discovery.show
+      : {};
+  const chips = [];
+
+  const q = typeof filters.q === "string" ? filters.q.trim() : "";
+  if (q) {
+    chips.push({ key: "q", value: q, label: q, onRemoveKey: "q" });
+  }
+
+  if (filters.format && filters.format !== "all") {
+    const labelKey =
+      FORMAT_LABEL_KEY_BY_VALUE[filters.format] || filters.format;
+    chips.push({
+      key: "format",
+      value: filters.format,
+      label:
+        formatLabels[labelKey] ||
+        FORMAT_FALLBACK_LABELS[filters.format] ||
+        filters.format,
+      onRemoveKey: "format",
+    });
+  }
+
+  const cityId =
+    filters.cityId === null || filters.cityId === undefined
+      ? ""
+      : String(filters.cityId).trim();
+  if (cityId) {
+    chips.push({
+      key: "cityId",
+      value: cityId,
+      label: findCityChipLabel(cityId, cities, lang),
+      onRemoveKey: "cityId",
+    });
+  }
+
+  const topicSlugs = Array.isArray(filters.topicSlugs)
+    ? filters.topicSlugs
+    : [];
+  const seenTopics = new Set();
+  topicSlugs.forEach((rawSlug) => {
+    const slug = normalizeToken(rawSlug);
+    if (!slug || seenTopics.has(slug)) return;
+    seenTopics.add(slug);
+    chips.push({
+      key: `topic:${slug}`,
+      value: slug,
+      label: findTopicChipLabel(slug, topics, lang, t),
+      onRemoveKey: "topic",
+    });
+  });
+
+  if (filters.price && filters.price !== "all") {
+    chips.push({
+      key: "price",
+      value: filters.price,
+      label:
+        priceLabels[filters.price] ||
+        PRICE_FALLBACK_LABELS[filters.price] ||
+        filters.price,
+      onRemoveKey: "price",
+    });
+  }
+
+  const date = typeof filters.date === "string" ? filters.date.trim() : "";
+  if (date) {
+    chips.push({ key: "date", value: date, label: date, onRemoveKey: "date" });
+  }
+
+  if (filters.show && filters.show !== "all") {
+    chips.push({
+      key: "show",
+      value: filters.show,
+      label:
+        showLabels[filters.show] ||
+        SHOW_FALLBACK_LABELS[filters.show] ||
+        filters.show,
+      onRemoveKey: "show",
+    });
+  }
+
+  return chips;
 };

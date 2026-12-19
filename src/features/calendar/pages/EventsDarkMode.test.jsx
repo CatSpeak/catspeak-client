@@ -64,6 +64,7 @@ vi.mock("@/store/api/eventsApi", () => ({
     error: null,
   }),
   useGetEventDraftsQuery: () => ({ data: [] }),
+  useGetEventTopicsQuery: () => ({ data: { items: [] } }),
   useGetRegisteredEventsQuery: () => ({
     data: { occurrences: [] },
     isLoading: false,

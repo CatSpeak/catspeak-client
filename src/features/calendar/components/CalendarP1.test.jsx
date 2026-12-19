@@ -53,6 +53,15 @@ vi.mock("@/store/api/eventsApi", () => ({
     }
   },
   useLazyDiscoverEventsQuery: () => [vi.fn()],
+  useSaveEventBookmarkMutation: () => [vi.fn(), { isLoading: false }],
+  useDeleteEventBookmarkMutation: () => [vi.fn(), { isLoading: false }],
+}))
+
+vi.mock("@/features/auth/hooks/useAuth", () => ({
+  useAuth: () => ({
+    user: state.isAuthenticated ? { accountId: 7, id: 7 } : null,
+    isAuthenticated: state.isAuthenticated,
+  }),
 }))
 
 vi.mock("@/store/slices/authSlice", async (importOriginal) => ({
@@ -170,7 +179,7 @@ describe("CalendarPage P1 navigation", () => {
       b.textContent.includes("All topics"),
     )
     act(() => allChip.click())
-    expect(state.discoverArgs.topicSlugs).toEqual([])
+    expect(state.discoverArgs.topicSlugs).toBeUndefined()
 
     act(() => root.unmount())
     container.remove()

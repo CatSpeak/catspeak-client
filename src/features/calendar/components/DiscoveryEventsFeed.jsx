@@ -1,3 +1,5 @@
+import { Bookmark } from "lucide-react";
+
 import { PillButton } from "@/shared/components/ui/buttons";
 import DiscoveryEventCard from "./DiscoveryEventCard";
 import { eventIdentity } from "../utils/discoveryResponse";
@@ -27,109 +29,277 @@ const DiscoveryEventsFeed = ({
   onLoadMore,
   onClearTopics,
   onSelectEvent,
+  sort = "soonest",
+  onSortChange,
+  sortLabel,
+  sortOptions,
+  endedItems = [],
+  endedGroupLabel,
+  showSavedSignInPrompt = false,
+  savedSignInTitle,
+  savedSignInSubtitle,
+  signInButtonLabel,
+  onSignInClick,
+  onClearAll,
+  clearAllLabel,
+  emptyTitle,
+  emptySubtitle,
+  getIsSaved,
+  isBookmarkPending,
+  onToggleBookmark,
 }) => {
+  const endedList = Array.isArray(endedItems) ? endedItems : [];
+  const activeSort = sort || "soonest";
+  const sortAriaLabel = sortLabel || discovery.sortLabel || "Sort by";
+  const defaultSortOptions = [
+    { value: "soonest", label: discovery.sort?.soonest || "Soonest first" },
+    { value: "newest", label: discovery.sort?.newest || "Newest" },
+  ];
+
+  let normalizedSortOptions = defaultSortOptions;
+  if (Array.isArray(sortOptions) && sortOptions.length > 0) {
+    const parsed = sortOptions
+      .map((option) => {
+        if (!option) return null;
+        if (typeof option === "string") {
+          const match = defaultSortOptions.find(
+            (item) => item.value === option,
+          );
+          return { value: option, label: match?.label || option };
+        }
+        const value = option.value ?? option.key;
+        if (!value) return null;
+        return {
+          value: String(value),
+          label: String(option.label ?? value),
+        };
+      })
+      .filter(Boolean);
+    if (parsed.length > 0) normalizedSortOptions = parsed;
+  } else if (
+    sortOptions &&
+    typeof sortOptions === "object" &&
+    !Array.isArray(sortOptions)
+  ) {
+    const entries = Object.entries(sortOptions)
+      .filter(([value]) => Boolean(value))
+      .map(([value, label]) => ({
+        value,
+        label: String(label ?? value),
+      }));
+    if (entries.length > 0) normalizedSortOptions = entries;
+  }
+
+  const endedLabel = endedGroupLabel || discovery.endedGroup || "Ended";
+  const resolvedEmptyTitle =
+    emptyTitle || discovery.emptyTitle || "No events yet";
+  const resolvedEmptySubtitle =
+    emptySubtitle ||
+    discovery.emptySubtitle ||
+    "Try another topic or check back later.";
+  const resolvedClearAllLabel =
+    clearAllLabel || discovery.clearAll || "Clear all";
+  const savedTitle =
+    savedSignInTitle ||
+    discovery.savedSignInTitle ||
+    "Sign in to see saved events";
+  const savedSubtitle =
+    savedSignInSubtitle ||
+    discovery.savedSignInSubtitle ||
+    "Save upcoming events to revisit them anytime.";
+  const signInLabel =
+    signInButtonLabel || discovery.signInButton || "Sign in";
+
+  const showSortControl =
+    typeof onSortChange === "function" && !showSavedSignInPrompt;
+
+  const renderEventCard = (event, key) => (
+    <DiscoveryEventCard
+      key={key}
+      event={event}
+      onSelect={onSelectEvent}
+      isSaved={
+        typeof getIsSaved === "function"
+          ? Boolean(getIsSaved(event))
+          : Boolean(event?.isSaved)
+      }
+      isBookmarkPending={
+        typeof isBookmarkPending === "function"
+          ? Boolean(isBookmarkPending(event?.eventId ?? event?.id))
+          : false
+      }
+      onToggleBookmark={onToggleBookmark}
+    />
+  );
+
   return (
     <>
-      {showInitialLoading && (
-        <div
-          role="status"
-          aria-busy="true"
-          aria-label={title}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-        >
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-[320px] animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#1a1a1a]"
-            />
-          ))}
-        </div>
-      )}
-
-      {showError && (
-        <div
-          role="alert"
-          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]"
-        >
-          <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
-            {discovery.errorTitle || "Couldn't load events"}
-          </h2>
-          <PillButton onClick={() => onRetry?.()} variant="secondary">
-            {discovery.retry || "Retry"}
-          </PillButton>
-        </div>
-      )}
-
-      {showEmpty && (
+      {showSavedSignInPrompt ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#990011]/10 text-[#990011] dark:bg-red-400/10 dark:text-[#ff8a8a]">
+            <Bookmark size={22} aria-hidden="true" />
+          </span>
           <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
-            {discovery.emptyTitle || "No events yet"}
+            {savedTitle}
           </h2>
           <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
-            {discovery.emptySubtitle || "Try another topic or check back later."}
+            {savedSubtitle}
           </p>
-          {isFiltered && (
-            <PillButton onClick={() => onClearTopics?.()} variant="secondary">
-              {discovery.clearTopics || "Clear topics"}
-            </PillButton>
-          )}
+          <PillButton onClick={() => onSignInClick?.()}>
+            {signInLabel}
+          </PillButton>
         </div>
-      )}
+      ) : (
+        <>
+          {showInitialLoading && (
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label={title}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            >
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="h-[320px] animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#1a1a1a]"
+                />
+              ))}
+            </div>
+          )}
 
-      {!showInitialLoading &&
-        !showError &&
-        weekGroups.map((group) => {
-          const groupLabel =
-            weekGroupLabels[group.key] ||
-            WEEK_FALLBACK_LABELS[group.key] ||
-            "Later";
-          return (
+          {showError && (
+            <div
+              role="alert"
+              className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]"
+            >
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
+                {discovery.errorTitle || "Couldn't load events"}
+              </h2>
+              <PillButton onClick={() => onRetry?.()} variant="secondary">
+                {discovery.retry || "Retry"}
+              </PillButton>
+            </div>
+          )}
+
+          {showEmpty && (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
+                {resolvedEmptyTitle}
+              </h2>
+              <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
+                {resolvedEmptySubtitle}
+              </p>
+              {isFiltered && (
+                <PillButton
+                  onClick={() => {
+                    if (typeof onClearAll === "function") {
+                      onClearAll();
+                    } else {
+                      onClearTopics?.();
+                    }
+                  }}
+                  variant="secondary"
+                >
+                  {typeof onClearAll === "function"
+                    ? resolvedClearAllLabel
+                    : discovery.clearTopics || "Clear topics"}
+                </PillButton>
+              )}
+            </div>
+          )}
+
+          {!showInitialLoading &&
+            !showError &&
+            weekGroups.map((group) => {
+              const groupLabel =
+                weekGroupLabels[group.key] ||
+                WEEK_FALLBACK_LABELS[group.key] ||
+                "Later";
+              return (
+                <section
+                  key={group.key}
+                  aria-labelledby={`discovery-week-${group.key}`}
+                  className="flex flex-col gap-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <h2
+                      id={`discovery-week-${group.key}`}
+                      className="text-lg font-bold text-neutral-900 dark:text-white"
+                    >
+                      {groupLabel}
+                    </h2>
+                    <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-neutral-200 px-2 text-xs font-bold tabular-nums text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100">
+                      {group.items.length}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {group.items.map((event, index) =>
+                      renderEventCard(event, `${eventIdentity(event)}-${index}`),
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+
+          {!showInitialLoading && !showError && items.length > 0 && (
+            <div className="flex flex-col items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <p className="text-sm text-neutral-600 dark:text-neutral-300">
+                  {showingLabel}
+                </p>
+                {showSortControl && (
+                  <select
+                    aria-label={sortAriaLabel}
+                    value={activeSort}
+                    onChange={(event) => onSortChange?.(event.target.value)}
+                    className="min-h-[44px] rounded-xl border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                  >
+                    {normalizedSortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {hasMore && (
+                <PillButton
+                  onClick={onLoadMore}
+                  disabled={isLoadingMore}
+                  loading={isLoadingMore}
+                  loadingText={loadingMoreLabel}
+                  variant="secondary"
+                >
+                  {loadMoreLabel}
+                </PillButton>
+              )}
+            </div>
+          )}
+
+          {!showInitialLoading && !showError && endedList.length > 0 && (
             <section
-              key={group.key}
-              aria-labelledby={`discovery-week-${group.key}`}
+              aria-label={endedLabel}
               className="flex flex-col gap-3"
             >
               <div className="flex items-center gap-2">
-                <h2
-                  id={`discovery-week-${group.key}`}
-                  className="text-lg font-bold text-neutral-900 dark:text-white"
-                >
-                  {groupLabel}
+                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
+                  {endedLabel}
                 </h2>
                 <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-neutral-200 px-2 text-xs font-bold tabular-nums text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100">
-                  {group.items.length}
+                  {endedList.length}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {group.items.map((event, index) => (
-                  <DiscoveryEventCard
-                    key={`${eventIdentity(event)}-${index}`}
-                    event={event}
-                    onSelect={onSelectEvent}
-                  />
-                ))}
+                {endedList.map((event, index) =>
+                  renderEventCard(
+                    event,
+                    `ended-${eventIdentity(event)}-${index}`,
+                  ),
+                )}
               </div>
             </section>
-          );
-        })}
-
-      {!showInitialLoading && !showError && items.length > 0 && (
-        <div className="flex flex-col items-center gap-3 pt-2">
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
-            {showingLabel}
-          </p>
-          {hasMore && (
-            <PillButton
-              onClick={onLoadMore}
-              disabled={isLoadingMore}
-              loading={isLoadingMore}
-              loadingText={loadingMoreLabel}
-              variant="secondary"
-            >
-              {loadMoreLabel}
-            </PillButton>
           )}
-        </div>
+        </>
       )}
     </>
   );

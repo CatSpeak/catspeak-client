@@ -1,13 +1,27 @@
 import React from "react"
-import { Globe, Lock, RefreshCw, X, User, ChevronLeft } from "lucide-react"
+import { Globe, Lock, RefreshCw, X, User, ChevronLeft, Bookmark } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import SharePopover from "./SharePopover"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getIsCreator, getEventId } from "../../utils/eventPermissions"
 
-const EventDetailHeader = ({ ev, onClose, onBack }) => {
+const EventDetailHeader = ({
+  ev,
+  onClose,
+  onBack,
+  isSaved = false,
+  isBookmarkPending = false,
+  onToggleBookmark,
+}) => {
   const { t } = useLanguage()
   const { user } = useAuth()
+  const discovery = t.calendar?.discovery || {}
+  const eventId = getEventId(ev)
+  const showBookmark =
+    typeof onToggleBookmark === "function" && !ev?.isDraft && Boolean(eventId)
+  const bookmarkLabel = isSaved
+    ? discovery.unsaveEvent || "Remove from saved"
+    : discovery.saveEvent || "Save event"
 
   return (
     <div className="text-white p-6 rounded-none min-[426px]:rounded-t-[24px] z-10 relative flex flex-col bg-[#990011]">
@@ -61,7 +75,7 @@ const EventDetailHeader = ({ ev, onClose, onBack }) => {
           )}
         </h2>
         <SharePopover
-          eventId={getEventId(ev)}
+          eventId={eventId}
           occurrenceId={ev.occurrenceId}
           visibilityScope={ev.visibilityScope}
           isCreator={getIsCreator(user, ev)}
@@ -70,6 +84,27 @@ const EventDetailHeader = ({ ev, onClose, onBack }) => {
           size="sm"
           placement="bottom"
         />
+        {showBookmark && (
+          <button
+            type="button"
+            onClick={() => onToggleBookmark(ev, isSaved)}
+            disabled={isBookmarkPending}
+            aria-pressed={isSaved}
+            aria-label={bookmarkLabel}
+            title={bookmarkLabel}
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/30 text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#990011] disabled:cursor-wait disabled:opacity-70 ${
+              isSaved
+                ? "bg-white/30 hover:bg-white/40"
+                : "bg-white/20 hover:bg-white/30"
+            }`}
+          >
+            <Bookmark
+              size={18}
+              aria-hidden="true"
+              fill={isSaved ? "currentColor" : "none"}
+            />
+          </button>
+        )}
       </div>
 
       {/* Creator Name */}
