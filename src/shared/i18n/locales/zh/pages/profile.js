@@ -98,6 +98,10 @@ export default {
     readMore: "展开",
     collapse: "收起",
     viewCompetency: "查看详细能力档案",
+    collapseCompetency: "收起详细能力档案",
+    noCompetency: "暂未更新详细能力档案。",
+    issuedBy: "颁发机构：{{issuer}}",
+    academicPeriod: "学年：{{period}}",
     editBio: "编辑简介",
     editBioTitle: "编辑简介",
     bioPlaceholder: "介绍您的经历与教学方法...",
@@ -611,8 +615,15 @@ export default {
   },
   post: {
     header: {
+      privacy: {
+        public: "公开",
+        friendsOnly: "仅好友",
+        private: "仅自己",
+      },
       view: "次观看",
       views: "次观看",
+      savePost: "收藏帖子",
+      sharePost: "分享到动态",
     },
   },
   notifications: {

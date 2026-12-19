@@ -213,7 +213,7 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
               <BadgeCheck size={14} />
               <span>
                 {t?.profile?.teacherProfile?.verifiedBadge ||
-                  "Giáo viên được xác minh bởi CatSpeak"}
+                  "Giảng viên được xác minh bởi Cat Speak"}
               </span>
             </div>
           )}

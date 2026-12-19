@@ -97,7 +97,14 @@ vi.mock("@/shared/components/ui/Modal", () => ({
 vi.mock("@/shared/components/ui/Dropdown", () => ({
   default: ({ options = [], value, trigger }) => {
     const selected = options.find((option) => option.value === value) || null
-    return <div data-testid="dropdown">{trigger?.(false, selected, vi.fn())}</div>
+    return (
+      <div
+        data-testid="dropdown"
+        data-options={options.map((option) => option.value).join(",")}
+      >
+        {trigger?.(false, selected, vi.fn())}
+      </div>
+    )
   },
 }))
 
@@ -268,6 +275,19 @@ describe("PostEditorModal community default", () => {
     expect(rendered.container.textContent).toContain(
       "Visible in the Vietnamese community · Public",
     )
+    expect(rendered.container.querySelectorAll('[data-testid="dropdown"]')[1].dataset.options)
+      .not.toContain("All")
+    cleanup(rendered)
+  })
+
+  it("falls back to English if the stored community is All", () => {
+    localStorage.setItem("communityLanguage", "All")
+    const rendered = renderModal({ initialLanguageCommunity: "All" })
+    expect(rendered.container.textContent).toContain(
+      "Visible in the English community · Public",
+    )
+    expect(rendered.container.querySelectorAll('[data-testid="dropdown"]')[1].dataset.options)
+      .not.toContain("All")
     cleanup(rendered)
   })
 
@@ -288,6 +308,8 @@ describe("PostEditorModal community default", () => {
     expect(rendered.container.textContent).toContain(
       "Visible in the All communities community · Public",
     )
+    expect(rendered.container.querySelectorAll('[data-testid="dropdown"]')[1].dataset.options)
+      .toContain("All")
     cleanup(rendered)
   })
 
