@@ -126,7 +126,9 @@ const ErrorState = ({
             className={iconClassName || "w-12 h-12 mb-3 text-red-500 stroke-[1.5]"}
           />
         )}
-        <div className="font-semibold text-base text-neutral-900">{displayTitle}</div>
+        <div className="font-semibold text-base text-neutral-900 dark:text-white">
+          {displayTitle}
+        </div>
         {renderDescription()}
         {renderAction()}
         {children}

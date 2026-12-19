@@ -61,19 +61,6 @@ export const recordingsApi = baseApi.injectEndpoints({
       providesTags: ["Storage"],
     }),
 
-    // ── Google Drive API ────────────────────────────────────────────────
-    uploadRecordingToDrive: builder.mutation({
-      query: ({ recordingId, googleAccessToken }) => ({
-        url: `/livekit/my-recordings/${recordingId}/upload-drive`,
-        method: "POST",
-        body: { googleAccessToken },
-      }),
-      invalidatesTags: (result, error, { recordingId }) => [
-        { type: "Recordings", id: recordingId },
-        { type: "Recordings", id: "LIST" },
-        "Storage",
-      ],
-    }),
     getRecordingsBySession: builder.query({
       query: (sessionId) => `/livekit/recordings/session/${sessionId}`,
       providesTags: ["Recordings"],
@@ -93,7 +80,6 @@ export const {
   useGetMyRecordingByIdQuery,
   useDeleteRecordingMutation,
   useGetStorageQuery,
-  useUploadRecordingToDriveMutation,
   useGetRecordingsBySessionQuery,
   useGetRecordingStreamUrlQuery,
 } = recordingsApi

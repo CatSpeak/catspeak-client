@@ -1207,6 +1207,7 @@ const routesConfig = [
               },
               {
                 path: "recordings",
+                handle: { flush: true, noBottomPadding: true },
                 element: (
                   <WorkspaceGuestGate feature="recordings">
                     <RecordingsPage />

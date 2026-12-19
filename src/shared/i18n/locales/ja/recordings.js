@@ -44,7 +44,6 @@ export default {
   filters: {
     all: "すべて",
     local: "ローカル",
-    drive: "Google Drive",
   },
   status: {
     completed: "完了",
@@ -79,14 +78,11 @@ export default {
     download: "録画をダウンロード",
     downloadUnavailable: "ファイルを利用できません",
     delete: "録画を削除",
-    savedToDrive: "Driveに保存",
     startSuccess: "録画を開始しました",
     stopSuccess: "録画を停止しました — アップロードを処理中…",
     deleteSuccess: "録画を削除しました",
     deleteFailed: "録画の削除に失敗しました。",
     viewRecordings: "録画を見る",
-    uploadingToDrive: "Google Driveにアップロード中...",
-    uploadToDrive: "Driveにアップロード",
   },
   studentClass: {
     loading: "講義動画を読み込み中...",
