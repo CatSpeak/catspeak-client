@@ -76,14 +76,12 @@ const DiscoverySpotlight = ({ slides: propSlides = [] }) => {
   const gridClass =
     GRID_CLASS_BY_COUNT[items.length] || "grid-cols-1 md:grid-cols-3";
 
+  const isSingle = items.length === 1;
+
   return (
     <>
       <h2 className="sr-only">{spotlightHeading}</h2>
-      <div
-        className={`grid ${gridClass} gap-4 sm:gap-5 ${
-          items.length === 1 ? "mx-auto w-full max-w-3xl" : ""
-        }`}
-      >
+      <div className={`grid ${gridClass} w-full gap-4 sm:gap-5`}>
         {items.map((slide, index) => {
           const safeImageUrl = resolveSafeSpotlightImage(slide.image);
           return (
@@ -91,9 +89,15 @@ const DiscoverySpotlight = ({ slides: propSlides = [] }) => {
               key={slide.id || `${slide.title || "spotlight"}-${index}`}
               type="button"
               onClick={() => setModalType(slide.modal || "development")}
-              className="group flex h-full min-h-[44px] w-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--cath-primary,#990011)] hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 dark:border-neutral-800 dark:bg-[#1a1a1a] dark:hover:border-red-400 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a]"
+              className={`group flex h-full min-h-[44px] w-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--cath-primary,#990011)] hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] focus-visible:ring-offset-2 dark:border-neutral-800 dark:bg-[#1a1a1a] dark:hover:border-red-400 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-[#1a1a1a] ${
+                isSingle ? "md:flex-row md:items-stretch" : ""
+              }`}
             >
-              <div className="relative aspect-[16/9] w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+              <div
+                className={`relative aspect-[16/9] w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800 ${
+                  isSingle ? "md:w-[54%] md:shrink-0 lg:w-[44%]" : ""
+                }`}
+              >
                 {safeImageUrl ? (
                   <img
                     src={safeImageUrl}
@@ -108,31 +112,51 @@ const DiscoverySpotlight = ({ slides: propSlides = [] }) => {
                     aria-hidden="true"
                   />
                 )}
+                <div
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"
+                  aria-hidden="true"
+                />
+              </div>
+
               <div
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"
-                aria-hidden="true"
-              />
-            </div>
+                className={`flex flex-1 flex-col gap-2 p-4 sm:p-5 ${
+                  isSingle ? "md:justify-center md:gap-3 md:p-6 lg:p-8" : ""
+                }`}
+              >
+                <h3
+                  className={`line-clamp-2 font-bold leading-snug text-neutral-900 dark:text-white ${
+                    isSingle
+                      ? "text-base sm:text-xl lg:text-2xl"
+                      : "text-base sm:text-lg"
+                  }`}
+                >
+                  {slide.title || t?.workshops?.heroCarousel?.comingSoonTitle}
+                </h3>
 
-            <div className="flex flex-1 flex-col gap-2 p-4 sm:p-5">
-              <h3 className="line-clamp-2 text-base font-bold leading-snug text-neutral-900 sm:text-lg dark:text-white">
-                {slide.title || t?.workshops?.heroCarousel?.comingSoonTitle}
-              </h3>
+                {slide.subtext && (
+                  <p
+                    className={`text-neutral-600 dark:text-neutral-300 ${
+                      isSingle
+                        ? "line-clamp-3 text-sm sm:text-base"
+                        : "line-clamp-2 text-sm"
+                    }`}
+                  >
+                    {slide.subtext}
+                  </p>
+                )}
 
-              {slide.subtext && (
-                <p className="line-clamp-2 text-sm text-neutral-600 dark:text-neutral-300">
-                  {slide.subtext}
-                </p>
-              )}
-
-              {slide.cta && (
-                <span className="mt-auto inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full bg-[#FFD700] px-4 text-sm font-bold text-[#990011] transition group-hover:brightness-105">
-                  {slide.cta}
-                  <ChevronRight size={16} aria-hidden="true" />
-                </span>
-              )}
-            </div>
-          </button>
+                {slide.cta && (
+                  <span
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full bg-[#FFD700] px-5 text-sm font-bold text-[#990011] transition group-hover:brightness-105 ${
+                      isSingle ? "mt-2 md:mt-3" : "mt-auto"
+                    }`}
+                  >
+                    {slide.cta}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </span>
+                )}
+              </div>
+            </button>
           );
         })}
       </div>
