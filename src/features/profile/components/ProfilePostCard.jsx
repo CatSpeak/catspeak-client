@@ -170,6 +170,8 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
               }
               setIsReportModalOpen(true)
             }}
+            canSave
+            onShare={handleShare}
           />
 
           {post.title && post.title !== "Untitled" && (

@@ -5,16 +5,34 @@ import TeacherClassesModal from "../TeacherClassesModal"
 import TeacherReviewsModal from "../TeacherReviewsModal"
 import EditTeacherBioModal from "./EditTeacherBioModal"
 import IntroVideoSection from "./IntroVideoSection"
+import TeacherCompetencyCollapse from "./TeacherCompetencyCollapse"
 import TeacherEnrollingClassCard from "./TeacherEnrollingClassCard"
 import TeacherReviewsPanel from "./TeacherReviewsPanel"
 
 const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
   const [isBioExpanded, setIsBioExpanded] = useState(false)
   const [canExpandBio, setCanExpandBio] = useState(false)
+  const [isCompetencyOpen, setIsCompetencyOpen] = useState(false)
+  const [hasOpenedCompetency, setHasOpenedCompetency] = useState(false)
+  const [previousSlugOrId, setPreviousSlugOrId] = useState(slugOrId)
   const [isEditBioOpen, setIsEditBioOpen] = useState(false)
   const [isClassesModalOpen, setIsClassesModalOpen] = useState(false)
   const [isReviewsModalOpen, setIsReviewsModalOpen] = useState(false)
   const bioRef = useRef(null)
+
+  if (slugOrId !== previousSlugOrId) {
+    setPreviousSlugOrId(slugOrId)
+    setIsCompetencyOpen(false)
+    setHasOpenedCompetency(false)
+  }
+
+  const handleToggleCompetency = () => {
+    setIsCompetencyOpen((prev) => {
+      const next = !prev
+      if (next) setHasOpenedCompetency(true)
+      return next
+    })
+  }
 
   const introduction = (teacher?.introduction || "").trim()
   const [previousIntroduction, setPreviousIntroduction] = useState(introduction)
@@ -105,14 +123,33 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
             </button>
           )}
 
-          <Link
-            to={`/explore/teachers/${encodeURIComponent(slugOrId)}/competency`}
-            className="inline-flex w-fit items-center gap-1 text-xs font-bold text-[#990011] transition hover:text-[#80000e] dark:text-[#FF6B6B] dark:hover:text-[#ff8585]"
+          <button
+            type="button"
+            onClick={handleToggleCompetency}
+            aria-expanded={isCompetencyOpen}
+            aria-controls="teacher-competency-collapse"
+            className="inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-bold text-[#990011] transition hover:text-[#80000e] hover:underline dark:text-[#FF6B6B] dark:hover:text-[#ff8585]"
           >
-            {t?.profile?.teacherProfile?.viewCompetency ||
-              "Xem hồ sơ năng lực chi tiết"}
-            <ChevronRight size={13} />
-          </Link>
+            {isCompetencyOpen
+              ? t?.profile?.teacherProfile?.collapseCompetency ||
+                "Thu gọn hồ sơ năng lực"
+              : t?.profile?.teacherProfile?.viewCompetency ||
+                "Xem hồ sơ năng lực chi tiết"}
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-200 ${
+                isCompetencyOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          <TeacherCompetencyCollapse
+            slugOrId={slugOrId}
+            isOpen={isCompetencyOpen}
+            hasOpened={hasOpenedCompetency}
+            onCollapse={() => setIsCompetencyOpen(false)}
+            t={t}
+          />
         </section>
 
         <IntroVideoSection url={teacher?.introVideoUrl} t={t} />

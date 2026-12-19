@@ -74,7 +74,7 @@ export default {
     },
   },
   teacherProfile: {
-    verifiedBadge: "Giáo viên được xác minh bởi CatSpeak",
+    verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
     defaultTeacherName: "Giảng viên",
     settingsButton: "Cài đặt hồ sơ GV",
     studiedAt: "Học tại",
@@ -100,6 +100,10 @@ export default {
     readMore: "Xem thêm",
     collapse: "Thu gọn",
     viewCompetency: "Xem hồ sơ năng lực chi tiết",
+    collapseCompetency: "Thu gọn hồ sơ năng lực",
+    noCompetency: "Chưa cập nhật hồ sơ năng lực chi tiết.",
+    issuedBy: "Cấp bởi: {{issuer}}",
+    academicPeriod: "Niên khóa: {{period}}",
     editBio: "Chỉnh sửa giới thiệu",
     editBioTitle: "Chỉnh sửa giới thiệu",
     bioPlaceholder: "Giới thiệu về bản thân, kinh nghiệm và phương pháp giảng dạy...",
@@ -645,8 +649,15 @@ export default {
   },
   post: {
     header: {
+      privacy: {
+        public: "Công khai",
+        friendsOnly: "Bạn bè",
+        private: "Chỉ mình tôi",
+      },
       view: "lượt xem",
       views: "lượt xem",
+      savePost: "Lưu bài viết",
+      sharePost: "Chia sẻ lên tường",
     },
   },
   notifications: {

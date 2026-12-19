@@ -99,6 +99,10 @@ export default {
     readMore: "Read more",
     collapse: "Collapse",
     viewCompetency: "View detailed competency profile",
+    collapseCompetency: "Collapse competency profile",
+    noCompetency: "Detailed competency profile has not been updated yet.",
+    issuedBy: "Issued by: {{issuer}}",
+    academicPeriod: "Period: {{period}}",
     editBio: "Edit introduction",
     editBioTitle: "Edit introduction",
     bioPlaceholder: "Introduce yourself, your experience and teaching approach...",
@@ -644,8 +648,15 @@ export default {
   },
   post: {
     header: {
+      privacy: {
+        public: "Public",
+        friendsOnly: "Friends only",
+        private: "Only me",
+      },
       view: "view",
       views: "views",
+      savePost: "Save post",
+      sharePost: "Share to wall",
     },
   },
   notifications: {
