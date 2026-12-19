@@ -5,7 +5,7 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import PageTitle from "@/shared/components/ui/PageTitle"
 
-export const VocabularyNotebookHeader = ({ totalWords, hideTitle = false }) => {
+export const VocabularyNotebookHeader = ({ totalWords, hideTitle = false, onReview }) => {
   const { t } = useLanguage()
   const v = t.vocabularyNotebook
 
@@ -23,7 +23,7 @@ export const VocabularyNotebookHeader = ({ totalWords, hideTitle = false }) => {
           {v?.subtitle}
         </p>
 
-        <PillButton variant="primary" startIcon={<Gamepad />}>
+        <PillButton variant="primary" startIcon={<Gamepad />} onClick={onReview}>
           {v?.reviewNow}{" "}
           <span className="rounded-full shadow-faq-card px-3 py-1 bg-cath-red-400">
             {v?.wordCount?.replace("{{count}}", totalWords) ||

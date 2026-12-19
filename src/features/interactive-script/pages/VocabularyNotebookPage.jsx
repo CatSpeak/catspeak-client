@@ -8,11 +8,13 @@ import { VocabularyListCard } from "../components/vocabulary-notebook/Vocabulary
 import { VocabularyGridCard } from "../components/vocabulary-notebook/VocabularyGridCard"
 import { VocabularyEmptyState } from "../components/vocabulary-notebook/VocabularyEmptyState"
 import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/DeleteWordConfirmModal"
+import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
 const VocabularyNotebookPage = ({ hideTitle = false }) => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
+  const [reviewing, setReviewing] = useState(false)
 
   const navigate = useNavigate()
   const { language } = useLanguage()
@@ -43,11 +45,15 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
     setWordToDelete(null)
   }
 
+  // Bản phác: ôn bằng dữ liệu cứng, chưa dùng danh sách từ của sổ.
+  if (reviewing) return <VocabularyReview onExit={() => setReviewing(false)} />
+
   return (
     <div className="w-full">
       <VocabularyNotebookHeader
         totalWords={allWordsCount}
         hideTitle={hideTitle}
+        onReview={() => setReviewing(true)}
       />
 
       <div className="px-4 pb-4">
@@ -99,7 +105,7 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
 
                 {totalPages > 1 && (
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 mb-8">
-                    <button className="flex items-center gap-2 px-4 py-2 border border-[#D1D5DB] dark:border-[#3F3F3F] rounded-lg text-sm font-medium text-[#4B5563] dark:text-neutral-200 bg-white dark:bg-[#242424] hover:bg-gray-50 dark:hover:bg-[#2c2c2c] transition-colors">
+                    {/* <button className="flex items-center gap-2 px-4 py-2 border border-[#D1D5DB] dark:border-[#3F3F3F] rounded-lg text-sm font-medium text-[#4B5563] dark:text-neutral-200 bg-white dark:bg-[#242424] hover:bg-gray-50 dark:hover:bg-[#2c2c2c] transition-colors">
                       <svg
                         className="w-4 h-4"
                         fill="none"
@@ -114,7 +120,7 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
                         ></path>
                       </svg>
                       Xem thêm 10 từ khác
-                    </button>
+                    </button> */}
                     <Pagination
                       page={currentPage}
                       totalPages={totalPages}

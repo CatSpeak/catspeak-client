@@ -149,7 +149,7 @@ export const navSections = [
           //   ? [{ key: "vocabularyPractice", path: "/workspace/vocabulary-practice", icon: Keyboard, lang: "zh" }]
           //   : []),
           ...(FEATURES.vocabGalaxy
-            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit, lang: "en" }]
+            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit }]
             : []),
           {
             key: "myCalendar",
@@ -414,7 +414,7 @@ export const navLinks = [
           //   ? [{ key: "vocabularyPractice", path: "/workspace/vocabulary-practice", icon: Keyboard, lang: "zh" }]
           //   : []),
           ...(FEATURES.vocabGalaxy
-            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit, lang: "en" }]
+            ? [{ key: "vocabularyGalaxy", path: "/workspace/vocabulary-galaxy", icon: Orbit }]
             : []),
           {
             key: "myCalendar",

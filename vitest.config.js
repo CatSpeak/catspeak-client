@@ -23,6 +23,7 @@ export default defineConfig({
       "src/features/billing/**/*.test.{js,jsx}",
       "src/features/vocabulary-practice/**/*.test.{js,jsx}",
       "src/features/vocabulary-galaxy/**/*.test.{js,jsx}",
+      "src/features/interactive-script/utils/**/*.test.{js,jsx}",
     ],
   },
 })
