@@ -218,7 +218,7 @@ const DiscoveryFilterPanel = ({
         {...miniCalendarProps}
         show={activeShow}
         onShowChange={onShowChange}
-        lang={lang}
+        lang={miniCalendarProps.lang || lang}
         t={t}
         className={`mt-4 ${miniCalendarProps.className || ""}`.trim()}
       />

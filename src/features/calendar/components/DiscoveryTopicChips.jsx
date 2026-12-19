@@ -103,6 +103,7 @@ const DiscoveryTopicChips = ({
   onOpenMobileFilters,
   activeFilterCount = 0,
   lang,
+  dateLang,
   t,
   searchQuery = "",
   onSearchSubmit,
@@ -131,7 +132,7 @@ const DiscoveryTopicChips = ({
   const datePresets = discovery.datePresets || {};
   const readDateLabel = (key, fallback) => datePresets[key] || (typeof t === "function" ? t(`calendar.discovery.datePresets.${fallback}`) : "");
   const selectedDateValue = typeof dateValue === "string" ? dateValue : "";
-  const dateShortLabel = isIsoDateKey(selectedDateValue) ? formatShortDateLabel(selectedDateValue, lang) : "";
+  const dateShortLabel = isIsoDateKey(selectedDateValue) ? formatShortDateLabel(selectedDateValue, dateLang || lang) : "";
   const datePresetOptions = [
     ["", "any"], ["today", "today"], ["tomorrow", "tomorrow"],
     ["this_weekend", "thisWeekend"], ["this_week", "thisWeek"], ["next_week", "nextWeek"],

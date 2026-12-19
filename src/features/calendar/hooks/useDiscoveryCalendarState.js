@@ -22,11 +22,13 @@ const getMonthYearFromDateKey = (dateKey) => {
 export const useDiscoveryCalendarState = ({
   filters,
   community,
+  displayLang,
   timeZone,
   isAuthenticated,
   setFilter,
   t,
 }) => {
+  const dateLocale = displayLang || community;
   const todayKey = useMemo(
     () => getDateKeyInTz(new Date(), timeZone),
     [timeZone],
@@ -206,10 +208,12 @@ export const useDiscoveryCalendarState = ({
       onSelectDate: handleSelectDate,
       onClearDate: handleClearDate,
       isAuthenticated,
+      lang: dateLocale,
     }),
     [
       calendarMonth,
       dailyCountsMap,
+      dateLocale,
       handleClearDate,
       handleNextMonth,
       handlePrevMonth,
@@ -232,13 +236,13 @@ export const useDiscoveryCalendarState = ({
             onPrevWeek: handlePrevWeek,
             onNextWeek: handleNextWeek,
             onAllDates: handleClearDate,
-            lang: community,
+            lang: dateLocale,
             t,
           }
         : null,
     [
-      community,
       dailyCountsMap,
+      dateLocale,
       handleClearDate,
       handleNextWeek,
       handlePrevWeek,
@@ -259,13 +263,13 @@ export const useDiscoveryCalendarState = ({
             closestDates,
             onSelectDate: handleSelectDate,
             onSeeAllDates: handleClearDate,
-            lang: community,
+            lang: dateLocale,
             t,
           }
         : null,
     [
       closestDates,
-      community,
+      dateLocale,
       handleClearDate,
       handleSelectDate,
       isConcreteDayView,

@@ -392,6 +392,7 @@ export const buildActiveFilterChips = ({
   topics = [],
   cities = [],
   lang,
+  dateLang,
   t,
 } = {}) => {
   const discovery = t?.calendar?.discovery || {};
@@ -489,7 +490,7 @@ export const buildActiveFilterChips = ({
         DATE_PRESET_FALLBACK_LABELS[date] || date,
       );
     } else if (isIsoDateKey(date)) {
-      dateLabel = formatShortDateLabel(date, lang) || date;
+      dateLabel = formatShortDateLabel(date, dateLang || lang) || date;
     }
     chips.push({ key: "date", value: date, label: dateLabel, onRemoveKey: "date" });
   }

@@ -334,13 +334,21 @@ export const formatMonthYearLabel = (year, monthIndex, lang) => {
   const y = Number(year);
   const m = Number(monthIndex);
   if (!Number.isFinite(y) || !Number.isFinite(m)) return "";
+  const normalizedLang = String(lang || "").trim().toLowerCase();
   const date = utcDateFromParts(Math.trunc(y), Math.trunc(m), 1);
+  if (normalizedLang.startsWith("vi")) {
+    return `Thg ${date.getUTCMonth() + 1}, ${date.getUTCFullYear()}`;
+  }
   const formatter = createFormatter(lang, { month: "short", year: "numeric" });
   if (!formatter) return "";
   return formatter.format(date);
 };
 
 export const getWeekdayShortLabels = (lang) => {
+  const normalizedLang = String(lang || "").trim().toLowerCase();
+  if (normalizedLang.startsWith("vi")) {
+    return ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  }
   const formatter = createFormatter(lang, { weekday: "short" });
   if (!formatter) return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   return Array.from({ length: 7 }, (_, index) =>

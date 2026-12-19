@@ -115,6 +115,7 @@ vi.mock("../components/CreateEventPermissionModal", () => ({
 
 import CalendarPage from "./CalendarPage"
 import DiscoverySpotlight from "../components/DiscoverySpotlight"
+import { formatMonthYearLabel, formatShortDateLabel } from "../utils/discoveryDateUtils"
 import { groupEventsByWeek, isSafeHttpUrl } from "../utils/discoveryUtils"
 import { mapFormToPayload } from "../utils/mapFormToPayload"
 import { useEventForm } from "../hooks/useEventForm"
@@ -957,6 +958,22 @@ describe("CalendarPage Event Discovery", () => {
       expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInSubtitle)
       expect(findBtn(mounted.container, enCalendar.discovery.signInButton)).not.toBeUndefined()
       expect(mounted.container.textContent).not.toContain(enCalendar.discovery.errorTitle)
+    })
+
+    it("localizes mini-calendar dates by UI language while keeping community-specific Exam Prep subtitle", () => {
+      mocks.language = "vi"
+      mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?date=2026-12-25")
+
+      const aside = mounted.container.querySelector("aside")
+      const miniCalText = aside.querySelector('section[aria-label="Browse by date"]').textContent
+      expect(miniCalText).toContain(formatMonthYearLabel(2026, 11, "vi"))
+      expect(miniCalText).not.toContain("Dec 2026")
+
+      const dateSelect = mounted.container.querySelector('select[aria-label="Date"]')
+      expect(dateSelect.selectedOptions[0].textContent).toContain(formatShortDateLabel("2026-12-25", "vi"))
+
+      const chipGroup = mounted.container.querySelector('[role="group"][aria-label="Topics"]')
+      expect(findBtn(chipGroup, "Exam Prep").textContent).toContain("IELTS / TOEFL")
     })
   })
 })

@@ -73,7 +73,7 @@ const DiscoveryDayStrip = ({
               onClick={() => {
                 if (!isDisabled) onSelectDate?.(cell.dateKey);
               }}
-              className={`flex min-w-[44px] flex-1 flex-col items-center justify-center rounded-lg px-1 py-1 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
+              className={`flex min-h-[54px] min-w-[44px] flex-1 flex-col items-center justify-center rounded-lg px-0.5 py-1 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
                 isDisabled ? "opacity-40 cursor-not-allowed" : ""
               } ${
                 cell.isSelected
@@ -82,7 +82,7 @@ const DiscoveryDayStrip = ({
               }`}
             >
               <span
-                className={`text-[10px] font-extrabold uppercase tracking-wide ${
+                className={`whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wide ${
                   cell.isSelected
                     ? "text-white dark:text-neutral-900"
                     : "text-neutral-600 dark:text-neutral-300"
@@ -94,7 +94,7 @@ const DiscoveryDayStrip = ({
                 {cell.dayNumber}
               </span>
               <span
-                className={`text-[10px] leading-tight ${
+                className={`whitespace-nowrap text-[10px] leading-tight ${
                   cell.isSelected
                     ? "font-bold text-white dark:text-neutral-900"
                     : hasEvents

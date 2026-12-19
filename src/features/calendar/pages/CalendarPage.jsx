@@ -74,6 +74,9 @@ const CalendarPage = () => {
     if (COMMUNITY_CODES.includes(uiLang)) return uiLang
     return "zh"
   }, [lang, language])
+  const displayLang =
+    (typeof language === "string" && language.trim().toLowerCase()) ||
+    community
 
   const { data: topicsData } = useGetEventTopicsQuery()
   const topics = useMemo(() => extractTopics(topicsData), [topicsData])
@@ -94,6 +97,7 @@ const CalendarPage = () => {
   } = useDiscoveryCalendarState({
     filters,
     community,
+    displayLang,
     timeZone,
     isAuthenticated,
     setFilter,
@@ -243,8 +247,16 @@ const CalendarPage = () => {
   const handleClearAll = useCallback(() => clearAllFilters(), [clearAllFilters])
 
   const activeFilterChips = useMemo(
-    () => buildActiveFilterChips({ filters, topics, cities, lang: community, t }),
-    [cities, community, filters, t, topics],
+    () =>
+      buildActiveFilterChips({
+        filters,
+        topics,
+        cities,
+        lang: community,
+        dateLang: displayLang,
+        t,
+      }),
+    [cities, community, displayLang, filters, t, topics],
   )
 
   const handleRemoveChip = useCallback(
@@ -292,7 +304,7 @@ const CalendarPage = () => {
     ? discovery.registeredTitle || "Your registered events"
     : discovery.title || cal.schedule || "Discover events"
   const dayHeading = isConcreteDayView
-    ? formatFullDateHeading(selectedDateKey, community)
+    ? formatFullDateHeading(selectedDateKey, displayLang)
     : ""
   const subtitle = discovery.subtitle || ""
   const myEventsLabel =
@@ -429,6 +441,7 @@ const CalendarPage = () => {
             onOpenMobileFilters={() => setMobileFiltersOpen(true)}
             activeFilterCount={activeFilterCount}
             lang={community}
+            dateLang={displayLang}
             t={t}
             searchQuery={filters.q}
             onSearchSubmit={handleSearchSubmit}
