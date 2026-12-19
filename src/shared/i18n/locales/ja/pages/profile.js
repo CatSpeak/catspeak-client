@@ -99,6 +99,10 @@ export default {
     readMore: "もっと見る",
     collapse: "閉じる",
     viewCompetency: "詳細な能力プロフィールを見る",
+    collapseCompetency: "詳細な能力プロフィールを閉じる",
+    noCompetency: "詳細な能力プロフィールはまだ登録されていません。",
+    issuedBy: "発行元: {{issuer}}",
+    academicPeriod: "在籍期間: {{period}}",
     editBio: "自己紹介を編集",
     editBioTitle: "自己紹介を編集",
     bioPlaceholder: "経歴や指導方法について紹介してください...",
@@ -640,8 +644,15 @@ export default {
   },
   post: {
     header: {
+      privacy: {
+        public: "公開",
+        friendsOnly: "友達のみ",
+        private: "自分のみ",
+      },
       view: "閲覧",
       views: "閲覧",
+      savePost: "投稿を保存",
+      sharePost: "タイムラインにシェア",
     },
   },
   notifications: {

@@ -14,7 +14,6 @@ import { useAuth } from "@/features/auth"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import useSharePost from "@/shared/hooks/useSharePost"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useAuth } from "@/features/auth/hooks/useAuth"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
 import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import PostContent from "../components/PostContent"
@@ -40,7 +39,6 @@ const NewsDetailPage = () => {
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const store = useStore()
-  const { user } = useAuth()
   const { t, language } = useLanguage()
   const { user, isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()

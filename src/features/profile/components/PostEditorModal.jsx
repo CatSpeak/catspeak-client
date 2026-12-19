@@ -76,7 +76,7 @@ const resolveInitialCommunity = (initial, isEditMode = false) => {
       ? localStorage.getItem("communityLanguage")
       : null
   const normalizedLocal = normalizeCommunity(localLang)
-  if (normalizedLocal) return normalizedLocal
+  if (normalizedLocal && normalizedLocal !== "All") return normalizedLocal
 
   return "English"
 }
@@ -165,7 +165,11 @@ const PostEditorModal = ({
       Vietnamese: t.header?.countries?.vietnam || "Việt Nam",
     }
 
-    return COMMUNITY_VALUES.map((value) => ({
+    const visibleCommunityValues = isEditMode
+      ? COMMUNITY_VALUES
+      : COMMUNITY_VALUES.filter((value) => value !== "All")
+
+    return visibleCommunityValues.map((value) => ({
       value,
       label: labels[value],
       icon:
@@ -181,7 +185,7 @@ const PostEditorModal = ({
           </span>
         ),
     }))
-  }, [t])
+  }, [isEditMode, t])
 
   const [title, setTitle] = useState(initialTitle)
   const [content, setContent] = useState(initialContent)

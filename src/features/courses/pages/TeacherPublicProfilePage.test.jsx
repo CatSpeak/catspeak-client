@@ -8,6 +8,8 @@ import TeacherPublicProfilePage from "./TeacherPublicProfilePage"
 
 const mocks = vi.hoisted(() => ({
   teacher: null,
+  competency: null,
+  competencyQueryCalls: [],
   params: new URLSearchParams(),
   setSearchParams: vi.fn(),
   auth: { user: null, isAuthenticated: false },
@@ -39,7 +41,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
       profile: {
         personalInfo: { cancel: "Hủy", save: "Lưu" },
         teacherProfile: {
-          verifiedBadge: "Giáo viên được xác minh bởi CatSpeak",
+          verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
           settingsButton: "Cài đặt hồ sơ GV",
           stats: {
             students: "Tổng số học viên",
@@ -56,7 +58,10 @@ vi.mock("@/shared/context/LanguageContext", () => ({
           },
           about: "Giới thiệu",
           readMore: "Xem thêm",
+          collapse: "Thu gọn",
           viewCompetency: "Xem hồ sơ năng lực chi tiết",
+          collapseCompetency: "Thu gọn hồ sơ năng lực",
+          noCompetency: "Chưa cập nhật hồ sơ năng lực chi tiết.",
           editBio: "Chỉnh sửa giới thiệu",
           introVideo: "Video giới thiệu",
           noVideo: "Chưa có video giới thiệu",
@@ -103,6 +108,15 @@ vi.mock("@/store/api/exploreTeachersApi", () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+  useGetExploreTeacherCompetencyQuery: (slugOrId, options) => {
+    mocks.competencyQueryCalls.push({ slugOrId, options })
+    return {
+      data: options?.skip ? undefined : mocks.competency,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }
+  },
   useGetExploreTeacherReviewsQuery: () => ({
     data: mocks.reviews,
     isLoading: false,
@@ -189,6 +203,8 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
   beforeEach(() => {
     mocks.params = new URLSearchParams()
     mocks.setSearchParams.mockClear()
+    mocks.competency = null
+    mocks.competencyQueryCalls = []
     mocks.auth = { user: null, isAuthenticated: false }
     mocks.reviews = {
       data: [],
@@ -251,10 +267,10 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
   })
 
   it("shows the verification pill only for verified teachers", () => {
-    expect(renderPage()).not.toContain("Giáo viên được xác minh bởi CatSpeak")
+    expect(renderPage()).not.toContain("Giảng viên được xác minh bởi Cat Speak")
 
     mocks.teacher = { ...mocks.teacher, isVerified: true }
-    expect(renderPage()).toContain("Giáo viên được xác minh bởi CatSpeak")
+    expect(renderPage()).toContain("Giảng viên được xác minh bởi Cat Speak")
   })
 
   it("exposes the Trust Score badge with score/tier popover data", () => {
@@ -433,5 +449,154 @@ describe("TeacherProfileHeader derived failed-URL error fallback & reset", () =>
       "https://cdn.example.com/avatar2.png",
     )
     expect(container.querySelector('img[src="https://cdn.example.com/cover2.png"]')).toBeTruthy()
+  })
+})
+
+describe("TeacherOverviewTab inline competency collapse", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    mocks.params = new URLSearchParams()
+    mocks.auth = { user: null, isAuthenticated: false }
+    mocks.competencyQueryCalls = []
+    mocks.teacher = {
+      accountId: 474,
+      fullName: "Phương Anh",
+      introduction: "Xin chào mình là Phương Anh.",
+      languagesTeach: [],
+      activeClasses: [],
+      featuredReviews: [],
+      starDistribution: {},
+      tagCounts: {},
+    }
+    mocks.competency = {
+      accountId: 474,
+      teachingMotto: "Học ngôn ngữ là mở ra thế giới mới",
+      certificates: [
+        {
+          name: "HSK 6",
+          scoreDetails: "275/300",
+          issuedBy: "Hanban",
+          issuedYear: "2025",
+        },
+      ],
+      education: [
+        {
+          school: "Đại học Hà Nam Trung Quốc",
+          major: "Giáo dục Hán ngữ Quốc tế",
+          period: "2024 - 2028",
+          degreeGrade: "Giỏi",
+        },
+      ],
+      experience: [
+        {
+          role: "Giảng viên tiếng Trung",
+          organization: "CatSpeak",
+          period: "2025 - Hiện tại",
+          isCurrent: true,
+          description: "Giảng dạy HSK1 và HSK2.",
+        },
+      ],
+      teachingMethods: {
+        tags: ["Giao tiếp phản xạ", "Văn hóa bản địa"],
+        description: "Kết hợp ngôn ngữ và văn hóa thực tế.",
+      },
+      lastUpdatedAt: "2026-11-20T00:00:00Z",
+    }
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+    document.body.innerHTML = ""
+  })
+
+  it("expands and collapses competency details inline without navigating to a new page", () => {
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/explore/teachers/cat-speak-474"]}>
+          <TeacherPublicProfilePage />
+        </MemoryRouter>,
+      )
+    })
+
+    // Must not render a navigation link to /competency
+    expect(
+      container.querySelector('a[href*="/competency"]'),
+    ).toBeNull()
+
+    const toggleBtn = Array.from(container.querySelectorAll("button")).find(
+      (btn) => btn.textContent.includes("Xem hồ sơ năng lực chi tiết"),
+    )
+    expect(toggleBtn).toBeTruthy()
+    expect(toggleBtn.getAttribute("aria-expanded")).toBe("false")
+
+    const collapseRegion = container.querySelector("#teacher-competency-collapse")
+    expect(collapseRegion).toBeTruthy()
+    expect(collapseRegion.getAttribute("aria-hidden")).toBe("true")
+    expect(
+      mocks.competencyQueryCalls.at(-1)?.options?.skip,
+    ).toBe(true)
+
+    // Click to expand inline
+    act(() => {
+      toggleBtn.click()
+    })
+
+    expect(toggleBtn.getAttribute("aria-expanded")).toBe("true")
+    expect(toggleBtn.textContent).toContain("Thu gọn hồ sơ năng lực")
+    expect(collapseRegion.getAttribute("aria-hidden")).toBe("false")
+    expect(
+      mocks.competencyQueryCalls.at(-1)?.options?.skip,
+    ).toBe(false)
+
+    // Verify detailed competency sections render inline
+    expect(collapseRegion.textContent).toContain("Học ngôn ngữ là mở ra thế giới mới")
+    expect(collapseRegion.textContent).toContain("HSK 6")
+    expect(collapseRegion.textContent).toContain("Đại học Hà Nam Trung Quốc")
+    expect(collapseRegion.textContent).toContain("Giảng viên tiếng Trung")
+    expect(collapseRegion.textContent).toContain("Giao tiếp phản xạ")
+
+    // Click to collapse
+    act(() => {
+      toggleBtn.click()
+    })
+
+    expect(toggleBtn.getAttribute("aria-expanded")).toBe("false")
+    expect(toggleBtn.textContent).toContain("Xem hồ sơ năng lực chi tiết")
+    expect(collapseRegion.getAttribute("aria-hidden")).toBe("true")
+  })
+
+  it("renders empty state when teacher has not added detailed competency info", () => {
+    mocks.competency = {
+      accountId: 474,
+      teachingMotto: "",
+      certificates: [],
+      education: [],
+      experience: [],
+      teachingMethods: null,
+    }
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/explore/teachers/cat-speak-474"]}>
+          <TeacherPublicProfilePage />
+        </MemoryRouter>,
+      )
+    })
+
+    const toggleBtn = Array.from(container.querySelectorAll("button")).find(
+      (btn) => btn.textContent.includes("Xem hồ sơ năng lực chi tiết"),
+    )
+    act(() => {
+      toggleBtn.click()
+    })
+
+    expect(container.textContent).toContain("Chưa cập nhật hồ sơ năng lực chi tiết.")
   })
 })
