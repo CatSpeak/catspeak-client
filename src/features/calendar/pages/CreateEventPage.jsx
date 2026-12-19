@@ -20,6 +20,7 @@ import {
 import { getSafeMediaUrl, getSafeRasterImageUrl } from "@/shared/utils/imageUtils";
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb";
 import { useEventForm } from "../hooks/useEventForm";
+import { extractTopics } from "../utils/discoveryResponse";
 import { communityCodeFromValue } from "../utils/community";
 import EventDateTimeSection from "../components/CreateEventModal/EventDateTimeSection";
 import EventRecurrenceSection from "../components/CreateEventModal/EventRecurrenceSection";
@@ -30,6 +31,7 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import {
   useDeleteEventMutation,
   useGetEventDraftsQuery,
+  useGetEventTopicsQuery,
 } from "@/store/api/eventsApi";
 import MapView from "../components/Mapview";
 import { useSelector } from "react-redux";
@@ -86,6 +88,8 @@ const CreateEventPage = () => {
     skip: !isAuthenticated,
   });
   const drafts = draftsData;
+  const { data: topicsData } = useGetEventTopicsQuery();
+  const topics = useMemo(() => extractTopics(topicsData), [topicsData]);
   const [mobileTab, setMobileTab] = useState("create"); // "create" | "draft"
   const [draftSaved, setDraftSaved] = useState(false);
   const [showDeleteDraftConfirm, setShowDeleteDraftConfirm] = useState(null); // draft id
@@ -329,8 +333,8 @@ const CreateEventPage = () => {
     selectedPlaceNames.cityName || locationNames.cityName;
   const previewCountryName =
     selectedPlaceNames.countryName || locationNames.countryName;
-  const previewLat = selectedCoords?.lat ?? null;
-  const previewLng = selectedCoords?.lng ?? null;
+  const previewLat = selectedCoords?.lat ?? form.latitude ?? null;
+  const previewLng = selectedCoords?.lng ?? form.longitude ?? null;
 
   const previewEvents = useMemo(() => {
     if (!previewLocation || previewIsOnline) return [];
@@ -357,23 +361,34 @@ const CreateEventPage = () => {
   const handleLocationChange = (value) => {
     form.setEventLocation(value);
     setSelectedCoords(null);
+    form.setLatitude(null);
+    form.setLongitude(null);
     setSelectedPlaceNames({ cityName: "", countryName: "" });
     if (form.errors?.eventLocation) {
       form.setErrors((prev) => ({ ...prev, eventLocation: undefined }));
     }
   };
 
-  const handleSelectPlace = ({
-    lat,
-    lon,
-    address,
-    cityName,
-    countryName,
-  } = {}) => {
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      setSelectedCoords({ lat, lon });
+  const handleSelectPlace = (place = {}) => {
+    const { address, cityName, countryName } = place;
+    const rawLat = place.lat;
+    const rawLng = place.lng ?? place.lon;
+    const lat =
+      rawLat === null || rawLat === undefined || rawLat === ""
+        ? null
+        : Number(rawLat);
+    const lng =
+      rawLng === null || rawLng === undefined || rawLng === ""
+        ? null
+        : Number(rawLng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      setSelectedCoords({ lat, lng });
+      form.setLatitude(lat);
+      form.setLongitude(lng);
     } else {
       setSelectedCoords(null);
+      form.setLatitude(null);
+      form.setLongitude(null);
     }
     setSelectedPlaceNames({
       cityName: cityName || "",
@@ -700,6 +715,17 @@ const CreateEventPage = () => {
               eventColor={form.eventColor || "#990011"}
               community={form.community}
               onCommunityChange={form.setCommunity}
+              eventTopicId={form.eventTopicId}
+              onEventTopicChange={(val) => {
+                form.setEventTopicId(val);
+                if (form.errors?.eventTopicId)
+                  form.setErrors((prev) => ({
+                    ...prev,
+                    eventTopicId: undefined,
+                  }));
+              }}
+              topics={topics}
+              isEditMode={isEditing}
               countryId={form.countryId}
               onCountryIdChange={(val) => {
                 form.setCountryId(val);

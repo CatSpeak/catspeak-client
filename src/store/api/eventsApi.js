@@ -54,6 +54,22 @@ const fixOvernightEvents = (response) => {
   return clone;
 };
 
+const buildDiscoverParams = (params = {}) => {
+  const cleaned = {};
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value === null || value === undefined || value === "") return;
+    if (Array.isArray(value)) {
+      const items = value.filter(
+        (item) => item !== null && item !== undefined && item !== "",
+      );
+      if (items.length) cleaned[key] = items.join(",");
+      return;
+    }
+    cleaned[key] = value;
+  });
+  return cleaned;
+};
+
 export const eventsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // GET /api/v1/Events/{eventId}
@@ -256,6 +272,22 @@ export const eventsApi = baseApi.injectEndpoints({
         "Events",
       ],
     }),
+
+    // GET /teacher/EventsPublic/topics
+    getEventTopics: builder.query({
+      query: () => "/teacher/EventsPublic/topics",
+      providesTags: ["EventTopics"],
+    }),
+
+    // GET /teacher/EventsPublic/discover
+    discoverEvents: builder.query({
+      query: (params) => ({
+        url: "/teacher/EventsPublic/discover",
+        params: buildDiscoverParams(params),
+      }),
+      transformResponse: fixOvernightEvents,
+      providesTags: ["Events"],
+    }),
   }),
 });
 
@@ -279,4 +311,7 @@ export const {
   useGetOccurrenceRegistrationsQuery,
   useUpdateEventSeriesMutation,
   useCancelEventOccurrenceMutation,
+  useGetEventTopicsQuery,
+  useDiscoverEventsQuery,
+  useLazyDiscoverEventsQuery,
 } = eventsApi;

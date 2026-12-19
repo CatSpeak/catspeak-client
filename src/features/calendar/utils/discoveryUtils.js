@@ -1,0 +1,244 @@
+export const EVENT_TOPIC_SLUGS = [
+  "exam-prep",
+  "language-exchange",
+  "expert-talk",
+  "career",
+  "culture",
+  "community",
+  "study-abroad",
+];
+
+const TOPIC_FALLBACK_LABELS = {
+  "exam-prep": "Exam Prep",
+  "language-exchange": "Language Exchange",
+  "expert-talk": "Expert Talk",
+  career: "Career",
+  culture: "Culture",
+  community: "Community",
+  "study-abroad": "Study Abroad",
+};
+
+const TOPIC_COLOR_BY_SLUG = {
+  "exam-prep": "rose",
+  "language-exchange": "emerald",
+  "expert-talk": "indigo",
+  career: "amber",
+  culture: "purple",
+  community: "sky",
+  "study-abroad": "teal",
+};
+
+const EXAM_PREP_SUBTITLES = {
+  zh: "HSK",
+  ja: "JLPT",
+  en: "IELTS / TOEFL",
+  vi: "VSTEP",
+};
+
+const SPOTLIGHT_LIMITS = {
+  zh: 3,
+  en: 2,
+  ja: 1,
+  vi: 1,
+};
+
+const TOPIC_PILL_CLASSES = {
+  rose: "border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200",
+  emerald:
+    "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200",
+  indigo:
+    "border-indigo-300 bg-indigo-100 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200",
+  amber:
+    "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200",
+  purple:
+    "border-purple-300 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-200",
+  sky: "border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200",
+  teal: "border-teal-300 bg-teal-100 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200",
+  neutral:
+    "border-neutral-300 bg-neutral-100 text-neutral-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100",
+};
+
+const TOPIC_TILE_GRADIENT_CLASSES = {
+  rose: "from-rose-500 to-rose-800",
+  emerald: "from-emerald-500 to-emerald-800",
+  indigo: "from-indigo-500 to-indigo-800",
+  amber: "from-amber-500 to-amber-800",
+  purple: "from-purple-500 to-purple-800",
+  sky: "from-sky-500 to-sky-800",
+  teal: "from-teal-500 to-teal-800",
+  neutral: "from-neutral-500 to-neutral-800",
+};
+
+const normalizeToken = (value) =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+const humanizeSlug = (slug) =>
+  normalizeToken(slug)
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+
+export const getTopicLabel = (slug, t) => {
+  const key = normalizeToken(slug);
+  if (!key) return "";
+  const translated = t?.calendar?.discovery?.topics?.[key]?.label;
+  if (typeof translated === "string" && translated.trim()) return translated;
+  return TOPIC_FALLBACK_LABELS[key] || humanizeSlug(key) || key;
+};
+
+export const getTopicSubtitle = (slug, lang, t) => {
+  if (normalizeToken(slug) !== "exam-prep") return null;
+  const languageKey = normalizeToken(lang) || "vi";
+  const translated =
+    t?.calendar?.discovery?.topics?.["exam-prep"]?.subtitle?.[languageKey];
+  if (typeof translated === "string" && translated.trim()) return translated;
+  return EXAM_PREP_SUBTITLES[languageKey] || null;
+};
+
+export const getTopicColorClasses = (colorToken) => {
+  const key = normalizeToken(colorToken);
+  return TOPIC_PILL_CLASSES[key] || TOPIC_PILL_CLASSES.neutral;
+};
+
+export const getTopicGradientClasses = (colorToken) => {
+  const key = normalizeToken(colorToken);
+  const gradient =
+    TOPIC_TILE_GRADIENT_CLASSES[key] || TOPIC_TILE_GRADIENT_CLASSES.neutral;
+  return `bg-gradient-to-br ${gradient}`;
+};
+
+export const getTopicColorToken = (slug, fallback = "neutral") =>
+  TOPIC_COLOR_BY_SLUG[normalizeToken(slug)] ||
+  normalizeToken(fallback) ||
+  "neutral";
+
+const toValidDate = (value) => {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : new Date(value.getTime());
+  }
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+export const getWeekBoundsMonday = (referenceDate = new Date()) => {
+  const ref = toValidDate(referenceDate) || new Date();
+  const mondayOffset = (ref.getDay() + 6) % 7;
+  const startOfThisWeek = new Date(
+    ref.getFullYear(),
+    ref.getMonth(),
+    ref.getDate() - mondayOffset,
+    0,
+    0,
+    0,
+    0,
+  );
+  const addDays = (base, days, hours, minutes, seconds, ms) =>
+    new Date(
+      base.getFullYear(),
+      base.getMonth(),
+      base.getDate() + days,
+      hours,
+      minutes,
+      seconds,
+      ms,
+    );
+
+  return {
+    startOfThisWeek,
+    endOfThisWeek: addDays(startOfThisWeek, 6, 23, 59, 59, 999),
+    startOfNextWeek: addDays(startOfThisWeek, 7, 0, 0, 0, 0),
+    endOfNextWeek: addDays(startOfThisWeek, 13, 23, 59, 59, 999),
+  };
+};
+
+export const groupEventsByWeek = (items, now = new Date()) => {
+  const list = Array.isArray(items) ? items : [];
+  const {
+    startOfThisWeek,
+    endOfThisWeek,
+    startOfNextWeek,
+    endOfNextWeek,
+  } = getWeekBoundsMonday(now);
+
+  const buckets = { thisWeek: [], nextWeek: [], later: [] };
+
+  list.forEach((item) => {
+    const start = toValidDate(item?.startTime);
+    if (!start) {
+      buckets.later.push(item);
+      return;
+    }
+    const time = start.getTime();
+    if (
+      time >= startOfThisWeek.getTime() &&
+      time <= endOfThisWeek.getTime()
+    ) {
+      buckets.thisWeek.push(item);
+    } else if (
+      time >= startOfNextWeek.getTime() &&
+      time <= endOfNextWeek.getTime()
+    ) {
+      buckets.nextWeek.push(item);
+    } else {
+      buckets.later.push(item);
+    }
+  });
+
+  return ["thisWeek", "nextWeek", "later"]
+    .filter((key) => buckets[key].length > 0)
+    .map((key) => ({ key, items: buckets[key] }));
+};
+
+export const formatEventPrice = (ticketPrice, t) => {
+  const numeric = Number(ticketPrice);
+  if (
+    ticketPrice === null ||
+    ticketPrice === undefined ||
+    !Number.isFinite(numeric) ||
+    numeric <= 0
+  ) {
+    return t?.calendar?.discovery?.free || t?.calendar?.free || "Free";
+  }
+  try {
+    return new Intl.NumberFormat("vi-VN", {
+      style: "currency",
+      currency: "VND",
+      maximumFractionDigits: 0,
+    }).format(numeric);
+  } catch {
+    return `${new Intl.NumberFormat("vi-VN", {
+      maximumFractionDigits: 0,
+    }).format(numeric)} VND`;
+  }
+};
+
+const hasControlCharacter = (value) => {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+};
+
+export const isSafeHttpUrl = (url) => {
+  if (typeof url !== "string") return false;
+  if (hasControlCharacter(url)) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("//") || trimmed.includes("\\")) return false;
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+export const getSpotlightSlidesForCommunity = (slides, lang) => {
+  if (!Array.isArray(slides) || slides.length === 0) return [];
+  const limit = SPOTLIGHT_LIMITS[normalizeToken(lang)] ?? 1;
+  return slides.slice(0, limit);
+};

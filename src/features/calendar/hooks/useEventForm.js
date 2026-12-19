@@ -31,6 +31,12 @@ const DEFAULT_TIMEZONE = {
 
 const WEEKDAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
+const parseOptionalCoordinate = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
 export const useEventForm = (
   onSuccess,
   editEvent,
@@ -65,6 +71,11 @@ export const useEventForm = (
   const initialConditions =
     editEvent?.conditions?.map((c) => c.title).join(", ") || "";
   const initialTicketPrice = editEvent?.ticketPrice ?? null;
+  const initialEventTopicId =
+    editEvent?.topic?.id ?? editEvent?.eventTopicId ?? "";
+  const initialLatitude = parseOptionalCoordinate(editEvent?.latitude);
+  const initialLongitude = parseOptionalCoordinate(editEvent?.longitude);
+  const isEditMode = Boolean(editEvent);
 
   const initTzId = userTimeZone || DEFAULT_TIMEZONE.id;
 
@@ -154,6 +165,9 @@ export const useEventForm = (
   const [community, setCommunity] = useState(initialCommunity);
   const [conditionsInput, setConditionsInput] = useState(initialConditions);
   const [ticketPrice, setTicketPrice] = useState(initialTicketPrice);
+  const [eventTopicId, setEventTopicId] = useState(initialEventTopicId);
+  const [latitude, setLatitude] = useState(initialLatitude);
+  const [longitude, setLongitude] = useState(initialLongitude);
 
   // Date / time
   const [startTime, setStartTimeState] = useState(initialStartTime);
@@ -228,6 +242,20 @@ export const useEventForm = (
             t.validation?.calendar?.locationRequired || "Địa điểm là bắt buộc";
         if (isOnline && !isValidMeetingUrl(eventLocation))
           newErrors.eventLocation = t.calendar.onlineLinkInvalid;
+        if (!isEditMode) {
+          const parsedTopicId = Number(eventTopicId);
+          if (
+            eventTopicId === null ||
+            eventTopicId === undefined ||
+            eventTopicId === "" ||
+            !Number.isInteger(parsedTopicId) ||
+            parsedTopicId <= 0
+          ) {
+            newErrors.eventTopicId =
+              t.calendar?.discovery?.topicRequired ||
+              "Please select a topic.";
+          }
+        }
         if (
           !maxParticipants ||
           !Number.isFinite(Number(maxParticipants)) ||
@@ -318,6 +346,9 @@ export const useEventForm = (
         selectedTimezone,
         conditionsInput,
         ticketPrice,
+        eventTopicId,
+        latitude,
+        longitude,
         originalStartTime: editEvent?.startTime,
         originalEndTime: editEvent?.endTime,
         isDraft,
@@ -418,6 +449,13 @@ export const useEventForm = (
     setConditionsInput,
     ticketPrice,
     setTicketPrice,
+    eventTopicId,
+    setEventTopicId,
+    latitude,
+    setLatitude,
+    longitude,
+    setLongitude,
+    isEditMode,
     errors,
     setErrors,
     // submission

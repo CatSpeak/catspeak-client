@@ -36,6 +36,9 @@ export const mapFormToPayload = ({
   originalStartTime,
   originalEndTime,
   ticketPrice,
+  eventTopicId,
+  latitude,
+  longitude,
   isDraft,
 }) => {
   /** Split "cond1, cond2" → [{ conditionType:'', category:'', title:'cond1', description:'' }, …] */
@@ -81,6 +84,37 @@ export const mapFormToPayload = ({
     ticketPrice: ticketPrice != null ? Number(ticketPrice) : null,
     isDraft: !!isDraft,
   };
+
+  const parsedTopicId = Number(eventTopicId);
+  if (
+    eventTopicId !== null &&
+    eventTopicId !== undefined &&
+    eventTopicId !== "" &&
+    Number.isInteger(parsedTopicId) &&
+    parsedTopicId > 0
+  ) {
+    payload.eventTopicId = parsedTopicId;
+  }
+
+  const parsedLatitude = Number(latitude);
+  const parsedLongitude = Number(longitude);
+  const hasValidCoords =
+    latitude !== null &&
+    latitude !== undefined &&
+    latitude !== "" &&
+    longitude !== null &&
+    longitude !== undefined &&
+    longitude !== "" &&
+    Number.isFinite(parsedLatitude) &&
+    Number.isFinite(parsedLongitude) &&
+    parsedLatitude >= -90 &&
+    parsedLatitude <= 90 &&
+    parsedLongitude >= -180 &&
+    parsedLongitude <= 180;
+  if (hasValidCoords && !isOnline) {
+    payload.latitude = parsedLatitude;
+    payload.longitude = parsedLongitude;
+  }
 
   if (isRecurring && frequency) {
     payload.recurrenceRule = {

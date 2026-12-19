@@ -1,19 +1,25 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
-import { MemoryRouter } from "react-router-dom"
-import dayjs from "dayjs"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
-  countsArgs: null,
-  panelProps: null,
-  filterProps: null,
+  discoverArgs: null,
+  isAuthenticated: false,
+  isTeacher: false,
+  navigate: vi.fn(),
+  openAuthModal: vi.fn(),
+}))
+
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useNavigate: () => state.navigate,
 }))
 
 vi.mock("react-redux", () => ({
   useDispatch: () => vi.fn(),
-  useSelector: () => false,
+  useSelector: () => state.isAuthenticated,
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -21,120 +27,70 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 }))
 
 vi.mock("@/store/api/eventsApi", () => ({
-  useGetEventCountsQuery: (args) => {
-    state.countsArgs = args
+  useGetEventTopicsQuery: () => ({
+    data: {
+      items: [
+        { id: 1, slug: "exam-prep" },
+        { id: 2, slug: "career" },
+      ],
+    },
+  }),
+  useDiscoverEventsQuery: (args) => {
+    state.discoverArgs = args
+    const payload = {
+      events: [],
+      total: 0,
+      hasMore: false,
+      topicFacets: { all: 0, "exam-prep": { count: 0 }, career: { count: 0 } },
+    }
     return {
-      data: {
-        counts: [],
-        totalUniqueEvents: 0,
-        totalUniqueRegisteredEvents: 0,
-      },
+      data: payload,
+      currentData: payload,
+      isLoading: false,
+      isFetching: false,
       isError: false,
       refetch: vi.fn(),
     }
   },
+  useLazyDiscoverEventsQuery: () => [vi.fn()],
 }))
 
-vi.mock("@/features/rooms", () => ({
-  CreateRoomModal: () => null,
-  JoinRoomModal: () => null,
-  AISessionSettingsModal: () => null,
-  useRoomsPageLogic: () => ({ state: {}, actions: {} }),
-}))
-
-vi.mock("@/store/api/roomsApi", () => ({
-  useCreateAISessionMutation: () => [vi.fn()],
-}))
-
-vi.mock("@/store/slices/videoCallSlice", () => ({
-  leaveCall: () => ({ type: "video/leave" }),
-}))
-
-vi.mock("@/store/slices/authSlice", () => ({
-  selectIsAuthenticated: () => false,
+vi.mock("@/store/slices/authSlice", async (importOriginal) => ({
+  ...(await importOriginal()),
+  selectIsAuthenticated: () => state.isAuthenticated,
 }))
 
 vi.mock("@/shared/context/AuthModalContext", () => ({
-  useAuthModal: () => ({ openAuthModal: vi.fn() }),
+  useAuthModal: () => ({ openAuthModal: state.openAuthModal }),
 }))
 
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
-  useRoleOverride: () => ({ isTeacher: false }),
+  useRoleOverride: () => ({ isTeacher: state.isTeacher }),
 }))
 
-vi.mock("@/features/video-call/components/SwitchCallModal", () => ({
-  default: () => null,
+vi.mock("@/shared/hooks/useTimezone", () => ({
+  useTimezone: () => ({ userTimeZone: "UTC", formatDateTime: (v) => String(v || ""), formatDate: (v) => String(v || "") }),
 }))
 
-vi.mock("@/features/video-call/services/callBroadcastChannel", () => ({
-  pingActiveCall: async () => false,
-  requestLeaveActiveCall: vi.fn(),
-}))
-
-vi.mock("@/features/workshops/components/WorkshopCoverflowCarousel", () => ({
-  default: () => null,
-}))
-
-vi.mock("@/features/calendar/assets", () => ({
-  HeaderImage: "header.png",
-}))
-
-vi.mock("@/features/calendar/components/CalendarMonthPanel.jsx", () => ({
-  default: (props) => {
-    state.panelProps = props
-    return (
-      <div data-testid="month-panel" data-selected={props.selectedDate ?? ""}>
-        <span data-testid="month-title">{props.localizedMonth}</span>
-        <button type="button" data-testid="prev" onClick={props.onPrevMonth} />
-        <button type="button" data-testid="next" onClick={props.onNextMonth} />
-        <button type="button" data-testid="today" onClick={props.onGoToday} />
-        <button
-          type="button"
-          data-testid="pick-day"
-          onClick={() => props.onSelectDate(15)}
-        />
-      </div>
-    )
-  },
-}))
-
-vi.mock("@/features/calendar/components/DaySchedule", () => ({
-  default: (props) => (
-    <div data-testid="day-schedule" data-selected={props.selectedDate ?? ""} />
-  ),
-}))
-
-vi.mock("@/features/calendar/components/FilterModal", () => ({
-  default: (props) => {
-    state.filterProps = props
-    return (
-      <button
-        type="button"
-        data-testid="apply-filters"
-        onClick={() =>
-          props.onApply({
-            eventType: "online",
-            priceMin: 200000,
-            priceMax: 500000,
-            startTime: "09:00",
-            endTime: "17:00",
-          })
-        }
-      />
-    )
-  },
+vi.mock("@/features/calendar/components/DiscoverySpotlight", () => ({
+  default: () => <div data-testid="discovery-spotlight" />,
 }))
 
 vi.mock("@/features/calendar/components/EventDetailModal/index", () => ({
-  default: () => <div data-testid="event-detail" />,
-}))
-
-vi.mock("@/features/calendar/components/Mapview", () => ({
-  default: () => <div data-testid="map" />,
+  default: ({ event, onClose }) => (
+    <div
+      data-testid="event-detail"
+      data-event-id={event?.eventId ?? ""}
+      data-occurrence-id={event?.occurrenceId ?? ""}
+      data-token={event?.token ?? ""}
+    >
+      <button type="button" data-testid="close-detail" onClick={onClose} />
+    </div>
+  ),
 }))
 
 vi.mock("@/features/calendar/components/CreateEventPermissionModal", () => ({
-  default: () => null,
+  default: ({ open }) => (open ? <div data-testid="permission-modal" /> : null),
 }))
 
 import CalendarPage from "../pages/CalendarPage"
@@ -147,87 +103,101 @@ const mount = (entry = "/cat-speak/calendar") => {
   act(() => {
     root.render(
       <MemoryRouter initialEntries={[entry]}>
-        <CalendarPage />
+        <Routes>
+          <Route path="/:lang/cat-speak/calendar" element={<CalendarPage />} />
+          <Route path="/cat-speak/calendar" element={<CalendarPage />} />
+        </Routes>
       </MemoryRouter>,
     )
   })
   return { container, root }
 }
 
-const click = (container, testId) => {
-  act(() => container.querySelector(`[data-testid="${testId}"]`).click())
-}
-
 describe("CalendarPage P1 navigation", () => {
   beforeEach(() => {
-    state.countsArgs = null
-    state.panelProps = null
+    state.discoverArgs = null
+    state.isAuthenticated = false
+    state.isTeacher = false
+    state.navigate.mockReset()
+    state.openAuthModal.mockReset()
   })
 
-  it("resets the selected day and closes detail when changing months", () => {
-    const { container, root } = mount("/cat-speak/calendar?eventId=5")
+  it("opens detail from ?eventId=, ?occurrenceId=, ?token= URL guards and clears params on close", () => {
+    const { container, root } = mount("/cat-speak/calendar?eventId=5&occurrenceId=42&token=tok123")
 
-    expect(container.querySelector('[data-testid="event-detail"]')).not.toBeNull()
+    const modal = container.querySelector('[data-testid="event-detail"]')
+    expect(modal).not.toBeNull()
+    expect(modal.dataset.eventId).toBe("5")
+    expect(modal.dataset.occurrenceId).toBe("42")
+    expect(modal.dataset.token).toBe("tok123")
 
-    click(container, "pick-day")
-    expect(
-      container.querySelector('[data-testid="month-panel"]').dataset.selected,
-    ).toBe("15")
-
-    const nextMonth = dayjs().add(1, "month")
-    click(container, "next")
-
-    expect(
-      container.querySelector('[data-testid="month-panel"]').dataset.selected,
-    ).toBe("")
+    act(() => container.querySelector('[data-testid="close-detail"]').click())
     expect(container.querySelector('[data-testid="event-detail"]')).toBeNull()
-    expect(container.querySelector('[data-testid="month-title"]').textContent).toBe(
-      `Tháng ${nextMonth.month() + 1} ${nextMonth.year()}`,
-    )
-
-    click(container, "prev")
-    expect(container.querySelector('[data-testid="month-title"]').textContent).toBe(
-      `Tháng ${dayjs().month() + 1} ${dayjs().year()}`,
-    )
 
     act(() => root.unmount())
     container.remove()
   })
 
-  it("goes back to today and selects the current day", () => {
-    const { container, root } = mount()
-    click(container, "prev")
-    click(container, "today")
+  it("isolates discovery query by route community and falls back to active language", () => {
+    const jaMount = mount("/ja/cat-speak/calendar")
+    expect(state.discoverArgs).toMatchObject({ community: "ja", page: 1, sort: "soonest" })
+    act(() => jaMount.root.unmount())
+    jaMount.container.remove()
 
-    const today = dayjs()
-    expect(
-      container.querySelector('[data-testid="month-panel"]').dataset.selected,
-    ).toBe(String(today.date()))
-    expect(
-      container.querySelector('[data-testid="day-schedule"]').dataset.selected,
-    ).toBe(String(today.date()))
-    expect(container.querySelector('[data-testid="month-title"]').textContent).toBe(
-      `Tháng ${today.month() + 1} ${today.year()}`,
-    )
-
-    act(() => root.unmount())
-    container.remove()
+    const fallbackMount = mount("/cat-speak/calendar")
+    expect(state.discoverArgs).toMatchObject({ community: "vi", page: 1, sort: "soonest" })
+    act(() => fallbackMount.root.unmount())
+    fallbackMount.container.remove()
   })
 
-  it("forwards active filters to the daily-counts query in thousands", () => {
-    const { container, root } = mount()
-    click(container, "apply-filters")
+  it("forwards active topic filter slugs to discover query and resets on Clear", () => {
+    const { container, root } = mount("/zh/cat-speak/calendar")
+    const chipGroup = container.querySelector('[role="group"][aria-label="Topics"]')
+    const examChip = Array.from(chipGroup.querySelectorAll("button")).find((b) =>
+      b.textContent.includes("Exam Prep"),
+    )
 
-    expect(state.countsArgs).toMatchObject({
-      isOnline: true,
-      minPrice: 200,
-      maxPrice: 500,
-      startTime: "09:00",
-      endTime: "17:00",
+    act(() => examChip.click())
+    expect(state.discoverArgs).toMatchObject({
+      community: "zh",
+      topicSlugs: ["exam-prep"],
+      page: 1,
+      pageSize: 24,
+      sort: "soonest",
     })
-    expect(state.countsArgs).not.toHaveProperty("eventType")
+
+    const allChip = Array.from(chipGroup.querySelectorAll("button")).find((b) =>
+      b.textContent.includes("All topics"),
+    )
+    act(() => allChip.click())
+    expect(state.discoverArgs.topicSlugs).toEqual([])
 
     act(() => root.unmount())
     container.remove()
+  })
+
+  it("enforces Teacher gating on Create Event", () => {
+    const guest = mount("/en/cat-speak/calendar")
+    act(() => guest.container.querySelector('button[aria-label="Create Event"]').click())
+    expect(state.openAuthModal).toHaveBeenCalledWith("login")
+    act(() => guest.root.unmount())
+    guest.container.remove()
+
+    state.isAuthenticated = true
+    state.isTeacher = false
+    const student = mount("/en/cat-speak/calendar")
+    act(() => student.container.querySelector('button[aria-label="Create Event"]').click())
+    expect(student.container.querySelector('[data-testid="permission-modal"]')).not.toBeNull()
+    act(() => student.root.unmount())
+    student.container.remove()
+
+    state.isTeacher = true
+    const teacher = mount("/en/cat-speak/calendar")
+    act(() => teacher.container.querySelector('button[aria-label="Create Event"]').click())
+    expect(state.navigate).toHaveBeenCalledWith("/en/cat-speak/calendar/create", {
+      state: { from: "/en/cat-speak/calendar", fromCommunityCalendar: true },
+    })
+    act(() => teacher.root.unmount())
+    teacher.container.remove()
   })
 })
