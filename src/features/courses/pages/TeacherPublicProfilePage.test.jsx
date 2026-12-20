@@ -329,7 +329,7 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
 
     expect(html).toContain("Khóa học đang mở")
     expect(html).toContain("Khóa học đã hoàn thành")
-    expect(html).not.toContain('data-testid="completed-classes"')
+    expect(html).toContain('data-testid="completed-classes"')
     expect(html).toContain("/explore-courses/class/501/checkout")
     expect(html).toContain("/explore-courses/details/12")
     expect(html).toContain("disabled")

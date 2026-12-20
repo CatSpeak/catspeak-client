@@ -6,6 +6,7 @@ import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetExploreTeacherDetailQuery } from "@/store/api/exploreTeachersApi"
 import ProfileMaterialsTab from "@/features/profile/components/ProfileMaterialsTab"
+import CompletedClass from "@/features/profile/components/CompletedClass"
 import TeacherProfileHeader from "./TeacherProfileHeader"
 import TeacherOverviewTab from "./TeacherOverviewTab"
 import TeacherHomeTab from "./TeacherHomeTab"
@@ -229,11 +230,17 @@ const TeacherProfileView = ({
         )}
 
         {activeTab === "courses" && (
-          <TeacherCoursesTab
-            slugOrId={slugOrId}
-            isOwnProfile={isOwnProfile}
-            t={t}
-          />
+          <div className="flex flex-col gap-8">
+            <TeacherCoursesTab
+              slugOrId={slugOrId}
+              isOwnProfile={isOwnProfile}
+              t={t}
+            />
+            <CompletedClass
+              targetAccountId={socialAccountId}
+              isOwnProfile={isOwnProfile}
+            />
+          </div>
         )}
 
         {activeTab === "friends" && (
