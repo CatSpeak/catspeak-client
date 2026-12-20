@@ -1182,7 +1182,9 @@ const routesConfig = [
                       path: "vocabulary-galaxy",
                       element: (
                         <WorkspaceGuestGate feature="vocabulary">
-                          <VocabularyGalaxyPage />
+                          <RoleGuard allowedRoles={["Student"]} fallbackMode="notFound">
+                            <VocabularyGalaxyPage />
+                          </RoleGuard>
                         </WorkspaceGuestGate>
                       ),
                     },

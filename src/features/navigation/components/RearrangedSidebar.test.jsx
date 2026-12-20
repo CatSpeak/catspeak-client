@@ -192,12 +192,12 @@ describe("BA-TASK-04 desktop workspace groups", () => {
     ]) {
       expect(findLink(label), label).toBeTruthy()
     }
+    expect(findLink("Ngân hà từ vựng")).toBeUndefined()
   })
 
   it("shows count pills, formatted points and indicator dots", () => {
     render(<DesktopSidebar />, "/workspace/dashboard")
 
-    // Ngân hà từ vựng không hiển thị badge số từ
     const vocabulary = findLink("Ngân hà từ vựng")
     expect(
       vocabulary.querySelector('[data-testid="nav-item-badge"]'),

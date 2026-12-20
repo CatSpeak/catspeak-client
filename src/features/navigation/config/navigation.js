@@ -119,11 +119,6 @@ export const workspaceGroups = [
       },
       { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
       {
-        key: "vocabularyGalaxy",
-        path: "/workspace/vocabulary-galaxy",
-        icon: Orbit,
-      },
-      {
         key: "classSchedule",
         path: "/workspace/schedule",
         icon: Calendar,

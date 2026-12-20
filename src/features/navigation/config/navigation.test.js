@@ -117,7 +117,6 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "myCourses",
       "teachingTasks",
       "selfStudy",
-      "vocabularyGalaxy",
       "classSchedule",
       "myEvents",
       "manageMaterials",
@@ -133,6 +132,7 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
     expect(group.items.find((item) => item.key === "myEvents").path).toBe(
       "/workspace/events",
     )
+    expect(keys).not.toContain("vocabularyGalaxy")
   })
 })
 
