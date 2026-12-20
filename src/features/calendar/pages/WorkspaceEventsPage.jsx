@@ -8,7 +8,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 import useEventsHubUrlState from "../hooks/useEventsHubUrlState"
 import MyCalendarView from "../components/my-calendar/MyCalendarView"
-import MyEventsManager from "../components/workspace-events/MyEventsManager"
+import UnifiedEventsManager from "../components/workspace-events/UnifiedEventsManager"
 
 const ACTIVE_PILL_CLASS =
   "rounded-full min-h-[44px] px-5 py-2.5 inline-flex items-center gap-2 font-medium bg-[var(--cath-primary)] text-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)] focus-visible:ring-offset-2"
@@ -29,7 +29,7 @@ const WorkspaceEventsPage = () => {
   const { isTeacher } = useRoleOverride()
   const { t } = useLanguage()
   const userId = user?.accountId
-  const { view, calMode, date, setView, setCalMode, setDate } =
+  const { view, calMode, date, filter, q, setView, setCalMode, setDate, setFilter, setQuery, updateParams } =
     useEventsHubUrlState()
 
   const cal = t?.calendar || {}
@@ -105,15 +105,16 @@ const WorkspaceEventsPage = () => {
         </div>
 
         {view === "list" ? (
-          <div className="w-full min-w-0 rounded-2xl border border-border bg-white p-4 text-gray-800 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:text-neutral-200 sm:p-6">
-            <MyEventsManager
-              key={userId || "anonymous"}
-              mode="page"
-              userId={userId}
-              isTeacher={isTeacher}
-              hideCreateButton={view === "list"}
-            />
-          </div>
+          <UnifiedEventsManager
+            key={userId || "anonymous"}
+            userId={userId}
+            isTeacher={isTeacher}
+            filterRaw={filter}
+            queryRaw={q}
+            onFilterChange={setFilter}
+            onQueryChange={setQuery}
+            onClearFilters={() => updateParams({ filter: "", q: "" })}
+          />
         ) : (
           <MyCalendarView
             viewType={calMode}

@@ -410,6 +410,69 @@ describe("ISS-11/35/48/69/75: i18n keys exist in vi, en, zh and ja", () => {
       ).not.toContain("\uFFFD")
     }
   })
+
+  it("calendar Unified Event List View (Ticket 2) keys have 4-locale parity and zero U+FFFD", () => {
+    const ticket2Keys = [
+      "workspaceColEventName",
+      "workspaceColPrice",
+      "workspaceColRegistrations",
+      "workspaceColStatus",
+      "workspaceColActions",
+      "workspacePriceFree",
+      "workspaceUnlimited",
+      "workspaceStatusDraft",
+      "workspaceStatusCancelled",
+      "workspaceStatusSaved",
+      "workspaceStatusUpcoming",
+      "workspaceStatusPast",
+      "workspaceFilterTypeLabel",
+      "workspaceFilterOwned",
+      "workspaceFilterRegistered",
+      "workspaceFilterSaved",
+      "workspaceFilterCancelled",
+      "workspaceFilterTriggerAria",
+      "workspaceFilterActiveCount",
+      "workspaceLegendOwned",
+      "workspaceLegendRegistered",
+      "workspaceLegendSaved",
+      "workspaceLegendWaitlisted",
+      "workspaceViewFull",
+      "workspaceBookmarkAdd",
+      "workspaceBookmarkRemove",
+      "workspaceShare",
+      "workspaceCancelOccurrence",
+      "workspaceCancelOccurrenceConfirmTitle",
+      "workspaceCancelOccurrenceConfirmMsg",
+      "workspaceCancelOccurrenceSuccess",
+      "workspaceCancelOccurrenceError",
+      "workspaceActionsMenuAria",
+      "workspaceExpandSeriesAria",
+      "workspaceCollapseSeriesAria",
+      "workspaceEmptyAllTitle",
+      "workspaceEmptyAllDesc",
+      "workspaceOrganizerLabel",
+      "workspaceTeacherBadge",
+    ]
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      const cal = dicts.calendar[lang]
+      for (const key of ticket2Keys) {
+        expect(typeof cal[key], `${lang}.calendar.${key}`).toBe("string")
+        expect(cal[key].trim().length, `${lang}.calendar.${key}`).toBeGreaterThan(0)
+      }
+      expect(
+        cal.workspaceFilterActiveCount,
+        `${lang}.calendar.workspaceFilterActiveCount`,
+      ).toContain("{{count}}")
+      for (const titleKey of [
+        "workspaceActionsMenuAria",
+        "workspaceExpandSeriesAria",
+        "workspaceCollapseSeriesAria",
+      ]) {
+        expect(cal[titleKey], `${lang}.calendar.${titleKey}`).toContain("{{title}}")
+      }
+      expect(JSON.stringify(cal), `${lang}.calendar`).not.toContain("\uFFFD")
+    }
+  })
 })
 
 describe("Teacher profile & personal bio i18n parity", () => {
