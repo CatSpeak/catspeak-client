@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useDispatch, useSelector, useStore } from "react-redux"
-import { RoomEvent, DisconnectReason } from "livekit-client"
+import { ConnectionState, RoomEvent, DisconnectReason } from "livekit-client"
 import { toast } from "react-hot-toast"
 import {
   consumeLocalEndLive,
@@ -11,6 +11,7 @@ import {
   enterBreakout,
   exitBreakout,
   updateLivekitToken,
+  updateLivekitSession,
 } from "@/store/slices/videoCallSlice"
 import { getNavigate, getLocation } from "@/features/video-call/hooks/useNavigateRef"
 import { getCommunityPath } from "@/shared/utils/navigation"
@@ -24,6 +25,8 @@ import { IconButton, PillButton } from "@/shared/components/ui/buttons"
 
 const MAX_AUTO_REJOIN_ATTEMPTS = 3
 const AUTO_REJOIN_BACKOFF_MS = [1000, 2000, 4000]
+const REJOIN_CONNECT_TIMEOUT_MS = 8000
+const SIGNAL_STALL_TIMEOUT_MS = 15000
 const TERMINAL_TOKEN_STATUSES = new Set([401, 403, 404, 409, 410])
 
 export function isTerminalDisconnectReason(reason) {
@@ -699,6 +702,45 @@ export const useRoomLifecycle = ({
           }, ms)
         })
 
+      const waitForConnectedOrUnmount = (timeoutMs) =>
+        new Promise((resolve) => {
+          if (
+            isUnmountedRef.current ||
+            sessionEndReasonRef.current ||
+            lkRoom.state === ConnectionState.Connected
+          ) {
+            resolve(true)
+            return
+          }
+
+          let settled = false
+          const finish = (connected) => {
+            if (settled) return
+            settled = true
+            clearRejoinTimer()
+            lkRoom.off?.(RoomEvent.Connected, onConnected)
+            lkRoom.off?.(RoomEvent.ConnectionStateChanged, onStateChanged)
+            resolve(connected)
+          }
+
+          const onConnected = () => finish(true)
+          const onStateChanged = (nextState) => {
+            if (nextState === ConnectionState.Connected) finish(true)
+          }
+
+          lkRoom.on?.(RoomEvent.Connected, onConnected)
+          lkRoom.on?.(RoomEvent.ConnectionStateChanged, onStateChanged)
+
+          clearRejoinTimer()
+          rejoinTimerRef.current = setTimeout(() => {
+            rejoinTimerRef.current = null
+            finish(
+              isUnmountedRef.current ||
+                lkRoom.state === ConnectionState.Connected,
+            )
+          }, timeoutMs)
+        })
+
       for (let attempt = 0; attempt < MAX_AUTO_REJOIN_ATTEMPTS; attempt++) {
         await waitDelay(AUTO_REJOIN_BACKOFF_MS[attempt] ?? 4000)
         if (isUnmountedRef.current || sessionEndReasonRef.current) {
@@ -706,7 +748,7 @@ export const useRoomLifecycle = ({
           isRejoiningRef.current = false
           return
         }
-        if (lkRoom.state === "connected") {
+        if (lkRoom.state === ConnectionState.Connected) {
           toast.dismiss("livekit-auto-rejoin")
           isRejoiningRef.current = false
           return
@@ -725,11 +767,49 @@ export const useRoomLifecycle = ({
             res?.participantToken ||
             res?.token ||
             res?.cathspeak?.participant_token
+          const freshSessionId = Number(
+            res?.sessionId ?? res?.cathspeak?.session_id,
+          )
+          const freshServerUrl =
+            res?.serverUrl || res?.server_url || res?.cathspeak?.server_url
 
           if (freshToken && !isUnmountedRef.current && !sessionEndReasonRef.current) {
-            dispatch(updateLivekitToken(freshToken))
-            isRejoiningRef.current = false
-            return
+            const sessionChanged =
+              Number.isInteger(freshSessionId) &&
+              freshSessionId > 0 &&
+              String(freshSessionId) !== String(activeSessionIdRef.current)
+
+            if (sessionChanged) {
+              dispatch(
+                updateLivekitSession({
+                  livekitToken: freshToken,
+                  sessionId: freshSessionId,
+                  serverUrl: freshServerUrl,
+                }),
+              )
+            } else {
+              dispatch(updateLivekitToken(freshToken))
+            }
+
+            // Wait for LiveKitRoom to actually reach Connected (or remount on
+            // sessionId change). Without this check, a silent room.connect()
+            // failure leaves a zombie UI stuck on "Đang kết nối...".
+            const reconnected = await waitForConnectedOrUnmount(
+              REJOIN_CONNECT_TIMEOUT_MS,
+            )
+            if (
+              reconnected ||
+              isUnmountedRef.current ||
+              sessionEndReasonRef.current
+            ) {
+              toast.dismiss("livekit-auto-rejoin")
+              isRejoiningRef.current = false
+              return
+            }
+
+            console.warn(
+              `[RoomLifecycle] Auto-rejoin attempt ${attempt + 1}/${MAX_AUTO_REJOIN_ATTEMPTS} timed out waiting for LiveKit Connected`,
+            )
           }
         } catch (err) {
           const status = err?.status ?? err?.originalStatus
@@ -758,13 +838,63 @@ export const useRoomLifecycle = ({
       finalizeDisconnect(reason, false, { skipExplicitLeave: true })
     }
 
+    let signalStallTimer = null
+    const clearSignalStallTimer = () => {
+      if (signalStallTimer) {
+        clearTimeout(signalStallTimer)
+        signalStallTimer = null
+      }
+    }
+
     const handleConnected = () => {
       clearRejoinTimer()
+      clearSignalStallTimer()
       isRejoiningRef.current = false
       toast.dismiss("livekit-auto-rejoin")
     }
 
+    const handleConnectionStateChanged = (state) => {
+      if (state === ConnectionState.SignalReconnecting) {
+        clearSignalStallTimer()
+        signalStallTimer = setTimeout(() => {
+          signalStallTimer = null
+          if (
+            !isUnmountedRef.current &&
+            !sessionEndReasonRef.current &&
+            lkRoom.state === ConnectionState.SignalReconnecting
+          ) {
+            console.warn(
+              "[RoomLifecycle] LiveKit stuck in SignalReconnecting — triggering auto-rejoin",
+            )
+            void attemptAutoRejoin("signal_stalled")
+          }
+        }, SIGNAL_STALL_TIMEOUT_MS)
+        return
+      }
+      clearSignalStallTimer()
+      if (state === ConnectionState.Connected) {
+        handleConnected()
+      }
+    }
+
+    const handleForegroundResume = () => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return
+      }
+      if (
+        !isUnmountedRef.current &&
+        !sessionEndReasonRef.current &&
+        lkRoom.state === ConnectionState.Disconnected
+      ) {
+        void attemptAutoRejoin("foreground_resume")
+      }
+    }
+
     const handleDisconnected = (reason) => {
+      clearSignalStallTimer()
       // The client that tapped "End live" already got its own success toast.
       const endedByThisClient = consumeLocalEndLive()
       if (endedByThisClient && !sessionEndReasonRef.current) {
@@ -794,11 +924,26 @@ export const useRoomLifecycle = ({
     }
 
     lkRoom.on(RoomEvent.Connected, handleConnected)
+    lkRoom.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged)
     lkRoom.on(RoomEvent.Disconnected, handleDisconnected)
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleForegroundResume)
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", handleForegroundResume)
+    }
     return () => {
       clearRejoinTimer()
+      clearSignalStallTimer()
       lkRoom.off(RoomEvent.Connected, handleConnected)
+      lkRoom.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged)
       lkRoom.off(RoomEvent.Disconnected, handleDisconnected)
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleForegroundResume)
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", handleForegroundResume)
+      }
     }
   }, [lkRoom, dispatch, language, t, callInfo, roomId, sendExplicitLeave])
 
@@ -810,14 +955,23 @@ export const useRoomLifecycle = ({
     const mountedSessionId = mountedSessionIdRef.current
     if (typeof window === "undefined") return undefined
 
-    const handlePageHide = () => {
-      if (!sessionEndReasonRef.current) {
-        sessionEndReasonRef.current = "voluntary"
+    const handlePageHide = (event) => {
+      // Mobile Safari / bfcache fires pagehide with persisted=true when the
+      // user switches apps or locks the screen without closing the tab.
+      // Closing the DB session here splits the room (RC-2B).
+      if (event?.persisted) {
+        return
       }
       sendExplicitLeave()
     }
 
+    const handlePageShow = () => {
+      // If the page returned from bfcache/background, allow a future real leave.
+      leaveSentRef.current = false
+    }
+
     window.addEventListener("pagehide", handlePageHide)
+    window.addEventListener("pageshow", handlePageShow)
     return () => {
       isUnmountedRef.current = true
       if (rejoinTimerRef.current) {
@@ -826,6 +980,7 @@ export const useRoomLifecycle = ({
       }
       toast.dismiss("livekit-auto-rejoin")
       window.removeEventListener("pagehide", handlePageHide)
+      window.removeEventListener("pageshow", handlePageShow)
 
       const latestVideoCall = store.getState?.()?.videoCall
       const isBreakoutSwap =

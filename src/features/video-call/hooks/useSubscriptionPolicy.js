@@ -39,6 +39,11 @@ export const useSubscriptionPolicy = ({
 
     const handleChange = () => setRevision((value) => value + 1)
     const events = [
+      RoomEvent.Connected,
+      RoomEvent.Reconnected,
+      RoomEvent.ConnectionStateChanged,
+      RoomEvent.SignalConnected,
+      RoomEvent.RoomMoved,
       RoomEvent.ParticipantConnected,
       RoomEvent.ParticipantDisconnected,
       RoomEvent.TrackPublished,

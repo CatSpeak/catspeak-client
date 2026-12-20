@@ -2,8 +2,8 @@ import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
-import { useConnectionState } from "@livekit/components-react"
 import { ConnectionState } from "livekit-client"
+import { useLiveKitConnectionState } from "@/features/video-call/hooks/useLiveKitRoomState"
 import { useSelector, useDispatch } from "react-redux"
 import { selectCurrentUser } from "@/store/slices/authSlice"
 import {
@@ -339,7 +339,7 @@ const VideoCallRoomContent = () => {
   // negotiating the WebSocket at that point.  Keep showing a loader
   // until the connection is fully established so that participant
   // metadata (name, avatar, etc.) is available when VideoGrid renders.
-  const connectionState = useConnectionState()
+  const connectionState = useLiveKitConnectionState()
   const [hasConnected, setHasConnected] = useState(
     connectionState === ConnectionState.Connected,
   )
@@ -350,6 +350,20 @@ const VideoCallRoomContent = () => {
   const livekitReady =
     hasConnected || connectionState === ConnectionState.Connected
   const isReconnecting = connectionState === ConnectionState.Reconnecting
+  const isSignalReconnecting =
+    connectionState === ConnectionState.SignalReconnecting
+  const [signalBannerReady, setSignalBannerReady] = useState(false)
+
+  useEffect(() => {
+    if (!isSignalReconnecting) return undefined
+    const timer = setTimeout(() => setSignalBannerReady(true), 2500)
+    return () => {
+      clearTimeout(timer)
+      setSignalBannerReady(false)
+    }
+  }, [isSignalReconnecting])
+
+  const showSignalBanner = isSignalReconnecting && signalBannerReady
 
   const [wasBreakoutActive, setWasBreakoutActive] = useState(false)
   if (isBreakoutActive && !wasBreakoutActive) setWasBreakoutActive(true)
@@ -412,6 +426,19 @@ const VideoCallRoomContent = () => {
             {t.rooms?.videoCall?.provider?.reconnecting ??
               "Reconnecting to call..."}
           </p>
+        </div>
+      )}
+      {!isReconnecting && showSignalBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-3 py-1.5 text-xs font-medium text-amber-800 dark:text-amber-200 shrink-0"
+        >
+          <Loader2 size={14} className="animate-spin shrink-0" />
+          <span>
+            {t.rooms?.videoCall?.provider?.reconnecting ??
+              "Reconnecting to call..."}
+          </span>
         </div>
       )}
       {/* Top Bar */}
