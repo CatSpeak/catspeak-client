@@ -267,4 +267,41 @@ describe("Calendar Venue Mini-Map & FullscreenVenueMapModal", () => {
     })
     expect(document.activeElement).toBe(closeBtn)
   })
+
+  it("renders above z-[1300] (z-[1400]) and intercepts Escape in capture phase before window bubble listeners", () => {
+    const onClose = vi.fn()
+    const bubbleKeyDown = vi.fn()
+    window.addEventListener("keydown", bubbleKeyDown)
+
+    try {
+      renderNode(
+        <FullscreenVenueMapModal
+          open={true}
+          event={{
+            id: "off-esc-capture-1",
+            eventId: 80,
+            title: "Capture Escape Cafe",
+            location: "Da Nang",
+          }}
+          coords={{ lat: 16.0544, lng: 108.2022 }}
+          onClose={onClose}
+        />,
+      )
+
+      const dialog = document.body.querySelector('[role="dialog"][aria-modal="true"]')
+      expect(dialog).toBeTruthy()
+      expect(dialog.className).toContain("z-[1400]")
+
+      act(() => {
+        dialog.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        )
+      })
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(bubbleKeyDown).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener("keydown", bubbleKeyDown)
+    }
+  })
 })

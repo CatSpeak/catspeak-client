@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronRight,
   Clock,
@@ -27,13 +27,30 @@ import {
   getSafeExternalHttpUrl,
   hasControlCharacter,
 } from "@/shared/utils/safeUrl";
+import { getValidVenueCoordinates } from "../../utils/calendarDetailUtils";
 import { getSafeMeetingUrl } from "../../utils/onlineEvent";
 import { formatTicketPrice } from "../../utils/unifiedEventsList";
 import { formatEventDateTimeLocalized } from "../../utils/calendarLocaleFormat";
 import LocationLink from "../LocationLink";
 import CommunityBadge from "../CommunityBadge";
 import EventCreatorRow from "../EventCreatorRow";
-import MapView from "../Mapview";
+import EventVenueMiniMap from "../my-calendar/EventVenueMiniMap";
+import FullscreenVenueMapModal from "../my-calendar/FullscreenVenueMapModal";
+
+const readIsDark = () =>
+  typeof document !== "undefined" && Boolean(document.documentElement?.classList?.contains("dark"));
+
+const useDocumentDarkMode = () => {
+  const [isDark, setIsDark] = useState(readIsDark);
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return undefined;
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => setIsDark(root.classList.contains("dark")));
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  return isDark;
+};
 
 const isSafeLocationCandidate = (raw) => {
   if (typeof raw !== "string") return false;
@@ -70,7 +87,19 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
   const { formatDate, userTimeZone } = useTimezone();
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState(null);
+  const [fullscreenMap, setFullscreenMap] = useState({ open: false, event: null, coords: null });
+  const mapExpandRef = useRef(null);
   const [renderNow] = useState(() => Date.now());
+  const isDark = useDocumentDarkMode();
+
+  const eventForMap = useMemo(
+    () => (ev ? { ...ev, eventId: ev.eventId ?? ev.id } : null),
+    [ev],
+  );
+  const venueCoords = useMemo(
+    () => (!eventForMap?.isRecurringGroup ? getValidVenueCoordinates(eventForMap) : null),
+    [eventForMap],
+  );
 
   const safeThumbnailUrl = getSafeMediaUrl(ev?.thumbnailUrl);
   const thumbnailError =
@@ -99,13 +128,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
     !ev?.isRecurringGroup && (currentParticipants != null || maxParticipants != null);
   const capacityRatio =
     maxParticipants != null && Number(maxParticipants) > 0
-      ? Math.min(
-          100,
-          Math.max(
-            0,
-            Math.round(((Number(currentParticipants) || 0) / Number(maxParticipants)) * 100),
-          ),
-        )
+      ? Math.min(100, Math.max(0, Math.round(((Number(currentParticipants) || 0) / Number(maxParticipants)) * 100)))
       : null;
 
   const hasConditions =
@@ -237,11 +260,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
                           )}
                         </div>
                       </div>
-                      <ChevronRight
-                        className="text-gray-400 shrink-0"
-                        size={18}
-                        aria-hidden="true"
-                      />
+                      <ChevronRight className="text-gray-400 shrink-0" size={18} aria-hidden="true" />
                     </button>
                   );
                 })}
@@ -274,11 +293,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
 
             {!ev?.isRecurringGroup && (ev?.startTime || ev?.endTime) && (
               <div className="flex items-start gap-2.5">
-                <Clock
-                  size={16}
-                  className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
+                <Clock size={16} className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
                     {cal.timeLabel || "Thời gian"}
@@ -297,17 +312,9 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
             {!ev?.isRecurringGroup && (
               <div className="flex items-start gap-2.5">
                 {ev?.isOnline ? (
-                  <Globe
-                    size={16}
-                    className="text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0"
-                    aria-hidden="true"
-                  />
+                  <Globe size={16} className="text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <MapPin
-                    size={16}
-                    className="text-[var(--cath-red-accessible)] dark:text-red-400 mt-0.5 shrink-0"
-                    aria-hidden="true"
-                  />
+                  <MapPin size={16} className="text-[var(--cath-red-accessible)] dark:text-red-400 mt-0.5 shrink-0" aria-hidden="true" />
                 )}
                 <div className="min-w-0 flex-1 text-sm space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -373,11 +380,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
 
             {hasCapacity && (
               <div className="flex items-start gap-2.5">
-                <Users
-                  size={16}
-                  className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
+                <Users size={16} className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1 space-y-1.5 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
@@ -401,11 +404,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
 
             {showPriceRow && (
               <div className="flex items-start gap-2.5">
-                <Ticket
-                  size={16}
-                  className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
+                <Ticket size={16} className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1 flex items-center justify-between gap-2 text-sm">
                   <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
                     {cal.ticketPrice || "Giá vé"}
@@ -419,11 +418,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
 
             {ev?.isRecurring && recurrenceText && (
               <div className="flex items-start gap-2.5">
-                <RefreshCw
-                  size={16}
-                  className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
+                <RefreshCw size={16} className="text-gray-500 dark:text-neutral-400 mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
                     {cal.repeatLabel || "Lặp lại"}
@@ -435,9 +430,19 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
               </div>
             )}
 
-            {!ev?.isRecurringGroup && !ev?.isOnline && (locationStr || cityStr) && (
+            {!ev?.isRecurringGroup && !ev?.isOnline && (venueCoords || safeGoogleMapsHref) && (
               <div className="pt-2 border-t border-gray-200/80 dark:border-zinc-800 space-y-2">
-                <MapView compact dayEvents={[ev]} selectedEvent={ev} />
+                {venueCoords && (
+                  <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-zinc-800">
+                    <EventVenueMiniMap
+                      event={eventForMap}
+                      isDark={isDark}
+                      onExpand={(evt, coords) => setFullscreenMap({ open: true, event: evt, coords })}
+                      expandButtonRef={mapExpandRef}
+                      t={cal}
+                    />
+                  </div>
+                )}
                 {safeGoogleMapsHref && (
                   <a
                     href={safeGoogleMapsHref}
@@ -456,11 +461,17 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
       </div>
 
       {isViewerOpen && safeThumbnailUrl && !thumbnailError && (
-        <MediaViewerModal
-          media={safeThumbnailUrl}
-          onClose={() => setIsViewerOpen(false)}
-        />
+        <MediaViewerModal media={safeThumbnailUrl} onClose={() => setIsViewerOpen(false)} />
       )}
+      <FullscreenVenueMapModal
+        open={fullscreenMap.open}
+        event={fullscreenMap.event}
+        coords={fullscreenMap.coords}
+        isDark={isDark}
+        onClose={() => setFullscreenMap({ open: false, event: null, coords: null })}
+        returnFocusRef={mapExpandRef}
+        t={cal}
+      />
     </div>
   );
 };

@@ -47,6 +47,7 @@ const FullscreenVenueMapModal = ({
       if (e.key === "Escape") {
         e.preventDefault()
         e.stopPropagation()
+        e.stopImmediatePropagation?.()
         handleClose()
         return
       }
@@ -71,9 +72,9 @@ const FullscreenVenueMapModal = ({
         }
       }
     }
-    document.addEventListener("keydown", onKeyDown)
+    window.addEventListener("keydown", onKeyDown, true)
     return () => {
-      document.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("keydown", onKeyDown, true)
       document.body.style.overflow = prevOverflow
     }
   }, [hasCoords, handleClose])
@@ -188,7 +189,7 @@ const FullscreenVenueMapModal = ({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[1200] bg-neutral-100 dark:bg-[#1A1A1A]"
+      className="fixed inset-0 z-[1400] bg-neutral-100 dark:bg-[#1A1A1A]"
     >
       <div
         ref={containerRef}
