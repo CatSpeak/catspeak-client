@@ -59,14 +59,23 @@ export function useRecordingStreamUrl(rawUrl, { enabled = true, retryNonce = 0 }
     if (shouldUseStreamUrl) refetch()
   }, [shouldUseStreamUrl, refetch])
 
-  if (!enabled) return { url: null, isLoading: false, error: null, retry }
+  if (!enabled) {
+    return { url: null, isLoading: false, error: null, expiresAt: null, retry }
+  }
   if (shouldUseStreamUrl) {
     return {
       url: safeStreamUrl,
       isLoading: isStreamLoading || isStreamFetching,
       error: streamError || null,
+      expiresAt: streamData?.expiresAt || null,
       retry,
     }
   }
-  return { url: authMedia.url, isLoading: authMedia.isLoading, error: authMedia.error, retry }
+  return {
+    url: authMedia.url,
+    isLoading: authMedia.isLoading,
+    error: authMedia.error,
+    expiresAt: null,
+    retry,
+  }
 }

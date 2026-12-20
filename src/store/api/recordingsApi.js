@@ -70,6 +70,68 @@ export const recordingsApi = baseApi.injectEndpoints({
       keepUnusedDataFor: 60,
       transformResponse: (response) => response?.data ?? response,
     }),
+    getRecordingDownloadUrl: builder.query({
+      query: (recordingId) =>
+        `/livekit/recordings/${recordingId}/download-url`,
+      keepUnusedDataFor: 60,
+      transformResponse: (response) => response?.data ?? response,
+    }),
+    updateRecordingTitle: builder.mutation({
+      query: ({ recordingId, title }) => ({
+        url: `/livekit/my-recordings/${recordingId}`,
+        method: "PATCH",
+        body: { title },
+      }),
+      invalidatesTags: ["Recordings"],
+    }),
+
+    // ── Recording Share APIs ───────────────────────────────────────────
+    getRecordingShareSettings: builder.query({
+      query: (recordingId) => `/livekit/my-recordings/${recordingId}/share`,
+      providesTags: ["RecordingShare"],
+    }),
+    updateRecordingShareSettings: builder.mutation({
+      query: ({ recordingId, isPublic, allowDownload, expiresAt }) => ({
+        url: `/livekit/my-recordings/${recordingId}/share`,
+        method: "PUT",
+        body: { isPublic, allowDownload, expiresAt },
+      }),
+      invalidatesTags: ["Recordings", "RecordingShare"],
+    }),
+    regenerateRecordingShareToken: builder.mutation({
+      query: (recordingId) => ({
+        url: `/livekit/my-recordings/${recordingId}/share/regenerate`,
+        method: "POST",
+      }),
+      invalidatesTags: ["Recordings", "RecordingShare"],
+    }),
+
+    // ── Anonymous Public Share APIs ────────────────────────────────────
+    getSharedRecording: builder.query({
+      query: (token) => ({
+        url: `/livekit/shared-recordings/${encodeURIComponent(token)}`,
+        method: "GET",
+      }),
+      extraOptions: { skipAuthHeader: true },
+    }),
+    getSharedRecordingStreamUrl: builder.query({
+      query: (token) => ({
+        url: `/livekit/shared-recordings/${encodeURIComponent(token)}/stream-url`,
+        method: "GET",
+      }),
+      extraOptions: { skipAuthHeader: true },
+      keepUnusedDataFor: 60,
+      transformResponse: (response) => response?.data ?? response,
+    }),
+    getSharedRecordingDownloadUrl: builder.query({
+      query: (token) => ({
+        url: `/livekit/shared-recordings/${encodeURIComponent(token)}/download-url`,
+        method: "GET",
+      }),
+      extraOptions: { skipAuthHeader: true },
+      keepUnusedDataFor: 60,
+      transformResponse: (response) => response?.data ?? response,
+    }),
   }),
 })
 
@@ -82,4 +144,12 @@ export const {
   useGetStorageQuery,
   useGetRecordingsBySessionQuery,
   useGetRecordingStreamUrlQuery,
+  useLazyGetRecordingDownloadUrlQuery,
+  useUpdateRecordingTitleMutation,
+  useGetRecordingShareSettingsQuery,
+  useUpdateRecordingShareSettingsMutation,
+  useRegenerateRecordingShareTokenMutation,
+  useGetSharedRecordingQuery,
+  useGetSharedRecordingStreamUrlQuery,
+  useLazyGetSharedRecordingDownloadUrlQuery,
 } = recordingsApi
