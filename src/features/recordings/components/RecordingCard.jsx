@@ -1,7 +1,8 @@
-import React from "react"
+import React, { useState } from "react"
 import {
   Play,
   Download,
+  Share2,
   Trash2,
   Clock,
   HardDrive,
@@ -15,23 +16,29 @@ import toast from "react-hot-toast"
 import { RECORDING_STATUS } from "../constants/recordingStatus"
 import RecordingCardFrame from "./RecordingCardFrame"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
-import { getSafeExternalHttpUrl } from "@/shared/utils/safeUrl"
-import { getSafeMediaUrl } from "@/shared/utils/imageUtils"
-import { downloadAuthenticatedFile } from "@/shared/utils/authenticatedMedia"
+import { useLazyGetRecordingDownloadUrlQuery } from "@/store/api/recordingsApi"
+import { triggerNativePresignedDownload } from "../utils/nativeDownload"
 
 /**
  * RecordingCard — displays a single recording with metadata and action buttons.
  */
-const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
+const RecordingCard = ({ recording, onPlay, onShare, onDelete, t }) => {
   const { formatDateTime } = useTimezone()
+  const [triggerDownloadUrl] = useLazyGetRecordingDownloadUrlQuery()
+  const [isDownloading, setIsDownloading] = useState(false)
+
   const {
     recordingId,
     meetingId,
+    title,
     status,
     fileUrl,
     fileSizeBytes,
     durationSeconds,
     createdAt,
+    isPublic,
+    isShareActive,
+    shareExpiresAt,
   } = recording
 
   const isCompleted =
@@ -40,29 +47,59 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
   const hasFileSizeBytes = fileSizeBytes > 0
   const hasFile = isCompleted && fileUrl && hasFileSizeBytes
 
+  const formattedCreatedAt = formatDateTime(createdAt)
+  const trimmedTitle = typeof title === "string" ? title.trim() : ""
+  const untitledTemplate = t?.recordings?.list?.untitledRecording
+  const untitledFallback =
+    formattedCreatedAt && untitledTemplate
+      ? untitledTemplate.replace("{{date}}", formattedCreatedAt)
+      : meetingId || "Recording"
+  const displayTitle = trimmedTitle || untitledFallback
+
+  const shareExpiresTime = shareExpiresAt ? new Date(shareExpiresAt).getTime() : null
+  const isShareExpired =
+    shareExpiresTime !== null &&
+    !Number.isNaN(shareExpiresTime) &&
+    shareExpiresTime <= Date.now()
+  const showSharedBadge = Boolean(isPublic) && Boolean(isShareActive)
+  const showShareExpiredBadge =
+    Boolean(isPublic) && !isShareActive && isShareExpired
+
+  const downloadTitle = !hasFile
+    ? t?.recordings?.actions?.downloadUnavailable || "File not available"
+    : isDownloading
+      ? t?.recordings?.actions?.downloadPreparing || "Preparing download…"
+      : t?.recordings?.actions?.download || "Download recording"
+
+  const shareTitle = hasFile
+    ? t?.recordings?.actions?.share || "Share recording"
+    : t?.recordings?.actions?.shareUnavailable || "Sharing not available"
+
   const handleDownload = async (e) => {
     e.stopPropagation()
-    const safeUrl = getSafeMediaUrl(fileUrl)
-    if (!safeUrl) return
+    if (!hasFile || isDownloading) return
 
     const dateStr = createdAt
       ? new Date(createdAt).toISOString().slice(0, 10)
       : "recording"
     const fallbackName = `recording-${meetingId || recordingId}-${dateStr}.mp4`
 
+    setIsDownloading(true)
     try {
-      await downloadAuthenticatedFile(safeUrl, fallbackName)
+      const data = await triggerDownloadUrl(recordingId).unwrap()
+      const ok = triggerNativePresignedDownload(
+        data?.url,
+        data?.fileName || fallbackName,
+      )
+      if (!ok) throw new Error("Invalid or missing download URL")
     } catch (err) {
       console.error("[Recording] Download failed:", err?.message || err)
-      const externalUrl = getSafeExternalHttpUrl(fileUrl)
-      if (externalUrl) {
-        window.open(externalUrl, "_blank", "noopener,noreferrer")
-      } else {
-        toast.error(
-          t?.recordings?.actions?.downloadFailed ||
-            "Failed to download recording.",
-        )
-      }
+      toast.error(
+        t?.recordings?.actions?.downloadFailed ||
+          "Failed to download recording.",
+      )
+    } finally {
+      setIsDownloading(false)
     }
   }
 
@@ -70,9 +107,24 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
     <RecordingCardFrame>
       {/* Left: metadata */}
       <div className="flex min-w-0 flex-col gap-4 break-words sm:gap-0">
-        {/* Top row: meeting ID & potential status badge */}
+        {/* Top row: title & share status badge */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span title={meetingId}>{meetingId}</span>
+          <span
+            className="min-w-0 truncate font-medium text-foreground"
+            title={trimmedTitle ? displayTitle : meetingId || displayTitle}
+          >
+            {displayTitle}
+          </span>
+          {showSharedBadge && (
+            <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              {t?.recordings?.list?.sharedBadge || "Shared"}
+            </span>
+          )}
+          {showShareExpiredBadge && (
+            <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              {t?.recordings?.list?.shareExpiredBadge || "Share expired"}
+            </span>
+          )}
         </div>
 
         {/* Meta row: date, duration, size */}
@@ -122,6 +174,11 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
         <IconButton
           onClick={() => hasFile && onPlay?.(recording)}
           disabled={!hasFile}
+          aria-label={
+            hasFile
+              ? t?.recordings?.actions?.play || "Play recording"
+              : t?.recordings?.actions?.playUnavailable || "File not available"
+          }
           title={
             hasFile
               ? t?.recordings?.actions?.play || "Play recording"
@@ -131,23 +188,30 @@ const RecordingCard = ({ recording, onPlay, onDelete, t }) => {
           <Play />
         </IconButton>
 
+        {/* Share */}
+        <IconButton
+          onClick={() => onShare?.(recording)}
+          disabled={!hasFile}
+          aria-label={shareTitle}
+          title={shareTitle}
+        >
+          <Share2 />
+        </IconButton>
+
         {/* Download */}
         <IconButton
           onClick={handleDownload}
-          disabled={!hasFile}
-          title={
-            hasFile
-              ? t?.recordings?.actions?.download || "Download recording"
-              : t?.recordings?.actions?.downloadUnavailable ||
-                "File not available"
-          }
+          disabled={!hasFile || isDownloading}
+          aria-label={downloadTitle}
+          title={downloadTitle}
         >
-          <Download />
+          {isDownloading ? <Loader2 className="animate-spin" /> : <Download />}
         </IconButton>
 
         {/* Delete */}
         <IconButton
           onClick={() => onDelete?.(recording)}
+          aria-label={t?.recordings?.actions?.delete || "Delete recording"}
           title={t?.recordings?.actions?.delete || "Delete recording"}
         >
           <Trash2 />

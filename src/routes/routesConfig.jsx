@@ -45,6 +45,9 @@ const LettersPage = lazy(() => import("@/features/stories/pages/LettersPage.jsx"
 const SharedEventPage = lazy(
   () => import("@/features/calendar/pages/SharedEventPage"),
 )
+const SharedRecordingPage = lazy(
+  () => import("@/features/recordings/pages/SharedRecordingPage"),
+)
 const CalendarPage = lazy(
   () => import("@/features/calendar/pages/CalendarPage"),
 )
@@ -1947,6 +1950,14 @@ const routesConfig = [
             ),
           },
         ],
+      },
+      {
+        path: "/shared-recording/:token",
+        element: (
+          <LazyRoute>
+            <SharedRecordingPage />
+          </LazyRoute>
+        ),
       },
       {
         path: "/403",

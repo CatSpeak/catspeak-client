@@ -484,7 +484,10 @@ export function createReauthBaseQuery(queryResolver) {
     // expired.
     const isSwitchEndpoint = url === "/Auth/switch-account-type"
     const shouldProactiveRefresh =
-      !isAuthEndpoint && !isSwitchEndpoint && !isDesktopLaunchExchange
+      !isAuthEndpoint &&
+      !isSwitchEndpoint &&
+      !isDesktopLaunchExchange &&
+      !extraOptions?.skipAuthHeader
 
     const requestToken = api.getState().auth.token
 
@@ -721,6 +724,7 @@ export const baseApi = createApi({
     "Post",
     "PostComment",
     "Recordings",
+    "RecordingShare",
     "Storage",
     "Media",
     "InstructorProfile",
