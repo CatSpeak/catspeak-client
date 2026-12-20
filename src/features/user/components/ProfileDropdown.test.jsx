@@ -16,6 +16,11 @@ const roleState = vi.hoisted(() => ({
   isRoleLoading: false,
 }))
 const themeState = vi.hoisted(() => ({ theme: "light" }))
+const navMocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  location: { pathname: "/setting/instructor", search: "", hash: "" },
+  switchRole: vi.fn(async () => true),
+}))
 
 vi.mock("@/shared/hooks/useMediaQuery", () => ({
   useMediaQuery: (query) => {
@@ -30,7 +35,8 @@ vi.mock("@/shared/hooks/useScrollLock", () => ({
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navMocks.navigate,
+  useLocation: () => navMocks.location,
 }))
 
 vi.mock("react-redux", () => ({
@@ -93,7 +99,7 @@ vi.mock("@/store/api/userApi", () => ({
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
   useRoleOverride: () => ({
     ...roleState,
-    switchRole: vi.fn(),
+    switchRole: navMocks.switchRole,
     isSwitching: false,
   }),
 }))
@@ -339,5 +345,38 @@ describe("[BA-BUG-08] role loading guard and teacher account display", () => {
     clickAvatar(container)
 
     expect(document.body.innerHTML).toContain("lucide-sun-moon")
+  })
+
+  it("keeps the current page when switching roles instead of navigating to landing", async () => {
+    navMocks.navigate.mockClear()
+    navMocks.switchRole.mockClear()
+    navMocks.location = { pathname: "/setting/instructor", search: "", hash: "" }
+    roleState.hasTeacherAccount = true
+    roleState.isTeacherProfile = true
+    roleState.isTeacher = false
+    roleState.isStudent = true
+
+    const container = render()
+    clickAvatar(container)
+
+    const roleTrigger = [...document.querySelectorAll("button")].find(
+      (button) => button.getAttribute("title") === "Vai trò",
+    )
+    act(() => {
+      roleTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    const teacherOption = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("Giảng viên"),
+    )
+    expect(teacherOption).toBeTruthy()
+
+    await act(async () => {
+      teacherOption.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(navMocks.switchRole).toHaveBeenCalledWith("Teacher")
+    expect(navMocks.navigate).not.toHaveBeenCalledWith("/", expect.anything())
+    expect(navMocks.navigate).not.toHaveBeenCalled()
   })
 })

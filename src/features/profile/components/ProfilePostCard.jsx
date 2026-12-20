@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react"
 import { Link, useParams } from "react-router-dom"
+import { toast } from "react-hot-toast"
 import {
   useUpdatePostMutation,
   useDeletePostMutation,
@@ -52,6 +53,8 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   const isOfficialNews =
     Number(post?.postType) === 1 ||
     String(post?.postType || "").toLowerCase() === "communityarticle"
+  const canManagePost = Boolean((isOwnProfile || isPostOwner) && !isOfficialNews)
+  const targetPostId = post?.postId ?? post?.id
   const [isExpanded, setIsExpanded] = useState(false)
   const [isOverflowing, setIsOverflowing] = useState(false)
   const contentRef = useRef(null)
@@ -136,16 +139,25 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   }
 
   const handleUpdatePost = async (formData) => {
-    await updatePost({ postId: post.postId, formData }).unwrap()
+    if (!targetPostId) return
+    await updatePost({ postId: targetPostId, formData }).unwrap()
     setIsEditing(false)
   }
 
   const handleConfirmDelete = async () => {
+    if (!targetPostId) return
     try {
-      await deletePost(post.postId).unwrap()
+      await deletePost(targetPostId).unwrap()
       setIsDeleteModalOpen(false)
+      toast.success(
+        t.profile?.post?.deleteSuccess || "Đã xóa bài viết thành công.",
+      )
     } catch (error) {
-      console.error("Failed to delete post:", error)
+      toast.error(
+        error?.data?.message ||
+          t.profile?.post?.deleteError ||
+          "Không thể xóa bài viết. Vui lòng thử lại.",
+      )
     }
   }
 
@@ -159,10 +171,10 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
         <div className="p-4 space-y-2">
           <PostHeader
             post={post}
-            isOwnProfile={isOwnProfile}
+            isOwnProfile={canManagePost}
             onEdit={() => setIsEditing(true)}
             onDelete={() => setIsDeleteModalOpen(true)}
-            canReport={!isOwnProfile && !isPostOwner && !isOfficialNews}
+            canReport={!canManagePost && !isOfficialNews}
             onReport={() => {
               if (!isAuthenticated) {
                 openAuthModal("login")

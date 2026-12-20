@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react"
 import { toast } from "react-hot-toast"
 import { isAllowedInstructorLevel } from "../utils/instructorLevels"
-import { useNavigate } from "react-router-dom"
 import { CheckCircle, Loader2, GraduationCap } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
@@ -134,7 +133,6 @@ function getApplicationStatus(app) {
 
 const InstructorPage = () => {
   const { t } = useLanguage()
-  const navigate = useNavigate()
   const ins = useMemo(() => t.profile?.instructor || {}, [t])
   const { startTask } = useGlobalTask()
 
@@ -179,13 +177,8 @@ const InstructorPage = () => {
   })
 
   const handleSwitchToTeacherAccount = useCallback(async () => {
-    const success = await switchRole("Teacher")
-    if (success) {
-      // BA-BUG-08: same post-switch navigation as ProfileDropdown. The switch
-      // mutation resets the RTK Query cache, so no hard reload is required.
-      navigate("/", { replace: true })
-    }
-  }, [switchRole, navigate])
+    await switchRole("Teacher")
+  }, [switchRole])
 
   const [, { isLoading: isApplying }] = useApplyInstructorMutation()
 

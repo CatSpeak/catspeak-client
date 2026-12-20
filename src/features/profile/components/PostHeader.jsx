@@ -203,7 +203,11 @@ const PostHeader = ({
         <Popover
           placement="bottom-right"
           trigger={
-            <IconButton variant="ghost">
+            <IconButton
+              variant="ghost"
+              aria-label={t.profile?.post?.header?.options || "Tùy chọn bài viết"}
+              data-testid="post-options-trigger"
+            >
               <MoreHorizontal />
             </IconButton>
           }

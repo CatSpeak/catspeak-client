@@ -19,9 +19,19 @@ const roleState = vi.hoisted(() => ({ isTeacher: true }))
 const badgeState = vi.hoisted(() => ({ isPro: false, isOnline: false }))
 const badgeArgs = vi.hoisted(() => ({ value: null }))
 const authModal = vi.hoisted(() => ({ openAuthModal: vi.fn() }))
+const accountProfileState = vi.hoisted(() => ({ data: null }))
+const userProfileState = vi.hoisted(() => ({ data: null }))
 
 vi.mock("@/features/auth", () => ({
   useAuth: () => authState,
+}))
+
+vi.mock("@/store/api/authApi", () => ({
+  useGetProfileQuery: () => accountProfileState,
+}))
+
+vi.mock("@/store/api/userApi", () => ({
+  useGetUserProfileQuery: () => userProfileState,
 }))
 
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
@@ -85,6 +95,8 @@ beforeEach(() => {
   badgeState.isPro = false
   badgeState.isOnline = false
   badgeArgs.value = null
+  accountProfileState.data = null
+  userProfileState.data = null
   authModal.openAuthModal.mockClear()
 })
 
@@ -147,6 +159,90 @@ describe("SidebarAccountCard authenticated", () => {
 
     const card = document.querySelector('[data-testid="sidebar-account-card"]')
     expect(card.textContent).toContain("Học viên")
+  })
+
+  it("hydrates avatar from profile queries when auth user lacks avatar fields", () => {
+    authState.user = {
+      accountId: 42,
+      fullName: "Nguyễn An",
+      username: "nguyenan",
+      accountType: "Teacher",
+    }
+    accountProfileState.data = {
+      data: {
+        accountId: 42,
+        avatarImageUrl: "https://cdn.example.com/from-account-profile.png",
+      },
+    }
+
+    render()
+
+    const img = document.querySelector(
+      '[data-testid="sidebar-account-card"] img',
+    )
+    expect(img).not.toBeNull()
+    expect(img.getAttribute("src")).toBe(
+      "https://cdn.example.com/from-account-profile.png",
+    )
+  })
+
+  it("prefers detailed user profile avatar and ignores mismatched accountId payloads", () => {
+    authState.user = {
+      accountId: 42,
+      fullName: "Nguyễn An",
+      username: "nguyenan",
+      accountType: "Student",
+    }
+    accountProfileState.data = {
+      data: {
+        accountId: 99,
+        avatarImageUrl: "https://cdn.example.com/wrong-user.png",
+      },
+    }
+    userProfileState.data = {
+      data: {
+        accountId: 42,
+        avatarImageUrl: "https://cdn.example.com/from-user-profile.png",
+      },
+    }
+
+    render()
+
+    const img = document.querySelector(
+      '[data-testid="sidebar-account-card"] img',
+    )
+    expect(img).not.toBeNull()
+    expect(img.getAttribute("src")).toBe(
+      "https://cdn.example.com/from-user-profile.png",
+    )
+  })
+
+  it("does not leak avatar from a stale mismatched profile query", () => {
+    authState.user = {
+      accountId: 42,
+      fullName: "Nguyễn An",
+      username: "nguyenan",
+      accountType: "Student",
+    }
+    accountProfileState.data = {
+      data: {
+        accountId: 77,
+        avatarImageUrl: "https://cdn.example.com/other-account.png",
+      },
+    }
+    userProfileState.data = {
+      data: {
+        accountId: 88,
+        avatarImageUrl: "https://cdn.example.com/other-account-2.png",
+      },
+    }
+
+    render()
+
+    const img = document.querySelector(
+      '[data-testid="sidebar-account-card"] img',
+    )
+    expect(img).toBeNull()
   })
 })
 

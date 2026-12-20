@@ -11,16 +11,23 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/shared/hooks/useScrollLock", () => ({ default: vi.fn() }))
 
-vi.mock("@/shared/utils/authenticatedMedia", () => ({
-  useAuthenticatedMediaUrl: (url) => {
-    mocks.lastAuthArg = url
-    if (!url) return { url: null, isLoading: false, error: null }
-    if (mocks.authResult.error) {
-      return { url: null, isLoading: false, error: mocks.authResult.error }
-    }
-    return { url: mocks.authResult.url || url, isLoading: false, error: null }
-  },
-}))
+vi.mock("@/shared/utils/authenticatedMedia", async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useAuthenticatedMediaUrl: (url) => {
+      mocks.lastAuthArg = url
+      if (!url) return { url: null, isLoading: false, error: null }
+      if (mocks.authResult.isLoading) {
+        return { url: null, isLoading: true, error: null }
+      }
+      if (mocks.authResult.error) {
+        return { url: null, isLoading: false, error: mocks.authResult.error }
+      }
+      return { url: mocks.authResult.url || url, isLoading: false, error: null }
+    },
+  }
+})
 
 describe("MediaViewerModal URL sanitization & fallback", () => {
   let container
@@ -105,5 +112,118 @@ describe("MediaViewerModal URL sanitization & fallback", () => {
     const img2 = document.body.querySelector("img")
     expect(img2).toBeTruthy()
     expect(img2.getAttribute("src")).toBe("https://cdn.example.com/b.png")
+  })
+
+  it("shows loading spinner and suppresses img while authenticated image is fetching", () => {
+    mocks.authResult = { url: null, isLoading: true, error: null }
+
+    act(() => {
+      root.render(
+        <MediaViewerModal
+          media={{
+            mediaUrl: "/api/post/1/media/2",
+            fileName: "att.jpeg",
+          }}
+          onClose={vi.fn()}
+        />,
+      )
+    })
+
+    expect(document.body.querySelector('[role="status"]')).toBeTruthy()
+    expect(document.body.querySelector("img")).toBeNull()
+    expect(document.body.querySelector("video")).toBeNull()
+  })
+
+  it("keeps loading spinner visible with hidden img until load event fires", () => {
+    mocks.authResult = { url: "blob:http://localhost/abc", isLoading: false, error: null }
+
+    act(() => {
+      root.render(
+        <MediaViewerModal
+          media={{
+            mediaUrl: "/api/post/1/media/2",
+            fileName: "att.jpeg",
+          }}
+          onClose={vi.fn()}
+        />,
+      )
+    })
+
+    const img = document.body.querySelector("img")
+    expect(img).toBeTruthy()
+    expect(img.getAttribute("src")).toBe("blob:http://localhost/abc")
+    expect(img.className).toContain("opacity-0")
+    expect(document.body.querySelector('[role="status"]')).toBeTruthy()
+
+    act(() => {
+      img.dispatchEvent(new Event("load"))
+    })
+
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    expect(img.className).toContain("opacity-100")
+  })
+
+  it("shows loading spinner while protected video is fetching and mounts video once resolved", () => {
+    mocks.authResult = { url: null, isLoading: true, error: null }
+
+    act(() => {
+      root.render(
+        <MediaViewerModal
+          media={{
+            mediaUrl: "/api/post/1/media/3",
+            mediaType: "Video",
+            fileName: "clip.mp4",
+          }}
+          onClose={vi.fn()}
+        />,
+      )
+    })
+
+    expect(document.body.querySelector('[role="status"]')).toBeTruthy()
+    expect(document.body.querySelector("video")).toBeNull()
+
+    mocks.authResult = { url: "blob:http://localhost/vid", isLoading: false, error: null }
+
+    act(() => {
+      root.render(
+        <MediaViewerModal
+          media={{
+            mediaUrl: "/api/post/1/media/3",
+            mediaType: "Video",
+            fileName: "clip.mp4",
+          }}
+          onClose={vi.fn()}
+        />,
+      )
+    })
+
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    const video = document.body.querySelector("video")
+    expect(video).toBeTruthy()
+    expect(video.getAttribute("src")).toBe("blob:http://localhost/vid")
+  })
+
+  it("hides loading spinner and shows ImageOff fallback when auth media fetch errors", () => {
+    mocks.authResult = {
+      url: null,
+      isLoading: false,
+      error: new Error("Failed to fetch media (403)"),
+    }
+
+    act(() => {
+      root.render(
+        <MediaViewerModal
+          media={{
+            mediaUrl: "/api/post/1/media/4",
+            fileName: "private.jpeg",
+          }}
+          onClose={vi.fn()}
+        />,
+      )
+    })
+
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    expect(document.body.querySelector("img")).toBeNull()
+    expect(document.body.textContent).toContain("private.jpeg")
   })
 })

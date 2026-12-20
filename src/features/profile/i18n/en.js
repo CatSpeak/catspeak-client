@@ -417,6 +417,8 @@ export default {
       deleteTitle: "Delete post",
       deleteConfirm: "Are you sure you want to delete this post?",
       deleteBtn: "Delete",
+      deleteSuccess: "Post deleted successfully.",
+      deleteError: "Could not delete the post. Please try again.",
       document: "Document",
       seeMore: "See more",
       showLess: "Show less",

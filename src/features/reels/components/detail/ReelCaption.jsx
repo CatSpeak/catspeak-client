@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import Avatar from "@/shared/components/ui/Avatar";
 import ReelMoreMenu from "./ReelMoreMenu";
 import { useLanguage } from "@/shared/context/LanguageContext";
@@ -10,7 +10,9 @@ import { useTimezone } from "@/shared/hooks/useTimezone";
  * Features description truncation with "Show more/Show less" toggles and premium tags.
  */
 const ReelCaption = React.memo(({ reel, isMobile = false }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { lang: paramLang } = useParams();
+  const currentLang = paramLang || language || "vi";
   const { formatDate } = useTimezone();
   const navigate = useNavigate();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -98,14 +100,24 @@ const ReelCaption = React.memo(({ reel, isMobile = false }) => {
         <div
           className={`flex flex-wrap mb-4 ${isMobile ? "gap-1.5" : "gap-1.5"}`}
         >
-          {reel.tags.map((tag) => (
-            <span
-              key={tag}
-              className={`font-medium hover:underline cursor-pointer transition-colors duration-200 ${isMobile ? "text-white text-[12px] drop-shadow-md" : "text-cath-red-700 dark:text-red-400 text-[13px]"}`}
-            >
-              {tag.startsWith("#") ? tag : `#${tag}`}
-            </span>
-          ))}
+          {reel.tags.map((tag) => {
+            const formattedTag = tag.startsWith("#") ? tag : `#${tag}`;
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(
+                    `/${currentLang}/cat-speak/reels?search=${encodeURIComponent(formattedTag)}`,
+                  );
+                }}
+                className={`font-medium hover:underline cursor-pointer bg-transparent border-none p-0 transition-colors duration-200 ${isMobile ? "text-white text-[12px] drop-shadow-md" : "text-cath-red-700 dark:text-red-400 text-[13px]"}`}
+              >
+                {formattedTag}
+              </button>
+            );
+          })}
         </div>
       )}
 

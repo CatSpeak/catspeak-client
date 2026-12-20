@@ -421,6 +421,8 @@ export default {
       deleteTitle: "Xóa bài viết",
       deleteConfirm: "Bạn có chắc muốn xóa bài viết này?",
       deleteBtn: "Xóa",
+      deleteSuccess: "Đã xóa bài viết thành công.",
+      deleteError: "Không thể xóa bài viết. Vui lòng thử lại.",
       document: "Tài liệu",
       seeMore: "Xem thêm",
       showLess: "Thu gọn",

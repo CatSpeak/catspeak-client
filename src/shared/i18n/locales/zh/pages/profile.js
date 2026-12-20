@@ -77,6 +77,7 @@ export default {
     settingsButton: "教师资料设置",
     studiedAt: "就读于",
     fromCountry: "来自",
+    nationality: "国籍",
     message: "发消息",
     report: "举报",
     stats: {
@@ -133,6 +134,7 @@ export default {
     classFull: "已满员",
     remainingSlots: "剩余{{remaining}}/{{capacity}}个名额",
     roomSize: "班级人数",
+    studentsInRoom: "{{enrolled}}/{{capacity}}名学员",
     level: "级别",
     enrollmentDeadline: "报名截止",
     format: "形式",

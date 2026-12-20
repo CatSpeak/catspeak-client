@@ -22,6 +22,7 @@ import {
   getCommunityLanguageId,
   isEmptyGhostPost,
   isPostInCommunity,
+  isTopicInCommunity,
 } from "../utils/newsUtils"
 import {
   NEWS_SORT_OPTIONS,
@@ -84,6 +85,8 @@ const NewsPage = ({ postType = "1" }) => {
     return getCommunityLanguageId(lang || currentCommunity)
   }, [lang, currentCommunity])
 
+  const resolvedPostType = Number(postType) || 1
+
   // Fetch topics for current community to validate URL topic filters
   const {
     data: topicsData,
@@ -92,6 +95,8 @@ const NewsPage = ({ postType = "1" }) => {
   } = useGetTopicsQuery(
     {
       languageCommunity: currentCommunityId,
+      postType: resolvedPostType,
+      onlyWithPosts: true,
       page: 1,
       pageSize: 100,
     },
@@ -100,16 +105,10 @@ const NewsPage = ({ postType = "1" }) => {
 
   const validTopicIdSet = useMemo(() => {
     const raw = topicsData?.data ?? topicsData ?? []
-    if (!Array.isArray(raw) || raw.length === 0) return null
+    if (!Array.isArray(raw)) return null
     return new Set(
       raw
-        .filter((topic) => {
-          const topicLang = topic.languageCommunity ?? topic.LanguageCommunity
-          // Missing language info is the only case we cannot verify; everything
-          // else must resolve to this exact community (rejecting 0/All).
-          if (topicLang === undefined || topicLang === null) return true
-          return getCommunityLanguageId(topicLang) === currentCommunityId
-        })
+        .filter((topic) => isTopicInCommunity(topic, currentCommunityId))
         .map((t) => t.topicId ?? t.TopicId ?? t.id),
     )
   }, [topicsData, currentCommunityId])
@@ -389,6 +388,7 @@ const NewsPage = ({ postType = "1" }) => {
       {/* Topic Filter row */}
       <TopicFilter
         languageCommunity={currentCommunityId}
+        postType={resolvedPostType}
         selectedTopicIds={filters.topicIds}
         onTopicChange={handleTopicChange}
         topicsData={topicsData}

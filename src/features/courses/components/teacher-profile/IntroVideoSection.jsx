@@ -32,7 +32,7 @@ const IntroVideoPlayer = ({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl bg-black">
+    <div className="relative overflow-hidden rounded-2xl bg-black">
       {!hasError && resolvedUrl && (
         <video
           ref={videoRef}
@@ -96,7 +96,7 @@ const IntroVideoSection = ({ url, t }) => {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+    <section data-surface="flat" className="flex flex-col gap-3">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
         <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -105,7 +105,7 @@ const IntroVideoSection = ({ url, t }) => {
       </div>
 
       {!hasRawUrl ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center dark:border-[#3F3F3F] dark:bg-[#222222]">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200/90 bg-white/60 px-4 py-10 text-center dark:border-[#333333] dark:bg-[#1A1A1A]/60">
           <VideoOff size={28} className="text-slate-300 dark:text-neutral-600" />
           <p className="text-sm font-medium text-slate-500 dark:text-gray-400">
             {t?.profile?.teacherProfile?.noVideo || "Chưa có video giới thiệu"}

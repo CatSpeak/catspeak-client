@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import TeacherPublicProfilePage from "./TeacherPublicProfilePage"
+import { resolveTeacherProfileTab } from "../components/teacher-profile/TeacherProfileView"
 
 const mocks = vi.hoisted(() => ({
   teacher: null,
@@ -43,6 +44,14 @@ vi.mock("@/shared/context/LanguageContext", () => ({
         teacherProfile: {
           verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
           settingsButton: "Cài đặt hồ sơ GV",
+          nationality: "Quốc tịch",
+          studentsInRoom: "{{enrolled}}/{{capacity}} học viên",
+          remainingSlots: "Còn {{remaining}}/{{capacity}} chỗ",
+          roomSize: "Sĩ số phòng",
+          level: "Trình độ",
+          enrollmentDeadline: "Hạn tuyển sinh",
+          format: "Hình thức",
+          onlineFormat: "Trực tuyến trên CatSpeak",
           stats: {
             students: "Tổng số học viên",
             classes: "Tổng lớp học",
@@ -320,6 +329,7 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
 
     expect(html).toContain("Khóa học đang mở")
     expect(html).toContain("Khóa học đã hoàn thành")
+    expect(html).toContain('data-testid="completed-classes"')
     expect(html).toContain("/explore-courses/class/501/checkout")
     expect(html).toContain("/explore-courses/details/12")
     expect(html).toContain("disabled")
@@ -351,6 +361,68 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
     const html = renderPage()
     expect(html).toContain("Cài đặt hồ sơ GV")
     expect(html).toContain("Chỉnh sửa giới thiệu")
+  })
+
+  it("treats dual-account Teacher owner as own profile via sourceAccountId", () => {
+    mocks.auth = {
+      user: { accountId: 900, sourceAccountId: 474, accountType: "Teacher" },
+      isAuthenticated: true,
+    }
+
+    const html = renderPage()
+    expect(html).toContain("Cài đặt hồ sơ GV")
+    expect(html).toContain("Chỉnh sửa giới thiệu")
+  })
+
+  it("renders inline language chips, headline, nationality, and Figma enrolling class layout", () => {
+    mocks.teacher = {
+      ...mocks.teacher,
+      headline: "Giảng viên Ngôn ngữ Anh",
+      activeClasses: [
+        {
+          classId: 88,
+          className: "Tiếng Anh sơ cấp",
+          price: 900000,
+          capacity: 20,
+          enrolledCount: 6,
+          remainingSlots: 14,
+          startDate: "2026-11-29T00:00:00Z",
+          enrollmentEnd: "2026-11-27T00:00:00Z",
+          levels: ["A1", "A2"],
+          schedule: [{ dayOfWeek: "Mon", startTime: "09:00" }],
+          studentAvatars: [],
+        },
+      ],
+    }
+
+    const html = renderPage()
+    expect(html).toContain("Giảng viên Ngôn ngữ Anh")
+    expect(html).toContain("Quốc tịch")
+    expect(html).toContain("Việt Nam")
+    expect(html).toContain("English (B2)")
+    expect(html).toContain("900.000")
+    expect(html).toContain("Còn 14/20 chỗ")
+    expect(html).toContain("Sĩ số phòng")
+    expect(html).toContain("6/20 học viên")
+    expect(html).toContain("Trình độ")
+    expect(html).toContain("A1-A2")
+    expect(html).toContain("Hạn tuyển sinh")
+    expect(html).toContain("Hình thức")
+    expect(html).toContain("Trực tuyến trên CatSpeak")
+  })
+
+  it("resolves legacy posts/activity aliases to the home tab", () => {
+    expect(resolveTeacherProfileTab(new URLSearchParams("tab=posts"))).toBe("home")
+    expect(resolveTeacherProfileTab(new URLSearchParams("tab=activity"))).toBe("home")
+    expect(resolveTeacherProfileTab(new URLSearchParams("tab=unknown"))).toBe("overview")
+  })
+
+  it("renders Overview sections flat on a unified background with a floating Reviews bubble", () => {
+    const html = renderPage()
+    const flatMatches = html.match(/data-surface="flat"/g) || []
+    expect(flatMatches.length).toBe(3)
+    expect(html).toContain('data-surface="floating-reviews"')
+    expect(html).toContain('role="tablist"')
   })
 
   it("keeps ProfileMaterialsTab mounted for sharedMaterialToken links", () => {

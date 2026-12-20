@@ -10,11 +10,12 @@ const mocks = vi.hoisted(() => ({
   userProfile: null,
   instructorResult: null,
   instructorQueryOptions: null,
+  navigate: vi.fn(),
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => mocks.navigate,
 }))
 
 vi.mock("@/store/api/userApi", () => ({
@@ -118,6 +119,7 @@ beforeEach(() => {
     refetch: vi.fn(),
   }
   mocks.instructorQueryOptions = null
+  mocks.navigate.mockClear()
 })
 
 describe("ISS-51: /setting/instructor respects the active role", () => {
@@ -237,5 +239,38 @@ describe("R1-1: role resolution error does not hang the spinner", () => {
     })
 
     expect(retryRole).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the user on /setting/instructor after switching to the Teacher role", async () => {
+    const switchRole = vi.fn().mockResolvedValue(true)
+    mocks.role = {
+      ...mocks.role,
+      isTeacher: false,
+      isRoleResolved: true,
+      hasTeacherAccount: true,
+      switchRole,
+    }
+    mocks.userProfile = {
+      data: { data: { isTeacher: true } },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }
+
+    await act(async () => {
+      root.render(<InstructorPage />)
+    })
+
+    const switchButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent.includes("Chuyển sang tài khoản giáo viên"),
+    )
+    expect(switchButton).toBeTruthy()
+
+    await act(async () => {
+      switchButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(switchRole).toHaveBeenCalledWith("Teacher")
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 })

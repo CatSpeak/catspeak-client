@@ -178,6 +178,8 @@ const ProfilePage = () => {
     return (
       <TeacherProfileView
         slugOrId={profile?.teacherSlug || String(targetAccountId)}
+        accountIdOverride={targetAccountId}
+        isOwnProfileOverride={isOwnProfile}
         showBreadcrumbs={false}
       />
     )

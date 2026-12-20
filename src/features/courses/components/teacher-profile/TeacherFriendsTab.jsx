@@ -223,7 +223,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
     <div className="flex flex-col gap-6">
       {/* Owner requests */}
       {isOwnProfile && requests.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
               {t?.profile?.teacherProfile?.friendRequests || "Lời mời kết bạn"}
@@ -245,7 +245,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
               return (
                 <div
                   key={request.friendshipId}
-                  className="flex flex-col overflow-hidden rounded-xl border border-slate-100 dark:border-[#333333]"
+                  className="flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-[#333333] dark:bg-[#1A1A1A]"
                 >
                   <div className="relative">
                     <div
@@ -338,7 +338,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
 
       {/* Friend list */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <div className="flex flex-col gap-3">
           <div className="relative">
             <Search
               size={15}
@@ -352,7 +352,7 @@ const TeacherFriendsTab = ({ teacherAccountId, isOwnProfile, t }) => {
                 t?.profile?.teacherProfile?.searchFriends ||
                 "Tìm kiếm tên người dùng"
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#990011]/20 dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-white"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#990011]/20 dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:text-white"
             />
           </div>
 
