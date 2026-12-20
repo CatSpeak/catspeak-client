@@ -74,16 +74,37 @@ vi.mock("@/features/calendar/hooks/useCalendarEvents", () => ({
   }),
 }))
 
+vi.mock("@/features/calendar/hooks/useCalendarPanelActions", () => ({
+  default: () => ({
+    bookmarkController: {
+      getIsSaved: () => false,
+      isBookmarkPending: () => false,
+      toggleBookmark: () => {},
+    },
+    panelActions: {},
+    editFetchTarget: null,
+    clearEditFetch: () => {},
+    handleEditFetchLoaded: () => {},
+    handleEditFetchError: () => {},
+    detailModalEvent: null,
+    closeDetailModal: () => {},
+    registrationsTarget: null,
+    closeRegistrationsModal: () => {},
+    shareTarget: null,
+    closeShareModal: () => {},
+    cancelRegTarget: null,
+    closeCancelRegModal: () => {},
+    handleCancelRegSuccess: () => {},
+    confirmDialogProps: null,
+  }),
+}))
+
 vi.mock("@/features/calendar/components/my-calendar/CalendarTab", () => ({
   default: (props) => (
     <div data-testid="calendar-tab" data-view-type={props.viewType}>
       calendar view
     </div>
   ),
-}))
-
-vi.mock("@/features/calendar/components/my-calendar/DailyEventPanel", () => ({
-  default: () => <div data-testid="daily-event-panel" />,
 }))
 
 import WorkspaceEventsPage from "./WorkspaceEventsPage"

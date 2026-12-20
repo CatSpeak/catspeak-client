@@ -49,6 +49,16 @@ const buildNormalizedEvent = (ev, sub, resolvedEventType, t) => {
 
   const isOnline = Boolean(src.isOnline ?? ev.isOnline ?? false)
   const description = src.description ?? ev.description ?? ''
+  const isRecurringGroupParent =
+    Boolean(ev.isRecurringGroup) && !isSub && ev.occurrenceId == null
+  const isRecurring = Boolean(
+    isSub ||
+      src.isRecurring ||
+      ev.isRecurring ||
+      ev.recurringEventId != null ||
+      src.recurringEventId != null ||
+      (Boolean(ev.isRecurringGroup) && !isRecurringGroupParent)
+  )
 
   return {
     id: `${resolvedEventType}-${idSuffix}`,
@@ -81,7 +91,8 @@ const buildNormalizedEvent = (ev, sub, resolvedEventType, t) => {
     isSaved: Boolean(
       src.isSaved ?? ev.isSaved ?? resolvedEventType === EVENT_TYPE_KEYS.SAVED_EVENT
     ),
-    isRecurringGroup: Boolean(ev.isRecurringGroup ?? false),
+    isRecurringGroup: isRecurringGroupParent,
+    isRecurring,
     recurringEventId:
       ev.recurringEventId ?? (ev.isRecurringGroup ? eventId : null),
     subOccurrences: Array.isArray(ev.subOccurrences) ? ev.subOccurrences : [],
