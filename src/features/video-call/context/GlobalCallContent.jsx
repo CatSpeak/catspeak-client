@@ -10,11 +10,14 @@ import { useSelector, useDispatch } from "react-redux"
 import { selectCurrentToken } from "@/store/slices/authSlice"
 import {
   useMaybeRoomContext,
-  useParticipants,
   useLocalParticipant,
-  useConnectionState,
   RoomAudioRenderer,
 } from "@livekit/components-react"
+import {
+  useLiveKitConnectionState,
+  useLiveKitParticipants,
+  isLiveKitReconnectingState,
+} from "@/features/video-call/hooks/useLiveKitRoomState"
 import { ConnectionState, RoomEvent, Track, VideoPresets } from "livekit-client"
 import { toast } from "react-hot-toast"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
@@ -260,7 +263,7 @@ const GlobalCallContent = ({
   const [showRoomSettings, setShowRoomSettings] = useState(false)
   const [activeSettingsTab, setActiveSettingsTab] = useState("audio-video")
 
-  const allParticipants = useParticipants()
+  const allParticipants = useLiveKitParticipants(lkRoom)
   const localPart = useLocalParticipant()
   const localParticipant = localPart?.localParticipant ?? null
 
@@ -454,7 +457,7 @@ const GlobalCallContent = ({
     }
   }, [lkRoom, showRoomSettings, localParticipant])
 
-  const connectionState = useConnectionState()
+  const connectionState = useLiveKitConnectionState(lkRoom)
   const isConnected = connectionState === ConnectionState.Connected
 
   // Automatically start WebAudio context if iOS Safari requires audio unlock upon connection
@@ -794,7 +797,7 @@ const GlobalCallContent = ({
   const prevConnectionState = useRef(connectionState)
   useEffect(() => {
     if (isRecording) {
-      if (connectionState === ConnectionState.Reconnecting) {
+      if (isLiveKitReconnectingState(connectionState)) {
         toast.error(
           t.recordings?.errors?.disconnected ||
             "Kết nối bị gián đoạn. Recording tạm dừng...",
@@ -802,7 +805,7 @@ const GlobalCallContent = ({
         )
       } else if (
         connectionState === ConnectionState.Connected &&
-        prevConnectionState.current === ConnectionState.Reconnecting
+        isLiveKitReconnectingState(prevConnectionState.current)
       ) {
         toast.dismiss("rec-disconnect")
         toast.success(

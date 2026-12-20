@@ -222,6 +222,14 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     fromQueue,
   ])
 
+  // Preload the lazy GlobalCallContent chunk while the user is in the waiting
+  // screen or joining so it mounts immediately when <LiveKitRoom> connects.
+  useEffect(() => {
+    if (phase === "waiting" || phase === "joining") {
+      import("./GlobalCallContent").catch(() => {})
+    }
+  }, [phase])
+
   // If the active call ends (or user leaves), phase returns to "waiting" lobby
   useEffect(() => {
     if (!isInCall && phase === "in-call") {
