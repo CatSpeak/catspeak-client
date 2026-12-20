@@ -179,7 +179,10 @@ export const useDiscoveryFilters = () => {
     (key, value, options = {}) => {
       if (!key) return;
       const next = applyPatch(searchParams, { [key]: value });
-      setSearchParams(next, { replace: Boolean(options?.replace) });
+      setSearchParams(next, {
+        replace: Boolean(options?.replace),
+        preventScrollReset: true,
+      });
     },
     [searchParams, setSearchParams],
   );
@@ -188,7 +191,10 @@ export const useDiscoveryFilters = () => {
     (patch = {}, options = {}) => {
       if (!patch || typeof patch !== "object") return;
       const next = applyPatch(searchParams, patch);
-      setSearchParams(next, { replace: Boolean(options?.replace) });
+      setSearchParams(next, {
+        replace: Boolean(options?.replace),
+        preventScrollReset: true,
+      });
     },
     [searchParams, setSearchParams],
   );
@@ -202,7 +208,10 @@ export const useDiscoveryFilters = () => {
         ? current.filter((item) => item !== normalized)
         : [...current, normalized];
       const next = applyPatch(searchParams, { topic: nextSlugs });
-      setSearchParams(next, { replace: Boolean(options?.replace) });
+      setSearchParams(next, {
+        replace: Boolean(options?.replace),
+        preventScrollReset: true,
+      });
     },
     [filters.topicSlugs, searchParams, setSearchParams],
   );
@@ -210,7 +219,10 @@ export const useDiscoveryFilters = () => {
   const clearTopics = useCallback(
     (options = {}) => {
       const next = applyPatch(searchParams, { topic: [] });
-      setSearchParams(next, { replace: Boolean(options?.replace) });
+      setSearchParams(next, {
+        replace: Boolean(options?.replace),
+        preventScrollReset: true,
+      });
     },
     [searchParams, setSearchParams],
   );
@@ -237,7 +249,7 @@ export const useDiscoveryFilters = () => {
         typeof options === "object" && options !== null
           ? Boolean(options.replace)
           : false;
-      setSearchParams(next, { replace });
+      setSearchParams(next, { replace, preventScrollReset: true });
     },
     [searchParams, setSearchParams],
   );

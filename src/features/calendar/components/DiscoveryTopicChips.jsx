@@ -225,7 +225,7 @@ const DiscoveryTopicChips = ({
             event.preventDefault();
             onSearchSubmit?.(draftQuery.trim());
           }}
-          className="relative flex min-w-0 flex-1 items-center border-b border-neutral-200 px-3.5 dark:border-neutral-800 lg:border-b-0"
+          className="relative flex min-w-0 flex-1 items-center rounded-t-2xl border-b border-neutral-200 px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:border-neutral-800 dark:focus-within:ring-red-400 lg:rounded-l-2xl lg:rounded-tr-none lg:border-b-0"
         >
           <Search
             size={16}
@@ -238,7 +238,7 @@ const DiscoveryTopicChips = ({
             onChange={(event) => setDraftQuery(event.target.value)}
             placeholder={searchPlaceholderLabel}
             aria-label={searchPlaceholderLabel}
-            className="h-11 w-full min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-sm text-neutral-900 placeholder:text-neutral-500 outline-none dark:text-neutral-100 dark:placeholder:text-neutral-400 lg:h-full [&::-webkit-search-cancel-button]:appearance-none"
+            className="h-11 w-full min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-sm text-neutral-900 placeholder:text-neutral-500 outline-none focus:outline-none focus-visible:outline-none dark:text-neutral-100 dark:placeholder:text-neutral-400 lg:h-full [&::-webkit-search-cancel-button]:appearance-none"
           />
           {draftQuery && (
             <button
@@ -267,10 +267,10 @@ const DiscoveryTopicChips = ({
           </button>
         </div>
 
-        <div className="flex min-h-[52px] shrink-0 flex-col justify-center px-3.5 py-2 lg:w-[180px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
+        <div className="flex min-h-[52px] shrink-0 flex-col justify-center gap-0.5 rounded-none px-4 py-2.5 transition-shadow focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:focus-within:ring-red-400 lg:w-[180px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
           <span
             aria-hidden="true"
-            className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
+            className="text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
           >
             {locationLabel}
           </span>
@@ -278,7 +278,7 @@ const DiscoveryTopicChips = ({
             aria-label={locationLabel}
             value={selectedCityId}
             onChange={(event) => onCityChange?.(event.target.value)}
-            className="h-7 w-full rounded bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+            className="h-7 w-full bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 dark:text-neutral-100"
           >
             <option value="" className={OPTION_CLASSES}>
               {allLocationsLabel}
@@ -295,10 +295,10 @@ const DiscoveryTopicChips = ({
           </select>
         </div>
 
-        <div className="flex min-h-[52px] shrink-0 flex-col justify-center border-t border-neutral-200 px-3.5 py-2 dark:border-neutral-800 lg:w-[225px] lg:border-t-0 lg:border-l">
+        <div className="flex min-h-[52px] shrink-0 flex-col justify-center gap-0.5 rounded-none border-t border-neutral-200 px-4 py-2.5 transition-shadow focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:border-neutral-800 dark:focus-within:ring-red-400 lg:w-[225px] lg:border-t-0 lg:border-l">
           <span
             aria-hidden="true"
-            className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
+            className="text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
           >
             {dateLabel}
           </span>
@@ -306,7 +306,7 @@ const DiscoveryTopicChips = ({
             aria-label={dateLabel}
             value={selectedDateValue}
             onChange={(event) => onDateChange?.(event.target.value)}
-            className="min-h-[30px] w-full truncate whitespace-nowrap rounded bg-transparent py-0 pr-6 text-sm font-semibold leading-tight text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+            className="min-h-[30px] w-full truncate whitespace-nowrap bg-transparent py-0 pr-6 text-sm font-semibold leading-tight text-neutral-900 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 dark:text-neutral-100"
           >
             {datePresetOptions.map((option) => <option key={option.value} value={option.value} className={OPTION_CLASSES}>{option.label}</option>)}
           </select>

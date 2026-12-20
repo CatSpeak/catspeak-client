@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Bookmark, Ticket } from "lucide-react";
+import { Bookmark, CalendarDays, Ticket } from "lucide-react";
 
 import { PillButton } from "@/shared/components/ui/buttons";
 import DiscoveryDayStrip from "./DiscoveryDayStrip";
@@ -12,6 +12,7 @@ const WEEK_FALLBACK_LABELS = {
   nextWeek: "Next week",
   later: "Later",
 };
+const EMPTY_WEEK_KEYS = ["thisWeek", "nextWeek", "later"];
 
 const DiscoveryEventsFeed = ({
   discovery = {},
@@ -19,6 +20,7 @@ const DiscoveryEventsFeed = ({
   weekGroups = [],
   weekGroupLabels = {},
   title,
+  // eslint-disable-next-line no-unused-vars
   showingLabel,
   hasMore = false,
   isLoadingMore = false,
@@ -27,6 +29,7 @@ const DiscoveryEventsFeed = ({
   showInitialLoading = false,
   showError = false,
   showEmpty = false,
+  showEmptyWeekSections = false,
   isFiltered = false,
   onRetry,
   onLoadMore,
@@ -144,6 +147,24 @@ const DiscoveryEventsFeed = ({
     !isDayView &&
     weekGroups.length > 1;
 
+  const renderWeekHeader = (groupKey, count) => {
+    const groupLabel =
+      weekGroupLabels[groupKey] || WEEK_FALLBACK_LABELS[groupKey] || "Later";
+    return (
+      <div className="flex items-center gap-2">
+        <h2
+          id={`discovery-week-${groupKey}`}
+          className="text-lg font-bold text-neutral-900 dark:text-white"
+        >
+          {groupLabel}
+        </h2>
+        <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-neutral-200 px-2 text-xs font-bold tabular-nums text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100">
+          {count}
+        </span>
+      </div>
+    );
+  };
+
   const renderEventCard = (event, key) => (
     <DiscoveryEventCard
       key={key}
@@ -237,6 +258,29 @@ const DiscoveryEventsFeed = ({
           {showEmpty &&
             (isDayView && emptyDayProps ? (
               <DiscoveryEmptyDay {...emptyDayProps} />
+            ) : showEmptyWeekSections && !isDayView ? (
+              EMPTY_WEEK_KEYS.map((key) => (
+                <section
+                  key={key}
+                  aria-labelledby={`discovery-week-${key}`}
+                  className="flex flex-col gap-3"
+                >
+                  {renderWeekHeader(key, 0)}
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-neutral-200/80 bg-white/80 px-5 py-6 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                      <CalendarDays size={18} aria-hidden="true" />
+                    </span>
+                    <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+                      {resolvedEmptyTitle}
+                    </p>
+                    {key === "thisWeek" && resolvedEmptySubtitle && (
+                      <p className="max-w-md text-xs text-neutral-600 dark:text-neutral-300">
+                        {resolvedEmptySubtitle}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              ))
             ) : (
               <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center dark:border-neutral-800 dark:bg-[#1a1a1a]">
                 <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
@@ -279,81 +323,65 @@ const DiscoveryEventsFeed = ({
           {!showInitialLoading &&
             !showError &&
             !isDayView &&
-            weekGroups.map((group, groupIndex) => {
-              const groupLabel =
-                weekGroupLabels[group.key] ||
-                WEEK_FALLBACK_LABELS[group.key] ||
-                "Later";
-              return (
-                <Fragment key={group.key}>
-                  <section
-                    aria-labelledby={`discovery-week-${group.key}`}
-                    className="flex flex-col gap-3"
-                  >
-                    <div className="flex items-center gap-2">
-                      <h2
-                        id={`discovery-week-${group.key}`}
-                        className="text-lg font-bold text-neutral-900 dark:text-white"
-                      >
-                        {groupLabel}
-                      </h2>
-                      <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-neutral-200 px-2 text-xs font-bold tabular-nums text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100">
-                        {group.items.length}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                      {group.items.map((event, index) =>
-                        renderEventCard(
-                          event,
-                          `${eventIdentity(event)}-${index}`,
-                        ),
-                      )}
-                    </div>
-                  </section>
-                  {hasMultiWeekPromoSlot && groupIndex === 0 && mapPromoNode}
-                </Fragment>
-              );
-            })}
+            weekGroups.map((group, groupIndex) => (
+              <Fragment key={group.key}>
+                <section
+                  aria-labelledby={`discovery-week-${group.key}`}
+                  className="flex flex-col gap-3"
+                >
+                  {renderWeekHeader(group.key, group.items.length)}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {group.items.map((event, index) =>
+                      renderEventCard(
+                        event,
+                        `${eventIdentity(event)}-${index}`,
+                      ),
+                    )}
+                  </div>
+                </section>
+                {hasMultiWeekPromoSlot && groupIndex === 0 && mapPromoNode}
+              </Fragment>
+            ))}
 
           {!showInitialLoading &&
             !showError &&
             !hasMultiWeekPromoSlot &&
             mapPromoNode}
 
-          {!showInitialLoading && !showError && items.length > 0 && (
-            <div className="flex flex-col items-center gap-3 pt-2">
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <p className="text-sm text-neutral-600 dark:text-neutral-300">
-                  {showingLabel}
-                </p>
+          {!showInitialLoading &&
+            !showError &&
+            items.length > 0 &&
+            (showSortControl || hasMore) && (
+              <div className="flex flex-col items-center gap-3 pt-2">
                 {showSortControl && (
-                  <select
-                    aria-label={sortAriaLabel}
-                    value={activeSort}
-                    onChange={(event) => onSortChange?.(event.target.value)}
-                    className="min-h-[44px] rounded-xl border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <select
+                      aria-label={sortAriaLabel}
+                      value={activeSort}
+                      onChange={(event) => onSortChange?.(event.target.value)}
+                      className="min-h-[44px] rounded-xl border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                    >
+                      {normalizedSortOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {hasMore && (
+                  <PillButton
+                    onClick={onLoadMore}
+                    disabled={isLoadingMore}
+                    loading={isLoadingMore}
+                    loadingText={loadingMoreLabel}
+                    variant="secondary"
                   >
-                    {normalizedSortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                    {loadMoreLabel}
+                  </PillButton>
                 )}
               </div>
-              {hasMore && (
-                <PillButton
-                  onClick={onLoadMore}
-                  disabled={isLoadingMore}
-                  loading={isLoadingMore}
-                  loadingText={loadingMoreLabel}
-                  variant="secondary"
-                >
-                  {loadMoreLabel}
-                </PillButton>
-              )}
-            </div>
-          )}
+            )}
 
           {!showInitialLoading && !showError && !isDayView && endedList.length > 0 && (
             <section

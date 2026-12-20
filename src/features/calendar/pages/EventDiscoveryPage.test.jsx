@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   navigate: vi.fn(),
+  setSearchParamsCalls: [],
   openAuthModal: vi.fn(),
   mapFlyTo: vi.fn(),
   mapSetView: vi.fn(),
@@ -39,10 +40,21 @@ const mocks = vi.hoisted(() => ({
   mapContainsPin: true,
 }))
 
-vi.mock("react-router-dom", async (importOriginal) => ({
-  ...(await importOriginal()),
-  useNavigate: () => mocks.navigate,
-}))
+vi.mock("react-router-dom", async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useNavigate: () => mocks.navigate,
+    useSearchParams: (...args) => {
+      const [params, setParams] = actual.useSearchParams(...args)
+      const wrappedSetParams = (next, opts) => {
+        mocks.setSearchParamsCalls.push([next, opts])
+        return setParams(next, opts)
+      }
+      return [params, wrappedSetParams]
+    },
+  }
+})
 vi.mock("react-redux", () => ({
   useDispatch: () => vi.fn(),
   useSelector: () => mocks.isAuthenticated,
@@ -329,6 +341,7 @@ describe("CalendarPage Event Discovery", () => {
     }
     mocks.triggerDiscover.mockReset()
     mocks.navigate.mockReset()
+    mocks.setSearchParamsCalls = []
     mocks.openAuthModal.mockReset()
     mocks.saveEventBookmark.mockReset()
     mocks.deleteEventBookmark.mockReset()
@@ -1256,6 +1269,7 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     mocks.mapFitBounds.mockReset()
     mocks.mapZoom = 6
     mocks.mapContainsPin = true
+    mocks.setSearchParamsCalls = []
   })
   afterEach(() => { cleanupMount(mounted); mounted = null })
 
@@ -1408,5 +1422,87 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     const fallbackTile = rowBtn.querySelector("span.bg-gradient-to-br")
     expect(fallbackTile).not.toBeNull()
     expect(fallbackTile.textContent).toBe("B")
+  })
+
+  it("passes preventScrollReset: true on all discovery setSearchParams updates and closeDetail", () => {
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?occurrenceId=99")
+    const { container } = mounted
+
+    const searchInput = container.querySelector('input[type="search"]')
+    act(() => {
+      setNativeValue(searchInput, "HSK")
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    act(() => {
+      container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    })
+
+    const chipGroup = container.querySelector('[role="group"][aria-label="Topics"]')
+    act(() => findBtn(chipGroup, "Exam Prep").click())
+    act(() => findBtn(chipGroup, "All topics").click())
+    act(() => findBtn(container, enCalendar.discovery.format.online).click())
+    act(() => findBtn(container, enCalendar.discovery.clearAll).click())
+    act(() => container.querySelector('[data-testid="close-detail-modal"]').click())
+
+    expect(mocks.setSearchParamsCalls.length).toBeGreaterThanOrEqual(6)
+    mocks.setSearchParamsCalls.forEach(([, opts]) => {
+      expect(opts).toEqual(expect.objectContaining({ preventScrollReset: true }))
+    })
+  })
+
+  it("renders all 3 week sections with badge 0 when unfiltered community has 0 events, and single empty card when filtered", () => {
+    mocks.discoverData = { events: [], total: 0, hasMore: false, topicFacets: {} }
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+
+    const weekIds = ["thisWeek", "nextWeek", "later"]
+    weekIds.forEach((key) => {
+      const heading = container.querySelector(`#discovery-week-${key}`)
+      expect(heading).not.toBeNull()
+      expect(heading.textContent).toBe(enCalendar.discovery.weekGroups[key])
+      const section = heading.closest("section")
+      expect(section.querySelector(".tabular-nums").textContent).toBe("0")
+      expect(section.textContent).toContain(enCalendar.discovery.emptyTitle)
+    })
+    expect(container.textContent.match(new RegExp(enCalendar.discovery.emptySubtitle, "g"))).toHaveLength(1)
+
+    cleanupMount(mounted)
+    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?q=nonexistent")
+    expect(mounted.container.querySelector("#discovery-week-thisWeek")).toBeNull()
+    expect(mounted.container.querySelector("#discovery-week-nextWeek")).toBeNull()
+    expect(mounted.container.querySelector("#discovery-week-later")).toBeNull()
+    expect(mounted.container.textContent).toContain(enCalendar.discovery.emptyFilteredTitle)
+  })
+
+  it("applies focus-within:ring-2 to search bar segment wrappers and removes tight focus-visible:ring-2 from select elements", () => {
+    mounted = mountRoute(<CalendarPage />)
+    const { container } = mounted
+
+    const searchForm = container.querySelector("form")
+    const searchInput = searchForm.querySelector('input[type="search"]')
+    expect(searchForm.className).toContain("focus-within:ring-2")
+    expect(searchForm.className).toContain("focus-within:ring-inset")
+    expect(searchInput.className).toContain("focus:outline-none")
+    expect(searchInput.className).toContain("focus-visible:outline-none")
+
+    const citySelect = container.querySelector('select[aria-label="In-person location"]')
+    const dateSelect = container.querySelector('select[aria-label="Date"]')
+    ;[citySelect, dateSelect].forEach((selectEl) => {
+      expect(selectEl.parentElement.className).toContain("focus-within:ring-2")
+      expect(selectEl.parentElement.className).toContain("focus-within:ring-inset")
+      expect(selectEl.className).not.toContain("focus-visible:ring-2")
+      expect(selectEl.className).toContain("focus-visible:ring-0")
+    })
+  })
+
+  it("omits 'Showing X of Y events' footer when events exist with hasMore: false", () => {
+    mounted = mountRoute(<CalendarPage />)
+    expect(mounted.container.textContent).not.toMatch(/Showing \d+ of \d+ events/i)
+
+    cleanupMount(mounted)
+    mocks.language = "vi"
+    mocks.calendarLocale = viCalendar
+    mounted = mountRoute(<CalendarPage />, "/vi/cat-speak/calendar")
+    expect(mounted.container.textContent).not.toMatch(/Hiển thị \d+ trên \d+ sự kiện/i)
   })
 })

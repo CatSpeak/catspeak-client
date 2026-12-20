@@ -235,7 +235,7 @@ const CalendarPage = () => {
       newParams.delete("eventId")
       newParams.delete("occurrenceId")
       newParams.delete("token")
-      setSearchParams(newParams, { replace: true })
+      setSearchParams(newParams, { replace: true, preventScrollReset: true })
     }
   }, [searchParams, setSearchParams])
 
@@ -451,6 +451,9 @@ const CalendarPage = () => {
     (hasEndedGroup
       ? upcoming.length === 0 && ended.length === 0
       : allItems.length === 0)
+
+  const showEmptyWeekSections =
+    !isConcreteDayView && !isSavedFeed && !isRegisteredFeed && !hasActiveFilters
 
   const emptyTitle = isSavedFeed
     ? discovery.emptySavedTitle || "No saved events yet"
@@ -729,7 +732,7 @@ const CalendarPage = () => {
                 weekGroups={weekGroups}
                 weekGroupLabels={weekGroupLabels}
                 title={title}
-                showingLabel={showingLabel}
+                showEmptyWeekSections={showEmptyWeekSections}
                 hasMore={hasMore}
                 isLoadingMore={isLoadingMore}
                 loadingMoreLabel={loadingMoreLabel}
