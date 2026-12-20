@@ -210,6 +210,33 @@ describe("WorkspaceEventsPage — Unified List View", () => {
     expect(container.textContent).toContain("Đã lưu")
   })
 
+  it("omits Sự kiện của tôi from Student List View legend while including it for Teacher", () => {
+    state.isTeacher = false
+    state.studentRegistered = [{
+      id: 301, eventId: 30, title: "Student Reg Event", startTime: new Date(now + day).toISOString(),
+      registrationStatus: "CONFIRMED",
+    }]
+
+    renderPage()
+    const getLegendText = () =>
+      container.querySelector("table")?.parentElement?.parentElement?.lastElementChild?.textContent || ""
+    expect(getLegendText()).not.toContain("Sự kiện của tôi")
+    expect(getLegendText()).toContain("Sự kiện đã đăng ký")
+    expect(getLegendText()).toContain("Danh sách chờ")
+    expect(getLegendText()).toContain("Đã lưu")
+
+    state.isTeacher = true
+    state.teacherRegistered = [{
+      id: 302, eventId: 31, title: "Teacher Reg Event", startTime: new Date(now + day).toISOString(),
+      registrationStatus: "CONFIRMED",
+    }]
+    renderPage()
+    expect(getLegendText()).toContain("Sự kiện của tôi")
+    expect(getLegendText()).toContain("Sự kiện đã đăng ký")
+    expect(getLegendText()).toContain("Danh sách chờ")
+    expect(getLegendText()).toContain("Đã lưu")
+  })
+
   it("enforces dedupe priority, sort order, and status priority including ended saved events", () => {
     state.isTeacher = true
     state.owned = [

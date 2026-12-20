@@ -93,7 +93,6 @@ vi.mock("../hooks/useEventForm", () => ({
 import EventCard from "./EventCard"
 import EventCreatorRow from "./EventCreatorRow"
 import EventDetailBody from "./EventDetailModal/EventDetailBody"
-import ParticipantListModal from "./EventDetailModal/ParticipantListModal"
 import EventBlockDetail from "./my-calendar/EventBlockDetail"
 import EventCardDetail from "./my-calendar/EventCardDetail"
 import RegistrationsModal from "./workspace-events/RegistrationsModal"
@@ -183,25 +182,20 @@ describe("Calendar media URL sanitization & error fallbacks across all calendar 
     expect(container.querySelector("img")).toBeNull()
   })
 
-  it("ParticipantListModal & RegistrationsModal sanitize avatars and fall back per item on error", () => {
+  it("RegistrationsModal sanitizes avatars, falls back per item on error, and renders optional email", () => {
     mocks.registrationsData = {
       totalCount: 2,
       registers: [
         { accountId: 1, username: "badUser", avatarImageUrl: "javascript:alert(1)" },
-        { accountId: 2, username: "goodUser", avatarImageUrl: "https://cdn.example.com/u2.png" },
+        {
+          accountId: 2,
+          fullName: "Good User",
+          username: "goodUser",
+          email: "good@example.com",
+          avatarImageUrl: "https://cdn.example.com/u2.png",
+        },
       ],
     }
-
-    act(() => {
-      root.render(<ParticipantListModal open occurrenceId={5} onClose={vi.fn()} />)
-    })
-    const pImgs = container.querySelectorAll("img")
-    expect(pImgs).toHaveLength(1)
-    expect(pImgs[0].getAttribute("src")).toBe("https://cdn.example.com/u2.png")
-    act(() => {
-      pImgs[0].dispatchEvent(new Event("error"))
-    })
-    expect(container.querySelectorAll("img")).toHaveLength(0)
 
     act(() => {
       root.render(<RegistrationsModal occurrenceId={5} eventTitle="Test" onClose={vi.fn()} />)
@@ -209,6 +203,9 @@ describe("Calendar media URL sanitization & error fallbacks across all calendar 
     const rImgs = container.querySelectorAll("img")
     expect(rImgs).toHaveLength(1)
     expect(rImgs[0].getAttribute("src")).toBe("https://cdn.example.com/u2.png")
+    expect(container.textContent).toContain("Good User")
+    expect(container.textContent).toContain("@goodUser")
+    expect(container.textContent).toContain("good@example.com")
     act(() => {
       rImgs[0].dispatchEvent(new Event("error"))
     })

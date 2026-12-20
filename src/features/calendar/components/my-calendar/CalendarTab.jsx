@@ -57,6 +57,7 @@ const CalendarTab = ({
   selectedDateStr,
   events = [],
   viewType = "week",
+  isCompact = false,
   onChangeView,
   onPrev,
   onNext,
@@ -141,7 +142,7 @@ const CalendarTab = ({
   return (
     <div
       className={`bg-white dark:bg-[#1A1A1A] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col ${
-        viewType === "week" ? "h-full min-h-0 overflow-hidden" : "h-auto"
+        viewType === "week" ? "flex-1 h-full min-h-0 overflow-hidden" : "h-auto"
       }`}
     >
       {/* Toolbar */}
@@ -310,6 +311,7 @@ const CalendarTab = ({
             selectedDate={selectedDate}
             selectedDateStr={selectedDateStr}
             events={events}
+            isCompact={isCompact}
             onSelectDate={onSelectDate}
             onSelectDay={onSelectDay}
             onSelectEvent={onSelectEvent}

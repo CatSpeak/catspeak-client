@@ -334,7 +334,9 @@ const UnifiedEventsTable = memo(function UnifiedEventsTable({
 
       <div className="border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-zinc-600 dark:text-zinc-300">
         {[
-          { cls: "rounded-full bg-[var(--cath-primary)]", label: cal.workspaceLegendOwned || "Sự kiện của tôi" },
+          ...(isTeacher
+            ? [{ cls: "rounded-full bg-[var(--cath-primary)]", label: cal.workspaceLegendOwned || "Sự kiện của tôi" }]
+            : []),
           { cls: "rounded-full bg-amber-400 dark:bg-amber-500", label: cal.workspaceLegendRegistered || "Sự kiện đã đăng ký" },
           { cls: "rounded-sm border border-dashed border-amber-500", label: cal.workspaceLegendWaitlisted || "Danh sách chờ" },
           { cls: "rounded-full bg-blue-600 dark:bg-blue-400", label: cal.workspaceLegendSaved || "Đã lưu" },

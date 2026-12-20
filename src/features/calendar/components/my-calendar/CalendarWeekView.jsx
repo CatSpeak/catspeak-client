@@ -31,6 +31,7 @@ const CalendarWeekView = ({
   selectedDate,
   selectedDateStr,
   events = [],
+  isCompact = false,
   onSelectDate,
   onSelectDay,
   onSelectEvent,
@@ -121,7 +122,7 @@ const CalendarWeekView = ({
 
   return (
     <div className="w-full h-full min-h-0 overflow-x-auto scrollbar-app">
-      <div className="flex flex-col min-w-[680px] h-full min-h-0">
+      <div className={`flex flex-col ${isCompact ? "min-w-[540px]" : "min-w-[640px]"} h-full min-h-0`}>
         {/* Monday-Sunday Week Header */}
         <div className="flex items-center border-b border-zinc-200/80 dark:border-zinc-800 py-2.5 bg-white dark:bg-[#1A1A1A] shrink-0">
           <div className="w-16 shrink-0 flex items-center justify-center px-1">
@@ -142,6 +143,8 @@ const CalendarWeekView = ({
                   ? dateObj.dateStr === selectedDateStr
                   : dateObj.isCurrentMonth && dateObj.day === selectedDate
 
+              const shortLabel = t?.calendar?.weekDaysShort?.[idx] || dayLabels[idx]
+
               return (
                 <button
                   key={dateObj.dateStr}
@@ -149,19 +152,23 @@ const CalendarWeekView = ({
                   onClick={() => handleDayClick(dateObj)}
                   aria-label={formatDaySelectAria(t, dateObj.formatted)}
                   aria-pressed={isSelected}
-                  className="min-h-[44px] py-1 flex flex-col items-center justify-center gap-1 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)] transition-colors"
+                  className="min-h-[44px] min-w-0 px-1 py-1 flex flex-col items-center justify-center gap-1 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)] transition-colors"
                 >
                   <span
-                    className={`text-[11px] font-semibold uppercase tracking-wider ${
+                    className={`text-[11px] font-semibold uppercase tracking-normal whitespace-nowrap ${
                       isToday || isSelected
                         ? "text-[var(--cath-red-accessible)]"
                         : "text-zinc-500 dark:text-zinc-400"
                     }`}
                   >
-                    <span className="hidden sm:inline">{dayLabels[idx]}</span>
-                    <span className="sm:hidden">
-                      {t?.calendar?.weekDaysShort?.[idx] || dayLabels[idx]}
-                    </span>
+                    {isCompact ? (
+                      <span>{shortLabel}</span>
+                    ) : (
+                      <>
+                        <span className="hidden sm:inline">{dayLabels[idx]}</span>
+                        <span className="sm:hidden">{shortLabel}</span>
+                      </>
+                    )}
                   </span>
 
                   <span
