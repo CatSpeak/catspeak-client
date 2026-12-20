@@ -102,7 +102,6 @@ vi.mock("./SidebarAccountCard", () => ({
 
 import DesktopSidebar from "./DesktopNav/DesktopSidebar"
 import MobileNavItems from "./MobileNav/MobileNavItems"
-import { FEATURES } from "@/shared/config/featureFlags"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -198,12 +197,11 @@ describe("BA-TASK-04 desktop workspace groups", () => {
   it("shows count pills, formatted points and indicator dots", () => {
     render(<DesktopSidebar />, "/workspace/dashboard")
 
-    const vocabulary = findLink(
-      FEATURES.vocabGalaxy ? "Ngân hà từ vựng" : "Sổ từ vựng",
-    )
+    // Ngân hà từ vựng không hiển thị badge số từ
+    const vocabulary = findLink("Ngân hà từ vựng")
     expect(
-      vocabulary.querySelector('[data-testid="nav-item-badge"]').textContent,
-    ).toBe("3")
+      vocabulary.querySelector('[data-testid="nav-item-badge"]'),
+    ).toBeNull()
 
     const recordings = findLink("Bản ghi hình")
     expect(
@@ -219,8 +217,9 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       findLink("Phòng của tôi").querySelector('[data-testid="nav-indicator"]'),
     ).not.toBeNull()
     expect(
-      findLink("Lịch của tôi").querySelector('[data-testid="nav-indicator"]'),
+      findLink("Sự kiện của tôi").querySelector('[data-testid="nav-indicator"]'),
     ).not.toBeNull()
+    expect(findLink("Lịch của tôi")).toBeUndefined()
   })
 
   it("marks the active route and nested routes", () => {

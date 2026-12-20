@@ -22,6 +22,7 @@ import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import StorageBar from "../components/StorageBar"
 import RecordingCard from "../components/RecordingCard"
 import RecordingPlayer from "../components/RecordingPlayer"
+import ShareRecordingModal from "../components/ShareRecordingModal"
 import RecordingsListSkeleton from "../components/RecordingsListSkeleton"
 import Label from "@/shared/components/ui/Label"
 
@@ -50,6 +51,7 @@ export default function RecordingsPage() {
   const isLoading = isPlanLoading || isLoadingStorage || isLoadingRecordings
   const [playerRecording, setPlayerRecording] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [shareTarget, setShareTarget] = useState(null)
 
   // ── Calculated Storage Limits ──
   const planLimitMb = limits.maxRecordingStorageMb ?? limits.maxStorageMb
@@ -71,6 +73,10 @@ export default function RecordingsPage() {
 
   const handleClosePlayer = () => {
     setPlayerRecording(null)
+  }
+
+  const handleShare = (recording) => {
+    setShareTarget(recording)
   }
 
   const handleDeleteClick = (recording) => {
@@ -122,6 +128,14 @@ export default function RecordingsPage() {
         open={!!playerRecording}
         onClose={handleClosePlayer}
         recording={playerRecording}
+        t={t}
+      />
+
+      {/* Share settings modal */}
+      <ShareRecordingModal
+        open={Boolean(shareTarget)}
+        onClose={() => setShareTarget(null)}
+        recording={shareTarget}
         t={t}
       />
 
@@ -222,6 +236,7 @@ export default function RecordingsPage() {
                       key={rec.recordingId}
                       recording={rec}
                       onPlay={handlePlay}
+                      onShare={handleShare}
                       onDelete={handleDeleteClick}
                       t={t}
                     />

@@ -529,23 +529,29 @@ const ChatInput = ({
       langDisplayName,
     ) || `Ask about ${langDisplayName}...`
 
-  const placeholderText = !isConnected
-    ? t.rooms?.chatBox?.connectingPlaceholder || "Connecting..."
-    : isAiInput
-      ? isAiBlocked
-        ? t.rooms?.chatBox?.aiGeneratingPlaceholder ||
-          t.rooms?.chatBox?.aiTypingResponse ||
-          "AI đang soạn câu trả lời..."
-        : replyTarget?.from?.isSystem
-          ? t.rooms?.chatBox?.replyToSystemPlaceholder || "Reply to system..."
-          : aiDynamicPlaceholder
-      : isChatRestricted === true
-        ? t.rooms?.chatBox?.chatRestrictedPlaceholder ||
-          "You are restricted from chatting"
-        : t.rooms?.chatBox?.inputPlaceholder || "Type a message..."
+  // Private AI chat goes over HTTP API (not LiveKit DataChannel), so a brief
+  // LiveKit signal reconnect should not lock private AI queries. Room chat and
+  // Public AI (which broadcasts via LiveKit data packets) require connection.
+  const requiresLiveKitConnection = !isAiInput || !isPrivateAi
+
+  const placeholderText =
+    requiresLiveKitConnection && !isConnected
+      ? t.rooms?.chatBox?.connectingPlaceholder || "Connecting..."
+      : isAiInput
+        ? isAiBlocked
+          ? t.rooms?.chatBox?.aiGeneratingPlaceholder ||
+            t.rooms?.chatBox?.aiTypingResponse ||
+            "AI đang soạn câu trả lời..."
+          : replyTarget?.from?.isSystem
+            ? t.rooms?.chatBox?.replyToSystemPlaceholder || "Reply to system..."
+            : aiDynamicPlaceholder
+        : isChatRestricted === true
+          ? t.rooms?.chatBox?.chatRestrictedPlaceholder ||
+            "You are restricted from chatting"
+          : t.rooms?.chatBox?.inputPlaceholder || "Type a message..."
 
   const isInputDisabled =
-    !isConnected ||
+    (requiresLiveKitConnection && !isConnected) ||
     (isAiInput && isAiBlocked) ||
     (!isAiInput && isChatRestricted === true)
 

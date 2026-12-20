@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Trash2, Pencil } from "lucide-react";
+import { Trash2, Pencil, Users } from "lucide-react";
 import dayjs from "dayjs";
 import SharePopover from "./SharePopover";
 import useEventDelete from "../../hooks/useEventDelete";
@@ -11,8 +11,7 @@ import {
 } from "@/store/api/eventsApi";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthModal } from "@/shared/context/AuthModalContext";
-
-import ParticipantListModal from "./ParticipantListModal";
+import RegistrationsModal from "../workspace-events/RegistrationsModal";
 import PillButton from "@/shared/components/ui/buttons/PillButton";
 import { getIsCreator } from "../../utils/eventPermissions";
 
@@ -58,7 +57,6 @@ const EventDetailFooter = ({
   const isProcessing = isRegistering || isCancelling;
 
   const handleRegister = async () => {
-
     if (!user || !user.accountId) {
       if (location.pathname.includes("/events/shared/")) {
         navigate("/", {
@@ -75,7 +73,6 @@ const EventDetailFooter = ({
     }
 
     if (isRegistered) {
-      // Cancel registration for this occurrence (or the single event)
       try {
         const body = {
           eventId,
@@ -90,10 +87,10 @@ const EventDetailFooter = ({
             : {}),
         };
         await cancelRegistration(body).unwrap();
-        if (onActionComplete) onActionComplete('cancel', 'success')
+        if (onActionComplete) onActionComplete("cancel", "success");
       } catch (err) {
         console.error("Cancel registration failed:", err);
-        if (onActionComplete) onActionComplete('cancel', 'error')
+        if (onActionComplete) onActionComplete("cancel", "error");
       }
       return;
     }
@@ -108,61 +105,24 @@ const EventDetailFooter = ({
         body = { eventId, registrationType: "ENTIRE_SERIES" };
       }
 
-      // Required for SHARED_LINK_ONLY events opened from a shared link.
       if (event?.token) {
         body.sharedLinkToken = event.token;
       }
 
       await registerForEvent(body).unwrap();
-      if (onActionComplete) onActionComplete('register', 'success');
+      if (onActionComplete) onActionComplete("register", "success");
     } catch (err) {
       console.error("Registration failed:", err);
-      if (onActionComplete) onActionComplete('register', 'error');
+      if (onActionComplete) onActionComplete("register", "error");
     }
   };
 
+  const resolvedOccurrenceId =
+    event?.occurrenceId ?? event?.subOccurrences?.[0]?.id;
+
   return (
     <>
-      <div className="p-4 min-[426px]:p-6 rounded-none min-[426px]:rounded-b-[24px] flex flex-col min-[426px]:flex-row items-center justify-between gap-3 min-[426px]:gap-2 bg-white dark:bg-[#1A1A1A]">
-        {/* Register / Unregister */}
-        {!confirmDelete &&
-          (isCreator ? (
-            !hideAdminControls && (
-              <PillButton
-                onClick={() => setShowParticipants(true)}
-                bgColor="#990011"
-                className="w-full min-[426px]:flex-1"
-              >
-                {cal.viewParticipants || "Xem danh sách người đăng ký"}
-              </PillButton>
-            )
-          ) : (
-            <PillButton
-              onClick={handleRegister}
-              disabled={isPast}
-              loading={isProcessing}
-              loadingText={cal.processing || "Đang xử lý..."}
-              bgColor={
-                isPast ? "#d1d5db" : isRegistered ? undefined : "#06AA3B"
-              }
-              className={`w-full min-[426px]:flex-1 ${!isPast && isRegistered ? "bg-cath-red-700 rounded-full " : ""} ${isPast ? "cursor-not-allowed opacity-80" : ""}`}
-            >
-              {isPast
-                ? isRegistered
-                  ? cal.attended || "Đã tham gia"
-                  : cal.ended || "Đã kết thúc"
-                : isWaitlisted
-                  ? (cal.waitlisted || "Danh sách chờ (#{position})").replace(
-                      "{position}",
-                      waitlistPosition ?? "",
-                    )
-                  : isRegistered
-                    ? cal.registered || "Đã đăng ký"
-                    : cal.register || "Đăng ký"}
-            </PillButton>
-          ))}
-
-        {/* Delete confirm / action icons */}
+      <div className="shrink-0 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A1A] px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {confirmDelete ? (
           <div className="flex flex-wrap items-center gap-2 w-full">
             {event?.isRecurring && event?.occurrenceId ? (
@@ -172,7 +132,7 @@ const EventDetailFooter = ({
                   loading={isDeleting}
                   loadingText={cal.deleting || "Đang xóa..."}
                   bgColor="#dc2626"
-                  className="flex-1 min-w-[max-content]"
+                  className="flex-1 min-w-[max-content] min-h-[44px] sm:min-h-[40px]"
                 >
                   {cal.deleteThisOccurrence || "Chỉ xóa buổi này"}
                 </PillButton>
@@ -181,7 +141,7 @@ const EventDetailFooter = ({
                   loading={isDeleting}
                   loadingText={cal.deleting || "Đang xóa..."}
                   bgColor="#991b1b"
-                  className="flex-1 min-w-[max-content]"
+                  className="flex-1 min-w-[max-content] min-h-[44px] sm:min-h-[40px]"
                 >
                   {cal.deleteEntireSeries || "Xóa toàn bộ chuỗi"}
                 </PillButton>
@@ -192,7 +152,7 @@ const EventDetailFooter = ({
                 loading={isDeleting}
                 loadingText={cal.deleting || "Đang xóa..."}
                 bgColor="#dc2626"
-                className="flex-1"
+                className="flex-1 min-h-[44px] sm:min-h-[40px]"
               >
                 {cal.confirm || "Xác nhận?"}
               </PillButton>
@@ -200,59 +160,108 @@ const EventDetailFooter = ({
             <PillButton
               onClick={() => setConfirmDelete(false)}
               variant="secondary"
-              bgColor="#f2f2f2"
-              className="flex-1 min-w-[60px]"
+              className="flex-1 min-w-[80px] min-h-[44px] sm:min-h-[40px]"
             >
               {cal.cancel || "Hủy"}
             </PillButton>
           </div>
         ) : (
-          <div className="relative flex items-center w-full">
-            <div className="ml-auto flex items-center gap-2">
-              {isCreator && !hideAdminControls && (
-                <>
-                  <button
-                    onClick={onEdit}
-                    disabled={isPast}
-                    title={isPast ? "Không thể sửa sự kiện đã qua" : undefined}
-                    className={`transition-colors shrink-0 flex items-center justify-center rounded-full w-12 h-12 ${
-                      isPast
-                        ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                        : "bg-primaryBg hover:bg-[#D9D9D9] text-[#111111]"
-                    }`}
-                  >
-                    <Pencil />
-                  </button>
+          <>
+            {isCreator ? (
+              !hideAdminControls && (
+                <PillButton
+                  onClick={() => setShowParticipants(true)}
+                  startIcon={<Users size={18} aria-hidden="true" />}
+                  bgColor="var(--cath-primary)"
+                  className="w-full sm:flex-1 min-h-[44px] sm:min-h-[40px]"
+                >
+                  {cal.viewParticipants || "Xem danh sách người đăng ký"}
+                </PillButton>
+              )
+            ) : (
+              <PillButton
+                onClick={handleRegister}
+                disabled={isPast}
+                loading={isProcessing}
+                loadingText={cal.processing || "Đang xử lý..."}
+                bgColor={
+                  isPast ? "#d1d5db" : isRegistered ? undefined : "#06AA3B"
+                }
+                className={`w-full sm:flex-1 min-h-[44px] sm:min-h-[40px] ${
+                  !isPast && isRegistered ? "bg-cath-red-700 rounded-full" : ""
+                } ${isPast ? "cursor-not-allowed opacity-80" : ""}`}
+              >
+                {isPast
+                  ? isRegistered
+                    ? cal.attended || "Đã tham gia"
+                    : cal.ended || "Đã kết thúc"
+                  : isWaitlisted
+                    ? (cal.waitlisted || "Danh sách chờ (#{position})").replace(
+                        "{position}",
+                        waitlistPosition ?? "",
+                      )
+                    : isRegistered
+                      ? cal.registered || "Đã đăng ký"
+                      : cal.register || "Đăng ký"}
+              </PillButton>
+            )}
 
-                  <button
-                    onClick={() => setConfirmDelete(true)}
-                    className="bg-primaryBg hover:bg-[#D9D9D9] transition-colors shrink-0 flex items-center justify-center rounded-full w-12 h-12 text-[#111111]"
-                  >
-                    <Trash2 />
-                  </button>
-                </>
-              )}
+            {((isCreator && !hideAdminControls) || !hideShare) && (
+              <div className="flex items-center justify-end gap-2 shrink-0">
+                {isCreator && !hideAdminControls && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onEdit}
+                      disabled={isPast}
+                      aria-label={cal.workspaceEditEvent || "Chỉnh sửa sự kiện"}
+                      title={
+                        isPast
+                          ? "Không thể sửa sự kiện đã qua"
+                          : cal.workspaceEditEvent || "Chỉnh sửa"
+                      }
+                      className={`transition-colors shrink-0 flex items-center justify-center rounded-full min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)] ${
+                        isPast
+                          ? "bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-zinc-600 cursor-not-allowed"
+                          : "bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-800 dark:text-neutral-200"
+                      }`}
+                    >
+                      <Pencil size={18} aria-hidden="true" />
+                    </button>
 
-              {!hideShare && (
-                <SharePopover
-                  eventId={eventId}
-                  occurrenceId={event?.occurrenceId}
-                  visibilityScope={event?.visibilityScope}
-                  isCreator={isCreator}
-                  languageCommunity={event?.languageCommunity}
-                />
-              )}
-            </div>
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      aria-label={cal.workspaceDeleteEvent || "Xóa sự kiện"}
+                      title={cal.workspaceDeleteEvent || "Xóa"}
+                      className="bg-gray-100 hover:bg-red-50 hover:text-[var(--cath-red-accessible)] dark:bg-zinc-800 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors shrink-0 flex items-center justify-center rounded-full min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] text-gray-800 dark:text-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)]"
+                    >
+                      <Trash2 size={18} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+
+                {!hideShare && (
+                  <SharePopover
+                    eventId={eventId}
+                    occurrenceId={event?.occurrenceId}
+                    visibilityScope={event?.visibilityScope}
+                    isCreator={isCreator}
+                    languageCommunity={event?.languageCommunity}
+                  />
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Participant List Modal */}
       {showParticipants && (
-        <ParticipantListModal
-          open={showParticipants}
+        <RegistrationsModal
+          occurrenceId={resolvedOccurrenceId}
+          eventTitle={event?.title}
           onClose={() => setShowParticipants(false)}
-          occurrenceId={event?.occurrenceId}
+          cal={cal}
         />
       )}
     </>

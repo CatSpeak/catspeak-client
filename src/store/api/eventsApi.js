@@ -54,6 +54,22 @@ const fixOvernightEvents = (response) => {
   return clone;
 };
 
+const buildDiscoverParams = (params = {}) => {
+  const cleaned = {};
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value === null || value === undefined || value === "") return;
+    if (Array.isArray(value)) {
+      const items = value.filter(
+        (item) => item !== null && item !== undefined && item !== "",
+      );
+      if (items.length) cleaned[key] = items.join(",");
+      return;
+    }
+    cleaned[key] = value;
+  });
+  return cleaned;
+};
+
 export const eventsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // GET /api/v1/Events/{eventId}
@@ -151,7 +167,7 @@ export const eventsApi = baseApi.injectEndpoints({
     getEventCounts: builder.query({
       query: (params) => ({
         url: "/teacher/EventsPublic/daily-counts",
-        params,
+        params: buildDiscoverParams(params),
       }),
       providesTags: ["Events"],
     }),
@@ -256,6 +272,57 @@ export const eventsApi = baseApi.injectEndpoints({
         "Events",
       ],
     }),
+
+    // GET /teacher/EventsPublic/topics
+    getEventTopics: builder.query({
+      query: () => "/teacher/EventsPublic/topics",
+      providesTags: ["EventTopics"],
+    }),
+
+    // GET /teacher/EventsPublic/discover
+    discoverEvents: builder.query({
+      query: (params) => ({
+        url: "/teacher/EventsPublic/discover",
+        params: buildDiscoverParams(params),
+      }),
+      transformResponse: fixOvernightEvents,
+      providesTags: ["Events"],
+    }),
+
+    // GET /api/student/EventBookmarks
+    getMySavedEvents: builder.query({
+      query: () => ({
+        url: "/student/EventBookmarks",
+        method: "GET",
+      }),
+      providesTags: ["EventBookmarks"],
+    }),
+
+    // POST /api/student/EventBookmarks/{eventId}
+    saveEventBookmark: builder.mutation({
+      query: (eventId) => ({
+        url: `/student/EventBookmarks/${eventId}`,
+        method: "POST",
+      }),
+      invalidatesTags: (result, error, eventId) => [
+        { type: "Events", id: eventId },
+        "Events",
+        "EventBookmarks",
+      ],
+    }),
+
+    // DELETE /api/student/EventBookmarks/{eventId}
+    deleteEventBookmark: builder.mutation({
+      query: (eventId) => ({
+        url: `/student/EventBookmarks/${eventId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (result, error, eventId) => [
+        { type: "Events", id: eventId },
+        "Events",
+        "EventBookmarks",
+      ],
+    }),
   }),
 });
 
@@ -279,4 +346,10 @@ export const {
   useGetOccurrenceRegistrationsQuery,
   useUpdateEventSeriesMutation,
   useCancelEventOccurrenceMutation,
+  useGetEventTopicsQuery,
+  useDiscoverEventsQuery,
+  useLazyDiscoverEventsQuery,
+  useGetMySavedEventsQuery,
+  useSaveEventBookmarkMutation,
+  useDeleteEventBookmarkMutation,
 } = eventsApi;

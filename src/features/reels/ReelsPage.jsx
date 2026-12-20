@@ -19,16 +19,21 @@ import ChallengesTab from "./components/tabs/ChallengesTab"
 import LeaderboardTab from "./components/tabs/LeaderboardTab"
 
 const ReelsPage = () => {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get("search") || ""
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [uploadChallenge, setUploadChallenge] = useState(null)
   const { isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()
-  const { id, lang: paramLang } = useParams()
-  const lang = paramLang || language || "vi"
+  const { id } = useParams()
+
+  const handleClearSearch = useCallback(() => {
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete("search")
+    setSearchParams(nextParams, { replace: true })
+  }, [searchParams, setSearchParams])
 
   // State for Tabs
   const tabsConfig = useMemo(() => getReelTabsConfig(t), [t])
@@ -125,6 +130,7 @@ const ReelsPage = () => {
             <div className="w-full flex flex-col">
               <ForYouTab
                 searchQuery={searchQuery}
+                onClearSearch={handleClearSearch}
                 onReelClick={handleReelClick}
                 isAuthenticated={isAuthenticated}
                 onUploadClick={handleUploadClick}

@@ -308,6 +308,171 @@ describe("ISS-11/35/48/69/75: i18n keys exist in vi, en, zh and ja", () => {
       expect(dicts.calendar[lang][key], `${lang}.calendar.${key}`).toBeTruthy()
     }
   })
+
+  it("calendar.discovery has full key parity across vi, en, zh and ja", () => {
+    const discoveryLocales = {
+      vi: viCalendar.discovery,
+      en: enCalendar.discovery,
+      zh: zhCalendar.discovery,
+      ja: jaCalendar.discovery,
+    }
+    const collectLeafKeys = (value, prefix = "") => {
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        return Object.entries(value).flatMap(([key, child]) => {
+          const path = prefix ? `${prefix}.${key}` : key
+          return collectLeafKeys(child, path)
+        })
+      }
+      return [prefix]
+    }
+    const baseKeys = collectLeafKeys(discoveryLocales.en).sort()
+    expect(baseKeys.length).toBeGreaterThan(0)
+    for (const lang of ["vi", "zh", "ja"]) {
+      expect(
+        collectLeafKeys(discoveryLocales[lang]).sort(),
+        `${lang}.calendar.discovery keys`,
+      ).toEqual(baseKeys)
+    }
+
+    const requiredPaths = [
+      "title",
+      "subtitle",
+      "myEvents",
+      "createEvent",
+      "spotlightHeading",
+      "searchPlaceholder",
+      "locationPlaceholder",
+      "datePlaceholder",
+      "formatPlaceholder",
+      "searchComingSoon",
+      "filtersButton",
+      "closeFilters",
+      "filterTitle",
+      "allTopics",
+      "topicsHeading",
+      "clearTopics",
+      "topicRequired",
+      "topicPlaceholder",
+      "topicLabel",
+      "topicHintLegacy",
+      "weekGroups.thisWeek",
+      "weekGroups.nextWeek",
+      "weekGroups.later",
+      "format.all",
+      "format.online",
+      "format.inPerson",
+      "free",
+      "recurring",
+      "registered",
+      "waitlisted",
+      "loadMore",
+      "loadingMore",
+      "showingCount",
+      "emptyTitle",
+      "emptySubtitle",
+      "errorTitle",
+      "retry",
+      "topics.exam-prep.label",
+      "topics.exam-prep.subtitle.zh",
+      "topics.exam-prep.subtitle.ja",
+      "topics.exam-prep.subtitle.en",
+      "topics.exam-prep.subtitle.vi",
+      "topics.language-exchange.label",
+      "topics.expert-talk.label",
+      "topics.career.label",
+      "topics.culture.label",
+      "topics.community.label",
+      "topics.study-abroad.label",
+    ]
+    const resolvePath = (value, path) =>
+      path.split(".").reduce((current, segment) => current?.[segment], value)
+
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      for (const path of requiredPaths) {
+        const value = resolvePath(discoveryLocales[lang], path)
+        expect(typeof value, `${lang}.calendar.discovery.${path}`).toBe("string")
+        expect(
+          value.trim().length,
+          `${lang}.calendar.discovery.${path}`,
+        ).toBeGreaterThan(0)
+      }
+      expect(
+        discoveryLocales[lang].showingCount,
+        `${lang}.calendar.discovery.showingCount`,
+      ).toContain("{{shown}}")
+      expect(
+        discoveryLocales[lang].showingCount,
+        `${lang}.calendar.discovery.showingCount`,
+      ).toContain("{{total}}")
+      expect(
+        JSON.stringify(discoveryLocales[lang]),
+        `${lang}.calendar.discovery`,
+      ).not.toContain("\uFFFD")
+    }
+  })
+
+  it("calendar Unified Event List View (Ticket 2) keys have 4-locale parity and zero U+FFFD", () => {
+    const ticket2Keys = [
+      "workspaceColEventName",
+      "workspaceColPrice",
+      "workspaceColRegistrations",
+      "workspaceColStatus",
+      "workspaceColActions",
+      "workspacePriceFree",
+      "workspaceUnlimited",
+      "workspaceStatusDraft",
+      "workspaceStatusCancelled",
+      "workspaceStatusSaved",
+      "workspaceStatusUpcoming",
+      "workspaceStatusPast",
+      "workspaceFilterTypeLabel",
+      "workspaceFilterOwned",
+      "workspaceFilterRegistered",
+      "workspaceFilterSaved",
+      "workspaceFilterCancelled",
+      "workspaceFilterTriggerAria",
+      "workspaceFilterActiveCount",
+      "workspaceLegendOwned",
+      "workspaceLegendRegistered",
+      "workspaceLegendSaved",
+      "workspaceLegendWaitlisted",
+      "workspaceViewFull",
+      "workspaceBookmarkAdd",
+      "workspaceBookmarkRemove",
+      "workspaceShare",
+      "workspaceCancelOccurrence",
+      "workspaceCancelOccurrenceConfirmTitle",
+      "workspaceCancelOccurrenceConfirmMsg",
+      "workspaceCancelOccurrenceSuccess",
+      "workspaceCancelOccurrenceError",
+      "workspaceActionsMenuAria",
+      "workspaceExpandSeriesAria",
+      "workspaceCollapseSeriesAria",
+      "workspaceEmptyAllTitle",
+      "workspaceEmptyAllDesc",
+      "workspaceOrganizerLabel",
+      "workspaceTeacherBadge",
+    ]
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      const cal = dicts.calendar[lang]
+      for (const key of ticket2Keys) {
+        expect(typeof cal[key], `${lang}.calendar.${key}`).toBe("string")
+        expect(cal[key].trim().length, `${lang}.calendar.${key}`).toBeGreaterThan(0)
+      }
+      expect(
+        cal.workspaceFilterActiveCount,
+        `${lang}.calendar.workspaceFilterActiveCount`,
+      ).toContain("{{count}}")
+      for (const titleKey of [
+        "workspaceActionsMenuAria",
+        "workspaceExpandSeriesAria",
+        "workspaceCollapseSeriesAria",
+      ]) {
+        expect(cal[titleKey], `${lang}.calendar.${titleKey}`).toContain("{{title}}")
+      }
+      expect(JSON.stringify(cal), `${lang}.calendar`).not.toContain("\uFFFD")
+    }
+  })
 })
 
 describe("Teacher profile & personal bio i18n parity", () => {

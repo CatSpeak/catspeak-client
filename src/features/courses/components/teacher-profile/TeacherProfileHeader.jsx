@@ -6,8 +6,8 @@ import {
   Camera,
   Check,
   Flag,
+  Globe,
   GraduationCap,
-  MapPin,
   MessageSquare,
   Settings,
   UserPlus,
@@ -193,12 +193,13 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
   const languages = Array.isArray(teacher?.languagesTeach)
     ? teacher.languagesTeach.filter((item) => item?.language)
     : []
+  const headlineText = (teacher?.headline || "").trim()
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+      <div className="flex flex-col">
         {/* Cover */}
-        <div className="relative h-44 w-full overflow-hidden bg-gradient-to-r from-slate-900 via-slate-800 to-zinc-900 sm:h-60">
+        <div className="relative h-48 w-full overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-zinc-900 sm:h-60">
           {safeCoverUrl && !coverError && (
             <img
               src={safeCoverUrl}
@@ -242,12 +243,12 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
           )}
         </div>
 
-        <div className="relative px-5 pb-5 sm:px-8">
-          <div className="flex flex-col justify-between gap-5 border-b border-slate-100 pb-5 dark:border-[#2E2E2E] lg:flex-row lg:items-end">
+        <div className="relative border-b border-slate-200/80 px-2 pb-5 dark:border-[#2E2E2E] sm:px-4">
+          <div className="flex flex-col justify-between gap-5 border-b border-slate-200/80 pb-5 dark:border-[#2E2E2E] lg:flex-row lg:items-end">
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:gap-5">
               {/* Avatar + trust badge */}
               <div className="-mt-12 shrink-0 select-none sm:-mt-14">
-                <div className="relative h-24 w-24 rounded-full border-4 border-white bg-slate-100 shadow-md dark:border-[#1A1A1A] dark:bg-[#222222] sm:h-28 sm:w-28">
+                <div className="relative h-24 w-24 rounded-full border-4 border-[#F6F7F8] bg-slate-100 shadow-md dark:border-[#121212] dark:bg-[#222222] sm:h-28 sm:w-28">
                   <div className="h-full w-full overflow-hidden rounded-full">
                     {safeAvatarUrl && !avatarError ? (
                       <img
@@ -296,6 +297,24 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                   <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white sm:text-3xl">
                     {fullName}
                   </h1>
+                  {languages.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {languages.map((item, index) => (
+                        <span
+                          key={`${item.language}-${index}`}
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                            LANGUAGE_CHIP_STYLES[index % LANGUAGE_CHIP_STYLES.length]
+                          }`}
+                        >
+                          {formatCourseLanguage(
+                            item.language,
+                            t?.courses?.student?.languages,
+                          )}
+                          {item.level ? ` (${item.level})` : ""}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {isOwnProfile && (
                     <Link
                       to="/setting/instructor"
@@ -308,42 +327,30 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                   )}
                 </div>
 
-                {languages.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {languages.map((item, index) => (
-                      <span
-                        key={`${item.language}-${index}`}
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                          LANGUAGE_CHIP_STYLES[index % LANGUAGE_CHIP_STYLES.length]
-                        }`}
-                      >
-                        {formatCourseLanguage(
-                          item.language,
-                          t?.courses?.student?.languages,
-                        )}
-                        {item.level ? ` (${item.level})` : ""}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500 dark:text-gray-400">
-                  {teacher?.school && (
-                    <span className="inline-flex items-center gap-1">
-                      <GraduationCap size={13} />
-                      {t?.profile?.teacherProfile?.studiedAt || "Học tại"}{" "}
-                      {teacher.school}
+                  {headlineText ? (
+                    <span className="inline-flex items-center gap-1 text-slate-700 dark:text-gray-300">
+                      <GraduationCap size={14} className="shrink-0" />
+                      {headlineText}
                     </span>
+                  ) : (
+                    teacher?.school && (
+                      <span className="inline-flex items-center gap-1">
+                        <GraduationCap size={14} className="shrink-0" />
+                        {t?.profile?.teacherProfile?.studiedAt || "Học tại"}{" "}
+                        {teacher.school}
+                      </span>
+                    )
                   )}
-                  {teacher?.school && teacher?.country && (
+                  {(headlineText || teacher?.school) && teacher?.country && (
                     <span className="hidden text-slate-300 dark:text-gray-600 sm:inline">
                       |
                     </span>
                   )}
                   {teacher?.country && (
                     <span className="inline-flex items-center gap-1">
-                      <MapPin size={13} />
-                      {t?.profile?.teacherProfile?.fromCountry || "Từ"}{" "}
+                      <Globe size={14} className="shrink-0" />
+                      {t?.profile?.teacherProfile?.nationality || "Quốc tịch"}:{" "}
                       {getCountryLabel(teacher.country, teacher.country, language)}
                     </span>
                   )}

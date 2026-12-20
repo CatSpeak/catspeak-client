@@ -53,6 +53,10 @@ vi.mock("@/features/auth", () => ({
   useAuth: () => ({ user: { accountId: 1 } }),
 }))
 
+vi.mock("@/features/auth/hooks/useAuth", () => ({
+  useAuth: () => ({ user: { accountId: 1 } }),
+}))
+
 vi.mock("@/features/courses/components/RoleSwitcher", () => ({
   useRoleOverride: () => ({ isTeacher: true }),
 }))
@@ -64,6 +68,7 @@ vi.mock("@/store/api/eventsApi", () => ({
     error: null,
   }),
   useGetEventDraftsQuery: () => ({ data: [] }),
+  useGetEventTopicsQuery: () => ({ data: { items: [] } }),
   useGetRegisteredEventsQuery: () => ({
     data: { occurrences: [] },
     isLoading: false,
@@ -74,8 +79,17 @@ vi.mock("@/store/api/eventsApi", () => ({
     isLoading: false,
     error: null,
   }),
+  useGetMySavedEventsQuery: () => ({
+    data: { events: [], totalCount: 0 },
+    isLoading: false,
+    error: null,
+  }),
   useDeleteEventMutation: () => [vi.fn(), { isLoading: false }],
+  useCancelEventOccurrenceMutation: () => [vi.fn(), { isLoading: false }],
   useCancelRegistrationMutation: () => [vi.fn(), { isLoading: false }],
+  useSaveEventBookmarkMutation: () => [vi.fn(), { isLoading: false }],
+  useDeleteEventBookmarkMutation: () => [vi.fn(), { isLoading: false }],
+  useCreateSharedLinkMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("../hooks/useEventForm", () => ({
@@ -86,9 +100,6 @@ vi.mock("../components/workspace-events/RegistrationsModal", () => ({
   default: () => null,
 }))
 vi.mock("../components/workspace-events/EventFetcher", () => ({
-  default: () => null,
-}))
-vi.mock("../components/workspace-events/WorkspaceEventCard", () => ({
   default: () => null,
 }))
 vi.mock("../components/CreateEventModal/EventDateTimeSection", () => ({
@@ -108,17 +119,16 @@ vi.mock("@/shared/components/ui/Modal", () => ({ default: () => null }))
 vi.mock("@/shared/components/ui/Dropdown", () => ({ default: () => null }))
 
 describe("WorkspaceEventsPage dark mode", () => {
-  it("renders the title and empty state with dark surfaces", () => {
+  it("renders the hub surface and empty state with dark surfaces", () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/workspace/events"]}>
         <WorkspaceEventsPage />
       </MemoryRouter>,
     )
 
-    expect(html).toContain("text-red-900 dark:text-[#FF7A8A]")
-    expect(html).toContain("bg-gray-50/50 dark:bg-[#1A1A1A]")
-    expect(html).toContain("border-border dark:border-[#3F3F3F]")
-    expect(html).toContain("text-gray-600 dark:text-neutral-400")
+    expect(html).toContain("bg-[#F6F6F6] p-4 dark:bg-zinc-950")
+    expect(html).toContain("bg-white shadow-sm dark:border-zinc-800 dark:bg-[#1A1A1A]")
+    expect(html).toContain("text-zinc-600 dark:text-zinc-400")
   })
 })
 

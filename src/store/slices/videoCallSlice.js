@@ -170,6 +170,33 @@ const videoCallSlice = createSlice({
     updateLivekitToken(state, action) {
       state.livekitToken = action.payload
     },
+
+    /**
+     * Update LiveKit token together with server-resolved sessionId / serverUrl
+     * (used during auto-rejoin when the previous session closed and the backend
+     * converged onto a newer active session for the same room).
+     */
+    updateLivekitSession(state, action) {
+      const { livekitToken, token, serverUrl, sessionId } = action.payload ?? {}
+      const resolvedToken = livekitToken ?? token
+      if (resolvedToken) {
+        state.livekitToken = resolvedToken
+      }
+      if (serverUrl) {
+        state.livekitServerUrl = serverUrl
+      }
+      const numericSessionId = Number(sessionId)
+      if (
+        Number.isInteger(numericSessionId) &&
+        numericSessionId > 0 &&
+        state.callInfo
+      ) {
+        state.callInfo.sessionId = numericSessionId
+        if (!state.isBreakoutActive) {
+          state.parentSessionId = numericSessionId
+        }
+      }
+    },
   },
   extraReducers: (builder) => {
     // Automatically leave the call and clear state when the user logs out
@@ -187,6 +214,7 @@ export const {
   enterBreakout,
   exitBreakout,
   updateLivekitToken,
+  updateLivekitSession,
 } = videoCallSlice.actions
 
 export default videoCallSlice.reducer

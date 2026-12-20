@@ -295,4 +295,113 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     expect(mocks.getLivekitTokenResult).toHaveBeenCalledTimes(1)
     expect(store.getState().videoCall.isInCall).toBe(false)
   })
+
+  it("updates callInfo.sessionId when auto-rejoin receives a new active sessionId from backend (RC-2A)", async () => {
+    vi.useFakeTimers()
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+
+    mocks.getLivekitTokenResult.mockResolvedValue({
+      participantToken: "lk-new-session-token",
+      serverUrl: "wss://livekit.test",
+      sessionId: 2055,
+    })
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      lkRoom.state = "disconnected"
+      lkRoom.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE)
+      await vi.advanceTimersByTimeAsync(1200)
+    })
+
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(store.getState().videoCall.livekitToken).toBe("lk-new-session-token")
+    expect(store.getState().videoCall.callInfo.sessionId).toBe(2055)
+  })
+
+  it("retries and cleanly finalizes disconnect instead of leaving a zombie call when connect never reaches Connected (RC-1C)", async () => {
+    vi.useFakeTimers()
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+
+    let callCount = 0
+    mocks.getLivekitTokenResult.mockImplementation(async () => {
+      callCount += 1
+      return {
+        participantToken: `lk-retry-token-${callCount}`,
+        serverUrl: "wss://livekit.test",
+        sessionId: 1001,
+      }
+    })
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      lkRoom.state = "disconnected"
+      lkRoom.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE)
+      // Advance past all 3 backoff delays + connect verification timeouts
+      await vi.advanceTimersByTimeAsync(35000)
+    })
+
+    expect(mocks.getLivekitTokenResult).toHaveBeenCalledTimes(3)
+    expect(store.getState().videoCall.isInCall).toBe(false)
+  })
+
+  it("ignores persisted pagehide (iOS Safari app switch / bfcache) so session is not closed prematurely (RC-2B)", async () => {
+    vi.useFakeTimers()
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+
+    mocks.getLivekitTokenResult.mockResolvedValue({
+      participantToken: "lk-foreground-rejoin-token",
+      serverUrl: "wss://livekit.test",
+      sessionId: 1001,
+    })
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    // Simulate iOS Safari app switch / bfcache freeze: pagehide with persisted = true
+    await act(async () => {
+      const evt = new Event("pagehide")
+      Object.defineProperty(evt, "persisted", { value: true })
+      window.dispatchEvent(evt)
+    })
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    // Returning to foreground when room dropped while backgrounded should auto-rejoin
+    await act(async () => {
+      lkRoom.state = "disconnected"
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      })
+      document.dispatchEvent(new Event("visibilitychange"))
+      await vi.advanceTimersByTimeAsync(1200)
+    })
+
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(store.getState().videoCall.livekitToken).toBe(
+      "lk-foreground-rejoin-token",
+    )
+  })
 })

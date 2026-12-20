@@ -3,7 +3,7 @@ import useScrollLock from "@/shared/hooks/useScrollLock"
 import useClickOutside from "@/shared/hooks/useClickOutside"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { createPortal } from "react-dom"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { useSelector } from "react-redux"
 import {
   Settings,
@@ -54,6 +54,7 @@ const ProfileDropdown = () => {
   const { theme, setTheme } = useTheme()
   const { setIsDesktopExpanded } = useSidebar()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user: authUser, isAuthenticated } = useAuth()
   const { resetTour } = useTourGuide()
   const [logoutApi] = useLogoutMutation()
@@ -220,13 +221,31 @@ const ProfileDropdown = () => {
       handleCloseMenu()
       return
     }
+    const previousAccountId = authUser?.accountId ?? user?.accountId
     const success = await switchRole(roleKey)
     if (success) {
       handleCloseMenu()
-      // BA-BUG-08: unify post-switch behaviour with InstructorPage. The switch
-      // mutation already resets the RTK Query cache, so a hard reload is not
-      // needed (and would lose the in-memory tour/registration flags).
-      navigate("/", { replace: true })
+      const currentPath = location?.pathname || ""
+      if (
+        previousAccountId &&
+        currentPath === `/workspace/profile/${previousAccountId}`
+      ) {
+        navigate(
+          `/workspace/profile${location?.search || ""}${location?.hash || ""}`,
+          { replace: true },
+        )
+        return
+      }
+      const isTeacherOnlyNotFoundRoute =
+        /^(?:\/(?:vi|en|ja|zh))?\/cat-speak\/calendar\/create(?:\/|$)/.test(
+          currentPath,
+        ) ||
+        /^\/workspace\/(?:courses|classes|teaching-tasks|materials|schedule|analytics|vouchers|events\/create)(?:\/|$)/.test(
+          currentPath,
+        )
+      if (roleKey === "Student" && isTeacherOnlyNotFoundRoute) {
+        navigate("/workspace/dashboard", { replace: true })
+      }
     }
   }
 

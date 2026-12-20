@@ -2,9 +2,9 @@ import { useCallback, useState } from "react"
 import {
   useRoomContext,
   useLocalParticipant,
-  useConnectionState,
 } from "@livekit/components-react"
 import { ConnectionState } from "livekit-client"
+import { useLiveKitConnectionState } from "@/features/video-call/hooks/useLiveKitRoomState"
 import { useCombinedProcessor } from "@/features/video-call/processors/useCombinedProcessor"
 import { unlockAudioContext } from "@/shared/utils/audioUnlockUtils"
 
@@ -18,7 +18,7 @@ import { unlockAudioContext } from "@/shared/utils/audioUnlockUtils"
 export const useVideoCall = (t) => {
   const room = useRoomContext()
   const { isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant()
-  const connectionState = useConnectionState()
+  const connectionState = useLiveKitConnectionState(room)
 
   const isJoined = connectionState === ConnectionState.Connected
 

@@ -60,10 +60,10 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
   }, [introduction, isBioExpanded])
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="flex flex-col gap-6 lg:col-span-7">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+      <div className="flex flex-col gap-8 lg:col-span-7">
         {/* Introduction */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <section data-surface="flat" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
@@ -94,11 +94,11 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
                 {introduction}
               </p>
               {!isBioExpanded && canExpandBio && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-white to-transparent dark:from-[#1A1A1A]" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#F6F7F8] to-transparent dark:from-[#121212]" />
               )}
             </div>
           ) : (
-            <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:bg-[#222222] dark:text-gray-400">
+            <p className="rounded-xl border border-dashed border-slate-200/90 bg-white/60 px-4 py-6 text-center text-sm text-slate-500 dark:border-[#333333] dark:bg-[#1A1A1A]/60 dark:text-gray-400">
               {t?.profile?.teacherProfile?.noBio || "Chưa có thông tin giới thiệu"}
             </p>
           )}
@@ -155,7 +155,7 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
         <IntroVideoSection url={teacher?.introVideoUrl} t={t} />
 
         {/* Enrolling classes */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <section data-surface="flat" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
@@ -192,7 +192,7 @@ const TeacherOverviewTab = ({ teacher, slugOrId, isOwnProfile, t }) => {
           </div>
 
           {activeClasses.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:bg-[#222222] dark:text-gray-400">
+            <p className="rounded-xl border border-dashed border-slate-200/90 bg-white/60 px-4 py-6 text-center text-sm text-slate-500 dark:border-[#333333] dark:bg-[#1A1A1A]/60 dark:text-gray-400">
               {t?.profile?.teacherProfile?.noClasses ||
                 "Hiện chưa có lớp học nào đang tuyển sinh."}
             </p>

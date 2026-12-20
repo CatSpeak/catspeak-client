@@ -31,6 +31,13 @@ const DEFAULT_TIMEZONE = {
 
 const WEEKDAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
+const parseOptionalCoordinate = (value, min = -Infinity, max = Infinity) => {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
+  return parsed;
+};
+
 export const useEventForm = (
   onSuccess,
   editEvent,
@@ -65,6 +72,25 @@ export const useEventForm = (
   const initialConditions =
     editEvent?.conditions?.map((c) => c.title).join(", ") || "";
   const initialTicketPrice = editEvent?.ticketPrice ?? null;
+  const initialEventTopicId =
+    editEvent?.topic?.id ?? editEvent?.eventTopicId ?? "";
+  const initialLatitude = parseOptionalCoordinate(
+    editEvent?.overriddenLatitude ?? editEvent?.latitude,
+    -90,
+    90,
+  );
+  const initialLongitude = parseOptionalCoordinate(
+    editEvent?.overriddenLongitude ?? editEvent?.longitude,
+    -180,
+    180,
+  );
+  const hadInitialCoords =
+    (parseOptionalCoordinate(editEvent?.latitude, -90, 90) !== null &&
+      parseOptionalCoordinate(editEvent?.longitude, -180, 180) !== null) ||
+    (parseOptionalCoordinate(editEvent?.overriddenLatitude, -90, 90) !== null &&
+      parseOptionalCoordinate(editEvent?.overriddenLongitude, -180, 180) !==
+        null);
+  const isEditMode = Boolean(editEvent);
 
   const initTzId = userTimeZone || DEFAULT_TIMEZONE.id;
 
@@ -154,6 +180,9 @@ export const useEventForm = (
   const [community, setCommunity] = useState(initialCommunity);
   const [conditionsInput, setConditionsInput] = useState(initialConditions);
   const [ticketPrice, setTicketPrice] = useState(initialTicketPrice);
+  const [eventTopicId, setEventTopicId] = useState(initialEventTopicId);
+  const [latitude, setLatitude] = useState(initialLatitude);
+  const [longitude, setLongitude] = useState(initialLongitude);
 
   // Date / time
   const [startTime, setStartTimeState] = useState(initialStartTime);
@@ -228,6 +257,20 @@ export const useEventForm = (
             t.validation?.calendar?.locationRequired || "Địa điểm là bắt buộc";
         if (isOnline && !isValidMeetingUrl(eventLocation))
           newErrors.eventLocation = t.calendar.onlineLinkInvalid;
+        if (!isEditMode) {
+          const parsedTopicId = Number(eventTopicId);
+          if (
+            eventTopicId === null ||
+            eventTopicId === undefined ||
+            eventTopicId === "" ||
+            !Number.isInteger(parsedTopicId) ||
+            parsedTopicId <= 0
+          ) {
+            newErrors.eventTopicId =
+              t.calendar?.discovery?.topicRequired ||
+              "Please select a topic.";
+          }
+        }
         if (
           !maxParticipants ||
           !Number.isFinite(Number(maxParticipants)) ||
@@ -318,6 +361,10 @@ export const useEventForm = (
         selectedTimezone,
         conditionsInput,
         ticketPrice,
+        eventTopicId,
+        latitude,
+        longitude,
+        hadInitialCoords,
         originalStartTime: editEvent?.startTime,
         originalEndTime: editEvent?.endTime,
         isDraft,
@@ -343,10 +390,20 @@ export const useEventForm = (
           editEvent.occurrenceId &&
           choice === "occurrence"
         ) {
+          const {
+            latitude: lat,
+            longitude: lng,
+            clearCoordinates,
+            ...restPayload
+          } = payload;
           await updateEventOccurrence({
             eventId: editEvent.eventId || parentId,
             occurrenceId: editEvent.occurrenceId,
-            ...payload,
+            ...restPayload,
+            ...(lat !== undefined && lng !== undefined
+              ? { overriddenLatitude: lat, overriddenLongitude: lng }
+              : {}),
+            ...(clearCoordinates ? { clearCoordinates: true } : {}),
           }).unwrap();
         } else {
           const finalFormData = objectToFormData(payload);
@@ -418,6 +475,13 @@ export const useEventForm = (
     setConditionsInput,
     ticketPrice,
     setTicketPrice,
+    eventTopicId,
+    setEventTopicId,
+    latitude,
+    setLatitude,
+    longitude,
+    setLongitude,
+    isEditMode,
     errors,
     setErrors,
     // submission

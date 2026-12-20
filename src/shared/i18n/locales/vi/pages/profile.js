@@ -79,6 +79,7 @@ export default {
     settingsButton: "Cài đặt hồ sơ GV",
     studiedAt: "Học tại",
     fromCountry: "Từ",
+    nationality: "Quốc tịch",
     message: "Nhắn tin",
     report: "Báo cáo",
     stats: {
@@ -136,6 +137,7 @@ export default {
     classFull: "Đã đầy chỗ",
     remainingSlots: "Còn {{remaining}}/{{capacity}} chỗ",
     roomSize: "Sĩ số phòng",
+    studentsInRoom: "{{enrolled}}/{{capacity}} học viên",
     level: "Trình độ",
     enrollmentDeadline: "Hạn tuyển sinh",
     format: "Hình thức",

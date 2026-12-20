@@ -127,6 +127,7 @@ const MyEventsManager = ({
   mode = "page",
   userId,
   isTeacher = false,
+  hideCreateButton = false,
 }) => {
   const { t } = useLanguage()
   const cal = useMemo(() => t.calendar || {}, [t])
@@ -546,7 +547,7 @@ const MyEventsManager = ({
             </PillButton>
           )}
 
-          {isPage && isTeacherUser && !isRegisteredTab && (
+          {isPage && isTeacherUser && !isRegisteredTab && !hideCreateButton && (
             <PillButton
               onClick={handleCreateEvent}
               startIcon={<CalendarPlus />}

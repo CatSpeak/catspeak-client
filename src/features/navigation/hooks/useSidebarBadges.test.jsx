@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   options: {},
+  eventArgs: {},
   vocab: { data: undefined, isError: false },
   recordings: { data: undefined, isError: false },
   points: { data: undefined, isError: false },
@@ -57,12 +58,14 @@ vi.mock("@/store/api/coursesApi", () => ({
 }))
 
 vi.mock("@/store/api/eventsApi", () => ({
-  useGetStudentRegisteredEventsQuery: (_arg, options) => {
+  useGetStudentRegisteredEventsQuery: (arg, options) => {
     state.options.studentEvents = options
+    state.eventArgs.studentEvents = arg
     return state.studentEvents
   },
-  useGetRegisteredEventsQuery: (_arg, options) => {
+  useGetRegisteredEventsQuery: (arg, options) => {
     state.options.teacherEvents = options
+    state.eventArgs.teacherEvents = arg
     return state.teacherEvents
   },
 }))
@@ -126,6 +129,7 @@ const render = (props) => {
 
 beforeEach(() => {
   state.options = {}
+  state.eventArgs = {}
   Object.assign(state, {
     vocab: { data: undefined, isError: false },
     recordings: { data: undefined, isError: false },
@@ -251,6 +255,13 @@ describe("useSidebarBadges upcoming calendar indicator", () => {
     render({ isAuthenticated: true, isTeacher: false })
 
     expect(read("hasUpcomingCalendar")).toBe("false")
+  })
+
+  it("queries registered events without includeWaitlisted (CONFIRMED-only)", () => {
+    render({ isAuthenticated: true, isTeacher: true })
+
+    expect(state.eventArgs.studentEvents?.includeWaitlisted).not.toBe(true)
+    expect(state.eventArgs.teacherEvents?.includeWaitlisted).not.toBe(true)
   })
 
   it("reads nested sub-occurrences", () => {

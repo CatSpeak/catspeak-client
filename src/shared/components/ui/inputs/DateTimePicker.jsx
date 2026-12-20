@@ -12,7 +12,7 @@ const DateTimePicker = ({
   color = "#990011",
   className = "",
   disabled = false,
-  placeholder = "dd/MM/yyyy, --:--",
+  placeholder,
   minDate,
   maxDate,
   error = false,

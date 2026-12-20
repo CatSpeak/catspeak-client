@@ -8,6 +8,7 @@ import {
   getLocalizedCommunityName,
   isEmptyGhostPost,
   isPostInCommunity,
+  isTopicInCommunity,
 } from "./newsUtils"
 
 describe("community mapping", () => {
@@ -168,5 +169,23 @@ describe("isEmptyGhostPost", () => {
     expect(isEmptyGhostPost({ content: "Body" })).toBe(false)
     expect(isEmptyGhostPost({ contentUrl: "https://example.com" })).toBe(false)
     expect(isEmptyGhostPost({ media: [{ mediaUrl: "/a.png" }] })).toBe(false)
+  })
+})
+
+describe("isTopicInCommunity", () => {
+  it("matches exact community and All/0/missing topics", () => {
+    expect(isTopicInCommunity({ languageCommunity: 1 }, 1)).toBe(true)
+    expect(isTopicInCommunity({ languageCommunity: "English" }, 1)).toBe(true)
+    expect(isTopicInCommunity({ languageCommunity: 0 }, 1)).toBe(true)
+    expect(isTopicInCommunity({ languageCommunity: "0" }, 2)).toBe(true)
+    expect(isTopicInCommunity({ languageCommunity: "All" }, 3)).toBe(true)
+    expect(isTopicInCommunity({ languageCommunity: null }, 4)).toBe(true)
+    expect(isTopicInCommunity({}, 1)).toBe(true)
+  })
+
+  it("rejects topics from another concrete community", () => {
+    expect(isTopicInCommunity({ languageCommunity: 2 }, 1)).toBe(false)
+    expect(isTopicInCommunity({ languageCommunity: "Japanese" }, 2)).toBe(false)
+    expect(isTopicInCommunity(null, 1)).toBe(false)
   })
 })

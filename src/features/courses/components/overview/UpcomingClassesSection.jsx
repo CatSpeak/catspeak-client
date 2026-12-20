@@ -216,7 +216,7 @@ const UpcomingClassesSection = ({ className = "" }) => {
 
         <button
           type="button"
-          onClick={() => navigate("/workspace/my-calendar")}
+          onClick={() => navigate("/workspace/events?view=calendar")}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#990011] dark:text-[#FF6B6B] hover:text-[#7a000e] dark:hover:text-[#FF8585] transition-colors cursor-pointer group"
         >
           <span>{c.viewSchedule || "Xem lịch trình"}</span>

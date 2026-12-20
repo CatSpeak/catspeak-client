@@ -78,6 +78,7 @@ export default {
     settingsButton: "Teacher profile settings",
     studiedAt: "Studied at",
     fromCountry: "From",
+    nationality: "Nationality",
     message: "Message",
     report: "Report",
     stats: {
@@ -135,6 +136,7 @@ export default {
     classFull: "Full",
     remainingSlots: "{{remaining}}/{{capacity}} seats left",
     roomSize: "Class size",
+    studentsInRoom: "{{enrolled}}/{{capacity}} students",
     level: "Level",
     enrollmentDeadline: "Enrollment deadline",
     format: "Format",

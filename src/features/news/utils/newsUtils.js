@@ -221,6 +221,26 @@ export const isPostInCommunity = (post, communityId) => {
 }
 
 /**
+ * Topic community membership check.
+ * Missing/null/All/0 topics are shared across communities; concrete topics
+ * belong only to their matching community.
+ *
+ * @param {Object} topic
+ * @param {string|number} [communityId]
+ * @returns {boolean}
+ */
+export const isTopicInCommunity = (topic, communityId) => {
+  if (!topic) return false
+  if (communityId === undefined || communityId === null) return true
+  const topicLang = topic.languageCommunity ?? topic.LanguageCommunity
+  if (topicLang === undefined || topicLang === null) return true
+  if (isAllCommunityValue(topicLang)) return true
+  const targetId = toStrictCommunityId(communityId)
+  if (!targetId) return false
+  return toStrictCommunityId(topicLang) === targetId
+}
+
+/**
  * Normalizes a topic title into a single-leading-hash display tag.
  * "##生活" -> "#生活", "生活" -> "#生活", "" -> "".
  *

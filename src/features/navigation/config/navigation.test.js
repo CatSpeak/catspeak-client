@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { FEATURES } from "@/shared/config/featureFlags"
 import {
   dockNavGroups,
   getActiveDockSection,
@@ -147,20 +146,29 @@ describe("My Events navigation entry", () => {
     "onlineClassroom",
   )
 
-  it("adds myEvents right after myCalendar for Students", () => {
+  it("exposes exactly one myEvents with the upcoming-calendar indicator for Students", () => {
     const keys = studentGroup.items.map((item) => item.key)
-    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("myCalendar") + 1)
+    const studentEvents = studentGroup.items.filter(
+      (entry) => entry.key === "myEvents",
+    )
 
-    const item = studentGroup.items.find((entry) => entry.key === "myEvents")
-    expect(item.path).toBe("/workspace/events")
-    expect(item.icon).toBeTruthy()
+    expect(keys).not.toContain("myCalendar")
+    expect(studentEvents).toHaveLength(1)
+    expect(studentEvents[0].path).toBe("/workspace/events")
+    expect(studentEvents[0].icon).toBeTruthy()
+    expect(studentEvents[0].indicator).toBe("hasUpcomingCalendar")
   })
 
-  it("adds myEvents right after classSchedule for Teachers", () => {
+  it("exposes exactly one myEvents for Teachers", () => {
     const keys = teacherGroup.items.map((item) => item.key)
-    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("classSchedule") + 1)
+    const teacherEvents = teacherGroup.items.filter(
+      (entry) => entry.key === "myEvents",
+    )
 
-    const item = teacherGroup.items.find((entry) => entry.key === "myEvents")
+    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("classSchedule") + 1)
+    expect(teacherEvents).toHaveLength(1)
+
+    const item = teacherEvents[0]
     expect(item.path).toBe("/workspace/events")
     expect(
       isNavItemVisible(item, {
@@ -296,7 +304,6 @@ describe("[BUG-10] workspace navigation for guests", () => {
   const learnerItemKeys = [
     "myLearning",
     "vocabularyGalaxy",
-    "myCalendar",
     "myEvents",
     "myRooms",
     "recordings",
@@ -404,8 +411,9 @@ describe("BA-TASK-04: grouped workspace navigation", () => {
     expect(byKey("teachingRooms")[0].indicator).toBe("hasActiveRoom")
     expect(byKey("recordings")[0].badge).toBe("recordingsCount")
     expect(byKey("sessionRecordings")[0].badge).toBe("recordingsCount")
-    expect(byKey("vocabularyGalaxy")[0].badge).toBe("vocabCount")
-    expect(byKey("myCalendar")[0].indicator).toBe("hasUpcomingCalendar")
+    expect(byKey("vocabularyGalaxy")[0].badge).toBeUndefined()
+    expect(byKey("myCalendar")).toHaveLength(0)
+    expect(byKey("myEvents")[0].indicator).toBe("hasUpcomingCalendar")
     expect(byKey("classSchedule")[0].indicator).toBe("hasUpcomingCalendar")
     expect(byKey("pointsAndOffers")[0].badgeFormat).toBe("points")
   })

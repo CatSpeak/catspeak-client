@@ -106,6 +106,15 @@ describe("ISS-22/ISS-45/ISS-61: routesConfig structure", () => {
     expect(route.element.props.replace).toBe(true)
   })
 
+  it("redirects /workspace/my-calendar to the events hub calendar view", () => {
+    const [route] = findByPath("my-calendar")
+
+    expect(route).toBeTruthy()
+    expect(route.element.type).toBe(Navigate)
+    expect(route.element.props.to).toBe("/workspace/events?view=calendar")
+    expect(route.element.props.replace).toBe(true)
+  })
+
   it("restores /workspace/events as a guest-gated hub for Students and Teachers", () => {
     const [route] = findByPath("events")
 

@@ -193,6 +193,11 @@ export const authApi = baseApi.injectEndpoints({
           }
 
           const existingUser = currentAuth.user || {}
+          const resolvedAvatar =
+            rawProfile.avatarImageUrl ??
+            rawProfile.avatarUrl ??
+            existingUser.avatarImageUrl ??
+            existingUser.avatarUrl
           const hydratedUser = {
             ...existingUser,
             ...rawProfile,
@@ -200,6 +205,12 @@ export const authApi = baseApi.injectEndpoints({
               rawProfile.accountId ?? rawProfile.id ?? existingUser.accountId,
             accountType:
               rawProfile.accountType ?? existingUser.accountType ?? "Student",
+            ...(resolvedAvatar !== undefined
+              ? {
+                  avatarImageUrl: resolvedAvatar,
+                  avatarUrl: resolvedAvatar,
+                }
+              : {}),
           }
 
           const CORE_FIELDS = [
@@ -208,7 +219,9 @@ export const authApi = baseApi.injectEndpoints({
             "roleName",
             "username",
             "fullName",
+            "nickname",
             "avatarImageUrl",
+            "avatarUrl",
           ]
 
           // R1-2: Redux may still hold the user after another tab cleared

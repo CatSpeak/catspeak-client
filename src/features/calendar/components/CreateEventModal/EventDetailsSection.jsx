@@ -2,7 +2,8 @@ import TextInput from "@/shared/components/ui/inputs/TextInput";
 import Dropdown from "@/shared/components/ui/Dropdown";
 import AddressAutocomplete from "./AddressAutocomplete";
 import { COMMUNITY_CODES } from "../../utils/community";
-import { useEffect } from "react";
+import { getTopicLabel, getTopicSubtitle } from "../../utils/discoveryUtils";
+import { useEffect, useMemo } from "react";
 import {
   googleMapsSearchUrl,
   isUrl,
@@ -24,6 +25,10 @@ const EventDetailsSection = ({
   eventColor,
   community,
   onCommunityChange,
+  eventTopicId,
+  onEventTopicChange,
+  topics = EMPTY_LIST,
+  isEditMode = false,
   countryId,
   onCountryIdChange,
   cityId,
@@ -39,8 +44,32 @@ const EventDetailsSection = ({
   isOnline,
   errors = {},
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const cal = t.calendar;
+  const discovery = cal?.discovery || {};
+
+  const topicOptions = useMemo(() => {
+    const list = Array.isArray(topics) ? topics : [];
+    return list.reduce((options, topic) => {
+      const rawId =
+        topic?.id ?? topic?.eventTopicId ?? topic?.topicId ?? topic?.value;
+      if (rawId === null || rawId === undefined || rawId === "") {
+        return options;
+      }
+      const rawSlug = topic?.slug ?? topic?.topicSlug ?? topic?.value ?? rawId;
+      const slug = String(rawSlug ?? "")
+        .trim()
+        .toLowerCase();
+      const baseLabel = slug ? getTopicLabel(slug, t) : "";
+      const label = baseLabel || topic?.name || topic?.label || String(rawId);
+      const subtitle = slug ? getTopicSubtitle(slug, language, t) : null;
+      options.push({
+        value: String(rawId),
+        label: subtitle ? `${label} · ${subtitle}` : label,
+      });
+      return options;
+    }, []);
+  }, [language, t, topics]);
 
   const { data: countries = EMPTY_LIST, isLoading: isCountriesLoading } =
     useGetCountriesQuery();
@@ -107,6 +136,69 @@ const EventDetailsSection = ({
             className="w-full"
             roundedClass="rounded-xl"
           />
+        </div>
+      </div>
+
+      {/* Event Topic */}
+      <div className="flex items-start max-[425px]:flex-col max-[425px]:gap-1">
+        <label
+          htmlFor="event-topic-select"
+          className="w-[150px] shrink-0 pt-[10px] max-[425px]:pt-0 max-[425px]:w-full"
+        >
+          {discovery.topicLabel || "Topic"}
+          {!isEditMode && (
+            <span className="ml-0.5 text-red-500" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
+        <div className="flex-1 flex flex-col w-full min-w-0">
+          <select
+            id="event-topic-select"
+            value={String(eventTopicId ?? "")}
+            onChange={(e) => onEventTopicChange?.(e.target.value)}
+            aria-required={!isEditMode}
+            aria-invalid={Boolean(errors.eventTopicId)}
+            aria-describedby={
+              errors.eventTopicId
+                ? "event-topic-error"
+                : isEditMode
+                  ? "event-topic-hint"
+                  : undefined
+            }
+            className={`min-h-[44px] w-full rounded-xl border bg-white px-3 text-sm text-neutral-900 outline-none transition-colors focus:border-[#990011] dark:bg-[#242424] dark:text-white dark:focus:border-red-400 ${
+              errors.eventTopicId
+                ? "border-red-500 dark:border-red-400"
+                : "border-[#C6C6C6] dark:border-[#3F3F3F]"
+            }`}
+          >
+            <option value="">
+              {discovery.topicPlaceholder || "Select a topic"}
+            </option>
+            {topicOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {errors.eventTopicId && (
+            <span
+              id="event-topic-error"
+              role="alert"
+              className="mt-1 text-xs text-red-500 dark:text-red-400"
+            >
+              {errors.eventTopicId}
+            </span>
+          )}
+          {isEditMode && !errors.eventTopicId && (
+            <span
+              id="event-topic-hint"
+              className="mt-1 text-xs text-neutral-500 dark:text-neutral-400"
+            >
+              {discovery.topicHintLegacy ||
+                "Topics help learners discover your event more easily."}
+            </span>
+          )}
         </div>
       </div>
 

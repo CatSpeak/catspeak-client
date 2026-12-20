@@ -6,6 +6,7 @@ const TeacherHomeTab = ({ teacherAccountId, isOwnProfile, onNavigateToFriends })
     targetAccountId={teacherAccountId}
     isOwnProfile={isOwnProfile}
     onNavigateToFriends={onNavigateToFriends}
+    hideSidebar={true}
   />
 )
 

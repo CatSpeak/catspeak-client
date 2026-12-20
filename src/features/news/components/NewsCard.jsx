@@ -16,7 +16,11 @@ import {
   normalizeReactions,
   getTotalReactionsCount,
 } from "../utils/reactionUtils"
-import { formatTopicTag, getCommunityLanguageId } from "../utils/newsUtils"
+import {
+  formatTopicTag,
+  getCommunityLanguageId,
+  isTopicInCommunity,
+} from "../utils/newsUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import { formatCountUnit } from "@/shared/utils/pluralize"
 
@@ -80,11 +84,9 @@ const NewsCard = ({ news }) => {
 
   const communityTopics = useMemo(() => {
     const topics = Array.isArray(news.topics) ? news.topics : []
-    return topics.filter((topic) => {
-      const topicLang = topic?.languageCommunity ?? topic?.LanguageCommunity
-      if (topicLang === undefined || topicLang === null) return true
-      return getCommunityLanguageId(topicLang) === currentCommunityId
-    })
+    return topics.filter((topic) =>
+      isTopicInCommunity(topic, currentCommunityId),
+    )
   }, [news.topics, currentCommunityId])
 
   const fallbackCategoryLabel = useMemo(() => {
