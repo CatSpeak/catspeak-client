@@ -18,6 +18,16 @@ vi.mock("@/features/courses/components/RoleSwitcher", () => ({
   useRoleOverride: () => ({ isTeacher: state.isTeacher }),
 }))
 
+vi.mock("@/shared/hooks/useTimezone", () => ({
+  useTimezone: () => ({
+    userTimeZone: "Asia/Ho_Chi_Minh",
+    getZoneDateStr: (d) => {
+      const date = d instanceof Date ? d : new Date(d)
+      return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10)
+    },
+  }),
+}))
+
 vi.mock("@/features/auth", () => ({
   useAuth: () => ({
     user: state.userId ? { accountId: state.userId, id: state.userId } : null,

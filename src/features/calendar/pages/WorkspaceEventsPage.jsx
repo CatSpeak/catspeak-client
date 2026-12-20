@@ -119,8 +119,10 @@ const WorkspaceEventsPage = () => {
           <MyCalendarView
             viewType={calMode}
             date={date}
+            filterRaw={filter}
             onChangeView={setCalMode}
             onChangeDate={setDate}
+            onChangeFilter={setFilter}
           />
         )}
       </div>

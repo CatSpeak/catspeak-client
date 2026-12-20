@@ -598,4 +598,15 @@ export default {
     "Sự kiện bạn tạo, đăng ký hoặc đã lưu sẽ hiển thị tại đây.",
   workspaceOrganizerLabel: "Người tổ chức",
   workspaceTeacherBadge: "Giảng viên",
+  // Unified Calendar View (Ticket 3)
+  calWaitlistShort: "Chờ #{pos}",
+  calWaitlistLabel: "Chờ",
+  calSavedLabel: "Đã lưu",
+  calViewSwitchAria: "Chọn chế độ xem lịch",
+  calFilterButtonAria: "Mở bộ lọc lịch",
+  calMoreEvents: "+{count} khác",
+  calJumpTodayAria: "Chuyển về hôm nay",
+  calSelectDayAria: "Chọn ngày {date}",
+  calInPerson: "Trực tiếp",
+  calAllDay: "Cả ngày",
 };

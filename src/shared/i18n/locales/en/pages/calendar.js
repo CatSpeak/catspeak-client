@@ -592,5 +592,16 @@ export default {
     "Events you create, register for, or save will appear here.",
   workspaceOrganizerLabel: "Organizer",
   workspaceTeacherBadge: "Teacher",
+  // Unified Calendar View (Ticket 3)
+  calWaitlistShort: "Wait #{pos}",
+  calWaitlistLabel: "Waitlist",
+  calSavedLabel: "Saved",
+  calViewSwitchAria: "Select calendar view",
+  calFilterButtonAria: "Open calendar filters",
+  calMoreEvents: "+{count} more",
+  calJumpTodayAria: "Jump to today",
+  calSelectDayAria: "Select {date}",
+  calInPerson: "In-person",
+  calAllDay: "All day",
 };
 

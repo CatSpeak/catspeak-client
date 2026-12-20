@@ -1,51 +1,59 @@
 import React, { useState, useMemo, useEffect, useRef } from "react"
 import dayjs from "dayjs"
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import { IconButton } from "@/shared/components/ui/buttons"
 import EventBlock from "./EventBlock"
 import EventBlockDetail from "./EventBlockDetail"
 import CalendarDayView from "./CalendarDayView"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import {
-  HOURS,
-  WEEK_DAY_KEYS,
-} from "@/features/calendar/data/calendarConstants"
+import { HOURS, WEEK_DAY_KEYS } from "@/features/calendar/data/calendarConstants"
 import {
   parseEventsForDay,
   layoutEventClusters,
 } from "@/features/calendar/utils/eventLayoutUtils"
 
+const formatGmtOffset = (userTimeZone) => {
+  try {
+    const offset = dayjs().tz(userTimeZone).utcOffset() / 60
+    const sign = offset >= 0 ? "+" : ""
+    return `GMT ${sign}${Number.isInteger(offset) ? offset : offset.toFixed(1)}`
+  } catch {
+    return userTimeZone
+  }
+}
+
+const formatDaySelectAria = (t, dateLabel) => {
+  const template = t?.calendar?.calSelectDayAria || "Chọn ngày {date}"
+  return template.replace(/\{\{?date\}?\}/g, dateLabel)
+}
+
 const CalendarWeekView = ({
   currentDate,
   selectedDate,
-  events,
-  onPrev,
-  onNext,
+  selectedDateStr,
+  events = [],
   onSelectDate,
+  onSelectDay,
+  onSelectEvent,
 }) => {
-  const { formatScheduleDays, parseIsoToZoneDate, getZoneDateStr, formatTime, userTimeZone } =
-    useTimezone()
-  const tzLabel = (() => {
-    try {
-      const offset = dayjs().tz(userTimeZone).utcOffset() / 60
-      const sign = offset >= 0 ? "+" : ""
-      return `GMT ${sign}${Number.isInteger(offset) ? offset : offset.toFixed(1)}`
-    } catch {
-      return userTimeZone
-    }
-  })()
+  const {
+    formatScheduleDays,
+    parseIsoToZoneDate,
+    getZoneDateStr,
+    formatTime,
+    userTimeZone,
+  } = useTimezone()
   const { t } = useLanguage()
 
-  // Use formatScheduleDays to translate each day correctly according to language/timezone shifts
-  const DAY_LABELS = WEEK_DAY_KEYS.map((day) => formatScheduleDays([day]))
-
+  const tzLabel = formatGmtOffset(userTimeZone)
+  const dayLabels = WEEK_DAY_KEYS.map((day) => formatScheduleDays([day]))
   const daysInMonth = currentDate.daysInMonth()
-  const [selectedEvent, setSelectedEvent] = useState(null)
-  const [expandedDayStr, setExpandedDayStr] = useState(null)
 
-  const getWeekDates = useMemo(() => {
-    const validSelectedDate = Math.min(selectedDate, daysInMonth)
+  const [detailEvent, setDetailEvent] = useState(null)
+  const [expandedDayStr, setExpandedDayStr] = useState(null)
+  const scrollRef = useRef(null)
+
+  const weekDates = useMemo(() => {
+    const validSelectedDate = Math.min(selectedDate || 1, daysInMonth)
     const targetDate = currentDate.date(validSelectedDate)
     const dayOfWeek = targetDate.day()
     const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1 // Monday start
@@ -55,141 +63,172 @@ const CalendarWeekView = ({
       const d = startOfWeek.add(i, "day")
       return {
         day: d.date(),
-        isCurrentMonth: d.month() === currentDate.month(),
+        isCurrentMonth:
+          d.month() === currentDate.month() && d.year() === currentDate.year(),
         dateStr: d.format("YYYY-MM-DD"),
         formatted: d.format("D/M"),
       }
     })
   }, [currentDate, selectedDate, daysInMonth])
 
-  const weekDates = getWeekDates
+  const effectiveExpandedDayStr =
+    !onSelectDay &&
+    expandedDayStr &&
+    weekDates.some((d) => d.dateStr === expandedDayStr)
+      ? expandedDayStr
+      : null
+
   const todayStr = getZoneDateStr(new Date())
   const currentTime = formatTime(new Date())
   const [zoneHour, zoneMinute] = currentTime.split(":").map(Number)
   const currentHour = Number.isFinite(zoneHour) ? zoneHour : 0
   const currentMin = Number.isFinite(zoneMinute) ? zoneMinute : 0
-  const scrollRef = useRef(null)
-
-  if (expandedDayStr && !weekDates.some((d) => d.dateStr === expandedDayStr)) {
-    setExpandedDayStr(null)
-  }
 
   const isCurrentWeek = weekDates.some((d) => d.dateStr === todayStr)
-  const showCurrentTime = isCurrentWeek
+  const todayColIndex = weekDates.findIndex((d) => d.dateStr === todayStr)
+  const currentMinutesRef = useRef(currentHour * 60 + currentMin)
+  const currentDateKey = currentDate?.format?.("YYYY-MM-DD") || ""
 
   useEffect(() => {
-    if (expandedDayStr) return
+    currentMinutesRef.current = currentHour * 60 + currentMin
+  }, [currentHour, currentMin])
+
+  useEffect(() => {
+    if (effectiveExpandedDayStr) return
     const node = scrollRef.current
     if (!node) return
-    const targetMinutes = showCurrentTime ? currentHour * 60 + currentMin : 7 * 60
+    const targetMinutes = isCurrentWeek ? currentMinutesRef.current : 7 * 60
     node.scrollTop = Math.max(0, targetMinutes - 60)
-  }, [expandedDayStr, showCurrentTime, currentHour, currentMin])
+  }, [effectiveExpandedDayStr, isCurrentWeek, currentDateKey])
+
+  const handleDayClick = (dateObj) => {
+    if (onSelectDay) {
+      onSelectDay(dateObj.dateStr)
+      if (dateObj.isCurrentMonth && onSelectDate) {
+        onSelectDate(dateObj.day)
+      }
+      return
+    }
+    if (effectiveExpandedDayStr === dateObj.dateStr) {
+      setExpandedDayStr(null)
+    } else {
+      setExpandedDayStr(dateObj.dateStr)
+      if (dateObj.isCurrentMonth && onSelectDate) {
+        onSelectDate(dateObj.day)
+      }
+    }
+  }
 
   return (
     <div className="w-full h-full min-h-0 overflow-x-auto scrollbar-app">
-      <div className="flex flex-col min-w-[700px] h-full min-h-0">
-        {/* Week Header */}
-        <div className="py-4 px-1 flex border-b border-border dark:border-[#3F3F3F] pb-4 items-center relative">
-          <div className="flex items-center shrink-0">
-            <IconButton
-              onClick={onPrev}
-              variant="ghost"
-              title={t.calendar?.prevWeek || "Tuần trước"}
-            >
-              <ChevronLeft />
-            </IconButton>
+      <div className="flex flex-col min-w-[680px] h-full min-h-0">
+        {/* Monday-Sunday Week Header */}
+        <div className="flex items-center border-b border-zinc-200/80 dark:border-zinc-800 py-2.5 bg-white dark:bg-[#1A1A1A] shrink-0">
+          <div className="w-16 shrink-0 flex items-center justify-center px-1">
             <span
-              className="text-[11px] font-medium text-gray-400 dark:text-neutral-500 w-12 text-center truncate"
+              className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 text-center truncate"
               title={userTimeZone}
             >
               {tzLabel}
             </span>
           </div>
 
-          {weekDates.map((dateObj, idx) => {
-            const isToday = dateObj.dateStr === todayStr
-            const isExpanded = expandedDayStr === dateObj.dateStr
-            const isActive = isExpanded || (!expandedDayStr && isToday)
+          <div className="flex-1 grid grid-cols-7">
+            {weekDates.map((dateObj, idx) => {
+              const isToday = dateObj.dateStr === todayStr
+              const isSelected = effectiveExpandedDayStr
+                ? effectiveExpandedDayStr === dateObj.dateStr
+                : selectedDateStr
+                  ? dateObj.dateStr === selectedDateStr
+                  : dateObj.isCurrentMonth && dateObj.day === selectedDate
 
-            return (
-              <div
-                key={idx}
-                className="flex-1 flex flex-col items-center gap-1 cursor-pointer group"
-                onClick={() => {
-                  if (expandedDayStr === dateObj.dateStr) {
-                    setExpandedDayStr(null)
-                  } else {
-                    setExpandedDayStr(dateObj.dateStr)
-                    if (onSelectDate) {
-                      onSelectDate(dateObj.day)
-                    }
-                  }
-                }}
-              >
-                <div
-                  className={`min-w-[64px] h-12 px-4 flex items-center justify-center rounded-full border text-sm font-semibold tracking-wider transition-all duration-200 ${isActive ? "bg-cath-red-700 text-white border-transparent shadow-sm" : "text-black dark:text-neutral-200 border-transparent hover:bg-primaryBg dark:hover:bg-[#3D3D3D]"}`}
+              return (
+                <button
+                  key={dateObj.dateStr}
+                  type="button"
+                  onClick={() => handleDayClick(dateObj)}
+                  aria-label={formatDaySelectAria(t, dateObj.formatted)}
+                  aria-pressed={isSelected}
+                  className="min-h-[44px] py-1 flex flex-col items-center justify-center gap-1 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)] transition-colors"
                 >
-                  <span className="hidden sm:inline">{DAY_LABELS[idx]}</span>
-                  <span className="sm:hidden">
-                    {t.calendar?.weekDaysShort?.[idx] || DAY_LABELS[idx]}
+                  <span
+                    className={`text-[11px] font-semibold uppercase tracking-wider ${
+                      isToday || isSelected
+                        ? "text-[var(--cath-red-accessible)]"
+                        : "text-zinc-500 dark:text-zinc-400"
+                    }`}
+                  >
+                    <span className="hidden sm:inline">{dayLabels[idx]}</span>
+                    <span className="sm:hidden">
+                      {t?.calendar?.weekDaysShort?.[idx] || dayLabels[idx]}
+                    </span>
                   </span>
-                </div>
-                <div
-                  className={`text-base font-medium text-gray-600 dark:text-neutral-400`}
-                >
-                  {dateObj.formatted}
-                </div>
-              </div>
-            )
-          })}
 
-          <IconButton
-            onClick={onNext}
-            variant="ghost"
-            title={t.calendar?.nextWeek || "Tuần sau"}
-          >
-            <ChevronRight />
-          </IconButton>
+                  <span
+                    className={`w-9 h-9 rounded-full inline-flex items-center justify-center text-sm font-semibold transition-all ${
+                      isToday
+                        ? `bg-[var(--cath-primary)] text-white shadow-sm ${
+                            isSelected
+                              ? "ring-2 ring-offset-2 ring-[var(--cath-red-accessible)] dark:ring-offset-[#1A1A1A]"
+                              : ""
+                          }`
+                        : isSelected
+                          ? "ring-2 ring-[var(--cath-red-accessible)] text-[var(--cath-red-accessible)] bg-rose-50/60 dark:bg-rose-950/30"
+                          : "text-zinc-800 dark:text-zinc-200 group-hover:bg-zinc-100 dark:group-hover:bg-zinc-800"
+                    }`}
+                  >
+                    {dateObj.day}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         {/* Body */}
-        {expandedDayStr ? (
+        {effectiveExpandedDayStr ? (
           <CalendarDayView
-            targetDate={dayjs(expandedDayStr)}
+            targetDate={dayjs(effectiveExpandedDayStr)}
             events={events}
             hideHeader={true}
           />
         ) : (
           <div
             ref={scrollRef}
-            className="pl-4 flex-1 overflow-y-auto relative mt-4 scrollbar-app"
+            className="flex-1 overflow-y-auto relative scrollbar-app"
           >
-            <div className="flex relative pt-3">
-              {/* Y-Axis */}
-              <div className="w-16 flex flex-col shrink-0">
+            <div className="flex relative pt-3 pb-4">
+              {/* Y-Axis Hours */}
+              <div className="w-16 flex flex-col shrink-0 select-none">
+                {HOURS.map((hour) => {
+                  const isCurrentHour = isCurrentWeek && hour === currentHour
+                  return (
+                    <div
+                      key={hour}
+                      className={`h-[60px] pr-2 text-right text-xs relative -top-2 ${
+                        isCurrentHour
+                          ? "text-[var(--cath-red-accessible)] font-semibold"
+                          : "text-zinc-400 dark:text-zinc-500 font-medium"
+                      }`}
+                    >
+                      {hour}:00
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* 7-Day Grid & Events */}
+              <div className="flex-1 relative">
                 {HOURS.map((hour) => (
                   <div
                     key={hour}
-                    className="h-[60px] text-xs text-gray-400 dark:text-neutral-500 font-medium relative -top-2"
-                  >
-                    {hour}:00
-                  </div>
-                ))}
-              </div>
-
-              {/* Horizontal Lines */}
-              <div className="flex-1 relative">
-                {HOURS.map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-[60px] border-t border-[#F5F5F5] dark:border-[#272727] w-full"
+                    className="h-[60px] border-t border-zinc-100 dark:border-zinc-800 w-full"
                   />
                 ))}
 
-                {/* Events Overlay */}
-                <div className="absolute inset-0 flex pointer-events-none z-10">
-                  {weekDates.map((dateObj, colIdx) => {
-                    // Use shared utils for event parsing and layout
+                {/* Day Columns & Events */}
+                <div className="absolute inset-0 grid grid-cols-7 pointer-events-none z-10">
+                  {weekDates.map((dateObj) => {
                     const parsedEvents = parseEventsForDay(
                       events,
                       dateObj.dateStr,
@@ -199,8 +238,8 @@ const CalendarWeekView = ({
 
                     return (
                       <div
-                        key={colIdx}
-                        className="flex-1 relative pointer-events-auto border-r border-[#F5F5F5] dark:border-[#272727] last:border-r-0"
+                        key={dateObj.dateStr}
+                        className="relative pointer-events-auto border-r border-zinc-100 dark:border-zinc-800 last:border-r-0"
                       >
                         {parsedEvents.map((pEv) => (
                           <EventBlock
@@ -210,35 +249,51 @@ const CalendarWeekView = ({
                             height={pEv.durationMinutes}
                             width={pEv.width}
                             left={pEv.left}
-                            onClick={() => setSelectedEvent(pEv.event)}
+                            onClick={() => {
+                              if (onSelectEvent) {
+                                onSelectEvent(pEv.event)
+                              } else {
+                                setDetailEvent(pEv.event)
+                              }
+                            }}
                           />
                         ))}
                       </div>
                     )
                   })}
                 </div>
-              </div>
 
-              {/* Current Time Line */}
-              {showCurrentTime && (
-                <div
-                  className="absolute left-0 right-0 border-t border-red-500 flex items-center pointer-events-none z-[5]"
-                  style={{ top: `${currentHour * 60 + currentMin}px` }}
-                >
-                  <span className="absolute text-xs font-bold text-red-500 bg-white dark:bg-[#1A1A1A] pr-1">
-                    {currentTime}
-                  </span>
-                </div>
-              )}
+                {/* Current Time Indicator */}
+                {isCurrentWeek && (
+                  <div
+                    className="absolute left-0 right-0 border-t border-[var(--cath-red-accessible)] flex items-center pointer-events-none z-20"
+                    style={{ top: `${currentHour * 60 + currentMin}px` }}
+                  >
+                    <span className="absolute -left-14 -translate-y-1/2 px-1.5 py-0.5 rounded-full bg-[var(--cath-red-accessible)] text-white text-[10px] font-bold leading-none shadow-sm">
+                      {currentTime}
+                    </span>
+                    {todayColIndex >= 0 && (
+                      <span
+                        className="absolute -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[var(--cath-red-accessible)]"
+                        style={{
+                          left: `calc(${(todayColIndex * 100) / 7}% - 5px)`,
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        <EventBlockDetail
-          open={!!selectedEvent}
-          event={selectedEvent}
-          onClose={() => setSelectedEvent(null)}
-        />
+        {!onSelectEvent && (
+          <EventBlockDetail
+            open={!!detailEvent}
+            event={detailEvent}
+            onClose={() => setDetailEvent(null)}
+          />
+        )}
       </div>
     </div>
   )
