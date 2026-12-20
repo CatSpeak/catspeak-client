@@ -82,8 +82,18 @@ vi.mock("../components/CompletedClass", () => ({
   default: () => <div data-testid="completed-tab" />,
 }))
 vi.mock("@/features/courses/components/teacher-profile/TeacherProfileView", () => ({
-  default: ({ slugOrId, showBreadcrumbs }) => (
-    <div data-testid="teacher-profile-view" data-slug={slugOrId}>
+  default: ({
+    slugOrId,
+    showBreadcrumbs,
+    accountIdOverride,
+    isOwnProfileOverride,
+  }) => (
+    <div
+      data-testid="teacher-profile-view"
+      data-slug={slugOrId}
+      data-account-id={accountIdOverride ?? ""}
+      data-own={String(isOwnProfileOverride)}
+    >
       {showBreadcrumbs ? "breadcrumbs" : "no-breadcrumbs"}
     </div>
   ),
@@ -210,6 +220,8 @@ describe("Q1: Teacher accounts render the unified TeacherProfileView", () => {
 
     expect(view).toBeTruthy()
     expect(view.getAttribute("data-slug")).toBe("nguyen-van-a-446")
+    expect(view.getAttribute("data-account-id")).toBe("446")
+    expect(view.getAttribute("data-own")).toBe("true")
     expect(view.textContent).toContain("no-breadcrumbs")
   })
 

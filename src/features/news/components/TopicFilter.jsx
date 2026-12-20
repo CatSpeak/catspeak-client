@@ -7,6 +7,7 @@ import {
   formatTopicTag,
   getCommunityName,
   getCommunityLanguageId,
+  isTopicInCommunity,
 } from "../utils/newsUtils";
 import ChipFilter from "@/shared/components/ChipFilter";
 
@@ -16,6 +17,7 @@ const TopicFilter = ({
   onTopicChange,
   onPendingChange,
   languageCommunity: propLanguageCommunity,
+  postType,
   topicsData: propTopicsData,
   isLoading: propIsLoading,
   className = "",
@@ -46,6 +48,8 @@ const TopicFilter = ({
     useGetTopicsQuery(
       {
         languageCommunity: resolvedLanguageCommunity,
+        postType,
+        onlyWithPosts: true,
         page: 1,
         pageSize: 100,
       },
@@ -66,15 +70,9 @@ const TopicFilter = ({
     ) {
       return list;
     }
-    return list.filter((topic) => {
-      const topicLang = topic.languageCommunity ?? topic.LanguageCommunity;
-      // Missing community = legacy/shared topic: keep it visible.
-      if (topicLang === undefined || topicLang === null) return true;
-      // Topics flagged All/0 are shared across every community feed.
-      const normalized = String(topicLang).trim().toLowerCase();
-      if (normalized === "0" || normalized === "all") return true;
-      return getCommunityLanguageId(topicLang) === resolvedLanguageCommunity;
-    });
+    return list.filter((topic) =>
+      isTopicInCommunity(topic, resolvedLanguageCommunity),
+    );
   }, [topicsData, resolvedLanguageCommunity]);
 
   // 2. Local selection state for instant snappy UI feedback

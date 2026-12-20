@@ -78,6 +78,7 @@ export default {
     settingsButton: "講師プロフィール設定",
     studiedAt: "学歴",
     fromCountry: "出身",
+    nationality: "国籍",
     message: "メッセージ",
     report: "報告",
     stats: {
@@ -135,6 +136,7 @@ export default {
     classFull: "満席",
     remainingSlots: "残り{{remaining}}/{{capacity}}席",
     roomSize: "定員",
+    studentsInRoom: "{{enrolled}}/{{capacity}}名",
     level: "レベル",
     enrollmentDeadline: "募集締切",
     format: "形式",

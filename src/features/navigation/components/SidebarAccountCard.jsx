@@ -6,6 +6,8 @@ import { getUserAvatarUrl, getUserDisplayName } from "@/shared/utils/userIdentit
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useAuth } from "@/features/auth"
+import { useGetProfileQuery } from "@/store/api/authApi"
+import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useSidebarBadges } from "../hooks/useSidebarBadges"
 
@@ -14,10 +16,16 @@ const normalizePath = (path) => path.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
 const SidebarAccountCard = () => {
   const { pathname } = useLocation()
   const { t } = useLanguage()
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, user: authUser } = useAuth()
   const { isTeacher } = useRoleOverride()
   const { openAuthModal } = useAuthModal()
   const { isPro, isOnline } = useSidebarBadges({ isAuthenticated, isTeacher })
+  const { data: accountProfileResponse } = useGetProfileQuery(undefined, {
+    skip: !isAuthenticated,
+  })
+  const { data: userProfileResponse } = useGetUserProfileQuery(undefined, {
+    skip: !isAuthenticated,
+  })
 
   const nav = t.nav || {}
 
@@ -46,6 +54,23 @@ const SidebarAccountCard = () => {
         </button>
       </div>
     )
+  }
+
+  const accountProfile =
+    accountProfileResponse?.data ?? accountProfileResponse ?? null
+  const detailedProfile =
+    userProfileResponse?.data ?? userProfileResponse ?? null
+  const authAccountId = authUser?.accountId ?? authUser?.id ?? authUser?.userId
+  const matchesAuthAccount = (candidate) => {
+    if (!candidate || typeof candidate !== "object") return false
+    const candidateId = candidate.accountId ?? candidate.id ?? candidate.userId
+    if (authAccountId == null || candidateId == null) return true
+    return String(candidateId) === String(authAccountId)
+  }
+  const user = {
+    ...(authUser ?? {}),
+    ...(matchesAuthAccount(accountProfile) ? accountProfile : {}),
+    ...(matchesAuthAccount(detailedProfile) ? detailedProfile : {}),
   }
 
   const accountId = user?.accountId ?? user?.id ?? user?.userId ?? ""

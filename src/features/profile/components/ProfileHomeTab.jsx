@@ -10,6 +10,7 @@ const ProfileHomeTab = ({
   targetAccountId,
   isOwnProfile,
   onNavigateToFriends,
+  hideSidebar = false,
 }) => {
   const { t } = useLanguage()
 
@@ -69,10 +70,22 @@ const ProfileHomeTab = ({
   }
 
   return (
-    <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div
+      className={
+        hideSidebar
+          ? "w-full"
+          : "w-full grid grid-cols-1 lg:grid-cols-3 gap-4"
+      }
+    >
       {/* Main Content - Timeline */}
       <div
-        className={`space-y-2 ${isOwnProfile ? "lg:col-span-2" : "lg:col-span-3"}`}
+        className={`space-y-3 ${
+          hideSidebar
+            ? "w-full"
+            : isOwnProfile
+              ? "lg:col-span-2"
+              : "lg:col-span-3"
+        }`}
       >
         {isOwnProfile && <CreatePostBox onPostCreated={handlePostCreated} />}
 
@@ -129,12 +142,14 @@ const ProfileHomeTab = ({
       </div>
 
       {/* Right Column - Sidebar */}
-      <div className="hidden lg:block">
-        <ProfileSidebar
-          isOwnProfile={isOwnProfile}
-          onNavigateToFriends={onNavigateToFriends}
-        />
-      </div>
+      {!hideSidebar && (
+        <div className="hidden lg:block">
+          <ProfileSidebar
+            isOwnProfile={isOwnProfile}
+            onNavigateToFriends={onNavigateToFriends}
+          />
+        </div>
+      )}
     </div>
   )
 }

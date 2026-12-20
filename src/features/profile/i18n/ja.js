@@ -401,6 +401,8 @@ export default {
         share: "共有",
       },
       deleteConfirm: "この投稿を削除してもよろしいですか？",
+      deleteSuccess: "投稿を削除しました。",
+      deleteError: "投稿を削除できませんでした。もう一度お試しください。",
       document: "資料",
       seeMore: "もっと見る",
       showLess: "閉じる",

@@ -3,7 +3,12 @@ import Carousel from "@/shared/components/ui/Carousel"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getImageUrl } from "@/shared/utils/imageUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
-import { getTranslatedTimeAgo, formatTopicTag, getCommunityLanguageId } from "../utils/newsUtils"
+import {
+  getTranslatedTimeAgo,
+  formatTopicTag,
+  getCommunityLanguageId,
+  isTopicInCommunity,
+} from "../utils/newsUtils"
 import { formatCountUnit } from "@/shared/utils/pluralize"
 
 const NewsArticleHeader = ({ newsItem }) => {
@@ -45,11 +50,9 @@ const NewsArticleHeader = ({ newsItem }) => {
     t.news?.newsCard?.timeAgo,
   )
 
-  const communityTopics = (newsItem.topics || []).filter((topic) => {
-    const topicLang = topic?.languageCommunity ?? topic?.LanguageCommunity
-    if (topicLang === undefined || topicLang === null) return true
-    return getCommunityLanguageId(topicLang) === currentCommunityId
-  })
+  const communityTopics = (newsItem.topics || []).filter((topic) =>
+    isTopicInCommunity(topic, currentCommunityId),
+  )
 
   return (
     <header className="min-w-0 text-left">

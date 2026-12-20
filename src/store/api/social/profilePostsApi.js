@@ -117,7 +117,7 @@ export const profilePostsApi = socialApi.injectEndpoints({
                   (draft) => {
                     if (draft?.data && Array.isArray(draft.data)) {
                       draft.data = draft.data.filter(
-                        (p) => String(p.postId) !== String(postId),
+                        (p) => String(p.postId ?? p.id) !== String(postId),
                       )
                     }
                   },

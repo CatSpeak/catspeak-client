@@ -404,6 +404,8 @@ export default {
       deleteTitle: "删除帖子",
       deleteConfirm: "确定要删除这篇帖子吗？",
       deleteBtn: "删除",
+      deleteSuccess: "帖子已删除。",
+      deleteError: "无法删除帖子，请重试。",
       document: "文件",
       seeMore: "查看更多",
       showLess: "收起",

@@ -16,11 +16,20 @@ import {
 export const postsApi = socialApi.injectEndpoints({
   endpoints: (builder) => ({
     getTopics: builder.query({
-      query: ({ languageCommunity, keyword, page = 1, pageSize = 100 } = {}) => ({
+      query: ({
+        languageCommunity,
+        keyword,
+        postType,
+        onlyWithPosts,
+        page = 1,
+        pageSize = 100,
+      } = {}) => ({
         url: "/Topic",
         params: {
           languageCommunity,
           keyword,
+          postType,
+          onlyWithPosts,
           page,
           pageSize,
         },

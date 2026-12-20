@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react"
-import { Upload, Users } from "lucide-react"
+import { Hash, Upload, Users, X } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import ReelGrid from "../grid/ReelGrid"
 import ReelGridSkeleton from "../grid/ReelGridSkeleton"
@@ -16,6 +16,7 @@ export default function ForYouTab({
   onReelClick,
   onUploadClick,
   searchQuery = "",
+  onClearSearch,
 }) {
   const { t } = useLanguage()
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
@@ -37,7 +38,7 @@ export default function ForYouTab({
     isFetchingNextRef.current = false
   }, [searchQuery])
 
-  const [fetchReels, { data: feedResponse, isLoading, isFetching }] =
+  const [fetchReels, { isLoading, isFetching }] =
     useLazyGetReelsFeedQuery()
 
   const requestNextReels = useCallback(
@@ -209,6 +210,26 @@ export default function ForYouTab({
           </button>
         </div>
       </div>
+
+      {searchQuery ? (
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A] px-3.5 py-2">
+          <div className="flex items-center gap-2 min-w-0 text-sm text-slate-700 dark:text-neutral-200">
+            <Hash className="h-4 w-4 shrink-0 text-cath-red-700 dark:text-red-400" />
+            <span className="truncate font-semibold">{searchQuery}</span>
+          </div>
+          {onClearSearch && (
+            <button
+              type="button"
+              onClick={onClearSearch}
+              aria-label={t?.news?.clearSearch || "Xóa tìm kiếm"}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-[#3F3F3F] px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-[#272727] transition-colors cursor-pointer shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>{t?.news?.clearSearch || "Xóa lọc"}</span>
+            </button>
+          )}
+        </div>
+      ) : null}
 
       {isLoading && allReels.length === 0 ? (
         <ReelGridSkeleton />

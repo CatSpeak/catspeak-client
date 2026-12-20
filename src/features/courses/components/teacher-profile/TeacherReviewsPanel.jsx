@@ -94,7 +94,10 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+    <section
+      data-surface="floating-reviews"
+      className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xl shadow-slate-900/[0.06] dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:shadow-black/45 lg:sticky lg:top-6"
+    >
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
         <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -218,7 +221,7 @@ const TeacherReviewsPanel = ({ teacher, slugOrId, t, onViewAll }) => {
             return (
               <article
                 key={review.reviewId}
-                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-[#333333] dark:bg-[#222222]"
+                className="border-b border-slate-100 pb-4 last:border-b-0 last:pb-0 dark:border-[#2E2E2E]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">

@@ -6,7 +6,6 @@ import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGetExploreTeacherDetailQuery } from "@/store/api/exploreTeachersApi"
 import ProfileMaterialsTab from "@/features/profile/components/ProfileMaterialsTab"
-import CompletedClass from "@/features/profile/components/CompletedClass"
 import TeacherProfileHeader from "./TeacherProfileHeader"
 import TeacherOverviewTab from "./TeacherOverviewTab"
 import TeacherHomeTab from "./TeacherHomeTab"
@@ -15,12 +14,23 @@ import TeacherFriendsTab from "./TeacherFriendsTab"
 
 export const TEACHER_PROFILE_TABS = ["overview", "home", "courses", "friends"]
 
-export const resolveTeacherProfileTab = (searchParams) => {
-  const requested = searchParams?.get?.("tab")
-  return TEACHER_PROFILE_TABS.includes(requested) ? requested : "overview"
+const TEACHER_PROFILE_TAB_ALIASES = {
+  posts: "home",
+  activity: "home",
 }
 
-const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
+export const resolveTeacherProfileTab = (searchParams) => {
+  const requested = searchParams?.get?.("tab")
+  const normalized = TEACHER_PROFILE_TAB_ALIASES[requested] || requested
+  return TEACHER_PROFILE_TABS.includes(normalized) ? normalized : "overview"
+}
+
+const TeacherProfileView = ({
+  slugOrId,
+  showBreadcrumbs = true,
+  accountIdOverride = null,
+  isOwnProfileOverride = null,
+}) => {
   const { t } = useLanguage()
   const { user: authUser, isAuthenticated } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -41,11 +51,33 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
   }, [slugOrId])
 
   const teacher = response?.data ?? response ?? null
-  const teacherAccountId = teacher?.accountId
+  const authAccountId = authUser?.accountId ?? authUser?.id
+  const authSourceAccountId = authUser?.sourceAccountId
+  const rawTeacherAccountId = teacher?.accountId
+
+  const derivedIsOwnProfile =
+    Boolean(isAuthenticated && (accountIdOverride || rawTeacherAccountId)) &&
+    (
+      (accountIdOverride != null &&
+        Number(authAccountId) === Number(accountIdOverride)) ||
+      (rawTeacherAccountId != null &&
+        Number(authAccountId) === Number(rawTeacherAccountId)) ||
+      (authSourceAccountId != null &&
+        rawTeacherAccountId != null &&
+        authUser?.accountType === "Teacher" &&
+        Number(authSourceAccountId) === Number(rawTeacherAccountId))
+    )
 
   const isOwnProfile =
-    Boolean(isAuthenticated && teacherAccountId) &&
-    Number(authUser?.accountId ?? authUser?.id) === Number(teacherAccountId)
+    typeof isOwnProfileOverride === "boolean"
+      ? isOwnProfileOverride && Boolean(isAuthenticated)
+      : derivedIsOwnProfile
+
+  const socialAccountId =
+    accountIdOverride ??
+    (isOwnProfile && authUser?.accountType === "Teacher" && authAccountId != null
+      ? Number(authAccountId)
+      : rawTeacherAccountId)
 
   const activeTab = resolveTeacherProfileTab(searchParams)
   const sharedMaterialToken = searchParams.get("sharedMaterialToken")
@@ -121,7 +153,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
   ]
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-16 dark:bg-[#121212]">
+    <div className="min-h-screen bg-[#F6F7F8] pb-16 dark:bg-[#121212]">
       {showBreadcrumbs && (
         <div className="mx-auto max-w-6xl px-4 pb-4 pt-6 sm:px-6">
           <nav className="flex select-none items-center gap-2 text-xs font-medium text-slate-500 dark:text-gray-400">
@@ -149,7 +181,10 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-6 sm:px-6">
         <TeacherProfileHeader teacher={teacher} t={t} isOwnProfile={isOwnProfile} />
 
-        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200/90 bg-white px-2 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+        <div
+          role="tablist"
+          className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 dark:border-[#2E2E2E]"
+        >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id
             return (
@@ -159,7 +194,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleTabChange(tab.id)}
-                className={`relative flex-1 whitespace-nowrap px-4 py-3 text-sm font-bold transition-colors ${
+                className={`relative flex-1 whitespace-nowrap px-4 py-3.5 text-sm font-bold transition-colors ${
                   isActive
                     ? "text-[#990011] dark:text-[#FF6B6B]"
                     : "text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-white"
@@ -167,7 +202,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
               >
                 {tab.label}
                 {isActive && (
-                  <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#990011] dark:bg-[#FF6B6B]" />
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-full bg-[#990011] dark:bg-[#FF6B6B]" />
                 )}
               </button>
             )
@@ -185,7 +220,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
 
         {activeTab === "home" && (
           <TeacherHomeTab
-            teacherAccountId={teacherAccountId}
+            teacherAccountId={socialAccountId}
             isOwnProfile={isOwnProfile}
             onNavigateToFriends={() => {
               handleTabChange("friends")
@@ -194,22 +229,16 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
         )}
 
         {activeTab === "courses" && (
-          <div className="flex flex-col gap-8">
-            <TeacherCoursesTab
-              slugOrId={slugOrId}
-              isOwnProfile={isOwnProfile}
-              t={t}
-            />
-            <CompletedClass
-              targetAccountId={teacherAccountId}
-              isOwnProfile={isOwnProfile}
-            />
-          </div>
+          <TeacherCoursesTab
+            slugOrId={slugOrId}
+            isOwnProfile={isOwnProfile}
+            t={t}
+          />
         )}
 
         {activeTab === "friends" && (
           <TeacherFriendsTab
-            teacherAccountId={teacherAccountId}
+            teacherAccountId={socialAccountId}
             isOwnProfile={isOwnProfile}
             t={t}
           />
@@ -219,7 +248,7 @@ const TeacherProfileView = ({ slugOrId, showBreadcrumbs = true }) => {
         {hasMaterialSession && (
           <div className="hidden">
             <ProfileMaterialsTab
-              targetAccountId={teacherAccountId}
+              targetAccountId={socialAccountId}
               isOwnProfile={isOwnProfile}
             />
           </div>
