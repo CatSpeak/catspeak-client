@@ -108,6 +108,28 @@ vi.mock(
   () => ({ default: () => null }),
 )
 
+vi.mock("@/features/calendar/hooks/useCalendarEvents", () => ({
+  default: () => ({
+    filteredEvents: [],
+    eventsForSelectedDate: [],
+    classesOptions: [],
+    isLoading: false,
+  }),
+}))
+
+vi.mock("@/features/calendar/components/my-calendar/CalendarTab", () => ({
+  default: (props) => (
+    <div data-testid="calendar-tab" data-view-type={props.viewType}>
+      calendar view
+    </div>
+  ),
+}))
+
+vi.mock(
+  "@/features/calendar/components/my-calendar/DailyEventPanel",
+  () => ({ default: () => <div data-testid="daily-event-panel" /> }),
+)
+
 import WorkspaceEventsPage from "./WorkspaceEventsPage"
 
 const LocationProbe = () => {
@@ -185,6 +207,85 @@ afterEach(() => {
   act(() => root.unmount())
   container.remove()
   document.body.innerHTML = ""
+})
+
+const getHubTab = (label) => {
+  const tablist = container.querySelector(
+    '[role="tablist"][aria-label="Chuyển chế độ xem sự kiện"]',
+  )
+  expect(tablist).toBeTruthy()
+  return [...tablist.querySelectorAll('[role="tab"]')].find((tab) =>
+    tab.textContent.includes(label),
+  )
+}
+
+describe("Events hub shell", () => {
+  it("renders the breadcrumb and defaults to the active list pill", () => {
+    renderPage()
+
+    expect(container.textContent).toContain("Nhà của bạn")
+    expect(container.textContent).toContain("Sự kiện của tôi")
+
+    const listTab = getHubTab("Danh sách sự kiện")
+    const calendarTab = getHubTab("Lịch")
+    expect(listTab).toBeTruthy()
+    expect(calendarTab).toBeTruthy()
+    expect(listTab.getAttribute("aria-selected")).toBe("true")
+    expect(calendarTab.getAttribute("aria-selected")).toBe("false")
+    expect(listTab.className).toContain("bg-[var(--cath-primary)]")
+    expect(listTab.className).toContain("text-white")
+    expect(listTab.className).not.toMatch(/#4F46E5|#5B4AE6|#7C3AED|purple/i)
+    expect(calendarTab.className).not.toContain("bg-[var(--cath-primary)]")
+  })
+
+  it("switches to the calendar view via URL state without a Teacher teaching-schedule tab", () => {
+    state.isTeacher = true
+    renderPage("/workspace/events?foo=bar")
+
+    const calendarTab = getHubTab("Lịch")
+    act(() => calendarTab.click())
+
+    expect(
+      container.querySelector('[data-testid="location-search"]').textContent,
+    ).toBe("?foo=bar&view=calendar")
+    const calendarView = container.querySelector('[data-testid="calendar-tab"]')
+    expect(calendarView).toBeTruthy()
+    expect(calendarView.getAttribute("data-view-type")).toBe("week")
+    expect(getHubTab("Lịch").getAttribute("aria-selected")).toBe("true")
+    expect(container.textContent).not.toContain("Lịch giảng dạy")
+    expect(container.querySelector('[data-testid="teaching-tab"]')).toBeNull()
+    expect(container.textContent).not.toContain("Sự kiện tôi tạo")
+  })
+
+  it("switches back to the list view and removes the view param", () => {
+    renderPage("/workspace/events?view=calendar&foo=bar")
+    expect(container.querySelector('[data-testid="calendar-tab"]')).toBeTruthy()
+
+    const listTab = getHubTab("Danh sách sự kiện")
+    act(() => listTab.click())
+
+    expect(
+      container.querySelector('[data-testid="location-search"]').textContent,
+    ).toBe("?foo=bar")
+    expect(container.querySelector('[data-testid="calendar-tab"]')).toBeNull()
+  })
+
+  it("hides the create-event CTA for Students", () => {
+    renderPage()
+    const cta = container.querySelector('[data-testid="hub-create-event-cta"]')
+    expect(cta).toBeNull()
+  })
+
+  it("shows the create-event CTA for Teachers", () => {
+    state.isTeacher = true
+    renderPage()
+
+    const cta = container.querySelector('[data-testid="hub-create-event-cta"]')
+    expect(cta).toBeTruthy()
+    expect(cta.getAttribute("href")).toBe("/workspace/events/create")
+    expect(cta.textContent).toContain("Tạo sự kiện")
+    expect(cta.className).toContain("bg-[var(--cath-primary)]")
+  })
 })
 
 describe("My Events — Student role", () => {

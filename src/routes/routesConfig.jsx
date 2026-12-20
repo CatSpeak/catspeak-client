@@ -147,9 +147,6 @@ const LinkYoutubePage = lazy(
   () =>
     import("@/features/courses/components/lecture-hall/pages/LinkYoutubePage"),
 )
-const MyCalendarPage = lazy(
-  () => import("@/features/calendar/pages/MyCalendarPage"),
-)
 const WorkspaceEventsPage = lazy(
   () => import("@/features/calendar/pages/WorkspaceEventsPage"),
 )
@@ -1171,11 +1168,7 @@ const routesConfig = [
               {
                 path: "my-calendar",
                 element: (
-                  <WorkspaceGuestGate feature="myCalendar">
-                    <LazyRoute>
-                      <MyCalendarPage />
-                    </LazyRoute>
-                  </WorkspaceGuestGate>
+                  <Navigate to="/workspace/events?view=calendar" replace />
                 ),
               },
               // ── My Events hub: personal events for Students and Teachers ──

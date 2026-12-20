@@ -289,6 +289,15 @@ export const eventsApi = baseApi.injectEndpoints({
       providesTags: ["Events"],
     }),
 
+    // GET /api/student/EventBookmarks
+    getMySavedEvents: builder.query({
+      query: () => ({
+        url: "/student/EventBookmarks",
+        method: "GET",
+      }),
+      providesTags: ["EventBookmarks"],
+    }),
+
     // POST /api/student/EventBookmarks/{eventId}
     saveEventBookmark: builder.mutation({
       query: (eventId) => ({
@@ -340,6 +349,7 @@ export const {
   useGetEventTopicsQuery,
   useDiscoverEventsQuery,
   useLazyDiscoverEventsQuery,
+  useGetMySavedEventsQuery,
   useSaveEventBookmarkMutation,
   useDeleteEventBookmarkMutation,
 } = eventsApi;

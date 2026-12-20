@@ -97,6 +97,7 @@ export default defineConfig({
       "src/features/vouchers/**/*.test.{js,jsx}",
       "src/features/stories/hooks/**/*.test.{js,jsx}",
       "src/features/workshops/**/*.test.{js,jsx}",
+      "src/features/calendar/hooks/**/*.test.{js,jsx}",
       "src/features/calendar/components/**/*.test.{js,jsx}",
       "src/features/calendar/pages/**/*.test.{js,jsx}",
       "src/features/cat-speak/**/*.test.{js,jsx}",

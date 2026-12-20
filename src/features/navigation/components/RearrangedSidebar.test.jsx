@@ -215,8 +215,9 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       findLink("Phòng của tôi").querySelector('[data-testid="nav-indicator"]'),
     ).not.toBeNull()
     expect(
-      findLink("Lịch của tôi").querySelector('[data-testid="nav-indicator"]'),
+      findLink("Sự kiện của tôi").querySelector('[data-testid="nav-indicator"]'),
     ).not.toBeNull()
+    expect(findLink("Lịch của tôi")).toBeUndefined()
   })
 
   it("marks the active route and nested routes", () => {

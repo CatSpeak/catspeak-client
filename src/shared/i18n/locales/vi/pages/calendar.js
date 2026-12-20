@@ -550,4 +550,10 @@ export default {
     mapZoomOut: "Thu nhỏ",
     geocodingPins: "Đang xác định địa điểm...",
   },
+  hubViewList: "Danh sách sự kiện",
+  hubViewCalendar: "Lịch",
+  hubCreateEvent: "Tạo sự kiện",
+  hubBreadcrumbHome: "Nhà của bạn",
+  hubBreadcrumbAria: "Điều hướng trang",
+  hubSwitchViewAria: "Chuyển chế độ xem sự kiện",
 };

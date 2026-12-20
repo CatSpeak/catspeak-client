@@ -551,4 +551,10 @@ export default {
     mapZoomOut: "縮小",
     geocodingPins: "会場を特定中...",
   },
+  hubViewList: "イベント一覧",
+  hubViewCalendar: "カレンダー",
+  hubCreateEvent: "イベントを作成",
+  hubBreadcrumbHome: "マイスペース",
+  hubBreadcrumbAria: "パンくずリスト",
+  hubSwitchViewAria: "イベント表示を切り替え",
 }

@@ -40,7 +40,7 @@ const EventBlockDetail = ({ event, open, onClose }) => {
       case 'student-schedule':
         return navigate(`/workspace/learning/class/${event?.classId}`)
       case 'my-event':
-        return navigate(`/workspace/my-calendar`, { state: { activeTab: 'event' } })
+        return navigate(`/workspace/events?view=calendar`, { state: { activeTab: 'event' } })
       case 'registered-event':
         return navigate(`/${getCommunityLang(language)}/cat-speak/calendar`)
       case 'other':

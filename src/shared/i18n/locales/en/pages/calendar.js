@@ -544,5 +544,11 @@ export default {
     mapZoomOut: "Zoom out",
     geocodingPins: "Locating venues...",
   },
+  hubViewList: "Event list",
+  hubViewCalendar: "Calendar",
+  hubCreateEvent: "Create event",
+  hubBreadcrumbHome: "Your space",
+  hubBreadcrumbAria: "Breadcrumb",
+  hubSwitchViewAria: "Switch events view",
 };
 

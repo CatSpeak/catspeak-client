@@ -533,4 +533,10 @@ export default {
     mapZoomOut: "缩小地图",
     geocodingPins: "正在定位场地...",
   },
+  hubViewList: "活动列表",
+  hubViewCalendar: "日历",
+  hubCreateEvent: "创建活动",
+  hubBreadcrumbHome: "你的空间",
+  hubBreadcrumbAria: "面包屑导航",
+  hubSwitchViewAria: "切换活动视图",
 };
