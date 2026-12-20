@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const mocks = vi.hoisted(() => ({
+  language: "en",
   t: {
     recordings: {
       list: {
@@ -101,7 +102,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ language: "en", t: mocks.t }),
+  useLanguage: () => ({ language: mocks.language, t: mocks.t }),
 }))
 
 vi.mock("@/shared/hooks/useTimezone", () => ({
@@ -119,6 +120,30 @@ vi.mock("framer-motion", () => ({
     span: ({ children }) => <span>{children}</span>,
   },
   AnimatePresence: ({ children }) => <>{children}</>,
+}))
+
+vi.mock("@/shared/components/ui/inputs/DateTimePicker", () => ({
+  default: ({ id, value, onChange, error, disabled, "aria-label": ariaLabel }) => (
+    <input
+      id={id}
+      data-testid="custom-expiry-picker"
+      value={value || ""}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      aria-invalid={error ? "true" : undefined}
+      onChange={(e) => {
+        const val = e.target.value
+        if (!val || !val.includes("T")) {
+          onChange?.("", "", null)
+          return
+        }
+        const [datePart, timePart] = val.split("T")
+        const [y, m, d] = datePart.split("-").map(Number)
+        const [hh, min] = timePart.split(":").map(Number)
+        onChange?.(datePart, timePart, new Date(y, m - 1, d, hh, min, 0, 0))
+      }}
+    />
+  ),
 }))
 
 vi.mock("@/shared/components/ui/Modal", () => ({
@@ -327,6 +352,7 @@ const setSharedSuccess = (recordingOverrides = {}) => {
 }
 
 beforeEach(() => {
+  mocks.language = "en"
   mocks.routeParams = { token: "shared-token-123" }
   mocks.shareSettingsState = { data: null, isLoading: false, isError: false }
   mocks.updateTitle.mockReset()
@@ -435,7 +461,7 @@ describe("ShareRecordingModal", () => {
     )
     expect(findButton(c, "30 days").getAttribute("aria-pressed")).toBe("false")
     expect(findButton(c, "Custom").getAttribute("aria-pressed")).toBe("false")
-    expect(c.querySelector('input[type="datetime-local"]')).toBeNull()
+    expect(c.querySelector("#share-recording-custom-expiry")).toBeNull()
     expect(c.querySelector('[role="status"]')).toBeNull()
   })
 
@@ -452,7 +478,7 @@ describe("ShareRecordingModal", () => {
     })
 
     expect(findButton(c, "Custom").getAttribute("aria-pressed")).toBe("true")
-    const customInput = c.querySelector('input[type="datetime-local"]')
+    const customInput = c.querySelector("#share-recording-custom-expiry")
     expect(customInput).toBeTruthy()
     expect(customInput.value).toBe(toLocalInputValue(customExpiry))
     expect(c.querySelector('[role="status"]').textContent).toContain(
@@ -569,7 +595,7 @@ describe("ShareRecordingModal", () => {
 
     click(findButton(c, "Custom"))
     expect(findButton(c, "Custom").getAttribute("aria-pressed")).toBe("true")
-    const customInput = c.querySelector('input[type="datetime-local"]')
+    const customInput = c.querySelector("#share-recording-custom-expiry")
     expect(customInput).toBeTruthy()
 
     const pastValue = toLocalInputValue(new Date(now - DAY_MS))

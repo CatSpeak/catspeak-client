@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import Modal from "@/shared/components/ui/Modal"
 import Switch from "@/shared/components/ui/inputs/Switch"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
+import DateTimePicker from "@/shared/components/ui/inputs/DateTimePicker"
 import { PillButton } from "@/shared/components/ui/buttons"
 import {
   useGetRecordingShareSettingsQuery,
@@ -125,7 +126,7 @@ const ShareRecordingModal = ({ open, onClose, recording, t }) => {
   const shareSettings = unwrapPayload(shareSettingsResponse)
   const isBusy = isSavingSettings || isSavingPublicToggle || isRegenerating
   const shareUrl = isPublic ? shareLinkFor(localToken) : ""
-  const minDateTime = toLocalInputValue(new Date())
+  const minDateTime = new Date()
 
   // Reset local edits whenever the modal opens for a (possibly new) recording.
   useEffect(() => {
@@ -512,30 +513,32 @@ const ShareRecordingModal = ({ open, onClose, recording, t }) => {
           </div>
 
           {expiryPreset === "custom" && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-secondary">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="share-recording-custom-expiry"
+                className="text-sm text-secondary"
+              >
                 {modalT.customExpiryLabel || "Expiry date and time"}
-              </span>
-              <input
-                type="datetime-local"
+              </label>
+              <DateTimePicker
+                id="share-recording-custom-expiry"
                 value={customExpiry}
-                min={minDateTime}
+                minDate={minDateTime}
+                size="compact"
                 disabled={!recordingId || isBusy}
-                onChange={(event) => {
-                  setCustomExpiry(event.target.value)
-                  if (expiryError) setExpiryError("")
-                }}
+                error={Boolean(expiryError)}
                 aria-label={
                   modalT.customExpiryLabel || "Expiry date and time"
                 }
-                aria-invalid={expiryError ? "true" : undefined}
-                className={`min-h-[44px] w-full rounded-xl border bg-white dark:bg-[#1f1f1f] px-3 text-sm text-[#1A1C1C] dark:text-neutral-100 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-cath-red-700/40 disabled:opacity-50 disabled:cursor-not-allowed ${
-                  expiryError
-                    ? "border-red-500"
-                    : "border-border"
-                }`}
+                onChange={(dateStr, timeStr) => {
+                  setCustomExpiry(
+                    dateStr && timeStr ? `${dateStr}T${timeStr}` : "",
+                  )
+                  if (expiryError) setExpiryError("")
+                }}
+                className="w-full"
               />
-            </label>
+            </div>
           )}
 
           {expiryError && (

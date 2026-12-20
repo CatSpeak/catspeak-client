@@ -39,6 +39,7 @@ const DatePicker = ({
   size = "default",
   id,
   "aria-describedby": ariaDescribedBy,
+  "aria-label": ariaLabel,
 }) => {
   const { language } = useLanguage() || { language: "vi" }
   const [isOpen, setIsOpen] = useState(false)
@@ -359,43 +360,38 @@ const DatePicker = ({
 
     if (mode === "datetime") {
       if (customNormFmt) return d.format(customNormFmt)
-      return language === "en"
-        ? d.format("MM/DD/YYYY, HH:mm")
-        : language === "zh"
-          ? d.format("YYYY年MM月DD日 HH:mm")
-          : d.format("DD/MM/YYYY, HH:mm")
+      if (language === "en") return d.format("MM/DD/YYYY, HH:mm")
+      if (language === "zh") return d.format("YYYY年MM月DD日 HH:mm")
+      if (language === "ja") return d.format("YYYY/MM/DD HH:mm")
+      return d.format("DD/MM/YYYY, HH:mm")
     }
 
     // mode === "date"
     if (customNormFmt) return d.format(customNormFmt)
-    return language === "en"
-      ? d.format("MM/DD/YYYY")
-      : language === "zh"
-        ? d.format("YYYY年MM月DD日")
-        : d.format("DD/MM/YYYY")
+    if (language === "en") return d.format("MM/DD/YYYY")
+    if (language === "zh") return d.format("YYYY年MM月DD日")
+    if (language === "ja") return d.format("YYYY/MM/DD")
+    return d.format("DD/MM/YYYY")
   }
 
   const getDefaultPlaceholder = () => {
     if (placeholder) return placeholder
     if (mode === "time") {
-      return language === "en"
-        ? "Select time"
-        : language === "zh"
-          ? "选择时间"
-          : "Chọn giờ"
+      if (language === "en") return "Select time"
+      if (language === "zh") return "选择时间"
+      if (language === "ja") return "時刻を選択"
+      return "Chọn giờ"
     }
     if (mode === "datetime") {
-      return language === "en"
-        ? "Select date & time"
-        : language === "zh"
-          ? "选择日期时间"
-          : "Chọn ngày & giờ"
+      if (language === "en") return "Select date & time"
+      if (language === "zh") return "选择日期时间"
+      if (language === "ja") return "日時を選択"
+      return "Chọn ngày & giờ"
     }
-    return language === "en"
-      ? "Select date"
-      : language === "zh"
-        ? "选择日期"
-        : "Chọn ngày"
+    if (language === "en") return "Select date"
+    if (language === "zh") return "选择日期"
+    if (language === "ja") return "日付を選択"
+    return "Chọn ngày"
   }
 
   const isDateDisabled = (targetDayNumber) => {
@@ -433,6 +429,7 @@ const DatePicker = ({
       <button
         type="button"
         id={id}
+        aria-label={ariaLabel || undefined}
         aria-invalid={error ? "true" : undefined}
         aria-describedby={ariaDescribedBy || undefined}
         onClick={() => {
