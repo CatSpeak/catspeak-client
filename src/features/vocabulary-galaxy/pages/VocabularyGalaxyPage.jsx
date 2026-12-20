@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { BookOpen, Orbit, Sparkles } from "lucide-react"
+import { BookOpen, Globe2, Orbit, Sparkles } from "lucide-react"
 import { motion as Motion, useReducedMotion } from "framer-motion"
 import { FEATURES } from "@/shared/config/featureFlags"
 import { getTabTransition, tabContentVariants } from "@/shared/constants/motion"
@@ -12,9 +12,12 @@ import ErrorState from "@/shared/components/ui/indicators/ErrorState"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
 import { notebookPaths } from "@/features/ai-tutor/utils/flashcardReview"
+import CommunityLabel from "@/features/interactive-script/components/vocabulary-notebook/CommunityLabel"
+import { getCommunityLang } from "@/shared/utils/navigation"
 import GalaxyLoading from "../components/GalaxyLoading"
 import { useGalaxyWords } from "../hooks/useGalaxyWords"
 import { useGalaxyWordsMock } from "../hooks/useGalaxyWordsMock"
+import { isFlashcardSource } from "../core/galaxySources"
 
 // Lazy-load WebGL engine in parallel with data fetching so entry bundle remains light
 const galaxyViewPromise = import("../components/GalaxyView")
@@ -64,6 +67,9 @@ const VocabularyGalaxyPage = () => {
   const isNotebook = searchParams.get("view") === VIEW_NOTEBOOK
   const view = isNotebook ? VIEW_NOTEBOOK : VIEW_GALAXY
   const g = t?.vocabularyGalaxy || {}
+  // Đổi cộng đồng ở header sẽ tải lại trang, nên chỉ cần đọc một lần.
+  const [community] = useState(() => getCommunityLang())
+  const communityName = t?.header?.languages?.[community] || community
 
   // View mở lúc vào trang thì hiện ngay; view mở sau mới chạy hiệu ứng vào.
   const [initialView] = useState(view)
@@ -71,7 +77,7 @@ const VocabularyGalaxyPage = () => {
   if (!mounted[view]) setMounted((m) => ({ ...m, [view]: true }))
 
   // Hooks phải được gọi vô điều kiện -> luôn gọi cả hai, chỉ dùng cái nào cần.
-  const real = useGalaxyWords({ enabled: !useMock })
+  const real = useGalaxyWords({ enabled: !useMock, community })
   const mock = useGalaxyWordsMock({ enabled: useMock })
 
   const data = useMock ? mock : real
@@ -141,7 +147,12 @@ const VocabularyGalaxyPage = () => {
           direction={-1}
           animateOnMount={initialView !== VIEW_GALAXY}
         >
-          {!useMock && FEATURES.vocabPractice && (
+          {!useMock && (
+            <div className="px-4 pt-3">
+              <CommunityLabel community={community} />
+            </div>
+          )}
+          {!useMock && FEATURES.vocabPractice && isFlashcardSource(real.source) && (
             <div className="px-4 py-3 empty:hidden">
               <DueReminderBanner />
             </div>
@@ -179,6 +190,28 @@ const VocabularyGalaxyPage = () => {
                         {g.useMock || "Dùng dữ liệu giả lập"}
                       </PillButton>
                     </div>
+                  }
+                />
+              </div>
+            )}
+
+            {data.status === "unsupported" && (
+              <div className={PANEL}>
+                <EmptyState
+                  icon={Globe2}
+                  title={(
+                    g.unsupportedTitle
+                  ).replace("{{language}}", communityName)}
+                  description={
+                    g.unsupportedHint
+                  }
+                  action={
+                    <PillButton
+                      variant="primary"
+                      onClick={() => changeView(VIEW_NOTEBOOK)}
+                    >
+                      {g.openNotebook || "Mở Sổ từ vựng"}
+                    </PillButton>
                   }
                 />
               </div>

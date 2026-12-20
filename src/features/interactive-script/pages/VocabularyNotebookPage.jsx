@@ -7,18 +7,22 @@ import { VocabularyListCard } from "../components/vocabulary-notebook/Vocabulary
 import { VocabularyGridCard } from "../components/vocabulary-notebook/VocabularyGridCard"
 import { VocabularyEmptyState } from "../components/vocabulary-notebook/VocabularyEmptyState"
 import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/DeleteWordConfirmModal"
-import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
+// Tạm tắt màn ôn tập mới (VocabularyReview), dùng lại modal lật thẻ của main.
+// import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
+import VocabularyReviewModal from "../components/vocabulary-notebook/VocabularyReviewModal"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
 const VocabularyNotebookPage = () => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
-  const [reviewing, setReviewing] = useState(false)
+  const [isReviewOpen, setIsReviewOpen] = useState(false)
 
   const navigate = useNavigate()
 
   const {
     words,
+    allWords,
+    filteredWords,
     allWordsCount,
     community,
     otherCommunitiesCount,
@@ -43,16 +47,21 @@ const VocabularyNotebookPage = () => {
     setWordToDelete(null)
   }
 
-  // Bản phác: ôn bằng dữ liệu cứng, chưa dùng danh sách từ của sổ.
-  if (reviewing) 
-    return <VocabularyReview onExit={() => setReviewing(false)} />
+  // Bản phác: ôn bằng dữ liệu cứng, chưa dùng danh sách từ của sổ. Tạm tắt.
+  // if (reviewing)
+  //   return (
+  //     <VocabularyReview
+  //       onExit={() => setReviewing(false)}
+  //       onPlayAudio={playAudio}
+  //     />
+  //   )
 
   return (
     <div className="w-full">
       <VocabularyNotebookHeader
         totalWords={allWordsCount}
         community={community}
-        onReview={() => setReviewing(true)}
+        onReview={() => setIsReviewOpen(true)}
       />
 
       <div className="px-4 pb-4">
@@ -122,6 +131,13 @@ const VocabularyNotebookPage = () => {
             onAction={() => navigate(`/${community}/community`)}
           />
         )}
+
+        <VocabularyReviewModal
+          open={isReviewOpen}
+          onClose={() => setIsReviewOpen(false)}
+          words={filteredWords.length > 0 ? filteredWords : allWords}
+          onPlayAudio={playAudio}
+        />
 
         {wordToDelete && (
           <DeleteWordConfirmModal

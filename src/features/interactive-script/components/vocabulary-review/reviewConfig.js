@@ -21,10 +21,12 @@ export const ROUND_SIZE = 10
 export const PAUSED_TYPING_MODES = new Set([REVIEW_MODES.SENTENCE, REVIEW_MODES.DICTATION])
 
 
-export const targetOf = (item, mode) => (mode === REVIEW_MODES.WORD ? item.word : item.example)
+// Gõ từ và thẻ ghi nhớ chỉ cần từ; gõ câu và nghe điền cần câu ví dụ.
+const WORD_ONLY_MODES = new Set([REVIEW_MODES.WORD, REVIEW_MODES.FLASHCARD])
 
+export const targetOf = (item, mode) => (WORD_ONLY_MODES.has(mode) ? item.word : item.example)
 
-export const supportsMode = (item, mode) => Boolean(mode === REVIEW_MODES.WORD ? item.word : item.example)
+export const supportsMode = (item, mode) => Boolean(targetOf(item, mode))
 
 export const speak = (text, lang = "en-US") => {
   if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) return

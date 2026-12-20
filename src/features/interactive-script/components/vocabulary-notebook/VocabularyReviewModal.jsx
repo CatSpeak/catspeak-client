@@ -252,7 +252,8 @@ const VocabularyReviewModal = ({ open, onClose, words = [], onPlayAudio }) => {
     }
 
     const language = getWordLanguage(currentWord)
-    const partOfSpeech = currentWord.partOfSpeech || currentWord.type
+    const partOfSpeech =
+      currentWord.partOfSpeech || currentWord.type || currentWord.pos
     const phonetic = formatPhonetic(currentWord)
     const example = currentWord.exampleSentence || currentWord.example
     const progressLabel = (

@@ -4,10 +4,11 @@ import { pickRandom } from "../../utils/reviewTyping"
 import ReviewModePicker from "./ReviewModePicker"
 import ReviewSummary from "./ReviewSummary"
 import ReviewTypingRound from "./ReviewTypingRound"
+import VocabularyReviewModal from "../vocabulary-notebook/VocabularyReviewModal"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { MODE_OPTIONS, PAUSED_TYPING_MODES, REVIEW_MODES, ROUND_SIZE, supportsMode } from "./reviewConfig"
 
-const VocabularyReview = ({ words = mockReviewWords, onExit }) => {
+const VocabularyReview = ({ words = mockReviewWords, onExit, onPlayAudio }) => {
   const [mode, setMode] = useState(REVIEW_MODES.WORD)
   const [round, setRound] = useState(null) // { items, mode, key }
   const [result, setResult] = useState(null)
@@ -30,8 +31,18 @@ const VocabularyReview = ({ words = mockReviewWords, onExit }) => {
     setResult(null)
   }
 
+  const isFlashcardRound = round?.mode === REVIEW_MODES.FLASHCARD
+
   return (
     <div className="flex flex-1 flex-col p-4">
+      {/* Thẻ ghi nhớ mở modal lật thẻ đè lên màn chọn chế độ; đóng modal là về màn chọn. */}
+      <VocabularyReviewModal
+        key={round?.key}
+        open={isFlashcardRound}
+        words={isFlashcardRound ? round.items : []}
+        onClose={backToPicker}
+        onPlayAudio={onPlayAudio}
+      />
       {result ? (
         <ReviewSummary result={result} onBack={backToPicker} onAgain={() => start(round.mode)} />
       ) : round && PAUSED_TYPING_MODES.has(round.mode) ? (
@@ -44,7 +55,7 @@ const VocabularyReview = ({ words = mockReviewWords, onExit }) => {
             Chọn chế độ khác
           </PillButton>
         </div>
-      ) : round ? (
+      ) : round && !isFlashcardRound ? (
         <ReviewTypingRound
           key={round.key}
           mode={round.mode}

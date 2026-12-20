@@ -4,8 +4,8 @@ import {
   flashcardApi,
   useGetFlashcardDecksQuery,
 } from "@/features/ai-tutor/api/flashcardApi"
-import { FEATURES } from "@/shared/config/featureFlags"
 import { galaxyApi, useGetGalaxyQuery } from "../api/galaxyApi"
+import { GALAXY_SOURCE, resolveGalaxySource } from "../core/galaxySources"
 import { mapSystemVocabulary } from "../api/systemVocabulary"
 import { toGalaxyState } from "../core/galaxyState"
 
@@ -37,34 +37,48 @@ const SYSTEM_VOCAB_PAGE_SIZE = 200
 const MAX_WORDS = 8000
 const EXCLUDED_DECKS = new Set(["all", "recent-wrong"])
 
+const UNSUPPORTED = Object.freeze({
+  words: [],
+  clusters: [],
+  status: "unsupported",
+  error: null,
+  retry: () => {},
+})
+
 /**
- * Dữ liệu cho Ngân hà, chọn nguồn theo cờ (ưu tiên từ trên xuống):
- *  1. galaxySystemVocab: kho Word Atlas của hệ thống (useSystemVocabGalaxy).
- *  2. galaxyApi: payload gọn BE-05 (useCompactGalaxy).
- *  3. Mặc định: gom từ vựng của người dùng từ API flashcard (useDeckGalaxy):
- *  - Mỗi deck chủ đề là một cụm; nếu chưa có deck chủ đề thì dùng các deck HSK.
- *  - Một thẻ thuộc nhiều deck chỉ xuất hiện một lần (deck chủ đề được ưu tiên).
- *  - Đọc theo trang (cursor) để không phụ thuộc giới hạn limit của server.
+ * Dữ liệu cho Ngân hà của một cộng đồng. Nguồn chọn theo resolveGalaxySource:
+ *  - en: kho Word Atlas của hệ thống (useSystemVocabGalaxy).
+ *  - zh: payload gọn BE-05 (useCompactGalaxy) nếu bật galaxyApi, không thì gom từ
+ *  - Cộng đồng chưa có nguồn: status "unsupported".
  *
- * @returns {{ words: Array, clusters: Array, status: "loading"|"ready"|"empty"|"error", error: any, retry: () => void }}
+ * @param {{ enabled?: boolean, community?: string }} options community lấy từ getCommunityLang()
+ * @returns {{ words: Array, clusters: Array, status: "loading"|"ready"|"empty"|"error"|"unsupported", error: any, retry: () => void, source: string }}
  */
-export function useGalaxyWords({ enabled = true } = {}) {
-  const useSystem = FEATURES.galaxySystemVocab
-  const useCompact = !useSystem && FEATURES.galaxyApi
-  const system = useSystemVocabGalaxy({ enabled: enabled && useSystem })
-  const compact = useCompactGalaxy({ enabled: enabled && useCompact })
-  const crawled = useDeckGalaxy({
-    enabled: enabled && !useSystem && !useCompact,
+export function useGalaxyWords({ enabled = true, community = "zh" } = {}) {
+  const source = resolveGalaxySource(community)
+  const system = useSystemVocabGalaxy({
+    enabled: enabled && source === GALAXY_SOURCE.SYSTEM,
+    lang: community,
   })
-  if (useSystem) return system
-  return useCompact ? compact : crawled
+  const compact = useCompactGalaxy({
+    enabled: enabled && source === GALAXY_SOURCE.COMPACT,
+  })
+  const crawled = useDeckGalaxy({
+    enabled: enabled && source === GALAXY_SOURCE.DECKS,
+  })
+  const bySource = {
+    [GALAXY_SOURCE.SYSTEM]: system,
+    [GALAXY_SOURCE.COMPACT]: compact,
+    [GALAXY_SOURCE.DECKS]: crawled,
+  }
+  return { ...(bySource[source] ?? UNSUPPORTED), source }
 }
 
 /**
  * Kho Word Atlas của hệ thống (GET /v1/system-vocabulary): đọc hết các trang theo cursor,
  * mỗi topic thành một cụm. Chưa có tiến độ học (UNLEARNED).
  */
-function useSystemVocabGalaxy({ enabled }) {
+function useSystemVocabGalaxy({ enabled, lang }) {
   const dispatch = useDispatch()
   const [state, setState] = useState({
     words: [],
@@ -85,6 +99,7 @@ function useSystemVocabGalaxy({ enabled }) {
       do {
         const sub = dispatch(
           galaxyApi.endpoints.getSystemVocabulary.initiate({
+            lang,
             cursor,
             limit: SYSTEM_VOCAB_PAGE_SIZE,
           }),
@@ -123,7 +138,7 @@ function useSystemVocabGalaxy({ enabled }) {
     return () => {
       cancelled = true
     }
-  }, [enabled, attempt, dispatch])
+  }, [enabled, lang, attempt, dispatch])
 
   return { ...state, retry: () => setAttempt((n) => n + 1) }
 }
@@ -277,7 +292,6 @@ function useDeckGalaxy({ enabled }) {
 
   return {
     ...state,
-    // decks chưa về thì vẫn coi là loading
     status:
       enabled && !decksQuery.data && !decksQuery.isError
         ? "loading"
