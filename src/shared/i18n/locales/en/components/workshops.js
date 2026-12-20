@@ -11,7 +11,7 @@ export default {
     time: "Saturday, 09:00 - 12:00, 12/12/2026",
     locationLabel: "Location",
     location: "The venue will be sent by email after registration (in Ho Chi Minh City)",
-    registerCta: "Register now",
+    registerCta: "Register Now",
     reportCta: "Language, Culture & Tourism Market Report",
     sourceLink: "Original post",
     closeButton: "Close",

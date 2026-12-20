@@ -716,6 +716,8 @@ export const baseApi = createApi({
     "Conversations",
     "Messages",
     "Events",
+    "EventTopics",
+    "EventBookmarks",
     "Post",
     "PostComment",
     "Recordings",

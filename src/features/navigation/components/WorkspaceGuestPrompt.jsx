@@ -3,7 +3,6 @@ import { useLocation } from "react-router-dom"
 import {
   BookOpen,
   Bookmark,
-  CalendarDays,
   DoorOpen,
   Film,
   Gift,
@@ -21,7 +20,6 @@ const FEATURE_ICONS = {
   profile: UserRound,
   learning: BookOpen,
   vocabulary: Bookmark,
-  myCalendar: CalendarDays,
   myEvents: Ticket,
   rooms: DoorOpen,
   recordings: Mic,

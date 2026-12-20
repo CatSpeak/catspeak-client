@@ -74,12 +74,11 @@ export const workspaceGroups = [
         badge: "vocabCount",
       },
       {
-        key: "myCalendar",
-        path: "/workspace/my-calendar",
-        icon: CalendarDays,
+        key: "myEvents",
+        path: "/workspace/events",
+        icon: Ticket,
         indicator: "hasUpcomingCalendar",
       },
-      { key: "myEvents", path: "/workspace/events", icon: Ticket },
     ],
   },
   {

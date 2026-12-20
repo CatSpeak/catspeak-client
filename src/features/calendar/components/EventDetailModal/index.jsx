@@ -12,8 +12,74 @@ import EventDetailBody from "./EventDetailBody";
 import EventDetailFooter from "./EventDetailFooter";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useNavigate } from "react-router-dom";
+import { useEventBookmarks } from "../../hooks/useEventBookmarks";
 
-const EventDetailModal = ({ event, onClose, onEventReady }) => {
+const EventDetailHeaderWithLocalBookmarks = ({
+  ev,
+  onClose,
+  onBack,
+  t,
+  resolvedEventId,
+}) => {
+  const bookmarks = useEventBookmarks({ t });
+  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
+  return (
+    <EventDetailHeader
+      ev={ev}
+      onClose={onClose}
+      onBack={onBack}
+      isSaved={canBookmark ? bookmarks.getIsSaved(ev) : false}
+      isBookmarkPending={
+        canBookmark ? bookmarks.isBookmarkPending(resolvedEventId) : false
+      }
+      onToggleBookmark={
+        canBookmark ? bookmarks.toggleBookmark : undefined
+      }
+    />
+  );
+};
+
+const EventDetailHeaderSlot = ({
+  ev,
+  onClose,
+  onBack,
+  t,
+  resolvedEventId,
+  bookmarkController,
+}) => {
+  if (!bookmarkController) {
+    return (
+      <EventDetailHeaderWithLocalBookmarks
+        ev={ev}
+        onClose={onClose}
+        onBack={onBack}
+        t={t}
+        resolvedEventId={resolvedEventId}
+      />
+    );
+  }
+  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
+  return (
+    <EventDetailHeader
+      ev={ev}
+      onClose={onClose}
+      onBack={onBack}
+      isSaved={
+        canBookmark ? bookmarkController.getIsSaved(ev) : false
+      }
+      isBookmarkPending={
+        canBookmark
+          ? bookmarkController.isBookmarkPending(resolvedEventId)
+          : false
+      }
+      onToggleBookmark={
+        canBookmark ? bookmarkController.toggleBookmark : undefined
+      }
+    />
+  );
+};
+
+const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) => {
   const { t } = useLanguage();
   const cal = t.calendar || {};
   const navigate = useNavigate();
@@ -119,8 +185,7 @@ const EventDetailModal = ({ event, onClose, onEventReady }) => {
 
   if (!event) return null;
 
-  // const headerColor = ev.color || "#B91264"
-
+  const resolvedEventId = actualEventId || eventId;
 
   return (
     <Modal
@@ -128,75 +193,66 @@ const EventDetailModal = ({ event, onClose, onEventReady }) => {
       open={!!event}
       onClose={onClose}
       showCloseButton={false}
-      className="flex flex-col p-0 !max-w-[700px] w-full bg-primaryBg dark:bg-[#0F0F0F] rounded-none min-[426px]:rounded-[24px] overflow-visible max-[425px]:h-full"
-      bodyClassName="flex-1 flex flex-col min-h-0"
+      className="max-w-4xl w-full p-0 overflow-hidden h-[92vh] sm:h-auto sm:max-h-[88vh] flex flex-col bg-white dark:bg-[#1A1A1A] rounded-none md:rounded-2xl md:border md:border-gray-200 dark:md:border-zinc-800"
+      bodyClassName="flex-1 flex flex-col min-h-0 overflow-hidden p-0 m-0"
     >
-      <div className="relative flex flex-col w-full bg-white dark:bg-[#1A1A1A] rounded-none min-[426px]:rounded-[24px] flex-1 min-h-0 min-[426px]:max-h-[90vh]">
-        {/* Floating close button */}
-        <button
-          onClick={onClose}
-          className="hidden min-[426px]:block absolute -top-5 -right-5 bg-[#B81919] text-white p-2 rounded-full shadow-[0_4px_10px_rgba(0,0,0,0.3)] z-50 hover:bg-red-800 transition-colors border-[4px] border-white dark:border-[#1A1A1A]"
-        >
-          <X size={26} strokeWidth={4} />
-        </button>
-
-        {isLoading ? (
+      {isLoading ? (
+        <div className="relative flex-1 flex flex-col items-center justify-center p-10 min-h-[320px] bg-white dark:bg-[#1A1A1A]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.common?.closeDialog || cal.close || "Đóng"}
+            className="absolute top-4 right-4 bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-700 dark:text-neutral-200 rounded-full min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)]"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
           <LoadingSpinner
-            className="flex-1 flex flex-col items-center justify-center p-10 min-h-[300px]"
+            className="flex flex-col items-center justify-center"
             text={cal.loadingDetails || "Loading details..."}
           />
-        ) : (
-          <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-              <div
-                className={
-                  !occurrenceId && ev?.isRecurringGroup
-                    ? "min-[426px]:rounded-b-[24px]"
-                    : ""
-                }
-              >
-                <EventDetailHeader
-                  ev={ev}
-                  onClose={onClose}
-                  onBack={
-                    overrideEvent ? () => setOverrideEvent(null) : undefined
-                  }
-                />
+        </div>
+      ) : (
+        <div className="flex flex-1 min-h-0 flex-col bg-white dark:bg-[#1A1A1A]">
+          <EventDetailHeaderSlot
+            ev={ev}
+            onClose={onClose}
+            onBack={
+              overrideEvent ? () => setOverrideEvent(null) : undefined
+            }
+            t={t}
+            resolvedEventId={resolvedEventId}
+            bookmarkController={bookmarkController}
+          />
 
-                <EventDetailBody
-                  ev={ev}
-                  event={currentEvent}
-                  isLoading={isLoading}
-                  onSelectOccurrence={(sub) => {
-                    setOverrideEvent({
-                      eventId: actualEventId || eventId,
-                      occurrenceId: sub.id,
-                      ...sub,
-                    });
-                  }}
-                />
-              </div>
-            </div>
+          <EventDetailBody
+            ev={ev}
+            event={currentEvent}
+            isLoading={isLoading}
+            onSelectOccurrence={(sub) => {
+              setOverrideEvent({
+                eventId: actualEventId || eventId,
+                occurrenceId: sub.id,
+                ...sub,
+              });
+            }}
+          />
 
-            {!(!occurrenceId && ev?.isRecurringGroup) && (
-              <div className="shrink-0 bg-white dark:bg-[#1A1A1A] min-[426px]:rounded-b-[24px]">
-                <EventDetailFooter
-                  eventId={actualEventId || eventId}
-                  event={ev}
-                  hideShare={true}
-                  onClose={onClose}
-                  onEdit={() => {
-                    navigate(`/workspace/events/create`, {
-                      state: { editEvent: ev },
-                    });
-                    onClose();
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          {!(!occurrenceId && ev?.isRecurringGroup) && (
+            <EventDetailFooter
+              eventId={actualEventId || eventId}
+              event={ev}
+              hideShare={true}
+              onClose={onClose}
+              onEdit={() => {
+                navigate(`/workspace/events/create`, {
+                  state: { editEvent: ev },
+                });
+                onClose();
+              }}
+            />
+          )}
+        </div>
+      )}
     </Modal>
   );
 };
