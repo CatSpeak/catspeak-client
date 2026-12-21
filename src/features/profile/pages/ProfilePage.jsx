@@ -21,6 +21,7 @@ import ProfileMediaTab from "../components/ProfileMediaTab"
 import ProfileFriendsTab from "../components/ProfileFriendsTab"
 import ProfileMaterialsTab from "../components/ProfileMaterialsTab"
 import CompletedClass from "../components/CompletedClass"
+import SavedPostsPage from "./SavedPostsPage"
 import useRoleOverride from "@/features/courses/components/RoleSwitcher"
 import TeacherProfileView from "@/features/courses/components/teacher-profile/TeacherProfileView"
 
@@ -30,6 +31,7 @@ export const PROFILE_TAB_ALIASES = {
   activity: "home",
   friends: "friends",
   media: "media",
+  savedPosts: "savedPosts",
   documents: "documents",
   completedClass: "completedClass",
 }
@@ -39,12 +41,16 @@ export const PROFILE_TAB_ALIASES = {
  * token always opens the documents tab, and legacy tab names
  * ("posts"/"activity") fall back to "home" (the post timeline).
  */
-export const resolveProfileTab = (searchParams, { allowDocuments = true } = {}) => {
+export const resolveProfileTab = (
+  searchParams,
+  { allowDocuments = true, allowSavedPosts = true } = {},
+) => {
   if (searchParams.get("sharedMaterialToken")) return "documents"
   const resolved = PROFILE_TAB_ALIASES[searchParams.get("tab")] || "home"
   // ISS-15: students have no personal material library, so ?tab=documents
   // falls back to the home timeline instead of an empty documents pane.
   if (resolved === "documents" && !allowDocuments) return "home"
+  if (resolved === "savedPosts" && !allowSavedPosts) return "home"
   return resolved
 }
 
@@ -66,6 +72,7 @@ const ProfilePage = () => {
     !urlAccountId || parseInt(urlAccountId, 10) === user?.accountId
   const canShowDocumentsTab =
     !isOwnProfile || Boolean(isTeacher && isTeacherProfile)
+  const canShowSavedPostsTab = isOwnProfile
 
   useEffect(() => {
     if (!urlAccountId && user?.accountId) {
@@ -112,6 +119,7 @@ const ProfilePage = () => {
   const currentToken = searchParams.get("sharedMaterialToken")
   const initialTab = resolveProfileTab(searchParams, {
     allowDocuments: canShowDocumentsTab,
+    allowSavedPosts: canShowSavedPostsTab,
   })
 
   const [activeTab, setActiveTab] = useState(initialTab)
@@ -122,6 +130,9 @@ const ProfilePage = () => {
   const [prevToken, setPrevToken] = useState(currentToken)
   const [prevCanShowDocuments, setPrevCanShowDocuments] = useState(
     canShowDocumentsTab,
+  )
+  const [prevCanShowSavedPosts, setPrevCanShowSavedPosts] = useState(
+    canShowSavedPostsTab,
   )
 
   // A newly seen (truthy) token always opens the documents tab.
@@ -139,6 +150,7 @@ const ProfilePage = () => {
     setActiveTab(
       resolveProfileTab(searchParams, {
         allowDocuments: canShowDocumentsTab,
+        allowSavedPosts: canShowSavedPostsTab,
       }),
     )
   }
@@ -155,6 +167,17 @@ const ProfilePage = () => {
         setActiveTab("documents")
       }
     } else if (activeTab === "documents" && !currentToken) {
+      setActiveTab("home")
+    }
+  }
+
+  if (canShowSavedPostsTab !== prevCanShowSavedPosts) {
+    setPrevCanShowSavedPosts(canShowSavedPostsTab)
+    if (canShowSavedPostsTab) {
+      if (searchParams.get("tab") === "savedPosts" && !currentToken) {
+        setActiveTab("savedPosts")
+      }
+    } else if (activeTab === "savedPosts") {
       setActiveTab("home")
     }
   }
@@ -201,6 +224,14 @@ const ProfilePage = () => {
       badge: friendsBadge,
     },
     { id: "media", label: t.profile?.tabs?.media || "Video/Ảnh" },
+    ...(canShowSavedPostsTab
+      ? [
+          {
+            id: "savedPosts",
+            label: t.profile?.tabs?.savedPosts || "Đã lưu",
+          },
+        ]
+      : []),
     ...(canShowDocumentsTab
       ? [{ id: "documents", label: t.profile?.tabs?.documents || "Tài liệu" }]
       : []),
@@ -276,6 +307,9 @@ const ProfilePage = () => {
               targetAccountId={targetAccountId}
               isOwnProfile={isOwnProfile}
             />
+          )}
+          {activeTab === "savedPosts" && canShowSavedPostsTab && (
+            <SavedPostsPage />
           )}
           {activeTab === "friends" && (
             <ProfileFriendsTab

@@ -8,6 +8,7 @@ import viProfile from "@/shared/i18n/locales/vi/pages/profile"
 const mocks = vi.hoisted(() => ({
   onShare: vi.fn(),
   onReport: vi.fn(),
+  onSave: vi.fn(),
 }))
 
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -73,12 +74,13 @@ describe("PostHeader community post menu", () => {
     document.body.innerHTML = ""
   })
 
-  it("keeps save visible and enabled while sharing and reporting remain available", () => {
+  it("saves posts while sharing and reporting remain available", () => {
     act(() => root.render(
       <PostHeader
         post={{ authorName: "Kai", privacy: "Public" }}
         isOwnProfile={false}
         canSave
+        onSave={mocks.onSave}
         onShare={mocks.onShare}
         canReport
         onReport={mocks.onReport}
@@ -93,11 +95,27 @@ describe("PostHeader community post menu", () => {
     const saveAction = findAction("Lưu bài viết")
     expect(saveAction).toBeDefined()
     expect(saveAction.disabled).toBe(false)
+    act(() => saveAction.click())
     act(() => findAction("Chia sẻ lên tường").click())
     act(() => findAction("Báo cáo bài viết").click())
 
+    expect(mocks.onSave).toHaveBeenCalledOnce()
     expect(mocks.onShare).toHaveBeenCalledOnce()
     expect(mocks.onReport).toHaveBeenCalledOnce()
+  })
+
+  it("labels the action to remove a post that is already saved", () => {
+    act(() => root.render(
+      <PostHeader
+        post={{ authorName: "Kai", privacy: "Public" }}
+        isOwnProfile={false}
+        canSave
+        isSaved
+        onSave={mocks.onSave}
+      />,
+    ))
+
+    expect(container.textContent).toContain("Bỏ lưu bài viết")
   })
 
   it("shows the public privacy icon without its text label", () => {

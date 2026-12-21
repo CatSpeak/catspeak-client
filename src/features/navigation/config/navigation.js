@@ -100,6 +100,11 @@ export const workspaceGroups = [
         badge: "pointsBalance",
         badgeFormat: "points",
       },
+      {
+        key: "savedPosts",
+        path: "/workspace/saved-posts",
+        icon: Bookmark,
+      },
     ],
   },
   {
@@ -174,6 +179,11 @@ export const workspaceGroups = [
         icon: Gift,
         badge: "pointsBalance",
         badgeFormat: "points",
+      },
+      {
+        key: "savedPosts",
+        path: "/workspace/saved-posts",
+        icon: Bookmark,
       },
     ],
   },

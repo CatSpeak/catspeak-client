@@ -656,8 +656,16 @@ export default {
       view: "view",
       views: "views",
       savePost: "Save post",
+      unsavePost: "Remove saved post",
+      savePostSuccess: "Post saved.",
+      unsavePostSuccess: "Post removed from saved posts.",
+      savePostError: "Could not update saved post.",
       sharePost: "Share to wall",
     },
+    savedPostsEmpty: "You haven't saved any posts yet.",
+    savedPostsEmptyDesc: "Save posts you want to revisit and find them here.",
+    savedPostsError: "Could not load saved posts.",
+    savedPostsPagination: "Saved posts pages",
   },
   notifications: {
     friend_request: {

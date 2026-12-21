@@ -152,6 +152,7 @@ export default {
     recordings: "Bản ghi hình",
     myRooms: "Phòng của tôi",
     pointsAndOffers: "Điểm thưởng & Ưu đãi",
+    savedPosts: "Bài viết đã lưu",
     pointsUnit: "xu",
     proBadge: "PRO",
     guest: "Khách",

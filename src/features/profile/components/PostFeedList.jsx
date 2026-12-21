@@ -19,6 +19,7 @@ const PostFeedList = ({
   emptyDescription = null,
   emptyVariant = "card", // "card" | "page"
   isOwnProfile = false,
+  onSavedPostChange,
   lastPostRef = null,
   className = "",
   searchKeyword = "",
@@ -89,6 +90,7 @@ const PostFeedList = ({
               <ProfilePostCard
                 post={post}
                 isOwnProfile={isOwnProfile}
+                onSavedPostChange={onSavedPostChange}
                 searchKeyword={searchKeyword}
                 onHashtagClick={onHashtagClick}
               />

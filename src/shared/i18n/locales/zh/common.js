@@ -150,6 +150,7 @@ export default {
     recordings: "录像",
     myRooms: "我的房间",
     pointsAndOffers: "积分与特惠",
+    savedPosts: "已收藏的帖子",
     pointsUnit: "积分",
     proBadge: "PRO",
     guest: "访客",

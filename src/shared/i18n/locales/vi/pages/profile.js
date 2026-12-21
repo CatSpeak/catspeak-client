@@ -657,8 +657,16 @@ export default {
       view: "lượt xem",
       views: "lượt xem",
       savePost: "Lưu bài viết",
+      unsavePost: "Bỏ lưu bài viết",
+      savePostSuccess: "Đã lưu bài viết.",
+      unsavePostSuccess: "Đã bỏ lưu bài viết.",
+      savePostError: "Không thể cập nhật bài viết đã lưu.",
       sharePost: "Chia sẻ lên tường",
     },
+    savedPostsEmpty: "Bạn chưa lưu bài viết nào.",
+    savedPostsEmptyDesc: "Lưu bài viết bạn muốn xem lại để tìm thấy ở đây.",
+    savedPostsError: "Không thể tải bài viết đã lưu.",
+    savedPostsPagination: "Các trang bài viết đã lưu",
   },
   notifications: {
     friend_request: {

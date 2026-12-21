@@ -169,6 +169,9 @@ const PlacementProfilePage = lazy(
   () => import("@/features/placement-test/pages/PlacementProfilePage"),
 )
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"))
+const SavedPostsPage = lazy(
+  () => import("@/features/profile/pages/SavedPostsPage"),
+)
 const AccountInfoPage = lazy(
   () => import("@/features/settings/pages/AccountInfoPage"),
 )
@@ -1262,6 +1265,14 @@ const routesConfig = [
               </AuthGuard>
             ),
             children: [
+                  {
+                    path: "saved-posts",
+                    element: (
+                      <LazyRoute>
+                        <SavedPostsPage />
+                      </LazyRoute>
+                    ),
+                  },
                   {
                     path: "explore-courses/class/:id/checkout",
                     element: (

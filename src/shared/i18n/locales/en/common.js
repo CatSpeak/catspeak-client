@@ -151,6 +151,7 @@ export default {
     recordings: "Recordings",
     myRooms: "My Rooms",
     pointsAndOffers: "Points & Offers",
+    savedPosts: "Saved Posts",
     pointsUnit: "pts",
     proBadge: "PRO",
     guest: "Guest",

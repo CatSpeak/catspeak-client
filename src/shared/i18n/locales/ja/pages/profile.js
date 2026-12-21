@@ -652,8 +652,16 @@ export default {
       view: "閲覧",
       views: "閲覧",
       savePost: "投稿を保存",
+      unsavePost: "保存を解除",
+      savePostSuccess: "投稿を保存しました。",
+      unsavePostSuccess: "保存した投稿から削除しました。",
+      savePostError: "保存した投稿を更新できませんでした。",
       sharePost: "タイムラインにシェア",
     },
+    savedPostsEmpty: "保存した投稿はありません。",
+    savedPostsEmptyDesc: "あとで読みたい投稿を保存すると、ここに表示されます。",
+    savedPostsError: "保存した投稿を読み込めませんでした。",
+    savedPostsPagination: "保存した投稿のページ",
   },
   notifications: {
     friend_request: {

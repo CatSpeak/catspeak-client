@@ -151,6 +151,7 @@ export default {
     recordings: "録画",
     myRooms: "マイルーム",
     pointsAndOffers: "ポイントと特典",
+    savedPosts: "保存した投稿",
     pointsUnit: "ポイント",
     proBadge: "PRO",
     guest: "ゲスト",

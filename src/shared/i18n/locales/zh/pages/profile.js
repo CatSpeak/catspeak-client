@@ -623,8 +623,16 @@ export default {
       view: "次观看",
       views: "次观看",
       savePost: "收藏帖子",
+      unsavePost: "取消收藏",
+      savePostSuccess: "帖子已收藏。",
+      unsavePostSuccess: "已从收藏中移除帖子。",
+      savePostError: "无法更新收藏帖子。",
       sharePost: "分享到动态",
     },
+    savedPostsEmpty: "你还没有收藏帖子。",
+    savedPostsEmptyDesc: "收藏想稍后再看的帖子，它们会显示在这里。",
+    savedPostsError: "无法加载收藏帖子。",
+    savedPostsPagination: "收藏帖子分页",
   },
   notifications: {
     friend_request: {

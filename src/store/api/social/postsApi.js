@@ -141,6 +141,46 @@ export const postsApi = socialApi.injectEndpoints({
         )
       },
     }),
+    getSavedPosts: builder.query({
+      query: ({ page = 1, pageSize = 10 } = {}) => ({
+        url: "/Post/saved",
+        params: { page, pageSize },
+      }),
+      transformResponse: (response, _meta, arg) => ({
+        ...response,
+        hasMore: (response?.data?.length ?? 0) >= (arg?.pageSize ?? 10),
+      }),
+      providesTags: ["Post"],
+      serializeQueryArgs: ({ endpointName }) => endpointName,
+      merge: (currentCache, newItems, { arg }) => {
+        const page = arg?.page ?? 1
+        const batch = newItems?.data ?? []
+        currentCache.totalCount = newItems?.totalCount ?? currentCache.totalCount
+        currentCache.hasMore = batch.length >= (arg?.pageSize ?? 10)
+
+        if (page === 1) {
+          currentCache.data = batch
+          return
+        }
+
+        const existingPosts = currentCache.data ?? []
+        const newPosts = batch.filter(
+          (newPost) =>
+            !existingPosts.some((post) => post.postId === newPost.postId),
+        )
+        currentCache.data = [...existingPosts, ...newPosts]
+      },
+      forceRefetch({ currentArg, previousArg }) {
+        return (currentArg?.page ?? 1) !== (previousArg?.page ?? 1)
+      },
+    }),
+    setPostSaved: builder.mutation({
+      query: ({ postId, isSaved }) => ({
+        url: `/Post/${postId}/saved`,
+        method: isSaved ? "PUT" : "DELETE",
+      }),
+      invalidatesTags: ["Post"],
+    }),
     getLandingPosts: builder.query({
       query: (limit = 12) => ({
         url: "/Post/landing",
@@ -430,6 +470,8 @@ export const postsApi = socialApi.injectEndpoints({
 export const {
   useGetTopicsQuery,
   useGetPostsQuery,
+  useGetSavedPostsQuery,
+  useSetPostSavedMutation,
   useGetLandingPostsQuery,
   useGetPostByIdQuery,
   useGetPostBySlugQuery,

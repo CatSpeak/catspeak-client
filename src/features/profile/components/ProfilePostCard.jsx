@@ -26,12 +26,20 @@ import PostActionBar from "./PostActionBar"
 import ReactionStackedBadges from "@/features/news/components/ReactionStackedBadges"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { formatCountUnit } from "@/shared/utils/pluralize"
+import { toast } from "react-hot-toast"
+import { useSetPostSavedMutation } from "@/store/api/social/postsApi"
 
 // TinyMCE is heavy and is never needed while browsing the feed: only load the
 // editor when the user actually opens it.
 const PostEditorModal = React.lazy(() => import("./PostEditorModal"))
 
-const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClick = null }) => {
+const ProfilePostCard = ({
+  post,
+  isOwnProfile,
+  searchKeyword = "",
+  onHashtagClick = null,
+  onSavedPostChange,
+}) => {
   const { lang: paramLang } = useParams()
   const { t, language } = useLanguage()
   const currentLang = paramLang || language || "vi"
@@ -96,6 +104,7 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
 
   const [updatePost, { isLoading: isUpdating }] = useUpdatePostMutation()
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation()
+  const [setPostSaved, { isLoading: isSavingPost }] = useSetPostSavedMutation()
   const { handleReact } = usePostReaction(post)
 
   const [
@@ -153,6 +162,33 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
     triggerShare(e, post)
   }
 
+  const handleToggleSave = async () => {
+    if (!isAuthenticated) {
+      openAuthModal("login")
+      return
+    }
+
+    const postId = post?.postId ?? post?.id
+    if (!postId) {
+      toast.error(t.profile?.post?.header?.savePostError || "Could not update saved post.")
+      return
+    }
+
+    const isSaved = Boolean(post.isSaved)
+    try {
+      await setPostSaved({ postId, isSaved: !isSaved }).unwrap()
+      onSavedPostChange?.()
+      toast.success(
+        isSaved
+          ? t.profile?.post?.header?.unsavePostSuccess || "Post removed from saved posts."
+          : t.profile?.post?.header?.savePostSuccess || "Post saved.",
+      )
+    } catch (error) {
+      console.error("Failed to update saved post:", error)
+      toast.error(t.profile?.post?.header?.savePostError || "Could not update saved post.")
+    }
+  }
+
   return (
     <>
       <FluentCard padding="p-0" rounded="rounded-2xl">
@@ -171,6 +207,9 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
               setIsReportModalOpen(true)
             }}
             canSave
+            isSaved={Boolean(post.isSaved)}
+            isSaving={isSavingPost}
+            onSave={handleToggleSave}
             onShare={handleShare}
           />
 

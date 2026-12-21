@@ -32,6 +32,7 @@ export default {
       home: "Home",
       friends: "Friends",
       media: "Photos & Videos",
+      savedPosts: "Saved",
       documents: "Documents",
       completedClass: "Completed Classes",
     },

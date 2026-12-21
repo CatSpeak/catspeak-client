@@ -32,6 +32,7 @@ export default {
       home: "主页",
       friends: "好友",
       media: "照片/视频",
+      savedPosts: "已收藏",
       documents: "文件",
       completedClass: "已完成的班级",
     },

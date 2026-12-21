@@ -192,6 +192,27 @@ describe("My Events navigation entry", () => {
   })
 })
 
+describe("Saved posts navigation entry", () => {
+  const studentPersonalGroup = getWorkspaceGroup(
+    workspaceSection.groups,
+    "personalAndUtilities",
+  )
+  const teacherPersonalGroup = getWorkspaceGroup(
+    workspaceSection.groups,
+    "teacherPersonalAndUtilities",
+  )
+
+  it("provides the saved-posts page to Students and Teachers", () => {
+    for (const group of [studentPersonalGroup, teacherPersonalGroup]) {
+      const item = group.items.find((entry) => entry.key === "savedPosts")
+      expect(item).toMatchObject({
+        path: "/workspace/saved-posts",
+      })
+      expect(item.icon).toBeTruthy()
+    }
+  })
+})
+
 describe("BA-TASK-02: teacher voucher sidebar entry", () => {
   const workspaceOnlineSection = getWorkspaceGroup(
     workspaceSection.groups,

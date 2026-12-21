@@ -6,6 +6,7 @@ import {
   Trash2,
   Flag,
   Bookmark,
+  BookmarkCheck,
   Share2,
   Globe,
   Users,
@@ -60,6 +61,9 @@ const PostHeader = ({
   canReport = false,
   onReport,
   canSave = false,
+  isSaved = false,
+  isSaving = false,
+  onSave,
   onShare,
 }) => {
   const { t, language } = useLanguage()
@@ -236,10 +240,17 @@ const PostHeader = ({
               )}
               {canSave && (
                 <MenuItem
-                  icon={<Bookmark />}
+                  icon={isSaved ? <BookmarkCheck /> : <Bookmark />}
                   label={
-                    t.profile?.post?.header?.savePost || "Save post"
+                    isSaved
+                      ? t.profile?.post?.header?.unsavePost || "Remove saved post"
+                      : t.profile?.post?.header?.savePost || "Save post"
                   }
+                  disabled={isSaving}
+                  onClick={() => {
+                    close()
+                    onSave?.()
+                  }}
                 />
               )}
               {onShare && (

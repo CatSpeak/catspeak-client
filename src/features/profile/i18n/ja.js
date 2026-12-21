@@ -32,6 +32,7 @@ export default {
       home: "ホーム",
       friends: "友達",
       media: "写真＆動画",
+      savedPosts: "保存済み",
       documents: "資料",
       completedClass: "完了したクラス",
     },

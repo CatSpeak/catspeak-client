@@ -32,6 +32,7 @@ export default {
       home: "Nhà",
       friends: "Bạn bè",
       media: "Video/Ảnh",
+      savedPosts: "Đã lưu",
       documents: "Tài liệu",
       completedClass: "Lớp học đã hoàn thành",
     },

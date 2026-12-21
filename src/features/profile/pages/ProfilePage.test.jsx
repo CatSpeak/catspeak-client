@@ -36,6 +36,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
           home: "Nhà",
           friends: "Bạn bè",
           media: "Video/Ảnh",
+          savedPosts: "Đã lưu",
           documents: "Tài liệu",
           completedClass: "Lớp học đã hoàn thành",
         },
@@ -77,6 +78,9 @@ vi.mock("../components/ProfileFriendsTab", () => ({
 }))
 vi.mock("../components/ProfileMaterialsTab", () => ({
   default: () => <div data-testid="documents-tab" />,
+}))
+vi.mock("./SavedPostsPage", () => ({
+  default: () => <div data-testid="saved-posts-tab" />,
 }))
 vi.mock("../components/CompletedClass", () => ({
   default: () => <div data-testid="completed-tab" />,
@@ -122,6 +126,14 @@ describe("ISS-13: ProfilePage ?tab= normalization", () => {
   it("keeps the supported tabs", () => {
     expect(resolveProfileTab(new URLSearchParams("tab=friends"))).toBe("friends")
     expect(resolveProfileTab(new URLSearchParams("tab=media"))).toBe("media")
+    expect(resolveProfileTab(new URLSearchParams("tab=savedPosts"))).toBe(
+      "savedPosts",
+    )
+    expect(
+      resolveProfileTab(new URLSearchParams("tab=savedPosts"), {
+        allowSavedPosts: false,
+      }),
+    ).toBe("home")
     expect(resolveProfileTab(new URLSearchParams("tab=documents"))).toBe(
       "documents",
     )
@@ -241,9 +253,19 @@ describe("ISS-15: documents tab is teacher-only on the personal profile", () => 
     const { container } = mount()
 
     expect(container.querySelector('[data-testid="tab-ids"]').textContent).toBe(
-      "home,friends,media,completedClass",
+      "home,friends,media,savedPosts,completedClass",
     )
     expect(container.querySelector('[data-testid="documents-tab"]')).toBeNull()
+  })
+
+  it("shows saved posts inside the owner's profile tab", () => {
+    mocks.params = new URLSearchParams("tab=savedPosts")
+    const { container } = mount()
+
+    expect(container.querySelector('[data-testid="active-tab"]').textContent).toBe(
+      "savedPosts",
+    )
+    expect(container.querySelector('[data-testid="saved-posts-tab"]')).toBeTruthy()
   })
 
   it("falls ?tab=documents back to home for a Student owner", () => {
