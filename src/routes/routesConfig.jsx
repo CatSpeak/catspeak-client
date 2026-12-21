@@ -1176,7 +1176,12 @@ const routesConfig = [
               },
               {
                 path: "vocabulary",
-                element: (
+                element: FEATURES.vocabGalaxy ? (
+                  <Navigate
+                    to="/workspace/vocabulary-galaxy?view=notebook"
+                    replace
+                  />
+                ) : (
                   <WorkspaceGuestGate feature="vocabulary">
                     <LazyRoute>
                       <VocabularyNotebookPage />
@@ -1191,14 +1196,9 @@ const routesConfig = [
                       handle: { flush: true, noBottomPadding: true },
                       element: (
                         <WorkspaceGuestGate feature="vocabulary">
-                          <RoleGuard
-                            allowedRoles={["Student"]}
-                            fallbackMode="notFound"
-                          >
-                            <LazyRoute>
-                              <VocabularyGalaxyPage />
-                            </LazyRoute>
-                          </RoleGuard>
+                          <LazyRoute>
+                            <VocabularyGalaxyPage />
+                          </LazyRoute>
                         </WorkspaceGuestGate>
                       ),
                     },

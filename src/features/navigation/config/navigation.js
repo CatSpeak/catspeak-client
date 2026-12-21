@@ -37,6 +37,19 @@ import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
  * teacher-specific personalAndUtilities group). Items only carry badge and
  * indicator descriptors; live values are supplied by `useSidebarBadges`.
  */
+const vocabularyNavItem = FEATURES.vocabGalaxy
+  ? {
+      key: "vocabularyGalaxy",
+      path: "/workspace/vocabulary-galaxy",
+      icon: Orbit,
+    }
+  : {
+      key: "vocabularyNotebook",
+      path: "/workspace/vocabulary",
+      icon: Bookmark,
+      badge: "vocabCount",
+    }
+
 export const workspaceGroups = [
   {
     key: "spaceAndMeetings",
@@ -68,21 +81,7 @@ export const workspaceGroups = [
     roles: ["Student"],
     items: [
       { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-      {
-        key: "vocabularyNotebook",
-        path: "/workspace/vocabulary",
-        icon: Bookmark,
-        badge: "vocabCount",
-      },
-      ...(FEATURES.vocabGalaxy
-        ? [
-            {
-              key: "vocabularyGalaxy",
-              path: "/workspace/vocabulary-galaxy",
-              icon: Orbit,
-            },
-          ]
-        : []),
+      vocabularyNavItem,
       {
         key: "myEvents",
         path: "/workspace/events",
@@ -121,12 +120,7 @@ export const workspaceGroups = [
         icon: ClipboardCheck,
       },
       { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
-      {
-        key: "vocabularyNotebook",
-        path: "/workspace/vocabulary",
-        icon: Bookmark,
-        badge: "vocabCount",
-      },
+      vocabularyNavItem,
       {
         key: "classSchedule",
         path: "/workspace/schedule",

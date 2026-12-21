@@ -187,21 +187,22 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       "Quản lý voucher",
       "Thống kê",
       "Góc tự học",
+      "Ngân hà từ vựng",
       "Lịch học",
       "Sự kiện của tôi",
     ]) {
       expect(findLink(label), label).toBeTruthy()
     }
-    expect(findLink("Ngân hà từ vựng")).toBeUndefined()
   })
 
   it("shows count pills, formatted points and indicator dots", () => {
     render(<DesktopSidebar />, "/workspace/dashboard")
 
-    const vocabulary = findLink("Sổ từ vựng")
+    const vocabulary = findLink("Ngân hà từ vựng")
+    expect(vocabulary).toBeTruthy()
     expect(
-      vocabulary.querySelector('[data-testid="nav-item-badge"]').textContent,
-    ).toBe("3")
+      vocabulary.querySelector('[data-testid="nav-item-badge"]'),
+    ).toBeNull()
 
     const recordings = findLink("Bản ghi hình")
     expect(
