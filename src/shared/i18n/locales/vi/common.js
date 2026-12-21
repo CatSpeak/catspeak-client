@@ -138,6 +138,8 @@ export default {
     sessionRecordings: "Bản ghi buổi học",
     teacherReels: "Reels của tôi",
     historyProgress: "Lịch sử & Tiến độ",
+    vocabularyGalaxy: "Ngân hà từ vựng",
+    vocabularyPractice: "Luyện tập từ vựng",
     messages: "Tin nhắn",
     settings: "Cài đặt",
     help: "Trợ giúp",

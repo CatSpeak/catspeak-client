@@ -136,6 +136,8 @@ export default {
     sessionRecordings: "课堂录像",
     teacherReels: "我的Reels",
     historyProgress: "历史与进度",
+    vocabularyGalaxy: "词汇银河",
+    vocabularyPractice: "词汇练习",
     messages: "消息",
     settings: "设置",
     help: "帮助",

@@ -102,6 +102,13 @@ const AiPronunciationPracticePage = lazy(
 const AiFlashcardLayout = lazy(
   () => import("@/features/ai-tutor/layouts/FlashcardLayout"),
 )
+import { FEATURES } from "@/shared/config/featureFlags"
+const VocabularyGalaxyPage = lazy(
+  () => import("@/features/vocabulary-galaxy/pages/VocabularyGalaxyPage"),
+)
+const VocabularyPracticePage = lazy(
+  () => import("@/features/vocabulary-practice/pages/VocabularyPracticePage"),
+)
 const AiHistoryProgressPage = lazy(
   () => import("@/features/ai-tutor/pages/HistoryProgressPage"),
 )
@@ -1177,6 +1184,40 @@ const routesConfig = [
                   </WorkspaceGuestGate>
                 ),
               },
+              ...(FEATURES.vocabGalaxy
+                ? [
+                    {
+                      path: "vocabulary-galaxy",
+                      handle: { flush: true, noBottomPadding: true },
+                      element: (
+                        <WorkspaceGuestGate feature="vocabulary">
+                          <RoleGuard
+                            allowedRoles={["Student"]}
+                            fallbackMode="notFound"
+                          >
+                            <LazyRoute>
+                              <VocabularyGalaxyPage />
+                            </LazyRoute>
+                          </RoleGuard>
+                        </WorkspaceGuestGate>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(FEATURES.vocabPractice
+                ? [
+                    {
+                      path: "vocabulary-practice",
+                      element: (
+                        <WorkspaceGuestGate feature="vocabulary">
+                          <LazyRoute>
+                            <VocabularyPracticePage />
+                          </LazyRoute>
+                        </WorkspaceGuestGate>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 path: "my-calendar",
                 element: (

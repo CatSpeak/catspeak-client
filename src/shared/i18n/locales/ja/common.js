@@ -137,6 +137,8 @@ export default {
     sessionRecordings: "授業録画",
     teacherReels: "マイReels",
     historyProgress: "履歴と進捗",
+    vocabularyGalaxy: "語彙ギャラクシー",
+    vocabularyPractice: "語彙練習",
     messages: "メッセージ",
     settings: "設定",
     help: "ヘルプ",

@@ -20,11 +20,13 @@ import {
   Folder,
   Ticket,
   Bookmark,
+  Orbit,
   ClipboardCheck,
   Bot,
   Target,
   Layers,
 } from "lucide-react"
+import { FEATURES } from "@/shared/config/featureFlags"
 import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
 
 /**
@@ -72,6 +74,15 @@ export const workspaceGroups = [
         icon: Bookmark,
         badge: "vocabCount",
       },
+      ...(FEATURES.vocabGalaxy
+        ? [
+            {
+              key: "vocabularyGalaxy",
+              path: "/workspace/vocabulary-galaxy",
+              icon: Orbit,
+            },
+          ]
+        : []),
       {
         key: "myEvents",
         path: "/workspace/events",

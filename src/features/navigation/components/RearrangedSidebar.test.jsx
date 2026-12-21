@@ -45,6 +45,7 @@ const NAV_T = vi.hoisted(() => ({
   workspaceReels: "Reels cá nhân",
   myLearning: "Góc học tập",
   vocabularyNotebook: "Sổ từ vựng",
+  vocabularyGalaxy: "Ngân hà từ vựng",
   myCalendar: "Lịch của tôi",
   myEvents: "Sự kiện của tôi",
   dashboard: "Bảng điều khiển",
@@ -191,6 +192,7 @@ describe("BA-TASK-04 desktop workspace groups", () => {
     ]) {
       expect(findLink(label), label).toBeTruthy()
     }
+    expect(findLink("Ngân hà từ vựng")).toBeUndefined()
   })
 
   it("shows count pills, formatted points and indicator dots", () => {

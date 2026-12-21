@@ -11,7 +11,7 @@ import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/Delete
 import VocabularyReviewModal from "../components/vocabulary-notebook/VocabularyReviewModal"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
-const VocabularyNotebookPage = () => {
+const VocabularyNotebookPage = ({ hideTitle = false }) => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
   const [isReviewOpen, setIsReviewOpen] = useState(false)
@@ -53,6 +53,7 @@ const VocabularyNotebookPage = () => {
         totalWords={allWordsCount}
         onReviewClick={() => setIsReviewOpen(true)}
         disableReview={allWordsCount === 0}
+        hideTitle={hideTitle}
       />
 
       <div className="px-4 pb-4">

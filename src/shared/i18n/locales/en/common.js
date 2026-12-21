@@ -137,6 +137,8 @@ export default {
     sessionRecordings: "Session Recordings",
     teacherReels: "My Reels",
     historyProgress: "History & Progress",
+    vocabularyGalaxy: "Vocabulary Galaxy",
+    vocabularyPractice: "Vocabulary Practice",
     messages: "Messages",
     settings: "Settings",
     help: "Help",

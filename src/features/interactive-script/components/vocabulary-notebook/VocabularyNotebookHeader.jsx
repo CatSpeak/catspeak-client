@@ -8,13 +8,14 @@ export const VocabularyNotebookHeader = ({
   totalWords,
   onReviewClick,
   disableReview = false,
+  hideTitle = false,
 }) => {
   const { t } = useLanguage()
   const v = t.vocabularyNotebook
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      <PageTitle>{v?.title}</PageTitle>
+      {!hideTitle && <PageTitle>{v?.title}</PageTitle>}
 
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500 dark:text-neutral-400">

@@ -16,6 +16,7 @@ const HELP_HIDDEN_PATHS = [
   "/vouchers/create",
   "/quiz/",
   "/assignment/",
+  "/workspace/vocabulary-galaxy",
 ]
 
 export const isHelpHidden = (pathname = "") =>

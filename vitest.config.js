@@ -51,6 +51,8 @@ export default defineConfig({
       "src/features/rooms/components/**/*.test.{js,jsx}",
       "src/features/rooms/utils/customRoomQuota.test.js",
       "src/features/billing/**/*.test.{js,jsx}",
+      "src/features/vocabulary-practice/**/*.test.{js,jsx}",
+      "src/features/vocabulary-galaxy/**/*.test.{js,jsx}",
       "src/features/workspace/**/*.test.{js,jsx}",
       "src/features/chat/components/messages/**/*.test.{js,jsx}",
       "src/features/chat/components/ChatSidebar.test.jsx",
