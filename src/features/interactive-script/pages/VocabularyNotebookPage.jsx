@@ -1,7 +1,6 @@
 import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useVocabularyNotebook } from "../hooks/useVocabularyNotebook"
-import { VocabularyNotebookHeader } from "../components/vocabulary-notebook/VocabularyNotebookHeader"
 import { VocabularyNotebookFilters } from "../components/vocabulary-notebook/VocabularyNotebookFilters"
 import { VocabularyListCard } from "../components/vocabulary-notebook/VocabularyListCard"
 import { VocabularyGridCard } from "../components/vocabulary-notebook/VocabularyGridCard"
@@ -57,13 +56,7 @@ const VocabularyNotebookPage = () => {
   //   )
 
   return (
-    <div className="w-full">
-      <VocabularyNotebookHeader
-        totalWords={allWordsCount}
-        community={community}
-        onReview={() => setIsReviewOpen(true)}
-      />
-
+    <div className="w-full pt-4">
       <div className="px-4 pb-4">
         {isFetching && allWordsCount === 0 ? (
           <div className="py-12 flex justify-center items-center text-slate-400 italic">
@@ -81,6 +74,8 @@ const VocabularyNotebookPage = () => {
               availableScripts={availableScripts}
               viewMode={viewMode}
               setViewMode={setViewMode}
+              totalWords={allWordsCount}
+              onReview={() => setIsReviewOpen(true)}
             />
 
             {words.length > 0 ? (

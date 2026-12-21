@@ -2,8 +2,9 @@ export default {
   vocabularyNotebook: {
     title: "词汇本",
     subtitle: "存储和复习你在对话和剧本中保存的所有词汇。",
-    communityLabel: "{{language}}社区",
     reviewNow: "立即复习",
+    viewList: "列表视图",
+    viewGrid: "网格视图",
     wordCount: "{{count}} 个词",
     
     filters: {

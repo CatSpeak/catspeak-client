@@ -2,8 +2,9 @@ export default {
   vocabularyNotebook: {
     title: "Sổ từ vựng",
     subtitle: "Lưu trữ và ôn tập toàn bộ từ vựng đã lưu trong các buổi trò chuyện và script phòng học.",
-    communityLabel: "Cộng đồng {{language}}",
     reviewNow: "Ôn tập ngay",
+    viewList: "Danh sách",
+    viewGrid: "Lưới",
     wordCount: "{{count}} từ",
     
     filters: {

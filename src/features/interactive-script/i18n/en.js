@@ -2,8 +2,9 @@ export default {
   vocabularyNotebook: {
     title: "Vocabulary Notebook",
     subtitle: "Store and review all your saved vocabulary from conversations and room scripts.",
-    communityLabel: "{{language}} community",
     reviewNow: "Review Now",
+    viewList: "List view",
+    viewGrid: "Grid view",
     wordCount: "{{count}} words",
     
     filters: {

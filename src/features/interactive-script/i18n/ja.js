@@ -2,8 +2,9 @@ export default {
   vocabularyNotebook: {
     title: "単語帳",
     subtitle: "会話やスクリプトから保存したすべての単語を保存・復習します。",
-    communityLabel: "{{language}}コミュニティ",
     reviewNow: "今すぐ復習",
+    viewList: "リスト表示",
+    viewGrid: "グリッド表示",
     wordCount: "{{count}} 語",
     
     filters: {
