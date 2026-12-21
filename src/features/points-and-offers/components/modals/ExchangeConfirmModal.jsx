@@ -29,8 +29,11 @@ const ExchangeConfirmModal = ({
   if (isIneligible) {
     const missing = Number(missingPoints) > 0 ? Number(missingPoints) : 0
     const reasonText = String(ineligibleReason)
+    const formattedMissing = missing.toLocaleString(getNumberLocale(language))
     const showMissingLine =
-      missing > 0 && !reasonText.includes(String(missing))
+      missing > 0 &&
+      !reasonText.includes(String(missing)) &&
+      !reasonText.includes(formattedMissing)
     const ineligibleTitle =
       cm.ineligibleTitle || "Chưa đủ điều kiện đổi voucher"
 
@@ -77,7 +80,7 @@ const ExchangeConfirmModal = ({
               {(
                 cm.missingPoints ||
                 "Bạn còn thiếu {{points}} điểm."
-              ).replace("{{points}}", missing)}
+              ).replace("{{points}}", formattedMissing)}
             </p>
           ) : null}
 

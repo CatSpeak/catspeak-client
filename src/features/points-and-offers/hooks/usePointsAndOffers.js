@@ -481,7 +481,7 @@ export const usePointsAndOffers = () => {
           (isShortOnPoints ? pointsRequired - balance : null)
         let reason
         if (voucher.notRedeemableReasonCode) {
-          reason = getLocalizedIneligibleReason(voucher, missing, pt)
+          reason = getLocalizedIneligibleReason(voucher, missing, pt, language)
         } else if (isExpired) {
           reason = ts.voucherExpired || "Voucher đã hết hạn sử dụng."
         } else if (isPaused) {
@@ -489,12 +489,15 @@ export const usePointsAndOffers = () => {
         } else if (isOutOfStock) {
           reason = ts.outOfStockError || "Voucher này đã hết lượt đổi!"
         } else if (isShortOnPoints) {
+          const formattedMissing = Number(missing).toLocaleString(
+            getNumberLocale(language),
+          )
           reason = (
             ts.needMorePointsError ||
             "Bạn cần thêm {{points}} điểm để đổi voucher này!"
-          ).replace("{{points}}", missing)
+          ).replace("{{points}}", formattedMissing)
         } else {
-          reason = getLocalizedIneligibleReason(voucher, missing, pt)
+          reason = getLocalizedIneligibleReason(voucher, missing, pt, language)
         }
         setSelectedVoucher(voucher)
         setIneligibleInfo({ reason, missingPoints: missing })
@@ -507,7 +510,7 @@ export const usePointsAndOffers = () => {
       setTechnicalErrorCode(null)
       setModalStep(MODAL_STEPS.CONFIRM)
     },
-    [overviewData?.balance, ts, isAuthenticated, pt],
+    [overviewData?.balance, ts, isAuthenticated, pt, language],
   )
 
   const handleViewDetail = useCallback(

@@ -84,7 +84,7 @@ const VoucherCardItem = ({
   } else if (isOutOfStock) {
     hintText = cd.outOfStock || "Hết hàng"
   } else if (isAuthenticated && !isRedeemable) {
-    hintText = getLocalizedIneligibleReason(voucher, missingPoints, pt)
+    hintText = getLocalizedIneligibleReason(voucher, missingPoints, pt, language)
   }
 
   const redeemLabel = cd.redeemVoucher || "Đổi voucher"
@@ -131,46 +131,45 @@ const VoucherCardItem = ({
         ) : null}
       </div>
 
-      <div className="pt-3 mt-3 border-t border-gray-100 dark:border-[#272727]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="bg-rose-50 dark:bg-rose-950/40 text-[#990011] dark:text-red-400 text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center whitespace-nowrap">
+      <div className="pt-3 mt-3 border-t border-gray-100 dark:border-[#272727] space-y-2.5">
+        <div className="flex items-center justify-between gap-2 min-h-[26px]">
+          <span className="bg-rose-50 dark:bg-rose-950/40 text-[#990011] dark:text-red-400 text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center whitespace-nowrap shrink-0">
             {Number(pointsRequired).toLocaleString(numberLocale)} {pointsUnit}
           </span>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onViewDetail?.(voucher)}
-              className="min-h-[38px] inline-flex items-center justify-center rounded-full border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-[#2c2c2c] transition cursor-pointer"
-            >
-              {viewDetailLabel}
-            </button>
-
-            <button
-              type="button"
-              disabled={redeemDisabled}
-              onClick={() => {
-                if (redeemDisabled) return
-                onRedeem?.(voucher)
-              }}
-              className={`min-h-[38px] inline-flex items-center justify-center rounded-full px-4 py-2 text-xs font-semibold shadow-xs transition ${
-                redeemDisabled
-                  ? "bg-gray-100 dark:bg-[#272727] text-gray-400 dark:text-neutral-500 border border-gray-200 dark:border-[#3F3F3F] cursor-not-allowed"
-                  : `text-white bg-[#990011] hover:bg-[#7f000e] active:bg-[#72000d] cursor-pointer ${
-                      isAuthenticated && !isRedeemable ? "opacity-90" : ""
-                    }`
-              }`}
-            >
-              {redeemLabel}
-            </button>
-          </div>
+          {hintText ? (
+            <p className="text-[11px] text-gray-400 dark:text-neutral-500 text-right truncate min-w-0">
+              {hintText}
+            </p>
+          ) : null}
         </div>
 
-        {hintText ? (
-          <p className="text-[11px] text-gray-400 dark:text-neutral-500 mt-2 text-right">
-            {hintText}
-          </p>
-        ) : null}
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => onViewDetail?.(voucher)}
+            className="min-h-[38px] inline-flex items-center justify-center rounded-full border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-[#2c2c2c] transition whitespace-nowrap cursor-pointer"
+          >
+            {viewDetailLabel}
+          </button>
+
+          <button
+            type="button"
+            disabled={redeemDisabled}
+            onClick={() => {
+              if (redeemDisabled) return
+              onRedeem?.(voucher)
+            }}
+            className={`min-h-[38px] inline-flex items-center justify-center rounded-full px-4 py-2 text-xs font-semibold shadow-xs transition whitespace-nowrap ${
+              redeemDisabled
+                ? "bg-gray-100 dark:bg-[#272727] text-gray-400 dark:text-neutral-500 border border-gray-200 dark:border-[#3F3F3F] cursor-not-allowed"
+                : `text-white bg-[#990011] hover:bg-[#7f000e] active:bg-[#72000d] cursor-pointer ${
+                    isAuthenticated && !isRedeemable ? "opacity-90" : ""
+                  }`
+            }`}
+          >
+            {redeemLabel}
+          </button>
+        </div>
       </div>
     </div>
   )

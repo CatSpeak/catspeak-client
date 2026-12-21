@@ -48,7 +48,7 @@ export function formatDiscountBadge(
   )
 }
 
-export function getLocalizedIneligibleReason(item, missingPoints, pt) {
+export function getLocalizedIneligibleReason(item, missingPoints, pt, language) {
   const code = String(item?.notRedeemableReasonCode || "")
     .trim()
     .toUpperCase()
@@ -70,22 +70,29 @@ export function getLocalizedIneligibleReason(item, missingPoints, pt) {
         pt?.detail?.reasons?.notEligibleAudience ||
         "Chỉ dành cho học viên mới (chưa từng đăng ký lớp học)"
       )
-    case "INSUFFICIENT_POINTS":
+    case "INSUFFICIENT_POINTS": {
+      const formattedMissing = Number(
+        missingPoints ?? item?.missingPoints ?? 0,
+      ).toLocaleString(getNumberLocale(language))
       return (
         pt?.detail?.reasons?.insufficientPoints ||
         pt?.cards?.needMorePoints ||
         "Cần thêm {{points}} điểm"
-      ).replace("{{points}}", String(missingPoints ?? item?.missingPoints ?? 0))
+      ).replace("{{points}}", formattedMissing)
+    }
     default:
       break
   }
 
   if (Number(missingPoints) > 0) {
+    const formattedMissing = Number(missingPoints).toLocaleString(
+      getNumberLocale(language),
+    )
     return (
       pt?.cards?.needMorePoints ||
       pt?.toasts?.needMorePointsError ||
       "Cần thêm {{points}} điểm"
-    ).replace("{{points}}", String(missingPoints))
+    ).replace("{{points}}", formattedMissing)
   }
 
   return (

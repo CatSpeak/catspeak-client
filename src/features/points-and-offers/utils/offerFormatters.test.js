@@ -173,4 +173,34 @@ describe("offerFormatters localization", () => {
     )
     expect(formatCurrencyAmount(500000, "vi", viPt.detail)).toBe("500.000 đ")
   })
+
+  it.each([
+    ["vi", "2.200"],
+    ["en", "2,200"],
+    ["zh", "2,200"],
+    ["ja", "2,200"],
+  ])(
+    "formats missingPoints for INSUFFICIENT_POINTS in %s locale (%s)",
+    (language, expectedFormatted) => {
+      const pt =
+        language === "vi" ? viLocale.pointsAndOffers : localePoints[language]
+      const item = {
+        notRedeemableReasonCode: "INSUFFICIENT_POINTS",
+        missingPoints: 2200,
+      }
+
+      const withCode = getLocalizedIneligibleReason(item, 2200, pt, language)
+      expect(withCode).toContain(expectedFormatted)
+      expect(withCode).not.toContain("2200")
+
+      const withoutCode = getLocalizedIneligibleReason(
+        { ...item, notRedeemableReasonCode: "" },
+        2200,
+        pt,
+        language,
+      )
+      expect(withoutCode).toContain(expectedFormatted)
+      expect(withoutCode).not.toContain("2200")
+    },
+  )
 })

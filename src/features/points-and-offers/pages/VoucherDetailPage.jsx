@@ -138,11 +138,11 @@ const VoucherDetailPage = () => {
       const isShortOnPoints = required > balance
       const missing = target.missingPoints ?? (isShortOnPoints ? required - balance : null)
       const reason = target.notRedeemableReasonCode
-        ? getLocalizedIneligibleReason(target, missing, pt)
-        : target.notRedeemableReason || getLocalizedIneligibleReason(target, missing, pt)
+        ? getLocalizedIneligibleReason(target, missing, pt, language)
+        : target.notRedeemableReason || getLocalizedIneligibleReason(target, missing, pt, language)
       return { reason, missingPoints: missing }
     },
-    [pt],
+    [pt, language],
   )
 
   const normalizedStatus = normalizeOfferStatus(detail?.status, detail?.stock)
@@ -384,9 +384,10 @@ const VoucherDetailPage = () => {
     const audienceLabel = getLocalizedTargetAudience(detail, pt)
     const instructions = getLocalizedUsageInstructions(detail, pt)
     const inlineReason = detail.notRedeemableReasonCode
-      ? getLocalizedIneligibleReason(detail, detail.missingPoints, pt)
-      : detail.notRedeemableReason || getLocalizedIneligibleReason(detail, detail.missingPoints, pt)
-    const blockedReason = getLocalizedIneligibleReason(detail, null, pt)
+      ? getLocalizedIneligibleReason(detail, detail.missingPoints, pt, language)
+      : detail.notRedeemableReason || getLocalizedIneligibleReason(detail, detail.missingPoints, pt, language)
+    const blockedReason = getLocalizedIneligibleReason(detail, null, pt, language)
+    const formattedMissing = Number(detail.missingPoints) > 0 ? Number(detail.missingPoints).toLocaleString(numberLocale) : ""
     const conditionItems = [
       { key: "audience", label: dt.fields?.audience || "Đối tượng áp dụng", value: audienceLabel },
       { key: "redeemDeadline", label: dt.fields?.redeemDeadline || "Hạn đổi", value: redeemDeadlineText },
@@ -463,12 +464,11 @@ const VoucherDetailPage = () => {
                       <AlertTriangle size={18} className="shrink-0 mt-0.5" />
                       <div>
                         <p className="text-sm font-semibold">{inlineReason}</p>
-                        {Number(detail.missingPoints) > 0 &&
-                        !String(inlineReason).includes(String(detail.missingPoints)) ? (
+                        {formattedMissing && !String(inlineReason).includes(formattedMissing) && !String(inlineReason).includes(String(detail.missingPoints)) ? (
                           <p className="mt-1 text-xs sm:text-sm">
                             {(pt.confirmModal?.missingPoints || "Bạn còn thiếu {{points}} điểm.").replace(
                               "{{points}}",
-                              detail.missingPoints,
+                              formattedMissing,
                             )}
                           </p>
                         ) : null}
