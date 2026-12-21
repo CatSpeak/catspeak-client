@@ -43,9 +43,11 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
 
   const item = items[i]
   const target = targetOf(item, mode)
-  const isWord = mode === REVIEW_MODES.WORD
+  const isWord = mode === REVIEW_MODES.COPY_WORD
   const isDictation = mode === REVIEW_MODES.DICTATION
-  const audioText = isWord ? item.word : item.example
+  // Nghe viết đọc chính từ đó (không đọc cả câu), Chép câu đọc câu ví dụ.
+  const isSentence = mode === REVIEW_MODES.COPY_SENTENCE
+  const audioText = isSentence ? item.example : item.word
   const modeName = MODE_OPTIONS.find((m) => m.value === mode)?.name
 
   const setTotalsBoth = (next) => {
@@ -61,7 +63,7 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
     itemTyped.current = 0
     locked.current = false
     inputRef.current?.focus()
-    if (isDictation) speak(item.example)
+    if (isDictation) speak(item.word)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi sang câu mới
   }, [i])
 
@@ -194,14 +196,16 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
             {item.scriptName}
           </span>
         ) : (
-          <p className="relative z-10 text-base text-gray-600 dark:text-neutral-300">{item.exampleVi}</p>
+          <p className="relative z-10 text-base text-gray-600 dark:text-neutral-300">
+            {isDictation ? item.meaning : item.exampleMeaning || item.exampleVi}
+          </p>
         )}
 
         {/* Đáp án tô màu từng ký tự; nghe điền thì che chữ cho tới khi xem đáp án */}
         <p
           lang="en"
           aria-hidden="true"
-          className={`font-mono tracking-wide break-words ${isWord ? "text-4xl sm:text-5xl" : "text-2xl sm:text-3xl leading-relaxed"}`}
+          className={`font-mono tracking-wide break-words ${isSentence ? "text-2xl sm:text-3xl leading-relaxed" : "text-4xl sm:text-5xl"}`}
         >
           {chars.map(({ ch, state }, k) => (
             <span key={k} className={`${CHAR_TONE[state]} whitespace-pre`}>

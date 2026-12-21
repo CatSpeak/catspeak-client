@@ -20,6 +20,7 @@ import { GALAXY_STATE_COLORS, GALAXY_STATE_LABELS } from "../core/galaxyState"
 import { GALAXY_CLUSTERS, MOCK_GALAXY_WORDS } from "../mocks/mockGalaxyData"
 
 const SHOW_STATS = import.meta.env.DEV
+const EMPTY_SET = new Set()
 
 /**
  * Ngân hà từ vựng (FE-01). Dữ liệu vào qua props -> S4 chỉ cần thay `words`/`clusters` bằng API thật.
@@ -31,6 +32,7 @@ const GalaxyView = ({
   clusters = GALAXY_CLUSTERS,
   onWordClick = null,
   onLearnWord = null,
+  learnedIds = EMPTY_SET,
   showLegend = true,
   compact = false,
   className = "",
@@ -97,8 +99,6 @@ const GalaxyView = ({
 
   // Chỉ mở quick flashcard khi click chọn sao (hover chỉ sáng sao + cursor pointer)
   const isPinned = selectedStarIndex >= 0
-  // Từ vừa bấm "Học từ" trong phiên này: nút đổi sang trạng thái "Đã học" thay vì biến mất.
-  const [learnedIds, setLearnedIds] = useState(() => new Set())
   const activeWord = isPinned ? words[selectedStarIndex] : null
 
   const activeCluster = useMemo(
@@ -281,14 +281,13 @@ const GalaxyView = ({
                 </div>
               </div>
 
-              {/* Nút Học từ cho từ chưa học; bấm xong chuyển sang "Đã học" */}
+              {/* Nút Học từ cho từ chưa học; học xong (learnedIds do trang quản lý) chuyển sang "Đã học" */}
               {onLearnWord &&
                 ((activeWord.aState ?? 0) === 0 ? (
                   <PillButton
                     variant="primary"
                     onClick={(e) => {
                       e.stopPropagation()
-                      setLearnedIds((prev) => new Set(prev).add(activeWord.id))
                       onLearnWord(activeWord)
                     }}
                     className="shrink-0"

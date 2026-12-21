@@ -15,6 +15,9 @@ import GalaxyStatePanel from "../components/GalaxyStatePanel"
 import { useGalaxyWords } from "../hooks/useGalaxyWords"
 import { useGalaxyWordsMock } from "../hooks/useGalaxyWordsMock"
 // import { isFlashcardSource } from "../core/galaxySources"
+import { GALAXY_SOURCE } from "../core/galaxySources"
+import LearningPathModal from "@/features/interactive-script/components/learning-path/LearningPathModal"
+import { LEARNING_PATH_SOURCE } from "@/features/interactive-script/api/learningPathApi"
 
 // Lazy-load WebGL engine in parallel with data fetching so entry bundle remains light
 const galaxyViewPromise = import("../components/GalaxyView")
@@ -72,9 +75,11 @@ const VocabularyGalaxyPage = () => {
   const real = useGalaxyWords({ enabled: !useMock, community })
   const mock = useGalaxyWordsMock({ enabled: useMock })
 
-  // Nút "Học từ": chuyển từ chưa học sang "Đang học" ngay trên galaxy, giữ nguyên trang.
-  // Bản thật chưa có API ghi trạng thái nên chỉ lưu trong phiên hiện tại.
+  // Nút "Học từ": từ Word Atlas mở learning path ôn 4 bước, học xong mới chuyển "Đang học";
+  // nguồn thẻ ghi nhớ (zh) và mock chưa có API ôn 1 từ nên chuyển trạng thái ngay tại chỗ.
+  // Trạng thái hiển thị chỉ giữ trong phiên vì system-vocabulary chưa trả tiến độ học.
   const [learnedIds, setLearnedIds] = useState(() => new Set())
+  const [learningPathWord, setLearningPathWord] = useState(null)
   const realWords = useMemo(
     () =>
       learnedIds.size === 0
@@ -89,9 +94,15 @@ const VocabularyGalaxyPage = () => {
 
   const data = useMock ? mock : { ...real, words: realWords }
 
+  const markLearned = (id) => setLearnedIds((prev) => new Set(prev).add(id))
+
   const handleLearnWord = (word) => {
-    if (useMock) return mock.markStudied(word.id)
-    setLearnedIds((prev) => new Set(prev).add(word.id))
+    if (useMock) {
+      mock.markStudied(word.id)
+      return markLearned(word.id)
+    }
+    if (real.source === GALAXY_SOURCE.SYSTEM) return setLearningPathWord(word)
+    markLearned(word.id)
   }
 
   const viewTabs = [
@@ -194,6 +205,7 @@ const VocabularyGalaxyPage = () => {
                   words={data.words}
                   clusters={data.clusters}
                   onLearnWord={handleLearnWord}
+                  learnedIds={learnedIds}
                   className="min-h-[420px] flex-1"
                 />
               </Suspense>
@@ -201,6 +213,15 @@ const VocabularyGalaxyPage = () => {
           </div>
         </ViewPane>
       )}
+
+      <LearningPathModal
+        open={Boolean(learningPathWord)}
+        onClose={() => setLearningPathWord(null)}
+        source={LEARNING_PATH_SOURCE.SYSTEM}
+        wordKey={learningPathWord?.word}
+        word={learningPathWord?.word}
+        onCompleted={() => markLearned(learningPathWord.id)}
+      />
     </div>
   )
 }

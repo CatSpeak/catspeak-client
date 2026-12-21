@@ -9,7 +9,7 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { MODE_OPTIONS, PAUSED_TYPING_MODES, REVIEW_MODES, supportsMode } from "./reviewConfig"
 
 const VocabularyReview = ({ words = [], onExit, onPlayAudio }) => {
-  const [mode, setMode] = useState(REVIEW_MODES.WORD)
+  const [mode, setMode] = useState(REVIEW_MODES.COPY_WORD)
   const [round, setRound] = useState(null) // { items, mode, key }
   const [result, setResult] = useState(null)
   const [selectedIds, setSelectedIds] = useState(() => new Set())

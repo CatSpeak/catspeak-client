@@ -54,6 +54,7 @@ const VocabularyNotebookPage = () => {
         pos: w.pos || w.partOfSpeech || w.type,
         ipa: w.ipa || w.phonetic,
         example: w.example || w.exampleSentence,
+        exampleMeaning: w.exampleMeaning,
       })),
     [filteredWords, allWords],
   )
