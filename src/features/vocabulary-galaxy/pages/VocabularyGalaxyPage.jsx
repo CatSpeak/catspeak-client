@@ -2,9 +2,9 @@ import React, { Suspense, lazy, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { BookOpen, Orbit, Sparkles } from "lucide-react"
 import { motion as Motion, useReducedMotion } from "framer-motion"
-import { FEATURES } from "@/shared/config/featureFlags"
+// import { FEATURES } from "@/shared/config/featureFlags"
 import { getTabTransition, tabContentVariants } from "@/shared/constants/motion"
-import DueReminderBanner from "@/features/vocabulary-practice/components/DueReminderBanner"
+// import DueReminderBanner from "@/features/vocabulary-practice/components/DueReminderBanner"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -14,7 +14,7 @@ import GalaxyLoading from "../components/GalaxyLoading"
 import GalaxyStatePanel from "../components/GalaxyStatePanel"
 import { useGalaxyWords } from "../hooks/useGalaxyWords"
 import { useGalaxyWordsMock } from "../hooks/useGalaxyWordsMock"
-import { isFlashcardSource } from "../core/galaxySources"
+// import { isFlashcardSource } from "../core/galaxySources"
 
 // Lazy-load WebGL engine in parallel with data fetching so entry bundle remains light
 const galaxyViewPromise = import("../components/GalaxyView")
@@ -140,11 +140,13 @@ const VocabularyGalaxyPage = () => {
           direction={-1}
           animateOnMount={initialView !== VIEW_GALAXY}
         >
+          {/* Tạm ẩn banner nhắc ôn tập
           {!useMock && FEATURES.vocabPractice && isFlashcardSource(real.source) && (
             <div className="px-4 py-3 empty:hidden">
               <DueReminderBanner />
             </div>
           )}
+          */}
           <div className="flex flex-1 flex-col p-4">
             {data.status === "loading" && <GalaxyLoading />}
             {(data.status === "empty" ||

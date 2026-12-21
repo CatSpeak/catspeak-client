@@ -65,6 +65,7 @@ const buildWords = () =>
 beforeEach(() => {
   state.words = buildWords()
   notebookRef.current = null
+  localStorage.removeItem("communityLanguage")
   unmount()
 })
 
@@ -111,5 +112,60 @@ describe("ISS-52: useVocabularyNotebook sorting and pagination", () => {
     expect(notebookRef.current.allWords).toHaveLength(10)
     expect(notebookRef.current.filteredWords).toHaveLength(10)
     expect(notebookRef.current.allWordsCount).toBe(10)
+  })
+})
+
+describe("useVocabularyNotebook community split", () => {
+  const mixedWords = () => [
+    { id: 1, word: "猫", meaning: "mèo", sourceLanguage: "Chinese", targetLanguage: "Vietnamese", createdAt: "2026-01-01" },
+    { id: 2, word: "狗", meaning: "chó", sourceLanguage: "zh", createdAt: "2026-01-02" },
+    { id: 3, word: "cat", meaning: "mèo", sourceLanguage: "English", targetLanguage: "Vietnamese", createdAt: "2026-01-03" },
+    { id: 4, word: "犬", meaning: "chó", sourceLanguage: "JAPANESE", createdAt: "2026-01-04" },
+    { id: 5, word: "mystery", meaning: "bí ẩn", sourceLanguage: "", createdAt: "2026-01-05" },
+  ]
+
+  const ids = () => notebookRef.current.allWords.map((word) => word.id).sort()
+
+  it("shows only the words of the saved community, in both name and code form", () => {
+    localStorage.setItem("communityLanguage", "zh")
+    state.words = mixedWords()
+    mount()
+
+    expect(notebookRef.current.community).toBe("zh")
+    expect(ids()).toEqual([1, 2, 5])
+    expect(notebookRef.current.allWordsCount).toBe(3)
+    expect(notebookRef.current.otherCommunitiesCount).toBe(2)
+  })
+
+  it("matches the source language case-insensitively", () => {
+    localStorage.setItem("communityLanguage", "ja")
+    state.words = mixedWords()
+    mount()
+
+    expect(ids()).toEqual([4, 5])
+  })
+
+  it("keeps words without a known language visible in every community", () => {
+    localStorage.setItem("communityLanguage", "en")
+    state.words = mixedWords()
+    mount()
+
+    expect(ids()).toEqual([3, 5])
+  })
+
+  it("does not treat the Vietnamese meaning language as the Vietnamese community", () => {
+    localStorage.setItem("communityLanguage", "vi")
+    state.words = mixedWords()
+    mount()
+
+    expect(ids()).toEqual([5])
+  })
+
+  it("builds the review deck and script list from the community words only", () => {
+    localStorage.setItem("communityLanguage", "en")
+    state.words = mixedWords()
+    mount()
+
+    expect(notebookRef.current.filteredWords.map((word) => word.id).sort()).toEqual([3, 5])
   })
 })

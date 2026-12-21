@@ -3,6 +3,8 @@ export default {
     title: "词汇本",
     subtitle: "存储和复习你在对话和剧本中保存的所有词汇。",
     reviewNow: "立即复习",
+    viewList: "列表视图",
+    viewGrid: "网格视图",
     wordCount: "{{count}} 个词",
     
     filters: {
@@ -39,7 +41,9 @@ export default {
       
       titleSearch: "未找到结果",
       descSearch: "没有符合您搜索条件和过滤器的单词。",
-      clearBtn: "清除过滤器"
+      clearBtn: "清除过滤器",
+      titleCommunity: "你还没有保存任何{{language}}词汇",
+      descCommunity: "你在其他社区保存的词汇仍在词汇本中。可在顶部栏切换社区查看，或在{{language}}剧本中保存新词。",
     },
     
     deleteModal: {

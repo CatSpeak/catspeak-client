@@ -3,6 +3,8 @@ export default {
     title: "Vocabulary Notebook",
     subtitle: "Store and review all your saved vocabulary from conversations and room scripts.",
     reviewNow: "Review Now",
+    viewList: "List view",
+    viewGrid: "Grid view",
     wordCount: "{{count}} words",
     
     filters: {
@@ -39,7 +41,9 @@ export default {
       
       titleSearch: "No results found",
       descSearch: "There are no words matching your search criteria and filters.",
-      clearBtn: "Clear filters"
+      clearBtn: "Clear filters",
+      titleCommunity: "You haven't saved any {{language}} words yet",
+      descCommunity: "Words you saved in other communities are still in your notebook. Switch community in the top bar to see them, or save new words from {{language}} scripts.",
     },
     
     deleteModal: {

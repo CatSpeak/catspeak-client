@@ -1,33 +1,32 @@
 import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { useLanguage } from "@/shared/context/LanguageContext"
 import { useVocabularyNotebook } from "../hooks/useVocabularyNotebook"
-import { VocabularyNotebookHeader } from "../components/vocabulary-notebook/VocabularyNotebookHeader"
 import { VocabularyNotebookFilters } from "../components/vocabulary-notebook/VocabularyNotebookFilters"
 import { VocabularyListCard } from "../components/vocabulary-notebook/VocabularyListCard"
 import { VocabularyGridCard } from "../components/vocabulary-notebook/VocabularyGridCard"
 import { VocabularyEmptyState } from "../components/vocabulary-notebook/VocabularyEmptyState"
 import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/DeleteWordConfirmModal"
+// Tạm tắt màn ôn tập mới (VocabularyReview), dùng lại modal lật thẻ của main.
+// import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
 import VocabularyReviewModal from "../components/vocabulary-notebook/VocabularyReviewModal"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
-const VocabularyNotebookPage = ({ hideTitle = false }) => {
+const VocabularyNotebookPage = () => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
   const [isReviewOpen, setIsReviewOpen] = useState(false)
 
   const navigate = useNavigate()
-  const { language } = useLanguage()
 
   const {
     words,
     allWords,
     filteredWords,
     allWordsCount,
+    community,
+    otherCommunitiesCount,
     searchQuery,
     setSearchQuery,
-    languageFilter,
-    setLanguageFilter,
     scriptFilter,
     setScriptFilter,
     sortBy,
@@ -47,15 +46,17 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
     setWordToDelete(null)
   }
 
-  return (
-    <div className="w-full">
-      <VocabularyNotebookHeader
-        totalWords={allWordsCount}
-        onReviewClick={() => setIsReviewOpen(true)}
-        disableReview={allWordsCount === 0}
-        hideTitle={hideTitle}
-      />
+  // Bản phác: ôn bằng dữ liệu cứng, chưa dùng danh sách từ của sổ. Tạm tắt.
+  // if (reviewing)
+  //   return (
+  //     <VocabularyReview
+  //       onExit={() => setReviewing(false)}
+  //       onPlayAudio={playAudio}
+  //     />
+  //   )
 
+  return (
+    <div className="w-full pt-4">
       <div className="px-4 pb-4">
         {isFetching && allWordsCount === 0 ? (
           <div className="py-12 flex justify-center items-center text-slate-400 italic">
@@ -66,8 +67,6 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
             <VocabularyNotebookFilters
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
-              languageFilter={languageFilter}
-              setLanguageFilter={setLanguageFilter}
               scriptFilter={scriptFilter}
               setScriptFilter={setScriptFilter}
               sortBy={sortBy}
@@ -75,6 +74,8 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
               availableScripts={availableScripts}
               viewMode={viewMode}
               setViewMode={setViewMode}
+              totalWords={allWordsCount}
+              onReview={() => setIsReviewOpen(true)}
             />
 
             {words.length > 0 ? (
@@ -120,7 +121,9 @@ const VocabularyNotebookPage = ({ hideTitle = false }) => {
         ) : (
           <VocabularyEmptyState
             isSearch={false}
-            onAction={() => navigate(`/${language}/community`)}
+            community={community}
+            hasWordsElsewhere={otherCommunitiesCount > 0}
+            onAction={() => navigate(`/${community}/community`)}
           />
         )}
 

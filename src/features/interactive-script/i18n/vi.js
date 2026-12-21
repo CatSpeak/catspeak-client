@@ -3,6 +3,8 @@ export default {
     title: "Sổ từ vựng",
     subtitle: "Lưu trữ và ôn tập toàn bộ từ vựng đã lưu trong các buổi trò chuyện và script phòng học.",
     reviewNow: "Ôn tập ngay",
+    viewList: "Danh sách",
+    viewGrid: "Lưới",
     wordCount: "{{count}} từ",
     
     filters: {
@@ -39,7 +41,9 @@ export default {
       
       titleSearch: "Không tìm thấy kết quả",
       descSearch: "Không có từ vựng nào khớp với điều kiện tìm kiếm và bộ lọc của bạn.",
-      clearBtn: "Xóa bộ lọc"
+      clearBtn: "Xóa bộ lọc",
+      titleCommunity: "Bạn chưa lưu từ {{language}} nào",
+      descCommunity: "Những từ bạn lưu ở cộng đồng khác vẫn nằm trong sổ. Đổi cộng đồng ở thanh trên cùng để xem, hoặc lưu từ mới trong các kịch bản {{language}}.",
     },
     
     deleteModal: {

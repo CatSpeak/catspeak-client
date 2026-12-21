@@ -2,34 +2,25 @@ import React from 'react';
 import SearchInput from '@/shared/components/ui/inputs/SearchInput';
 import Dropdown from '@/shared/components/ui/Dropdown';
 import IconButton from '@/shared/components/ui/buttons/IconButton';
-import { LayoutGrid, List } from 'lucide-react';
+import { Gamepad, LayoutGrid, List } from 'lucide-react';
 import { PillButton } from '@/shared/components/ui/buttons';
 import { useLanguage } from '@/shared/context/LanguageContext';
 
 export const VocabularyNotebookFilters = ({
   searchQuery,
   setSearchQuery,
-  languageFilter,
-  setLanguageFilter,
   scriptFilter,
   setScriptFilter,
   sortBy,
   setSortBy,
   availableScripts,
   viewMode,
-  setViewMode
+  setViewMode,
+  totalWords,
+  onReview
 }) => {
   const { t } = useLanguage();
   const v = t.vocabularyNotebook?.filters;
-  const common = t.header?.languages;
-
-  const languageOptions = [
-    { label: `${v?.all || 'Tất cả'} ${v?.language?.toLowerCase() || 'ngôn ngữ'}`, value: 'all' },
-    { label: `${common?.en || 'Tiếng Anh'} (EN)`, value: 'en' },
-    { label: `${common?.zh || 'Tiếng Trung'} (ZH)`, value: 'zh' },
-    { label: `${common?.ja || 'Tiếng Nhật'} (JA)`, value: 'ja' }
-  ];
-
   const scriptOptions = [
     { label: `${v?.all || 'Tất cả'} ${v?.script?.toLowerCase() || 'kịch bản'}`, value: 'all' },
     ...availableScripts.map(script => ({
@@ -48,6 +39,7 @@ export const VocabularyNotebookFilters = ({
 
   return (
     <div className="flex flex-col sm:flex-row gap-4 justify-between items-center mb-6">
+      
       <div className="w-full sm:w-1/3">
         <SearchInput
           value={searchQuery}
@@ -56,15 +48,23 @@ export const VocabularyNotebookFilters = ({
         />
       </div>
 
+      
       <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto pb-2 sm:pb-0">
-        <Dropdown
-          options={languageOptions}
-          value={languageFilter}
-          onChange={(val) => setLanguageFilter(val)}
-          placeholder={v?.language || 'Ngôn ngữ'}
-          dropdownClassName="w-48"
-        />
-
+        {onReview && (
+          <PillButton
+            variant="primary"
+            startIcon={<Gamepad />}
+            onClick={onReview}
+            disabled={!totalWords}
+          >
+            {t.vocabularyNotebook?.reviewNow || 'Ôn tập ngay'}{' '}
+            <span className="rounded-full shadow-faq-card px-3 py-1 bg-cath-red-400">
+              {t.vocabularyNotebook?.wordCount?.replace('{{count}}', totalWords) ||
+                `${totalWords} từ`}
+            </span>
+          </PillButton>
+        )}
+        
         <Dropdown
           options={scriptOptions}
           value={scriptFilter}

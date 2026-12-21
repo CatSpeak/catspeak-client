@@ -117,7 +117,6 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "myCourses",
       "teachingTasks",
       "selfStudy",
-      "vocabularyGalaxy",
       "classSchedule",
       "myEvents",
       "manageMaterials",
@@ -134,6 +133,7 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "/workspace/events",
     )
     expect(keys).not.toContain("vocabularyNotebook")
+    expect(keys).not.toContain("vocabularyGalaxy")
   })
 })
 
@@ -417,7 +417,7 @@ describe("BA-TASK-04: grouped workspace navigation", () => {
     expect(byKey("teachingRooms")[0].indicator).toBe("hasActiveRoom")
     expect(byKey("recordings")[0].badge).toBe("recordingsCount")
     expect(byKey("sessionRecordings")[0].badge).toBe("recordingsCount")
-    expect(byKey("vocabularyGalaxy")).toHaveLength(2)
+    expect(byKey("vocabularyGalaxy")).toHaveLength(1)
     expect(byKey("vocabularyGalaxy")[0].badge).toBeUndefined()
     expect(byKey("myCalendar")).toHaveLength(0)
     expect(byKey("myEvents")[0].indicator).toBe("hasUpcomingCalendar")
