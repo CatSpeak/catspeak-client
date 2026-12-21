@@ -381,6 +381,11 @@ export const useAiMessages = (lkRoom, currentUserId) => {
                 ...newInteractions[i],
                 response: answerText,
                 followUpSuggestions: followUps,
+                isSummary: Boolean(json.is_summary ?? newInteractions[i].isSummary),
+                summaryMode: json.summary_mode ?? newInteractions[i].summaryMode,
+                windowLabel: json.window_label ?? newInteractions[i].windowLabel,
+                speechCount: json.speech_count ?? newInteractions[i].speechCount,
+                cached: Boolean(json.cached ?? newInteractions[i].cached),
                 status: "done",
                 responseTimestamp: json.timestamp || Date.now(),
                 aiFrom: { name: fromName, isSystem: false, isAi: true },
@@ -393,17 +398,27 @@ export const useAiMessages = (lkRoom, currentUserId) => {
           }
 
           if (!found) {
+            const isSummaryPacket = Boolean(json.is_summary)
             newInteractions.push({
               id: json.id || `ai-${Date.now()}-${Math.random()}`,
               type: "interaction",
               timestamp: json.timestamp || Date.now(),
-              prompt: "...",
+              prompt: isSummaryPacket
+                ? `✨ ${json.window_label || "AI Tóm tắt cuộc họp"}`
+                : "...",
               topic: topic,
               questioner: json.questioner,
               response: answerText,
               followUpSuggestions: followUps,
+              isSummary: isSummaryPacket,
+              summaryMode: json.summary_mode || null,
+              windowLabel: json.window_label || null,
+              speechCount: json.speech_count ?? null,
+              cached: Boolean(json.cached),
               status: "done",
-              from: { name: "Unknown", isLocal: false, isAi: false },
+              from: isSummaryPacket
+                ? { name: fromName, isLocal: false, isAi: true }
+                : { name: "Unknown", isLocal: false, isAi: false },
               aiFrom: { name: fromName, isSystem: false, isAi: true },
             })
           }

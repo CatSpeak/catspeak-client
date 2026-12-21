@@ -5,7 +5,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useSessionTimer } from "@/features/video-call"
 import { IconButton } from "@/shared/components/ui/buttons"
-import { Copy, HelpCircle, RefreshCcw } from "lucide-react"
+import { Copy, HelpCircle, RefreshCcw, Sparkles } from "lucide-react"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi"
@@ -21,6 +21,10 @@ const RoomHeader = () => {
     closingRemainingSeconds,
     showTroubleshoot,
     setShowTroubleshoot,
+    isAISession,
+    isAiSummaryEnabled,
+    setShowChat,
+    setActiveChatTab,
   } = useVideoCallContext()
   const [createInviteLink] = useCreateRoomInviteLinkMutation()
   const [isReportOpen, setIsReportOpen] = useState(false)
@@ -84,6 +88,29 @@ const RoomHeader = () => {
           <div className="hidden sm:flex shrink-0 max-w-full overflow-hidden">
             <RoomBadges room={room} />
           </div>
+          {!isAISession && isAiSummaryEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveChatTab?.("ai")
+                setShowChat?.(true)
+              }}
+              title={
+                t?.rooms?.videoCall?.aiSummary?.listeningTooltip ||
+                "Chỉ lưu tạm trong phiên họp, không ghi âm file gốc"
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0 transition-colors cursor-pointer"
+            >
+              <Sparkles size={13} className="shrink-0 animate-pulse" aria-hidden="true" />
+              <span className="hidden md:inline">
+                {t?.rooms?.videoCall?.aiSummary?.listeningBadge ||
+                  "AI đang nghe để hỗ trợ tóm tắt"}
+              </span>
+              <span className="md:hidden">
+                {t?.rooms?.videoCall?.aiSummary?.listeningBadgeShort || "AI đang nghe"}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 

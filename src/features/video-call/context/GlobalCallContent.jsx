@@ -59,6 +59,8 @@ import {
 } from "@/features/co-host/constants"
 import { useChatManager } from "@/features/video-call/hooks/useChatManager"
 import { useSubtitleControls } from "@/features/video-call/hooks/useSubtitleControls"
+import { useAiSummaryControls } from "@/features/video-call/hooks/useAiSummaryControls"
+import StopAiSummaryModal from "@/features/video-call/components/StopAiSummaryModal"
 import { useDeviceSelection } from "@/features/rooms/hooks/useDeviceSelection"
 import {
   setRoomSetting,
@@ -883,6 +885,23 @@ const GlobalCallContent = ({
     setSubtitleSelectedLanguage,
   })
 
+  const isCoHostUser = Boolean(
+    liveCoHost?.accountId != null &&
+      user?.accountId != null &&
+      String(liveCoHost.accountId) === String(user.accountId),
+  )
+
+  const aiSummaryControls = useAiSummaryControls({
+    sessionId,
+    lkRoom,
+    localParticipant,
+    isHost: isHostUser,
+    isCoHost: isCoHostUser,
+    isAISession,
+    user,
+    t,
+  })
+
   // Audio is handled by <RoomAudioRenderer /> in the JSX below.
 
   // ── Participants ──
@@ -924,6 +943,8 @@ const GlobalCallContent = ({
     loadMoreMeetingSuggestions,
     chatPublicAi,
     chatPrivateAi,
+    generateRoomSummary,
+    shareRoomSummary,
     unreadRoomChat,
     setUnreadRoomChat,
     unreadAiChat,
@@ -1460,12 +1481,28 @@ const GlobalCallContent = ({
       stopSubtitles: subtitleControls.stopSubtitles,
       changeSubtitleLanguage: subtitleControls.changeSubtitleLanguage,
 
+      // In-meeting AI Summary
+      isAiSummaryEnabled: aiSummaryControls.isAiSummaryEnabled,
+      aiSummaryStartedAt: aiSummaryControls.aiSummaryStartedAt,
+      aiSummaryLanguage: aiSummaryControls.aiSummaryLanguage,
+      isStartingAiSummary: aiSummaryControls.isStartingAiSummary,
+      isStoppingAiSummary: aiSummaryControls.isStoppingAiSummary,
+      canManageAiSummary: aiSummaryControls.canManageAiSummary,
+      aiSummaryJoinedAt: aiSummaryControls.joinedAt,
+      showStopAiSummaryModal: aiSummaryControls.showStopAiSummaryModal,
+      setShowStopAiSummaryModal: aiSummaryControls.setShowStopAiSummaryModal,
+      startAiSummary: aiSummaryControls.startAiSummary,
+      stopAiSummary: aiSummaryControls.stopAiSummary,
+      requestHostEnableAiSummary: aiSummaryControls.requestHostEnableAiSummary,
+
       // Chat
       messages: chatMessages,
       aiMessages: combinedAiMessages,
       addOptimisticAiMessage,
       chatPublicAi,
       chatPrivateAi,
+      generateRoomSummary,
+      shareRoomSummary,
       receiveSystemMsgs,
       setReceiveSystemMsgs,
       speakingAssistantEnabled,
@@ -1595,11 +1632,14 @@ const GlobalCallContent = ({
       showRoomSubtitles,
       subtitleSelectedLanguage,
       subtitleControls,
+      aiSummaryControls,
       chatMessages,
       combinedAiMessages,
       addOptimisticAiMessage,
       chatPublicAi,
       chatPrivateAi,
+      generateRoomSummary,
+      shareRoomSummary,
       receiveSystemMsgs,
       speakingAssistantEnabled,
       joinLeaveSound,
@@ -1650,6 +1690,12 @@ const GlobalCallContent = ({
         open={showRoomSettings}
         onClose={() => setShowRoomSettings(false)}
         initialTab={activeSettingsTab}
+      />
+      <StopAiSummaryModal
+        open={aiSummaryControls.showStopAiSummaryModal}
+        onClose={() => aiSummaryControls.setShowStopAiSummaryModal(false)}
+        onConfirm={aiSummaryControls.stopAiSummary}
+        isPending={aiSummaryControls.isStoppingAiSummary}
       />
       <ConfirmationModal
         open={screenShareState.showTakeoverModal}

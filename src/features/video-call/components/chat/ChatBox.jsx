@@ -5,6 +5,7 @@ import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCal
 import { useAiSend } from "@/features/video-call/hooks/useAiSend"
 import MessageList from "./MessageList"
 import ChatInput from "./ChatInput"
+import AiSummaryQuickBar from "./AiSummaryQuickBar"
 import Tabs, { TabContent } from "@/shared/components/ui/navigation/Tabs"
 import { IconButton } from "@/shared/components/ui/buttons"
 
@@ -28,9 +29,15 @@ const ChatBox = ({
     room,
     triggerStarterGreeting,
     loadMoreMeetingSuggestions,
+    isAISession,
+    isAiSummaryEnabled,
+    aiSummaryStartedAt,
+    aiSummaryJoinedAt,
+    isCurrentUserPrompting,
+    canManageAiSummary,
   } = useGlobalVideoCall()
 
-  const { sendAiMessage } = useAiSend()
+  const { sendAiMessage, sendRoomSummary, shareSummaryMessage } = useAiSend()
   const [aiReplyTarget, setAiReplyTarget] = useState(null)
   const [roomReplyTarget, setRoomReplyTarget] = useState(null)
   const [isUserTyping, setIsUserTyping] = useState(false)
@@ -116,6 +123,13 @@ const ChatBox = ({
   // `conversations`) continues instead of resetting to an empty array.
   const handleSelectFollowUp = (questionText, parentMessage = null) => {
     if (!questionText) return
+    if (parentMessage?.isSummary && isAiSummaryEnabled) {
+      sendRoomSummary("custom_question", {
+        question: questionText,
+        isPublic: Boolean(parentMessage?.isPublic),
+      })
+      return
+    }
     sendAiMessage(questionText, {
       isPrivateAi: !parentMessage?.isPublic,
       replyTarget: parentMessage,
@@ -182,9 +196,20 @@ const ChatBox = ({
               onLoadMoreSuggestions={handleLoadMoreSuggestions}
               onSelectFollowUp={handleSelectFollowUp}
               onRetryAi={handleRetryAi}
+              onShareSummary={canManageAiSummary ? shareSummaryMessage : undefined}
               retryingInteractionId={retryingInteractionId}
               isUserTyping={isUserTyping}
             />
+            {!isAISession && (
+              <AiSummaryQuickBar
+                isAiSummaryEnabled={isAiSummaryEnabled}
+                aiSummaryStartedAt={aiSummaryStartedAt}
+                joinedAt={aiSummaryJoinedAt}
+                disabled={isCurrentUserPrompting}
+                onTriggerSummary={(mode) => sendRoomSummary(mode)}
+                t={t}
+              />
+            )}
             <ChatInput
               onSendMessage={onSendMessage}
               isConnected={isConnected}

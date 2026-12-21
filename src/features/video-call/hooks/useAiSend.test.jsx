@@ -7,6 +7,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mockChatPublicAi = vi.hoisted(() => vi.fn())
 const mockChatPrivateAi = vi.hoisted(() => vi.fn())
+const mockGenerateRoomSummary = vi.hoisted(() => vi.fn())
+const mockShareRoomSummary = vi.hoisted(() => vi.fn())
 
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
@@ -32,6 +34,8 @@ vi.mock("@/store/api/aiApi", async (importOriginal) => {
     ...actual,
     useChatPublicAiMutation: () => [mockChatPublicAi],
     useChatPrivateAiMutation: () => [mockChatPrivateAi],
+    useGenerateRoomSummaryMutation: () => [mockGenerateRoomSummary],
+    useShareRoomSummaryMutation: () => [mockShareRoomSummary],
   }
 })
 
@@ -76,6 +80,8 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
     sessionStorage.clear()
     mockChatPublicAi.mockReset()
     mockChatPrivateAi.mockReset()
+    mockGenerateRoomSummary.mockReset()
+    mockShareRoomSummary.mockReset()
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
@@ -318,5 +324,90 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
           "Kết nối tới trợ lý AI bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.",
       }),
     )
+  })
+
+  it("generates a private in-meeting summary via sendRoomSummary and shares via shareSummaryMessage", async () => {
+    const addOptimisticAiMessage = vi.fn()
+    const updateAiInteraction = vi.fn()
+    mockGenerateRoomSummary.mockReturnValueOnce({
+      unwrap: async () => ({
+        status: "success",
+        summary: "📌 Tóm tắt nhanh\n• Đã chốt lịch ra mắt.",
+        follow_up_questions: ["Ai phụ trách QA?"],
+        mode: "catch_up",
+        window_label: "Từ đầu phiên AI nghe",
+        speech_count: 14,
+        cached: false,
+      }),
+    })
+    mockShareRoomSummary.mockReturnValueOnce({
+      unwrap: async () => ({ status: "success", shared: true }),
+    })
+
+    let hookApi = null
+    const Probe = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        hookApi = api
+      }, [api])
+      return null
+    }
+
+    const ctx = {
+      ...IDLE_VALUE,
+      currentUserId: 101,
+      lkRoomName: "room_353",
+      room: { id: 353, languageType: "zh", name: "Brief Meeting" },
+      id: 353,
+      user: { accountId: 101, tier: "Pro" },
+      addOptimisticAiMessage,
+      updateAiInteraction,
+      generateRoomSummary: mockGenerateRoomSummary,
+      shareRoomSummary: mockShareRoomSummary,
+    }
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallContext.Provider value={ctx}>
+          <Probe />
+        </GlobalVideoCallContext.Provider>,
+      )
+    })
+
+    await act(async () => {
+      await hookApi.sendRoomSummary("catch_up")
+    })
+
+    expect(mockGenerateRoomSummary).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roomName: "room_353",
+        mode: "catch_up",
+        isPublic: false,
+      }),
+    )
+    expect(updateAiInteraction).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        status: "done",
+        isSummary: true,
+        summaryMode: "catch_up",
+        speechCount: 14,
+        followUpSuggestions: ["Ai phụ trách QA?"],
+      }),
+    )
+
+    await act(async () => {
+      await hookApi.shareSummaryMessage({
+        message: "📌 Tóm tắt nhanh\n• Đã chốt lịch ra mắt.",
+        summaryMode: "catch_up",
+        windowLabel: "Từ đầu phiên AI nghe",
+      })
+    })
+    expect(mockShareRoomSummary).toHaveBeenCalledWith({
+      roomName: "room_353",
+      summary: "📌 Tóm tắt nhanh\n• Đã chốt lịch ra mắt.",
+      mode: "catch_up",
+      windowLabel: "Từ đầu phiên AI nghe",
+    })
   })
 })

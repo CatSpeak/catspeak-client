@@ -2,7 +2,10 @@ import { useCallback, useRef } from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useGetRoomStateQuery } from "@/store/api/roomsApi"
-import { buildRoomChatPayload } from "@/store/api/aiApi"
+import {
+  buildRoomChatPayload,
+  buildRoomSummaryPayload,
+} from "@/store/api/aiApi"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { unwrapAiAnswerPayload } from "@/features/video-call/utils/aiAnswerPayload"
 import { parseApiError } from "@/shared/utils/apiError"
@@ -132,11 +135,13 @@ export const useAiSend = () => {
   const sendingRef = useRef(false)
   // Last interaction used per channel so consecutive messages keep context.
   const activeThreadIdRef = useRef({ public: null, private: null })
-  const { t } = useLanguage()
+  const { t, language: uiLanguage } = useLanguage()
   const {
     addOptimisticAiMessage,
     chatPublicAi,
     chatPrivateAi,
+    generateRoomSummary,
+    shareRoomSummary,
     currentUserId,
     lkRoomName,
     localParticipant,
@@ -448,8 +453,152 @@ export const useAiSend = () => {
     ],
   )
 
+  const sendRoomSummary = useCallback(
+    async (mode = "catch_up", { question = null, isPublic = false } = {}) => {
+      if (sendingRef.current || isCurrentUserPrompting) return
+      sendingRef.current = true
+
+      const copy = t?.rooms?.videoCall?.aiSummary || {}
+      const modeLabels = {
+        catch_up: `📝 ${copy.chipCatchUp || "Tóm tắt từ đầu"}`,
+        recent_15m: `⏱️ ${copy.chipRecent15m || "15 phút gần nhất"}`,
+        action_items: `✅ ${copy.chipActionItems || "Quyết định & Việc cần làm"}`,
+        language_recap: `📚 ${copy.chipLanguageRecap || "Từ vựng & câu hay"}`,
+        custom_question: question || copy.quickBarLabel || "Hỏi về cuộc họp",
+      }
+      const displayPrompt = modeLabels[mode] || modeLabels.catch_up
+      const interactionId = `ai-summary-${Date.now()}`
+      const roomName = lkRoomName || "General"
+      const roomLanguage = room?.languageType || room?.language || "en"
+      const outputLanguage = uiLanguage || "vi"
+
+      try {
+        addOptimisticAiMessage({
+          id: interactionId,
+          type: "interaction",
+          timestamp: Date.now(),
+          prompt: displayPrompt,
+          promptRaw: question || displayPrompt,
+          topic: isPublic ? "public-ai" : "private-ai",
+          questioner: currentUserId,
+          isSummary: true,
+          summaryMode: mode,
+          response: null,
+          status: "loading",
+          from: {
+            name: t?.rooms?.chatBox?.you || "You",
+            isLocal: true,
+            isAi: false,
+          },
+        })
+
+        const payload = buildRoomSummaryPayload({
+          roomName,
+          mode,
+          question,
+          outputLanguage,
+          roomLanguage,
+          isPublic,
+          roomTitle: room?.name || room?.title,
+          topic:
+            room?.topic ||
+            (Array.isArray(room?.topics) ? room.topics[0] : undefined),
+          description: room?.description,
+          requiredLevel: room?.requiredLevel || room?.level,
+        })
+
+        const res = await generateRoomSummary(payload).unwrap()
+        const rawSummary = res?.summary || res?.answer || ""
+        const { answer: cleanSummary, followUps } = unwrapAiAnswerPayload(
+          rawSummary,
+          res?.follow_up_questions,
+        )
+
+        updateAiInteraction(interactionId, {
+          status: "done",
+          response: cleanSummary,
+          followUpSuggestions: followUps,
+          isSummary: true,
+          summaryMode: res?.mode || mode,
+          windowLabel: res?.window_label || null,
+          speechCount: res?.speech_count ?? null,
+          cached: Boolean(res?.cached),
+          errorCode: null,
+          aiFrom: {
+            name: isPublic ? "Public AI" : "Private AI",
+            isSystem: false,
+            isAi: true,
+          },
+        })
+      } catch (error) {
+        console.error("Room summary error", error)
+        const { errorCode, retryable, message: errorMsg } = describeAiError(
+          error,
+          t,
+        )
+        updateAiInteraction(interactionId, {
+          status: "error",
+          response: errorMsg,
+          isSummary: true,
+          summaryMode: mode,
+          errorCode,
+          aiFrom: {
+            name: "Cat Speak",
+            isSystem: true,
+            isAi: true,
+            errorCode,
+            retryable,
+          },
+        })
+      } finally {
+        requestAnimationFrame(() => {
+          sendingRef.current = false
+        })
+      }
+    },
+    [
+      isCurrentUserPrompting,
+      t,
+      lkRoomName,
+      room,
+      uiLanguage,
+      addOptimisticAiMessage,
+      currentUserId,
+      generateRoomSummary,
+      updateAiInteraction,
+    ],
+  )
+
+  const shareSummaryMessage = useCallback(
+    async (msg) => {
+      if (!msg?.message || !lkRoomName) return false
+      const copy = t?.rooms?.videoCall?.aiSummary || {}
+      try {
+        await shareRoomSummary({
+          roomName: lkRoomName,
+          summary: msg.message,
+          mode: msg.summaryMode || "catch_up",
+          windowLabel: msg.windowLabel || undefined,
+        }).unwrap()
+        toast.success(
+          copy.sharedSuccess || "Đã chia sẻ bản tóm tắt vào phòng.",
+        )
+        return true
+      } catch (err) {
+        console.error("Failed to share room summary", err)
+        toast.error(
+          copy.shareError || "Không thể chia sẻ bản tóm tắt vào phòng.",
+        )
+        return false
+      }
+    },
+    [lkRoomName, shareRoomSummary, t],
+  )
+
   return {
     sendAiMessage,
+    sendRoomSummary,
+    shareSummaryMessage,
     /** True when the current user already has a pending AI prompt */
     isBlocked: isCurrentUserPrompting,
   }

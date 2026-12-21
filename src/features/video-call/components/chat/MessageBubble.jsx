@@ -1,5 +1,5 @@
-import React from "react"
-import { Reply, Globe, RotateCw, Sparkles } from "lucide-react"
+import React, { useState } from "react"
+import { Reply, Globe, RotateCw, Copy, Check, Share2 } from "lucide-react"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
@@ -146,12 +146,15 @@ const MessageBubble = ({
   onLoadMoreSuggestions,
   onSelectFollowUp,
   onRetryAi,
+  onShareSummary,
   isRetrying = false,
   isAnyRetrying = false,
   isUserTyping = false,
 }) => {
   const { formatTime } = useTimezone()
   const { user } = useGlobalVideoCall()
+  const [copiedSummary, setCopiedSummary] = useState(false)
+  const [isSharingSummary, setIsSharingSummary] = useState(false)
 
   // Special rendering: Starter Greeting (FR-001)
   if (msg.isStarterGreeting) {
@@ -432,6 +435,58 @@ const MessageBubble = ({
         >
           {t.rooms?.chatBox?.aiRetry || "Thử lại"}
         </PillButton>
+      )}
+
+      {/* Summary Action Bar: Copy + Share to Room (Host/Co-host only when private) */}
+      {isAi && msg.isSummary && msg.status === "done" && msg.message && (
+        <div className="flex flex-wrap items-center gap-1.5 mt-1.5 max-w-[85%]">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard?.writeText(msg.message)
+                setCopiedSummary(true)
+                setTimeout(() => setCopiedSummary(false), 2000)
+              } catch {
+                /* ignore clipboard permission errors */
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2C2C2C] px-2.5 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer"
+          >
+            {copiedSummary ? (
+              <Check size={12} className="text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy size={12} />
+            )}
+            <span>
+              {copiedSummary
+                ? t?.rooms?.videoCall?.aiSummary?.copied || "Đã sao chép"
+                : t?.rooms?.videoCall?.aiSummary?.copy || "Sao chép"}
+            </span>
+          </button>
+
+          {onShareSummary && !msg.isPublic && (
+            <button
+              type="button"
+              disabled={isSharingSummary}
+              onClick={async () => {
+                setIsSharingSummary(true)
+                try {
+                  await onShareSummary(msg)
+                } finally {
+                  setIsSharingSummary(false)
+                }
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-red-200/80 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100/80 dark:hover:bg-red-950/50 px-2.5 py-1 text-xs font-medium text-[#990011] dark:text-red-300 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <Share2 size={12} />
+              <span>
+                {t?.rooms?.videoCall?.aiSummary?.shareToRoom ||
+                  "Chia sẻ vào phòng"}
+              </span>
+            </button>
+          )}
+        </div>
       )}
 
       {/* Follow-up Question Buttons (FR-002, FR-005) */}

@@ -12,6 +12,7 @@ const MessageList = ({
   onLoadMoreSuggestions,
   onSelectFollowUp,
   onRetryAi,
+  onShareSummary,
   retryingInteractionId = null,
   isUserTyping = false,
 }) => {
@@ -88,6 +89,7 @@ const MessageList = ({
                   onLoadMoreSuggestions={onLoadMoreSuggestions}
                   onSelectFollowUp={onSelectFollowUp}
                   onRetryAi={onRetryAi}
+                  onShareSummary={onShareSummary}
                   isRetrying={
                     Boolean(retryingInteractionId) &&
                     (retryingInteractionId === msg.interactionId ||
