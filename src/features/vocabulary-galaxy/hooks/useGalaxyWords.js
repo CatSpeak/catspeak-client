@@ -32,8 +32,8 @@ const PALETTE = [
   "#c2e07e",
 ]
 const PAGE_SIZE = 100
-// system-vocabulary cho tối đa 200/trang -> ~37 lượt cho 7.298 từ Word Atlas.
-const SYSTEM_VOCAB_PAGE_SIZE = 200
+// system-vocabulary cho tối đa 1000/trang -> ~8 lượt cho 7.298 từ Word Atlas.
+const SYSTEM_VOCAB_PAGE_SIZE = 1000
 const MAX_WORDS = 8000
 const EXCLUDED_DECKS = new Set(["all", "recent-wrong"])
 
