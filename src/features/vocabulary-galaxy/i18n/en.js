@@ -39,6 +39,8 @@ export default {
   openNotebook: "Open notebook",
   legend: "Status",
   clickToLearn: "(click to learn)",
+  learnWord: "Learn word",
+  learned: "Learned",
   useMock: "Use mock data",
   mockNotice:
     "Mock data mode — AI API staging is down (Cloudflare 1033). Click any star to simulate learning that word.",

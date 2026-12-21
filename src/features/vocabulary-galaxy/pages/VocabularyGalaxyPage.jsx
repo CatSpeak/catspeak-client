@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from "react"
+import React, { Suspense, lazy, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { BookOpen, Orbit, Sparkles } from "lucide-react"
 import { motion as Motion, useReducedMotion } from "framer-motion"
@@ -72,7 +72,27 @@ const VocabularyGalaxyPage = () => {
   const real = useGalaxyWords({ enabled: !useMock, community })
   const mock = useGalaxyWordsMock({ enabled: useMock })
 
-  const data = useMock ? mock : real
+  // Nút "Học từ": chuyển từ chưa học sang "Đang học" ngay trên galaxy, giữ nguyên trang.
+  // Bản thật chưa có API ghi trạng thái nên chỉ lưu trong phiên hiện tại.
+  const [learnedIds, setLearnedIds] = useState(() => new Set())
+  const realWords = useMemo(
+    () =>
+      learnedIds.size === 0
+        ? real.words
+        : real.words?.map((w) =>
+            learnedIds.has(w.id) && (w.aState ?? 0) === 0
+              ? { ...w, aState: 1 }
+              : w,
+          ),
+    [real.words, learnedIds],
+  )
+
+  const data = useMock ? mock : { ...real, words: realWords }
+
+  const handleLearnWord = (word) => {
+    if (useMock) return mock.markStudied(word.id)
+    setLearnedIds((prev) => new Set(prev).add(word.id))
+  }
 
   const viewTabs = [
     { id: VIEW_GALAXY, 
@@ -173,7 +193,7 @@ const VocabularyGalaxyPage = () => {
                 <GalaxyView
                   words={data.words}
                   clusters={data.clusters}
-                  onWordClick={useMock ? mock.markStudied : null}
+                  onLearnWord={handleLearnWord}
                   className="min-h-[420px] flex-1"
                 />
               </Suspense>
