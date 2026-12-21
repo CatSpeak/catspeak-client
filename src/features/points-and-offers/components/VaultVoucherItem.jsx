@@ -1,13 +1,14 @@
 import React from "react"
 import { Copy, Clock, CalendarDays } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getNumberLocale } from "../utils/offerFormatters"
 
 const VaultVoucherItem = ({
   voucher,
   onCopyCode,
   onUseNow,
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = t.pointsAndOffers || {}
   const viItem = pt.vault?.item || {}
 
@@ -18,7 +19,7 @@ const VaultVoucherItem = ({
     ? viItem.badgeUsed || "Đã dùng"
     : isExpired
       ? viItem.badgeExpired || "Hết hạn"
-      : voucher.badge || viItem.badgeUnused || "Chưa dùng"
+      : viItem.badgeUnused || voucher.badge || "Chưa dùng"
   const usedAt = voucher.usedDate || voucher.redeemedAt || voucher.expiryDate
 
   const description =
@@ -31,7 +32,7 @@ const VaultVoucherItem = ({
       : voucher.discountType === "FixedAmount" && viItem.fixedDiscountDesc
         ? viItem.fixedDiscountDesc.replace(
             "{{amount}}",
-            (voucher.discountValue || 0).toLocaleString("vi-VN"),
+            (voucher.discountValue || 0).toLocaleString(getNumberLocale(language)),
           )
         : voucher.description)
 

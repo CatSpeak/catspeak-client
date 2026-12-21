@@ -1,6 +1,7 @@
 import React from "react"
 import { AlertTriangle, Ticket, X } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getNumberLocale } from "../../utils/offerFormatters"
 import Modal from "@/shared/components/ui/Modal"
 
 const ExchangeConfirmModal = ({
@@ -13,7 +14,7 @@ const ExchangeConfirmModal = ({
   ineligibleReason = null,
   missingPoints = null,
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = t.pointsAndOffers || {}
   const cf = pt.modals?.confirm || {}
   const cm = pt.confirmModal || {}
@@ -157,7 +158,7 @@ const ExchangeConfirmModal = ({
               {cf.availablePoints || cm.availablePoints || "Điểm hiện có"}
             </span>
             <span className="font-medium text-gray-800 dark:text-neutral-200">
-              {availablePoints.toLocaleString("vi-VN")}
+              {availablePoints.toLocaleString(getNumberLocale(language))}
             </span>
           </div>
           <div className="flex justify-between items-center">
@@ -165,7 +166,7 @@ const ExchangeConfirmModal = ({
               {cf.deductPoints || cm.deductPoints || "Điểm cần trừ"}
             </span>
             <span className="font-bold text-[#990011] dark:text-red-400">
-              -{cost.toLocaleString("vi-VN")}
+              -{cost.toLocaleString(getNumberLocale(language))}
             </span>
           </div>
 
@@ -174,7 +175,7 @@ const ExchangeConfirmModal = ({
               {cf.remainingPoints || cm.remainingPoints || "Điểm còn lại"}
             </span>
             <span className="font-bold text-emerald-700 dark:text-emerald-400 text-base">
-              {remaining.toLocaleString("vi-VN")}
+              {remaining.toLocaleString(getNumberLocale(language))}
             </span>
           </div>
         </div>

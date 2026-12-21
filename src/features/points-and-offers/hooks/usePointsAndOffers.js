@@ -20,6 +20,14 @@ import {
   clearPendingVoucherIntent,
   readPendingVoucherIntent,
 } from "../utils/pendingVoucherIntent"
+import {
+  getNumberLocale,
+  formatDiscountBadge,
+  formatCompactFixedAmount,
+  getLocalizedConditions,
+  getLocalizedIneligibleReason,
+  getLocalizedUsageInstructions,
+} from "../utils/offerFormatters"
 
 export const TAB_KEYS = {
   OVERVIEW: "overview",
@@ -88,7 +96,7 @@ export const formatShortDeadline = (isoString) => {
 const EMPTY_ARRAY = []
 
 export const usePointsAndOffers = () => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = useMemo(() => t.pointsAndOffers || {}, [t])
   const ts = useMemo(() => pt.toasts || {}, [pt])
   const [searchParams, setSearchParams] = useSearchParams()
@@ -224,11 +232,11 @@ export const usePointsAndOffers = () => {
       expiringPoints: overviewData?.expiringSoon ?? 0,
       expiringBefore:
         overviewData?.expiringBefore ?? overviewData?.expiringSoonDate ?? null,
-      expiryDate: "trong 30 ngày tới",
+      expiryDate: pt.banner?.withinNext30Days || "trong 30 ngày tới",
       totalAccumulated: overviewData?.totalEarned ?? 0,
       totalRedeemed: overviewData?.totalRedeemed ?? 0,
     }
-  }, [overviewData])
+  }, [overviewData, pt])
 
   // Overview recent activities
   const recentActivities = useMemo(() => {
@@ -255,11 +263,11 @@ export const usePointsAndOffers = () => {
   // Formatted & Filtered Voucher Templates
   const formattedTemplates = useMemo(() => {
     if (!Array.isArray(templatesData)) return []
+    const cd = pt.cards || {}
+    const dt = pt.detail || {}
     return templatesData.map((tpl) => {
-      const isPercentage = tpl.discountType === "Percentage"
-      const badge = isPercentage
-        ? `Giảm ${tpl.discountValue}%`
-        : `Giảm ${tpl.discountValue >= 1000 ? `${tpl.discountValue / 1000}k` : `${tpl.discountValue}đ`}`
+      const badge = formatDiscountBadge(tpl.discountType, tpl.discountValue, cd, language, dt)
+      const localizedConditions = getLocalizedConditions(tpl, pt, language)
 
       const stock = tpl.stock ?? 0
       const apiStatusLower = String(tpl.status || "").toLowerCase()
@@ -288,10 +296,11 @@ export const usePointsAndOffers = () => {
         badge,
         discountType: tpl.discountType,
         discountValue: tpl.discountValue,
-        description:
-          tpl.description || tpl.conditions || "Áp dụng khi thanh toán khóa học/lớp học",
+        rawDescription: tpl.description || "",
+        localizedConditions,
+        description: tpl.description || localizedConditions || cd.defaultCondition || "Áp dụng khi thanh toán khóa học/lớp học",
         conditions: tpl.conditions,
-        expiryDate: tpl.validityDays ? `Hạn ${tpl.validityDays} ngày` : "30 ngày",
+        expiryDate: tpl.validityDays > 0 ? (cd.validDays || "Hạn {{days}} ngày").replace("{{days}}", tpl.validityDays) : tpl.isNeverExpired ? cd.noExpiry || "Không giới hạn" : cd.valid30Days || "Hạn 30 ngày",
         validityDays: tpl.validityDays,
         pointsRequired: tpl.pointsRequired || 0,
         stock,
@@ -315,15 +324,13 @@ export const usePointsAndOffers = () => {
         apiStatus: tpl.status ?? null,
         targetAudienceLabel: tpl.targetAudienceLabel ?? null,
         benefitSummary: tpl.benefitSummary ?? null,
-        usageInstructions: Array.isArray(tpl.usageInstructions)
-          ? tpl.usageInstructions
-          : [],
+        usageInstructions: getLocalizedUsageInstructions(tpl, pt),
         deadlineShort: formatShortDeadline(tpl.redeemValidTo || tpl.usageValidTo),
         status,
         category: "course",
       }
     })
-  }, [templatesData])
+  }, [templatesData, pt, language])
 
   const filteredExchangeVouchers = useMemo(() => {
     return formattedTemplates.filter((v) => {
@@ -361,12 +368,12 @@ export const usePointsAndOffers = () => {
 
   // Formatted Vault Inventory
   const transformInventoryItem = useCallback((item) => {
+    const viItem = pt.vault?.item || {}
+    const numberLocale = getNumberLocale(language)
     const isPercentage = item.discountType === "Percentage"
     const discountTag = isPercentage
       ? `${item.discountValue}%`
-      : item.discountValue >= 1000
-        ? `${item.discountValue / 1000}k`
-        : `${item.discountValue}đ`
+      : formatCompactFixedAmount(item.discountValue, language, pt.detail)
 
     const statusLower = (item.status || "Unused").toLowerCase()
     return {
@@ -383,13 +390,20 @@ export const usePointsAndOffers = () => {
       expiresAt: item.expiresAt,
       usedDate: item.redeemedAt ? formatDateTime(item.redeemedAt) : null,
       redeemedAt: item.redeemedAt,
-      badge: statusLower === "unused" ? "Chưa dùng" : statusLower === "used" ? "Đã dùng" : "Hết hạn",
-      description:
-        item.discountType === "Percentage"
-          ? `Giảm ${item.discountValue}% học phí khi thanh toán`
-          : `Trừ trực tiếp ${(item.discountValue || 0).toLocaleString("vi-VN")} đ vào hóa đơn`,
+      badge:
+        statusLower === "unused"
+          ? viItem.badgeUnused || "Chưa dùng"
+          : statusLower === "used"
+            ? viItem.badgeUsed || "Đã dùng"
+            : viItem.badgeExpired || "Hết hạn",
+      description: isPercentage
+        ? (viItem.percentDiscountDesc || "Giảm {{percent}}% học phí khi thanh toán").replace("{{percent}}", item.discountValue)
+        : (viItem.fixedDiscountDesc || "Trừ trực tiếp {{amount}} vào hóa đơn").replace(
+            "{{amount}}",
+            Number(item.discountValue || 0).toLocaleString(numberLocale) + (language === "vi" ? " đ" : " VND"),
+          ),
     }
-  }, [])
+  }, [pt, language])
 
   const filteredVaultVouchers = useMemo(() => {
     if (!Array.isArray(inventoryData)) return []
@@ -465,22 +479,22 @@ export const usePointsAndOffers = () => {
         const missing =
           voucher.missingPoints ??
           (isShortOnPoints ? pointsRequired - balance : null)
-        let reason = voucher.notRedeemableReason
-        if (!reason) {
-          if (isExpired) {
-            reason = ts.voucherExpired || "Voucher đã hết hạn sử dụng."
-          } else if (isPaused) {
-            reason = ts.voucherPaused || "Voucher tạm thời ngừng đổi."
-          } else if (isOutOfStock) {
-            reason = ts.outOfStockError || "Voucher này đã hết lượt đổi!"
-          } else if (isShortOnPoints) {
-            reason = (
-              ts.needMorePointsError ||
-              "Bạn cần thêm {{points}} điểm để đổi voucher này!"
-            ).replace("{{points}}", missing)
-          } else {
-            reason = ts.cannotRedeemNow || "Ưu đãi này hiện không còn khả dụng."
-          }
+        let reason
+        if (voucher.notRedeemableReasonCode) {
+          reason = getLocalizedIneligibleReason(voucher, missing, pt)
+        } else if (isExpired) {
+          reason = ts.voucherExpired || "Voucher đã hết hạn sử dụng."
+        } else if (isPaused) {
+          reason = ts.voucherPaused || "Voucher tạm thời ngừng đổi."
+        } else if (isOutOfStock) {
+          reason = ts.outOfStockError || "Voucher này đã hết lượt đổi!"
+        } else if (isShortOnPoints) {
+          reason = (
+            ts.needMorePointsError ||
+            "Bạn cần thêm {{points}} điểm để đổi voucher này!"
+          ).replace("{{points}}", missing)
+        } else {
+          reason = getLocalizedIneligibleReason(voucher, missing, pt)
         }
         setSelectedVoucher(voucher)
         setIneligibleInfo({ reason, missingPoints: missing })
@@ -493,7 +507,7 @@ export const usePointsAndOffers = () => {
       setTechnicalErrorCode(null)
       setModalStep(MODAL_STEPS.CONFIRM)
     },
-    [overviewData?.balance, ts, isAuthenticated],
+    [overviewData?.balance, ts, isAuthenticated, pt],
   )
 
   const handleViewDetail = useCallback(

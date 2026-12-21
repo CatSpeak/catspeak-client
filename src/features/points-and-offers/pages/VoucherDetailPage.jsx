@@ -14,6 +14,7 @@ import {
   useRedeemVoucherMutation,
 } from "../api/pointApi"
 import { MODAL_STEPS, formatDateTime, formatDateOnly } from "../hooks/usePointsAndOffers"
+import { getNumberLocale, formatDiscountSymbol, formatDiscountBadge, formatCompactFixedAmount, getLocalizedIneligibleReason, getLocalizedTargetAudience, getLocalizedBenefitSummary, getLocalizedConditions, getLocalizedUsageInstructions } from "../utils/offerFormatters"
 import {
   savePendingVoucherIntent,
   clearPendingVoucherIntent,
@@ -30,17 +31,15 @@ const normalizeOfferStatus = (status, stock) => {
   if (raw === "paused") return "Paused"
   return raw === "outofstock" || (typeof stock === "number" && stock <= 0) ? "OutOfStock" : "Available"
 }
-const STATUS_META = {
-  Available: { label: "Khả dụng", cls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/40" },
-  OutOfStock: { label: "Hết lượt", cls: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900/40" },
-  Expired: { label: "Hết hạn", cls: "bg-gray-100 text-gray-600 border-gray-200 dark:bg-[#272727] dark:text-neutral-300 dark:border-[#3F3F3F]" },
-  Paused: { label: "Tạm ngừng", cls: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900/40" },
+const STATUS_STYLE_MAP = {
+  Available: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/40",
+  OutOfStock: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900/40",
+  Expired: "bg-gray-100 text-gray-600 border-gray-200 dark:bg-[#272727] dark:text-neutral-300 dark:border-[#3F3F3F]",
+  Paused: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900/40",
 }
-const BLOCKED_TITLES = {
-  Expired: "Ưu đãi đã hết hạn đổi",
-  OutOfStock: "Ưu đãi đã hết lượt đổi",
-  Paused: "Ưu đãi hiện tạm ngừng áp dụng",
-}
+const STATUS_LABEL_KEYS = { Available: "available", OutOfStock: "outOfStock", Expired: "expired", Paused: "paused" }
+const STATUS_FALLBACK_LABELS = { Available: "Khả dụng", OutOfStock: "Hết lượt", Expired: "Hết hạn", Paused: "Tạm ngừng" }
+const BLOCKED_FALLBACK_TITLES = { Expired: "Ưu đãi đã hết hạn đổi", OutOfStock: "Ưu đãi đã hết lượt đổi", Paused: "Ưu đãi hiện tạm ngừng áp dụng" }
 const WARNING_BOX =
   "flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-amber-800 dark:text-amber-300"
 const CARD_BOX =
@@ -50,11 +49,15 @@ const PRIMARY_BTN =
 const VoucherDetailPage = () => {
   const { templateId } = useParams()
   const navigate = useNavigate()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = useMemo(() => t.pointsAndOffers || {}, [t])
-  const cd = pt.cards || {}
+  const cd = useMemo(() => pt.cards || {}, [pt])
+  const dt = useMemo(() => pt.detail || {}, [pt])
   const ts = useMemo(() => pt.toasts || {}, [pt])
   const gp = pt.guestPage || {}
+  const numberLocale = getNumberLocale(language)
+  const pointsUnit = gp.pointsUnit || pt.overview?.stats?.pointsUnit || "điểm"
+  const noExpiryText = cd.noExpiry || "Không giới hạn"
   const { isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()
   const currentUser = useSelector(selectCurrentUser)
@@ -98,10 +101,7 @@ const VoucherDetailPage = () => {
     if (!detail) return null
     const discountType = detail.discountType || ""
     const discountValue = Number(detail.discountValue ?? 0)
-    const badge =
-      discountType === "Percentage"
-        ? `Giảm ${discountValue}%`
-        : `Giảm ${discountValue >= 1000 ? `${discountValue / 1000}k` : `${discountValue}đ`}`
+    const badge = formatDiscountBadge(discountType, discountValue, cd, language, dt)
     return {
       ...detail,
       id: detail.templateId,
@@ -119,11 +119,11 @@ const VoucherDetailPage = () => {
       missingPoints: detail.missingPoints ?? null,
       limitPerUser: detail.limitPerUser ?? 0,
       userRedeemedCount: detail.userRedeemedCount ?? 0,
-      usageInstructions: Array.isArray(detail.usageInstructions) ? detail.usageInstructions : [],
-      expiryDate: detail.validityDays > 0 ? `Hạn ${detail.validityDays} ngày` : detail.isNeverExpired ? "Không giới hạn" : "30 ngày",
-      conditions: detail.conditions || "",
+      usageInstructions: getLocalizedUsageInstructions(detail, pt),
+      expiryDate: detail.validityDays > 0 ? (cd.validDays || "Hạn {{days}} ngày").replace("{{days}}", detail.validityDays) : detail.isNeverExpired ? noExpiryText : cd.valid30Days || "Hạn 30 ngày",
+      conditions: getLocalizedConditions(detail, pt, language),
     }
-  }, [detail])
+  }, [detail, cd, dt, pt, language, noExpiryText])
 
   const closeModal = useCallback(() => {
     if (isProcessingExchange) return
@@ -137,14 +137,12 @@ const VoucherDetailPage = () => {
       const required = target.pointsRequired || 0
       const isShortOnPoints = required > balance
       const missing = target.missingPoints ?? (isShortOnPoints ? required - balance : null)
-      const reason =
-        target.notRedeemableReason ||
-        (isShortOnPoints
-          ? (ts.needMorePointsError || "Bạn cần thêm {{points}} điểm để đổi voucher này!").replace("{{points}}", missing)
-          : ts.cannotRedeemNow || "Ưu đãi này hiện không còn khả dụng.")
+      const reason = target.notRedeemableReasonCode
+        ? getLocalizedIneligibleReason(target, missing, pt)
+        : target.notRedeemableReason || getLocalizedIneligibleReason(target, missing, pt)
       return { reason, missingPoints: missing }
     },
-    [ts],
+    [pt],
   )
 
   const normalizedStatus = normalizeOfferStatus(detail?.status, detail?.stock)
@@ -208,9 +206,7 @@ const VoucherDetailPage = () => {
           discountTag:
             response?.discountType === "Percentage"
               ? `${response?.discountValue}%`
-              : response?.discountValue >= 1000
-                ? `${response?.discountValue / 1000}k`
-                : `${response?.discountValue}đ`,
+              : formatCompactFixedAmount(response?.discountValue, language, dt),
           status: (response?.status || "Unused").toLowerCase(),
           expiryDate: formatDateOnly(response?.expiresAt) || selectedVoucher.expiryDate,
           expiresAt: response?.expiresAt,
@@ -245,7 +241,7 @@ const VoucherDetailPage = () => {
         setIsProcessingExchange(false)
       }
     })
-  }, [selectedVoucher, isProcessingExchange, runExchangeLocked, redeemVoucherMutation, currentUser, ts, pt, isAuthenticated, refetchOverview])
+  }, [selectedVoucher, isProcessingExchange, runExchangeLocked, redeemVoucherMutation, currentUser, ts, pt, dt, language, isAuthenticated, refetchOverview])
 
   const handleCopyCode = useCallback(
     (code) => {
@@ -296,10 +292,11 @@ const VoucherDetailPage = () => {
   }, [isAuthenticated, isValidId, numericId, voucher, normalizedStatus, isLoadingDetail, isFetchingDetail, isLoadingOverview, isFetchingOverview, overviewData, buildIneligible])
 
   const goBack = () => navigate("/workspace/points-and-offers")
-  const statusMeta = STATUS_META[normalizedStatus]
+  const statusCls = STATUS_STYLE_MAP[normalizedStatus]
+  const statusLabel = dt.status?.[STATUS_LABEL_KEYS[normalizedStatus]] || STATUS_FALLBACK_LABELS[normalizedStatus]
   const isHardBlocked = normalizedStatus !== "Available"
-  const blockedTitle = BLOCKED_TITLES[normalizedStatus] || ""
-  const discountSymbol = voucher?.discountType === "Percentage" ? "%" : "đ"
+  const blockedTitle = isHardBlocked ? dt.reasons?.[STATUS_LABEL_KEYS[normalizedStatus]] || BLOCKED_FALLBACK_TITLES[normalizedStatus] || "" : ""
+  const discountSymbol = formatDiscountSymbol(voucher?.discountType, language)
   const showLoading = !isNotFound && !isErrorDetail && (isLoadingDetail || (isFetchingDetail && !voucher) || !voucher)
 
   const renderBody = () => {
@@ -368,37 +365,36 @@ const VoucherDetailPage = () => {
       ? formatDateTime(detail.redeemValidTo)
       : detail.usageValidTo
         ? formatDateTime(detail.usageValidTo)
-        : "Không giới hạn"
+        : noExpiryText
     const usageDeadlineText =
-      detail.isNeverExpired || !detail.usageValidTo ? "Không giới hạn" : formatDateTime(detail.usageValidTo)
-    const limitText = detail.limitPerUser > 0 ? `Tối đa ${detail.limitPerUser} lượt / tài khoản` : "Không giới hạn"
-    const stockText = detail.stock >= 99999 ? "Không giới hạn" : `${detail.stock} lượt`
-
-    const conditionParts = []
-    const rawConditions = String(detail.conditions || "").trim()
-    if (rawConditions) conditionParts.push(rawConditions)
-    if (Number(detail.minOrderAmount) > 0) {
-      const minOrderText = Number(detail.minOrderAmount).toLocaleString("vi-VN")
-      if (!rawConditions.toLowerCase().includes("đơn tối thiểu") && !rawConditions.includes(minOrderText)) {
-        conditionParts.push(`Đơn tối thiểu ${minOrderText} đ`)
-      }
-    }
-    if (Number(detail.minLearners) > 1 && !rawConditions.includes("học viên")) {
-      conditionParts.push(`Áp dụng từ ${detail.minLearners} học viên`)
-    }
-    const conditionsDisplay = conditionParts.join("; ") || "Áp dụng theo quy định của ưu đãi."
-
+      detail.isNeverExpired || !detail.usageValidTo ? noExpiryText : formatDateTime(detail.usageValidTo)
+    const limitText = detail.limitPerUser > 0 ? (dt.limitPerAccount || "Tối đa {{limit}} lượt / tài khoản").replace("{{limit}}", detail.limitPerUser) : noExpiryText
+    const limitExtra =
+      isAuthenticated && detail.limitPerUser > 0
+        ? (dt.redeemedProgress || "Đã đổi: {{used}}/{{limit}}")
+            .replace("{{used}}", detail.userRedeemedCount ?? 0)
+            .replace("{{limit}}", detail.limitPerUser)
+        : null
+    const stockText =
+      detail.stock >= 99999
+        ? noExpiryText
+        : (dt.stockCount || "{{count}} lượt").replace("{{count}}", Number(detail.stock ?? 0).toLocaleString(numberLocale))
+    const conditionsDisplay = getLocalizedConditions(detail, pt, language)
+    const benefitSummary = getLocalizedBenefitSummary(detail, pt, language)
+    const audienceLabel = getLocalizedTargetAudience(detail, pt)
+    const instructions = getLocalizedUsageInstructions(detail, pt)
+    const inlineReason = detail.notRedeemableReasonCode
+      ? getLocalizedIneligibleReason(detail, detail.missingPoints, pt)
+      : detail.notRedeemableReason || getLocalizedIneligibleReason(detail, detail.missingPoints, pt)
+    const blockedReason = getLocalizedIneligibleReason(detail, null, pt)
     const conditionItems = [
-      { label: "Đối tượng áp dụng", value: detail.targetAudienceLabel || "Tất cả học viên CatSpeak" },
-      { label: "Hạn đổi", value: redeemDeadlineText },
-      { label: "Hạn sử dụng", value: usageDeadlineText },
-      { label: "Giới hạn lượt đổi", value: limitText, extra: isAuthenticated && detail.limitPerUser > 0 ? `Đã đổi: ${detail.userRedeemedCount ?? 0}/${detail.limitPerUser}` : null },
-      { label: "Lượt còn lại", value: stockText },
-      { label: "Điều kiện áp dụng", value: conditionsDisplay },
+      { key: "audience", label: dt.fields?.audience || "Đối tượng áp dụng", value: audienceLabel },
+      { key: "redeemDeadline", label: dt.fields?.redeemDeadline || "Hạn đổi", value: redeemDeadlineText },
+      { key: "usageDeadline", label: dt.fields?.usageDeadline || "Hạn sử dụng", value: usageDeadlineText },
+      { key: "redemptionLimit", label: dt.fields?.redemptionLimit || "Giới hạn lượt đổi", value: limitText, extra: limitExtra },
+      { key: "remainingStock", label: dt.fields?.remainingStock || "Lượt còn lại", value: stockText },
+      { key: "conditions", label: dt.fields?.conditions || "Điều kiện áp dụng", value: conditionsDisplay },
     ]
-    const instructions = voucher.usageInstructions.filter(
-      (step) => typeof step === "string" && step.trim().length > 0,
-    )
 
     return (
       <div className="space-y-5">
@@ -410,8 +406,8 @@ const VoucherDetailPage = () => {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${statusMeta.cls}`}>
-                  {statusMeta.label}
+                <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${statusCls}`}>
+                  {statusLabel}
                 </span>
                 {voucher.badge ? (
                   <span className="text-[11px] font-semibold text-[#990011] dark:text-red-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/40 px-2.5 py-1 rounded-full">
@@ -422,9 +418,9 @@ const VoucherDetailPage = () => {
               <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight break-words">
                 {detail.name}
               </h1>
-              {detail.benefitSummary ? (
+              {benefitSummary ? (
                 <p className="text-sm font-semibold text-[#990011] dark:text-red-400 mt-1.5">
-                  {detail.benefitSummary}
+                  {benefitSummary}
                 </p>
               ) : null}
               {detail.description ? (
@@ -434,7 +430,7 @@ const VoucherDetailPage = () => {
               ) : null}
               <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 <span className="bg-rose-50 dark:bg-rose-950/40 text-[#990011] dark:text-red-400 text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center whitespace-nowrap">
-                  {detail.pointsRequired} điểm
+                  {Number(detail.pointsRequired || 0).toLocaleString(numberLocale)} {pointsUnit}
                 </span>
                 {!isHardBlocked ? (
                   <button
@@ -455,20 +451,26 @@ const VoucherDetailPage = () => {
                   <Ban size={18} className="shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-semibold">{blockedTitle}</p>
-                    {detail.notRedeemableReason && detail.notRedeemableReason !== blockedTitle ? (
-                      <p className="mt-1 text-xs sm:text-sm opacity-90">{detail.notRedeemableReason}</p>
+                    {blockedReason && blockedReason !== blockedTitle ? (
+                      <p className="mt-1 text-xs sm:text-sm opacity-90">{blockedReason}</p>
                     ) : null}
                   </div>
                 </div>
               ) : (
                 <>
-                  {isAuthenticated && !detail.isRedeemable && detail.notRedeemableReason ? (
+                  {isAuthenticated && !detail.isRedeemable ? (
                     <div className={`mt-3 ${WARNING_BOX}`}>
                       <AlertTriangle size={18} className="shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-semibold">{detail.notRedeemableReason}</p>
-                        {Number(detail.missingPoints) > 0 ? (
-                          <p className="mt-1 text-xs sm:text-sm">Bạn còn thiếu {detail.missingPoints} điểm.</p>
+                        <p className="text-sm font-semibold">{inlineReason}</p>
+                        {Number(detail.missingPoints) > 0 &&
+                        !String(inlineReason).includes(String(detail.missingPoints)) ? (
+                          <p className="mt-1 text-xs sm:text-sm">
+                            {(pt.confirmModal?.missingPoints || "Bạn còn thiếu {{points}} điểm.").replace(
+                              "{{points}}",
+                              detail.missingPoints,
+                            )}
+                          </p>
                         ) : null}
                       </div>
                     </div>
@@ -476,15 +478,14 @@ const VoucherDetailPage = () => {
 
                   {isAuthenticated ? (
                     <p className="mt-2.5 text-xs sm:text-sm text-gray-500 dark:text-neutral-400">
-                      Điểm hiện có:{" "}
-                      <span className="font-semibold text-gray-800 dark:text-neutral-200">
-                        {availablePoints.toLocaleString("vi-VN")}
-                      </span>{" "}
-                      · Cần {Number(detail.pointsRequired || 0).toLocaleString("vi-VN")} điểm
+                      {(dt.balanceSummary || "Điểm hiện có: {{available}} · Cần {{required}} {{unit}}")
+                        .replace("{{available}}", availablePoints.toLocaleString(numberLocale))
+                        .replace("{{required}}", Number(detail.pointsRequired || 0).toLocaleString(numberLocale))
+                        .replace("{{unit}}", pointsUnit)}
                     </p>
                   ) : (
                     <p className="mt-2.5 text-xs sm:text-sm text-gray-500 dark:text-neutral-400">
-                      Đăng nhập để dùng điểm thưởng đổi ưu đãi này. Mã voucher chỉ hiển thị sau khi đổi thành công.
+                      {dt.guestHint || "Đăng nhập để dùng điểm thưởng đổi ưu đãi này. Mã voucher chỉ hiển thị sau khi đổi thành công."}
                     </p>
                   )}
                 </>
@@ -495,11 +496,11 @@ const VoucherDetailPage = () => {
 
         {/* Điều kiện & Thời hạn */}
         <div className={`${CARD_BOX} p-5 sm:p-6`}>
-          <h2 className="text-base font-bold text-gray-900 dark:text-white mb-4">Điều kiện &amp; Thời hạn</h2>
+          <h2 className="text-base font-bold text-gray-900 dark:text-white mb-4">{dt.sections?.conditionsAndPeriod || "Điều kiện & Thời hạn"}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {conditionItems.map((item) => (
               <div
-                key={item.label}
+                key={item.key}
                 className="rounded-xl bg-gray-50/80 dark:bg-[#242424] border border-gray-100 dark:border-[#3F3F3F] p-3.5"
               >
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-neutral-500 mb-1">
@@ -517,7 +518,7 @@ const VoucherDetailPage = () => {
         {/* Hướng dẫn sử dụng */}
         {instructions.length > 0 ? (
           <div className={`${CARD_BOX} p-5 sm:p-6`}>
-            <h2 className="text-base font-bold text-gray-900 dark:text-white mb-3">Hướng dẫn sử dụng</h2>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white mb-3">{dt.sections?.usageInstructions || "Hướng dẫn sử dụng"}</h2>
             <ol className="list-decimal pl-5 space-y-2 text-xs sm:text-sm text-gray-600 dark:text-neutral-300 leading-relaxed">
               {instructions.map((step, idx) => (
                 <li key={idx}>{step}</li>
@@ -545,7 +546,7 @@ const VoucherDetailPage = () => {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-[#990011] dark:text-red-400 px-3 py-1.5 text-xs font-semibold whitespace-nowrap">
             <Star size={13} className="fill-amber-500 text-amber-500" />
             <span>
-              {availablePoints.toLocaleString("vi-VN")} {pt.overview?.stats?.pointsUnit || "điểm"}
+              {availablePoints.toLocaleString(numberLocale)} {pointsUnit}
             </span>
           </span>
         ) : null}

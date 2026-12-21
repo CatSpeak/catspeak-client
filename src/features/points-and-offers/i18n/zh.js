@@ -17,6 +17,7 @@ export const zh = {
       currentPoints: "当前可用积分",
       expiringNotice: "{{points}} 积分将于 {{date}} 到期",
       redeemNow: "立即兑换优惠券",
+      withinNext30Days: "未来30天内",
     },
 
     // Guest CTA
@@ -81,6 +82,10 @@ export const zh = {
 
     // Overview Tab
     overview: {
+      error: {
+        loadTitle: "无法加载积分数据",
+        loadDesc: "加载积分信息时发生错误，请重试。",
+      },
       stats: {
         totalAccumulated: "累计获得积分",
         redeemed: "已兑换",
@@ -102,6 +107,10 @@ export const zh = {
         milestone: {
           title: "完成学习路径",
           subtitle: "完成全部课程",
+        },
+        teacherReview: {
+          title: "评价讲师",
+          subtitle: "每节课结束后",
         },
       },
       recentActivities: {
@@ -125,6 +134,10 @@ export const zh = {
 
     // Exchange Tab
     exchange: {
+      error: {
+        loadTitle: "无法加载优惠券列表",
+        loadDesc: "加载优惠券列表时发生错误，请重试。",
+      },
       searchPlaceholder: "搜索优惠券与特惠...",
       filterLabel: "筛选:",
       categories: {
@@ -145,6 +158,10 @@ export const zh = {
 
     // Vault Tab
     vault: {
+      error: {
+        loadTitle: "无法加载您的优惠券包",
+        loadDesc: "加载您的优惠券包时发生错误，请重试。",
+      },
       subTabs: {
         unused: "未使用",
         used: "已使用",
@@ -203,6 +220,7 @@ export const zh = {
       unavailable: "不可用",
       notEligible: "未达条件",
       needMorePoints: "还需 {{points}} 积分",
+      redeemDeadline: "兑换截止：{{date}}",
       validDays: "有效期 {{days}} 天",
       validDaysFull: "有效期限 {{days}} 天",
       valid30Days: "有效期 30 天",
@@ -269,6 +287,76 @@ export const zh = {
       cannotRedeemNow: "当前无法兑换优惠券。",
       appliedVoucherInfo:
         "已选择优惠码 {{code}}。您可以在结算课程时使用此代码！",
+      voucherExpired: "该优惠券已过期。",
+      voucherPaused: "该优惠券已暂停兑换。",
+      useVoucherGuide:
+        "即将跳转至课程列表，选择课程并在结算时使用优惠码。",
+    },
+
+    // Offer Detail
+    detail: {
+      currencyFormat: "{{amount}} VND",
+      status: {
+        available: "可用",
+        outOfStock: "已兑完",
+        expired: "已过期",
+        paused: "已暂停",
+      },
+      reasons: {
+        expired: "该优惠已过期",
+        paused: "该优惠暂时停用",
+        outOfStock: "该优惠已兑完",
+        limitReached: "已达兑换上限（{{limit}} 次）",
+        notEligibleAudience: "仅限新学员（未报名过任何课程）",
+        insufficientPoints: "您还差 {{points}} 积分。",
+      },
+      sections: {
+        conditionsAndPeriod: "条件与期限",
+        usageInstructions: "使用说明",
+      },
+      fields: {
+        audience: "适用对象",
+        redeemDeadline: "兑换截止",
+        usageDeadline: "使用期限",
+        redemptionLimit: "兑换次数限制",
+        remainingStock: "剩余数量",
+        conditions: "适用条件",
+      },
+      audienceAll: "所有 CatSpeak 学员",
+      audienceNewUser: "新学员（未报名过任何课程）",
+      limitPerAccount: "每个账号最多兑换 {{limit}} 次",
+      redeemedProgress: "已兑换：{{used}}/{{limit}}",
+      stockCount: "剩余 {{count}} 份",
+      benefitPercent: "学费享 {{percent}}% 折扣",
+      benefitMaxCap: "（最高 {{amount}}）",
+      benefitFixed: "直接立减 {{amount}}",
+      conditions: {
+        sponsorCatSpeak: "适用于 CatSpeak",
+        sponsorInstructor: "适用于教师",
+        minOrder: "最低订单 {{amount}}",
+        minLearners: "适用 {{count}} 名学员及以上",
+        onlyNewUser: "仅限新学员",
+        notCombineOther: "不可与其他优惠叠加使用",
+        default: "以优惠活动规则为准。",
+      },
+      scopes: {
+        all: "CatSpeak 上的所有课程",
+        specificCourses: "优惠指定的课程",
+        specificClasses: "优惠指定的班级",
+        specificInstructors: "指定教师的班级",
+        internalCourses: "CatSpeak 内部课程",
+        default: "符合本优惠规则的课程",
+      },
+      instructions: {
+        step1: "在“兑换优惠券”页面使用积分兑换此优惠。",
+        step2:
+          "专属优惠码仅在兑换成功后显示，并保存在“我的优惠券”中。",
+        step3: "为{{scope}}结算时输入优惠码。",
+        step4: "每个优惠码仅限使用一次，不可兑换现金。",
+      },
+      balanceSummary: "当前积分：{{available}} · 需要 {{required}} {{unit}}",
+      guestHint:
+        "登录后即可使用积分兑换此优惠。优惠码仅在兑换成功后显示。",
     },
   },
 }

@@ -1,6 +1,7 @@
 import React from "react"
 import { Star, ArrowRight } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getNumberLocale } from "../utils/offerFormatters"
 
 const PointsBanner = ({
   availablePoints = 0,
@@ -9,7 +10,7 @@ const PointsBanner = ({
   onRedeemClick,
   isLoading = false,
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = t.pointsAndOffers || {}
 
   const expiringText = pt.banner?.expiringNotice
@@ -39,7 +40,7 @@ const PointsBanner = ({
               <div className="h-9 sm:h-12 w-32 bg-white/20 rounded-lg animate-pulse my-1" />
             ) : (
               <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-none">
-                {availablePoints.toLocaleString("vi-VN")}
+                {availablePoints.toLocaleString(getNumberLocale(language))}
               </div>
             )}
             {expiringPoints > 0 && !isLoading && (

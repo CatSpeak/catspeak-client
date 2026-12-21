@@ -1,5 +1,6 @@
 import React from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { formatDiscountSymbol, getLocalizedIneligibleReason, getNumberLocale } from "../utils/offerFormatters"
 
 const VoucherCardItem = ({
   voucher,
@@ -9,15 +10,17 @@ const VoucherCardItem = ({
   compact = false,
   isAuthenticated = true,
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = t.pointsAndOffers || {}
   const cd = pt.cards || {}
+  const numberLocale = getNumberLocale(language)
+  const pointsUnit = pt.guestPage?.pointsUnit || pt.overview?.stats?.pointsUnit || "điểm"
 
   if (!voucher) return null
 
   const title = voucher.title || voucher.name || ""
   const pointsRequired = voucher.pointsRequired ?? 0
-  const discountSymbol = voucher.discountType === "Percentage" ? "%" : "đ"
+  const discountSymbol = formatDiscountSymbol(voucher.discountType, language)
 
   const apiStatus = String(voucher.apiStatus || "").toLowerCase()
   const statusLower = String(voucher.status || "").toLowerCase()
@@ -37,9 +40,6 @@ const VoucherCardItem = ({
       : userPoints >= pointsRequired)
 
   const missingPoints = Math.max(0, pointsRequired - (userPoints || 0))
-  const needPointsText = cd.needMorePoints
-    ? cd.needMorePoints.replace("{{points}}", missingPoints)
-    : `Cần thêm ${missingPoints} điểm`
 
   const noExpiryText = cd.noExpiry || "Không giới hạn"
 
@@ -64,7 +64,7 @@ const VoucherCardItem = ({
         : cd.valid30DaysShort || "HSD 30 ngày")
 
   const deadlineText = voucher.deadlineShort
-    ? `Hạn đổi: ${voucher.deadlineShort}`
+    ? (cd.redeemDeadline || "Hạn đổi: {{date}}").replace("{{date}}", voucher.deadlineShort)
     : compact
       ? compactExpiryText
       : fullExpiryText
@@ -84,7 +84,7 @@ const VoucherCardItem = ({
   } else if (isOutOfStock) {
     hintText = cd.outOfStock || "Hết hàng"
   } else if (isAuthenticated && !isRedeemable) {
-    hintText = voucher.notRedeemableReason || needPointsText
+    hintText = getLocalizedIneligibleReason(voucher, missingPoints, pt)
   }
 
   const redeemLabel = cd.redeemVoucher || "Đổi voucher"
@@ -123,9 +123,10 @@ const VoucherCardItem = ({
           </div>
         </div>
 
-        {!compact && (voucher.description || voucher.conditions) ? (
+        {!compact &&
+        (voucher.rawDescription || voucher.localizedConditions || voucher.description || voucher.conditions) ? (
           <p className="text-xs text-gray-500 dark:text-neutral-400 mt-2.5 line-clamp-2 leading-relaxed">
-            {voucher.description || voucher.conditions}
+            {voucher.rawDescription || voucher.localizedConditions || voucher.description || voucher.conditions}
           </p>
         ) : null}
       </div>
@@ -133,7 +134,7 @@ const VoucherCardItem = ({
       <div className="pt-3 mt-3 border-t border-gray-100 dark:border-[#272727]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="bg-rose-50 dark:bg-rose-950/40 text-[#990011] dark:text-red-400 text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center whitespace-nowrap">
-            {pointsRequired} điểm
+            {Number(pointsRequired).toLocaleString(numberLocale)} {pointsUnit}
           </span>
 
           <div className="flex flex-wrap items-center gap-2">

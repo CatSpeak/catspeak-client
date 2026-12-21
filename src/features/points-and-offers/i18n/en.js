@@ -17,6 +17,7 @@ export const en = {
       currentPoints: "Available Points",
       expiringNotice: "{{points}} points will expire on {{date}}",
       redeemNow: "Redeem Vouchers Now",
+      withinNext30Days: "within the next 30 days",
     },
 
     // Guest CTA
@@ -81,6 +82,11 @@ export const en = {
 
     // Overview Tab
     overview: {
+      error: {
+        loadTitle: "Unable to load points data",
+        loadDesc:
+          "An error occurred while loading your points information. Please try again.",
+      },
       stats: {
         totalAccumulated: "Total points earned",
         redeemed: "Redeemed",
@@ -102,6 +108,10 @@ export const en = {
         milestone: {
           title: "Complete Learning Path",
           subtitle: "Complete the entire course",
+        },
+        teacherReview: {
+          title: "Instructor Review",
+          subtitle: "After completing each class",
         },
       },
       recentActivities: {
@@ -125,6 +135,11 @@ export const en = {
 
     // Exchange Tab
     exchange: {
+      error: {
+        loadTitle: "Unable to load vouchers",
+        loadDesc:
+          "An error occurred while loading vouchers. Please try again.",
+      },
       searchPlaceholder: "Search vouchers & offers...",
       filterLabel: "Filter:",
       categories: {
@@ -145,6 +160,11 @@ export const en = {
 
     // Vault Tab
     vault: {
+      error: {
+        loadTitle: "Unable to load your voucher vault",
+        loadDesc:
+          "An error occurred while loading your voucher vault. Please try again.",
+      },
       subTabs: {
         unused: "Unused",
         used: "Used",
@@ -203,6 +223,7 @@ export const en = {
       unavailable: "Unavailable",
       notEligible: "Not eligible",
       needMorePoints: "Need {{points}} more points",
+      redeemDeadline: "Redeem by: {{date}}",
       validDays: "Valid {{days}} days",
       validDaysFull: "Valid for {{days}} days",
       valid30Days: "Valid for 30 days",
@@ -270,6 +291,79 @@ export const en = {
       cannotRedeemNow: "Cannot redeem voucher at this time.",
       appliedVoucherInfo:
         "Selected code {{code}}. You can apply this code during course checkout!",
+      voucherExpired: "This voucher has expired.",
+      voucherPaused: "This voucher is temporarily paused.",
+      useVoucherGuide:
+        "You will be redirected to the courses list — choose a course and apply the code at checkout.",
+    },
+
+    // Offer Detail
+    detail: {
+      currencyFormat: "{{amount}} VND",
+      status: {
+        available: "Available",
+        outOfStock: "Out of stock",
+        expired: "Expired",
+        paused: "Paused",
+      },
+      reasons: {
+        expired: "This offer has expired",
+        paused: "This offer is temporarily paused",
+        outOfStock: "This offer is out of redemptions",
+        limitReached: "Limit reached ({{limit}} redemption(s))",
+        notEligibleAudience:
+          "Only eligible for new learners (no previous class enrollments)",
+        insufficientPoints: "You are {{points}} points short.",
+      },
+      sections: {
+        conditionsAndPeriod: "Conditions & Validity",
+        usageInstructions: "How to use",
+      },
+      fields: {
+        audience: "Eligible audience",
+        redeemDeadline: "Redeem by",
+        usageDeadline: "Valid until",
+        redemptionLimit: "Redemption limit",
+        remainingStock: "Remaining stock",
+        conditions: "Conditions",
+      },
+      audienceAll: "All CatSpeak learners",
+      audienceNewUser: "New learners (no previous class enrollments)",
+      limitPerAccount: "Up to {{limit}} per account",
+      redeemedProgress: "Redeemed: {{used}}/{{limit}}",
+      stockCount: "{{count}} left",
+      benefitPercent: "{{percent}}% off tuition fee",
+      benefitMaxCap: "(up to {{amount}})",
+      benefitFixed: "Direct {{amount}} discount",
+      conditions: {
+        sponsorCatSpeak: "Applicable for CatSpeak",
+        sponsorInstructor: "Applicable for Instructor",
+        minOrder: "Minimum order {{amount}}",
+        minLearners: "Minimum {{count}} learners",
+        onlyNewUser: "New learners only",
+        notCombineOther: "Cannot be combined with other offers",
+        default: "Subject to offer terms and conditions.",
+      },
+      scopes: {
+        all: "all courses on CatSpeak",
+        specificCourses: "designated courses in this offer",
+        specificClasses: "designated classes in this offer",
+        specificInstructors: "classes by designated instructors",
+        internalCourses: "internal CatSpeak courses",
+        default: "eligible courses under this offer",
+      },
+      instructions: {
+        step1:
+          "Use your points to redeem this offer in the Redeem Vouchers section.",
+        step2:
+          "Your unique voucher code is only shown after successful redemption and saved in My Vouchers.",
+        step3: "Enter the voucher code at checkout for {{scope}}.",
+        step4:
+          "Each voucher code can be used once and cannot be exchanged for cash.",
+      },
+      balanceSummary: "Available: {{available}} · Required: {{required}} {{unit}}",
+      guestHint:
+        "Log in to redeem this offer with your reward points. Your voucher code is only revealed after successful redemption.",
     },
   },
 }

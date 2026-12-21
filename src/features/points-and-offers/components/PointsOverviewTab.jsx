@@ -14,6 +14,7 @@ import {
   LogIn,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { getNumberLocale } from "../utils/offerFormatters"
 import VoucherCardItem from "./VoucherCardItem"
 
 const PointsOverviewTab = ({
@@ -30,7 +31,7 @@ const PointsOverviewTab = ({
   isAuthenticated = true,
   openAuthModal,
 }) => {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const pt = t.pointsAndOffers || {}
   const ov = pt.overview || {}
   const guest = pt.guest || {}
@@ -82,6 +83,12 @@ const PointsOverviewTab = ({
       return {
         title: ov.earningMethods.milestone.title || method.title,
         subtitle: ov.earningMethods.milestone.subtitle || method.subtitle,
+      }
+    }
+    if (method.id === "earn-teacher-review" && ov.earningMethods?.teacherReview) {
+      return {
+        title: ov.earningMethods.teacherReview.title || method.title,
+        subtitle: ov.earningMethods.teacherReview.subtitle || method.subtitle,
       }
     }
     return { title: method.title, subtitle: method.subtitle }
@@ -359,7 +366,7 @@ const PointsOverviewTab = ({
               {ov.stats?.totalAccumulated || "Tổng điểm đã tích lũy"}
             </span>
             <div className="text-xl font-bold text-gray-900 dark:text-white mt-0.5">
-              {(userPoints.totalAccumulated ?? 0).toLocaleString("vi-VN")} {ov.stats?.pointsUnit || "điểm"}
+              {(userPoints.totalAccumulated ?? 0).toLocaleString(getNumberLocale(language))} {ov.stats?.pointsUnit || "điểm"}
             </div>
           </div>
         </div>
@@ -374,7 +381,7 @@ const PointsOverviewTab = ({
               {ov.stats?.redeemed || "Đã đổi"}
             </span>
             <div className="text-xl font-bold text-gray-900 dark:text-white mt-0.5">
-              {(userPoints.totalRedeemed ?? 0).toLocaleString("vi-VN")} {ov.stats?.pointsUnit || "điểm"}
+              {(userPoints.totalRedeemed ?? 0).toLocaleString(getNumberLocale(language))} {ov.stats?.pointsUnit || "điểm"}
             </div>
           </div>
         </div>
@@ -391,7 +398,7 @@ const PointsOverviewTab = ({
               </span>
               <div className="flex items-baseline mt-0.5">
                 <span className="text-xl font-bold text-amber-700 dark:text-amber-400">
-                  {(userPoints.expiringPoints ?? 0).toLocaleString("vi-VN")} {ov.stats?.pointsUnit || "điểm"}
+                  {(userPoints.expiringPoints ?? 0).toLocaleString(getNumberLocale(language))} {ov.stats?.pointsUnit || "điểm"}
                 </span>
               </div>
               {userPoints.expiringBefore && (

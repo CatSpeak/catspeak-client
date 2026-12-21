@@ -17,6 +17,7 @@ export const vi = {
       currentPoints: "Số điểm hiện có",
       expiringNotice: "{{points}} điểm sẽ hết hạn vào {{date}}",
       redeemNow: "Đổi Voucher ngay",
+      withinNext30Days: "trong 30 ngày tới",
     },
 
     // Guest CTA
@@ -81,6 +82,11 @@ export const vi = {
 
     // Overview Tab
     overview: {
+      error: {
+        loadTitle: "Không thể tải dữ liệu điểm thưởng",
+        loadDesc:
+          "Đã xảy ra lỗi khi tải thông tin điểm thưởng. Vui lòng thử lại.",
+      },
       stats: {
         totalAccumulated: "Tổng điểm đã tích lũy",
         redeemed: "Đã đổi",
@@ -102,6 +108,10 @@ export const vi = {
         milestone: {
           title: "Hoàn thành lộ trình",
           subtitle: "Hoàn thành toàn bộ khóa học",
+        },
+        teacherReview: {
+          title: "Đánh giá giảng viên",
+          subtitle: "Sau mỗi lớp học kết thúc",
         },
       },
       recentActivities: {
@@ -125,6 +135,11 @@ export const vi = {
 
     // Exchange Tab
     exchange: {
+      error: {
+        loadTitle: "Không thể tải danh sách voucher",
+        loadDesc:
+          "Đã xảy ra lỗi khi tải danh sách voucher. Vui lòng thử lại.",
+      },
       searchPlaceholder: "Tìm kiếm voucher ưu đãi...",
       filterLabel: "Lọc:",
       categories: {
@@ -145,6 +160,11 @@ export const vi = {
 
     // Vault Tab
     vault: {
+      error: {
+        loadTitle: "Không thể tải kho voucher",
+        loadDesc:
+          "Đã xảy ra lỗi khi tải kho voucher của bạn. Vui lòng thử lại.",
+      },
       subTabs: {
         unused: "Chưa dùng",
         used: "Đã dùng",
@@ -203,6 +223,7 @@ export const vi = {
       unavailable: "Không khả dụng",
       notEligible: "Chưa đủ điều kiện",
       needMorePoints: "Cần thêm {{points}} điểm",
+      redeemDeadline: "Hạn đổi: {{date}}",
       validDays: "Hạn {{days}} ngày",
       validDaysFull: "Hạn sử dụng {{days}} ngày",
       valid30Days: "Hạn 30 ngày",
@@ -269,6 +290,78 @@ export const vi = {
       cannotRedeemNow: "Không thể đổi voucher vào lúc này.",
       appliedVoucherInfo:
         "Đã chọn mã {{code}}. Bạn có thể áp dụng mã này khi thanh toán khóa học!",
+      voucherExpired: "Voucher đã hết hạn sử dụng.",
+      voucherPaused: "Voucher tạm thời ngừng đổi.",
+      useVoucherGuide:
+        "Bạn sẽ được chuyển đến danh sách khóa học — chọn khóa học và áp dụng mã khi thanh toán.",
+    },
+
+    // Offer Detail
+    detail: {
+      currencyFormat: "{{amount}} đ",
+      status: {
+        available: "Khả dụng",
+        outOfStock: "Hết lượt",
+        expired: "Hết hạn",
+        paused: "Tạm ngừng",
+      },
+      reasons: {
+        expired: "Ưu đãi đã hết hạn đổi",
+        paused: "Ưu đãi hiện tạm ngừng áp dụng",
+        outOfStock: "Ưu đãi đã hết lượt đổi",
+        limitReached: "Đã đạt giới hạn ({{limit}} lượt)",
+        notEligibleAudience:
+          "Chỉ dành cho học viên mới (chưa từng đăng ký lớp học)",
+        insufficientPoints: "Bạn còn thiếu {{points}} điểm.",
+      },
+      sections: {
+        conditionsAndPeriod: "Điều kiện & Thời hạn",
+        usageInstructions: "Hướng dẫn sử dụng",
+      },
+      fields: {
+        audience: "Đối tượng áp dụng",
+        redeemDeadline: "Hạn đổi",
+        usageDeadline: "Hạn sử dụng",
+        redemptionLimit: "Giới hạn lượt đổi",
+        remainingStock: "Lượt còn lại",
+        conditions: "Điều kiện áp dụng",
+      },
+      audienceAll: "Tất cả học viên CatSpeak",
+      audienceNewUser: "Học viên mới (chưa từng đăng ký lớp học)",
+      limitPerAccount: "Tối đa {{limit}} lượt / tài khoản",
+      redeemedProgress: "Đã đổi: {{used}}/{{limit}}",
+      stockCount: "{{count}} lượt",
+      benefitPercent: "Giảm {{percent}}% học phí",
+      benefitMaxCap: "(tối đa {{amount}})",
+      benefitFixed: "Giảm trực tiếp {{amount}}",
+      conditions: {
+        sponsorCatSpeak: "Áp dụng cho CatSpeak",
+        sponsorInstructor: "Áp dụng cho Giáo viên",
+        minOrder: "Đơn tối thiểu {{amount}}",
+        minLearners: "Áp dụng từ {{count}} học viên",
+        onlyNewUser: "Chỉ dành cho học viên mới",
+        notCombineOther: "Không kết hợp với ưu đãi khác",
+        default: "Áp dụng theo quy định của ưu đãi.",
+      },
+      scopes: {
+        all: "tất cả khóa học trên CatSpeak",
+        specificCourses: "các khóa học được chỉ định trong ưu đãi",
+        specificClasses: "các lớp học được chỉ định trong ưu đãi",
+        specificInstructors: "các lớp học của giáo viên được chỉ định",
+        internalCourses: "các khóa học nội bộ của CatSpeak",
+        default: "các khóa học áp dụng theo quy định của ưu đãi",
+      },
+      instructions: {
+        step1: "Dùng điểm để đổi ưu đãi trong mục Đổi điểm.",
+        step2:
+          "Mã voucher riêng chỉ hiển thị sau khi đổi điểm thành công và được lưu trong mục Voucher của tôi.",
+        step3: "Nhập mã voucher khi thanh toán cho {{scope}}.",
+        step4:
+          "Mỗi mã voucher chỉ sử dụng một lần và không quy đổi thành tiền mặt.",
+      },
+      balanceSummary: "Điểm hiện có: {{available}} · Cần {{required}} {{unit}}",
+      guestHint:
+        "Đăng nhập để dùng điểm thưởng đổi ưu đãi này. Mã voucher chỉ hiển thị sau khi đổi thành công.",
     },
   },
 }

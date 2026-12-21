@@ -10,6 +10,7 @@ import {
   useGetVoucherTemplatesQuery,
 } from "../api/pointApi"
 import { clearPendingVoucherIntent } from "../utils/pendingVoucherIntent"
+import { formatDiscountSymbol } from "../utils/offerFormatters"
 
 const POINTS_AND_OFFERS_PATH = "/workspace/points-and-offers"
 
@@ -244,7 +245,6 @@ const HeaderRewardsWidget = () => {
       ) : (
         <div className="space-y-1.5">
           {activeOffers.map((item) => {
-            const isPercentage = item.discountType === "Percentage"
             const pointsText = `${Number(item.pointsRequired ?? 0).toLocaleString(numberLocale)} ${hr.pointsUnit || "điểm"}`
 
             return (
@@ -258,7 +258,7 @@ const HeaderRewardsWidget = () => {
                   aria-hidden="true"
                   className="w-9 h-9 rounded-full bg-rose-50 dark:bg-rose-950/50 text-[#990011] dark:text-red-400 flex items-center justify-center text-sm font-bold shrink-0"
                 >
-                  {isPercentage ? "%" : "đ"}
+                  {formatDiscountSymbol(item.discountType, language)}
                 </span>
 
                 <div className="min-w-0 flex-1">

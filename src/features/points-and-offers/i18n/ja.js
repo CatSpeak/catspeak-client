@@ -17,6 +17,7 @@ export const ja = {
       currentPoints: "現在の保有ポイント",
       expiringNotice: "{{points}}ポイントが{{date}}に失効します",
       redeemNow: "今すぐバウチャーを交換",
+      withinNext30Days: "今後30日以内",
     },
 
     // Guest CTA
@@ -81,6 +82,11 @@ export const ja = {
 
     // Overview Tab
     overview: {
+      error: {
+        loadTitle: "ポイントデータを読み込めませんでした",
+        loadDesc:
+          "ポイント情報の読み込み中にエラーが発生しました。もう一度お試しください。",
+      },
       stats: {
         totalAccumulated: "累計獲得ポイント",
         redeemed: "交換済み",
@@ -102,6 +108,10 @@ export const ja = {
         milestone: {
           title: "学習コースを修了",
           subtitle: "コース全体を修了時",
+        },
+        teacherReview: {
+          title: "講師を評価",
+          subtitle: "各レッスンの終了後",
         },
       },
       recentActivities: {
@@ -125,6 +135,11 @@ export const ja = {
 
     // Exchange Tab
     exchange: {
+      error: {
+        loadTitle: "バウチャー一覧を読み込めませんでした",
+        loadDesc:
+          "バウチャー一覧の読み込み中にエラーが発生しました。もう一度お試しください。",
+      },
       searchPlaceholder: "バウチャーや特典を検索...",
       filterLabel: "絞り込み:",
       categories: {
@@ -145,6 +160,11 @@ export const ja = {
 
     // Vault Tab
     vault: {
+      error: {
+        loadTitle: "マイクーポンを読み込めませんでした",
+        loadDesc:
+          "マイクーポンの読み込み中にエラーが発生しました。もう一度お試しください。",
+      },
       subTabs: {
         unused: "未使用",
         used: "使用済み",
@@ -203,6 +223,7 @@ export const ja = {
       unavailable: "利用不可",
       notEligible: "条件未達成",
       needMorePoints: "あと{{points}}ポイント必要",
+      redeemDeadline: "交換期限：{{date}}",
       validDays: "有効期間 {{days}}日",
       validDaysFull: "有効期限 {{days}}日",
       valid30Days: "有効期間 30日",
@@ -270,6 +291,78 @@ export const ja = {
       cannotRedeemNow: "現在バウチャーを交換できません。",
       appliedVoucherInfo:
         "コード{{code}}を選択しました。コースの決済時に適用できます！",
+      voucherExpired: "このバウチャーは有効期限が切れています。",
+      voucherPaused: "このバウチャーは一時的に交換を停止しています。",
+      useVoucherGuide:
+        "コース一覧へ移動します。コースを選択して決済時にコードを入力してください。",
+    },
+
+    // Offer Detail
+    detail: {
+      currencyFormat: "{{amount}} VND",
+      status: {
+        available: "利用可能",
+        outOfStock: "在庫切れ",
+        expired: "期限切れ",
+        paused: "一時停止中",
+      },
+      reasons: {
+        expired: "この特典は交換期限が切れています",
+        paused: "この特典は一時的に適用を停止しています",
+        outOfStock: "この特典は交換枠がなくなりました",
+        limitReached: "交換上限に達しました（{{limit}}回）",
+        notEligibleAudience: "新規受講生限定（クラス受講経験がない方）",
+        insufficientPoints: "あと{{points}}ポイント不足しています。",
+      },
+      sections: {
+        conditionsAndPeriod: "条件・有効期限",
+        usageInstructions: "使い方",
+      },
+      fields: {
+        audience: "対象者",
+        redeemDeadline: "交換期限",
+        usageDeadline: "利用期限",
+        redemptionLimit: "交換回数上限",
+        remainingStock: "残り交換枠",
+        conditions: "適用条件",
+      },
+      audienceAll: "すべてのCatSpeak受講生",
+      audienceNewUser: "新規受講生（クラス受講経験がない方）",
+      limitPerAccount: "1アカウントあたり最大{{limit}}回",
+      redeemedProgress: "交換済み：{{used}}/{{limit}}",
+      stockCount: "残り{{count}}枠",
+      benefitPercent: "受講料{{percent}}%割引",
+      benefitMaxCap: "（最大{{amount}}）",
+      benefitFixed: "{{amount}}直接割引",
+      conditions: {
+        sponsorCatSpeak: "CatSpeak対象",
+        sponsorInstructor: "講師対象",
+        minOrder: "最低注文金額 {{amount}}",
+        minLearners: "{{count}}名以上の受講生が対象",
+        onlyNewUser: "新規受講生限定",
+        notCombineOther: "他の特典との併用不可",
+        default: "特典の規定に基づいて適用されます。",
+      },
+      scopes: {
+        all: "CatSpeakのすべてのコース",
+        specificCourses: "特典で指定されたコース",
+        specificClasses: "特典で指定されたクラス",
+        specificInstructors: "指定講師のクラス",
+        internalCourses: "CatSpeakの内部コース",
+        default: "特典の規定に基づく対象コース",
+      },
+      instructions: {
+        step1:
+          "「バウチャー交換」セクションでポイントを使ってこの特典と交換します。",
+        step2:
+          "専用のバウチャーコードは交換成功後にのみ表示され、「マイクーポン」に保存されます。",
+        step3: "{{scope}}の決済時にバウチャーコードを入力してください。",
+        step4:
+          "バウチャーコードは1回のみ使用可能で、現金との交換はできません。",
+      },
+      balanceSummary: "保有ポイント：{{available}} · 必要：{{required}} {{unit}}",
+      guestHint:
+        "ログインするとポイントでこの特典と交換できます。バウチャーコードは交換成功後にのみ表示されます。",
     },
   },
 }

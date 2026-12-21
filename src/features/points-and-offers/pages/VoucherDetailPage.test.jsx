@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   detailQuery: {},
   overviewQuery: {},
   redeemVoucher: vi.fn(),
+  t: {},
+  language: "vi",
 }))
 
 const navigate = vi.hoisted(() => vi.fn())
@@ -22,7 +24,7 @@ const mockOverviewQuery = vi.hoisted(() => vi.fn())
 const mockRedeemVoucherMutation = vi.hoisted(() => vi.fn())
 
 vi.mock("@/shared/context/LanguageContext", () => ({
-  useLanguage: () => ({ t: {}, language: "vi" }),
+  useLanguage: () => ({ t: state.t, language: state.language }),
 }))
 
 vi.mock("@/shared/context/AuthModalContext", () => ({
@@ -63,6 +65,7 @@ vi.mock("@/shared/components/ui/Modal", () => ({
 }))
 
 import VoucherDetailPage from "./VoucherDetailPage"
+import { en } from "../i18n/en"
 import {
   readPendingVoucherIntent,
   savePendingVoucherIntent,
@@ -134,6 +137,8 @@ describe("VoucherDetailPage", () => {
     sessionStorage.clear()
     state.isAuthenticated = false
     state.templateId = "7"
+    state.t = {}
+    state.language = "vi"
     state.detailQuery = { ...detailDefaults }
     state.overviewQuery = { ...overviewDefaults }
     state.redeemVoucher = vi.fn().mockResolvedValue({ voucherId: "v1" })
@@ -280,6 +285,88 @@ describe("VoucherDetailPage", () => {
       "Tài khoản chưa đủ điều kiện đổi ưu đãi này.",
     )
     expect(state.redeemVoucher).not.toHaveBeenCalled()
+  })
+
+  it("renders all detail labels, benefit, conditions, and instructions in English with zero Vietnamese leaks", () => {
+    state.isAuthenticated = true
+    state.language = "en"
+    state.t = en
+    state.overviewQuery = { ...overviewDefaults, data: { balance: 100 } }
+    state.detailQuery = {
+      ...detailDefaults,
+      data: {
+        ...baseDetail,
+        isRedeemable: false,
+        isOnlyNewUser: false,
+        sponsorType: "CatSpeak",
+        notRedeemableReasonCode: "INSUFFICIENT_POINTS",
+        notRedeemableReason: "Cần thêm 200 điểm",
+        missingPoints: 200,
+        targetAudienceLabel: "Tất cả học viên CatSpeak",
+        benefitSummary: "Giảm 50.000 đ",
+        conditions: "Áp dụng cho CatSpeak",
+        usageInstructions: ["Dùng điểm để đổi"],
+      },
+    }
+    renderPage()
+
+    const text = document.body.textContent
+    for (const english of [
+      "Available",
+      "Conditions & Validity",
+      "How to use",
+      "Eligible audience",
+      "Redeem by",
+      "Valid until",
+      "Redemption limit",
+      "Remaining stock",
+      "You are 200 points short.",
+      "Redeem voucher",
+    ]) {
+      expect(text).toContain(english)
+    }
+
+    for (const leaked of [
+      "Khả dụng",
+      "Điều kiện & Thời hạn",
+      "Hướng dẫn sử dụng",
+      "Đối tượng áp dụng",
+      "Hạn đổi",
+      "Hạn sử dụng",
+      "Giới hạn lượt đổi",
+      "Lượt còn lại",
+      "Cần thêm 200 điểm",
+      "Tất cả học viên CatSpeak",
+      "Áp dụng cho CatSpeak",
+      "Dùng điểm để đổi",
+      "Đổi voucher",
+      "Điểm hiện có",
+    ]) {
+      expect(text).not.toContain(leaked)
+    }
+  })
+
+  it("renders Expired blocked reason in English when status is Expired", () => {
+    state.language = "en"
+    state.t = en
+    state.detailQuery = {
+      ...detailDefaults,
+      data: {
+        ...baseDetail,
+        status: "Expired",
+        isRedeemable: false,
+        notRedeemableReasonCode: "EXPIRED",
+        notRedeemableReason: "Ưu đãi đã hết hạn đổi",
+      },
+    }
+    renderPage()
+
+    const text = document.body.textContent
+    expect(text).toContain("Expired")
+    expect(text).toContain("This offer has expired")
+    expect(findButtonByText("Redeem voucher")).toBeUndefined()
+    expect(findButtonByText("Đổi voucher")).toBeUndefined()
+    expect(text).not.toContain("Ưu đãi đã hết hạn đổi")
   })
 
   it("post-auth resume matching pending intent opens confirm without auto-redeeming", () => {
