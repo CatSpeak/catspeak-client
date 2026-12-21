@@ -5,6 +5,8 @@
 // - AMBIENT: Bụi sao nền dải Ngân hà (Kroupa IMF + Lin-Shu density wave)
 // NOTE: Design guidelines & baseline: docs/GALAXY_DESIGN_GUIDELINES.md
 
+import { BACKGROUND_LIFT } from "./galaxyConfig"
+
 export const STAR_VS = `#version 300 es
 in vec3 aPos;
 in vec3 aColor;
@@ -215,5 +217,5 @@ void main(){
     + vec3(0.18, 0.12, 0.34) * smoothstep(0.45, 0.95, f) * 0.45
     + vec3(0.06, 0.22, 0.30) * smoothstep(0.55, 1.0, fbm(q * 0.8 - 3.0)) * 0.35;
   float vig = smoothstep(1.25, 0.25, length((vUv - 0.5) * vec2(uAspect, 1.0)));
-  o = vec4(col * mix(0.55, 1.0, vig) * (0.35 + 0.65 * uIntro), 1.0);
+  o = vec4(col * mix(0.55, 1.0, vig) * (0.35 + 0.65 * uIntro) + vec3(${BACKGROUND_LIFT.toFixed(3)}), 1.0);
 }`

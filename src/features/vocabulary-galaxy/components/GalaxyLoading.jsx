@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
-
-const PANEL =
-  "flex min-h-[420px] flex-1 flex-col items-center justify-center gap-3 border-t border-border dark:border-darkBorder bg-[#090c18] px-6 text-center text-white"
+import { GALAXY_PANEL_CLASS } from "./GalaxyStatePanel"
 
 /**
  * Standardized loading state for Vocabulary Galaxy adhering to CatSpeak Loading Guidelines:
@@ -29,7 +27,7 @@ export default function GalaxyLoading({ className = "" }) {
   }, [])
 
   return (
-    <div className={`${PANEL} ${className}`.trim()}>
+    <div className={`${GALAXY_PANEL_CLASS} ${className}`.trim()}>
       {showIndicator && (
         <LoadingSpinner
           text={
@@ -38,7 +36,7 @@ export default function GalaxyLoading({ className = "" }) {
                 "Đang kết nối và đồng bộ ngân hà từ vựng... Vui lòng đợi trong giây lát."
               : g.loading || "Đang tải từ vựng của bạn..."
           }
-          textClassName="mt-2 text-sm text-neutral-400"
+          textClassName="mt-2 text-sm text-white/80"
         />
       )}
     </div>

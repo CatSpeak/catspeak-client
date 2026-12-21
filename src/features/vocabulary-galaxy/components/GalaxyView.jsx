@@ -163,7 +163,7 @@ const GalaxyView = ({
   return (
     <div
       ref={containerRef}
-      className={`relative isolate overflow-hidden border-t border-border dark:border-darkBorder bg-[#090c18] ${className}`}
+      className={`relative isolate overflow-hidden border-t border-border dark:border-darkBorder bg-[#161925] ${className}`}
     >
       {/* Top-Left: Stats & Controls Hint */}
       <div className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col gap-1 rounded border border-white/15 bg-black/50 px-2 py-1 text-white/70 backdrop-blur-md">

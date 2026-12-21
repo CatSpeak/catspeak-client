@@ -14,6 +14,7 @@ import {
   STAR_FS,
   STAR_VS,
 } from "./shaders"
+import { BACKGROUND_LIFT } from "./galaxyConfig"
 import { M3_MOTION } from "@/shared/constants/motion"
 
 function solveCubicBezier(x1, y1, x2, y2) {
@@ -357,7 +358,12 @@ export class GalaxyRenderer {
       gl.bindVertexArray(this.emptyVao)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     } else {
-      gl.clearColor(0.012, 0.016, 0.035, 1.0)
+      gl.clearColor(
+        0.012 + BACKGROUND_LIFT,
+        0.016 + BACKGROUND_LIFT,
+        0.035 + BACKGROUND_LIFT,
+        1.0,
+      )
       gl.clear(gl.COLOR_BUFFER_BIT)
     }
 
@@ -414,8 +420,9 @@ export class GalaxyRenderer {
       this.height / 2,
       Math.max(this.width, this.height) * 0.7,
     )
-    bg.addColorStop(0, "#1b1d38")
-    bg.addColorStop(1, "#090c18")
+    // = #1b1d38 / #090c18 cộng BACKGROUND_LIFT (0.05 ≈ 13/255 mỗi kênh)
+    bg.addColorStop(0, "#282a45")
+    bg.addColorStop(1, "#161925")
     g.fillStyle = bg
     g.fillRect(0, 0, this.width, this.height)
     g.globalCompositeOperation = "lighter"

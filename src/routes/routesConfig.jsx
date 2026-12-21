@@ -1180,6 +1180,7 @@ const routesConfig = [
                 ? [
                     {
                       path: "vocabulary-galaxy",
+                      handle: { flush: true, noBottomPadding: true },
                       element: (
                         <WorkspaceGuestGate feature="vocabulary">
                           <RoleGuard allowedRoles={["Student"]} fallbackMode="notFound">

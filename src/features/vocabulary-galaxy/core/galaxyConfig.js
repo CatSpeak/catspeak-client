@@ -3,6 +3,13 @@
 // ============================================================================
 
 /**
+ * Độ sáng cộng thêm cho nền Ngân hà (0..1 mỗi kênh màu): 0.05 = sáng hơn 5%.
+ * Áp dụng cho nền tinh vân (NEBULA_FS), nền khi tắt tinh vân (clearColor) và
+ * nền Canvas 2D dự phòng. Nền CSS (#161925, GALAXY_PANEL_CLASS) đã cộng sẵn giá trị này.
+ */
+export const BACKGROUND_LIFT = 0.05
+
+/**
  * Harvard Stellar Spectral Classes and reference colors.
  */
 export const HARVARD_SPECTRAL_CLASSES = {
