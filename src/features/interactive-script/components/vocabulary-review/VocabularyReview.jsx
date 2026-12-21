@@ -1,26 +1,36 @@
 import React, { useMemo, useState } from "react"
-import { mockReviewWords } from "../../mock/mockReviewWords"
 import { pickRandom } from "../../utils/reviewTyping"
 import ReviewModePicker from "./ReviewModePicker"
+import ReviewWordPicker from "./ReviewWordPicker"
 import ReviewSummary from "./ReviewSummary"
 import ReviewTypingRound from "./ReviewTypingRound"
 import VocabularyReviewModal from "../vocabulary-notebook/VocabularyReviewModal"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
-import { MODE_OPTIONS, PAUSED_TYPING_MODES, REVIEW_MODES, ROUND_SIZE, supportsMode } from "./reviewConfig"
+import { MODE_OPTIONS, PAUSED_TYPING_MODES, REVIEW_MODES, supportsMode } from "./reviewConfig"
 
-const VocabularyReview = ({ words = mockReviewWords, onExit, onPlayAudio }) => {
+const VocabularyReview = ({ words = [], onExit, onPlayAudio }) => {
   const [mode, setMode] = useState(REVIEW_MODES.WORD)
   const [round, setRound] = useState(null) // { items, mode, key }
   const [result, setResult] = useState(null)
-  const [lastResult, setLastResult] = useState(null)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   const pool = useMemo(() => words.filter((w) => supportsMode(w, mode)), [words, mode])
 
+  const toggleWord = (id) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  // Số từ đã chọn còn hợp với chế độ hiện tại; chưa chọn từ nào thì không cho bắt đầu.
+  const selectedCount = pool.filter((w) => selectedIds.has(w.id)).length
+
+  // Lượt ôn gồm đúng các từ đã chọn, xáo thứ tự.
   const start = (m = mode) => {
-    const items = pickRandom(
-      words.filter((w) => supportsMode(w, m)),
-      ROUND_SIZE,
-    )
+    const chosen = words.filter((w) => supportsMode(w, m) && selectedIds.has(w.id))
+    const items = pickRandom(chosen, chosen.length)
     if (!items.length) return
     setResult(null)
     setRound({ items, mode: m, key: Date.now() })
@@ -61,17 +71,22 @@ const VocabularyReview = ({ words = mockReviewWords, onExit, onPlayAudio }) => {
           mode={round.mode}
           items={round.items}
           onExit={backToPicker}
-          onDone={(r) => {
-            setResult(r)
-            setLastResult(r)
-          }}
+          onDone={setResult}
         />
       ) : (
         <ReviewModePicker
           mode={mode}
           onModeChange={setMode}
-          poolSize={pool.length}
-          lastResult={lastResult}
+          poolSize={selectedCount}
+          wordPicker={
+            <ReviewWordPicker
+              words={pool}
+              selectedIds={selectedIds}
+              onToggle={toggleWord}
+              onSelectAll={() => setSelectedIds((prev) => new Set([...prev, ...pool.map((w) => w.id)]))}
+              onClear={() => setSelectedIds(new Set())}
+            />
+          }
           onStart={() => start()}
           onExit={onExit}
         />

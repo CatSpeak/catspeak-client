@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useVocabularyNotebook } from "../hooks/useVocabularyNotebook"
 import { VocabularyNotebookFilters } from "../components/vocabulary-notebook/VocabularyNotebookFilters"
@@ -6,15 +6,14 @@ import { VocabularyListCard } from "../components/vocabulary-notebook/Vocabulary
 import { VocabularyGridCard } from "../components/vocabulary-notebook/VocabularyGridCard"
 import { VocabularyEmptyState } from "../components/vocabulary-notebook/VocabularyEmptyState"
 import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/DeleteWordConfirmModal"
-// Tạm tắt màn ôn tập mới (VocabularyReview), dùng lại modal lật thẻ của main.
-// import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
-import VocabularyReviewModal from "../components/vocabulary-notebook/VocabularyReviewModal"
+// Nút ôn tập mở màn chọn chế độ; chế độ "Thẻ ghi nhớ" mở modal lật thẻ (VocabularyReviewModal).
+import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 
 const VocabularyNotebookPage = () => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
   const [wordToDelete, setWordToDelete] = useState(null)
-  const [isReviewOpen, setIsReviewOpen] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
 
   const navigate = useNavigate()
 
@@ -46,14 +45,27 @@ const VocabularyNotebookPage = () => {
     setWordToDelete(null)
   }
 
-  // Bản phác: ôn bằng dữ liệu cứng, chưa dùng danh sách từ của sổ. Tạm tắt.
-  // if (reviewing)
-  //   return (
-  //     <VocabularyReview
-  //       onExit={() => setReviewing(false)}
-  //       onPlayAudio={playAudio}
-  //     />
-  //   )
+  // Ôn theo bộ lọc đang chọn, không có kết quả thì ôn cả sổ.
+  // Đổi tên field của sổ sang dạng màn ôn tập dùng (pos, ipa, example).
+  const reviewWords = useMemo(
+    () =>
+      (filteredWords.length > 0 ? filteredWords : allWords).map((w) => ({
+        ...w,
+        pos: w.pos || w.partOfSpeech || w.type,
+        ipa: w.ipa || w.phonetic,
+        example: w.example || w.exampleSentence,
+      })),
+    [filteredWords, allWords],
+  )
+
+  if (reviewing)
+    return (
+      <VocabularyReview
+        words={reviewWords}
+        onExit={() => setReviewing(false)}
+        onPlayAudio={playAudio}
+      />
+    )
 
   return (
     <div className="w-full pt-4">
@@ -75,7 +87,7 @@ const VocabularyNotebookPage = () => {
               viewMode={viewMode}
               setViewMode={setViewMode}
               totalWords={allWordsCount}
-              onReview={() => setIsReviewOpen(true)}
+              onReview={() => setReviewing(true)}
             />
 
             {words.length > 0 ? (
@@ -126,13 +138,6 @@ const VocabularyNotebookPage = () => {
             onAction={() => navigate(`/${community}/community`)}
           />
         )}
-
-        <VocabularyReviewModal
-          open={isReviewOpen}
-          onClose={() => setIsReviewOpen(false)}
-          words={filteredWords.length > 0 ? filteredWords : allWords}
-          onPlayAudio={playAudio}
-        />
 
         {wordToDelete && (
           <DeleteWordConfirmModal

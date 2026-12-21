@@ -30,6 +30,8 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
   const [i, setI] = useState(0)
   const [value, setValue] = useState("")
   const [revealed, setRevealed] = useState(false)
+  // Gõ từ: gõ xong thì dừng lại để xem nghĩa, Enter mới sang câu tiếp.
+  const [done, setDone] = useState(false)
   const totalsRef = useRef({ typed: 0, correct: 0, accepted: 0, ms: 0 })
   const [totals, setTotals] = useState(totalsRef.current)
   const startedAt = useRef(null)
@@ -54,6 +56,7 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
   useEffect(() => {
     setValue("")
     setRevealed(false)
+    setDone(false)
     startedAt.current = null
     itemTyped.current = 0
     locked.current = false
@@ -75,6 +78,8 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
       onDone({ ...typingMetrics(totalsRef.current), items: items.length, skipped: skipped.current })
       return
     }
+    // Bấm Enter / Câu tiếp liên tục chỉ sang một câu.
+    clearTimeout(advanceTimer.current)
     advanceTimer.current = setTimeout(() => setI((n) => n + 1), 260)
   }
 
@@ -84,7 +89,8 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
     const ms = startedAt.current ? performance.now() - startedAt.current : 0
     const t = totalsRef.current
     setTotalsBoth({ ...t, accepted: t.accepted + charCount(target), ms: t.ms + ms })
-    advance()
+    if (isWord) setDone(true)
+    else advance()
   }
 
   const skipItem = () => {
@@ -146,6 +152,7 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
     }
     if (ev.key !== "Enter" && ev.keyCode !== 13) return
     ev.preventDefault()
+    if (done) return advance()
     if (locked.current) return
     if (revealed) skipItem()
     else if (isComplete(value, target)) finishItem()
@@ -183,15 +190,9 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
       >
         {/* Gợi ý theo chế độ */}
         {isWord ? (
-          <div className="relative z-10 flex flex-col items-center gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-neutral-400">
-              {item.scriptName}
-            </span>
-            <p className="text-lg text-[#111827] dark:text-white">
-              <span className="mr-2 italic text-gray-500 dark:text-neutral-400">{item.pos}</span>
-              {item.meaning}
-            </p>
-          </div>
+          <span className="relative z-10 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-neutral-400">
+            {item.scriptName}
+          </span>
         ) : (
           <p className="relative z-10 text-base text-gray-600 dark:text-neutral-300">{item.exampleVi}</p>
         )}
@@ -209,7 +210,25 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
           ))}
         </p>
 
-        {revealed && isWord && <p className="relative z-10 text-sm text-gray-500 dark:text-neutral-400">{item.ipa}</p>}
+        {/* Dưới dòng gõ: loại từ · phiên âm, rồi tới nghĩa */}
+        {isWord && (
+          <div className="relative z-10 -mt-3 flex flex-col items-center gap-2">
+            {(item.pos || item.ipa) && (
+              <p className="text-sm text-gray-500 dark:text-neutral-400">
+                {item.pos && <span className="italic">{item.pos}</span>}
+                {item.pos && item.ipa && " · "}
+                {item.ipa}
+              </p>
+            )}
+            {/* Nghĩa chỉ hiện khi gõ xong hoặc xem đáp án; giữ chỗ để bố cục không nhảy */}
+            <p
+              className={`text-lg text-[#111827] dark:text-white ${revealed || done ? "" : "invisible"}`}
+              aria-hidden={!(revealed || done)}
+            >
+              {item.meaning}
+            </p>
+          </div>
+        )}
 
         <input
           ref={inputRef}
@@ -264,7 +283,22 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
         </div>
 
         <p className="relative z-10 text-sm text-gray-500 dark:text-neutral-400">
-          {revealed ? (
+          {done ? (
+            <>
+              Chính xác!{" "}
+              <button
+                type="button"
+                className={LINK_BTN}
+                onMouseDown={keepFocus}
+                onClick={(ev) => {
+                  ev.stopPropagation()
+                  advance()
+                }}
+              >
+                Câu tiếp
+              </button>
+            </>
+          ) : revealed ? (
             <>
               Đã hiện đáp án.{" "}
               <button
@@ -281,7 +315,11 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
             </>
           ) : (
             <>
-              {isDictation ? "Nghe không rõ thì bấm Nghe lại. " : "Gõ đúng hết sẽ tự sang câu tiếp. "}
+              {isDictation
+                ? "Nghe không rõ thì bấm Nghe lại. "
+                : isWord
+                  ? "Gõ đúng hết sẽ hiện nghĩa. "
+                  : "Gõ đúng hết sẽ tự sang câu tiếp. "}
               <button
                 type="button"
                 className={LINK_BTN}
