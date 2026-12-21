@@ -54,4 +54,18 @@ export default {
     cancel: "取消",
     confirm: "登出",
   },
+  rewards: {
+    guestLabel: "立即领礼",
+    coinLabel: "{{count}} 金币",
+    popoverTitle: "专属好礼",
+    viewAll: "查看全部",
+    redeemDeadline: "兑换截止：{{date}}",
+    pointsUnit: "积分",
+    empty: "暂无可用优惠",
+    loadError: "无法加载优惠",
+    retry: "重试",
+    loginToClaim: "登录后领取好礼",
+    noExpiry: "无期限",
+    buttonAriaLabel: "积分与特惠",
+  },
 }

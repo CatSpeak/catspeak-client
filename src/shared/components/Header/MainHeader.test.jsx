@@ -18,6 +18,7 @@ vi.mock("./GuestSettingsControls", () => ({ default: () => null }))
 vi.mock("./CommunitySwitcher", () => ({ default: () => null }))
 vi.mock("./OnlinePresence", () => ({ default: () => null }))
 vi.mock("./HeaderSearchBar", () => ({ default: () => null }))
+vi.mock("@/features/points-and-offers/components/HeaderRewardsWidget", () => ({ default: () => null }))
 vi.mock("@/shared/components/ui/LanguageSwitcher", () => ({ default: () => null }))
 vi.mock("@/shared/components/ui/ThemeToggle", () => ({ default: () => null }))
 

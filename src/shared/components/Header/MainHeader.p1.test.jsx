@@ -28,6 +28,9 @@ vi.mock("./OnlinePresence", () => ({
 vi.mock("./HeaderSearchBar", () => ({
   default: () => <div data-testid="search" />,
 }))
+vi.mock("@/features/points-and-offers/components/HeaderRewardsWidget", () => ({
+  default: () => <div data-testid="header-rewards" />,
+}))
 vi.mock("@/shared/components/ui/LanguageSwitcher", () => ({
   default: () => <div data-testid="language" />,
 }))

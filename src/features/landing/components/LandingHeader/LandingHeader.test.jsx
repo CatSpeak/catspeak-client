@@ -71,6 +71,10 @@ vi.mock("@/shared/components/ui/LanguageSwitcher", () => ({
   default: () => <div data-testid="language-switcher" />,
 }))
 
+vi.mock("@/features/points-and-offers/components/HeaderRewardsWidget", () => ({
+  default: () => <div data-testid="header-rewards" />,
+}))
+
 import LandingHeader from "./LandingHeader"
 
 const render = () => {

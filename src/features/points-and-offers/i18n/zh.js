@@ -29,6 +29,56 @@ export const zh = {
       offersTitle: "当前优惠",
     },
 
+    // Guest Page
+    guestPage: {
+      pointsUnit: "积分",
+      title: "积分奖励与优惠",
+      subtitle: "学习赚取积分，兑换学习优惠券。",
+      bannerTitle: "学得越多，优惠越大",
+      bannerSubtitle: "登录开始赚取积分",
+      login: "登录",
+      register: "注册",
+      earningTitle: "如何获取积分",
+      reviewTitle: "评价课程",
+      reviewSubtitle: "每节课结束后",
+      referralTitle: "推荐好友",
+      referralSubtitle: "好友成功注册",
+      milestoneTitle: "完成学习路径",
+      milestoneSubtitle: "完成全部课程",
+      voucherSectionTitle: "可兑换的优惠券",
+      loadErrorTitle: "无法加载优惠",
+      emptyVouchers: "目前暂无可用的优惠",
+      notFoundTitle: "未找到该优惠",
+      notFoundDesc: "该优惠不存在或已被移除。",
+      back: "返回",
+    },
+
+    // Guest Login Prompt Modal
+    guestLoginModal: {
+      title: "登录以兑换优惠券",
+      description: "登录后，您将返回到此优惠券。",
+      loginBtn: "登录",
+      registerBtn: "注册",
+      laterBtn: "稍后再说",
+    },
+
+    // Exchange Confirm / Ineligible Modal
+    confirmModal: {
+      ineligibleTitle: "暂不符合兑换条件",
+      close: "关闭",
+      missingPoints: "您还差 {{points}} 积分。",
+      titleWithName: "兑换优惠券 {{name}}？",
+      deductSummary:
+        "系统将扣除 {{cost}} 积分。兑换后剩余积分：{{remaining}}。",
+      title: "确认兑换优惠券",
+      cancel: "取消",
+      voucherLabel: "优惠券",
+      availablePoints: "当前可用积分",
+      deductPoints: "需扣除积分",
+      remainingPoints: "剩余积分",
+      confirmBtn: "确认兑换",
+    },
+
     // Overview Tab
     overview: {
       stats: {
@@ -161,6 +211,11 @@ export const zh = {
       percentDiscountBadge: "立减 {{percent}}%",
       fixedDiscountBadge: "立减 {{amount}}",
       defaultCondition: "适用于课程/班级结算",
+      noExpiry: "无期限",
+      expired: "已过期",
+      paused: "已暂停",
+      redeemVoucher: "兑换优惠券",
+      viewDetail: "查看详情",
     },
 
     // Modals

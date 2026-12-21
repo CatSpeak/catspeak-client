@@ -29,6 +29,56 @@ export const ja = {
       offersTitle: "利用可能な特典",
     },
 
+    // Guest Page
+    guestPage: {
+      pointsUnit: "ポイント",
+      title: "ポイント特典＆オファー",
+      subtitle: "学習でポイントを貯めて、学習バウチャーと交換しましょう。",
+      bannerTitle: "たくさん学ぶほど、特典が広がる",
+      bannerSubtitle: "ログインしてポイントを貯め始めましょう",
+      login: "ログイン",
+      register: "登録",
+      earningTitle: "ポイントの貯め方",
+      reviewTitle: "コースを評価",
+      reviewSubtitle: "各レッスンの終了後",
+      referralTitle: "友達を紹介",
+      referralSubtitle: "友達が登録完了時",
+      milestoneTitle: "学習パスを完了",
+      milestoneSubtitle: "コース全体を修了時",
+      voucherSectionTitle: "交換可能なバウチャー",
+      loadErrorTitle: "特典を読み込めませんでした",
+      emptyVouchers: "現在利用できる特典はありません",
+      notFoundTitle: "特典が見つかりません",
+      notFoundDesc: "この特典は存在しないか、削除されています。",
+      back: "戻る",
+    },
+
+    // Guest Login Prompt Modal
+    guestLoginModal: {
+      title: "ログインしてバウチャーと交換",
+      description: "ログイン後、このバウチャーに戻ります。",
+      loginBtn: "ログイン",
+      registerBtn: "登録",
+      laterBtn: "後で",
+    },
+
+    // Exchange Confirm / Ineligible Modal
+    confirmModal: {
+      ineligibleTitle: "まだバウチャーと交換できません",
+      close: "閉じる",
+      missingPoints: "あと{{points}}ポイント不足しています。",
+      titleWithName: "バウチャー「{{name}}」と交換しますか？",
+      deductSummary:
+        "{{cost}}ポイントを消費します。交換後の残りポイント：{{remaining}}。",
+      title: "バウチャー交換の確認",
+      cancel: "キャンセル",
+      voucherLabel: "バウチャー",
+      availablePoints: "保有ポイント",
+      deductPoints: "消費ポイント",
+      remainingPoints: "残りポイント",
+      confirmBtn: "交換を確定",
+    },
+
     // Overview Tab
     overview: {
       stats: {
@@ -161,6 +211,11 @@ export const ja = {
       percentDiscountBadge: "{{percent}}%割引",
       fixedDiscountBadge: "{{amount}}割引",
       defaultCondition: "コース・クラスの決済時に適用可能",
+      noExpiry: "無期限",
+      expired: "期限切れ",
+      paused: "一時停止中",
+      redeemVoucher: "バウチャーと交換",
+      viewDetail: "詳細を見る",
     },
 
     // Modals

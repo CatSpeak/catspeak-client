@@ -58,4 +58,18 @@ export default {
     cancel: "キャンセル",
     confirm: "ログアウト",
   },
+  rewards: {
+    guestLabel: "特典を受け取る",
+    coinLabel: "{{count}} コイン",
+    popoverTitle: "あなたへの特典",
+    viewAll: "すべて見る",
+    redeemDeadline: "交換期限：{{date}}",
+    pointsUnit: "pt",
+    empty: "現在利用可能な特典はありません",
+    loadError: "特典を読み込めませんでした",
+    retry: "再試行",
+    loginToClaim: "ログインして特典を受け取る",
+    noExpiry: "無期限",
+    buttonAriaLabel: "ポイントと特典",
+  },
 }

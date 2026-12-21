@@ -23,6 +23,7 @@ const PointsOverviewTab = ({
   redeemableVouchers = [],
   onNavigateTab,
   onRedeemVoucher,
+  onViewDetail,
   isLoading = false,
   isError = false,
   onRetry,
@@ -169,9 +170,8 @@ const PointsOverviewTab = ({
           {redeemableVouchers.map((voucher) => {
             const lacksPoints =
               (userPoints.availablePoints ?? 0) < (voucher.pointsRequired ?? 0)
-            const previewVoucher = isGuest
-              ? { ...voucher, isRedeemable: true }
-              : lacksPoints
+            const previewVoucher =
+              !isGuest && lacksPoints
                 ? { ...voucher, isRedeemable: false }
                 : voucher
             return (
@@ -187,6 +187,8 @@ const PointsOverviewTab = ({
                     : userPoints.availablePoints ?? 0
                 }
                 onRedeem={onRedeemVoucher}
+                onViewDetail={onViewDetail}
+                isAuthenticated={isAuthenticated}
                 compact
               />
             )

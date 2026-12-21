@@ -308,7 +308,6 @@ describe("[BUG-10] workspace navigation for guests", () => {
     "myRooms",
     "recordings",
     "workspaceReels",
-    "pointsAndOffers",
   ]
 
   it("shows every learner workspace item to guests", () => {
@@ -326,6 +325,12 @@ describe("[BUG-10] workspace navigation for guests", () => {
         }),
       ).toBe(true)
     }
+  })
+
+  it("no longer exposes pointsAndOffers in the sidebar (moved to Header)", () => {
+    expect(
+      studentItems.some((item) => item.key === "pointsAndOffers"),
+    ).toBe(false)
   })
 
   it("hides role-scoped entries while the active role is unresolved", () => {
@@ -415,6 +420,6 @@ describe("BA-TASK-04: grouped workspace navigation", () => {
     expect(byKey("myCalendar")).toHaveLength(0)
     expect(byKey("myEvents")[0].indicator).toBe("hasUpcomingCalendar")
     expect(byKey("classSchedule")[0].indicator).toBe("hasUpcomingCalendar")
-    expect(byKey("pointsAndOffers")[0].badgeFormat).toBe("points")
+    expect(byKey("pointsAndOffers")).toHaveLength(0)
   })
 })

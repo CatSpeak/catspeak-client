@@ -29,6 +29,56 @@ export const en = {
       offersTitle: "Available offers",
     },
 
+    // Guest Page
+    guestPage: {
+      pointsUnit: "points",
+      title: "Reward Points & Offers",
+      subtitle: "Earn points as you learn and redeem them for learning vouchers.",
+      bannerTitle: "Learn more, unlock bigger offers",
+      bannerSubtitle: "Log in to start earning points",
+      login: "Log in",
+      register: "Sign up",
+      earningTitle: "How to earn points",
+      reviewTitle: "Review courses",
+      reviewSubtitle: "After each class ends",
+      referralTitle: "Refer friends",
+      referralSubtitle: "When friends sign up successfully",
+      milestoneTitle: "Complete learning paths",
+      milestoneSubtitle: "Complete the entire course",
+      voucherSectionTitle: "Vouchers available to redeem",
+      loadErrorTitle: "Unable to load offers",
+      emptyVouchers: "No offers are currently available",
+      notFoundTitle: "Offer not found",
+      notFoundDesc: "This offer does not exist or has been removed.",
+      back: "Back",
+    },
+
+    // Guest Login Prompt Modal
+    guestLoginModal: {
+      title: "Log in to redeem this voucher",
+      description: "After logging in, you will return to this voucher.",
+      loginBtn: "Log in",
+      registerBtn: "Sign up",
+      laterBtn: "Later",
+    },
+
+    // Exchange Confirm / Ineligible Modal
+    confirmModal: {
+      ineligibleTitle: "Not eligible to redeem this voucher yet",
+      close: "Close",
+      missingPoints: "You are {{points}} points short.",
+      titleWithName: "Redeem voucher {{name}}?",
+      deductSummary:
+        "The system will deduct {{cost}} points. Remaining points after redemption: {{remaining}}.",
+      title: "Confirm Voucher Redemption",
+      cancel: "Cancel",
+      voucherLabel: "Voucher",
+      availablePoints: "Available points",
+      deductPoints: "Points to deduct",
+      remainingPoints: "Remaining points",
+      confirmBtn: "Confirm redemption",
+    },
+
     // Overview Tab
     overview: {
       stats: {
@@ -161,6 +211,11 @@ export const en = {
       percentDiscountBadge: "Get {{percent}}% off",
       fixedDiscountBadge: "Get {{amount}} off",
       defaultCondition: "Applicable when paying for courses/classes",
+      noExpiry: "No expiry",
+      expired: "Expired",
+      paused: "Paused",
+      redeemVoucher: "Redeem voucher",
+      viewDetail: "View details",
     },
 
     // Modals

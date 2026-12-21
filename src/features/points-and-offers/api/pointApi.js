@@ -44,6 +44,16 @@ export const pointApi = baseApi.injectEndpoints({
       providesTags: ["VoucherTemplates"],
     }),
 
+    // 3b. GET /api/vouchers/templates/{templateId} - Lấy chi tiết Voucher template
+    getVoucherTemplateDetail: builder.query({
+      query: (templateId) =>
+        `/vouchers/templates/${encodeURIComponent(String(templateId))}`,
+      providesTags: (result, error, templateId) => [
+        "VoucherTemplates",
+        { type: "VoucherTemplates", id: templateId },
+      ],
+    }),
+
     // 4. POST /api/vouchers/redeem/{templateId} - Thực hiện đổi Voucher bằng điểm
     redeemVoucher: builder.mutation({
       query: (arg) => {
@@ -94,6 +104,8 @@ export const {
   useLazyGetPointsHistoryQuery,
   useGetVoucherTemplatesQuery,
   useLazyGetVoucherTemplatesQuery,
+  useGetVoucherTemplateDetailQuery,
+  useLazyGetVoucherTemplateDetailQuery,
   useRedeemVoucherMutation,
   useGetVoucherInventoryQuery,
   useLazyGetVoucherInventoryQuery,

@@ -206,10 +206,7 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       recordings.querySelector('[data-testid="nav-item-badge"]').textContent,
     ).toBe("0")
 
-    const points = findLink("Điểm thưởng & Ưu đãi")
-    expect(
-      points.querySelector('[data-testid="nav-item-badge"]').textContent,
-    ).toBe("1,240 xu")
+    expect(findLink("Điểm thưởng & Ưu đãi")).toBeUndefined()
 
     expect(
       findLink("Phòng của tôi").querySelector('[data-testid="nav-indicator"]'),

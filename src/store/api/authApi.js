@@ -34,6 +34,14 @@ export const authApi = baseApi.injectEndpoints({
           const { data } = await queryFulfilled
           const remember = arg?.remember !== undefined ? arg.remember : true
           dispatch(setCredentials({ ...data, remember }))
+          dispatch(
+            baseApi.util.invalidateTags([
+              "PointsOverview",
+              "PointsHistory",
+              "VoucherTemplates",
+              "VoucherInventory",
+            ]),
+          )
         } catch (error) {
           // CS-10: RTK Query rejects with `{ error: FetchBaseQueryError }`;
           // Track 1 nests the token in `body.data.registrationCorrectionToken`.
@@ -63,6 +71,14 @@ export const authApi = baseApi.injectEndpoints({
             }
           }
           dispatch(setCredentials(data))
+          dispatch(
+            baseApi.util.invalidateTags([
+              "PointsOverview",
+              "PointsHistory",
+              "VoucherTemplates",
+              "VoucherInventory",
+            ]),
+          )
         } catch {
           // Handled by UI component
         }
@@ -308,6 +324,14 @@ export const authApi = baseApi.injectEndpoints({
               // ignore storage errors
             }
             dispatch(setCredentials(data.auth))
+            dispatch(
+              baseApi.util.invalidateTags([
+                "PointsOverview",
+                "PointsHistory",
+                "VoucherTemplates",
+                "VoucherInventory",
+              ]),
+            )
           }
         } catch {
           // Error handled by the component

@@ -55,4 +55,18 @@ export default {
     cancel: "Cancel",
     confirm: "Log Out",
   },
+  rewards: {
+    guestLabel: "Claim rewards",
+    coinLabel: "{{count}} coins",
+    popoverTitle: "Rewards for you",
+    viewAll: "View all",
+    redeemDeadline: "Redeem by: {{date}}",
+    pointsUnit: "pts",
+    empty: "No active offers available right now",
+    loadError: "Couldn't load offers",
+    retry: "Retry",
+    loginToClaim: "Log in to claim rewards",
+    noExpiry: "No expiry",
+    buttonAriaLabel: "Points & Offers",
+  },
 }

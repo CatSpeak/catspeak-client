@@ -124,7 +124,7 @@ const MainLayout = ({
           registerNonce,
           verifyNonce,
           openNonce,
-          redirectAfterLogin: null,
+          redirectAfterLogin: prev.redirectAfterLogin ?? null,
         }
       }
       return {
@@ -135,7 +135,12 @@ const MainLayout = ({
         registerNonce,
         verifyNonce,
         openNonce,
-        redirectAfterLogin: secondArg,
+        redirectAfterLogin:
+          secondArg !== null && secondArg !== undefined
+            ? secondArg
+            : prev.isOpen
+              ? prev.redirectAfterLogin
+              : null,
       }
     })
   }

@@ -120,6 +120,7 @@ import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
 import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
+import VoucherDetailRedirect from "./VoucherDetailRedirect"
 import { Navigate, redirect, useLocation } from "react-router-dom"
 import { getCommunityLang } from "@/shared/utils/navigation"
 import { AuthGuard, CommunityGuard, RoleGuard } from "@/shared/components"
@@ -279,6 +280,10 @@ const TeacherVouchersPage = lazy(
 )
 const PointsAndOffersPage = lazy(
   () => import("@/features/points-and-offers/pages/PointsAndOffersPage"),
+)
+// Named distinctly from the teacher voucher detail page above.
+const OfferVoucherDetailPage = lazy(
+  () => import("@/features/points-and-offers/pages/VoucherDetailPage"),
 )
 const WorkspaceCalendarPage = lazy(
   () => import("@/features/calendar/pages/WorkspaceCalendarPage"),
@@ -441,6 +446,10 @@ const routesConfig = [
           {
             path: "points-and-offers",
             element: <Navigate to="/workspace/points-and-offers" replace />,
+          },
+          {
+            path: "points-and-offers/:templateId",
+            element: <VoucherDetailRedirect />,
           },
           {
             path: "explore-courses",
@@ -1235,6 +1244,14 @@ const routesConfig = [
                 element: (
                   <LazyRoute>
                     <PointsAndOffersPage />
+                  </LazyRoute>
+                ),
+              },
+              {
+                path: "points-and-offers/:templateId",
+                element: (
+                  <LazyRoute>
+                    <OfferVoucherDetailPage />
                   </LazyRoute>
                 ),
               },

@@ -13,6 +13,7 @@ const VoucherExchangeTab = ({
   typeFilter = "all",
   onTypeChange,
   onRedeemVoucher,
+  onViewDetail,
   isLoading = false,
   isError = false,
   onRetry,
@@ -22,9 +23,18 @@ const VoucherExchangeTab = ({
   const pt = t.pointsAndOffers || {}
   const ex = pt.exchange || {}
 
+  // The "redeemable" filter only makes sense for authenticated learners with
+  // a live points balance; hide it for guests.
   const abilityCategories = [
     { key: "all", label: ex.categories?.all || "Tất cả" },
-    { key: "redeemable", label: ex.categories?.redeemable || "Có thể đổi ngay" },
+    ...(isAuthenticated
+      ? [
+          {
+            key: "redeemable",
+            label: ex.categories?.redeemable || "Có thể đổi ngay",
+          },
+        ]
+      : []),
   ]
 
   const typeCategories = [
@@ -53,7 +63,7 @@ const VoucherExchangeTab = ({
         </div>
 
         {/* Categories Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex items-center gap-1 text-gray-400 dark:text-neutral-400 text-xs shrink-0 px-1 font-medium">
             <SlidersHorizontal size={14} />
             <span>{ex.filterLabel || "Lọc:"}</span>
@@ -150,17 +160,11 @@ const VoucherExchangeTab = ({
           {vouchers.map((voucher) => (
             <VoucherCardItem
               key={voucher.id}
-              voucher={
-                isAuthenticated === false
-                  ? { ...voucher, isRedeemable: true }
-                  : voucher
-              }
-              userPoints={
-                isAuthenticated === false
-                  ? Math.max(voucher.pointsRequired ?? 0, userPoints)
-                  : userPoints
-              }
+              voucher={voucher}
+              userPoints={userPoints}
               onRedeem={onRedeemVoucher}
+              onViewDetail={onViewDetail}
+              isAuthenticated={isAuthenticated}
             />
           ))}
         </div>

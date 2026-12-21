@@ -12,6 +12,7 @@ import LandingHeaderUserControls from "./LandingHeaderUserControls"
 import { MobileSidebar } from "@/features/navigation"
 import ThemeToggle from "@/shared/components/ui/ThemeToggle"
 import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
+import HeaderRewardsWidget from "@/features/points-and-offers/components/HeaderRewardsWidget"
 
 const LandingHeader = ({ onGetStarted }) => {
   const { isAuthenticated: isLoggedIn } = useAuth()
@@ -71,7 +72,7 @@ const LandingHeader = ({ onGetStarted }) => {
           : "bg-white dark:bg-[#0F0F0F]"
       }`}
     >
-      <div className="relative flex h-full w-full items-center justify-between px-1 xl:pl-4 xl:pr-1">
+      <div className="flex h-full w-full items-center justify-between gap-2 px-1 xl:pl-4 xl:pr-1">
         <div className="flex items-center gap-2 shrink-0 z-10">
           <IconButton
             onClick={handleDrawerToggle}
@@ -88,7 +89,7 @@ const LandingHeader = ({ onGetStarted }) => {
 
         <nav
           aria-label="Main navigation"
-          className="absolute left-1/2 -translate-x-1/2 hidden items-center gap-4 xl:gap-7 whitespace-nowrap text-sm text-[#292929] dark:text-gray-200 xl:flex"
+          className="hidden min-w-0 flex-1 items-center justify-center gap-4 whitespace-nowrap text-sm text-[#292929] dark:text-gray-200 xl:flex xl:gap-6"
         >
           {navItems.map(({ label, href }) => (
             <a
@@ -97,7 +98,7 @@ const LandingHeader = ({ onGetStarted }) => {
               aria-current={
                 isContactPage && href === "/contact" ? "page" : undefined
               }
-              className={`transition-colors hover:text-[#990011] dark:hover:text-[#FF8599] ${
+              className={`shrink-0 transition-colors hover:text-[#990011] dark:hover:text-[#FF8599] ${
                 isContactPage && href === "/contact"
                   ? "font-semibold text-[#A90016] underline underline-offset-8 dark:text-[#FF8599]"
                   : ""
@@ -109,6 +110,7 @@ const LandingHeader = ({ onGetStarted }) => {
         </nav>
 
         <div className="flex min-w-0 items-center justify-end gap-2 z-10">
+          <HeaderRewardsWidget />
           {isLoggedIn ? (
             <>
               <LanguageSwitcher />

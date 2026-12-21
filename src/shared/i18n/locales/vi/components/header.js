@@ -55,4 +55,18 @@ export default {
     cancel: "Hủy",
     confirm: "Đăng xuất",
   },
+  rewards: {
+    guestLabel: "Nhận quà ngay",
+    coinLabel: "{{count}} coin",
+    popoverTitle: "Quà dành cho bạn",
+    viewAll: "Xem tất cả",
+    redeemDeadline: "Hạn đổi: {{date}}",
+    pointsUnit: "điểm",
+    empty: "Hiện chưa có ưu đãi đang áp dụng",
+    loadError: "Chưa tải được ưu đãi",
+    retry: "Thử lại",
+    loginToClaim: "Đăng nhập để nhận quà",
+    noExpiry: "Không giới hạn",
+    buttonAriaLabel: "Điểm thưởng & Ưu đãi",
+  },
 }

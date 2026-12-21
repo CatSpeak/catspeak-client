@@ -29,6 +29,56 @@ export const vi = {
       offersTitle: "Ưu đãi đang có",
     },
 
+    // Guest Page (Hình 03)
+    guestPage: {
+      pointsUnit: "điểm",
+      title: "Điểm thưởng và Ưu đãi",
+      subtitle: "Tích điểm khi học và đổi lấy voucher học tập.",
+      bannerTitle: "Học càng nhiều, ưu đãi càng lớn",
+      bannerSubtitle: "Đăng nhập để bắt đầu tích điểm",
+      login: "Đăng nhập",
+      register: "Đăng ký",
+      earningTitle: "Cách nhận điểm",
+      reviewTitle: "Đánh giá khóa học",
+      reviewSubtitle: "Sau mỗi lớp học kết thúc",
+      referralTitle: "Giới thiệu bạn bè",
+      referralSubtitle: "Bạn bè đăng ký thành công",
+      milestoneTitle: "Hoàn thành lộ trình",
+      milestoneSubtitle: "Hoàn thành toàn bộ khóa học",
+      voucherSectionTitle: "Voucher có thể đổi",
+      loadErrorTitle: "Chưa tải được ưu đãi",
+      emptyVouchers: "Hiện chưa có ưu đãi đang áp dụng",
+      notFoundTitle: "Không tìm thấy ưu đãi",
+      notFoundDesc: "Ưu đãi này không tồn tại hoặc đã bị gỡ bỏ.",
+      back: "Quay lại",
+    },
+
+    // Guest Login Prompt Modal
+    guestLoginModal: {
+      title: "Đăng nhập để đổi voucher",
+      description: "Sau khi đăng nhập, bạn sẽ quay lại voucher này.",
+      loginBtn: "Đăng nhập",
+      registerBtn: "Đăng ký",
+      laterBtn: "Để sau",
+    },
+
+    // Exchange Confirm / Ineligible Modal
+    confirmModal: {
+      ineligibleTitle: "Chưa đủ điều kiện đổi voucher",
+      close: "Đóng",
+      missingPoints: "Bạn còn thiếu {{points}} điểm.",
+      titleWithName: "Đổi voucher {{name}}?",
+      deductSummary:
+        "Hệ thống trừ {{cost}} điểm. Số điểm còn lại sau khi đổi: {{remaining}}.",
+      title: "Xác nhận đổi Voucher",
+      cancel: "Hủy",
+      voucherLabel: "Voucher",
+      availablePoints: "Điểm hiện có",
+      deductPoints: "Điểm cần trừ",
+      remainingPoints: "Điểm còn lại",
+      confirmBtn: "Xác nhận đổi",
+    },
+
     // Overview Tab
     overview: {
       stats: {
@@ -161,6 +211,11 @@ export const vi = {
       percentDiscountBadge: "Giảm {{percent}}%",
       fixedDiscountBadge: "Giảm {{amount}}",
       defaultCondition: "Áp dụng khi thanh toán khóa học/lớp học",
+      noExpiry: "Không giới hạn",
+      expired: "Hết hạn",
+      paused: "Tạm ngừng",
+      redeemVoucher: "Đổi voucher",
+      viewDetail: "Xem chi tiết",
     },
 
     // Modals

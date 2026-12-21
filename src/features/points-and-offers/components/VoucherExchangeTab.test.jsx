@@ -41,7 +41,11 @@ describe("[BUG-10] VoucherExchangeTab guest catalogue", () => {
     )
 
     expect(html).toContain("Guest voucher")
-    expect(html).toContain(translations.vi.pointsAndOffers.cards.redeemNow)
+    expect(translations.vi.pointsAndOffers.cards.redeemVoucher).toBe(
+      "Đổi voucher",
+    )
+    expect(html).toContain(translations.vi.pointsAndOffers.cards.redeemVoucher)
+    expect(html).toContain("Xem chi tiết")
     expect(html).not.toContain(
       translations.vi.pointsAndOffers.cards.needMorePoints.replace(
         "{{points}}",

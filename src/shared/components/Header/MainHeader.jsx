@@ -12,6 +12,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import CommunitySwitcher from "./CommunitySwitcher"
 import OnlinePresence from "./OnlinePresence"
 import HeaderSearchBar from "./HeaderSearchBar"
+import HeaderRewardsWidget from "@/features/points-and-offers/components/HeaderRewardsWidget"
 import { Link, useLocation } from "react-router-dom"
 import { MainLogo, MainLogoDark, IconLogo } from "@/shared/assets/icons/logo"
 import { IconButton } from "../ui/buttons"
@@ -52,7 +53,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           : "bg-white dark:bg-[#0F0F0F]"
       }`}
     >
-      <div className="flex w-full h-full items-center justify-between gap-2 px-1">
+      <div className="flex w-full h-full items-center justify-between gap-1 sm:gap-2 px-1">
         {/* Left Section: Mobile Menu + Community Switcher + Online count */}
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {showSidebar && (
@@ -111,7 +112,8 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
         {/* Right Section: Search + Filter + Lang + User */}
         {/* shrink-0: giữ cụm điều khiển bên phải không co đè sang trái lên OnlinePresence */}
-        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
+          <HeaderRewardsWidget />
           {/* Search */}
           <div data-tour="header-search-filter">
             <HeaderSearchBar />

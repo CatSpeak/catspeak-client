@@ -15,6 +15,11 @@ import {
   useRedeemVoucherMutation,
 } from "../api/pointApi"
 import { EARNING_METHODS } from "../constants/mockData"
+import {
+  savePendingVoucherIntent,
+  clearPendingVoucherIntent,
+  readPendingVoucherIntent,
+} from "../utils/pendingVoucherIntent"
 
 export const TAB_KEYS = {
   OVERVIEW: "overview",
@@ -30,6 +35,8 @@ export const MODAL_STEPS = {
   SUCCESS: "success",
   ERROR_NETWORK: "error_network",
   ERROR_OUT_OF_STOCK: "error_out_of_stock",
+  GUEST_LOGIN: "guest_login",
+  INELIGIBLE: "ineligible",
 }
 
 /** Format ISO datetime to "DD/MM/YYYY HH:mm" */
@@ -61,6 +68,20 @@ export const formatDateOnly = (isoString) => {
     return `${day}/${month}/${year}`
   } catch {
     return isoString
+  }
+}
+
+/** Format ISO datetime to "DD/MM" (safe fallback "") */
+export const formatShortDeadline = (isoString) => {
+  if (!isoString) return ""
+  try {
+    const d = new Date(isoString)
+    if (isNaN(d.getTime())) return ""
+    const day = String(d.getDate()).padStart(2, "0")
+    const month = String(d.getMonth() + 1).padStart(2, "0")
+    return `${day}/${month}`
+  } catch {
+    return ""
   }
 }
 
@@ -107,12 +128,19 @@ export const usePointsAndOffers = () => {
   const [exchangeCategoryFilter, setExchangeCategoryFilter] = useState("all") // "all" | "redeemable"
   const [exchangeTypeFilter, setExchangeTypeFilter] = useState("all") // "all" | "percentage" | "fixed"
 
+  useEffect(() => {
+    if (!isAuthenticated && exchangeCategoryFilter === "redeemable") {
+      setExchangeCategoryFilter("all")
+    }
+  }, [isAuthenticated, exchangeCategoryFilter])
+
   // Modal & Exchange workflow states
   const [selectedVoucher, setSelectedVoucher] = useState(null)
   const [modalStep, setModalStep] = useState(MODAL_STEPS.NONE)
   const [newlyRedeemedVoucher, setNewlyRedeemedVoucher] = useState(null)
   const [isProcessingExchange, setIsProcessingExchange] = useState(false)
   const [technicalErrorCode, setTechnicalErrorCode] = useState(null)
+  const [ineligibleInfo, setIneligibleInfo] = useState(null)
 
   // ─── RTK Query API Hooks ───────────────────────────────────────────
   const {
@@ -145,7 +173,10 @@ export const usePointsAndOffers = () => {
     refetch: refetchTemplates,
   } = useGetVoucherTemplatesQuery(
     {
-      category: exchangeCategoryFilter !== "all" ? exchangeCategoryFilter : undefined,
+      category:
+        isAuthenticated && exchangeCategoryFilter !== "all"
+          ? exchangeCategoryFilter
+          : undefined,
       search: exchangeSearchQuery?.trim() || undefined,
     },
     { refetchOnMountOrArgChange: true },
@@ -230,6 +261,25 @@ export const usePointsAndOffers = () => {
         ? `Giảm ${tpl.discountValue}%`
         : `Giảm ${tpl.discountValue >= 1000 ? `${tpl.discountValue / 1000}k` : `${tpl.discountValue}đ`}`
 
+      const stock = tpl.stock ?? 0
+      const apiStatusLower = String(tpl.status || "").toLowerCase()
+      let status
+      if (apiStatusLower === "expired") {
+        status = "expired"
+      } else if (apiStatusLower === "paused") {
+        status = "paused"
+      } else if (
+        stock <= 0 ||
+        apiStatusLower === "out_of_stock" ||
+        apiStatusLower === "outofstock"
+      ) {
+        status = "out_of_stock"
+      } else if (tpl.isRedeemable) {
+        status = "available"
+      } else {
+        status = "unavailable"
+      }
+
       return {
         id: tpl.templateId,
         templateId: tpl.templateId,
@@ -238,15 +288,38 @@ export const usePointsAndOffers = () => {
         badge,
         discountType: tpl.discountType,
         discountValue: tpl.discountValue,
-        description: tpl.conditions || "Áp dụng khi thanh toán khóa học/lớp học",
+        description:
+          tpl.description || tpl.conditions || "Áp dụng khi thanh toán khóa học/lớp học",
         conditions: tpl.conditions,
         expiryDate: tpl.validityDays ? `Hạn ${tpl.validityDays} ngày` : "30 ngày",
         validityDays: tpl.validityDays,
         pointsRequired: tpl.pointsRequired || 0,
-        stock: tpl.stock ?? 0,
+        stock,
         isRedeemable: !!tpl.isRedeemable,
         notRedeemableReason: tpl.notRedeemableReason || null,
-        status: tpl.stock <= 0 ? "out_of_stock" : tpl.isRedeemable ? "available" : "unavailable",
+        notRedeemableReasonCode: tpl.notRedeemableReasonCode || null,
+        missingPoints: tpl.missingPoints ?? null,
+        maxDiscountAmount: tpl.maxDiscountAmount ?? null,
+        minOrderAmount: tpl.minOrderAmount ?? null,
+        minLearners: tpl.minLearners ?? null,
+        isOnlyNewUser: !!tpl.isOnlyNewUser,
+        isNotCombineOther: !!tpl.isNotCombineOther,
+        scopeType: tpl.scopeType ?? null,
+        sponsorType: tpl.sponsorType ?? null,
+        redeemValidFrom: tpl.redeemValidFrom ?? null,
+        redeemValidTo: tpl.redeemValidTo ?? null,
+        usageValidTo: tpl.usageValidTo ?? null,
+        isNeverExpired: !!tpl.isNeverExpired,
+        limitPerUser: tpl.limitPerUser ?? null,
+        userRedeemedCount: tpl.userRedeemedCount ?? 0,
+        apiStatus: tpl.status ?? null,
+        targetAudienceLabel: tpl.targetAudienceLabel ?? null,
+        benefitSummary: tpl.benefitSummary ?? null,
+        usageInstructions: Array.isArray(tpl.usageInstructions)
+          ? tpl.usageInstructions
+          : [],
+        deadlineShort: formatShortDeadline(tpl.redeemValidTo || tpl.usageValidTo),
+        status,
         category: "course",
       }
     })
@@ -259,7 +332,7 @@ export const usePointsAndOffers = () => {
         v.description.toLowerCase().includes(exchangeSearchQuery.toLowerCase())
       
       let matchCategory = true
-      if (exchangeCategoryFilter === "redeemable") {
+      if (isAuthenticated && exchangeCategoryFilter === "redeemable") {
         matchCategory = v.isRedeemable
       }
 
@@ -272,13 +345,17 @@ export const usePointsAndOffers = () => {
 
       return matchSearch && matchCategory && matchType
     })
-  }, [formattedTemplates, exchangeSearchQuery, exchangeCategoryFilter, exchangeTypeFilter])
+  }, [formattedTemplates, exchangeSearchQuery, exchangeCategoryFilter, exchangeTypeFilter, isAuthenticated])
 
   const redeemablePreviewVouchers = useMemo(() => {
     // Preview is a discovery surface: show redeemable templates even when the
     // learner does not have enough points yet (the card shows "need N points").
     return formattedTemplates
-      .filter((v) => v.stock > 0)
+      .filter(
+        (v) =>
+          v.stock > 0 &&
+          !["expired", "paused", "out_of_stock"].includes(v.status),
+      )
       .slice(0, 2)
   }, [formattedTemplates])
 
@@ -358,38 +435,112 @@ export const usePointsAndOffers = () => {
   // ─── User Actions & Flow ───────────────────────────────────────────
   const handleOpenExchangeModal = useCallback(
     (voucher) => {
+      if (!voucher) return
       if (!isAuthenticated) {
-        openAuthModal("login", "/workspace/points-and-offers")
+        setSelectedVoucher(voucher)
+        setIneligibleInfo(null)
+        setModalStep(MODAL_STEPS.GUEST_LOGIN)
         return
       }
-      if (voucher.isRedeemable === false && voucher.notRedeemableReason) {
-        toast.error(voucher.notRedeemableReason)
+
+      const balance = overviewData?.balance ?? 0
+      const pointsRequired = voucher.pointsRequired || 0
+      const apiStatus = String(voucher.apiStatus || "").toLowerCase()
+      const isExpired = apiStatus === "expired"
+      const isPaused = apiStatus === "paused"
+      const isOutOfStock =
+        (voucher.stock ?? 0) <= 0 ||
+        voucher.status === "out_of_stock" ||
+        apiStatus === "out_of_stock" ||
+        apiStatus === "outofstock"
+      const isShortOnPoints = pointsRequired > balance
+      const isIneligible =
+        voucher.isRedeemable === false ||
+        isOutOfStock ||
+        isExpired ||
+        isPaused ||
+        isShortOnPoints
+
+      if (isIneligible) {
+        const missing =
+          voucher.missingPoints ??
+          (isShortOnPoints ? pointsRequired - balance : null)
+        let reason = voucher.notRedeemableReason
+        if (!reason) {
+          if (isExpired) {
+            reason = ts.voucherExpired || "Voucher đã hết hạn sử dụng."
+          } else if (isPaused) {
+            reason = ts.voucherPaused || "Voucher tạm thời ngừng đổi."
+          } else if (isOutOfStock) {
+            reason = ts.outOfStockError || "Voucher này đã hết lượt đổi!"
+          } else if (isShortOnPoints) {
+            reason = (
+              ts.needMorePointsError ||
+              "Bạn cần thêm {{points}} điểm để đổi voucher này!"
+            ).replace("{{points}}", missing)
+          } else {
+            reason = ts.cannotRedeemNow || "Ưu đãi này hiện không còn khả dụng."
+          }
+        }
+        setSelectedVoucher(voucher)
+        setIneligibleInfo({ reason, missingPoints: missing })
+        setModalStep(MODAL_STEPS.INELIGIBLE)
         return
       }
-      if (voucher.status === "out_of_stock" || voucher.stock <= 0) {
-        toast.error(ts.outOfStockError || "Voucher này đã hết lượt đổi!")
-        return
-      }
-      if (voucher.pointsRequired > (overviewData?.balance ?? 0)) {
-        const diff = voucher.pointsRequired - (overviewData?.balance ?? 0)
-        toast.error(
-          ts.needMorePointsError
-            ? ts.needMorePointsError.replace("{{points}}", diff)
-            : `Bạn cần thêm ${diff} điểm để đổi voucher này!`,
-        )
-        return
-      }
+
       setSelectedVoucher(voucher)
+      setIneligibleInfo(null)
       setTechnicalErrorCode(null)
       setModalStep(MODAL_STEPS.CONFIRM)
     },
-    [overviewData?.balance, ts, isAuthenticated, openAuthModal],
+    [overviewData?.balance, ts, isAuthenticated],
+  )
+
+  const handleViewDetail = useCallback(
+    (voucher) => {
+      const templateId = voucher?.templateId || voucher?.id
+      if (!templateId) return
+      navigate(`/workspace/points-and-offers/${encodeURIComponent(String(templateId))}`)
+    },
+    [navigate],
+  )
+
+  const handleGuestLoginPromptAction = useCallback(
+    (mode) => {
+      if (!selectedVoucher) return
+      const templateId = selectedVoucher.templateId || selectedVoucher.id
+      savePendingVoucherIntent({
+        templateId,
+        sourcePath: "/workspace/points-and-offers?tab=exchange",
+        voucherTitle: selectedVoucher.title || selectedVoucher.name || "",
+      })
+      setModalStep(MODAL_STEPS.NONE)
+      setSelectedVoucher(null)
+      openAuthModal(mode, "/workspace/points-and-offers?tab=exchange")
+    },
+    [selectedVoucher, openAuthModal],
+  )
+
+  const handleDismissGuestLoginPrompt = useCallback(() => {
+    clearPendingVoucherIntent()
+    setModalStep(MODAL_STEPS.NONE)
+    setSelectedVoucher(null)
+    setIneligibleInfo(null)
+  }, [])
+
+  const handleGuestBannerAuth = useCallback(
+    (mode) => {
+      clearPendingVoucherIntent()
+      openAuthModal(mode, "/workspace/points-and-offers")
+    },
+    [openAuthModal],
   )
 
   const handleCloseModal = useCallback(() => {
     if (isProcessingExchange) return // Lock modal while in-flight
     setModalStep(MODAL_STEPS.NONE)
     setSelectedVoucher(null)
+    setIneligibleInfo(null)
   }, [isProcessingExchange])
 
   /**
@@ -535,6 +686,54 @@ export const usePointsAndOffers = () => {
     [navigate, ts],
   )
 
+  // Post-auth resume: after login/register completes and authenticated data has
+  // arrived, reopen the confirm/ineligible modal for the pending voucher (never
+  // auto-redeem). Detail pages handle their own resume, so skip those intents.
+  useEffect(() => {
+    if (!isAuthenticated) return
+    if (overviewData === undefined || !Array.isArray(templatesData)) return
+    if (
+      isLoadingOverviewQuery ||
+      isFetchingOverview ||
+      isLoadingTemplatesQuery ||
+      isFetchingTemplates
+    ) {
+      return
+    }
+
+    const intent = readPendingVoucherIntent()
+    if (!intent) return
+    if (
+      intent.sourcePath &&
+      /\/points-and-offers\/\d+/.test(intent.sourcePath)
+    ) {
+      return
+    }
+
+    clearPendingVoucherIntent()
+    const match = formattedTemplates.find(
+      (v) => String(v.templateId) === String(intent.templateId),
+    )
+    if (match) {
+      setActiveTab(TAB_KEYS.EXCHANGE)
+      handleOpenExchangeModal(match)
+    } else {
+      toast.error(ts.cannotRedeemNow || "Ưu đãi này hiện không còn khả dụng.")
+    }
+  }, [
+    isAuthenticated,
+    overviewData,
+    templatesData,
+    isLoadingOverviewQuery,
+    isFetchingOverview,
+    isLoadingTemplatesQuery,
+    isFetchingTemplates,
+    formattedTemplates,
+    handleOpenExchangeModal,
+    setActiveTab,
+    ts,
+  ])
+
   return {
     // Navigation / Tabs
     activeTab,
@@ -578,12 +777,17 @@ export const usePointsAndOffers = () => {
     newlyRedeemedVoucher,
     isProcessingExchange,
     technicalErrorCode,
+    ineligibleInfo,
     handleOpenExchangeModal,
     handleConfirmExchange,
     handleCloseModal,
     handleGoToVault,
     handleCopyCode,
     handleUseVoucher,
+    handleViewDetail,
+    handleGuestLoginPromptAction,
+    handleDismissGuestLoginPrompt,
+    handleGuestBannerAuth,
 
     // Filters & Pagination
     vaultSubTab,
