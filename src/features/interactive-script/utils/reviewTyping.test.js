@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { charStates, isComplete, maskChar, typingDelta, typingMetrics } from "./reviewTyping"
+import { charStates, isComplete, maskChar, typingDelta, typingMetrics, typingRating } from "./reviewTyping"
 
 describe("reviewTyping", () => {
   it("chấp nhận khác hoa thường và dấu nháy cong", () => {
@@ -26,4 +26,11 @@ describe("reviewTyping", () => {
   it("che chữ nhưng giữ dấu câu và khoảng trắng", () => {
     expect(Array.from("Hi, you!").map(maskChar).join("")).toBe("··, ···!")
   })
+
+  it("quy đổi kết quả gõ ra mức nhớ 1..3", () => {
+    expect(typingRating({ skipped: true, typed: 0, target: "cat" })).toBe(1)
+    expect(typingRating({ skipped: false, typed: 5, target: "cat" })).toBe(2)
+    expect(typingRating({ skipped: false, typed: 3, target: "cat" })).toBe(3)
+  })
+
 })

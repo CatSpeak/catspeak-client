@@ -1,17 +1,15 @@
 import { useState, useMemo, useCallback } from 'react';
-import { useGetVocabulariesQuery, useDeleteVocabularyMutation } from '@/store/api/interactiveScriptApi';
-import { getClassLanguageCode, getCommunityLang } from '@/shared/utils/navigation';
+import { getCommunityLang } from '@/shared/utils/navigation';
+import { getSafeMediaUrl } from '@/shared/utils/imageUtils';
+import { useGalaxyWords } from '@/features/vocabulary-galaxy/hooks/useGalaxyWords';
+import { learnedNotebookWords } from '../utils/notebookWords';
 
 /**
- * A word belongs to the community of its source language. `sourceLanguage` is
- * stored either as a name ("Chinese") or a code ("zh"); words without a
- * recognisable language are shown in every community so none get lost.
+ * Sổ từ vựng = các từ đã học trên Ngân hà của cộng đồng hiện tại.
+ * Dùng chung nguồn với Ngân hà (useGalaxyWords: catalog + trạng thái học), không dùng API
+ * /interactive-vocabulary cũ. Học xong 1 từ (learning path) hoặc ôn xong (system-review/review)
+ * đều invalidate tag VocabularyState nên từ mới học tự xuất hiện, nhãn trạng thái tự cập nhật.
  */
-export const belongsToCommunity = (word, community) => {
-  const code = getClassLanguageCode(word?.sourceLanguage);
-  return !code || code === community;
-};
-
 export const useVocabularyNotebook = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [scriptFilter, setScriptFilter] = useState('all');
@@ -19,24 +17,15 @@ export const useVocabularyNotebook = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  // The API returns every saved word (all pages); the notebook only shows the
-  // words of the community the learner is in. Switching community reloads the
-  // page, so reading it once per mount is enough.
-  const { data: apiResponse, isFetching } = useGetVocabulariesQuery();
+  // Đổi cộng đồng ở header sẽ tải lại trang, nên chỉ cần đọc một lần.
   const [community] = useState(() => getCommunityLang());
-  const savedWords = useMemo(
-    () =>
-      apiResponse?.items ||
-      apiResponse?.data ||
-      (Array.isArray(apiResponse) ? apiResponse : []),
-    [apiResponse],
-  );
-  const words = useMemo(
-    () => savedWords.filter((word) => belongsToCommunity(word, community)),
-    [savedWords, community],
-  );
+  const galaxy = useGalaxyWords({ community });
+  const isFetching = galaxy.status === 'loading';
 
-  const [deleteVocabularyMutation] = useDeleteVocabularyMutation();
+  const words = useMemo(
+    () => learnedNotebookWords(galaxy.words, galaxy.clusters, community),
+    [galaxy.words, galaxy.clusters, community],
+  );
 
   // Derived state for available scripts based on current words
   const availableScripts = useMemo(() => {
@@ -101,18 +90,10 @@ export const useVocabularyNotebook = () => {
     return filteredAndSortedWords.slice(startIndex, startIndex + itemsPerPage);
   }, [filteredAndSortedWords, currentPage, itemsPerPage]);
 
-  // Actions
-  const deleteWord = useCallback(async (id) => {
-    try {
-      await deleteVocabularyMutation(id).unwrap();
-    } catch (e) {
-      console.error(e);
-    }
-  }, [deleteVocabularyMutation]);
-
   const playAudio = useCallback((text, language, audioUrl) => {
-    if (audioUrl) {
-      const audio = new Audio(audioUrl);
+    const safeUrl = getSafeMediaUrl(audioUrl);
+    if (safeUrl) {
+      const audio = new Audio(safeUrl);
       audio.play().catch(console.error);
       return;
     }
@@ -127,7 +108,10 @@ export const useVocabularyNotebook = () => {
         'ja': 'ja-JP',
         'English': 'en-US',
         'Chinese': 'zh-CN',
-        'Japanese': 'ja-JP'
+        'Japanese': 'ja-JP',
+        'EN': 'en-US',
+        'ZH': 'zh-CN',
+        'JA': 'ja-JP'
       };
 
       utterance.lang = langMap[language] || 'en-US';
@@ -168,7 +152,6 @@ export const useVocabularyNotebook = () => {
     totalWords: filteredAndSortedWords.length,
     allWordsCount: words.length,
     community,
-    otherCommunitiesCount: savedWords.length - words.length,
     searchQuery,
     setSearchQuery: handleSetSearchQuery,
     scriptFilter,
@@ -179,7 +162,6 @@ export const useVocabularyNotebook = () => {
     setCurrentPage,
     totalPages,
     availableScripts,
-    deleteWord,
     playAudio,
     resetFilters,
     isFetching

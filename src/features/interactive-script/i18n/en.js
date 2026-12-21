@@ -38,6 +38,9 @@ export default {
       titleEmpty: "Your vocabulary notebook is empty",
       descEmpty: "You haven't saved any words yet. Go back to the interactive scripts and select \"Save\" to add words to your notebook.",
       exploreBtn: "Explore Scripts",
+      titleLearned: "No learned words yet",
+      descLearned: "Learn words in the Vocabulary Galaxy: click a star and choose \"Learn word\". Learned words appear here so you can review them.",
+      galaxyBtn: "Open Vocabulary Galaxy",
       
       titleSearch: "No results found",
       descSearch: "There are no words matching your search criteria and filters.",

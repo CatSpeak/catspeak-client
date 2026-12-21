@@ -20,6 +20,8 @@ export const toGalaxyStateFromVocabState = (s) =>
  *  - meaningVi đang rỗng (BE-M9) -> tạm hiện câu ví dụ tiếng Anh. 
  *  - Không dùng exampleSentenceVi (đang là tiếng Trung).
  */
+const reviewedAtOf = (s) => s?.lastReviewAt || s?.firstSeenAt || null
+
 export function mapSystemVocabulary(items = [], states = []) {
   const stateByKey = new Map(
     states
@@ -31,9 +33,14 @@ export function mapSystemVocabulary(items = [], states = []) {
     slug: item.id,
     word: item.word,
     pinyin: [item.reading, item.partOfSpeech, item.level].filter(Boolean).join(" · "),
+    // Tách riêng cho Sổ tay (thẻ từ hiện phiên âm và loại từ ở chỗ khác nhau).
+    reading: item.reading || "",
+    partOfSpeech: item.partOfSpeech || "",
     meaning: item.meaningVi || item.exampleSentence || "",
     clusterId: item.topic || UNCATEGORIZED,
     aState: toGalaxyStateFromVocabState(stateByKey.get(String(item.id).toLowerCase())),
+    // Lần ôn gần nhất: Sổ từ vựng sắp xếp "mới nhất" theo mốc này.
+    reviewedAt: reviewedAtOf(stateByKey.get(String(item.id).toLowerCase())),
   }))
 
   const topics = [...new Set(words.map((w) => w.clusterId))].sort()

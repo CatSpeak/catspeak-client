@@ -66,11 +66,21 @@ export const buildCompleteSteps = (results = []) => {
     )
 }
 
-/** clientRequestId tối đa 58 ký tự; UUID v4 (36 ký tự) để retry `complete` không tăng lịch 2 lần. */
-export const newClientRequestId = () =>
-  typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `learning-path-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+/**
+ * UUID v4 (36 ký tự): dùng cho clientRequestId (tối đa 58/64 ký tự) và sessionId (BE kiểu Guid).
+ * crypto.randomUUID chỉ có ở secure context (https/localhost) nên tự dựng từ getRandomValues khi thiếu.
+ */
+export const newUuid = () => {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+/** Giữ nguyên giữa các lần thử lại `complete` để BE không tăng lịch 2 lần. */
+export const newClientRequestId = newUuid
 
 export const RATING_LABELS = { 1: "Quên", 2: "Khó", 3: "Nhớ", 4: "Dễ" }
 

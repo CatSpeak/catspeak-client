@@ -38,6 +38,9 @@ export default {
       titleEmpty: "你的词汇本是空的",
       descEmpty: "你还没有保存任何单词。返回互动剧本并选择\"保存\"以将单词添加到词汇本。",
       exploreBtn: "探索剧本",
+      titleLearned: "还没有已学习的单词",
+      descLearned: "在词汇星系中点击一颗星并选择“学习单词”。学过的单词会显示在这里，方便复习。",
+      galaxyBtn: "打开词汇星系",
       
       titleSearch: "未找到结果",
       descSearch: "没有符合您搜索条件和过滤器的单词。",

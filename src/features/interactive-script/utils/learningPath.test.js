@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildCompleteSteps, LEARNING_PATH_MODES, learningPathErrorMessage, runnableSteps } from "./learningPath"
+import { buildCompleteSteps, LEARNING_PATH_MODES, learningPathErrorMessage, newUuid, runnableSteps } from "./learningPath"
 
 const step = (stepOrder, mode, extra = {}) => ({ stepOrder, mode, isAvailable: true, ...extra })
 
@@ -34,5 +34,17 @@ describe("learningPath", () => {
     expect(learningPathErrorMessage({ status: 404 })).toMatch(/Không tìm thấy/)
     expect(learningPathErrorMessage({ status: 429 })).toMatch(/quá nhanh/)
     expect(learningPathErrorMessage({ status: "FETCH_ERROR" })).toMatch(/Không kết nối/)
+  })
+
+  it("sinh UUID v4 hợp lệ cả khi thiếu crypto.randomUUID", () => {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    expect(newUuid()).toMatch(UUID)
+    const original = crypto.randomUUID
+    try {
+      Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true })
+      expect(newUuid()).toMatch(UUID)
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true })
+    }
   })
 })

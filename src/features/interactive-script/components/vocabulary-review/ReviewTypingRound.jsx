@@ -3,7 +3,7 @@ import { ChevronLeft, Delete, Eraser, Volume2 } from "lucide-react"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import Label from "@/shared/components/ui/Label"
 import ProgressBar from "@/shared/components/ui/ProgressBar"
-import { charCount, charStates, isComplete, maskChar, typingDelta, typingMetrics } from "../../utils/reviewTyping"
+import { charCount, charStates, isComplete, maskChar, typingDelta, typingMetrics, typingRating } from "../../utils/reviewTyping"
 import { MODE_OPTIONS, REVIEW_MODES, speak, stopSpeaking, targetOf } from "./reviewConfig"
 
 const CHAR_TONE = {
@@ -26,7 +26,7 @@ const keepFocus = (ev) => ev.preventDefault()
  * Gõ đúng hết thì tự sang câu, Enter khi chưa đúng để xem đáp án, Enter lần nữa để bỏ qua.
  * Ô nhập thật nằm trong suốt phủ cả vùng gõ, chữ hiển thị được tô màu từng ký tự.
  */
-const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
+const ReviewTypingRound = ({ mode, items, onExit, onDone, onItemResult }) => {
   const [i, setI] = useState(0)
   const [value, setValue] = useState("")
   const [revealed, setRevealed] = useState(false)
@@ -85,10 +85,21 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
     advanceTimer.current = setTimeout(() => setI((n) => n + 1), 260)
   }
 
-  const finishItem = () => {
+  // Báo kết quả từng câu cho trang để ghi lên /vocabulary-state/review.
+  const reportItem = ({ skipped: wasSkipped, answer, ms }) =>
+    onItemResult?.({
+      item,
+      mode,
+      userAnswer: answer,
+      rating: typingRating({ skipped: wasSkipped, typed: itemTyped.current, target }),
+      reviewDurationMs: Math.round(ms),
+    })
+
+  const finishItem = (answer = value) => {
     if (locked.current) return
     locked.current = true
     const ms = startedAt.current ? performance.now() - startedAt.current : 0
+    reportItem({ skipped: false, answer, ms })
     const t = totalsRef.current
     setTotalsBoth({ ...t, accepted: t.accepted + charCount(target), ms: t.ms + ms })
     if (isWord) setDone(true)
@@ -99,6 +110,11 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
     if (locked.current) return
     locked.current = true
     skipped.current += 1
+    reportItem({
+      skipped: true,
+      answer: value,
+      ms: startedAt.current ? performance.now() - startedAt.current : 0,
+    })
     // Ký tự chưa gõ vẫn tính vào mẫu số, để bỏ qua cả lượt không thành 100%.
     const missing = Math.max(0, charCount(target) - itemTyped.current)
     const t = totalsRef.current
@@ -114,7 +130,7 @@ const ReviewTypingRound = ({ mode, items, onExit, onDone }) => {
     setTotalsBoth({ ...t, typed: t.typed + d.total, correct: t.correct + d.correct })
     itemTyped.current += d.total
     setValue(next)
-    if (isComplete(next, target)) finishItem()
+    if (isComplete(next, target)) finishItem(next)
   }
 
   const refocus = () => requestAnimationFrame(() => inputRef.current?.focus())

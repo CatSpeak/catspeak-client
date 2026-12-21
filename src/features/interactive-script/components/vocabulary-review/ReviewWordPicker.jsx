@@ -1,5 +1,6 @@
 import React from "react"
 import Checkbox from "@/shared/components/ui/inputs/Checkbox"
+import LearnStateBadge from "../vocabulary-notebook/LearnStateBadge"
 
 const LINK_BTN =
   "text-sm font-semibold text-cath-red-700 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline"
@@ -57,6 +58,7 @@ const ReviewWordPicker = ({ words, selectedIds, onToggle, onSelectAll, onClear }
                   {w.pos && <span className="shrink-0 text-xs italic text-gray-500 dark:text-neutral-400">{w.pos}</span>}
                   <span className="truncate text-sm text-gray-600 dark:text-neutral-300">{w.meaning}</span>
                 </button>
+                <LearnStateBadge state={w.learnState} />
                 {w.scriptName && (
                   <span className="hidden shrink-0 text-xs text-gray-400 dark:text-neutral-500 sm:inline">
                     {w.scriptName}

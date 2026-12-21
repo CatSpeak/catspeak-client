@@ -78,3 +78,12 @@ export const charStates = (target, typed) => {
 export const maskChar = (ch) => (/[\p{L}\p{N}]/u.test(ch) ? "·" : ch)
 
 export const charCount = (text) => Array.from(clean(text)).length
+
+/**
+ * Mức nhớ (1 Again .. 4 Easy) gửi lên /vocabulary-state/review cho 1 câu gõ:
+ * bỏ qua / xem đáp án -> 1, gõ đúng nhưng có gõ sai giữa chừng -> 2, gõ sạch -> 3.
+ */
+export const typingRating = ({ skipped, typed, target }) => {
+  if (skipped) return 1
+  return typed > charCount(target) ? 2 : 3
+}

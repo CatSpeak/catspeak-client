@@ -38,6 +38,9 @@ export default {
       titleEmpty: "Sổ từ vựng của bạn đang trống",
       descEmpty: "Bạn chưa lưu từ vựng nào. Hãy quay lại các kịch bản tương tác và chọn \"Lưu từ\" để thêm vào sổ từ vựng của bạn.",
       exploreBtn: "Khám phá kịch bản",
+      titleLearned: "Chưa có từ nào đã học",
+      descLearned: "Học từ trên Ngân hà từ vựng: bấm vào một ngôi sao rồi chọn \"Học từ\". Từ đã học sẽ hiện ở đây để bạn ôn lại.",
+      galaxyBtn: "Mở Ngân hà từ vựng",
       
       titleSearch: "Không tìm thấy kết quả",
       descSearch: "Không có từ vựng nào khớp với điều kiện tìm kiếm và bộ lọc của bạn.",

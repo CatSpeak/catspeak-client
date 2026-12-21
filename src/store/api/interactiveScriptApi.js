@@ -1,19 +1,7 @@
 import { baseApi } from "./baseApi"
 
-// Sổ từ vựng: ở môi trường dev, khi API lỗi (mạng, 404, 5xx) hoặc sổ trả về rỗng
-// thì dùng dữ liệu giả để vẫn xem và thử được giao diện. Bản build luôn dùng API thật.
-const MOCK_FALLBACK_ENABLED = import.meta.env.DEV
-
-const isApiUnreachable = (error) =>
-  error?.status === "FETCH_ERROR" ||
-  error?.status === "TIMEOUT_ERROR" ||
-  error?.status === 404 ||
-  (typeof error?.status === "number" && error.status >= 500)
-
 const listOf = (data) =>
   data?.items || data?.data || (Array.isArray(data) ? data : [])
-
-const isEmptyList = (data) => listOf(data).length === 0
 
 // Server trả theo trang và giới hạn tối đa 100 từ/trang; lấy hết các trang để
 // Sổ lọc theo cộng đồng, tìm kiếm và đếm trên toàn bộ từ của người dùng.
@@ -37,24 +25,6 @@ export const fetchAllVocabularies = async (baseQuery) => {
   }
   return { data: { items, totalCount: items.length } }
 }
-
-const withNotebookMockFallback = (runRequest, mockName, isEmpty) => ({
-  queryFn: async (arg, _api, _extraOptions, baseQuery) => {
-    const result = await runRequest(arg, baseQuery)
-    if (!MOCK_FALLBACK_ENABLED) return result
-
-    const reason = isApiUnreachable(result.error)
-      ? `API lỗi (${result.error.status})`
-      : !result.error && isEmpty?.(result.data)
-        ? "API trả về dữ liệu trống"
-        : null
-    if (!reason) return result
-
-    const mockApi = await import("@/features/interactive-script/mock/mockApi")
-    console.warn(`[vocabulary-notebook] ${reason}, dùng mock: ${mockName}`)
-    return { data: mockApi[mockName](arg) }
-  },
-})
 
 export const interactiveScriptApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -89,29 +59,17 @@ export const interactiveScriptApi = baseApi.injectEndpoints({
     }),
 
     saveVocabulary: builder.mutation({
-      ...withNotebookMockFallback(
-        (body, baseQuery) =>
-          baseQuery({ url: "/interactive-vocabulary", method: "POST", body }),
-        "saveVocabulary",
-      ),
+      query: (body) => ({ url: "/interactive-vocabulary", method: "POST", body }),
       invalidatesTags: ["Vocabulary"],
     }),
 
     getVocabularies: builder.query({
-      ...withNotebookMockFallback(
-        (_arg, baseQuery) => fetchAllVocabularies(baseQuery),
-        "getVocabularies",
-        isEmptyList,
-      ),
+      queryFn: (_arg, _api, _extraOptions, baseQuery) => fetchAllVocabularies(baseQuery),
       providesTags: ["Vocabulary"],
     }),
 
     deleteVocabulary: builder.mutation({
-      ...withNotebookMockFallback(
-        (id, baseQuery) =>
-          baseQuery({ url: `/interactive-vocabulary/${id}`, method: "DELETE" }),
-        "deleteVocabulary",
-      ),
+      query: (id) => ({ url: `/interactive-vocabulary/${id}`, method: "DELETE" }),
       invalidatesTags: ["Vocabulary"],
     }),
 

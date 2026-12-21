@@ -9,14 +9,19 @@ export const VocabularyEmptyState = ({
   onAction,
   community,
   hasWordsElsewhere = false,
+  title: titleOverride,
+  description: descriptionOverride,
+  actionLabel,
 }) => {
   const { t } = useLanguage();
   const v = t.vocabularyNotebook?.emptyState;
   // Words exist, just not in this community: say so instead of "empty notebook".
   const languageName = t.header?.languages?.[community] || community;
   const withLanguage = (text) => (text || '').replaceAll('{{language}}', languageName);
-  const title = hasWordsElsewhere ? withLanguage(v?.titleCommunity) : v?.titleEmpty;
-  const description = hasWordsElsewhere ? withLanguage(v?.descCommunity) : v?.descEmpty;
+  const title =
+    titleOverride ?? (hasWordsElsewhere ? withLanguage(v?.titleCommunity) : v?.titleEmpty);
+  const description =
+    descriptionOverride ?? (hasWordsElsewhere ? withLanguage(v?.descCommunity) : v?.descEmpty);
 
   if (isSearch) {
     return (
@@ -45,7 +50,7 @@ export const VocabularyEmptyState = ({
         {description}
       </p>
       <PillButton variant="primary" onClick={onAction}>
-        {v?.exploreBtn}
+        {actionLabel ?? v?.exploreBtn}
       </PillButton>
     </div>
   );

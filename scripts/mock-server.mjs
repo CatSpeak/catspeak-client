@@ -4,7 +4,6 @@ import {
   GALAXY_CLUSTERS,
   generateMockGalaxyWords,
 } from "../src/features/vocabulary-galaxy/mocks/mockGalaxyData.js"
-import { handleInteractiveScriptMock } from "./interactiveScript.mjs"
 
 const DEFAULT_PORT = Number(process.env.MOCK_API_PORT || 4000)
 
@@ -314,16 +313,6 @@ export async function handleMockRequest(req, res) {
       ? sendJson(res, 200, found)
       : sendJson(res, 404, { message: `Word '${word}' was not found in the system vocabulary.` })
   }
-
-  // Interactive Script + Sổ tay từ vựng
-  const handledInteractive = await handleInteractiveScriptMock(req, res, {
-    method,
-    pathname,
-    searchParams: new URL(req.url || "/", "http://127.0.0.1").searchParams,
-    sendJson,
-    readBody,
-  })
-  if (handledInteractive) return
 
   // Fallback for unhandled endpoints so background calls don't trigger 500s
   console.log(`[MOCK] Unhandled ${method} ${pathname} -> 200 {}`)

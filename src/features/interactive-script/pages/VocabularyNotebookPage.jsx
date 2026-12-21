@@ -1,29 +1,33 @@
 import React, { useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useSearchParams } from "react-router-dom"
 import { useVocabularyNotebook } from "../hooks/useVocabularyNotebook"
 import { VocabularyNotebookFilters } from "../components/vocabulary-notebook/VocabularyNotebookFilters"
 import { VocabularyListCard } from "../components/vocabulary-notebook/VocabularyListCard"
 import { VocabularyGridCard } from "../components/vocabulary-notebook/VocabularyGridCard"
 import { VocabularyEmptyState } from "../components/vocabulary-notebook/VocabularyEmptyState"
-import { DeleteWordConfirmModal } from "../components/vocabulary-notebook/DeleteWordConfirmModal"
 // Nút ôn tập mở màn chọn chế độ; chế độ "Thẻ ghi nhớ" mở modal lật thẻ (VocabularyReviewModal).
 import VocabularyReview from "../components/vocabulary-review/VocabularyReview"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
+import { useLanguage } from "@/shared/context/LanguageContext"
+
+/**
+ * Sổ từ vựng: các từ đã học trên Ngân hà (trạng thái khác "Chưa học") của cộng đồng hiện tại,
+ * hiện bằng thẻ danh sách / lưới có sẵn để ôn lại qua màn ôn tập.
+ */
 
 const VocabularyNotebookPage = () => {
   const [viewMode, setViewMode] = useState("list") // 'list' | 'grid'
-  const [wordToDelete, setWordToDelete] = useState(null)
   const [reviewing, setReviewing] = useState(false)
 
-  const navigate = useNavigate()
+  const [, setSearchParams] = useSearchParams()
+  const { t } = useLanguage()
+  const emptyText = t.vocabularyNotebook?.emptyState
 
   const {
     words,
     allWords,
     filteredWords,
     allWordsCount,
-    community,
-    otherCommunitiesCount,
     searchQuery,
     setSearchQuery,
     scriptFilter,
@@ -34,16 +38,21 @@ const VocabularyNotebookPage = () => {
     setCurrentPage,
     totalPages,
     availableScripts,
-    deleteWord,
     playAudio,
     resetFilters,
     isFetching,
   } = useVocabularyNotebook()
 
-  const handleDeleteConfirm = (id) => {
-    deleteWord(id)
-    setWordToDelete(null)
-  }
+  // Sổ nằm trong trang Ngân hà (?view=notebook): bỏ param để quay về tab Ngân hà mà học từ.
+  const openGalaxy = () =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete("view")
+        return next
+      },
+      { replace: false },
+    )
 
   // Ôn theo bộ lọc đang chọn, không có kết quả thì ôn cả sổ.
   // Đổi tên field của sổ sang dạng màn ôn tập dùng (pos, ipa, example).
@@ -100,7 +109,6 @@ const VocabularyNotebookPage = () => {
                         key={word.id}
                         word={word}
                         onPlayAudio={playAudio}
-                        onDelete={setWordToDelete}
                       />
                     ))}
                   </div>
@@ -111,7 +119,6 @@ const VocabularyNotebookPage = () => {
                         key={word.id}
                         word={word}
                         onPlayAudio={playAudio}
-                        onDelete={setWordToDelete}
                       />
                     ))}
                   </div>
@@ -134,18 +141,10 @@ const VocabularyNotebookPage = () => {
         ) : (
           <VocabularyEmptyState
             isSearch={false}
-            community={community}
-            hasWordsElsewhere={otherCommunitiesCount > 0}
-            onAction={() => navigate(`/${community}/community`)}
-          />
-        )}
-
-        {wordToDelete && (
-          <DeleteWordConfirmModal
-            open={!!wordToDelete}
-            word={wordToDelete}
-            onClose={() => setWordToDelete(null)}
-            onConfirm={handleDeleteConfirm}
+            title={emptyText?.titleLearned}
+            description={emptyText?.descLearned}
+            actionLabel={emptyText?.galaxyBtn}
+            onAction={openGalaxy}
           />
         )}
       </div>

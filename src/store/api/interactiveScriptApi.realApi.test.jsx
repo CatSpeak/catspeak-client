@@ -2,15 +2,11 @@
 /**
  * Sổ từ vựng với API thật (không dùng mock): fetch trả về đúng JSON mà backend
  * gửi cho GET /api/interactive-vocabulary (PagedResult<VocabularyDto>, camelCase),
- * rồi đi qua store, baseApi và useVocabularyNotebook như khi chạy thật.
+ * rồi đi qua store và baseApi như khi chạy thật.
  */
-import React, { act, useEffect } from "react"
-import { createRoot } from "react-dom/client"
-import { Provider } from "react-redux"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { store } from "../index"
 import { interactiveScriptApi } from "./interactiveScriptApi"
-import { useVocabularyNotebook } from "@/features/interactive-script/hooks/useVocabularyNotebook"
 
 vi.mock("@/shared/utils/healthCheck", () => ({
   checkIsServerHealthy: vi.fn(async () => true),
@@ -114,44 +110,5 @@ describe("Sổ từ vựng với dữ liệu từ API (không mock)", () => {
       ["3", "100"],
     ])
     expect(usedMock()).toBe(false)
-  })
-
-  it("useVocabularyNotebook chỉ hiện từ của cộng đồng đang chọn", async () => {
-    localStorage.setItem("communityLanguage", "zh")
-    const latest = { current: null }
-    const Probe = () => {
-      const value = useVocabularyNotebook()
-      useEffect(() => {
-        latest.current = value
-      })
-      return null
-    }
-
-    const container = document.createElement("div")
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    await act(async () => {
-      root.render(
-        <Provider store={store}>
-          <Probe />
-        </Provider>,
-      )
-    })
-    // Wait for the paged requests to resolve and the hook to re-render.
-    for (let i = 0; i < 20 && latest.current?.isFetching !== false; i += 1) {
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      })
-    }
-
-    const ids = latest.current.allWords.map((word) => word.id).sort()
-    // "Chinese" và "zh" thuộc cộng đồng zh; từ không rõ ngôn ngữ hiện ở mọi cộng đồng.
-    expect(ids).toEqual([1, 3, 5])
-    expect(latest.current.allWordsCount).toBe(3)
-    expect(latest.current.otherCommunitiesCount).toBe(2)
-    expect(usedMock()).toBe(false)
-
-    act(() => root.unmount())
-    container.remove()
   })
 })

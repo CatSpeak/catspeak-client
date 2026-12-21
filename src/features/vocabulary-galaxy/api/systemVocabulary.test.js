@@ -22,9 +22,12 @@ describe("mapSystemVocabulary", () => {
       slug: 1,
       word: "library",
       pinyin: "/ˈlaɪbrəri/ · n. · A1",
+      reading: "/ˈlaɪbrəri/",
+      partOfSpeech: "n.",
       meaning: "I borrowed three books from the library.",
       clusterId: "education",
       aState: 0,
+      reviewedAt: null,
     })
   })
 
