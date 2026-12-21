@@ -7,22 +7,21 @@
  *   VITE_FF_GALAXY_API=1       đọc Galaxy từ API gọn BE-05 thay vì gom từ các deck
  *   VITE_FF_GALAXY_SYSTEM_VOCAB=1  đọc Galaxy từ kho Word Atlas (GET /v1/system-vocabulary), ưu tiên hơn 2 nguồn trên
  *
- * Không đặt biến: bật ở môi trường dev, tắt ở bản build. Rollback = đặt biến về 0 rồi build lại.
+ * Không đặt biến: bật mặc định cho vocabPractice, vocabGalaxy, galaxySystemVocab; tắt mặc định cho practiceFsrs, galaxyApi. Rollback = đặt biến về 0 rồi build lại.
  */
 const flag = (value, fallback) => {
   if (value === undefined || value === "") return fallback
   return value === "1" || value === "true"
 }
 
-const DEV = Boolean(import.meta.env.DEV)
 const env = import.meta.env
 
 export const FEATURES = Object.freeze({
-  vocabPractice: flag(env.VITE_FF_VOCAB_PRACTICE, DEV),
+  vocabPractice: flag(env.VITE_FF_VOCAB_PRACTICE, true),
   practiceFsrs: flag(env.VITE_FF_PRACTICE_FSRS, false),
-  vocabGalaxy: flag(env.VITE_FF_VOCAB_GALAXY, DEV),
+  vocabGalaxy: flag(env.VITE_FF_VOCAB_GALAXY, true),
   galaxyApi: flag(env.VITE_FF_GALAXY_API, false),
-  galaxySystemVocab: flag(env.VITE_FF_GALAXY_SYSTEM_VOCAB, DEV),
+  galaxySystemVocab: flag(env.VITE_FF_GALAXY_SYSTEM_VOCAB, true),
 })
 
 export const isFeatureEnabled = (name) => Boolean(FEATURES[name])
