@@ -4,7 +4,7 @@ import {
   flashcardApi,
   useGetFlashcardDecksQuery,
 } from "@/features/ai-tutor/api/flashcardApi"
-import { galaxyApi, useGetGalaxyQuery } from "../api/galaxyApi"
+import { galaxyApi, useGetGalaxyQuery, useGetVocabularyStatesQuery } from "../api/galaxyApi"
 import { GALAXY_SOURCE, resolveGalaxySource } from "../core/galaxySources"
 import { mapSystemVocabulary } from "../api/systemVocabulary"
 import { toGalaxyState } from "../core/galaxyState"
@@ -76,16 +76,17 @@ export function useGalaxyWords({ enabled = true, community = "zh" } = {}) {
 
 /**
  * Kho Word Atlas của hệ thống (GET /v1/system-vocabulary): đọc hết các trang theo cursor,
- * mỗi topic thành một cụm. Chưa có tiến độ học (UNLEARNED).
+ * mỗi topic thành một cụm. Song song tải trạng thái học của user (vocabulary-state, source=system)
+ * rồi ghép theo slug; trạng thái lỗi thì vẫn hiện Galaxy với mọi từ "Chưa học".
  */
 function useSystemVocabGalaxy({ enabled, lang }) {
   const dispatch = useDispatch()
   const [state, setState] = useState({
-    words: [],
-    clusters: [],
+    items: [],
     status: "loading",
     error: null,
   })
+  const states = useGetVocabularyStatesQuery({ source: "system" }, { skip: !enabled })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -118,21 +119,11 @@ function useSystemVocabGalaxy({ enabled, lang }) {
     loadAll()
       .then((items) => {
         if (cancelled) return
-        const mapped = mapSystemVocabulary(items.slice(0, MAX_WORDS))
-        const clusters = mapped.clusters.map((c, i) => ({
-          ...c,
-          color: PALETTE[i % PALETTE.length],
-        }))
-        setState({
-          words: mapped.words,
-          clusters,
-          status: mapped.words.length ? "ready" : "empty",
-          error: null,
-        })
+        const kept = items.slice(0, MAX_WORDS)
+        setState({ items: kept, status: kept.length ? "ready" : "empty", error: null })
       })
       .catch((error) => {
-        if (!cancelled)
-          setState({ words: [], clusters: [], status: "error", error })
+        if (!cancelled) setState({ items: [], status: "error", error })
       })
 
     return () => {
@@ -140,7 +131,25 @@ function useSystemVocabGalaxy({ enabled, lang }) {
     }
   }, [enabled, lang, attempt, dispatch])
 
-  return { ...state, retry: () => setAttempt((n) => n + 1) }
+  // Chờ trạng thái học để sao không nhấp nháy từ "Chưa học" sang màu thật.
+  const statesPending = states.isLoading
+  const learnState = states.data
+
+  const merged = useMemo(() => {
+    const mapped = mapSystemVocabulary(state.items, learnState ?? [])
+    const clusters = mapped.clusters.map((c, i) => ({ ...c, color: PALETTE[i % PALETTE.length] }))
+    return { words: mapped.words, clusters }
+  }, [state.items, learnState])
+
+  return {
+    ...merged,
+    status: state.status === "ready" && statesPending ? "loading" : state.status,
+    error: state.error,
+    retry: () => {
+      setAttempt((n) => n + 1)
+      if (enabled) states.refetch()
+    },
+  }
 }
 
 /** Có BE-05: một payload gọn cho cả Ngân hà (có ETag). */

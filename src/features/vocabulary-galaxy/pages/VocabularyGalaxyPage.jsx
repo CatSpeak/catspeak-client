@@ -77,7 +77,8 @@ const VocabularyGalaxyPage = () => {
 
   // Nút "Học từ": từ Word Atlas mở learning path ôn 4 bước, học xong mới chuyển "Đang học";
   // nguồn thẻ ghi nhớ (zh) và mock chưa có API ôn 1 từ nên chuyển trạng thái ngay tại chỗ.
-  // Trạng thái hiển thị chỉ giữ trong phiên vì system-vocabulary chưa trả tiến độ học.
+  // Word Atlas: trạng thái thật đọc lại từ vocabulary-state sau khi learning path `complete`;
+  // learnedIds chỉ để sao/nút "Đã học" đổi ngay, không phải chờ tải lại.
   const [learnedIds, setLearnedIds] = useState(() => new Set())
   const [learningPathWord, setLearningPathWord] = useState(null)
   const realWords = useMemo(
@@ -218,7 +219,7 @@ const VocabularyGalaxyPage = () => {
         open={Boolean(learningPathWord)}
         onClose={() => setLearningPathWord(null)}
         source={LEARNING_PATH_SOURCE.SYSTEM}
-        wordKey={learningPathWord?.word}
+        wordKey={learningPathWord?.slug ?? learningPathWord?.word}
         word={learningPathWord?.word}
         onCompleted={() => markLearned(learningPathWord.id)}
       />

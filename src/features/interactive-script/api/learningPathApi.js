@@ -20,7 +20,8 @@ const PREFIX = {
 const wordRef = ({ source, wordKey }) =>
   source === LEARNING_PATH_SOURCE.NOTEBOOK ? { vocabularyId: wordKey } : { sourceWordKey: wordKey }
 
-export const learningPathApi = baseApi.injectEndpoints({
+// Galaxy đọc trạng thái học qua tag "VocabularyState"; `complete` đổi lịch ôn nên invalidate để sao cập nhật.
+export const learningPathApi = baseApi.enhanceEndpoints({ addTagTypes: ["VocabularyState"] }).injectEndpoints({
   endpoints: (builder) => ({
     /** Tạo learning path 4 bước: { drillSessionId, word, steps[] }. */
     createLearningPath: builder.mutation({
@@ -53,6 +54,7 @@ export const learningPathApi = baseApi.injectEndpoints({
           steps,
         },
       }),
+      invalidatesTags: ["VocabularyState"],
     }),
 
     /** AI sinh câu chép khi bước 3 thiếu câu ví dụ hoặc người học muốn đổi câu (20 lần/phút). */

@@ -12,7 +12,10 @@ import { baseApi } from "@/store/api/baseApi"
  * Không có definition/audio trong payload. Server trả ETag: fetch dùng HTTP cache mặc định nên
  * trình duyệt tự gửi If-None-Match và nhận 304 — FE không cần code thêm.
  */
-export const galaxyApi = baseApi.enhanceEndpoints({ addTagTypes: ["Galaxy"] }).injectEndpoints({
+const VOCAB_STATE_PAGE_SIZE = 500 // tối đa BE cho phép (MaxPageSize)
+const VOCAB_STATE_MAX = 10000
+
+export const galaxyApi = baseApi.enhanceEndpoints({ addTagTypes: ["Galaxy", "VocabularyState"] }).injectEndpoints({
   endpoints: (builder) => ({
     getGalaxy: builder.query({
       query: () => "/v1/flashcards/galaxy",
@@ -45,8 +48,35 @@ export const galaxyApi = baseApi.enhanceEndpoints({ addTagTypes: ["Galaxy"] }).i
       }),
       keepUnusedDataFor: 3600,
     }),
+
+    /**
+     * Trạng thái học FSRS của user hiện tại (PostgreSQL), tách khỏi catalog Word Atlas để catalog
+     * vẫn dùng cache chung/304. Ghép vào Galaxy theo item.id === state.sourceWordKey.
+     *
+     *   GET /vocabulary-state/all?source=system&take=1..500&skip=
+     *   200 { items: [{ sourceWordKey, state 0..3, due, stability, reps, lapses, ... }], hasMore }
+     *
+     * Đọc hết các trang ở đây; learning path `complete` invalidate tag này để Galaxy cập nhật.
+     */
+    getVocabularyStates: builder.query({
+      async queryFn({ source = "system" } = {}, _api, _extra, baseQuery) {
+        const items = []
+        for (let skip = 0; skip < VOCAB_STATE_MAX; skip += VOCAB_STATE_PAGE_SIZE) {
+          const res = await baseQuery({
+            url: "/vocabulary-state/all",
+            params: { source, take: VOCAB_STATE_PAGE_SIZE, skip },
+          })
+          if (res.error) return { error: res.error }
+          const page = res.data?.items ?? []
+          items.push(...page)
+          if (!res.data?.hasMore || page.length === 0) break
+        }
+        return { data: items }
+      },
+      providesTags: ["VocabularyState"],
+    }),
   }),
   overrideExisting: false,
 })
 
-export const { useGetGalaxyQuery } = galaxyApi
+export const { useGetGalaxyQuery, useGetVocabularyStatesQuery } = galaxyApi
