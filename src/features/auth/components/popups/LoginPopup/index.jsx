@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useLanguage } from "@/shared/context/LanguageContext.jsx"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -27,6 +27,16 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
   const [emailError, setEmailError] = useState("")
   const [passwordError, setPasswordError] = useState("")
   const [isNotActivatedError, setIsNotActivatedError] = useState(false)
+  const apiErrorRef = useRef(null)
+
+  useEffect(() => {
+    if (apiError) {
+      apiErrorRef.current?.scrollIntoView?.({
+        behavior: "smooth",
+        block: "nearest",
+      })
+    }
+  }, [apiError])
 
   const [login, { isLoading }] = useLoginMutation()
   const [resendEmailOtp, { isLoading: isResendingOtp }] =
@@ -119,7 +129,7 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
       open={open}
       onClose={handleClose}
       showCloseButton={true}
-      className="max-w-lg rounded-none md:rounded-xl md:border md:border-border"
+      className="h-full md:h-auto md:max-h-[calc(100vh-2rem)] max-w-lg rounded-none md:rounded-xl md:border md:border-border"
       headerClassName="flex items-center justify-between p-4 sm:p-6 pb-0"
       bodyClassName="px-4 sm:px-6 flex-1 overflow-y-auto"
       footerClassName="p-4 sm:p-6"
@@ -215,7 +225,12 @@ const LoginPopup = ({ open, onClose, onSwitchMode }) => {
 
         {/* API Error */}
         {apiError && (
-          <div className="mt-6 rounded-lg bg-red-50 dark:bg-red-950/40 py-3.5 px-4 text-sm text-red-700 dark:text-red-300 border border-red-200/70 dark:border-red-900/60">
+          <div
+            ref={apiErrorRef}
+            role="alert"
+            aria-live="polite"
+            className="mt-6 rounded-lg bg-red-50 dark:bg-red-950/40 py-3.5 px-4 text-sm text-red-700 dark:text-red-300 border border-red-200/70 dark:border-red-900/60"
+          >
             {isNotActivatedError ? (
               <span>
                 {authText.accountNotActivated}{" "}
