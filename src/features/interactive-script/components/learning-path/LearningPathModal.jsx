@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import { X } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
-import ProgressBar from "@/shared/components/ui/ProgressBar"
 import { useCompleteLearningPathMutation, useCreateLearningPathMutation } from "../../api/learningPathApi"
 import {
   buildCompleteSteps,
@@ -12,10 +13,19 @@ import {
 } from "../../utils/learningPath"
 import { MODE_OPTIONS, stopSpeaking } from "../vocabulary-review/reviewConfig"
 import LearningPathFlashcardStep from "./LearningPathFlashcardStep"
+import LearningPathStepper from "./LearningPathStepper"
 import LearningPathSummary from "./LearningPathSummary"
 import LearningPathTypingStep from "./LearningPathTypingStep"
 
 const modeName = (mode) => MODE_OPTIONS.find((m) => m.value === mode)?.name || mode
+
+// Thứ tự mặc định, hiện trên thanh bước trong lúc BE đang tạo chuỗi.
+const DEFAULT_TRACK = [
+  LEARNING_PATH_MODES.FLASHCARD,
+  LEARNING_PATH_MODES.COPY_WORD,
+  LEARNING_PATH_MODES.COPY_SENTENCE,
+  LEARNING_PATH_MODES.DICTATION,
+].map((mode) => ({ key: mode, mode, label: modeName(mode) }))
 
 /**
  * Ôn tuần tự 4 bước cho 1 từ: Flash card -> Chép từ -> Chép câu -> Nghe viết.
@@ -79,114 +89,130 @@ const LearningPathContent = ({ source, wordKey, word, onCompleted, onClose }) =>
     finish(allResults)
   }
 
-  if (createState.isError) {
-    return (
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
-          {learningPathErrorMessage(createState.error)}
-        </p>
-        <div className="flex gap-3">
-          {createState.error?.status !== 404 && (
-            <PillButton variant="primary" onClick={start}>
-              Thử lại
-            </PillButton>
-          )}
-          <PillButton variant="secondary" onClick={onClose}>
-            Đóng
-          </PillButton>
-        </div>
-      </div>
-    )
-  }
-
-  if (!learningPath) {
-    return <p className="py-10 text-center text-sm text-gray-500 dark:text-neutral-400">Đang chuẩn bị bài ôn…</p>
-  }
-
-  if (summary) {
-    return (
-      <div className="flex flex-col gap-5">
-        <LearningPathSummary word={learningPath.word || word} result={summary} />
-        <PillButton variant="primary" fullWidth onClick={onClose}>
-          Xong
-        </PillButton>
-      </div>
-    )
-  }
-
-  // Đã làm hết bước, đang chốt kết quả (hoặc chốt lỗi cần thử lại).
-  if (saving) {
-    return (
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        {completeState.isError ? (
-          <>
-            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
-              {learningPathErrorMessage(completeState.error)}
-            </p>
-            <PillButton variant="primary" onClick={() => finish(results)}>
-              Lưu lại kết quả
-            </PillButton>
-          </>
-        ) : (
-          <p className="text-sm text-gray-500 dark:text-neutral-400">Đang lưu kết quả…</p>
-        )}
-      </div>
-    )
-  }
-
-  const step = steps[index]
-  if (!step) {
-    return (
-      <p className="py-10 text-center text-sm text-gray-500 dark:text-neutral-400">
-        Từ này chưa có bài ôn nào khả dụng.
-      </p>
-    )
-  }
+  const track = learningPath
+    ? steps.map((s) => ({ key: s.stepOrder, mode: s.mode, label: modeName(s.mode) }))
+    : DEFAULT_TRACK
+  // Chưa có chuỗi: chưa bước nào đang làm; đã làm hết (lưu/tổng kết): mọi bước đã xong.
+  const current = !learningPath ? -1 : saving || summary ? steps.length : index
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-semibold text-[#111827] dark:text-white">{modeName(step.mode)}</span>
-          <span className="text-gray-500 dark:text-neutral-400">
-            Bước {index + 1}/{steps.length}
-          </span>
-        </div>
-        <ProgressBar
-          progress={(index / steps.length) * 100}
-          heightClass="h-2"
-          trackColorClass="bg-slate-200 dark:bg-[#2A2A2A]"
-        />
+    <div className="flex flex-col gap-6">
+      {/* Header tự dựng: 2 cột bên cùng rộng (đệm | nút đóng) để chuỗi bước nằm đúng giữa. */}
+      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-start gap-2">
+        <span aria-hidden="true" />
+        {!createState.isError && track.length > 0 ? (
+          <LearningPathStepper steps={track} current={current} />
+        ) : (
+          <span />
+        )}
+        <IconButton type="button" variant="ghost" aria-label="Đóng" onClick={onClose}>
+          <X />
+        </IconButton>
       </div>
-
-      {step.mode === LEARNING_PATH_MODES.FLASHCARD ? (
-        <LearningPathFlashcardStep
-          key={step.stepOrder}
-          prompt={step.prompt || {}}
-          onRate={({ rating, reviewDurationMs }) =>
-            next({ stepOrder: step.stepOrder, mode: step.mode, rating, reviewDurationMs })
-          }
-        />
-      ) : (
-        <LearningPathTypingStep
-          key={step.stepOrder}
-          step={step}
-          source={source}
-          wordKey={wordKey}
-          onDone={next}
-          onSkip={() => next(null)}
-        />
-      )}
+      {renderBody()}
     </div>
   )
+
+  function renderBody() {
+    if (createState.isError) {
+      return (
+        <div className="flex flex-col items-center gap-4 py-6 text-center">
+          <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+            {learningPathErrorMessage(createState.error)}
+          </p>
+          <div className="flex gap-3">
+            {createState.error?.status !== 404 && (
+              <PillButton variant="primary" onClick={start}>
+                Thử lại
+              </PillButton>
+            )}
+            <PillButton variant="secondary" onClick={onClose}>
+              Đóng
+            </PillButton>
+          </div>
+        </div>
+      )
+    }
+
+    if (!learningPath) {
+      return (
+        <p className="py-10 text-center text-sm text-gray-500 dark:text-neutral-400">Đang chuẩn bị bài ôn…</p>
+      )
+    }
+
+    if (summary) {
+      return (
+        <div className="flex flex-col gap-5">
+          <LearningPathSummary word={learningPath.word || word} result={summary} />
+          <PillButton variant="primary" fullWidth onClick={onClose}>
+            Xong
+          </PillButton>
+        </div>
+      )
+    }
+
+    // Đã làm hết bước, đang chốt kết quả (hoặc chốt lỗi cần thử lại).
+    if (saving) {
+      return (
+        <div className="flex flex-col items-center gap-4 py-6 text-center">
+          {completeState.isError ? (
+            <>
+              <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+                {learningPathErrorMessage(completeState.error)}
+              </p>
+              <PillButton variant="primary" onClick={() => finish(results)}>
+                Lưu lại kết quả
+              </PillButton>
+            </>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-neutral-400">Đang lưu kết quả…</p>
+          )}
+        </div>
+      )
+    }
+
+    const step = steps[index]
+    if (!step) {
+      return (
+        <p className="py-10 text-center text-sm text-gray-500 dark:text-neutral-400">
+          Từ này chưa có bài ôn nào khả dụng.
+        </p>
+      )
+    }
+
+    return step.mode === LEARNING_PATH_MODES.FLASHCARD ? (
+      <LearningPathFlashcardStep
+        key={step.stepOrder}
+        prompt={step.prompt || {}}
+        onRate={({ rating, reviewDurationMs }) =>
+          next({
+            stepOrder: step.stepOrder,
+            mode: step.mode,
+            rating,
+            reviewDurationMs,
+          })
+        }
+      />
+    ) : (
+      <LearningPathTypingStep
+        key={step.stepOrder}
+        step={step}
+        source={source}
+        wordKey={wordKey}
+        onDone={next}
+        onSkip={() => next(null)}
+      />
+    )
+  }
 }
 
 const LearningPathModal = ({ open, onClose, source, wordKey, word, onCompleted }) => (
   <Modal
     open={open}
     onClose={onClose}
-    title={word ? `Học từ: ${word}` : "Học từ"}
-    description="Thẻ ghi nhớ → Chép từ → Chép câu → Nghe viết"
+    ariaLabel={word ? `Học từ ${word}` : "Học từ"}
+    showCloseButton={false}
+    bodyClassName="px-4 pt-4 md:px-5"
     className="z-[2000] md:max-w-lg"
   >
     {open && wordKey != null && (
