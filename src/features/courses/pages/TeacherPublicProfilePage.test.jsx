@@ -42,7 +42,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
       profile: {
         personalInfo: { cancel: "Hủy", save: "Lưu" },
         teacherProfile: {
-          verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
+          verifiedBadge: "Đã xác minh danh tính",
           settingsButton: "Cài đặt hồ sơ GV",
           nationality: "Quốc tịch",
           studentsInRoom: "{{enrolled}}/{{capacity}} học viên",
@@ -281,10 +281,10 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
   })
 
   it("shows the verification pill only for verified teachers", () => {
-    expect(renderPage()).not.toContain("Giảng viên được xác minh bởi Cat Speak")
+    expect(renderPage()).not.toContain("Đã xác minh danh tính")
 
     mocks.teacher = { ...mocks.teacher, isVerified: true }
-    expect(renderPage()).toContain("Giảng viên được xác minh bởi Cat Speak")
+    expect(renderPage()).toContain("Đã xác minh danh tính")
   })
 
   it("exposes the Trust Score badge with score/tier popover data", () => {

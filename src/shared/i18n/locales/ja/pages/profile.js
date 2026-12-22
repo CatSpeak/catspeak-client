@@ -89,7 +89,7 @@ export default {
     },
   },
   teacherProfile: {
-    verifiedBadge: "CatSpeak認定の講師",
+    verifiedBadge: "本人確認済み",
     defaultTeacherName: "講師",
     settingsButton: "講師プロフィール設定",
     studiedAt: "学歴",

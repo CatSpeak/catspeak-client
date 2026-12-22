@@ -24,7 +24,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
       courses: {
-        verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
+        verifiedBadge: "Đã xác minh danh tính",
         yearsExp: "{{count}} Năm KN",
         openClassesCount: "{{count}} lớp đang mở",
         lastUpdated: "Cập nhật lần cuối: {{time}}",
@@ -115,7 +115,7 @@ describe("ISS-62: TeacherCompetencyPage never fabricates profile data", () => {
     }
     const html = renderPage()
 
-    expect(html).toContain("Giảng viên được xác minh bởi Cat Speak")
+    expect(html).toContain("Đã xác minh danh tính")
     expect(html).toContain("5 Năm KN")
     expect(html).toContain("FMT:2026-11-20T00:00:00Z")
     const filled = html.match(/fill-amber-400/g) || []

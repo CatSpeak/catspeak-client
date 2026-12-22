@@ -1117,7 +1117,7 @@ export default {
     noResults: "クラスが見つかりません。",
   },
   student: {
-    verifiedTeacher: "認証済み講師",
+    verifiedTeacher: "本人確認済み",
     noClassesBadge: "クラス未定 / 近日開講",
     teacherPreviewNotice: "講師としてこのクラスをプレビューしています。一部の受講者向け操作は制限される場合があります。",
     teacherReviews: "{{count}} 件のレビュー",
@@ -1195,7 +1195,7 @@ export default {
     noTeachersFound: "講師が見つかりません",
     noTeachersFoundDesc: "検索キーワードや科目のフィルターを変更してみてください。",
     defaultTeacherHeadline: "語学講師",
-    verifiedBadge: "Cat Speak 認証講師",
+    verifiedBadge: "本人確認済み",
     sendMessage: "メッセージを送る",
     follow: "フォロー",
     following: "フォロー中",
@@ -2850,7 +2850,7 @@ export default {
     teachingLanguageRole: "{{language}}講師",
     teachingExperienceDuration: "経験{{years}}年",
     teachingExperienceDurationSingular: "経験{{years}}年",
-    verifiedTeacher: "CatSpeak認定講師",
+    verifiedTeacher: "本人確認済み",
     defaultTeacherTitle: "上級言語講師",
     defaultTeacherBio:
       "国際言語コミュニケーショントレーニングを専門とする経験豊富な講師。全国で8年以上の法人・学生向けの指導経験。",

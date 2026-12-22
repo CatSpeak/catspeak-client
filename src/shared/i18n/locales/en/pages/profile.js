@@ -89,7 +89,7 @@ export default {
     },
   },
   teacherProfile: {
-    verifiedBadge: "Teacher verified by CatSpeak",
+    verifiedBadge: "Identity verified",
     defaultTeacherName: "Teacher",
     settingsButton: "Teacher profile settings",
     studiedAt: "Studied at",

@@ -87,7 +87,7 @@ export default {
     },
   },
   teacherProfile: {
-    verifiedBadge: "CatSpeak认证教师",
+    verifiedBadge: "已实名认证",
     defaultTeacherName: "教师",
     settingsButton: "教师资料设置",
     studiedAt: "就读于",

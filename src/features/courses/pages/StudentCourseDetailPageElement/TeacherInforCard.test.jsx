@@ -52,8 +52,8 @@ describe("Shared course and class instructor", () => {
   })
 
   it("uses the teacher profile verification flag when class data omits it", () => {
-    expect(renderCard()).toContain("Giảng viên đã xác minh")
-    expect(renderCard({ isVerified: false })).not.toContain("Giảng viên đã xác minh")
+    expect(renderCard()).toContain("Đã xác minh danh tính")
+    expect(renderCard({ isVerified: false })).not.toContain("Đã xác minh danh tính")
   })
 
   it("keeps the teacher title visible without a bio and does not expose their email", () => {

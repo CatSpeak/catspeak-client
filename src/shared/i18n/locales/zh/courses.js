@@ -1063,7 +1063,7 @@ export default {
     noResults: "未找到班级。"
   },
   student: {
-    verifiedTeacher: "已认证教师",
+    verifiedTeacher: "已实名认证",
     noClassesBadge: "暂无课程 / 即将开放",
     teacherPreviewNotice: "您正在以教师身份预览此班级，部分学生操作可能受到限制。",
     teacherReviews: "{{count}} 条评价",
@@ -1139,7 +1139,7 @@ export default {
     noTeachersFound: "未找到教师",
     noTeachersFoundDesc: "请尝试调整搜索关键词或科目筛选条件。",
     defaultTeacherHeadline: "语言教师",
-    verifiedBadge: "Cat Speak 认证教师",
+    verifiedBadge: "已实名认证",
     sendMessage: "发私信",
     follow: "关注",
     following: "已关注",
@@ -2726,7 +2726,7 @@ export default {
     teachingLanguageRole: "{{language}}教师",
     teachingExperienceDuration: "{{years}}年经验",
     teachingExperienceDurationSingular: "{{years}}年经验",
-    verifiedTeacher: "CatSpeak 认证讲师",
+    verifiedTeacher: "已实名认证",
     defaultTeacherTitle: "高级语言讲师",
     defaultTeacherBio: "富有国际标准语言反射沟通培训经验的讲师。拥有8年以上企业及全国学员授课经验。",
     includedDocs: "包含全套资料与结业证书",

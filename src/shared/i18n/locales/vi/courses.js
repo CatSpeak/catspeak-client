@@ -1125,7 +1125,7 @@ export default {
     noResults: "Không tìm thấy lớp học.",
   },
   student: {
-    verifiedTeacher: "Giảng viên đã xác minh",
+    verifiedTeacher: "Đã xác minh danh tính",
     noClassesBadge: "Chưa có lớp / Sắp mở",
     teacherPreviewNotice:
       "Bạn đang xem trước lớp với tư cách giảng viên. Một số thao tác của học viên có thể bị hạn chế.",
@@ -1205,7 +1205,7 @@ export default {
     noTeachersFound: "Không tìm thấy giảng viên",
     noTeachersFoundDesc: "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc môn học.",
     defaultTeacherHeadline: "Giảng viên ngôn ngữ",
-    verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
+    verifiedBadge: "Đã xác minh danh tính",
     sendMessage: "Nhắn tin",
     follow: "Theo dõi",
     following: "Đang theo dõi",
@@ -2865,7 +2865,7 @@ export default {
     teachingLanguageRole: "Giảng viên tiếng {{language}}",
     teachingExperienceDuration: "{{years}} năm kinh nghiệm",
     teachingExperienceDurationSingular: "{{years}} năm kinh nghiệm",
-    verifiedTeacher: "Giảng viên được xác minh bởi Catspeak",
+    verifiedTeacher: "Đã xác minh danh tính",
     defaultTeacherTitle: "Giảng Viên Ngôn Ngữ Cao Cấp",
     defaultTeacherBio:
       "Giảng viên giàu kinh nghiệm huấn luyện giao tiếp phản xạ ngôn ngữ chuẩn quốc tế. Hơn 8 năm kinh nghiệm giảng dạy cho các doanh nghiệp và học viên trên toàn quốc.",

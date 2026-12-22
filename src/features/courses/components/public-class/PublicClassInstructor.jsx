@@ -91,8 +91,8 @@ const PublicClassInstructor = ({ teacher: instructor, onContact, isContacting })
                 <BadgeCheck
                   size={18}
                   role="img"
-                  aria-label={pc.verifiedTeacher || "Giảng viên đã xác minh"}
-                  className="shrink-0 text-cath-red-700 dark:text-[#FF6B6B]"
+                  aria-label={pc.verifiedTeacher || "Đã xác minh danh tính"}
+                  className="shrink-0 text-slate-400 dark:text-gray-500"
                 />
               )}
             </h2>

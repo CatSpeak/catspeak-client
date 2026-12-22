@@ -209,15 +209,6 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
             />
           )}
           <div className="absolute inset-0 bg-black/10 dark:bg-black/30" />
-          {teacher?.isVerified && (
-            <div className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#990011] px-3 py-1.5 text-xs font-bold text-white shadow-md dark:bg-[#B20514]">
-              <BadgeCheck size={14} />
-              <span>
-                {t?.profile?.teacherProfile?.verifiedBadge ||
-                  "Giảng viên được xác minh bởi Cat Speak"}
-              </span>
-            </div>
-          )}
           {isOwnProfile && (
             <>
               <button
@@ -357,6 +348,25 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                       <Globe size={14} className="shrink-0" />
                       {t?.profile?.teacherProfile?.nationality || "Quốc tịch"}:{" "}
                       {getCountryLabel(teacher.country, teacher.country, language)}
+                    </span>
+                  )}
+                  {(headlineText || teacher?.school || teacher?.country) &&
+                    teacher?.isVerified && (
+                      <span className="hidden text-slate-300 dark:text-gray-600 sm:inline">
+                        |
+                      </span>
+                    )}
+                  {teacher?.isVerified && (
+                    <span className="inline-flex items-center gap-1">
+                      <BadgeCheck
+                        size={14}
+                        className="shrink-0 text-slate-400 dark:text-gray-500"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t?.profile?.teacherProfile?.verifiedBadge ||
+                          "Đã xác minh danh tính"}
+                      </span>
                     </span>
                   )}
                 </div>

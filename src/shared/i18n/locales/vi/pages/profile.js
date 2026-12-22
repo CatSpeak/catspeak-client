@@ -90,7 +90,7 @@ export default {
     },
   },
   teacherProfile: {
-    verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
+    verifiedBadge: "Đã xác minh danh tính",
     defaultTeacherName: "Giảng viên",
     settingsButton: "Cài đặt hồ sơ GV",
     studiedAt: "Học tại",

@@ -1118,7 +1118,7 @@ export default {
     noResults: "No classes found.",
   },
   student: {
-    verifiedTeacher: "Verified teacher",
+    verifiedTeacher: "Identity verified",
     noClassesBadge: "No classes yet / Coming soon",
     teacherPreviewNotice:
       "You are previewing this class as the teacher. Some student actions may be limited.",
@@ -1197,7 +1197,7 @@ export default {
     noTeachersFound: "No teachers found",
     noTeachersFoundDesc: "Try adjusting your search terms or subject filter.",
     defaultTeacherHeadline: "Language Teacher",
-    verifiedBadge: "Teacher verified by Cat Speak",
+    verifiedBadge: "Identity verified",
     sendMessage: "Message",
     follow: "Follow",
     following: "Following",
@@ -2851,7 +2851,7 @@ export default {
     teachingLanguageRole: "{{language}} teacher",
     teachingExperienceDuration: "{{years}} years of experience",
     teachingExperienceDurationSingular: "{{years}} year of experience",
-    verifiedTeacher: "Verified Instructor by CatSpeak",
+    verifiedTeacher: "Identity verified",
     defaultTeacherTitle: "Senior Language Instructor",
     defaultTeacherBio:
       "Experienced instructor specializing in international language communication training. Over 8 years of corporate and student teaching experience nationwide.",

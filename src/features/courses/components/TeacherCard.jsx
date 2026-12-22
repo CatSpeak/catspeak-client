@@ -1,8 +1,7 @@
 import React, { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { Check, ChevronRight, GraduationCap, Star, Users } from "lucide-react"
+import { ChevronRight, GraduationCap, Star, Users } from "lucide-react"
 import FluentCard from "@/shared/components/ui/FluentCard"
-import Badge from "@/shared/components/ui/indicators/Badge"
 import { M3_MOTION } from "@/shared/constants/motion"
 import { getDisplayLocale } from "@/shared/utils/dateUtils"
 import { formatCountUnit } from "@/shared/utils/pluralize"
@@ -154,12 +153,6 @@ const TeacherCard = ({
             <h3 className="min-w-0 text-base font-bold text-[color:var(--cath-text-primary)] [overflow-wrap:anywhere]">
               {name}
             </h3>
-            {teacher.isVerified === true && (
-              <Badge variant="emerald-solid" className="size-4 !px-0" title={t?.verifiedTeacher || "Đã xác minh"}>
-                <Check size={12} aria-hidden="true" />
-                <span className="sr-only">{t?.verifiedTeacher || "Đã xác minh"}</span>
-              </Badge>
-            )}
           </div>
           <p className="text-sm text-secondary [overflow-wrap:anywhere]">{headline}</p>
           <div className="flex flex-wrap items-center gap-2 text-sm text-secondary">
