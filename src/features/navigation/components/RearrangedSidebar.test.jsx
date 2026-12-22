@@ -187,12 +187,12 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       "Quản lý voucher",
       "Thống kê",
       "Góc tự học",
-      "Ngân hà từ vựng",
       "Lịch học",
       "Sự kiện của tôi",
     ]) {
       expect(findLink(label), label).toBeTruthy()
     }
+    expect(findLink("Ngân hà từ vựng")).toBeUndefined()
   })
 
   it("shows count pills, formatted points and indicator dots", () => {

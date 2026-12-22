@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import IconButton from "@/shared/components/ui/buttons/IconButton";
 import { useLanguage } from "@/shared/context/LanguageContext";
+import LearnStateBadge from "./LearnStateBadge";
 import dayjs from "dayjs";
 
 const langMap = {
@@ -49,9 +50,11 @@ export const VocabularyGridCard = ({ word, onPlayAudio, onDelete }) => {
               {mappedLang}
             </div>
           </div>
-          <IconButton variant="ghost" size="xs" onClick={() => onDelete(word)}>
-            <Trash2 className="w-5 h-5" />
-          </IconButton>
+          {onDelete && (
+            <IconButton variant="ghost" size="xs" onClick={() => onDelete(word)}>
+              <Trash2 className="w-5 h-5" />
+            </IconButton>
+          )}
         </div>
 
         <div className="flex items-center gap-1">
@@ -68,6 +71,7 @@ export const VocabularyGridCard = ({ word, onPlayAudio, onDelete }) => {
           <div className="bg-[#F3F4F6] dark:bg-[#272727] border border-[#D1D5DB] dark:border-[#3F3F3F] text-[#4B5563] dark:text-neutral-300 text-xs uppercase px-2 py-0.5 font-semibold rounded shrink-0">
             {type ? v?.[type] || type : v?.noun || "Danh từ"}
           </div>
+          <LearnStateBadge state={word.learnState} />
           {word.teacherNote && (
             <div className="flex items-center gap-1 bg-[#FFF7ED] dark:bg-amber-950/40 border border-[#FED7AA] dark:border-amber-800 text-[#C2410C] dark:text-amber-300 text-xs px-2 py-0.5 font-semibold rounded shrink-0">
               <GraduationCap className="w-3 h-3 shrink-0" />

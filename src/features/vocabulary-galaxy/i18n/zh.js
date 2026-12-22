@@ -39,6 +39,8 @@ export default {
   openNotebook: "打开词汇本",
   legend: "状态",
   clickToLearn: "（点击学习）",
+  learnWord: "学习单词",
+  learned: "已学习",
   useMock: "使用模拟数据",
   mockNotice:
     "模拟数据模式 — AI API staging 基础设施故障（Cloudflare 1033）。点击任意星标即可模拟学习该词。",

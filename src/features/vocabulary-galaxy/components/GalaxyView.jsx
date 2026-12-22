@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
+  Check,
   Maximize2,
   Minimize2,
   Pause,
@@ -19,6 +20,7 @@ import { GALAXY_STATE_COLORS, GALAXY_STATE_LABELS } from "../core/galaxyState"
 import { GALAXY_CLUSTERS, MOCK_GALAXY_WORDS } from "../mocks/mockGalaxyData"
 
 const SHOW_STATS = import.meta.env.DEV
+const EMPTY_SET = new Set()
 
 /**
  * Ngân hà từ vựng (FE-01). Dữ liệu vào qua props -> S4 chỉ cần thay `words`/`clusters` bằng API thật.
@@ -29,6 +31,8 @@ const GalaxyView = ({
   words = MOCK_GALAXY_WORDS,
   clusters = GALAXY_CLUSTERS,
   onWordClick = null,
+  onLearnWord = null,
+  learnedIds = EMPTY_SET,
   showLegend = true,
   compact = false,
   className = "",
@@ -246,11 +250,8 @@ const GalaxyView = ({
               </IconButton>
             )}
 
-            <div className="flex items-center justify-between gap-2 pr-4">
-              <div className="text-2xl sm:text-3xl md:text-4xl font-bold">
-                {activeWord.word}
-              </div>
-              <span className="text-xs text-white/40">#{activeWord.id}</span>
+            <div className="pr-6 text-2xl sm:text-3xl md:text-4xl font-bold">
+              {activeWord.word}
             </div>
             <div className="mt-1 text-sm text-cyan-200/80">
               {activeWord.pinyin}
@@ -258,29 +259,53 @@ const GalaxyView = ({
             <div className="mt-2 border-t border-white/15 pt-2 text-sm">
               {activeWord.meaning}
             </div>
-            {activeCluster && (
-              <div className="mt-2 flex items-center gap-1 text-xs text-white/60">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: activeCluster.color }}
-                />
-                {activeCluster.label}
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-2">
+                {activeCluster && (
+                  <div className="flex items-center gap-1 text-xs text-white/60">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: activeCluster.color }}
+                    />
+                    <span className="truncate">{activeCluster.label}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-1 text-xs text-white/80">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{
+                      background: GALAXY_STATE_COLORS[activeWord.aState ?? 0],
+                    }}
+                  />
+                  {stateLabel(activeWord.aState ?? 0)}
+                </div>
               </div>
-            )}
-            <div className="mt-2 flex items-center gap-1 text-xs text-white/80">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{
-                  background: GALAXY_STATE_COLORS[activeWord.aState ?? 0],
-                }}
-              />
-              {stateLabel(activeWord.aState ?? 0)}
 
-              {onWordClick && (
-                <span className="ml-auto text-xs text-white/50">
-                  {g.clickToLearn || "(bấm để học)"}
-                </span>
-              )}
+              {/* Nút Học từ cho từ chưa học; học xong (learnedIds do trang quản lý) chuyển sang "Đã học" */}
+              {onLearnWord &&
+                ((activeWord.aState ?? 0) === 0 ? (
+                  <PillButton
+                    variant="primary"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onLearnWord(activeWord)
+                    }}
+                    className="shrink-0"
+                  >
+                    {g.learnWord || "Học từ"}
+                  </PillButton>
+                ) : (
+                  learnedIds.has(activeWord.id) && (
+                    <PillButton
+                      variant="transparent"
+                      startIcon={<Check />}
+                      disabled
+                      className="shrink-0"
+                    >
+                      {g.learned || "Đã học"}
+                    </PillButton>
+                  )
+                ))}
             </div>
           </div>
         )}

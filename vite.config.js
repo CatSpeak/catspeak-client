@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react"
 import fs from "fs"
 import path from "path"
 import { fileURLToPath } from "url"
+import { handleMockRequest } from "./scripts/mock-server.mjs"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -68,7 +69,8 @@ const R2_TARGET =
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  // Load .env.development.local vars into process.env (for server-side plugins)
+  // Load env vars into process.env (for server-side plugins).
+  // Do NOT create .env.development.local for dev mode switches; use `npm run dev:mock` (`--mode mock`) instead.
   const env = loadEnv(mode, process.cwd(), "")
   Object.assign(process.env, env)
 
@@ -90,8 +92,33 @@ export default defineConfig(({ mode }) => {
   const socialSecure = socialOrigin.startsWith("https://")
   const coreSecure = coreOrigin.startsWith("https://")
 
+  // `npm run dev:mock` (or VITE_MOCK_API=true): answer /api and /hubs from the
+  // local mock server before they reach the proxy rules below.
+  const useMockApi = mode === "mock" || env.VITE_MOCK_API === "true"
+  const mockApiPlugin = {
+    name: "catspeak-mock-api",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = req.url || ""
+        if (url.startsWith("/api") || url.startsWith("/hubs")) {
+          // Rewrite /api/social -> /api to match the social proxy rewrite
+          if (url.startsWith("/api/social")) {
+            req.url = url.replace(/^\/api\/social/, "/api")
+          }
+          Promise.resolve(handleMockRequest(req, res)).catch(next)
+          return
+        }
+        next()
+      })
+    },
+  }
+
   return {
-    plugins: [react(), selfHostTinyMcePlugin()],
+    plugins: [
+      react(),
+      selfHostTinyMcePlugin(),
+      ...(useMockApi ? [mockApiPlugin] : []),
+    ],
     optimizeDeps: {
       // mediapipe wasm uses Emscripten Module['arguments'] which esbuild
       // incorrectly minifies to plain `arguments_` causing

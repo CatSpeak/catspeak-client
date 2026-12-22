@@ -3,6 +3,8 @@ export default {
     title: "Vocabulary Notebook",
     subtitle: "Store and review all your saved vocabulary from conversations and room scripts.",
     reviewNow: "Review Now",
+    viewList: "List view",
+    viewGrid: "Grid view",
     wordCount: "{{count}} words",
     
     filters: {
@@ -36,10 +38,15 @@ export default {
       titleEmpty: "Your vocabulary notebook is empty",
       descEmpty: "You haven't saved any words yet. Go back to the interactive scripts and select \"Save\" to add words to your notebook.",
       exploreBtn: "Explore Scripts",
+      titleLearned: "No learned words yet",
+      descLearned: "Learn words in the Vocabulary Galaxy: click a star and choose \"Learn word\". Learned words appear here so you can review them.",
+      galaxyBtn: "Open Vocabulary Galaxy",
       
       titleSearch: "No results found",
       descSearch: "There are no words matching your search criteria and filters.",
-      clearBtn: "Clear filters"
+      clearBtn: "Clear filters",
+      titleCommunity: "You haven't saved any {{language}} words yet",
+      descCommunity: "Words you saved in other communities are still in your notebook. Switch community in the top bar to see them, or save new words from {{language}} scripts.",
     },
     
     deleteModal: {

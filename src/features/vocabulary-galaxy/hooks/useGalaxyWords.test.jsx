@@ -30,6 +30,9 @@ const jsonResponse = (body) =>
     headers: { "Content-Type": "application/json" },
   })
 
+// Trạng thái học của user (PostgreSQL); đặt false để giả lập API trạng thái lỗi.
+let vocabStateOk = true
+
 const fetchMock = vi.fn(async (input) => {
   const url = new URL(
     typeof input === "string" ? input : input.url,
@@ -44,6 +47,16 @@ const fetchMock = vi.fn(async (input) => {
       totalCount: 2,
       limit: 200,
       nextCursor: null,
+      hasMore: false,
+    })
+  }
+  if (url.pathname.endsWith("/vocabulary-state/all")) {
+    if (!vocabStateOk) return new Response("boom", { status: 500 })
+    return jsonResponse({
+      items: [{ sourceWordKey: "1", state: 1, stability: 0.4, reps: 1 }],
+      totalCount: 1,
+      take: 500,
+      skip: 0,
       hasMore: false,
     })
   }
@@ -71,6 +84,7 @@ const requestedPaths = () =>
   })
 
 beforeEach(() => {
+  vocabStateOk = true
   fetchMock.mockClear()
   vi.stubGlobal("fetch", fetchMock)
   store.dispatch(baseApi.util.resetApiState())
@@ -120,12 +134,30 @@ describe("useGalaxyWords chia theo cộng đồng", () => {
     expect(paths.some((p) => p.includes("/v1/flashcards"))).toBe(false)
   })
 
+  it("cộng đồng en: ghép trạng thái học từ vocabulary-state theo slug", async () => {
+    const result = await renderGalaxy("en")
+
+    expect(result.words.map((w) => w.aState)).toEqual([1, 0])
+    expect(
+      requestedPaths().some((p) => p.includes("/vocabulary-state/all") && p.includes("source=system")),
+    ).toBe(true)
+  })
+
+  it("cộng đồng en: API trạng thái lỗi thì vẫn hiện Galaxy, mọi từ Chưa học", async () => {
+    vocabStateOk = false
+    const result = await renderGalaxy("en")
+
+    expect(result.status).toBe("ready")
+    expect(result.words.map((w) => w.aState)).toEqual([0, 0])
+  })
+
   it("cộng đồng zh: chỉ đọc thẻ Gia sư AI, không lấy Word Atlas tiếng Anh", async () => {
     const result = await renderGalaxy("zh")
 
     expect(result.status).toBe("ready")
     expect(result.words.map((w) => w.word)).toEqual(["米饭"])
     expect(requestedPaths().some((p) => p.includes("/v1/system-vocabulary"))).toBe(false)
+    expect(requestedPaths().some((p) => p.includes("/vocabulary-state"))).toBe(false)
   })
 
   it.each(["ja", "vi"])("cộng đồng %s: chưa có nguồn, không gọi API", async (community) => {

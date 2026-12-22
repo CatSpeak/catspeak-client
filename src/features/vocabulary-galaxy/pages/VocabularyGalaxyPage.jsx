@@ -1,10 +1,10 @@
-import React, { Suspense, lazy, useState } from "react"
+import React, { Suspense, lazy, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { BookOpen, Orbit, Sparkles } from "lucide-react"
 import { motion as Motion, useReducedMotion } from "framer-motion"
-import { FEATURES } from "@/shared/config/featureFlags"
+// import { FEATURES } from "@/shared/config/featureFlags"
 import { getTabTransition, tabContentVariants } from "@/shared/constants/motion"
-import DueReminderBanner from "@/features/vocabulary-practice/components/DueReminderBanner"
+// import DueReminderBanner from "@/features/vocabulary-practice/components/DueReminderBanner"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import PageTitle from "@/shared/components/ui/PageTitle"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -14,7 +14,10 @@ import GalaxyLoading from "../components/GalaxyLoading"
 import GalaxyStatePanel from "../components/GalaxyStatePanel"
 import { useGalaxyWords } from "../hooks/useGalaxyWords"
 import { useGalaxyWordsMock } from "../hooks/useGalaxyWordsMock"
-import { isFlashcardSource } from "../core/galaxySources"
+// import { isFlashcardSource } from "../core/galaxySources"
+import { GALAXY_SOURCE } from "../core/galaxySources"
+import LearningPathModal from "@/features/interactive-script/components/learning-path/LearningPathModal"
+import { LEARNING_PATH_SOURCE } from "@/features/interactive-script/api/learningPathApi"
 
 // Lazy-load WebGL engine in parallel with data fetching so entry bundle remains light
 const galaxyViewPromise = import("../components/GalaxyView")
@@ -72,7 +75,36 @@ const VocabularyGalaxyPage = () => {
   const real = useGalaxyWords({ enabled: !useMock, community })
   const mock = useGalaxyWordsMock({ enabled: useMock })
 
-  const data = useMock ? mock : real
+  // Nút "Học từ": từ Word Atlas mở learning path ôn 4 bước, học xong mới chuyển "Đang học";
+  // nguồn thẻ ghi nhớ (zh) và mock chưa có API ôn 1 từ nên chuyển trạng thái ngay tại chỗ.
+  // Word Atlas: trạng thái thật đọc lại từ vocabulary-state sau khi learning path `complete`;
+  // learnedIds chỉ để sao/nút "Đã học" đổi ngay, không phải chờ tải lại.
+  const [learnedIds, setLearnedIds] = useState(() => new Set())
+  const [learningPathWord, setLearningPathWord] = useState(null)
+  const realWords = useMemo(
+    () =>
+      learnedIds.size === 0
+        ? real.words
+        : real.words?.map((w) =>
+            learnedIds.has(w.id) && (w.aState ?? 0) === 0
+              ? { ...w, aState: 1 }
+              : w,
+          ),
+    [real.words, learnedIds],
+  )
+
+  const data = useMock ? mock : { ...real, words: realWords }
+
+  const markLearned = (id) => setLearnedIds((prev) => new Set(prev).add(id))
+
+  const handleLearnWord = (word) => {
+    if (useMock) {
+      mock.markStudied(word.id)
+      return markLearned(word.id)
+    }
+    if (real.source === GALAXY_SOURCE.SYSTEM) return setLearningPathWord(word)
+    markLearned(word.id)
+  }
 
   const viewTabs = [
     { id: VIEW_GALAXY, 
@@ -140,11 +172,13 @@ const VocabularyGalaxyPage = () => {
           direction={-1}
           animateOnMount={initialView !== VIEW_GALAXY}
         >
+          {/* Tạm ẩn banner nhắc ôn tập
           {!useMock && FEATURES.vocabPractice && isFlashcardSource(real.source) && (
             <div className="px-4 py-3 empty:hidden">
               <DueReminderBanner />
             </div>
           )}
+          */}
           <div className="flex flex-1 flex-col p-4">
             {data.status === "loading" && <GalaxyLoading />}
             {(data.status === "empty" ||
@@ -171,7 +205,8 @@ const VocabularyGalaxyPage = () => {
                 <GalaxyView
                   words={data.words}
                   clusters={data.clusters}
-                  onWordClick={useMock ? mock.markStudied : null}
+                  onLearnWord={handleLearnWord}
+                  learnedIds={learnedIds}
                   className="min-h-[420px] flex-1"
                 />
               </Suspense>
@@ -179,6 +214,15 @@ const VocabularyGalaxyPage = () => {
           </div>
         </ViewPane>
       )}
+
+      <LearningPathModal
+        open={Boolean(learningPathWord)}
+        onClose={() => setLearningPathWord(null)}
+        source={LEARNING_PATH_SOURCE.SYSTEM}
+        wordKey={learningPathWord?.slug ?? learningPathWord?.word}
+        word={learningPathWord?.word}
+        onCompleted={() => markLearned(learningPathWord.id)}
+      />
     </div>
   )
 }

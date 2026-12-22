@@ -120,7 +120,6 @@ export const workspaceGroups = [
         icon: ClipboardCheck,
       },
       { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
-      vocabularyNavItem,
       {
         key: "classSchedule",
         path: "/workspace/schedule",

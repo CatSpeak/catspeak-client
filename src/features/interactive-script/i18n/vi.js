@@ -3,6 +3,8 @@ export default {
     title: "Sổ từ vựng",
     subtitle: "Lưu trữ và ôn tập toàn bộ từ vựng đã lưu trong các buổi trò chuyện và script phòng học.",
     reviewNow: "Ôn tập ngay",
+    viewList: "Danh sách",
+    viewGrid: "Lưới",
     wordCount: "{{count}} từ",
     
     filters: {
@@ -36,10 +38,15 @@ export default {
       titleEmpty: "Sổ từ vựng của bạn đang trống",
       descEmpty: "Bạn chưa lưu từ vựng nào. Hãy quay lại các kịch bản tương tác và chọn \"Lưu từ\" để thêm vào sổ từ vựng của bạn.",
       exploreBtn: "Khám phá kịch bản",
+      titleLearned: "Chưa có từ nào đã học",
+      descLearned: "Học từ trên Ngân hà từ vựng: bấm vào một ngôi sao rồi chọn \"Học từ\". Từ đã học sẽ hiện ở đây để bạn ôn lại.",
+      galaxyBtn: "Mở Ngân hà từ vựng",
       
       titleSearch: "Không tìm thấy kết quả",
       descSearch: "Không có từ vựng nào khớp với điều kiện tìm kiếm và bộ lọc của bạn.",
-      clearBtn: "Xóa bộ lọc"
+      clearBtn: "Xóa bộ lọc",
+      titleCommunity: "Bạn chưa lưu từ {{language}} nào",
+      descCommunity: "Những từ bạn lưu ở cộng đồng khác vẫn nằm trong sổ. Đổi cộng đồng ở thanh trên cùng để xem, hoặc lưu từ mới trong các kịch bản {{language}}.",
     },
     
     deleteModal: {

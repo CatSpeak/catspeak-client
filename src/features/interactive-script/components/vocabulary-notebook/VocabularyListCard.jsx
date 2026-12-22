@@ -3,6 +3,7 @@ import { Volume2, Trash2, GraduationCap, Link2, Calendar, Book } from 'lucide-re
 import IconButton from '@/shared/components/ui/buttons/IconButton';
 import Divider from '@/shared/components/ui/Divider';
 import { useLanguage } from '@/shared/context/LanguageContext';
+import LearnStateBadge from './LearnStateBadge';
 import dayjs from 'dayjs';
 
 const langMap = {
@@ -31,6 +32,7 @@ export const VocabularyListCard = ({ word, onPlayAudio, onDelete }) => {
               {type ? (v?.[type] || type) : (v?.noun || 'Danh từ')}
             </div>
             <div className='bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 text-[#1D4ED8] dark:text-blue-300 text-xs uppercase px-2 py-0.5 font-semibold rounded'>{mappedLang}</div>
+            <LearnStateBadge state={word.learnState} />
           </div>
           <div className="flex items-center gap-2">
             {ipa && <span className="text-[#4b5563] dark:text-neutral-300 font-mono text-sm px-2 py-1 bg-[#F3F4F6] dark:bg-[#272727] rounded-md">{ipa}</span>}
@@ -45,13 +47,15 @@ export const VocabularyListCard = ({ word, onPlayAudio, onDelete }) => {
           <p className="text-lg font-medium text-gray-800 dark:text-neutral-100">{word.meaning}</p>
         </div>
 
-        <IconButton
-          variant="outline"
-          size="xs"
-          onClick={() => onDelete(word)}
-        >
-          <Trash2 className="w-5 h-5" />
-        </IconButton>
+        {onDelete && (
+          <IconButton
+            variant="outline"
+            size="xs"
+            onClick={() => onDelete(word)}
+          >
+            <Trash2 className="w-5 h-5" />
+          </IconButton>
+        )}
       </div>
 
       {example && (

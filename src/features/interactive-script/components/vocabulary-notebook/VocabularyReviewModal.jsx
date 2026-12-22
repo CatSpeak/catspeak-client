@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import {
   ArrowLeft,
   ArrowRight,
@@ -46,7 +46,11 @@ const formatPhonetic = (word) => {
  * ISS-52: client-side flashcard review built from the saved vocabulary list
  * already loaded by /interactive-vocabulary.
  */
-const VocabularyReviewModal = ({ open, onClose, words = [], onPlayAudio }) => {
+/**
+ * @param {(word, kind: "mastered"|"again", reviewDurationMs: number) => void} [onMark]
+ *   gọi mỗi lần chấm 1 thẻ, để trang ghi kết quả ôn lên BE.
+ */
+const VocabularyReviewModal = ({ open, onClose, words = [], onPlayAudio, onMark }) => {
   const { t } = useLanguage()
   const copy = t.vocabularyNotebook?.reviewModal || {}
 
@@ -92,9 +96,16 @@ const VocabularyReviewModal = ({ open, onClose, words = [], onPlayAudio }) => {
     setIsFlipped((prev) => !prev)
   }, [])
 
+  // Mốc bắt đầu thẻ hiện tại để tính reviewDurationMs.
+  const cardStartedAt = useRef(0)
+  useEffect(() => {
+    cardStartedAt.current = performance.now()
+  }, [currentIndex, open])
+
   const markCard = useCallback(
     (kind) => {
       if (!currentWordId) return
+      onMark?.(currentWord, kind, Math.round(performance.now() - cardStartedAt.current))
       if (kind === "mastered") {
         setMasteredIds((prev) =>
           prev.includes(currentWordId) ? prev : [...prev, currentWordId],
@@ -116,7 +127,7 @@ const VocabularyReviewModal = ({ open, onClose, words = [], onPlayAudio }) => {
         )
       }
     },
-    [currentWordId, deck.length, isLastCard],
+    [currentWordId, currentWord, deck.length, isLastCard, onMark],
   )
 
   const handleShuffle = useCallback(() => {
@@ -252,7 +263,8 @@ const VocabularyReviewModal = ({ open, onClose, words = [], onPlayAudio }) => {
     }
 
     const language = getWordLanguage(currentWord)
-    const partOfSpeech = currentWord.partOfSpeech || currentWord.type
+    const partOfSpeech =
+      currentWord.partOfSpeech || currentWord.type || currentWord.pos
     const phonetic = formatPhonetic(currentWord)
     const example = currentWord.exampleSentence || currentWord.example
     const progressLabel = (

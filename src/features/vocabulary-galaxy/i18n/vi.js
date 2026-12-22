@@ -39,6 +39,8 @@ export default {
   openNotebook: "Mở Sổ từ vựng",
   legend: "Trạng thái",
   clickToLearn: "(bấm để học)",
+  learnWord: "Học từ",
+  learned: "Đã học",
   useMock: "Dùng dữ liệu giả lập",
   mockNotice:
     "Chế độ dữ liệu giả lập — AI API staging đang lỗi hạ tầng (Cloudflare 1033). Bấm vào một ngôi sao để giả lập học từ.",

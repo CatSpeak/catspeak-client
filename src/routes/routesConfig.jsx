@@ -1196,9 +1196,11 @@ const routesConfig = [
                       handle: { flush: true, noBottomPadding: true },
                       element: (
                         <WorkspaceGuestGate feature="vocabulary">
-                          <LazyRoute>
-                            <VocabularyGalaxyPage />
-                          </LazyRoute>
+                          <RoleGuard allowedRoles={["Student"]} fallbackMode="notFound">
+                            <LazyRoute>
+                              <VocabularyGalaxyPage />
+                            </LazyRoute>
+                          </RoleGuard>
                         </WorkspaceGuestGate>
                       ),
                     },

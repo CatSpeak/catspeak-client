@@ -39,6 +39,8 @@ export default {
   openNotebook: "単語帳を開く",
   legend: "状態",
   clickToLearn: "（クリックで学習）",
+  learnWord: "単語を学ぶ",
+  learned: "学習済み",
   useMock: "モックデータを使う",
   mockNotice:
     "モックデータモード — AI API staging のインフラ障害（Cloudflare 1033）。星をクリックして学習をシミュレートできます。",
