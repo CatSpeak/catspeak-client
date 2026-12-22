@@ -26,6 +26,7 @@ import HighlightedText from "@/features/news/components/HighlightedText"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import PostHeader from "./PostHeader"
 import PostActionBar from "./PostActionBar"
+import PostDetailModal from "./PostDetailModal"
 import ReactionStackedBadges from "@/features/news/components/ReactionStackedBadges"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { formatCountUnit } from "@/shared/utils/pluralize"
@@ -47,6 +48,7 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
+  const [detailModalPost, setDetailModalPost] = useState(null)
   const { user, isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()
   const [reportPost, { isLoading: isReporting }] = useReportPostMutation()
@@ -198,6 +200,22 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
     triggerShare(e, post)
   }
 
+  const handleOpenPostDetailModal = (e, targetPost = post) => {
+    if (
+      e &&
+      (e.defaultPrevented ||
+        (e.button !== undefined && e.button !== 0) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey)
+    ) {
+      return
+    }
+    e?.preventDefault()
+    setDetailModalPost(targetPost)
+  }
+
   const originalPost = post?.sharedPost
   const originalPostId = originalPost?.postId ?? targetPostId
   const originalPrivacy = String(originalPost?.privacy ?? post?.privacy ?? "")
@@ -254,22 +272,40 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
 
           {displayTitle && (
             <h4 className="text-lg sm:text-xl font-bold leading-snug">
-              {searchKeyword ? (
-                <HighlightedText
-                  text={displayTitle}
-                  keyword={searchKeyword}
-                  searchKeyword={searchKeyword}
-                  onHashtagClick={onHashtagClick}
-                />
-              ) : articlePath ? (
+              {articlePath ? (
                 <Link
                   to={articlePath}
-                  className="hover:text-cath-red-700 dark:hover:text-red-400 transition-colors"
+                  onClick={(e) => handleOpenPostDetailModal(e, post)}
+                  className="hover:text-cath-red-700 dark:hover:text-red-400 transition-colors cursor-pointer"
                 >
-                  {displayTitle}
+                  {searchKeyword ? (
+                    <HighlightedText
+                      text={displayTitle}
+                      keyword={searchKeyword}
+                      searchKeyword={searchKeyword}
+                      onHashtagClick={onHashtagClick}
+                    />
+                  ) : (
+                    displayTitle
+                  )}
                 </Link>
               ) : (
-                displayTitle
+                <button
+                  type="button"
+                  onClick={() => setDetailModalPost(post)}
+                  className="text-left hover:text-cath-red-700 dark:hover:text-red-400 transition-colors cursor-pointer"
+                >
+                  {searchKeyword ? (
+                    <HighlightedText
+                      text={displayTitle}
+                      keyword={searchKeyword}
+                      searchKeyword={searchKeyword}
+                      onHashtagClick={onHashtagClick}
+                    />
+                  ) : (
+                    displayTitle
+                  )}
+                </button>
               )}
             </h4>
           )}
@@ -327,6 +363,7 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
             <div className="rounded-xl border border-border p-3">
               <Link
                 to={`/${currentLang}/cat-speak/news/${post.sharedPost.postId}`}
+                onClick={(e) => handleOpenPostDetailModal(e, post.sharedPost)}
                 className="block hover:text-cath-red-700 dark:hover:text-red-400"
               >
                 <div className="flex items-center gap-2">
@@ -397,6 +434,33 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
           </div>
         )}
       </FluentCard>
+
+      {detailModalPost && (
+        <PostDetailModal
+          open={Boolean(detailModalPost)}
+          onClose={() => setDetailModalPost(null)}
+          initialPost={detailModalPost}
+          canManageRootPost={
+            (detailModalPost?.postId ?? detailModalPost?.id) === targetPostId &&
+            canManagePost
+          }
+          onEditRootPost={() => setIsEditing(true)}
+          onDeleteRootPost={() => setIsDeleteModalOpen(true)}
+          onShareRootToWall={
+            (detailModalPost?.postId ?? detailModalPost?.id) === targetPostId &&
+            canShareToWall
+              ? () => {
+                  if (!isAuthenticated) {
+                    openAuthModal("login")
+                    return
+                  }
+                  setIsSharingToWall(true)
+                }
+              : undefined
+          }
+          onHashtagClick={onHashtagClick}
+        />
+      )}
 
       {isShareModalOpen && (
         <ShareModal

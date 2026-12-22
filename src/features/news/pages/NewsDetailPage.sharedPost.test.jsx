@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-redux", () => ({
   useDispatch: () => vi.fn(),
   useStore: () => ({ getState: () => ({}) }),
+  useSelector: (selector) => selector({ auth: { user: { accountId: 7 } } }),
 }))
 
 vi.mock("@/features/auth/hooks/useAuth", () => ({
@@ -74,6 +75,7 @@ vi.mock("@/store/api/social/postsApi", () => ({
     isLoading: false,
     error: null,
   }),
+  useGetPostBySlugQuery: () => ({ data: null, isLoading: false }),
   useGetPublicPostBySlugQuery: () => ({ data: null, isLoading: false }),
   useGetSharedPostQuery: () => ({ data: null, isLoading: false }),
   useGetPostReactionsQuery: () => ({ data: null }),
@@ -96,6 +98,16 @@ vi.mock("@/shared/hooks/useSharePost", () => ({
     setIsShareModalOpen: vi.fn(),
     handleShare: vi.fn(),
   }),
+}))
+
+vi.mock("@/features/profile/components/PostActionBar", () => ({
+  default: ({ post }) => (
+    <div data-testid="actions" data-post-id={post.postId} />
+  ),
+}))
+
+vi.mock("../components/ReactionStackedBadges", () => ({
+  default: () => null,
 }))
 
 vi.mock("../components/NewsDetailActionBar", () => ({
@@ -134,6 +146,9 @@ vi.mock("@/shared/components/ui/buttons/IconButton", () => ({
 vi.mock("@/shared/components/ui/Avatar", () => ({
   default: ({ name }) => <span>{name}</span>,
 }))
+vi.mock("@/shared/components/ui/Popover", () => ({
+  default: ({ trigger }) => <div>{trigger}</div>,
+}))
 vi.mock("@/features/profile/components/PostMediaGallery", () => ({
   default: (props) => {
     mocks.galleryProps.push(props)
@@ -162,14 +177,12 @@ describe("NewsDetailPage shared posts", () => {
     expect(html).toContain("Sharer")
     expect(html).toContain("Original author")
     expect(html).toContain("The original post content")
-    expect(html).toContain("<h1>Bài viết được chia sẻ</h1>")
-    expect(html).toContain("Bài viết gốc</h3>")
+    expect(html).toContain('data-testid="post-detail-modal"')
+    expect(html).toContain('data-testid="post-detail-media-stage"')
+    expect(html).toContain("Bài viết gốc</h4>")
     expect(html).toContain('href="/vi/cat-speak/news/99"')
     expect(html).toContain('data-testid="actions" data-post-id="200"')
     expect(html).toContain('data-testid="comments" data-post-id="200"')
-    expect(
-      mocks.galleryProps.some((props) => props.isPublicPost),
-    ).toBe(true)
     expect(html).not.toContain("not-found")
   })
 })

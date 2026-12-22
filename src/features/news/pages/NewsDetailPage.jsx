@@ -28,6 +28,7 @@ import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
 import Avatar from "@/shared/components/ui/Avatar"
 import PostMediaGallery from "@/features/profile/components/PostMediaGallery"
+import PostDetailModal from "@/features/profile/components/PostDetailModal"
 import {
   downloadAuthenticatedFile,
   isProtectedMediaUrl,
@@ -56,7 +57,9 @@ const NewsDetailPage = () => {
   const [unavailableSidebarPostId, setUnavailableSidebarPostId] = useState(null)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false)
 
-  const isNumeric = !isNaN(Number(slug))
+  // Strict digits only: Number() also accepts "1e5", "0x1F", "Infinity"…
+  // which can appear inside Hashids share tokens.
+  const isNumeric = /^\d+$/.test(String(slug ?? ""))
   const isSharedTokenInitially =
     !isNumeric && /^[a-zA-Z0-9]{8,}$/.test(slug) && /[A-Z]/.test(slug)
   const isSharedToken = isSharedTokenInitially || trySharedFallback
@@ -71,13 +74,11 @@ const NewsDetailPage = () => {
   const {
     data: normalData,
     isLoading: normalLoading,
-    error: normalError,
   } = useGetPostByIdQuery(slug, { skip: !isNumeric })
 
   const {
     data: sharedData,
     isLoading: sharedLoading,
-    error: sharedError,
   } = useGetSharedPostQuery(slug, { skip: !isSharedToken })
 
   useEffect(() => {
@@ -102,11 +103,6 @@ const NewsDetailPage = () => {
     : isNumeric
       ? normalLoading
       : slugLoading
-  const error = isSharedToken
-    ? sharedError
-    : isNumeric
-      ? normalError
-      : slugError
   const newsItem = data?.data ?? data ?? null
   const postId = newsItem?.postId
   const currentDetailPostId = newsItem?.postId || newsItem?.id
@@ -202,7 +198,9 @@ const NewsDetailPage = () => {
     Number(newsItem?.postType) === 2 ||
     String(newsItem?.postType || "").toLowerCase() === "socialpost"
 
-  if (error || !newsItem) {
+  // A failed background refetch (focus/reconnect, rate-limit, network blip)
+  // must not replace an already loaded post with "not found".
+  if (!newsItem) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center bg-primaryBg px-4">
         <h5 className="mb-4 text-2xl font-bold">{t.news?.error?.notFound}</h5>
@@ -221,6 +219,22 @@ const NewsDetailPage = () => {
   }
 
   const backPath = `/${lang}/cat-speak/${isGlobalNews ? "global-news" : "news"}`
+  const isOfficialNewsArticle =
+    (Number(newsItem?.postType) === 1 ||
+      String(newsItem?.postType || "").toLowerCase() === "communityarticle") &&
+    !newsItem?.sharedPost
+
+  if (!isOfficialNewsArticle) {
+    return (
+      <PostDetailModal
+        open
+        syncUrl={false}
+        usePortal={false}
+        initialPost={newsItem}
+        onClose={() => navigate(backPath)}
+      />
+    )
+  }
 
   const videoMedia = (newsItem.media || []).filter(
     (item) => item.mediaType === "Video",

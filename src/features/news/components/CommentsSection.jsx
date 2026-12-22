@@ -23,7 +23,8 @@ import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import { getImageUrl } from "@/shared/utils/imageUtils"
 import CommentItem from "./CommentItem"
 
-const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
+const CommentsSection = forwardRef(
+  ({ postId, totalComments, stickyBottomComposer = false }, ref) => {
   const { t } = useLanguage()
   const { user: authUser, isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()
@@ -199,10 +200,12 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
   return (
     <div
       ref={ref}
-      className="w-full max-w-full min-w-0 flex flex-col justify-start"
+      className={`w-full max-w-full min-w-0 flex flex-col justify-start ${
+        stickyBottomComposer ? "flex-1" : ""
+      }`}
     >
       {/* ── Header ──────────────────────────────────────────────── */}
-      <h2 className="mb-4 text-base font-bold text-slate-900 dark:text-white">
+      <h2 className="order-1 mb-4 text-base font-bold text-slate-900 dark:text-white">
         {t.news?.newsDetail?.totalComments?.replace(
           "{{count}}",
           totalComments,
@@ -211,7 +214,13 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
 
       {/* ── Comment Input ───────────────────────────────────────── */}
       {isAuthenticated ? (
-        <div className="mb-4 w-full max-w-full min-w-0">
+        <div
+          className={
+            stickyBottomComposer
+              ? "order-3 sticky bottom-0 z-20 -mx-4 mt-auto border-t border-border bg-white/95 px-4 pt-3 pb-3 backdrop-blur-sm dark:border-[#2E2E2E] dark:bg-[#1A1A1A]/95"
+              : "mb-4 w-full max-w-full min-w-0"
+          }
+        >
           <form
             onSubmit={handleSubmit}
             className="flex items-start gap-4 w-full"
@@ -242,7 +251,8 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault()
                         handleSubmit(e)
-                      } else if (e.key === "Escape") {
+                      } else if (e.key === "Escape" && content) {
+                        e.stopPropagation()
                         setContent("")
                       }
                     }}
@@ -325,7 +335,13 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
           </form>
         </div>
       ) : (
-        <div className="mb-4 w-full max-w-full">
+        <div
+          className={
+            stickyBottomComposer
+              ? "order-3 sticky bottom-0 z-20 -mx-4 mt-auto border-t border-border bg-white/95 px-4 py-3 backdrop-blur-sm dark:border-[#2E2E2E] dark:bg-[#1A1A1A]/95"
+              : "mb-4 w-full max-w-full"
+          }
+        >
           <PillButton
             variant="secondary"
             className="w-full"
@@ -339,7 +355,9 @@ const CommentsSection = forwardRef(({ postId, totalComments }, ref) => {
       {/* ── Comments List ───────────────────────────────────────── */}
       <div
         id={`news-comments-${postId}`}
-        className="flex flex-col gap-4 w-full max-w-full min-w-0"
+        className={`flex flex-col gap-4 w-full max-w-full min-w-0 ${
+          stickyBottomComposer ? "order-2 pb-4" : ""
+        }`}
       >
         {isLoading ? (
           <div className="flex flex-col gap-4 py-2">
