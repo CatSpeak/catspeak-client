@@ -95,20 +95,33 @@ const LearningPathContent = ({ source, wordKey, word, onCompleted, onClose }) =>
   // Chưa có chuỗi: chưa bước nào đang làm; đã làm hết (lưu/tổng kết): mọi bước đã xong.
   const current = !learningPath ? -1 : saving || summary ? steps.length : index
 
+  const displayWord = learningPath?.word || word
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Header tự dựng: 2 cột bên cùng rộng (đệm | nút đóng) để chuỗi bước nằm đúng giữa. */}
-      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-start gap-2">
-        <span aria-hidden="true" />
-        {!createState.isError && track.length > 0 ? (
-          <LearningPathStepper steps={track} current={current} />
-        ) : (
-          <span />
+      {/* Header dính trên cùng khi cuộn, trải sát 2 mép modal, ngăn với nội dung bằng 1 đường mảnh.
+          Hàng tiêu đề [đệm | tiêu đề | nút đóng], 2 cột bên cùng rộng để tiêu đề nằm đúng giữa. */}
+      <header className="sticky top-0 z-10 -mx-4 border-b border-slate-100 bg-white px-4 pb-4 pt-4 dark:border-[#2A2A2A] dark:bg-[#1A1A1A] md:-mx-5 md:px-5">
+        <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2">
+          <span aria-hidden="true" />
+          <h2 className="flex min-w-0 items-center justify-center gap-2 text-lg leading-7">
+            <span className="shrink-0 font-bold text-[#111827] dark:text-white">Học từ</span>
+            {displayWord && (
+              <span className="min-w-0 truncate rounded-full bg-[#FBEAEC] px-3 font-extrabold text-[#990011] dark:bg-[#3A1A1E] dark:text-red-300">
+                {displayWord}
+              </span>
+            )}
+          </h2>
+          <IconButton type="button" variant="ghost" aria-label="Đóng" onClick={onClose}>
+            <X />
+          </IconButton>
+        </div>
+        {!createState.isError && track.length > 0 && (
+          <div className="mt-4">
+            <LearningPathStepper steps={track} current={current} />
+          </div>
         )}
-        <IconButton type="button" variant="ghost" aria-label="Đóng" onClick={onClose}>
-          <X />
-        </IconButton>
-      </div>
+      </header>
       {renderBody()}
     </div>
   )
@@ -171,8 +184,8 @@ const LearningPathContent = ({ source, wordKey, word, onCompleted, onClose }) =>
       )
     }
 
-    const step = steps[index]
-    if (!step) {
+    const activeStep = steps[index]
+    if (!activeStep) {
       return (
         <p className="py-10 text-center text-sm text-gray-500 dark:text-neutral-400">
           Từ này chưa có bài ôn nào khả dụng.
@@ -180,14 +193,14 @@ const LearningPathContent = ({ source, wordKey, word, onCompleted, onClose }) =>
       )
     }
 
-    return step.mode === LEARNING_PATH_MODES.FLASHCARD ? (
+    return activeStep.mode === LEARNING_PATH_MODES.FLASHCARD ? (
       <LearningPathFlashcardStep
-        key={step.stepOrder}
-        prompt={step.prompt || {}}
+        key={activeStep.stepOrder}
+        prompt={activeStep.prompt || {}}
         onRate={({ rating, reviewDurationMs }) =>
           next({
-            stepOrder: step.stepOrder,
-            mode: step.mode,
+            stepOrder: activeStep.stepOrder,
+            mode: activeStep.mode,
             rating,
             reviewDurationMs,
           })
@@ -195,8 +208,8 @@ const LearningPathContent = ({ source, wordKey, word, onCompleted, onClose }) =>
       />
     ) : (
       <LearningPathTypingStep
-        key={step.stepOrder}
-        step={step}
+        key={activeStep.stepOrder}
+        step={activeStep}
         source={source}
         wordKey={wordKey}
         onDone={next}
@@ -212,7 +225,7 @@ const LearningPathModal = ({ open, onClose, source, wordKey, word, onCompleted }
     onClose={onClose}
     ariaLabel={word ? `Học từ ${word}` : "Học từ"}
     showCloseButton={false}
-    bodyClassName="px-4 pt-4 md:px-5"
+    bodyClassName="px-4 md:px-5"
     className="z-[2000] md:max-w-lg"
   >
     {open && wordKey != null && (
