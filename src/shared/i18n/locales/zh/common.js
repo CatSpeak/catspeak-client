@@ -135,6 +135,7 @@ export default {
     teachingRooms: "我的教室",
     sessionRecordings: "课堂录像",
     teacherReels: "我的Reels",
+    trustScore: "信任评分",
     historyProgress: "历史与进度",
     vocabularyGalaxy: "词汇银河",
     vocabularyPractice: "词汇练习",
@@ -386,6 +387,26 @@ export default {
     subscription_expired: {
       title: "{planName}已到期",
       body: "您的“{planName}”已于{endDate}到期，请重新订阅以继续使用。",
+    },
+    teacherTrustScoreChanged: {
+      title: "您的信任评分已更新",
+      body: "您的信任评分现为 {score}（{level}）。",
+    },
+    teacherTrustStatusChanged: {
+      title: "您的信任状态已变更",
+      body: "您的信任状态已变更为 {status}。",
+    },
+    teacherTrustAppealApproved: {
+      title: "信任评分申诉已通过",
+      body: "您的信任评分申诉已通过，评分已更新。",
+    },
+    teacherTrustAppealRejected: {
+      title: "信任评分申诉被驳回",
+      body: "您的信任评分申诉已被驳回。请前往信任评分页面查看详情。",
+    },
+    teacherTrustAppealResolved: {
+      title: "信任评分申诉已处理",
+      body: "您的信任评分申诉已处理。请前往信任评分页面查看结果。",
     },
   },
 };

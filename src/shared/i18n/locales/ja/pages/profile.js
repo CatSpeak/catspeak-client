@@ -57,14 +57,30 @@ export default {
   },
   trustScore: {
     title: "Trust Score",
-    hint: "本人確認・専門性・学習者からの評価を総合したスコアです。",
+    hint:
+      "資格・専門性、授業パフォーマンスと受講者の満足度、信頼性とプロフェッショナリズムの3つの評価基準を総合したスコアです。",
+    criteriaHeading: "評価基準",
+    updating: "更新中",
+    updatingDesc:
+      "スコアが公開されるには、完了したセッションと受講者がさらに必要です。",
+    errorTitle: "信頼スコアを読み込めませんでした",
+    errorDesc: "しばらくしてからもう一度お試しください。",
+    viewDetails: "詳細を見る",
+    outOf: "/100",
+    ariaLabelPublished: "信頼スコア: {{score}}/100、評価: {{tier}}",
+    ariaLabelUpdating: "信頼スコアを更新中",
+    ariaLabelError: "信頼スコアを読み込めませんでした",
     tiers: {
       excellent: "優秀",
       good: "良好",
       fair: "普通",
+      needsImprovement: "要改善",
       standard: "標準",
     },
     criteria: {
+      qualificationExpertise: "資格・専門性",
+      teachingPerformance: "授業パフォーマンスと受講者の満足度",
+      reliabilityProfessionalism: "信頼性とプロフェッショナリズム",
       identityVerification: "本人確認",
       credentialsExpertise: "資格・専門性",
       teachingExperience: "指導経験",

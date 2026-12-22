@@ -1186,6 +1186,7 @@ export default {
     sortRating: "Highest Rated",
     sortStudents: "Most Students",
     sortNewest: "Newest",
+    sortTrustScore: "Highest Trust Score",
     reviewsCount: "({{count}} reviews)",
     noReviews: "No reviews yet",
     studentsCount: "{{count}} students",

@@ -136,6 +136,7 @@ export default {
     teachingRooms: "My Classrooms",
     sessionRecordings: "Session Recordings",
     teacherReels: "My Reels",
+    trustScore: "Trust Score",
     historyProgress: "History & Progress",
     vocabularyGalaxy: "Vocabulary Galaxy",
     vocabularyPractice: "Vocabulary Practice",
@@ -391,6 +392,26 @@ export default {
     subscription_expired: {
       title: "{planName} has expired",
       body: 'Your "{planName}" plan expired on {endDate}. Resubscribe to keep using it.',
+    },
+    teacherTrustScoreChanged: {
+      title: "Your Trust Score has been updated",
+      body: "Your Trust Score is now {score} ({level}).",
+    },
+    teacherTrustStatusChanged: {
+      title: "Your trust status has changed",
+      body: "Your trust status is now {status}.",
+    },
+    teacherTrustAppealApproved: {
+      title: "Trust Score appeal approved",
+      body: "Your Trust Score appeal has been approved and your score has been updated.",
+    },
+    teacherTrustAppealRejected: {
+      title: "Trust Score appeal rejected",
+      body: "Your Trust Score appeal has been rejected. View the details on the Trust Score page.",
+    },
+    teacherTrustAppealResolved: {
+      title: "Trust Score appeal resolved",
+      body: "Your Trust Score appeal has been resolved. View the outcome on the Trust Score page.",
     },
   },
 }

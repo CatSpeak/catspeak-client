@@ -10,6 +10,7 @@ const TEACHER_ONLY_PREFIXES = [
   "/workspace/courses",
   "/workspace/classes",
   "/workspace/analytics",
+  "/workspace/trust-score",
   "/workspace/teaching-tasks",
   "/workspace/schedule",
   "/workspace/vouchers",

@@ -11,6 +11,7 @@ import AnimatedNameFallback from "@/features/profile/components/AnimatedNameFall
 import { getUserColor } from "@/features/video-call/utils/participantTheme"
 import CourseThumbnailImage from "./CourseThumbnailImage"
 import CourseThumbnailPreview from "./CourseThumbnailPreview"
+import TrustScoreBadgePopover from "./teacher-profile/TrustScoreBadgePopover"
 import {
   formatRating,
   getTeacherHeadline,
@@ -29,6 +30,7 @@ const TeacherCard = ({
   teacher,
   onViewProfile,
   t,
+  trustScoreT,
   detailsNotUpdated,
   language = "vi",
 }) => {
@@ -97,6 +99,25 @@ const TeacherCard = ({
     }
     : profilePath ? { as: Link, to: profilePath } : {}
 
+  const trustBadge = (
+    <div
+      className="pointer-events-auto absolute -bottom-5 right-3 z-20"
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <TrustScoreBadgePopover
+        trustScore={teacher?.trustScore}
+        t={trustScoreT || t?.profile?.trustScore}
+        isOwnProfile={false}
+        size="sm"
+        stopPropagation
+      />
+    </div>
+  )
+
   const card = (
     <FluentCard
       {...cardAction}
@@ -107,22 +128,25 @@ const TeacherCard = ({
         canOpenProfile ? "cursor-pointer hover:bg-[#F2F2F2] active:bg-[#E6E6E6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700 dark:hover:bg-[#272727] dark:active:bg-[#3D3D3D] dark:focus-visible:ring-red-400" : ""
       } overflow-hidden text-left`}
     >
-      <div className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden border-b border-border bg-slate-100 dark:border-darkBorder dark:bg-[#2A2A2A]">
-        {showThumbnail ? (
-          <CourseThumbnailImage
-            src={avatarUrl}
-            alt=""
-            contain
-            onError={() => setFailedAvatarUrl(avatarUrl)}
-          />
-        ) : (
-          <div aria-hidden="true" className="h-full w-full">
-            <AnimatedNameFallback
-              name={name}
-              color={getUserColor(teacher.accountId, name)}
+      <div className="relative w-full shrink-0">
+        <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden border-b border-border bg-slate-100 dark:border-darkBorder dark:bg-[#2A2A2A]">
+          {showThumbnail ? (
+            <CourseThumbnailImage
+              src={avatarUrl}
+              alt=""
+              contain
+              onError={() => setFailedAvatarUrl(avatarUrl)}
             />
-          </div>
-        )}
+          ) : (
+            <div aria-hidden="true" className="h-full w-full">
+              <AnimatedNameFallback
+                name={name}
+                color={getUserColor(teacher.accountId, name)}
+              />
+            </div>
+          )}
+        </div>
+        {!showThumbnail && trustBadge}
       </div>
       <div className="flex w-full min-w-0 flex-col gap-4 px-4">
         <div className="flex min-w-0 flex-col">
@@ -179,7 +203,9 @@ const TeacherCard = ({
     </FluentCard>
   )
 
-  if (!showThumbnail) return card
+  if (!showThumbnail) {
+    return card
+  }
 
   return (
     <div className="relative h-full">
@@ -189,6 +215,9 @@ const TeacherCard = ({
         name={name}
         className="inset-x-px top-px aspect-video rounded-t-xl"
       />
+      <div className="pointer-events-none absolute inset-x-px top-px z-20 aspect-video">
+        {trustBadge}
+      </div>
     </div>
   )
 }

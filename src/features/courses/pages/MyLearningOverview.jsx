@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react"
+import TrustFeedbackBanner from "../components/TrustFeedbackBanner"
 import LearningClassCard from "../components/overview/LearningClassCard"
 import NextSessionCard from "../components/overview/NextSessionCard"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
@@ -99,6 +100,7 @@ const MyLearningOverview = () => {
 
   return (
     <div className="space-y-4 pb-24 md:pb-8 text-[#2e2e2e] dark:text-gray-100">
+      <TrustFeedbackBanner className="mb-4" />
       {joinedClasses.length > 0 && (
         <>
           <PageTitle className="text-[#1A1A1A] dark:text-white">

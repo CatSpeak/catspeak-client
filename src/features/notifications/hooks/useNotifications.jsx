@@ -23,6 +23,7 @@ import { friendshipApi } from "@/store/api/social/friendshipApi";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import toast from "react-hot-toast";
 import { resolveNotification } from "../config/notificationTypeConfig";
+import { sanitizeSafeRelativePath } from "@/store/api/teacherTrustApi";
 
 export function useNotifications() {
   const dispatch = useDispatch();
@@ -153,8 +154,12 @@ export function useNotifications() {
                       updateDoc(change.doc.ref, { isRead: true });
                     }
 
-                    if (resolved.resolvedUrl) {
-                      window.location.href = resolved.resolvedUrl;
+                    const safeUrl = sanitizeSafeRelativePath(
+                      resolved.resolvedUrl,
+                      null,
+                    );
+                    if (safeUrl) {
+                      window.location.href = safeUrl;
                     }
                   }}
                   className="flex cursor-pointer items-start gap-3 rounded-lg bg-white dark:bg-[#1A1A1A] p-4 shadow-lg ring-1 ring-black/5 dark:ring-white/10 border border-transparent dark:border-[#3F3F3F]"

@@ -31,6 +31,15 @@ const Popover = ({
   const [internalIsOpen, setInternalIsOpen] = useState(false)
   const isControlled = controlledIsOpen !== undefined
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen
+  const [portalActive, setPortalActive] = useState(Boolean(isOpen))
+  if (isOpen && !portalActive) {
+    setPortalActive(true)
+  }
+  const isOpenRef = useRef(isOpen)
+
+  useEffect(() => {
+    isOpenRef.current = isOpen
+  }, [isOpen])
 
   const hoverTimeoutRef = useRef(null)
   const hoverOpenedAtRef = useRef(0)
@@ -331,7 +340,11 @@ const Popover = ({
       }}
       onMouseLeave={handleMouseLeave}
     >
-      <AnimatePresence>
+      <AnimatePresence
+        onExitComplete={() => {
+          if (!isOpenRef.current) setPortalActive(false)
+        }}
+      >
         {isOpen && (
           resolvedAnimType === "unroll" ? (
             <motion.div
@@ -387,7 +400,7 @@ const Popover = ({
       >
         {trigger}
       </div>
-      {typeof document !== "undefined"
+      {(isOpen || portalActive) && typeof document !== "undefined"
         ? createPortal(portalContent, document.body)
         : null}
     </div>

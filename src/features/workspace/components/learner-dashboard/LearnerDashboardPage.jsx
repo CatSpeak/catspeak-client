@@ -1,5 +1,6 @@
 import React from "react"
 import { useLearnerDashboard } from "../../hooks/useLearnerDashboard"
+import TrustFeedbackBanner from "@/features/courses/components/TrustFeedbackBanner"
 import LearnerDashboardHeader from "./LearnerDashboardHeader"
 import LearnerFilterBar from "./LearnerFilterBar"
 import LearnerKpiGrid from "./LearnerKpiGrid"
@@ -49,6 +50,8 @@ const LearnerDashboardPage = () => {
     <div className="w-full flex flex-col pb-12">
       {/* 1. Header with Breadcrumb & Refresh */}
       <LearnerDashboardHeader onRefresh={refetch} isRefreshing={isLoading} />
+
+      <TrustFeedbackBanner className="mb-4" />
 
       {/* 2. Global Filter Bar */}
       <LearnerFilterBar

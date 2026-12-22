@@ -94,6 +94,7 @@ export default function ExploreTeacherResults({
             teacher={teacher}
             language={language}
             t={sc}
+            trustScoreT={t.profile?.trustScore}
             detailsNotUpdated={c.detailsNotUpdated}
           />
         ))}

@@ -137,6 +137,7 @@ export default {
     teachingRooms: "Phòng học của tôi",
     sessionRecordings: "Bản ghi buổi học",
     teacherReels: "Reels của tôi",
+    trustScore: "Điểm uy tín",
     historyProgress: "Lịch sử & Tiến độ",
     vocabularyGalaxy: "Ngân hà từ vựng",
     vocabularyPractice: "Luyện tập từ vựng",
@@ -392,6 +393,26 @@ export default {
     subscription_expired: {
       title: "Gói {planName} đã hết hạn",
       body: 'Gói "{planName}" đã hết hạn ngày {endDate}. Đăng ký lại để tiếp tục sử dụng.',
+    },
+    teacherTrustScoreChanged: {
+      title: "Điểm uy tín của bạn đã được cập nhật",
+      body: "Điểm uy tín của bạn hiện là {score} ({level}).",
+    },
+    teacherTrustStatusChanged: {
+      title: "Trạng thái uy tín đã thay đổi",
+      body: "Trạng thái uy tín của bạn đã chuyển sang {status}.",
+    },
+    teacherTrustAppealApproved: {
+      title: "Khiếu nại điểm uy tín được chấp thuận",
+      body: "Khiếu nại của bạn về điểm uy tín đã được chấp thuận. Điểm của bạn đã được cập nhật.",
+    },
+    teacherTrustAppealRejected: {
+      title: "Khiếu nại điểm uy tín bị từ chối",
+      body: "Khiếu nại của bạn về điểm uy tín đã bị từ chối. Vui lòng xem chi tiết trong trang Điểm uy tín.",
+    },
+    teacherTrustAppealResolved: {
+      title: "Khiếu nại điểm uy tín đã được xử lý",
+      body: "Khiếu nại của bạn về điểm uy tín đã được xử lý. Vui lòng xem kết quả trong trang Điểm uy tín.",
     },
   },
 }

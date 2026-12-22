@@ -2,6 +2,10 @@ import vi from "./locales/vi"
 import en from "./locales/en"
 import zh from "./locales/zh"
 import ja from "./locales/ja"
+import viTrustScore from "./locales/vi/trustScore"
+import enTrustScore from "./locales/en/trustScore"
+import zhTrustScore from "./locales/zh/trustScore"
+import jaTrustScore from "./locales/ja/trustScore"
 
 import { billingTranslations } from "@/features/billing/i18n"
 import { profileTranslations } from "@/features/profile/i18n"
@@ -49,6 +53,7 @@ const deepMerge = (...objects) => {
 export const translations = {
   vi: deepMerge(
     vi,
+    viTrustScore,
     billingTranslations.vi,
     profileTranslations.vi,
     chatTranslations.vi,
@@ -71,6 +76,7 @@ export const translations = {
   ),
   en: deepMerge(
     en,
+    enTrustScore,
     billingTranslations.en,
     profileTranslations.en,
     chatTranslations.en,
@@ -93,6 +99,7 @@ export const translations = {
   ),
   zh: deepMerge(
     zh,
+    zhTrustScore,
     billingTranslations.zh,
     profileTranslations.zh,
     chatTranslations.zh,
@@ -115,6 +122,7 @@ export const translations = {
   ),
   ja: deepMerge(
     ja,
+    jaTrustScore,
     billingTranslations.ja,
     profileTranslations.ja,
     chatTranslations.ja,

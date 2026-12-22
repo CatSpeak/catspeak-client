@@ -122,6 +122,7 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "manageMaterials",
       "vouchers",
       "analytics",
+      "trustScore",
     ])
     expect(
       group.items.find((item) => item.key === "teachingTasks").path,

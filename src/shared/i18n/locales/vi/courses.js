@@ -1194,6 +1194,7 @@ export default {
     sortRating: "Đánh giá cao nhất",
     sortStudents: "Nhiều học viên nhất",
     sortNewest: "Mới tham gia",
+    sortTrustScore: "Điểm uy tín cao nhất",
     reviewsCount: "({{count}} đánh giá)",
     noReviews: "Chưa có đánh giá",
     studentsCount: "{{count}} học viên",

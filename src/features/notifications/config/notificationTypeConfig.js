@@ -12,7 +12,11 @@ import {
   UserPlus,
   UserCheck,
   Star,
+  ShieldCheck,
+  ShieldAlert,
+  Scale,
 } from "lucide-react";
+import { sanitizeSafeRelativePath } from "@/store/api/teacherTrustApi";
 
 const replaceVars = (text, m) => {
   if (!text) return text;
@@ -124,6 +128,83 @@ const getInstructorEditNote = (m, t) => {
     t.notifications?.instructor_profile_request_edit?.defaultNote ||
     "Vui lòng vào Cài đặt > Giảng viên để xem nội dung cần bổ sung"
   );
+};
+
+const resolveTeacherTrustText = (m, t, key, field) => {
+  const tpl = t?.notifications?.[key]?.[field] || "";
+  if (!tpl) return "";
+  return tpl
+    .replace("{score}", String(m.displayedScore ?? m.score ?? ""))
+    .replace("{level}", String(m.trustLevel ?? m.status ?? ""))
+    .replaceAll("{status}", String(m.status ?? m.trustLevel ?? ""));
+};
+
+const trustScoreUrl = (m) =>
+  sanitizeSafeRelativePath(
+    m.deepLink,
+    m.historyId
+      ? `/workspace/trust-score?historyId=${encodeURIComponent(m.historyId)}`
+      : "/workspace/trust-score",
+  );
+
+const trustAppealsUrl = (m) =>
+  sanitizeSafeRelativePath(
+    m.deepLink,
+    m.appealId
+      ? `/workspace/trust-score?tab=appeals&appealId=${encodeURIComponent(
+          m.appealId,
+        )}`
+      : "/workspace/trust-score?tab=appeals",
+  );
+
+const teacherTrustScoreChangedConfig = {
+  icon: ShieldCheck,
+  color: "text-blue-500",
+  resolveTitle: (m, t) =>
+    t?.notifications?.teacherTrustScoreChanged?.title || "",
+  resolveBody: (m, t) =>
+    resolveTeacherTrustText(m, t, "teacherTrustScoreChanged", "body"),
+  resolveUrl: trustScoreUrl,
+};
+
+const teacherTrustStatusChangedConfig = {
+  icon: ShieldAlert,
+  color: "text-amber-500",
+  resolveTitle: (m, t) =>
+    t?.notifications?.teacherTrustStatusChanged?.title || "",
+  resolveBody: (m, t) =>
+    resolveTeacherTrustText(m, t, "teacherTrustStatusChanged", "body"),
+  resolveUrl: trustScoreUrl,
+};
+
+const teacherTrustAppealApprovedConfig = {
+  icon: Scale,
+  color: "text-green-500",
+  resolveTitle: (m, t) =>
+    t?.notifications?.teacherTrustAppealApproved?.title || "",
+  resolveBody: (m, t) =>
+    resolveTeacherTrustText(m, t, "teacherTrustAppealApproved", "body"),
+  resolveUrl: trustAppealsUrl,
+};
+
+const teacherTrustAppealRejectedConfig = {
+  icon: Scale,
+  color: "text-red-500",
+  resolveTitle: (m, t) =>
+    t?.notifications?.teacherTrustAppealRejected?.title || "",
+  resolveBody: (m, t) =>
+    resolveTeacherTrustText(m, t, "teacherTrustAppealRejected", "body"),
+  resolveUrl: trustAppealsUrl,
+};
+
+const teacherTrustAppealResolvedConfig = {
+  icon: Scale,
+  color: "text-blue-500",
+  resolveTitle: (m, t) =>
+    t?.notifications?.teacherTrustAppealResolved?.title || "",
+  resolveBody: (m, t) =>
+    resolveTeacherTrustText(m, t, "teacherTrustAppealResolved", "body"),
+  resolveUrl: trustAppealsUrl,
 };
 
 export const NOTIFICATION_TYPES = {
@@ -690,17 +771,25 @@ export const NOTIFICATION_TYPES = {
       return id ? `/workspace/profile/${id}` : "/workspace/friends";
     },
   },
+  TEACHER_TRUST_SCORE_CHANGED: teacherTrustScoreChangedConfig,
+  teacher_trust_score_changed: teacherTrustScoreChangedConfig,
+  TEACHER_TRUST_STATUS_CHANGED: teacherTrustStatusChangedConfig,
+  teacher_trust_status_changed: teacherTrustStatusChangedConfig,
+  TEACHER_TRUST_APPEAL_APPROVED: teacherTrustAppealApprovedConfig,
+  teacher_trust_appeal_approved: teacherTrustAppealApprovedConfig,
+  TEACHER_TRUST_APPEAL_REJECTED: teacherTrustAppealRejectedConfig,
+  teacher_trust_appeal_rejected: teacherTrustAppealRejectedConfig,
+  teacher_trust_appeal_resolved: teacherTrustAppealResolvedConfig,
 };
 
 export function resolveNotification(notif, t) {
-  console.log(notif);
   const cfg = NOTIFICATION_TYPES[notif.type];
   if (!cfg)
     return {
       ...notif,
       resolvedTitle: notif.title,
       resolvedBody: notif.body,
-      resolvedUrl: notif.actionUrl,
+      resolvedUrl: sanitizeSafeRelativePath(notif.actionUrl, null),
     };
 
   const meta = notif.metadata || {};
@@ -710,7 +799,10 @@ export function resolveNotification(notif, t) {
     ...notif,
     resolvedTitle: resolvedTitle || notif.title,
     resolvedBody: resolvedBody || notif.body,
-    resolvedUrl: cfg.resolveUrl(meta) || notif.actionUrl,
+    resolvedUrl: sanitizeSafeRelativePath(
+      cfg.resolveUrl(meta) || notif.actionUrl,
+      null,
+    ),
     icon: cfg.icon,
     color: cfg.color,
   };

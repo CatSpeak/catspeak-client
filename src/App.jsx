@@ -35,6 +35,11 @@ const RecordingPoller = lazy(
 const CompletionReviewPrompt = lazy(
   () => import("@/features/courses/components/CompletionReviewPrompt"),
 )
+const TrustFeedbackGlobalPrompt = lazy(() =>
+  import("@/features/courses/components/TrustFeedbackBanner").then((m) => ({
+    default: m.TrustFeedbackGlobalPrompt,
+  })),
+)
 const HelpWidget = lazy(() => import("@/features/help/components/HelpWidget"))
 const ChatAssistantWidget = lazy(() =>
   import("@/features/chat-assistant").then((m) => ({
@@ -52,6 +57,7 @@ function AuthenticatedBackgroundFeatures() {
     <Suspense fallback={null}>
       <GlobalSignalRHandler />
       <CompletionReviewPrompt />
+      <TrustFeedbackGlobalPrompt />
       <PiPWidget />
       <GlobalTaskProgressWidget />
       <RecordingPoller />

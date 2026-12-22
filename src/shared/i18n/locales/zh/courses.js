@@ -1128,6 +1128,7 @@ export default {
     sortRating: "评分最高",
     sortStudents: "学员最多",
     sortNewest: "最新加入",
+    sortTrustScore: "信任评分最高",
     reviewsCount: "({{count}} 条评价)",
     noReviews: "暂无评价",
     studentsCount: "{{count}} 位学员",

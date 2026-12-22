@@ -58,14 +58,30 @@ export default {
   },
   trustScore: {
     title: "Trust Score",
-    hint: "Điểm được tổng hợp từ xác minh danh tính, chuyên môn và phản hồi học viên.",
+    hint:
+      "Điểm được tổng hợp từ ba nhóm tiêu chí: trình độ & chuyên môn, hiệu quả giảng dạy & mức độ hài lòng của học viên, và độ tin cậy & tính chuyên nghiệp.",
+    criteriaHeading: "Chi tiết đánh giá",
+    updating: "Đang cập nhật",
+    updatingDesc:
+      "Cần thêm phiên học đã hoàn thành và học viên trước khi điểm uy tín được công bố.",
+    errorTitle: "Không thể tải điểm uy tín",
+    errorDesc: "Vui lòng thử lại sau để xem điểm uy tín.",
+    viewDetails: "Xem chi tiết",
+    outOf: "/100",
+    ariaLabelPublished: "Điểm uy tín: {{score}}/100, xếp hạng: {{tier}}",
+    ariaLabelUpdating: "Điểm uy tín đang được cập nhật",
+    ariaLabelError: "Không thể tải điểm uy tín",
     tiers: {
       excellent: "Xuất sắc",
       good: "Tốt",
       fair: "Khá",
+      needsImprovement: "Cần cải thiện",
       standard: "Tiêu chuẩn",
     },
     criteria: {
+      qualificationExpertise: "Trình độ & chuyên môn",
+      teachingPerformance: "Hiệu quả giảng dạy & mức độ hài lòng của học viên",
+      reliabilityProfessionalism: "Độ tin cậy & tính chuyên nghiệp",
       identityVerification: "Xác minh danh tính",
       credentialsExpertise: "Bằng cấp & Chuyên môn",
       teachingExperience: "Kinh nghiệm giảng dạy",

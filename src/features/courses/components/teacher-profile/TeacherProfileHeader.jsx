@@ -264,7 +264,12 @@ const TeacherProfileHeader = ({ teacher, t, isOwnProfile }) => {
                     )}
                   </div>
                   <div className="absolute -bottom-1 -right-1 z-20">
-                    <TrustScoreBadgePopover trustScore={teacher?.trustScore} t={t} />
+                    <TrustScoreBadgePopover
+                      trustScore={teacher?.trustScore}
+                      t={t}
+                      isOwnProfile={Boolean(isOwnProfile)}
+                      size="md"
+                    />
                   </div>
                   {isOwnProfile && (
                     <>

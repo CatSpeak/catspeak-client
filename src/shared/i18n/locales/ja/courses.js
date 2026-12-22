@@ -1184,6 +1184,7 @@ export default {
     sortRating: "評価が高い順",
     sortStudents: "受講生が多い順",
     sortNewest: "新着順",
+    sortTrustScore: "信頼スコアが高い順",
     reviewsCount: "({{count}}件のレビュー)",
     noReviews: "レビューはまだありません",
     studentsCount: "{{count}}人の受講生",

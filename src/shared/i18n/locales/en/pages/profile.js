@@ -57,14 +57,30 @@ export default {
   },
   trustScore: {
     title: "Trust Score",
-    hint: "Aggregated from identity verification, credentials and learner feedback.",
+    hint:
+      "Aggregated from three criteria groups: qualifications & expertise, teaching performance & learner satisfaction, and reliability & professionalism.",
+    criteriaHeading: "Evaluation criteria",
+    updating: "Not Enough Data",
+    updatingDesc:
+      "More completed sessions and learners are needed before this score is published.",
+    errorTitle: "Unable to load Trust Score",
+    errorDesc: "Please try again later to view the Trust Score.",
+    viewDetails: "View details",
+    outOf: "/100",
+    ariaLabelPublished: "Trust Score: {{score}}/100, tier: {{tier}}",
+    ariaLabelUpdating: "Trust Score is being updated",
+    ariaLabelError: "Unable to load Trust Score",
     tiers: {
       excellent: "Excellent",
       good: "Good",
       fair: "Fair",
+      needsImprovement: "Needs improvement",
       standard: "Standard",
     },
     criteria: {
+      qualificationExpertise: "Qualifications & expertise",
+      teachingPerformance: "Teaching performance & learner satisfaction",
+      reliabilityProfessionalism: "Reliability & professionalism",
       identityVerification: "Identity verification",
       credentialsExpertise: "Credentials & expertise",
       teachingExperience: "Teaching experience",

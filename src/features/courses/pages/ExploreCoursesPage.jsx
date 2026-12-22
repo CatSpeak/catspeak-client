@@ -226,6 +226,10 @@ const ExploreCoursesPage = () => {
       label: sc.sortFeatured || "Nổi bật",
     },
     { value: "rating", label: sc.sortRating || "Đánh giá cao nhất" },
+    {
+      value: "trust_score",
+      label: sc.sortTrustScore || "Highest Trust Score",
+    },
     { value: "students", label: sc.sortStudents || "Nhiều học viên nhất" },
     { value: "newest", label: sc.sortNewest || "Mới tham gia" },
   ]

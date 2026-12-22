@@ -256,6 +256,9 @@ const MyClassesPage = lazy(
 const WorkspaceAnalyticsPage = lazy(
   () => import("@/features/courses/components/WorkspaceAnalyticsPage"),
 )
+const TrustScorePage = lazy(
+  () => import("@/features/workspace/pages/TrustScorePage"),
+)
 const ClassAnalyticsDetailPage = lazy(
   () => import("@/features/courses/pages/ClassAnalyticsDetailPage"),
 )
@@ -1451,6 +1454,16 @@ const routesConfig = [
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
                           <SessionAnalyticsDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "trust-score",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <TrustScorePage />
                         </LazyRoute>
                       </RoleGuard>
                     ),

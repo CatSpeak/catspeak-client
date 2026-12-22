@@ -235,9 +235,14 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
       yearsOfExperience: 4,
       openEnrollmentClassCount: 2,
       trustScore: {
+        status: "PUBLISHED",
         score: 92,
         tier: "EXCELLENT",
-        criteriaCodes: ["IDENTITY_VERIFICATION"],
+        criteriaCodes: [
+          "QUALIFICATION_EXPERTISE",
+          "TEACHING_PERFORMANCE",
+          "RELIABILITY_PROFESSIONALISM",
+        ],
       },
       languagesTeach: [{ language: "English", level: "B2" }],
       school: "ĐH Ngoại ngữ",
@@ -284,8 +289,10 @@ describe("Teacher Profile 4-tab (User View & Owner View)", () => {
 
   it("exposes the Trust Score badge with score/tier popover data", () => {
     const html = renderPage()
-    expect(html).toContain("Trust Score: 92/100")
+    expect(html).toContain('aria-label="Trust Score: 92/100, tier: Xuất sắc"')
+    expect(html).toContain("92/100")
     expect(html).toContain("92")
+    expect(html).toContain("Xuất sắc")
   })
 
   it("renders the Courses tab with user CTA routing", () => {
