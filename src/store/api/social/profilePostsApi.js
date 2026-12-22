@@ -65,6 +65,15 @@ export const profilePostsApi = socialApi.injectEndpoints({
         }),
       invalidatesTags: ["Post", "PostMedia"],
     }),
+    sharePostToWall: builder.mutation({
+      queryFn: async ({ postId, comment, privacy }, api, extraOptions, baseQuery) =>
+        baseQuery({
+          url: `/Post/${postId}/share-to-wall`,
+          method: "POST",
+          body: await maskBody(api, { comment, privacy }),
+        }),
+      invalidatesTags: ["Post", "PostMedia"],
+    }),
     updatePost: builder.mutation({
       // [Moderation] Sửa bài cũng phải duyệt lại — nếu không thì đăng sạch rồi sửa
       // thành nội dung tục là đi vòng được qua lớp kiểm duyệt.
@@ -139,6 +148,7 @@ export const {
   useGetUserWallMediaQuery,
   useGetUserWallDocumentsQuery,
   useCreatePostMutation,
+  useSharePostToWallMutation,
   useUpdatePostMutation,
   useDeletePostMutation,
 } = profilePostsApi

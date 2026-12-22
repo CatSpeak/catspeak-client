@@ -90,6 +90,23 @@ describe("ISS-68: NewsCard semantic article links", () => {
     expect(html).not.toContain("<a><a")
   })
 
+  it("opens a share entry by its own id, not the original post slug", () => {
+    const sharedNews = {
+      ...news,
+      postId: 20,
+      slug: "shared-post",
+      sharedPost: { postId: 5, slug: "hello-world", title: "Hello World" },
+    }
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/zh/cat-speak/global-news"]}>
+        <NewsCard news={sharedNews} />
+      </MemoryRouter>,
+    )
+
+    expect(html).toContain('href="/zh/cat-speak/news/20"')
+    expect(html).not.toContain('href="/zh/cat-speak/news/shared-post"')
+  })
+
   it("does not nest anchors and keeps topic badges outside the article link", () => {
     const container = document.createElement("div")
     container.innerHTML = renderStatic()

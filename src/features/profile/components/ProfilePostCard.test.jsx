@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   deleteUnwrap: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  galleryProps: [],
 }))
 
 vi.mock("react-hot-toast", () => ({
@@ -69,6 +70,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 vi.mock("../../../store/api/social/profilePostsApi", () => ({
   useUpdatePostMutation: () => [vi.fn(), { isLoading: false }],
   useDeletePostMutation: () => [mocks.deletePost, { isLoading: false }],
+  useSharePostToWallMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@/store/api/social/postsApi", () => ({
@@ -131,7 +133,12 @@ vi.mock("@/features/news/components/ReactionStackedBadges", () => ({
 vi.mock("@/features/news/components/PostContent", () => ({
   default: ({ html }) => <div>{html}</div>,
 }))
-vi.mock("./PostMediaGallery", () => ({ default: () => null }))
+vi.mock("./PostMediaGallery", () => ({
+  default: (props) => {
+    mocks.galleryProps.push(props)
+    return null
+  },
+}))
 vi.mock("./PostActionBar", () => ({ default: () => null }))
 
 import ProfilePostCard from "./ProfilePostCard"
@@ -173,6 +180,7 @@ beforeEach(() => {
   mocks.deletePost.mockReturnValue({ unwrap: mocks.deleteUnwrap })
   mocks.toastSuccess.mockClear()
   mocks.toastError.mockClear()
+  mocks.galleryProps.length = 0
 })
 
 afterEach(() => {
@@ -253,5 +261,92 @@ describe("ProfilePostCard delete post flow", () => {
 
     expect(mocks.toastError).toHaveBeenCalledWith("Không có quyền xóa")
     expect(container.querySelector('[data-testid="confirm-delete-modal"]')).not.toBeNull()
+  })
+})
+
+describe("ProfilePostCard shared post navigation", () => {
+  it("uses the share id for its detail and the source id for the embedded original", () => {
+    mount(
+      {
+        ...samplePost,
+        title: "Original article",
+        slug: "shared-post",
+        sharedPost: {
+          postId: 99,
+          slug: "original-article",
+          title: "Original article",
+          authorName: "Original author",
+          media: [],
+        },
+      },
+      true,
+    )
+
+    const links = [...container.querySelectorAll('a[href*="/cat-speak/news/"]')]
+
+    expect(links.map((link) => link.getAttribute("href"))).toContain(
+      "/vi/cat-speak/news/55",
+    )
+    expect(links.map((link) => link.getAttribute("href"))).toContain(
+      "/vi/cat-speak/news/99",
+    )
+    expect(links.map((link) => link.getAttribute("href"))).not.toContain(
+      "/vi/cat-speak/news/shared-post",
+    )
+  })
+
+  it("shows a clickable fallback title when the original title is Untitled", () => {
+    mount(
+      {
+        ...samplePost,
+        title: "Untitled",
+        sharedPost: {
+          postId: 99,
+          title: "Untitled",
+          authorName: "Original author",
+          media: [],
+        },
+      },
+      true,
+    )
+
+    const shareLink = container.querySelector(
+      'a[href="/vi/cat-speak/news/55"]',
+    )
+    const originalLink = container.querySelector(
+      'a[href="/vi/cat-speak/news/99"]',
+    )
+
+    expect(shareLink?.textContent).toBe("Bài viết được chia sẻ")
+    expect(originalLink?.textContent).toContain("Bài viết gốc")
+  })
+
+  it("loads public original media directly in the shared-post preview", () => {
+    const sourceMedia = [
+      {
+        postMediaId: 99,
+        mediaType: "Image",
+        mediaUrl: "/api/Post/99/media/99",
+      },
+    ]
+    mount(
+      {
+        ...samplePost,
+        sharedPost: {
+          postId: 99,
+          title: "Original article",
+          privacy: "Public",
+          authorName: "Original author",
+          media: sourceMedia,
+        },
+      },
+      true,
+    )
+
+    expect(
+      mocks.galleryProps.some(
+        (props) => props.media === sourceMedia && props.isPublicPost,
+      ),
+    ).toBe(true)
   })
 })

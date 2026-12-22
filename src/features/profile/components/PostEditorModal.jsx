@@ -130,6 +130,8 @@ const PostEditorModal = ({
   initialLanguageCommunity = "All",
   initialMedias = [],
   initialFiles = [],
+  shareMode = false,
+  sharedPost = null,
   onSubmit,
   isSubmitting = false,
   isEditMode = false,
@@ -186,6 +188,14 @@ const PostEditorModal = ({
         ),
     }))
   }, [isEditMode, t])
+
+  const shareOriginalIsFriendsOnly = ["2", "friendsonly"].includes(
+    String(sharedPost?.privacy ?? "").toLowerCase(),
+  )
+  const availablePrivacyOptions =
+    shareMode && shareOriginalIsFriendsOnly
+      ? PRIVACY_OPTIONS.filter((option) => option.value !== "Public")
+      : PRIVACY_OPTIONS
 
   const [title, setTitle] = useState(initialTitle)
   const [content, setContent] = useState(initialContent)
@@ -469,13 +479,13 @@ const PostEditorModal = ({
 
     // A post must contain either real text or at least one attachment. Title +
     // media is allowed; a completely empty draft is not.
-    if (!plainText && !hasMedia) {
+    if (!shareMode && !plainText && !hasMedia) {
       validationErrors.Content =
         t.profile?.post?.editor?.contentRequired ||
         "Nội dung bài viết không được để trống."
     }
 
-    if (!COMMUNITY_VALUES.includes(languageCommunity)) {
+    if (!shareMode && !COMMUNITY_VALUES.includes(languageCommunity)) {
       validationErrors.LanguageCommunity =
         t.profile?.post?.editor?.communityRequired ||
         "Vui lòng chọn cộng đồng nơi hiển thị bài viết."
@@ -491,29 +501,33 @@ const PostEditorModal = ({
 
     setErrors({})
 
-    const formData = new FormData()
-    formData.append("Title", title.trim() || "Untitled")
-    formData.append(
-      "Slug",
-      isEditMode && initialSlug ? initialSlug : "post-" + Date.now(),
-    )
-    formData.append("Content", content)
-    formData.append("Privacy", privacy)
-    formData.append("LanguageCommunity", languageCommunity)
-
-    const fileFieldName = isEditMode ? "NewFiles" : "Files"
-    files.forEach((item) => {
-      formData.append(fileFieldName, item.file)
-    })
-
-    if (isEditMode) {
-      removedMediaIds.forEach((id) => {
-        formData.append("RemovedMediaIds", id)
-      })
-    }
-
     try {
-      await onSubmit(formData)
+      if (shareMode) {
+        await onSubmit({ comment: content, privacy })
+      } else {
+        const formData = new FormData()
+        formData.append("Title", title.trim() || "Untitled")
+        formData.append(
+          "Slug",
+          isEditMode && initialSlug ? initialSlug : "post-" + Date.now(),
+        )
+        formData.append("Content", content)
+        formData.append("Privacy", privacy)
+        formData.append("LanguageCommunity", languageCommunity)
+
+        const fileFieldName = isEditMode ? "NewFiles" : "Files"
+        files.forEach((item) => {
+          formData.append(fileFieldName, item.file)
+        })
+
+        if (isEditMode) {
+          removedMediaIds.forEach((id) => {
+            formData.append("RemovedMediaIds", id)
+          })
+        }
+
+        await onSubmit(formData)
+      }
     } catch (err) {
       console.error("Post submit error:", err)
       // Parse RFC 9110 / ASP.NET validation errors
@@ -546,7 +560,7 @@ const PostEditorModal = ({
 
   const renderFooter = () => (
     <div className="flex items-center justify-between w-full gap-2">
-      <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+      {!shareMode && <div className="flex items-center gap-1 sm:gap-2 min-w-0">
         <input
           type="file"
           multiple
@@ -609,7 +623,7 @@ const PostEditorModal = ({
             {t.profile?.post?.editor?.document || "Tài liệu"}
           </span>
         </PillButton>
-      </div>
+      </div>}
 
       <div className="flex items-center gap-2 shrink-0">
         <PillButton
@@ -626,6 +640,8 @@ const PostEditorModal = ({
         >
           {isEditMode
             ? t.profile?.post?.editor?.saveChanges || "Lưu thay đổi"
+            : shareMode
+            ? t.profile?.post?.editor?.share || "Chia sẻ"
             : t.profile?.post?.editor?.post || "Đăng"}
         </PillButton>
       </div>
@@ -639,6 +655,8 @@ const PostEditorModal = ({
       title={
         isEditMode
           ? t.profile?.post?.editor?.editTitle || "Chỉnh sửa bài viết"
+          : shareMode
+          ? t.profile?.post?.editor?.shareTitle || "Chia sẻ bài viết"
           : t.profile?.post?.editor?.createTitle || "Tạo bài viết"
       }
       className="md:max-w-2xl w-full bg-white dark:bg-[#1A1A1A] relative"
@@ -654,8 +672,11 @@ const PostEditorModal = ({
               isEditMode
                 ? t.profile?.post?.editor?.savingChanges ||
                   "Đang lưu thay đổi..."
-                : t.profile?.post?.editor?.uploadingPost ||
-                  "Đang đăng bài viết..."
+                : shareMode
+                  ? t.profile?.post?.editor?.sharingPost ||
+                    "Đang chia sẻ bài viết..."
+                  : t.profile?.post?.editor?.uploadingPost ||
+                    "Đang đăng bài viết..."
             }
           />
         </div>
@@ -689,13 +710,37 @@ const PostEditorModal = ({
           </div>
         </div>
 
+        {shareMode && sharedPost && (
+          <div className="rounded-xl border border-border bg-neutral-50 dark:bg-neutral-900/50 p-3">
+            <div className="flex items-center gap-2">
+              <Avatar
+                size={32}
+                src={sharedPost.avatarUrl}
+                name={sharedPost.authorName || "User"}
+                clickable={false}
+              />
+              <p className="text-sm font-semibold text-foreground dark:text-white">
+                {sharedPost.authorName || "User"}
+              </p>
+            </div>
+            {sharedPost.title && (
+              <p className="mt-2 text-sm font-semibold">{sharedPost.title}</p>
+            )}
+            {sharedPost.excerpt && (
+              <p className="mt-1 text-sm text-secondary dark:text-neutral-300 line-clamp-3">
+                {sharedPost.excerpt}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex flex-col gap-0.5">
             <span className="text-[11px] text-[#14171F] dark:text-neutral-300">
               {t.profile?.post?.editor?.privacyLabel || "Quyền riêng tư"}
             </span>
             <Dropdown
-              options={PRIVACY_OPTIONS}
+              options={availablePrivacyOptions}
               value={privacy}
               onChange={(val) => setPrivacy(val)}
               dropdownClassName="w-max max-w-[300px]"
@@ -720,7 +765,7 @@ const PostEditorModal = ({
             />
           </div>
 
-          <div className="flex flex-col gap-0.5">
+          {!shareMode && <div className="flex flex-col gap-0.5">
             <span className="text-[11px] text-[#14171F] dark:text-neutral-300">
               {t.profile?.post?.editor?.communityLabel || "Cộng đồng"}
               <span className="text-red-500 ml-0.5">*</span>
@@ -760,10 +805,10 @@ const PostEditorModal = ({
                 {errors.LanguageCommunity || errors.languageCommunity}
               </span>
             )}
-          </div>
+          </div>}
         </div>
 
-        <TextInput
+        {!shareMode && <TextInput
           label={t.profile?.post?.editor?.titleLabel || "Tiêu đề bài viết"}
           placeholder={
             t.profile?.post?.editor?.titlePlaceholder ||
@@ -773,12 +818,15 @@ const PostEditorModal = ({
           onChange={handleTitleChange}
           error={errors.Title || errors.title}
           variant="square"
-        />
+        />}
 
         <div className="flex flex-col gap-1">
           <span className="text-xs text-[#14171F] dark:text-neutral-200">
-            {t.profile?.post?.editor?.contentLabel || "Nội dung bài viết"}
-            <span className="text-red-500 ml-0.5">*</span>
+            {shareMode
+              ? t.profile?.post?.editor?.shareCommentLabel ||
+                "Thêm bình luận (không bắt buộc)"
+              : t.profile?.post?.editor?.contentLabel || "Nội dung bài viết"}
+            {!shareMode && <span className="text-red-500 ml-0.5">*</span>}
           </span>
           <div
             className={`transition-all duration-200 ${
@@ -799,7 +847,10 @@ const PostEditorModal = ({
                 plugins: ["autolink", "lists", "link", "charmap", "emoticons"],
                 toolbar:
                   "bold italic underline strikethrough | emoticons link | bullist numlist",
-                placeholder: isEditMode
+                placeholder: shareMode
+                  ? t.profile?.post?.editor?.shareCommentPlaceholder ||
+                    "Bạn muốn nói gì về bài viết này?"
+                  : isEditMode
                   ? t.profile?.post?.editor?.editPlaceholder ||
                     "Chỉnh sửa bài viết..."
                   : t.profile?.post?.editor?.placeholder || "Bạn đang nghĩ gì?",
@@ -817,7 +868,7 @@ const PostEditorModal = ({
           )}
         </div>
 
-        <div className="flex flex-col gap-2">
+        {!shareMode && <div className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-3">
             <span className="text-xs font-medium text-[#14171F] dark:text-neutral-200">
               {t.profile?.post?.editor?.attachmentsLabel || "Tệp đính kèm"}
@@ -837,7 +888,7 @@ const PostEditorModal = ({
             removeFile={removeFile}
             removeExistingMedia={removeExistingMedia}
           />
-        </div>
+        </div>}
 
         <ConfirmationModal
           open={isDiscardOpen}

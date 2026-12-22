@@ -19,6 +19,7 @@ import {
 import {
   formatTopicTag,
   getCommunityLanguageId,
+  isUsablePostTitle,
   isTopicInCommunity,
 } from "../utils/newsUtils"
 import Badge from "@/shared/components/ui/indicators/Badge"
@@ -96,7 +97,11 @@ const NewsCard = ({ news }) => {
   }, [communityTopics])
 
   /* ── Handlers ──────────────────────────────────────────────────── */
-  const articlePath = `/${currentLang}/cat-speak/news/${news.slug || news.postId}`
+  const articlePath = `/${currentLang}/cat-speak/news/${
+    news.sharedPost && news.postId != null
+      ? news.postId
+      : news.slug || news.postId
+  }`
 
   const handleCardClick = () => {
     navigate(articlePath)
@@ -120,6 +125,12 @@ const NewsCard = ({ news }) => {
   }
 
   /* ── Derived: carousel images ────────────────────────────────────── */
+  const displayTitle = isUsablePostTitle(news.title)
+    ? news.title.trim()
+    : news.sharedPost
+      ? t.news?.newsDetail?.sharedPostFallback ||
+        (language === "vi" ? "Bài viết được chia sẻ" : "Shared post")
+      : ""
   const carouselImages = useMemo(() => {
     if (!hasMedia) return []
     return news.media.map((item) => {
@@ -134,10 +145,10 @@ const NewsCard = ({ news }) => {
         url: desktopUrl || fullUrl,
         srcSet: srcSetParts.length > 1 ? srcSetParts.join(", ") : undefined,
         sizes: srcSetParts.length > 1 ? "(max-width: 767px) 480px, 960px" : undefined,
-        alt: news.title,
+        alt: displayTitle,
       }
     })
-  }, [hasMedia, news.media, news.title])
+  }, [hasMedia, news.media, displayTitle])
 
   /* ── Render ────────────────────────────────────────────────────── */
   return (
@@ -238,7 +249,7 @@ const NewsCard = ({ news }) => {
             onClick={(e) => e.stopPropagation()}
             className="block font-bold text-base text-foreground dark:text-white break-words hover:text-cath-red-700 dark:hover:text-red-400 transition-colors"
           >
-            {news.title}
+            {displayTitle}
           </Link>
         </h3>
         {news.excerpt && (

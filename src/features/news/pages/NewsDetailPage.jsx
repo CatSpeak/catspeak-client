@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { useParams, useNavigate, Link } from "react-router-dom"
 import { useDispatch, useStore } from "react-redux"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 import NewsDetailActionBar from "../components/NewsDetailActionBar"
 import {
   useGetPostByIdQuery,
@@ -25,12 +26,18 @@ import { getImageUrl, getSafeMediaUrl } from "@/shared/utils/imageUtils"
 import LoadingSpinner from "@/shared/components/ui/indicators/LoadingSpinner"
 import FilePreviewModal from "@/shared/components/ui/FilePreviewModal"
 import FileAttachmentItem from "@/shared/components/ui/FileAttachmentItem"
+import Avatar from "@/shared/components/ui/Avatar"
+import PostMediaGallery from "@/features/profile/components/PostMediaGallery"
 import {
   downloadAuthenticatedFile,
   isProtectedMediaUrl,
 } from "@/shared/utils/authenticatedMedia"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { ArrowLeft, Download, Flag } from "lucide-react"
+import {
+  isPublicPostPrivacy,
+  isUsablePostTitle,
+} from "../utils/newsUtils"
 
 const NewsDetailPage = () => {
   const { lang: paramLang, slug } = useParams()
@@ -104,7 +111,8 @@ const NewsDetailPage = () => {
   const postId = newsItem?.postId
   const currentDetailPostId = newsItem?.postId || newsItem?.id
   const hasRelatedSidebar =
-    !currentDetailPostId || unavailableSidebarPostId !== currentDetailPostId
+    !newsItem?.sharedPost &&
+    (!currentDetailPostId || unavailableSidebarPostId !== currentDetailPostId)
 
   const handleRelatedAvailabilityChange = useCallback(
     (available) => {
@@ -194,7 +202,7 @@ const NewsDetailPage = () => {
     Number(newsItem?.postType) === 2 ||
     String(newsItem?.postType || "").toLowerCase() === "socialpost"
 
-  if (error || !newsItem || newsItem.privacy !== "Public") {
+  if (error || !newsItem) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center bg-primaryBg px-4">
         <h5 className="mb-4 text-2xl font-bold">{t.news?.error?.notFound}</h5>
@@ -221,6 +229,19 @@ const NewsDetailPage = () => {
     (item) => item.mediaType !== "Image" && item.mediaType !== "Video",
   )
   const labels = t.news?.newsDetail
+  const sharedPost = newsItem.sharedPost
+  const sharedPostTitle =
+    (isUsablePostTitle(sharedPost?.title) && sharedPost.title.trim()) ||
+    labels?.sharedPostFallback ||
+    (language === "vi" ? "Bài viết được chia sẻ" : "Shared post")
+  const detailNewsItem =
+    sharedPost && !isUsablePostTitle(newsItem.title)
+      ? { ...newsItem, title: sharedPostTitle }
+      : newsItem
+  const isPublicSharedPost =
+    sharedPost?.privacy == null
+      ? isPublicPostPrivacy(newsItem.privacy)
+      : isPublicPostPrivacy(sharedPost.privacy)
 
   const currentUserId = user?.accountId ?? user?.id ?? user?.userId
   const postAuthorId = newsItem?.accountId ?? newsItem?.authorId ?? newsItem?.userId
@@ -296,7 +317,28 @@ const NewsDetailPage = () => {
           {/* ── Left Column: Main Article & Comments ── */}
           <div className="min-w-0">
             <article aria-labelledby="news-article-title" className="min-w-0">
-              <NewsArticleHeader key={postId || slug} newsItem={newsItem} />
+              {sharedPost && (
+                <div
+                  data-testid="share-context"
+                  className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-white p-3 dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
+                >
+                  <Avatar
+                    size={36}
+                    src={newsItem.avatarUrl}
+                    name={newsItem.authorName || "User"}
+                  />
+                  <p className="text-sm text-secondary dark:text-neutral-300">
+                    <span className="font-semibold text-foreground dark:text-white">
+                      {newsItem.authorName || "User"}
+                    </span>{" "}
+                    {labels?.sharedThisPost || "shared this post"}
+                  </p>
+                </div>
+              )}
+              <NewsArticleHeader
+                key={postId || slug}
+                newsItem={detailNewsItem}
+              />
 
               <div className="pt-4">
                 {videoMedia.map((item) => (
@@ -317,6 +359,46 @@ const NewsDetailPage = () => {
                   fallback={newsItem.excerpt}
                   className="[&>div:first-child>:first-child]:!mt-0 [&_img]:!shadow-none [&_figure]:max-w-full [&_iframe]:max-w-full [&_video]:max-w-full [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
                 />
+
+                {sharedPost && (
+                  <section
+                    aria-label={labels?.originalPost || "Original post"}
+                    className="mt-6 rounded-xl border border-border bg-white p-4 dark:border-[#3F3F3F] dark:bg-[#1A1A1A]"
+                  >
+                    <h2 className="mb-3 text-sm font-semibold text-secondary dark:text-neutral-300">
+                      {labels?.originalPost || "Original post"}
+                    </h2>
+                    <Link
+                      to={`/${lang}/cat-speak/news/${sharedPost.postId}`}
+                      className="block rounded-lg hover:text-cath-red-700 dark:hover:text-red-400"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Avatar
+                          size={32}
+                          src={sharedPost.avatarUrl}
+                          name={sharedPost.authorName || "User"}
+                        />
+                        <span className="text-sm font-semibold">
+                          {sharedPost.authorName || "User"}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 font-semibold">
+                        {isUsablePostTitle(sharedPost.title)
+                          ? sharedPost.title.trim()
+                          : labels?.originalPost || "Original post"}
+                      </h3>
+                      {sharedPost.excerpt && (
+                        <p className="mt-1 text-sm text-secondary dark:text-neutral-300 line-clamp-3">
+                          {sharedPost.excerpt}
+                        </p>
+                      )}
+                    </Link>
+                    <PostMediaGallery
+                      media={sharedPost.media || []}
+                      isPublicPost={isPublicSharedPost}
+                    />
+                  </section>
+                )}
 
                 {documentMedia.length > 0 && (
                   <section className="mt-6 flex flex-col gap-3 border-t border-border dark:border-[#3F3F3F] pt-4">
