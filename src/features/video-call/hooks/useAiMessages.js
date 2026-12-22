@@ -182,7 +182,11 @@ export const useAiMessages = (lkRoom, currentUserId) => {
 
   const updateAiInteraction = useCallback((id, updates) => {
     setAiInteractions((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updates } : item)),
+      prev.map((item) => {
+        if (item.id !== id) return item
+        const patch = typeof updates === "function" ? updates(item) : updates
+        return patch ? { ...item, ...patch } : item
+      }),
     )
   }, [])
 
@@ -318,25 +322,45 @@ export const useAiMessages = (lkRoom, currentUserId) => {
         return
       }
 
-      // Only process AI response topics
-      if (topic !== "public-ai" && topic !== "private-ai") return
+      // Process AI response topics (CatSpeak AI chat + BYO external AI agent summary responses)
+      if (
+        topic !== "public-ai" &&
+        topic !== "private-ai" &&
+        topic !== "external-agent-response"
+      ) {
+        return
+      }
 
       try {
         const decoded = new TextDecoder().decode(payload)
         const json = JSON.parse(decoded)
+        const isExternalAgentPacket = topic === "external-agent-response"
+        const isPublicPacket = isExternalAgentPacket
+          ? Boolean(json.is_public ?? json.isPublic)
+          : topic === "public-ai"
+        const effectiveTopic = isPublicPacket ? "public-ai" : "private-ai"
 
         // Filter private messages not meant for the current user
         if (
-          topic === "private-ai" &&
+          !isPublicPacket &&
           json.questioner &&
           String(json.questioner) !== String(currentUserIdRef.current)
         ) {
           return
         }
 
-        const fromName = topic === "public-ai" ? "Public AI" : "Private AI"
+        const externalAgentName =
+          json.agent_name ||
+          json.agentName ||
+          participant?.name ||
+          "AI Agent"
+        const fromName = isExternalAgentPacket
+          ? `🤖 ${externalAgentName}`
+          : isPublicPacket
+            ? "Public AI"
+            : "Private AI"
 
-        const rawAnswerText = json.answer || json.message || ""
+        const rawAnswerText = json.summary || json.answer || json.message || ""
         const initialFollowUps = Array.isArray(json.follow_up_questions)
           ? json.follow_up_questions
           : Array.isArray(json.followUpSuggestions)
@@ -352,18 +376,21 @@ export const useAiMessages = (lkRoom, currentUserId) => {
         setAiInteractions((prev) => {
           const questionerKey =
             json.questioner == null ? "" : String(json.questioner)
+          const requestIdKey =
+            json.request_id || json.requestId
+              ? String(json.request_id || json.requestId)
+              : ""
           const answerKey = answerText == null ? "" : String(answerText)
 
-          // This turn may already be stored: the sender appends on HTTP 200 and
-          // then also receives the broadcast packet. Skipping here prevents a
-          // duplicate bubble (previously rendered as "Unknown").
           const alreadyStored = prev.some(
             (item) =>
               item.type === "interaction" &&
-              (item.questioner == null ? "" : String(item.questioner)) ===
-                questionerKey &&
               item.status === "done" &&
-              (item.response == null ? "" : String(item.response)) === answerKey,
+              ((requestIdKey && item.requestId === requestIdKey) ||
+                ((item.questioner == null ? "" : String(item.questioner)) ===
+                  questionerKey &&
+                  (item.response == null ? "" : String(item.response)) ===
+                    answerKey)),
           )
           if (alreadyStored) return prev
 
@@ -371,26 +398,46 @@ export const useAiMessages = (lkRoom, currentUserId) => {
           let found = false
 
           for (let i = newInteractions.length - 1; i >= 0; i--) {
-            if (
+            const matchesRequest =
+              requestIdKey && newInteractions[i].requestId === requestIdKey
+            const matchesQuestioner =
+              !requestIdKey &&
               (newInteractions[i].questioner == null
                 ? ""
-                : String(newInteractions[i].questioner)) === questionerKey &&
-              newInteractions[i].status === "loading"
-            ) {
+                : String(newInteractions[i].questioner)) === questionerKey
+
+            const isPendingOrTimedOut =
+              newInteractions[i].status === "loading" ||
+              (matchesRequest &&
+                newInteractions[i].status === "error" &&
+                newInteractions[i].errorCode === "EXTERNAL_AGENT_TIMEOUT")
+
+            if ((matchesRequest || matchesQuestioner) && isPendingOrTimedOut) {
               newInteractions[i] = {
                 ...newInteractions[i],
                 response: answerText,
+                errorCode: null,
                 followUpSuggestions: followUps,
-                isSummary: Boolean(json.is_summary ?? newInteractions[i].isSummary),
-                summaryMode: json.summary_mode ?? newInteractions[i].summaryMode,
-                windowLabel: json.window_label ?? newInteractions[i].windowLabel,
-                speechCount: json.speech_count ?? newInteractions[i].speechCount,
-                cached: Boolean(json.cached ?? newInteractions[i].cached),
+                isSummary: Boolean(
+                  isExternalAgentPacket ||
+                    json.is_summary ||
+                    newInteractions[i].isSummary,
+                ),
+                summaryMode:
+                  json.mode ?? json.summary_mode ?? newInteractions[i].summaryMode,
+                windowLabel:
+                  json.window_label ?? newInteractions[i].windowLabel,
+                agentName: isExternalAgentPacket
+                  ? externalAgentName
+                  : newInteractions[i].agentName,
+                agentIdentity:
+                  json.agent_identity ||
+                  participant?.identity ||
+                  newInteractions[i].agentIdentity,
                 status: "done",
                 responseTimestamp: json.timestamp || Date.now(),
                 aiFrom: { name: fromName, isSystem: false, isAi: true },
               }
-              // Append the assistant turn to the conversation thread
               appendAssistantTurn(newInteractions[i].id, answerText)
               found = true
               break
@@ -398,23 +445,27 @@ export const useAiMessages = (lkRoom, currentUserId) => {
           }
 
           if (!found) {
-            const isSummaryPacket = Boolean(json.is_summary)
+            const isSummaryPacket = Boolean(
+              isExternalAgentPacket || json.is_summary,
+            )
             newInteractions.push({
               id: json.id || `ai-${Date.now()}-${Math.random()}`,
+              requestId: requestIdKey || undefined,
               type: "interaction",
               timestamp: json.timestamp || Date.now(),
               prompt: isSummaryPacket
-                ? `✨ ${json.window_label || "AI Tóm tắt cuộc họp"}`
+                ? `🤖 ${json.window_label || externalAgentName}`
                 : "...",
-              topic: topic,
+              topic: effectiveTopic,
               questioner: json.questioner,
               response: answerText,
               followUpSuggestions: followUps,
               isSummary: isSummaryPacket,
-              summaryMode: json.summary_mode || null,
+              summaryMode: json.mode || json.summary_mode || null,
               windowLabel: json.window_label || null,
-              speechCount: json.speech_count ?? null,
-              cached: Boolean(json.cached),
+              agentName: isExternalAgentPacket ? externalAgentName : null,
+              agentIdentity:
+                json.agent_identity || participant?.identity || null,
               status: "done",
               from: isSummaryPacket
                 ? { name: fromName, isLocal: false, isAi: true }

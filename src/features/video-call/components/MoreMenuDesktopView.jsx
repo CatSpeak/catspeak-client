@@ -19,7 +19,7 @@ import {
   Sun,
   Moon,
   SunMoon,
-  FileText,
+  Bot,
 } from "lucide-react"
 import { useTheme } from "@/shared/context/ThemeContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
@@ -78,15 +78,8 @@ const MoreMenuDesktopView = ({
     showWatchTogether,
     setShowWatchTogether,
     subtitleSelectedLanguage,
-    isAiSummaryEnabled,
-    isStartingAiSummary,
-    isStoppingAiSummary,
-    canManageAiSummary,
-    startAiSummary,
-    setShowStopAiSummaryModal,
-    requestHostEnableAiSummary,
-    setShowChat,
-    setActiveChatTab,
+    connectedExternalAgents = [],
+    setShowExternalAgentModal,
   } = useGlobalVideoCall()
 
   const { isBreakoutActive } = useSelector((s) => s.videoCall)
@@ -270,51 +263,28 @@ const MoreMenuDesktopView = ({
       {!isAISession && (
         <MenuItem
           onClick={() => {
-            if (canManageAiSummary) {
-              if (isAiSummaryEnabled) {
-                setShowStopAiSummaryModal?.(true)
-              } else {
-                startAiSummary?.()
-              }
-            } else if (isAiSummaryEnabled) {
-              setActiveChatTab?.("ai")
-              setShowChat?.(true)
-            } else {
-              requestHostEnableAiSummary?.()
-            }
+            setShowExternalAgentModal?.(true)
             setShowMoreMenu(false)
           }}
-          disabled={isStartingAiSummary || isStoppingAiSummary}
-          className={
-            isStartingAiSummary || isStoppingAiSummary
-              ? "opacity-50 cursor-not-allowed"
-              : ""
-          }
           icon={
-            <FileText
+            <Bot
               size={20}
               className={
-                isAiSummaryEnabled
+                connectedExternalAgents.length > 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : ""
               }
             />
           }
           label={
-            canManageAiSummary
-              ? isAiSummaryEnabled
-                ? t?.rooms?.videoCall?.aiSummary?.stopButton || "Tắt AI Ghi chú"
-                : t?.rooms?.videoCall?.aiSummary?.startButton || "AI Ghi chú & Tóm tắt"
-              : isAiSummaryEnabled
-                ? t?.rooms?.videoCall?.aiSummary?.openSummaryButton || "Mở tóm tắt AI"
-                : t?.rooms?.videoCall?.aiSummary?.requestHostButton ||
-                  "Đề xuất bật AI Ghi chú"
+            t?.rooms?.videoCall?.externalAiAgent?.menuButton ||
+            "AI Agent của bạn"
           }
           rightText={
-            isAiSummaryEnabled ? (
+            connectedExternalAgents.length > 0 ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                {t?.rooms?.videoCall?.aiSummary?.activeTag || "Đang bật"}
+                {connectedExternalAgents.length}
               </span>
             ) : undefined
           }

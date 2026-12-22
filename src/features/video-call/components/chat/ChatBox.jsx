@@ -30,14 +30,12 @@ const ChatBox = ({
     triggerStarterGreeting,
     loadMoreMeetingSuggestions,
     isAISession,
-    isAiSummaryEnabled,
-    aiSummaryStartedAt,
-    aiSummaryJoinedAt,
+    connectedExternalAgents = [],
+    setShowExternalAgentModal,
     isCurrentUserPrompting,
-    canManageAiSummary,
   } = useGlobalVideoCall()
 
-  const { sendAiMessage, sendRoomSummary, shareSummaryMessage } = useAiSend()
+  const { sendAiMessage, sendExternalAgentSummary, shareSummaryMessage } = useAiSend()
   const [aiReplyTarget, setAiReplyTarget] = useState(null)
   const [roomReplyTarget, setRoomReplyTarget] = useState(null)
   const [isUserTyping, setIsUserTyping] = useState(false)
@@ -123,8 +121,12 @@ const ChatBox = ({
   // `conversations`) continues instead of resetting to an empty array.
   const handleSelectFollowUp = (questionText, parentMessage = null) => {
     if (!questionText) return
-    if (parentMessage?.isSummary && isAiSummaryEnabled) {
-      sendRoomSummary("custom_question", {
+    if (parentMessage?.isSummary && connectedExternalAgents.length > 0) {
+      const targetAgent =
+        connectedExternalAgents.find(
+          (a) => a.agentIdentity === parentMessage.agentIdentity,
+        ) || connectedExternalAgents[0]
+      sendExternalAgentSummary("custom_question", targetAgent, {
         question: questionText,
         isPublic: Boolean(parentMessage?.isPublic),
       })
@@ -196,17 +198,18 @@ const ChatBox = ({
               onLoadMoreSuggestions={handleLoadMoreSuggestions}
               onSelectFollowUp={handleSelectFollowUp}
               onRetryAi={handleRetryAi}
-              onShareSummary={canManageAiSummary ? shareSummaryMessage : undefined}
+              onShareSummary={shareSummaryMessage}
               retryingInteractionId={retryingInteractionId}
               isUserTyping={isUserTyping}
             />
             {!isAISession && (
               <AiSummaryQuickBar
-                isAiSummaryEnabled={isAiSummaryEnabled}
-                aiSummaryStartedAt={aiSummaryStartedAt}
-                joinedAt={aiSummaryJoinedAt}
+                connectedExternalAgents={connectedExternalAgents}
                 disabled={isCurrentUserPrompting}
-                onTriggerSummary={(mode) => sendRoomSummary(mode)}
+                onTriggerSummary={(mode, agent) =>
+                  sendExternalAgentSummary(mode, agent)
+                }
+                onOpenAgentModal={() => setShowExternalAgentModal?.(true)}
                 t={t}
               />
             )}

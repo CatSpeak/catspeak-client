@@ -7,8 +7,6 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mockChatPublicAi = vi.hoisted(() => vi.fn())
 const mockChatPrivateAi = vi.hoisted(() => vi.fn())
-const mockGenerateRoomSummary = vi.hoisted(() => vi.fn())
-const mockShareRoomSummary = vi.hoisted(() => vi.fn())
 
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
@@ -34,8 +32,6 @@ vi.mock("@/store/api/aiApi", async (importOriginal) => {
     ...actual,
     useChatPublicAiMutation: () => [mockChatPublicAi],
     useChatPrivateAiMutation: () => [mockChatPrivateAi],
-    useGenerateRoomSummaryMutation: () => [mockGenerateRoomSummary],
-    useShareRoomSummaryMutation: () => [mockShareRoomSummary],
   }
 })
 
@@ -65,12 +61,16 @@ vi.mock("react-hot-toast", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
+import { RoomEvent } from "livekit-client"
 import {
   GlobalVideoCallContext,
   IDLE_VALUE,
 } from "@/features/video-call/context/videoCallContext"
 import { useChatManager } from "./useChatManager"
-import { useAiSend } from "./useAiSend"
+import {
+  EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS,
+  useAiSend,
+} from "./useAiSend"
 
 describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> useAiSend)", () => {
   let container
@@ -80,14 +80,13 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
     sessionStorage.clear()
     mockChatPublicAi.mockReset()
     mockChatPrivateAi.mockReset()
-    mockGenerateRoomSummary.mockReset()
-    mockShareRoomSummary.mockReset()
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     act(() => root.unmount())
     document.body.innerHTML = ""
     vi.restoreAllMocks()
@@ -326,23 +325,10 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
     )
   })
 
-  it("generates a private in-meeting summary via sendRoomSummary and shares via shareSummaryMessage", async () => {
+  it("publishes summary trigger directly to a user's External AI Agent over LiveKit DataChannel and shares via DataChannel", async () => {
     const addOptimisticAiMessage = vi.fn()
     const updateAiInteraction = vi.fn()
-    mockGenerateRoomSummary.mockReturnValueOnce({
-      unwrap: async () => ({
-        status: "success",
-        summary: "📌 Tóm tắt nhanh\n• Đã chốt lịch ra mắt.",
-        follow_up_questions: ["Ai phụ trách QA?"],
-        mode: "catch_up",
-        window_label: "Từ đầu phiên AI nghe",
-        speech_count: 14,
-        cached: false,
-      }),
-    })
-    mockShareRoomSummary.mockReturnValueOnce({
-      unwrap: async () => ({ status: "success", shared: true }),
-    })
+    const publishData = vi.fn().mockResolvedValue(undefined)
 
     let hookApi = null
     const Probe = () => {
@@ -357,13 +343,12 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
       ...IDLE_VALUE,
       currentUserId: 101,
       lkRoomName: "room_353",
+      localParticipant: { identity: "101", name: "Quang", publishData },
       room: { id: 353, languageType: "zh", name: "Brief Meeting" },
       id: 353,
-      user: { accountId: 101, tier: "Pro" },
+      user: { accountId: 101, fullName: "Quang", tier: "Free" },
       addOptimisticAiMessage,
       updateAiInteraction,
-      generateRoomSummary: mockGenerateRoomSummary,
-      shareRoomSummary: mockShareRoomSummary,
     }
 
     await act(async () => {
@@ -374,40 +359,256 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
       )
     })
 
+    const targetAgent = {
+      agentId: "a1",
+      agentIdentity: "ext-agent-353-101-a1",
+      agentName: "OpenClaw Bot",
+    }
+
     await act(async () => {
-      await hookApi.sendRoomSummary("catch_up")
+      await hookApi.sendExternalAgentSummary("catch_up", targetAgent)
     })
 
-    expect(mockGenerateRoomSummary).toHaveBeenCalledWith(
+    expect(publishData).toHaveBeenCalledTimes(1)
+    const [reqBytes, reqOpts] = publishData.mock.calls[0]
+    expect(reqOpts.topic).toBe("external-agent-request")
+    expect(reqOpts.destinationIdentities).toEqual(["ext-agent-353-101-a1"])
+    const reqJson = JSON.parse(new TextDecoder().decode(reqBytes))
+    expect(reqJson.mode).toBe("catch_up")
+    expect(reqJson.is_public).toBe(false)
+    expect(addOptimisticAiMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        roomName: "room_353",
-        mode: "catch_up",
-        isPublic: false,
-      }),
-    )
-    expect(updateAiInteraction).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        status: "done",
         isSummary: true,
-        summaryMode: "catch_up",
-        speechCount: 14,
-        followUpSuggestions: ["Ai phụ trách QA?"],
+        agentName: "OpenClaw Bot",
+        agentIdentity: "ext-agent-353-101-a1",
       }),
     )
 
     await act(async () => {
       await hookApi.shareSummaryMessage({
-        message: "📌 Tóm tắt nhanh\n• Đã chốt lịch ra mắt.",
+        message: "📌 Tóm tắt nhanh từ OpenClaw Bot",
         summaryMode: "catch_up",
-        windowLabel: "Từ đầu phiên AI nghe",
+        agentName: "OpenClaw Bot",
       })
     })
-    expect(mockShareRoomSummary).toHaveBeenCalledWith({
-      roomName: "room_353",
-      summary: "📌 Tóm tắt nhanh\n• Đã chốt lịch ra mắt.",
-      mode: "catch_up",
-      windowLabel: "Từ đầu phiên AI nghe",
+    expect(publishData).toHaveBeenCalledTimes(2)
+    const [shareBytes, shareOpts] = publishData.mock.calls[1]
+    expect(shareOpts.topic).toBe("external-agent-response")
+    const shareJson = JSON.parse(new TextDecoder().decode(shareBytes))
+    expect(shareJson.is_public).toBe(true)
+    expect(shareJson.summary).toBe("📌 Tóm tắt nhanh từ OpenClaw Bot")
+  })
+
+  it("unblocks loading state after 30s timeout if External AI Agent does not reply, and heals in place on late response", async () => {
+    vi.useFakeTimers()
+    const listeners = new Map()
+    const mockLkRoom = {
+      on: (event, fn) => listeners.set(event, fn),
+      off: (event) => listeners.delete(event),
+    }
+    const publishData = vi.fn().mockResolvedValue(undefined)
+
+    let latestChatMgr = null
+    let latestHookApi = null
+
+    const Inner = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        latestHookApi = api
+      }, [api])
+      return null
+    }
+
+    const Harness = () => {
+      const chatMgr = useChatManager({
+        lkRoom: mockLkRoom,
+        receiveSystemMsgs: false,
+        currentUserId: 101,
+        participants: [],
+        panelState: {
+          showChat: true,
+          isChatCollapsed: true,
+          isAiCollapsed: false,
+        },
+      })
+      useEffect(() => {
+        latestChatMgr = chatMgr
+      }, [chatMgr])
+
+      const ctx = {
+        ...IDLE_VALUE,
+        currentUserId: 101,
+        lkRoomName: "room_353",
+        localParticipant: { identity: "101", name: "Quang", publishData },
+        room: { id: 353, languageType: "zh", name: "Brief Meeting" },
+        id: 353,
+        user: { accountId: 101, fullName: "Quang", tier: "Free" },
+        aiMessages: chatMgr.combinedAiMessages,
+        addOptimisticAiMessage: chatMgr.addOptimisticAiMessage,
+        updateAiInteraction: chatMgr.updateAiInteraction,
+        isCurrentUserPrompting: chatMgr.isCurrentUserPrompting,
+        appendAssistantTurn: chatMgr.appendAssistantTurn,
+      }
+
+      return (
+        <GlobalVideoCallContext.Provider value={ctx}>
+          <Inner />
+        </GlobalVideoCallContext.Provider>
+      )
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
     })
+
+    await act(async () => {
+      await latestHookApi.sendExternalAgentSummary("catch_up", {
+        agentId: "a1",
+        agentIdentity: "ext-agent-353-101-a1",
+        agentName: "OpenClaw Bot",
+      })
+    })
+
+    expect(latestChatMgr.isCurrentUserPrompting).toBe(true)
+    const sentReq = JSON.parse(
+      new TextDecoder().decode(publishData.mock.calls[0][0]),
+    )
+
+    // Advance 30s without bot reply -> must transition to timeout error & unblock prompting
+    await act(async () => {
+      vi.advanceTimersByTime(EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS + 50)
+    })
+
+    expect(latestChatMgr.isCurrentUserPrompting).toBe(false)
+    const errorBubble = latestChatMgr.combinedAiMessages.find((m) =>
+      m.id.endsWith("-response"),
+    )
+    expect(errorBubble.status).toBe("error")
+    expect(errorBubble.from.errorCode).toBe("EXTERNAL_AGENT_TIMEOUT")
+
+    // Late response with matching request_id heals the timeout card in place (no duplicate)
+    const handleData = listeners.get(RoomEvent.DataReceived)
+    const latePayload = new TextEncoder().encode(
+      JSON.stringify({
+        request_id: sentReq.request_id,
+        agent_name: "OpenClaw Bot",
+        mode: "catch_up",
+        summary: "Late summary arrived cleanly",
+        questioner: "101",
+        is_public: false,
+      }),
+    )
+    await act(async () => {
+      handleData(latePayload, { identity: "ext-agent-353-101-a1", name: "OpenClaw Bot" }, null, "external-agent-response")
+    })
+
+    const responseBubbles = latestChatMgr.combinedAiMessages.filter((m) =>
+      m.id.endsWith("-response"),
+    )
+    expect(responseBubbles).toHaveLength(1)
+    expect(responseBubbles[0].status).toBe("done")
+    expect(responseBubbles[0].message).toBe("Late summary arrived cleanly")
+    expect(responseBubbles[0].from.name).toBe("🤖 OpenClaw Bot")
+  })
+
+  it("does not overwrite a completed External AI Agent response when the 30s timer fires", async () => {
+    vi.useFakeTimers()
+    const listeners = new Map()
+    const mockLkRoom = {
+      on: (event, fn) => listeners.set(event, fn),
+      off: (event) => listeners.delete(event),
+    }
+    const publishData = vi.fn().mockResolvedValue(undefined)
+
+    let latestChatMgr = null
+    let latestHookApi = null
+
+    const Inner = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        latestHookApi = api
+      }, [api])
+      return null
+    }
+
+    const Harness = () => {
+      const chatMgr = useChatManager({
+        lkRoom: mockLkRoom,
+        receiveSystemMsgs: false,
+        currentUserId: 101,
+        participants: [],
+        panelState: {
+          showChat: true,
+          isChatCollapsed: true,
+          isAiCollapsed: false,
+        },
+      })
+      useEffect(() => {
+        latestChatMgr = chatMgr
+      }, [chatMgr])
+
+      const ctx = {
+        ...IDLE_VALUE,
+        currentUserId: 101,
+        lkRoomName: "room_353",
+        localParticipant: { identity: "101", name: "Quang", publishData },
+        room: { id: 353, languageType: "zh", name: "Brief Meeting" },
+        id: 353,
+        user: { accountId: 101, fullName: "Quang", tier: "Free" },
+        aiMessages: chatMgr.combinedAiMessages,
+        addOptimisticAiMessage: chatMgr.addOptimisticAiMessage,
+        updateAiInteraction: chatMgr.updateAiInteraction,
+        isCurrentUserPrompting: chatMgr.isCurrentUserPrompting,
+        appendAssistantTurn: chatMgr.appendAssistantTurn,
+      }
+
+      return (
+        <GlobalVideoCallContext.Provider value={ctx}>
+          <Inner />
+        </GlobalVideoCallContext.Provider>
+      )
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    await act(async () => {
+      await latestHookApi.sendExternalAgentSummary("action_items", {
+        agentId: "a1",
+        agentIdentity: "ext-agent-353-101-a1",
+        agentName: "My Gemini Bot",
+      })
+    })
+
+    const sentReq = JSON.parse(
+      new TextDecoder().decode(publishData.mock.calls[0][0]),
+    )
+    const handleData = listeners.get(RoomEvent.DataReceived)
+    const fastPayload = new TextEncoder().encode(
+      JSON.stringify({
+        request_id: sentReq.request_id,
+        agent_name: "My Gemini Bot",
+        mode: "action_items",
+        summary: "✅ Action items ready",
+        questioner: "101",
+        is_public: false,
+      }),
+    )
+
+    await act(async () => {
+      handleData(fastPayload, { identity: "ext-agent-353-101-a1", name: "My Gemini Bot" }, null, "external-agent-response")
+    })
+
+    // Fire the 30s timeout after completion -> must NOT overwrite `done`
+    await act(async () => {
+      vi.advanceTimersByTime(EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS + 500)
+    })
+
+    const responseBubble = latestChatMgr.combinedAiMessages.find((m) =>
+      m.id.endsWith("-response"),
+    )
+    expect(responseBubble.status).toBe("done")
+    expect(responseBubble.message).toBe("✅ Action items ready")
   })
 })

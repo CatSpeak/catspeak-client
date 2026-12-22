@@ -20,7 +20,7 @@ import {
   Sun,
   Moon,
   SunMoon,
-  FileText,
+  Bot,
 } from "lucide-react"
 import { useTheme } from "@/shared/context/ThemeContext"
 import GameSetupModal from "@/features/games/components/shared/GameSetupModal"
@@ -78,14 +78,8 @@ const MoreMenuMobileGeneralView = ({
     stopSubtitles,
     showWatchTogether,
     setShowWatchTogether,
-    isAiSummaryEnabled,
-    isStartingAiSummary,
-    isStoppingAiSummary,
-    canManageAiSummary,
-    startAiSummary,
-    setShowStopAiSummaryModal,
-    requestHostEnableAiSummary,
-    setActiveChatTab,
+    connectedExternalAgents = [],
+    setShowExternalAgentModal,
   } = useGlobalVideoCall()
 
   const { isHost, canStartGame, gameDisabledReason } = useGameControlStatus()
@@ -412,39 +406,22 @@ const MoreMenuMobileGeneralView = ({
         <button
           type="button"
           onClick={() => {
-            if (canManageAiSummary) {
-              if (isAiSummaryEnabled) {
-                setShowStopAiSummaryModal?.(true)
-              } else {
-                startAiSummary?.()
-              }
-            } else if (isAiSummaryEnabled) {
-              setActiveChatTab?.("ai")
-              setShowChat?.(true)
-            } else {
-              requestHostEnableAiSummary?.()
-            }
+            setShowExternalAgentModal?.(true)
             setShowMoreMenu(false)
           }}
-          disabled={isStartingAiSummary || isStoppingAiSummary}
           className={`w-full h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
-            isAiSummaryEnabled
+            connectedExternalAgents.length > 0
               ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800/60"
               : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          } ${isStartingAiSummary || isStoppingAiSummary ? "opacity-60 cursor-not-allowed" : ""}`}
+          }`}
         >
-          <FileText size={20} className="shrink-0" />
+          <Bot size={20} className="shrink-0" />
           <span className="truncate">
-            {canManageAiSummary
-              ? isAiSummaryEnabled
-                ? t?.rooms?.videoCall?.aiSummary?.stopButton || "Tắt AI Ghi chú"
-                : t?.rooms?.videoCall?.aiSummary?.startButton ||
-                  "AI Ghi chú & Tóm tắt"
-              : isAiSummaryEnabled
-                ? t?.rooms?.videoCall?.aiSummary?.openSummaryButton ||
-                  "Mở tóm tắt AI"
-                : t?.rooms?.videoCall?.aiSummary?.requestHostButton ||
-                  "Đề xuất bật AI Ghi chú"}
+            {t?.rooms?.videoCall?.externalAiAgent?.menuButton ||
+              "AI Agent của bạn"}
+            {connectedExternalAgents.length > 0
+              ? ` (${connectedExternalAgents.length})`
+              : ""}
           </span>
         </button>
       )}

@@ -59,8 +59,8 @@ import {
 } from "@/features/co-host/constants"
 import { useChatManager } from "@/features/video-call/hooks/useChatManager"
 import { useSubtitleControls } from "@/features/video-call/hooks/useSubtitleControls"
-import { useAiSummaryControls } from "@/features/video-call/hooks/useAiSummaryControls"
-import StopAiSummaryModal from "@/features/video-call/components/StopAiSummaryModal"
+import { useExternalAiAgents } from "@/features/video-call/hooks/useExternalAiAgents"
+import ExternalAiAgentModal from "@/features/video-call/components/ExternalAiAgentModal"
 import { useDeviceSelection } from "@/features/rooms/hooks/useDeviceSelection"
 import {
   setRoomSetting,
@@ -891,10 +891,10 @@ const GlobalCallContent = ({
       String(liveCoHost.accountId) === String(user.accountId),
   )
 
-  const aiSummaryControls = useAiSummaryControls({
+  const externalAiAgents = useExternalAiAgents({
     sessionId,
     lkRoom,
-    localParticipant,
+    allParticipants,
     isHost: isHostUser,
     isCoHost: isCoHostUser,
     isAISession,
@@ -943,8 +943,6 @@ const GlobalCallContent = ({
     loadMoreMeetingSuggestions,
     chatPublicAi,
     chatPrivateAi,
-    generateRoomSummary,
-    shareRoomSummary,
     unreadRoomChat,
     setUnreadRoomChat,
     unreadAiChat,
@@ -1481,19 +1479,21 @@ const GlobalCallContent = ({
       stopSubtitles: subtitleControls.stopSubtitles,
       changeSubtitleLanguage: subtitleControls.changeSubtitleLanguage,
 
-      // In-meeting AI Summary
-      isAiSummaryEnabled: aiSummaryControls.isAiSummaryEnabled,
-      aiSummaryStartedAt: aiSummaryControls.aiSummaryStartedAt,
-      aiSummaryLanguage: aiSummaryControls.aiSummaryLanguage,
-      isStartingAiSummary: aiSummaryControls.isStartingAiSummary,
-      isStoppingAiSummary: aiSummaryControls.isStoppingAiSummary,
-      canManageAiSummary: aiSummaryControls.canManageAiSummary,
-      aiSummaryJoinedAt: aiSummaryControls.joinedAt,
-      showStopAiSummaryModal: aiSummaryControls.showStopAiSummaryModal,
-      setShowStopAiSummaryModal: aiSummaryControls.setShowStopAiSummaryModal,
-      startAiSummary: aiSummaryControls.startAiSummary,
-      stopAiSummary: aiSummaryControls.stopAiSummary,
-      requestHostEnableAiSummary: aiSummaryControls.requestHostEnableAiSummary,
+      // BYO External AI Agents (LiveKit Bot Token)
+      externalAgents: externalAiAgents.externalAgents,
+      connectedExternalAgents: externalAiAgents.connectedExternalAgents,
+      hasConnectedExternalAgent: externalAiAgents.hasConnectedExternalAgent,
+      myExternalAgent: externalAiAgents.myExternalAgent,
+      lastIssuedCredentials: externalAiAgents.lastIssuedCredentials,
+      showExternalAgentModal: externalAiAgents.showExternalAgentModal,
+      setShowExternalAgentModal: externalAiAgents.setShowExternalAgentModal,
+      isRegisteringExternalAgent: externalAiAgents.isRegistering,
+      isRefreshingExternalAgent: externalAiAgents.isRefreshing,
+      isRemovingExternalAgent: externalAiAgents.isRemoving,
+      canRemoveExternalAgent: externalAiAgents.canRemoveAgent,
+      registerExternalAgent: externalAiAgents.registerAgent,
+      refreshExternalAgentToken: externalAiAgents.refreshAgentToken,
+      removeExternalAgent: externalAiAgents.removeAgent,
 
       // Chat
       messages: chatMessages,
@@ -1501,8 +1501,6 @@ const GlobalCallContent = ({
       addOptimisticAiMessage,
       chatPublicAi,
       chatPrivateAi,
-      generateRoomSummary,
-      shareRoomSummary,
       receiveSystemMsgs,
       setReceiveSystemMsgs,
       speakingAssistantEnabled,
@@ -1632,14 +1630,12 @@ const GlobalCallContent = ({
       showRoomSubtitles,
       subtitleSelectedLanguage,
       subtitleControls,
-      aiSummaryControls,
+      externalAiAgents,
       chatMessages,
       combinedAiMessages,
       addOptimisticAiMessage,
       chatPublicAi,
       chatPrivateAi,
-      generateRoomSummary,
-      shareRoomSummary,
       receiveSystemMsgs,
       speakingAssistantEnabled,
       joinLeaveSound,
@@ -1691,11 +1687,19 @@ const GlobalCallContent = ({
         onClose={() => setShowRoomSettings(false)}
         initialTab={activeSettingsTab}
       />
-      <StopAiSummaryModal
-        open={aiSummaryControls.showStopAiSummaryModal}
-        onClose={() => aiSummaryControls.setShowStopAiSummaryModal(false)}
-        onConfirm={aiSummaryControls.stopAiSummary}
-        isPending={aiSummaryControls.isStoppingAiSummary}
+      <ExternalAiAgentModal
+        open={externalAiAgents.showExternalAgentModal}
+        onClose={() => externalAiAgents.setShowExternalAgentModal(false)}
+        externalAgents={externalAiAgents.externalAgents}
+        canRemoveAgent={externalAiAgents.canRemoveAgent}
+        myExternalAgent={externalAiAgents.myExternalAgent}
+        lastIssuedCredentials={externalAiAgents.lastIssuedCredentials}
+        onRegister={externalAiAgents.registerAgent}
+        onRefresh={externalAiAgents.refreshAgentToken}
+        onRemove={externalAiAgents.removeAgent}
+        isRegistering={externalAiAgents.isRegistering}
+        isRefreshing={externalAiAgents.isRefreshing}
+        isRemoving={externalAiAgents.isRemoving}
       />
       <ConfirmationModal
         open={screenShareState.showTakeoverModal}

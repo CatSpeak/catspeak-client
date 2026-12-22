@@ -437,7 +437,7 @@ const MessageBubble = ({
         </PillButton>
       )}
 
-      {/* Summary Action Bar: Copy + Share to Room (Host/Co-host only when private) */}
+      {/* Summary Action Bar: Copy + Share to Room (when private) */}
       {isAi && msg.isSummary && msg.status === "done" && msg.message && (
         <div className="flex flex-wrap items-center gap-1.5 mt-1.5 max-w-[85%]">
           <button
@@ -460,8 +460,8 @@ const MessageBubble = ({
             )}
             <span>
               {copiedSummary
-                ? t?.rooms?.videoCall?.aiSummary?.copied || "Đã sao chép"
-                : t?.rooms?.videoCall?.aiSummary?.copy || "Sao chép"}
+                ? t?.rooms?.videoCall?.externalAiAgent?.copied || "Đã sao chép"
+                : t?.rooms?.videoCall?.externalAiAgent?.copy || "Sao chép"}
             </span>
           </button>
 
@@ -481,7 +481,7 @@ const MessageBubble = ({
             >
               <Share2 size={12} />
               <span>
-                {t?.rooms?.videoCall?.aiSummary?.shareToRoom ||
+                {t?.rooms?.videoCall?.externalAiAgent?.shareToRoom ||
                   "Chia sẻ vào phòng"}
               </span>
             </button>

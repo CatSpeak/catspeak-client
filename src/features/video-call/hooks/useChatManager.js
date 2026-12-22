@@ -5,8 +5,6 @@ import { useUnreadTracking } from "./useUnreadTracking"
 import {
   useChatPublicAiMutation,
   useChatPrivateAiMutation,
-  useGenerateRoomSummaryMutation,
-  useShareRoomSummaryMutation,
 } from "@/store/api/aiApi"
 
 export const useChatManager = ({
@@ -37,8 +35,6 @@ export const useChatManager = ({
 
   const [chatPublicAi] = useChatPublicAiMutation()
   const [chatPrivateAi] = useChatPrivateAiMutation()
-  const [generateRoomSummary] = useGenerateRoomSummaryMutation()
-  const [shareRoomSummary] = useShareRoomSummaryMutation()
 
   // Parse reply metadata from chat messages
   const chatMessages = baseChatMessages.map((msg) => {
@@ -82,8 +78,6 @@ export const useChatManager = ({
     loadMoreMeetingSuggestions,
     chatPublicAi,
     chatPrivateAi,
-    generateRoomSummary,
-    shareRoomSummary,
     unreadRoomChat,
     setUnreadRoomChat,
     unreadAiChat,

@@ -1,11 +1,12 @@
-import { useCallback, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useGetRoomStateQuery } from "@/store/api/roomsApi"
+import { buildRoomChatPayload } from "@/store/api/aiApi"
 import {
-  buildRoomChatPayload,
-  buildRoomSummaryPayload,
-} from "@/store/api/aiApi"
+  EXTERNAL_AGENT_REQUEST_TOPIC,
+  EXTERNAL_AGENT_RESPONSE_TOPIC,
+} from "@/features/video-call/hooks/useExternalAiAgents"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { unwrapAiAnswerPayload } from "@/features/video-call/utils/aiAnswerPayload"
 import { parseApiError } from "@/shared/utils/apiError"
@@ -17,6 +18,8 @@ import {
 
 const AI_PREFIX_REGEX =
   /^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi
+
+export const EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS = 30000
 
 /**
  * Resolves whether the current user may use Private AI chat.
@@ -135,13 +138,20 @@ export const useAiSend = () => {
   const sendingRef = useRef(false)
   // Last interaction used per channel so consecutive messages keep context.
   const activeThreadIdRef = useRef({ public: null, private: null })
+  const pendingExternalTimersRef = useRef(new Map())
+
+  useEffect(() => {
+    const timers = pendingExternalTimersRef.current
+    return () => {
+      timers.forEach((timerId) => clearTimeout(timerId))
+      timers.clear()
+    }
+  }, [])
   const { t, language: uiLanguage } = useLanguage()
   const {
     addOptimisticAiMessage,
     chatPublicAi,
     chatPrivateAi,
-    generateRoomSummary,
-    shareRoomSummary,
     currentUserId,
     lkRoomName,
     localParticipant,
@@ -453,28 +463,45 @@ export const useAiSend = () => {
     ],
   )
 
-  const sendRoomSummary = useCallback(
-    async (mode = "catch_up", { question = null, isPublic = false } = {}) => {
-      if (sendingRef.current || isCurrentUserPrompting) return
-      sendingRef.current = true
+  /**
+   * Sends a meeting summary / question request directly to a user's connected
+   * External AI Agent over LiveKit DataChannel (zero calls to catspeak-ai).
+   */
+  const sendExternalAgentSummary = useCallback(
+    async (
+      mode = "catch_up",
+      targetAgent = null,
+      { question = null, isPublic = false } = {},
+    ) => {
+      if (sendingRef.current || isCurrentUserPrompting) return false
+      const copy = t?.rooms?.videoCall?.externalAiAgent || {}
 
-      const copy = t?.rooms?.videoCall?.aiSummary || {}
+      if (!localParticipant?.publishData || !targetAgent?.agentIdentity) {
+        toast.error(
+          copy.agentNotConnectedError ||
+            "Chưa có AI Agent nào đang kết nối trong phòng.",
+        )
+        return false
+      }
+
+      sendingRef.current = true
       const modeLabels = {
         catch_up: `📝 ${copy.chipCatchUp || "Tóm tắt từ đầu"}`,
         recent_15m: `⏱️ ${copy.chipRecent15m || "15 phút gần nhất"}`,
         action_items: `✅ ${copy.chipActionItems || "Quyết định & Việc cần làm"}`,
         language_recap: `📚 ${copy.chipLanguageRecap || "Từ vựng & câu hay"}`,
-        custom_question: question || copy.quickBarLabel || "Hỏi về cuộc họp",
+        custom_question: question || copy.modalTitle || "Hỏi AI Agent",
       }
-      const displayPrompt = modeLabels[mode] || modeLabels.catch_up
-      const interactionId = `ai-summary-${Date.now()}`
-      const roomName = lkRoomName || "General"
-      const roomLanguage = room?.languageType || room?.language || "en"
-      const outputLanguage = uiLanguage || "vi"
+      const displayPrompt = `${modeLabels[mode] || modeLabels.catch_up} (${targetAgent.agentName || "AI Agent"})`
+      const requestId = `ext-req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const interactionId = `ai-ext-${Date.now()}`
+      const requesterName =
+        user?.fullName || user?.username || localParticipant.name || "User"
 
       try {
         addOptimisticAiMessage({
           id: interactionId,
+          requestId,
           type: "interaction",
           timestamp: Date.now(),
           prompt: displayPrompt,
@@ -483,6 +510,8 @@ export const useAiSend = () => {
           questioner: currentUserId,
           isSummary: true,
           summaryMode: mode,
+          agentName: targetAgent.agentName || "AI Agent",
+          agentIdentity: targetAgent.agentIdentity,
           response: null,
           status: "loading",
           from: {
@@ -492,64 +521,68 @@ export const useAiSend = () => {
           },
         })
 
-        const payload = buildRoomSummaryPayload({
-          roomName,
+        const packetPayload = JSON.stringify({
+          request_id: requestId,
+          action: "summarize",
           mode,
-          question,
-          outputLanguage,
-          roomLanguage,
-          isPublic,
-          roomTitle: room?.name || room?.title,
-          topic:
-            room?.topic ||
-            (Array.isArray(room?.topics) ? room.topics[0] : undefined),
-          description: room?.description,
-          requiredLevel: room?.requiredLevel || room?.level,
+          question: question || undefined,
+          output_language: uiLanguage || "vi",
+          requester_id: currentUserId != null ? String(currentUserId) : localParticipant.identity,
+          requester_name: requesterName,
+          is_public: Boolean(isPublic),
+          timestamp: Date.now(),
+        })
+        const encoded = new TextEncoder().encode(packetPayload)
+        await localParticipant.publishData(encoded, {
+          reliable: true,
+          topic: EXTERNAL_AGENT_REQUEST_TOPIC,
+          destinationIdentities: [targetAgent.agentIdentity],
         })
 
-        const res = await generateRoomSummary(payload).unwrap()
-        const rawSummary = res?.summary || res?.answer || ""
-        const { answer: cleanSummary, followUps } = unwrapAiAnswerPayload(
-          rawSummary,
-          res?.follow_up_questions,
-        )
+        // Guard against external bots that crash or ignore requests so the
+        // local user is never permanently stuck in `isCurrentUserPrompting`.
+        const timeoutId = setTimeout(() => {
+          pendingExternalTimersRef.current.delete(interactionId)
+          updateAiInteraction(interactionId, (existing) => {
+            if (existing?.status !== "loading") return null
+            return {
+              status: "error",
+              errorCode: "EXTERNAL_AGENT_TIMEOUT",
+              response:
+                copy.responseTimeoutError ||
+                "AI Agent không phản hồi sau 30 giây. Hãy kiểm tra bot của bạn đang lắng nghe topic external-agent-request và trả về external-agent-response.",
+              isSummary: true,
+              summaryMode: mode,
+              aiFrom: {
+                name: `🤖 ${targetAgent.agentName || "AI Agent"}`,
+                isSystem: true,
+                isAi: true,
+                errorCode: "EXTERNAL_AGENT_TIMEOUT",
+                retryable: true,
+              },
+            }
+          })
+        }, EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS)
+        pendingExternalTimersRef.current.set(interactionId, timeoutId)
 
-        updateAiInteraction(interactionId, {
-          status: "done",
-          response: cleanSummary,
-          followUpSuggestions: followUps,
-          isSummary: true,
-          summaryMode: res?.mode || mode,
-          windowLabel: res?.window_label || null,
-          speechCount: res?.speech_count ?? null,
-          cached: Boolean(res?.cached),
-          errorCode: null,
-          aiFrom: {
-            name: isPublic ? "Public AI" : "Private AI",
-            isSystem: false,
-            isAi: true,
-          },
-        })
-      } catch (error) {
-        console.error("Room summary error", error)
-        const { errorCode, retryable, message: errorMsg } = describeAiError(
-          error,
-          t,
-        )
+        return true
+      } catch (err) {
+        console.error("[useAiSend] Failed to send external agent request:", err)
         updateAiInteraction(interactionId, {
           status: "error",
-          response: errorMsg,
+          response:
+            copy.requestSendError ||
+            "Không thể gửi yêu cầu tới AI Agent qua LiveKit. Vui lòng thử lại.",
           isSummary: true,
           summaryMode: mode,
-          errorCode,
           aiFrom: {
-            name: "Cat Speak",
+            name: `🤖 ${targetAgent.agentName || "AI Agent"}`,
             isSystem: true,
             isAi: true,
-            errorCode,
-            retryable,
+            retryable: true,
           },
         })
+        return false
       } finally {
         requestAnimationFrame(() => {
           sendingRef.current = false
@@ -559,45 +592,58 @@ export const useAiSend = () => {
     [
       isCurrentUserPrompting,
       t,
-      lkRoomName,
-      room,
-      uiLanguage,
+      localParticipant,
+      user,
       addOptimisticAiMessage,
       currentUserId,
-      generateRoomSummary,
+      uiLanguage,
       updateAiInteraction,
     ],
   )
 
+  /**
+   * Shares an already-received external AI summary directly to the whole room
+   * over LiveKit DataChannel (zero server/LLM calls).
+   */
   const shareSummaryMessage = useCallback(
     async (msg) => {
-      if (!msg?.message || !lkRoomName) return false
-      const copy = t?.rooms?.videoCall?.aiSummary || {}
+      if (!msg?.message || !localParticipant?.publishData) return false
+      const copy = t?.rooms?.videoCall?.externalAiAgent || {}
       try {
-        await shareRoomSummary({
-          roomName: lkRoomName,
-          summary: msg.message,
+        const packetPayload = JSON.stringify({
+          id: `ext-shared-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          agent_name: msg.agentName || "AI Agent",
+          agent_identity: msg.agentIdentity || undefined,
           mode: msg.summaryMode || "catch_up",
-          windowLabel: msg.windowLabel || undefined,
-        }).unwrap()
+          window_label: msg.windowLabel || msg.agentName || "AI Summary",
+          summary: msg.message,
+          questioner: currentUserId != null ? String(currentUserId) : undefined,
+          is_public: true,
+          timestamp: Date.now(),
+        })
+        const encoded = new TextEncoder().encode(packetPayload)
+        await localParticipant.publishData(encoded, {
+          reliable: true,
+          topic: EXTERNAL_AGENT_RESPONSE_TOPIC,
+        })
         toast.success(
           copy.sharedSuccess || "Đã chia sẻ bản tóm tắt vào phòng.",
         )
         return true
       } catch (err) {
-        console.error("Failed to share room summary", err)
+        console.error("[useAiSend] Failed to share external summary:", err)
         toast.error(
           copy.shareError || "Không thể chia sẻ bản tóm tắt vào phòng.",
         )
         return false
       }
     },
-    [lkRoomName, shareRoomSummary, t],
+    [localParticipant, currentUserId, t],
   )
 
   return {
     sendAiMessage,
-    sendRoomSummary,
+    sendExternalAgentSummary,
     shareSummaryMessage,
     /** True when the current user already has a pending AI prompt */
     isBlocked: isCurrentUserPrompting,

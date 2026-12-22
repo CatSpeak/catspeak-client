@@ -28,24 +28,35 @@ afterEach(async () => {
   mounted = null
 })
 
-describe("AiSummaryQuickBar", () => {
-  it("renders nothing when AI summary listening is disabled", async () => {
+describe("AiSummaryQuickBar (BYO External AI Agent)", () => {
+  it("shows CTA prompt to add external AI agent when none is connected", async () => {
+    const onOpenAgentModal = vi.fn()
     const container = await renderBar({
-      isAiSummaryEnabled: false,
+      connectedExternalAgents: [],
       onTriggerSummary: vi.fn(),
+      onOpenAgentModal,
       t: {},
     })
-    expect(container.textContent).toBe("")
+    const addBtn = container.querySelector("button[data-testid='open-add-agent-cta']")
+    expect(addBtn).not.toBeNull()
+    await act(async () => addBtn.click())
+    expect(onOpenAgentModal).toHaveBeenCalledTimes(1)
   })
 
-  it("renders all 4 quick summary chips and fires mode callbacks on click", async () => {
+  it("renders all 4 quick summary chips and passes target external agent on click", async () => {
     const onTriggerSummary = vi.fn()
+    const agent = {
+      agentId: "a1",
+      agentIdentity: "ext-agent-101-20-a1",
+      agentName: "OpenClaw Bot",
+      ownerName: "Quang",
+      isConnected: true,
+    }
     const container = await renderBar({
-      isAiSummaryEnabled: true,
-      aiSummaryStartedAt: Date.now() - 60_000,
-      joinedAt: Date.now(),
+      connectedExternalAgents: [agent],
       disabled: false,
       onTriggerSummary,
+      onOpenAgentModal: vi.fn(),
       t: {},
     })
 
@@ -57,27 +68,7 @@ describe("AiSummaryQuickBar", () => {
       "language_recap",
     ])
 
-    await act(async () => chips[2].click())
-    expect(onTriggerSummary).toHaveBeenCalledWith("action_items")
-  })
-
-  it("shows late-joiner catch-up banner when user joined >5 minutes after AI started", async () => {
-    const onTriggerSummary = vi.fn()
-    const now = Date.now()
-    const container = await renderBar({
-      isAiSummaryEnabled: true,
-      aiSummaryStartedAt: now - 12 * 60_000,
-      joinedAt: now,
-      disabled: false,
-      onTriggerSummary,
-      t: {},
-    })
-
-    const bannerBtn = container.querySelector("button[data-testid='late-joiner-catchup-btn']")
-    expect(bannerBtn).not.toBeNull()
-    expect(container.textContent).toContain("12")
-
-    await act(async () => bannerBtn.click())
-    expect(onTriggerSummary).toHaveBeenCalledWith("catch_up")
+    await act(async () => chips[0].click())
+    expect(onTriggerSummary).toHaveBeenCalledWith("catch_up", agent)
   })
 })

@@ -62,42 +62,6 @@ export const buildRoomChatPayload = ({
   return payload
 }
 
-export const buildRoomSummaryPayload = ({
-  roomName,
-  mode = "catch_up",
-  question,
-  outputLanguage = "vi",
-  roomLanguage,
-  isPublic = false,
-  roomTitle,
-  topic,
-  description,
-  requiredLevel,
-} = {}) => {
-  const payload = {
-    roomName: cleanOptionalText(roomName) || "General",
-    mode: cleanOptionalText(mode) || "catch_up",
-    outputLanguage: cleanOptionalText(outputLanguage) || "vi",
-    isPublic: Boolean(isPublic),
-  }
-
-  const safeQuestion = cleanOptionalText(question)
-  const safeRoomLang = cleanOptionalText(roomLanguage)
-  const safeTitle = cleanOptionalText(roomTitle)
-  const safeTopic = cleanOptionalText(topic)
-  const safeDescription = cleanOptionalText(description)
-  const safeRequiredLevel = cleanOptionalText(requiredLevel)
-
-  if (safeQuestion) payload.question = safeQuestion
-  if (safeRoomLang) payload.roomLanguage = safeRoomLang
-  if (safeTitle) payload.roomTitle = safeTitle
-  if (safeTopic) payload.topic = safeTopic
-  if (safeDescription) payload.description = safeDescription
-  if (safeRequiredLevel) payload.requiredLevel = safeRequiredLevel
-
-  return payload
-}
-
 export const aiApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // Send a message to public AI
@@ -125,24 +89,6 @@ export const aiApi = baseApi.injectEndpoints({
         method: "GET",
       }),
     }),
-
-    // Generate on-demand in-meeting AI summary (Private by default)
-    generateRoomSummary: builder.mutation({
-      query: (data) => ({
-        url: "/room-summary/generate",
-        method: "POST",
-        body: data,
-      }),
-    }),
-
-    // Share an already-generated AI summary to the whole room (public-ai)
-    shareRoomSummary: builder.mutation({
-      query: (data) => ({
-        url: "/room-summary/share",
-        method: "POST",
-        body: data,
-      }),
-    }),
   }),
 })
 
@@ -150,6 +96,4 @@ export const {
   useChatPublicAiMutation,
   useChatPrivateAiMutation,
   useGetRoomChatQuotaQuery,
-  useGenerateRoomSummaryMutation,
-  useShareRoomSummaryMutation,
 } = aiApi
