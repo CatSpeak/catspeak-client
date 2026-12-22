@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from "react"
 import { createPortal } from "react-dom"
-import { AnimatePresence, motion } from "framer-motion" // eslint-disable-line no-unused-vars
+import * as framerMotion from "framer-motion"
 import { X } from "lucide-react"
 import { M3_MOTION } from "@/shared/constants/motion"
 import useScrollLock from "@/shared/hooks/useScrollLock"
@@ -8,11 +8,19 @@ import { CAPTURE_IGNORE_ATTR } from "@/shared/utils/screenshotUtils"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
+const { AnimatePresence, motion } = framerMotion // eslint-disable-line no-unused-vars
+const useSafeReducedMotion = Object.prototype.hasOwnProperty.call(
+  framerMotion,
+  "useReducedMotion",
+)
+  ? framerMotion.useReducedMotion
+  : () => false
+
 const ModalContent = ({
   onClose,
   children,
   className = "",
-  headerClassName = "flex items-center justify-between min-h-[56px] pl-4 pr-1",
+  headerClassName = "flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-5 py-4 dark:border-[#2E2E2E] sm:px-6",
   title,
   description,
   ariaLabel = "Dialog",
@@ -20,13 +28,14 @@ const ModalContent = ({
   showCloseButton = true,
   closeLabel,
   subHeader,
-  subHeaderClassName = "px-4 pb-4 shrink-0",
+  subHeaderClassName = "shrink-0 border-b border-gray-100 px-5 py-3 dark:border-[#262626] sm:px-6",
   footer,
-  footerClassName = "p-4",
+  footerClassName = "shrink-0 border-t border-gray-200 bg-gray-50/70 px-5 py-3.5 dark:border-[#2E2E2E] dark:bg-white/[0.03] sm:px-6",
   bodyClassName = "",
   fullScreenOnMobile = true,
 }) => {
   useScrollLock(true)
+  const prefersReducedMotion = useSafeReducedMotion()
   const { t } = useLanguage()
   const dialogRef = useRef(null)
   const previousFocusRef = useRef(null)
@@ -96,32 +105,41 @@ const ModalContent = ({
   }, [])
 
   return (
-    <motion.div
+    <div
       {...{ [CAPTURE_IGNORE_ATTR]: "true" }}
       className={`fixed inset-0 z-[1300] flex items-center justify-center ${fullScreenOnMobile ? "p-0 md:p-4" : "p-4"}`}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={M3_MOTION.standard.effects.default}
     >
       {/* Backdrop */}
-      <div
+      <motion.div
         role="presentation"
         aria-hidden="true"
         className="fixed inset-0 bg-black/50"
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : M3_MOTION.standard.effects.default
+        }
         onClick={onClose}
       />
 
       {/* Modal Container */}
       <motion.div
         ref={dialogRef}
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.98 }}
-        transition={{
-          opacity: M3_MOTION.standard.effects.default,
-          scale: M3_MOTION.expressive.spatial.fast,
-        }}
+        initial={
+          prefersReducedMotion ? { scale: 1, y: 0 } : { scale: 0.98, y: 8 }
+        }
+        animate={{ scale: 1, y: 0 }}
+        exit={
+          prefersReducedMotion ? { scale: 1, y: 0 } : { scale: 0.98, y: 8 }
+        }
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : M3_MOTION.expressive.spatial.fast
+        }
         className={`relative flex flex-col w-full shadow-xl overflow-hidden ${
           /(^|\s)(md:|lg:|xl:|2xl:)?h-/.test(className)
             ? ""
@@ -179,7 +197,7 @@ const ModalContent = ({
                 aria-label={closeLabel || t.common?.closeDialog || "Close dialog"}
                 onClick={onClose}
                 variant="ghost"
-                className="shrink-0"
+                className="shrink-0 -mr-1.5 -mt-1"
               >
                 <X />
               </IconButton>
@@ -190,14 +208,14 @@ const ModalContent = ({
         {subHeader && <div className={subHeaderClassName}>{subHeader}</div>}
 
         <div
-          className={`${/(^|\s)(!?)p[xy]?-/.test(bodyClassName) ? "" : "px-4"} flex-1 ${/(^|\s)(!?)overflow-/.test(bodyClassName) ? "" : "overflow-y-auto"} ${bodyClassName} ${!footer && !/(^|\s)(!?)m[by]?-/.test(bodyClassName) ? "mb-4" : ""}`}
+          className={`${/(^|\s)(!?)(?:(?:sm|md|lg|xl|2xl):)?p(?:x)?-/.test(bodyClassName) ? "" : "px-5 sm:px-6"} ${/(^|\s)(!?)(?:(?:sm|md|lg|xl|2xl):)?p(?:y|t|b)?-/.test(bodyClassName) ? "" : "py-4 sm:py-5"} flex-1 ${/(^|\s)(!?)overflow-/.test(bodyClassName) ? "" : "overflow-y-auto"} ${bodyClassName}`}
         >
           {children}
         </div>
 
         {footer && <div className={footerClassName}>{footer}</div>}
       </motion.div>
-    </motion.div>
+    </div>
   )
 }
 

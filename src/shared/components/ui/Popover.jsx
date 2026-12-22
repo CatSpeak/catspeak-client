@@ -8,7 +8,6 @@ import React, {
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion" // eslint-disable-line no-unused-vars
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation"
-import { dropdownVariants } from "@/shared/constants/motion"
 
 const Popover = ({
   trigger,
@@ -306,13 +305,34 @@ const Popover = ({
     animationDirection || (actualPlacement.startsWith("top") ? "up" : "down")
 
   const resolvedAnimType = animationType || animation || "unroll"
+  const unrollYOffset = actualPlacement.startsWith("top") ? 4 : -4
   const unrollVariants = prefersReducedMotion
     ? {
-        initial: { opacity: 0 },
-        animate: { opacity: 1, transition: { duration: 0 } },
-        exit: { opacity: 0, transition: { duration: 0 } },
+        initial: { opacity: 1, scale: 1, y: 0 },
+        animate: { opacity: 1, scale: 1, y: 0, transition: { duration: 0 } },
+        exit: { opacity: 1, scale: 1, y: 0, transition: { duration: 0 } },
       }
-    : dropdownVariants
+    : {
+        initial: { opacity: 1, scaleY: 0.96, y: unrollYOffset },
+        animate: {
+          opacity: 1,
+          scaleY: 1,
+          y: 0,
+          transition: {
+            duration: 0.16,
+            ease: [0.25, 1, 0.5, 1],
+          },
+        },
+        exit: {
+          opacity: 1,
+          scaleY: 0.96,
+          y: unrollYOffset,
+          transition: {
+            duration: 0.12,
+            ease: [0.25, 1, 0.5, 1],
+          },
+        },
+      }
   const transformOrigin = actualPlacement.startsWith("top")
     ? actualPlacement.endsWith("right")
       ? "bottom right"
@@ -356,7 +376,7 @@ const Popover = ({
               exit="exit"
               style={{
                 transformOrigin,
-                willChange: "transform, opacity",
+                willChange: "transform",
               }}
             >
               {typeof content === "function"
