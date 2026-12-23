@@ -1,28 +1,36 @@
 import React, { useState } from "react"
-import { Bot, Plus, Settings2 } from "lucide-react"
+import {
+  BookOpen,
+  Bot,
+  CheckSquare,
+  Clock,
+  FileText,
+  Plus,
+  Settings2,
+} from "lucide-react"
 
 const SUMMARY_CHIPS = [
   {
     mode: "catch_up",
-    icon: "📝",
+    icon: FileText,
     labelKey: "chipCatchUp",
     fallback: "Tóm tắt từ đầu",
   },
   {
     mode: "recent_15m",
-    icon: "⏱️",
+    icon: Clock,
     labelKey: "chipRecent15m",
     fallback: "15 phút gần nhất",
   },
   {
     mode: "action_items",
-    icon: "✅",
+    icon: CheckSquare,
     labelKey: "chipActionItems",
     fallback: "Quyết định & Việc cần làm",
   },
   {
     mode: "language_recap",
-    icon: "📚",
+    icon: BookOpen,
     labelKey: "chipLanguageRecap",
     fallback: "Từ vựng & câu hay",
   },
@@ -99,7 +107,11 @@ const AiSummaryQuickBar = ({
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div
+        role="group"
+        aria-label={t?.ariaQuickSummaryBar || copy.ariaQuickSummaryBar || "Quick summary actions"}
+        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {SUMMARY_CHIPS.map((chip) => (
           <button
             key={chip.mode}
@@ -107,9 +119,13 @@ const AiSummaryQuickBar = ({
             data-summary-mode={chip.mode}
             disabled={disabled}
             onClick={() => onTriggerSummary?.(chip.mode, activeAgent)}
-            className="inline-flex items-center gap-1 rounded-full border border-neutral-200 dark:border-[#3F3F3F] bg-white dark:bg-[#272727] hover:border-[#990011]/50 dark:hover:border-red-400/50 hover:bg-red-50/50 dark:hover:bg-[#322224] px-2.5 py-1 text-xs font-medium text-neutral-800 dark:text-neutral-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 dark:border-[#3F3F3F] bg-white dark:bg-[#272727] hover:border-[#990011]/50 dark:hover:border-red-400/50 hover:bg-red-50/50 dark:hover:bg-[#322224] min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs font-medium text-neutral-800 dark:text-neutral-100 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <span aria-hidden="true">{chip.icon}</span>
+            {React.createElement(chip.icon, {
+              size: 14,
+              className: "shrink-0",
+              "aria-hidden": "true",
+            })}
             <span>{copy[chip.labelKey] || chip.fallback}</span>
           </button>
         ))}

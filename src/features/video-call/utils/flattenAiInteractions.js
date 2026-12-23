@@ -89,6 +89,9 @@ export const flattenAiInteractions = (interactions) =>
         topic: interaction.topic,
         isPublic: interaction.topic === "public-ai",
         questioner: interaction.questioner,
+        sharedBy: interaction.sharedBy || null,
+        sharedByAccountId: interaction.sharedByAccountId || null,
+        targetAgentIdentity: interaction.targetAgentIdentity || null,
         from: interaction.aiFrom || {
           name: "Cat Speak",
           isSystem: false,

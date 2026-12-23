@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { Reply, Globe, RotateCw, Copy, Check, Share2 } from "lucide-react"
+import { Reply, Globe, RotateCw, Copy, Check, Share2, Bot } from "lucide-react"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
@@ -147,12 +147,22 @@ const MessageBubble = ({
   onSelectFollowUp,
   onRetryAi,
   onShareSummary,
+  canManageExternalAgent,
   isRetrying = false,
   isAnyRetrying = false,
   isUserTyping = false,
 }) => {
   const { formatTime } = useTimezone()
-  const { user } = useGlobalVideoCall()
+  const {
+    user,
+    canManageExternalAgent: contextCanManageExternalAgent = false,
+  } = useGlobalVideoCall()
+  // Fail closed when neither the prop nor context explicitly grants permission.
+  const canShareExternalSummary = Boolean(
+    canManageExternalAgent !== undefined
+      ? canManageExternalAgent
+      : contextCanManageExternalAgent,
+  )
   const [copiedSummary, setCopiedSummary] = useState(false)
   const [isSharingSummary, setIsSharingSummary] = useState(false)
 
@@ -232,9 +242,26 @@ const MessageBubble = ({
     msg.from?.retryable !== false &&
     !NON_RETRYABLE_AI_ERRORS.includes(aiErrorCode)
 
+  const rawFromName = String(msg.from?.name || msg.from?.identity || "")
+  const isExternalAiAgent = Boolean(
+    msg.isSummary ||
+      msg.agentName ||
+      msg.agentIdentity ||
+      msg.from?.agentIdentity ||
+      msg.from?.isSummary ||
+      rawFromName.includes("🤖"),
+  )
+  if (isExternalAiAgent) {
+    senderName = senderName.replace(/🤖\uFE0F?/gu, "").trim() || "AI Agent"
+  }
+
   const displayName = isMe
     ? t?.rooms?.chatBox?.you || t?.chat?.you || "You"
     : senderName
+  const sharerLabel = (
+    t?.rooms?.videoCall?.externalAiAgent?.sharedByLabel ||
+    "Shared by {{sharer}}"
+  ).replace("{{sharer}}", msg.sharedBy || "")
 
   return (
     <div
@@ -242,6 +269,9 @@ const MessageBubble = ({
     >
       {/* Header Info: Sender Name, Exception Warning (FR-006) & Timestamp */}
       <div className="flex items-center gap-1 mb-1 max-w-full">
+        {!isMe && isExternalAiAgent && (
+          <Bot size={14} className="shrink-0" aria-hidden="true" />
+        )}
         <span
           className={`font-bold text-xs ${isAi ? "text-gray-500 dark:text-[#AAAAAA]" : "text-gray-800 dark:text-neutral-100"} truncate shrink`}
           title={displayName}
@@ -263,6 +293,12 @@ const MessageBubble = ({
           {formatTime(msg.timestamp)}
         </span>
       </div>
+
+      {msg.sharedBy && (
+        <div className="text-[11px] text-gray-500 dark:text-[#AAAAAA] mb-1 truncate max-w-full">
+          {sharerLabel}
+        </div>
+      )}
 
       {/* Main Bubble */}
       <div
@@ -427,7 +463,7 @@ const MessageBubble = ({
             onRetryAi(
               msg.promptRaw || msg.replyTo?.message || msg.message,
               msg.interactionId || msg.id,
-              { isPrivateAi: !msg.isPublic }
+              { isPrivateAi: !msg.isPublic, message: msg },
             )
           }
           startIcon={<RotateCw />}
@@ -465,7 +501,7 @@ const MessageBubble = ({
             </span>
           </button>
 
-          {onShareSummary && !msg.isPublic && (
+          {onShareSummary && canShareExternalSummary && !msg.isPublic && (
             <button
               type="button"
               disabled={isSharingSummary}

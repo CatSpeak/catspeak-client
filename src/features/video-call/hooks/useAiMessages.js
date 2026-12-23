@@ -4,6 +4,8 @@ import { RoomEvent } from "livekit-client"
 import { useConversationThreads } from "./useConversationThreads"
 import { flattenAiInteractions } from "../utils/flattenAiInteractions"
 import { unwrapAiAnswerPayload } from "../utils/aiAnswerPayload"
+import { isExternalAiAgent } from "../utils/participantIdentity"
+import { extractParticipantAccountId } from "../utils/moderationAuth"
 import {
   getInitialMeetingSuggestions,
   getMoreMeetingSuggestions,
@@ -11,6 +13,10 @@ import {
 
 export const AI_CHAT_STORAGE_PREFIX = "catspeak_ai_chat:"
 export const MAX_AI_CHAT_STORAGE_ENTRIES = 50
+
+export const MAX_SUMMARY_CHARS = 8000
+export const MAX_FOLLOW_UPS = 5
+export const MAX_FOLLOW_UP_CHARS = 200
 
 const AI_PREFIX_REGEX =
   /^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi
@@ -20,6 +26,110 @@ const hasSessionStorage = () => {
     return typeof sessionStorage !== "undefined" && sessionStorage !== null
   } catch {
     return false
+  }
+}
+
+// requestId -> expected external agent identity. Written by useAiSend before
+// publishing a request so `external-agent-response` packets can be pinned to
+// the agent that actually received the request.
+const pendingExternalAgentTargets = new Map()
+
+export const registerPendingExternalAgentTarget = (requestId, agentIdentity) => {
+  if (requestId == null || agentIdentity == null) return
+  const key = String(requestId)
+  const value = String(agentIdentity)
+  if (!key || !value) return
+  pendingExternalAgentTargets.set(key, value)
+}
+
+export const getPendingExternalAgentTarget = (requestId) => {
+  if (requestId == null) return null
+  return pendingExternalAgentTargets.get(String(requestId)) ?? null
+}
+
+export const unregisterPendingExternalAgentTarget = (requestId) => {
+  if (requestId == null) return
+  pendingExternalAgentTargets.delete(String(requestId))
+}
+
+export const clearPendingExternalAgentTargets = () => {
+  pendingExternalAgentTargets.clear()
+}
+
+// Room-scoped authorization snapshot for `external-agent-response`
+// verification, synced by GlobalCallContent while the call is mounted.
+const EMPTY_AUTH_CONTEXT = {
+  connectedAgentIdentities: [],
+  hasConnectedAgentList: false,
+  authorizedSharerAccountIds: [],
+  hostAccountId: null,
+  coHostAccountId: null,
+}
+let externalAgentAuthContext = { ...EMPTY_AUTH_CONTEXT }
+
+const toIdString = (value) => {
+  if (value == null) return ""
+  const text = String(value).trim()
+  return text
+}
+
+const extractAgentIdentity = (item) => {
+  if (item == null) return ""
+  if (typeof item === "string") return toIdString(item)
+  return toIdString(item.agentIdentity ?? item.identity ?? "")
+}
+
+export const setExternalAgentAuthContext = ({
+  connectedExternalAgents,
+  connectedAgentIdentities,
+  authorizedSharerAccountIds,
+  hostAccountId = null,
+  coHostAccountId = null,
+} = {}) => {
+  const hasList =
+    Array.isArray(connectedAgentIdentities) ||
+    Array.isArray(connectedExternalAgents)
+  const identities = (
+    Array.isArray(connectedAgentIdentities)
+      ? connectedAgentIdentities
+      : Array.isArray(connectedExternalAgents)
+        ? connectedExternalAgents
+        : []
+  )
+    .map(extractAgentIdentity)
+    .filter(Boolean)
+
+  const sharerIds = (
+    Array.isArray(authorizedSharerAccountIds)
+      ? authorizedSharerAccountIds
+      : [hostAccountId, coHostAccountId]
+  )
+    .map(toIdString)
+    .filter(Boolean)
+  if (hostAccountId != null && !sharerIds.includes(toIdString(hostAccountId))) {
+    sharerIds.push(toIdString(hostAccountId))
+  }
+  if (
+    coHostAccountId != null &&
+    !sharerIds.includes(toIdString(coHostAccountId))
+  ) {
+    sharerIds.push(toIdString(coHostAccountId))
+  }
+
+  externalAgentAuthContext = {
+    connectedAgentIdentities: identities,
+    hasConnectedAgentList: hasList,
+    authorizedSharerAccountIds: sharerIds,
+    hostAccountId: hostAccountId != null ? toIdString(hostAccountId) : null,
+    coHostAccountId: coHostAccountId != null ? toIdString(coHostAccountId) : null,
+  }
+}
+
+export const clearExternalAgentAuthContext = () => {
+  externalAgentAuthContext = {
+    ...EMPTY_AUTH_CONTEXT,
+    connectedAgentIdentities: [],
+    authorizedSharerAccountIds: [],
   }
 }
 
@@ -99,12 +209,233 @@ export const clearRoomAiChatStorage = () => {
   }
 }
 
+// Surrogate-safe character cap: never leaves a dangling high surrogate.
+const truncateSafe = (value, maxChars) => {
+  if (value == null) return ""
+  const text = String(value)
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return ""
+  if (text.length <= maxChars) return text
+  let cut = text.slice(0, maxChars)
+  const lastCode = cut.charCodeAt(cut.length - 1)
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    cut = cut.slice(0, -1)
+  }
+  return cut
+}
+
+const normalizeFollowUps = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((question) =>
+      truncateSafe(
+        typeof question === "string" ? question : question == null ? "" : String(question),
+        MAX_FOLLOW_UP_CHARS,
+      ).trim(),
+    )
+    .filter(Boolean)
+    .slice(0, MAX_FOLLOW_UPS)
+
+const normalizeExternalAgentAuth = (input) => {
+  if (!input) return {}
+  if (Array.isArray(input)) {
+    // Backwards compatibility: useChatManager passes the participant list as
+    // the third argument. Keep it only as a fallback source of live agents.
+    return { legacyParticipants: input }
+  }
+  if (typeof input !== "object") return {}
+  const hasExplicitList =
+    Array.isArray(input.connectedAgentIdentities) ||
+    Array.isArray(input.connectedExternalAgents)
+  const connectedAgentIdentities = (
+    Array.isArray(input.connectedAgentIdentities)
+      ? input.connectedAgentIdentities
+      : Array.isArray(input.connectedExternalAgents)
+        ? input.connectedExternalAgents
+        : []
+  )
+    .map(extractAgentIdentity)
+    .filter(Boolean)
+  return {
+    ...input,
+    connectedAgentIdentities,
+    hasConnectedAgentList: hasExplicitList,
+    authorizedSharerAccountIds: Array.isArray(input.authorizedSharerAccountIds)
+      ? input.authorizedSharerAccountIds.map(toIdString).filter(Boolean)
+      : [],
+    hostAccountId: input.hostAccountId != null ? toIdString(input.hostAccountId) : null,
+    coHostAccountId:
+      input.coHostAccountId != null ? toIdString(input.coHostAccountId) : null,
+  }
+}
+
+const readStoreEntry = (store, requestId) => {
+  if (!store || requestId == null) return null
+  const key = String(requestId)
+  const raw =
+    typeof store.get === "function" ? store.get(key) : store[key]
+  if (raw == null) return null
+  if (typeof raw === "string") return raw || null
+  const id = raw.targetAgentIdentity ?? raw.agentIdentity ?? raw.identity
+  return id != null && String(id) !== "" ? String(id) : null
+}
+
+const resolveExpectedAgentTarget = (requestId, auth, aiInteractions) => {
+  if (requestId == null) return null
+  const key = String(requestId)
+  const fromModule = getPendingExternalAgentTarget(key)
+  if (fromModule) return fromModule
+  const fromArg =
+    readStoreEntry(auth?.pendingRequestsRef?.current ?? auth?.pendingRequestsRef, key) ||
+    readStoreEntry(
+      auth?.pendingExternalAgentTargetsRef?.current ??
+        auth?.pendingExternalAgentTargetsRef,
+      key,
+    )
+  if (fromArg) return fromArg
+  const existing = (Array.isArray(aiInteractions) ? aiInteractions : []).find(
+    (item) => item && item.requestId != null && String(item.requestId) === key,
+  )
+  if (!existing) return null
+  const target = existing.targetAgentIdentity ?? existing.agentIdentity
+  return target != null && String(target) !== "" ? String(target) : null
+}
+
+const collectConnectedAgentIdentities = (auth, lkRoom) => {
+  const ids = new Set()
+  let listProvided = false
+  const addList = (list) => {
+    if (!Array.isArray(list)) return
+    list.map(extractAgentIdentity).filter(Boolean).forEach((id) => ids.add(id))
+  }
+
+  if (auth?.hasConnectedAgentList) {
+    listProvided = true
+    addList(auth.connectedAgentIdentities)
+  } else if (auth?.connectedAgentIdentities?.length) {
+    addList(auth.connectedAgentIdentities)
+  }
+
+  if (externalAgentAuthContext.hasConnectedAgentList) {
+    listProvided = true
+    addList(externalAgentAuthContext.connectedAgentIdentities)
+  } else if (externalAgentAuthContext.connectedAgentIdentities.length) {
+    addList(externalAgentAuthContext.connectedAgentIdentities)
+  }
+
+  const remoteParticipants = lkRoom?.remoteParticipants
+  if (remoteParticipants) {
+    const values =
+      typeof remoteParticipants.values === "function"
+        ? Array.from(remoteParticipants.values())
+        : Object.values(remoteParticipants)
+    values.filter(isExternalAiAgent).forEach((p) => {
+      if (p?.identity != null && String(p.identity) !== "") {
+        ids.add(String(p.identity))
+      }
+    })
+  }
+
+  if (Array.isArray(auth?.legacyParticipants)) {
+    auth.legacyParticipants.filter(isExternalAiAgent).forEach((p) => {
+      if (p?.identity != null && String(p.identity) !== "") {
+        ids.add(String(p.identity))
+      }
+    })
+  }
+
+  return { ids, listProvided }
+}
+
+const collectAuthorizedSharerIds = (auth) => {
+  const ids = new Set()
+  const add = (value) => {
+    const text = toIdString(value)
+    if (text) ids.add(text)
+  }
+  ;(auth?.authorizedSharerAccountIds || []).forEach(add)
+  add(auth?.hostAccountId)
+  add(auth?.coHostAccountId)
+  ;(externalAgentAuthContext.authorizedSharerAccountIds || []).forEach(add)
+  add(externalAgentAuthContext.hostAccountId)
+  add(externalAgentAuthContext.coHostAccountId)
+  return ids
+}
+
+const verifyExternalAgentResponse = ({
+  json,
+  participant,
+  requestId,
+  isPublic,
+  currentUserId,
+  auth,
+  lkRoom,
+  aiInteractions,
+}) => {
+  const senderIdentity =
+    participant?.identity != null ? String(participant.identity) : ""
+  // Both public and private responses must come from an identified sender.
+  if (!senderIdentity) return { ok: false }
+
+  const senderIsExternalAgent = Boolean(participant) && isExternalAiAgent(participant)
+  const { ids: connectedIds, listProvided } = collectConnectedAgentIdentities(
+    auth,
+    lkRoom,
+  )
+
+  if (!isPublic) {
+    const questioner = json?.questioner != null ? String(json.questioner) : ""
+    if (!questioner) return { ok: false }
+    if (currentUserId == null || questioner !== String(currentUserId)) {
+      return { ok: false }
+    }
+    const expectedTarget = resolveExpectedAgentTarget(
+      requestId,
+      auth,
+      aiInteractions,
+    )
+    if (expectedTarget && senderIdentity !== String(expectedTarget)) {
+      return { ok: false }
+    }
+    if (
+      !senderIsExternalAgent ||
+      (listProvided && !connectedIds.has(senderIdentity))
+    ) {
+      return { ok: false }
+    }
+    return { ok: true, isHumanSharer: false, sharerAccountId: null }
+  }
+
+  // Public response: must come from a verified connected external agent, or
+  // from the verified Host / co-host holding the ai_summary permission.
+  const isVerifiedAgent =
+    senderIsExternalAgent &&
+    (!listProvided || connectedIds.has(senderIdentity))
+  if (isVerifiedAgent) {
+    return { ok: true, isHumanSharer: false, sharerAccountId: null }
+  }
+
+  const authorizedIds = collectAuthorizedSharerIds(auth)
+  // Derive the LiveKit-authenticated account ID (stripping any user-/_ prefix)
+  // instead of trusting raw attributes/accountId before prefix normalization.
+  const signedAccountId = toIdString(extractParticipantAccountId(participant))
+  const matched =
+    signedAccountId && authorizedIds.has(signedAccountId)
+      ? signedAccountId
+      : ""
+  if (!matched) return { ok: false }
+
+  return { ok: true, isHumanSharer: true, sharerAccountId: matched }
+}
+
 /**
  * Orchestrates AI interactions: optimistic messages, LiveKit data handling,
  * conversation threads, meeting starter greeting, flat message output, and
  * per-session persistence across an F5 refresh.
  */
-export const useAiMessages = (lkRoom, currentUserId) => {
+export const useAiMessages = (
+  lkRoom,
+  currentUserId,
+  externalAgentAuth = {},
+) => {
   // Read the call identity from the Redux slice (same source GlobalCallContent
   // uses) instead of the video-call context: this module is also imported by the
   // auth slice for `clearRoomAiChatStorage`, and importing the provider here
@@ -165,6 +496,20 @@ export const useAiMessages = (lkRoom, currentUserId) => {
   const [aiInteractions, setAiInteractions] = useState(
     restoredChat.interactions,
   )
+
+  const aiInteractionsRef = useRef(aiInteractions)
+  useEffect(() => {
+    aiInteractionsRef.current = aiInteractions
+  }, [aiInteractions])
+
+  const normalizedAuth = useMemo(
+    () => normalizeExternalAgentAuth(externalAgentAuth),
+    [externalAgentAuth],
+  )
+  const externalAgentAuthRef = useRef(normalizedAuth)
+  useEffect(() => {
+    externalAgentAuthRef.current = normalizedAuth
+  }, [normalizedAuth])
 
   useEffect(() => {
     currentUserIdRef.current = currentUserId
@@ -332,6 +677,7 @@ export const useAiMessages = (lkRoom, currentUserId) => {
       }
 
       try {
+        if (payload?.byteLength > 64 * 1024) return
         const decoded = new TextDecoder().decode(payload)
         const json = JSON.parse(decoded)
         const isExternalAgentPacket = topic === "external-agent-response"
@@ -340,8 +686,57 @@ export const useAiMessages = (lkRoom, currentUserId) => {
           : topic === "public-ai"
         const effectiveTopic = isPublicPacket ? "public-ai" : "private-ai"
 
-        // Filter private messages not meant for the current user
+        const requestIdKey =
+          json.request_id || json.requestId
+            ? String(json.request_id || json.requestId)
+            : ""
+
+        const rawAnswerSource =
+          json.summary || json.answer || json.message || ""
+        const rawAnswerText = isExternalAgentPacket
+          ? truncateSafe(
+              typeof rawAnswerSource === "string"
+                ? rawAnswerSource
+                : String(rawAnswerSource),
+              MAX_SUMMARY_CHARS,
+            )
+          : rawAnswerSource
+        const initialFollowUps = isExternalAgentPacket
+          ? normalizeFollowUps(
+              Array.isArray(json.follow_up_questions)
+                ? json.follow_up_questions
+                : Array.isArray(json.followUpSuggestions)
+                  ? json.followUpSuggestions
+                  : [],
+            )
+          : Array.isArray(json.follow_up_questions)
+            ? json.follow_up_questions
+            : Array.isArray(json.followUpSuggestions)
+              ? json.followUpSuggestions
+              : []
+
+        let isHumanSharer = false
+        let sharerAccountId = null
+        if (isExternalAgentPacket) {
+          const verification = verifyExternalAgentResponse({
+            json,
+            participant,
+            requestId: requestIdKey,
+            isPublic: isPublicPacket,
+            currentUserId: currentUserIdRef.current,
+            auth: externalAgentAuthRef.current,
+            lkRoom,
+            aiInteractions: aiInteractionsRef.current,
+          })
+          if (!verification.ok) return
+          isHumanSharer = Boolean(verification.isHumanSharer)
+          sharerAccountId = verification.sharerAccountId
+        }
+
+        // Filter private messages not meant for the current user (legacy
+        // CatSpeak AI topics; external packets were verified above).
         if (
+          !isExternalAgentPacket &&
           !isPublicPacket &&
           json.questioner &&
           String(json.questioner) !== String(currentUserIdRef.current)
@@ -360,26 +755,43 @@ export const useAiMessages = (lkRoom, currentUserId) => {
             ? "Public AI"
             : "Private AI"
 
-        const rawAnswerText = json.summary || json.answer || json.message || ""
-        const initialFollowUps = Array.isArray(json.follow_up_questions)
-          ? json.follow_up_questions
-          : Array.isArray(json.followUpSuggestions)
-            ? json.followUpSuggestions
-            : []
-
         // Unwrap structured JSON inside the answer if an older packet sent it raw
-        const { answer: answerText, followUps } = unwrapAiAnswerPayload(
-          rawAnswerText,
-          initialFollowUps,
-        )
+        const { answer: unwrappedAnswer, followUps: unwrappedFollowUps } =
+          unwrapAiAnswerPayload(rawAnswerText, initialFollowUps)
+        const answerText = isExternalAgentPacket
+          ? truncateSafe(unwrappedAnswer, MAX_SUMMARY_CHARS)
+          : unwrappedAnswer
+        const followUps = isExternalAgentPacket
+          ? normalizeFollowUps(unwrappedFollowUps)
+          : unwrappedFollowUps
+
+        const explicitSharedByName =
+          typeof json.shared_by_name === "string"
+            ? json.shared_by_name.trim()
+            : ""
+        const participantName =
+          typeof participant?.name === "string"
+            ? participant.name.trim()
+            : ""
+        const sharedByName = isHumanSharer
+          ? truncateSafe(explicitSharedByName || participantName, 120).trim()
+          : ""
+        const sharedByAccountId = isHumanSharer
+          ? sharerAccountId != null
+            ? String(sharerAccountId)
+            : ""
+          : ""
+        const sharedAttribution =
+          isHumanSharer && sharedByAccountId
+            ? {
+                sharedBy: sharedByName,
+                sharedByAccountId,
+              }
+            : {}
 
         setAiInteractions((prev) => {
           const questionerKey =
             json.questioner == null ? "" : String(json.questioner)
-          const requestIdKey =
-            json.request_id || json.requestId
-              ? String(json.request_id || json.requestId)
-              : ""
           const answerKey = answerText == null ? "" : String(answerText)
 
           const alreadyStored = prev.some(
@@ -434,6 +846,7 @@ export const useAiMessages = (lkRoom, currentUserId) => {
                   json.agent_identity ||
                   participant?.identity ||
                   newInteractions[i].agentIdentity,
+                ...sharedAttribution,
                 status: "done",
                 responseTimestamp: json.timestamp || Date.now(),
                 aiFrom: { name: fromName, isSystem: false, isAi: true },
@@ -466,6 +879,7 @@ export const useAiMessages = (lkRoom, currentUserId) => {
               agentName: isExternalAgentPacket ? externalAgentName : null,
               agentIdentity:
                 json.agent_identity || participant?.identity || null,
+              ...sharedAttribution,
               status: "done",
               from: isSummaryPacket
                 ? { name: fromName, isLocal: false, isAi: true }

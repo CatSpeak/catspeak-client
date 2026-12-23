@@ -7,6 +7,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mockChatPublicAi = vi.hoisted(() => vi.fn())
 const mockChatPrivateAi = vi.hoisted(() => vi.fn())
+const mockToastError = vi.hoisted(() => vi.fn())
+const mockToastSuccess = vi.hoisted(() => vi.fn())
 
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
@@ -58,7 +60,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 }))
 
 vi.mock("react-hot-toast", () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: { error: mockToastError, success: mockToastSuccess },
 }))
 
 import { RoomEvent } from "livekit-client"
@@ -69,8 +71,11 @@ import {
 import { useChatManager } from "./useChatManager"
 import {
   EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS,
+  MAX_DATA_PACKET_BYTES,
   useAiSend,
 } from "./useAiSend"
+
+const OS_EMOJI_REGEX = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u
 
 describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> useAiSend)", () => {
   let container
@@ -80,6 +85,8 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
     sessionStorage.clear()
     mockChatPublicAi.mockReset()
     mockChatPrivateAi.mockReset()
+    mockToastError.mockReset()
+    mockToastSuccess.mockReset()
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
@@ -347,6 +354,8 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
       room: { id: 353, languageType: "zh", name: "Brief Meeting" },
       id: 353,
       user: { accountId: 101, fullName: "Quang", tier: "Free" },
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
       addOptimisticAiMessage,
       updateAiInteraction,
     }
@@ -443,6 +452,8 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
         room: { id: 353, languageType: "zh", name: "Brief Meeting" },
         id: 353,
         user: { accountId: 101, fullName: "Quang", tier: "Free" },
+        isExternalAgentSupported: true,
+        canManageExternalAgent: true,
         aiMessages: chatMgr.combinedAiMessages,
         addOptimisticAiMessage: chatMgr.addOptimisticAiMessage,
         updateAiInteraction: chatMgr.updateAiInteraction,
@@ -499,7 +510,12 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
       }),
     )
     await act(async () => {
-      handleData(latePayload, { identity: "ext-agent-353-101-a1", name: "OpenClaw Bot" }, null, "external-agent-response")
+      handleData(
+        latePayload,
+        { identity: "ext-agent-353-101-a1", name: "OpenClaw Bot" },
+        null,
+        "external-agent-response",
+      )
     })
 
     const responseBubbles = latestChatMgr.combinedAiMessages.filter((m) =>
@@ -555,6 +571,8 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
         room: { id: 353, languageType: "zh", name: "Brief Meeting" },
         id: 353,
         user: { accountId: 101, fullName: "Quang", tier: "Free" },
+        isExternalAgentSupported: true,
+        canManageExternalAgent: true,
         aiMessages: chatMgr.combinedAiMessages,
         addOptimisticAiMessage: chatMgr.addOptimisticAiMessage,
         updateAiInteraction: chatMgr.updateAiInteraction,
@@ -597,7 +615,12 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
     )
 
     await act(async () => {
-      handleData(fastPayload, { identity: "ext-agent-353-101-a1", name: "My Gemini Bot" }, null, "external-agent-response")
+      handleData(
+        fastPayload,
+        { identity: "ext-agent-353-101-a1", name: "My Gemini Bot" },
+        null,
+        "external-agent-response",
+      )
     })
 
     // Fire the 30s timeout after completion -> must NOT overwrite `done`
@@ -610,5 +633,245 @@ describe("AI chat room send flow (useAiMessages -> useChatManager -> Context -> 
     )
     expect(responseBubble.status).toBe("done")
     expect(responseBubble.message).toBe("✅ Action items ready")
+  })
+
+  it("caps shareSummaryMessage UTF-8 payload at <= 14336 bytes for oversized Vietnamese and emoji content", async () => {
+    const publishData = vi.fn().mockResolvedValue(undefined)
+    const hookApiRef = { current: null }
+    const Probe = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        hookApiRef.current = api
+      }, [api])
+      return null
+    }
+
+    const ctx = {
+      ...IDLE_VALUE,
+      currentUserId: 101,
+      localParticipant: { identity: "101", name: "Quang", publishData },
+      user: { accountId: 101, fullName: "Quang" },
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
+    }
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallContext.Provider value={ctx}>
+          <Probe />
+        </GlobalVideoCallContext.Provider>,
+      )
+    })
+
+    // Multi-byte Vietnamese + emoji string well over 14 KiB
+    const oversizedSummary = "Tiếng Việt có dấu 🚀 ".repeat(1100)
+    expect(new TextEncoder().encode(oversizedSummary).byteLength).toBeGreaterThan(
+      MAX_DATA_PACKET_BYTES,
+    )
+
+    let ok = false
+    await act(async () => {
+      ok = await hookApiRef.current.shareSummaryMessage({
+        message: oversizedSummary,
+        summaryMode: "catch_up",
+        agentName: "OpenClaw Bot",
+        agentIdentity: "ext-agent-353-101-a1",
+        followUpSuggestions: ["Câu hỏi 1", "Câu hỏi 2"],
+      })
+    })
+
+    expect(ok).toBe(true)
+    expect(publishData).toHaveBeenCalledTimes(1)
+    const [encodedBytes] = publishData.mock.calls[0]
+    expect(encodedBytes.byteLength).toBeLessThanOrEqual(MAX_DATA_PACKET_BYTES)
+
+    // Fatal: false UTF-8 decoder ensures no split multi-byte sequences
+    const decodedText = new TextDecoder("utf-8", { fatal: true }).decode(
+      encodedBytes,
+    )
+    const parsed = JSON.parse(decodedText)
+    expect(parsed.is_public).toBe(true)
+    expect(parsed.summary.length).toBeGreaterThan(0)
+    expect(parsed.summary.length).toBeLessThan(oversizedSummary.length)
+  })
+
+  it("denies shareSummaryMessage when canManageExternalAgent is false", async () => {
+    const publishData = vi.fn().mockResolvedValue(undefined)
+    const hookApiRef = { current: null }
+    const Probe = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        hookApiRef.current = api
+      }, [api])
+      return null
+    }
+
+    const ctx = {
+      ...IDLE_VALUE,
+      currentUserId: 101,
+      localParticipant: { identity: "101", name: "Member", publishData },
+      user: { accountId: 101, fullName: "Member" },
+      isExternalAgentSupported: true,
+      canManageExternalAgent: false,
+    }
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallContext.Provider value={ctx}>
+          <Probe />
+        </GlobalVideoCallContext.Provider>,
+      )
+    })
+
+    let ok = true
+    await act(async () => {
+      ok = await hookApiRef.current.shareSummaryMessage({
+        message: "Tóm tắt nội dung",
+        summaryMode: "catch_up",
+        agentName: "OpenClaw Bot",
+      })
+    })
+
+    expect(ok).toBe(false)
+    expect(publishData).not.toHaveBeenCalled()
+    expect(mockToastError).toHaveBeenCalled()
+  })
+
+  it("avoids OS emojis in optimistic external summary labels and aiFrom.name and preserves metadata fields", async () => {
+    vi.useFakeTimers()
+    const addOptimisticAiMessage = vi.fn()
+    const updateAiInteraction = vi.fn()
+    const publishData = vi.fn().mockResolvedValue(undefined)
+
+    const hookApiRef = { current: null }
+    const Probe = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        hookApiRef.current = api
+      }, [api])
+      return null
+    }
+
+    const ctx = {
+      ...IDLE_VALUE,
+      currentUserId: 101,
+      sessionId: 3081,
+      localParticipant: { identity: "101", name: "Quang", publishData },
+      user: { accountId: 101, fullName: "Quang" },
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
+      addOptimisticAiMessage,
+      updateAiInteraction,
+    }
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallContext.Provider value={ctx}>
+          <Probe />
+        </GlobalVideoCallContext.Provider>,
+      )
+    })
+
+    const targetAgent = {
+      agentId: "a1",
+      agentIdentity: "ext-agent-353-101-a1",
+      agentName: "OpenClaw Bot",
+    }
+
+    await act(async () => {
+      await hookApiRef.current.sendExternalAgentSummary("action_items", targetAgent, {
+        isPublic: true,
+      })
+    })
+
+    expect(addOptimisticAiMessage).toHaveBeenCalledTimes(1)
+    const optimisticArg = addOptimisticAiMessage.mock.calls[0][0]
+    expect(optimisticArg).toMatchObject({
+      isSummary: true,
+      summaryMode: "action_items",
+      agentIdentity: "ext-agent-353-101-a1",
+      targetAgentIdentity: "ext-agent-353-101-a1",
+      isPublic: true,
+      agentName: "OpenClaw Bot",
+    })
+    expect(optimisticArg.prompt).not.toMatch(OS_EMOJI_REGEX)
+    expect(optimisticArg.agentName).not.toMatch(OS_EMOJI_REGEX)
+
+    // Advance timeout so aiFrom.name is emitted too -> no OS emojis
+    await act(async () => {
+      vi.advanceTimersByTime(EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS + 50)
+    })
+
+    expect(updateAiInteraction).toHaveBeenCalledTimes(1)
+    const updater = updateAiInteraction.mock.calls[0][1]
+    const patched = updater({ status: "loading" })
+    expect(patched.aiFrom.name).toBe("OpenClaw Bot")
+    expect(patched.aiFrom.name).not.toMatch(OS_EMOJI_REGEX)
+    expect(patched).toMatchObject({
+      isSummary: true,
+      summaryMode: "action_items",
+      agentIdentity: "ext-agent-353-101-a1",
+      targetAgentIdentity: "ext-agent-353-101-a1",
+      isPublic: true,
+    })
+  })
+
+  it("clears pendingExternalTimersRef when sessionId changes so stale timeout never fires in new session", async () => {
+    vi.useFakeTimers()
+    const addOptimisticAiMessage = vi.fn()
+    const updateAiInteraction = vi.fn()
+    const publishData = vi.fn().mockResolvedValue(undefined)
+
+    const hookApiRef = { current: null }
+    const Probe = () => {
+      const api = useAiSend()
+      useEffect(() => {
+        hookApiRef.current = api
+      }, [api])
+      return null
+    }
+
+    const makeCtx = (sessionId) => ({
+      ...IDLE_VALUE,
+      currentUserId: 101,
+      sessionId,
+      localParticipant: { identity: "101", name: "Quang", publishData },
+      user: { accountId: 101, fullName: "Quang" },
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
+      addOptimisticAiMessage,
+      updateAiInteraction,
+    })
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallContext.Provider value={makeCtx(3081)}>
+          <Probe />
+        </GlobalVideoCallContext.Provider>,
+      )
+    })
+
+    await act(async () => {
+      await hookApiRef.current.sendExternalAgentSummary("catch_up", {
+        agentId: "a1",
+        agentIdentity: "ext-agent-353-101-a1",
+        agentName: "OpenClaw Bot",
+      })
+    })
+
+    // Switch session before 30s timeout elapses
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallContext.Provider value={makeCtx(3082)}>
+          <Probe />
+        </GlobalVideoCallContext.Provider>,
+      )
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS + 1000)
+    })
+
+    expect(updateAiInteraction).not.toHaveBeenCalled()
   })
 })

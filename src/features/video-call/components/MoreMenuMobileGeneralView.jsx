@@ -80,6 +80,7 @@ const MoreMenuMobileGeneralView = ({
     setShowWatchTogether,
     connectedExternalAgents = [],
     setShowExternalAgentModal,
+    isExternalAgentSupported = false,
   } = useGlobalVideoCall()
 
   const { isHost, canStartGame, gameDisabledReason } = useGameControlStatus()
@@ -402,7 +403,7 @@ const MoreMenuMobileGeneralView = ({
         </button>
       </div>
 
-      {!isAISession && (
+      {!isAISession && isExternalAgentSupported && (
         <button
           type="button"
           onClick={() => {

@@ -852,7 +852,7 @@ export default {
       menuButton: "AI Agent của bạn",
       modalTitle: "AI Agent của bạn trong phòng",
       securityNotice:
-        "AI Agent của bạn kết nối trực tiếp vào phòng ở chế độ chỉ nghe âm thanh & nhận/trả tóm tắt qua DataChannel (không thể bật mic/cam/chia sẻ màn hình). Cả phòng sẽ thấy rõ Agent đang tham gia và Host có quyền gỡ bất cứ lúc nào.",
+        "AI Agent của bạn tham gia trực tiếp ở chế độ chỉ nhận dữ liệu (receive-only) với quyền truy cập luồng media của phòng (âm thanh, video camera và chia sẻ màn hình). Agent không thể phát mic, camera hoặc chia sẻ màn hình. Cả phòng sẽ thấy rõ Agent đang hoạt động và Host có quyền gỡ bất cứ lúc nào.",
       activeAgentsTitle: "AI Agent trong phòng",
       noAgentsYet:
         "Chưa có AI Agent nào trong phòng. Bạn có thể thêm AI Agent của riêng mình bên dưới.",
@@ -866,13 +866,13 @@ export default {
       credentialsTitle: "Thông tin kết nối cho AI Agent",
       refreshTokenButton: "Tạo lại token",
       tokenTtlNote:
-        "Token có hiệu lực 10 phút để kết nối ban đầu (sau khi vào phòng LiveKit sẽ tự duy trì phiên). Không chia sẻ token này cho người khác.",
+        "Token có hiệu lực 3 phút để kết nối ban đầu (sau khi vào phòng LiveKit sẽ tự duy trì phiên). Không chia sẻ token này cho người khác.",
       showStarterCode: "Xem code mẫu kết nối (Python LiveKit SDK)",
       hideStarterCode: "Ẩn code mẫu kết nối (Python)",
       listeningBadgeSingle: "{{name}} đang nghe",
       listeningBadgeMulti: "{{count}} AI Agents đang nghe",
       listeningTooltip:
-        "AI Agent của thành viên đang nghe âm thanh cuộc họp — Bấm để xem hoặc gỡ",
+        "AI Agent của thành viên có quyền chỉ nhận âm thanh, video camera và chia sẻ màn hình của cuộc họp — Bấm để xem hoặc gỡ",
       quickBarEmptyHint: "Thêm AI Agent riêng để nghe & tóm tắt cuộc họp",
       addAgentShort: "Thêm AI Agent",
       selectAgentLabel: "Chọn AI Agent",
@@ -888,24 +888,53 @@ export default {
       shareError: "Không thể chia sẻ bản tóm tắt vào phòng.",
       nameRequired: "Vui lòng nhập tên AI Agent.",
       registerSuccess:
-        "Đã tạo token kết nối cho AI Agent của bạn (hiệu lực 10 phút).",
+        "Đã tạo token kết nối cho AI Agent của bạn (hiệu lực 3 phút).",
       participantLimitError:
         "Mỗi thành viên chỉ được thêm tối đa 1 AI Agent trong phòng. Hãy gỡ Agent hiện tại trước.",
       roomLimitError:
-        "Phòng đã đạt giới hạn tối đa 5 AI Agent hoạt động cùng lúc.",
+        "Phòng đã đạt giới hạn tối đa 1 AI Agent hoạt động cùng lúc.",
       registerError: "Không thể đăng ký AI Agent. Vui lòng thử lại.",
-      refreshSuccess: "Đã làm mới token kết nối (hiệu lực 10 phút).",
+      refreshSuccess: "Đã làm mới token kết nối (hiệu lực 3 phút).",
       refreshError: "Không thể làm mới token. Vui lòng thử lại.",
       removeSuccess: "Đã gỡ AI Agent khỏi phòng.",
       removeError: "Không thể gỡ AI Agent. Vui lòng thử lại.",
       memberFallback: "Thành viên",
       agentAddedToast: '{{owner}} đã thêm AI Agent "{{name}}" vào phòng.',
       agentRemovedToast: 'AI Agent "{{name}}" đã được gỡ khỏi phòng.',
-      agentNotConnectedError: "Chưa có AI Agent nào đang kết nối trong phòng.",
+      agentNotConnectedError:
+        "Chưa có AI Agent bên ngoài nào được kết nối. Hãy kết nối agent trước khi thử lại hoặc đặt câu hỏi tiếp theo.",
       requestSendError:
         "Không thể gửi yêu cầu tới AI Agent qua LiveKit. Vui lòng thử lại.",
       responseTimeoutError:
         "AI Agent không phản hồi sau 30 giây. Hãy kiểm tra bot của bạn đang lắng nghe topic external-agent-request và trả về external-agent-response.",
+      readOnlyNotice:
+        "Bạn đang xem cài đặt AI Agent bên ngoài ở chế độ chỉ đọc. Hãy nhờ host hoặc co-host có quyền tóm tắt AI để quản lý agent.",
+      roomCountBadge: "{{count}}/1",
+      tokenExpiresIn: "Token hết hạn sau {{time}}",
+      tokenExpired: "Token tham gia đã hết hạn — hãy làm mới để kết nối lại",
+      confirmRemoveTitle: "Gỡ AI Agent bên ngoài?",
+      confirmRemoveMessage:
+        'Thao tác này sẽ ngắt kết nối "{{name}}" và thu hồi token tham gia của nó. Agent sẽ không thể kết nối lại.',
+      confirmRemoveOtherOwnerMessage:
+        "Agent này được {{owner}} thêm vào. Gỡ nó sẽ ngắt kết nối ngay lập tức và thu hồi token của nó.",
+      confirmRemoveAction: "Gỡ agent",
+      cancelAction: "Hủy",
+      sharedByLabel: "Chia sẻ bởi {{sharer}}",
+      serviceUnavailableError:
+        "Dịch vụ agent bên ngoài tạm thời không khả dụng. Vui lòng thử lại sau.",
+      roomTypeUnsupportedError:
+        "AI Agent bên ngoài chỉ được hỗ trợ trong phòng tùy chỉnh.",
+      breakoutUnsupportedError:
+        "AI Agent bên ngoài không khả dụng trong phòng chia nhóm.",
+      ariaCopyServerUrl: "Sao chép URL máy chủ LiveKit",
+      ariaCopyRoomName: "Sao chép tên phòng",
+      ariaCopyBotToken: "Sao chép bot token",
+      ariaCopySnippet: "Sao chép mã mẫu Python",
+      ariaShowToken: "Hiện bot token",
+      ariaHideToken: "Ẩn bot token",
+      ariaRemoveAgent: "Gỡ {{name}}",
+      ariaQuickSummaryBar: "Thao tác tóm tắt nhanh",
+      ariaOpenAgentSettings: "Mở cài đặt AI Agent bên ngoài",
     },
     changeAvatar: "Thay đổi ảnh đại diện",
     backgroundsAndEffects: "Nền và hiệu ứng",
@@ -1719,6 +1748,8 @@ export default {
       manage_student_share: "Bật/tắt quyền cho học viên chia sẻ màn hình",
       allow_member_recording: "Bật/tắt quyền cho học viên tự ghi hình",
       record: "Bắt đầu hoặc dừng ghi hình phiên học",
+      ai_summary:
+        "Đăng ký AI agent bên ngoài và kích hoạt tóm tắt cuộc họp",
     },
     permissionHelpersRoom: {
       mic_toggle: "Cho phép hoặc giới hạn mic của từng thành viên",
@@ -1741,6 +1772,8 @@ export default {
       manage_student_share: "Bật/tắt quyền cho thành viên chia sẻ màn hình",
       allow_member_recording: "Bật/tắt quyền cho thành viên tự ghi hình",
       record: "Bắt đầu hoặc dừng ghi hình trong phòng",
+      ai_summary:
+        "Đăng ký AI agent bên ngoài và kích hoạt tóm tắt cuộc họp",
     },
     groups: {
       student_management: "Quản lý học viên",
@@ -1768,6 +1801,7 @@ export default {
         "Quản lý quyền chia sẻ màn hình/cửa sổ của học viên",
       allow_member_recording: "Cho phép học viên ghi hình",
       record: "Bắt đầu/dừng ghi hình",
+      ai_summary: "Quản lý AI agent tóm tắt bên ngoài",
     },
     permissionsRoom: {
       mic_toggle: "Bật/tắt quyền sử dụng mic",
@@ -1790,6 +1824,7 @@ export default {
         "Quản lý quyền chia sẻ màn hình/cửa sổ của thành viên",
       allow_member_recording: "Cho phép thành viên ghi hình",
       record: "Bắt đầu/dừng ghi hình",
+      ai_summary: "Quản lý AI agent tóm tắt bên ngoài",
     },
     errors: {
       COHOST_PERMISSION_REQUIRED: "Phải chọn ít nhất một quyền cho co-host.",

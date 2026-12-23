@@ -874,7 +874,7 @@ export default {
       menuButton: "Your AI Agent",
       modalTitle: "Bring Your Own AI Agent",
       securityNotice:
-        "Your AI Agent joins directly in audio listen-only & DataChannel mode (it cannot publish mic, camera, or screen). Everyone in the room sees active agents and the Host can remove any agent anytime.",
+        "Your AI Agent joins directly in receive-only mode with access to room media streams (audio, camera video, and screen share). It cannot publish a microphone, camera, or screen share. Everyone in the room sees active agents and the Host can remove any agent anytime.",
       activeAgentsTitle: "AI Agents in Room",
       noAgentsYet:
         "No external AI Agents in this room yet. Connect your own AI Agent below.",
@@ -888,13 +888,13 @@ export default {
       credentialsTitle: "AI Agent Connection Credentials",
       refreshTokenButton: "Refresh token",
       tokenTtlNote:
-        "This scoped token is valid for 10 minutes to join (LiveKit refreshes active sessions automatically). Keep this token private.",
+        "This scoped token is valid for 3 minutes to join (LiveKit refreshes active sessions automatically). Keep this token private.",
       showStarterCode: "Show Python LiveKit SDK starter code",
       hideStarterCode: "Hide starter code",
       listeningBadgeSingle: "{{name}} listening",
       listeningBadgeMulti: "{{count}} AI Agents listening",
       listeningTooltip:
-        "External participant AI Agent is listening to meeting audio — Click to inspect or remove",
+        "External participant AI Agent has receive-only access to meeting audio, camera video, and screen share — Click to inspect or remove",
       quickBarEmptyHint: "Add your own AI Agent to summarize this meeting",
       addAgentShort: "Add AI Agent",
       selectAgentLabel: "Select AI Agent",
@@ -910,24 +910,53 @@ export default {
       shareError: "Could not share summary with the room.",
       nameRequired: "Please enter a name for your AI Agent.",
       registerSuccess:
-        "Generated a 10-minute connection token for your AI Agent.",
+        "Generated a 3-minute connection token for your AI Agent.",
       participantLimitError:
         "Each participant can attach at most 1 external AI Agent per room. Remove your current agent first.",
       roomLimitError:
-        "This room has reached the maximum of 5 active external AI Agents.",
+        "This room has reached the maximum of 1 active external AI Agent.",
       registerError: "Failed to register AI Agent. Please try again.",
-      refreshSuccess: "Refreshed connection token (valid for 10 minutes).",
+      refreshSuccess: "Refreshed connection token (valid for 3 minutes).",
       refreshError: "Failed to refresh token. Please try again.",
       removeSuccess: "Removed AI Agent from the room.",
       removeError: "Failed to remove AI Agent. Please try again.",
       memberFallback: "A participant",
       agentAddedToast: '{{owner}} added AI Agent "{{name}}" to the room.',
       agentRemovedToast: 'AI Agent "{{name}}" was removed from the room.',
-      agentNotConnectedError: "No external AI Agent is currently connected.",
+      agentNotConnectedError:
+        "No external AI agent is connected. Connect an agent before retrying or asking follow-up questions.",
       requestSendError:
         "Failed to send summary request to the AI Agent over LiveKit.",
       responseTimeoutError:
         "AI Agent did not respond within 30 seconds. Check that your bot is listening on external-agent-request and replying on external-agent-response.",
+      readOnlyNotice:
+        "You are viewing the external AI Agent settings in read-only mode. Ask the host or a co-host with AI summary permission to manage agents.",
+      roomCountBadge: "{{count}}/1",
+      tokenExpiresIn: "Token expires in {{time}}",
+      tokenExpired: "Join token expired — refresh to reconnect",
+      confirmRemoveTitle: "Remove external AI agent?",
+      confirmRemoveMessage:
+        'This will disconnect "{{name}}" and revoke its join token. It will not be able to reconnect.',
+      confirmRemoveOtherOwnerMessage:
+        "This agent was added by {{owner}}. Removing it will immediately disconnect it and revoke its token.",
+      confirmRemoveAction: "Remove agent",
+      cancelAction: "Cancel",
+      sharedByLabel: "Shared by {{sharer}}",
+      serviceUnavailableError:
+        "External agent service is temporarily unavailable. Please try again later.",
+      roomTypeUnsupportedError:
+        "External AI agents are only supported in custom rooms.",
+      breakoutUnsupportedError:
+        "External AI agents are not available in breakout rooms.",
+      ariaCopyServerUrl: "Copy LiveKit server URL",
+      ariaCopyRoomName: "Copy room name",
+      ariaCopyBotToken: "Copy bot token",
+      ariaCopySnippet: "Copy Python starter code",
+      ariaShowToken: "Show bot token",
+      ariaHideToken: "Hide bot token",
+      ariaRemoveAgent: "Remove {{name}}",
+      ariaQuickSummaryBar: "Quick summary actions",
+      ariaOpenAgentSettings: "Open external AI agent settings",
     },
     changeAvatar: "Change meeting avatar",
     backgroundsAndEffects: "Backgrounds and effects",
@@ -1740,6 +1769,7 @@ export default {
       manage_student_share: "Turn student screen sharing on or off",
       allow_member_recording: "Turn student self-recording on or off",
       record: "Start or stop cloud recording",
+      ai_summary: "Register an external AI agent and trigger meeting summaries",
     },
 
     permissionHelpersRoom: {
@@ -1762,6 +1792,7 @@ export default {
       manage_student_share: "Turn member screen sharing on or off",
       allow_member_recording: "Turn member self-recording on or off",
       record: "Start or stop recording in the room",
+      ai_summary: "Register an external AI agent and trigger meeting summaries",
     },
     groups: {
       student_management: "Student Management",
@@ -1788,6 +1819,7 @@ export default {
       manage_student_share: "Manage student screen sharing",
       allow_member_recording: "Allow students to record",
       record: "Start / stop recording",
+      ai_summary: "Manage external AI summary agent",
     },
     permissionsRoom: {
       mic_toggle: "Toggle member microphone",
@@ -1809,6 +1841,7 @@ export default {
       manage_student_share: "Manage member screen sharing",
       allow_member_recording: "Allow members to record",
       record: "Start / stop recording",
+      ai_summary: "Manage external AI summary agent",
     },
     errors: {
       COHOST_PERMISSION_REQUIRED: "Select at least one permission for the co-host.",

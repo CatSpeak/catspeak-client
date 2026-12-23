@@ -12,19 +12,32 @@ const mocks = vi.hoisted(() => ({
   removeMutation: vi.fn(),
   refetchList: vi.fn(),
   initialAgents: [],
+  lastQueryArgs: null,
   toastInfo: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }))
 
 vi.mock("@/store/api/externalAgentsApi", () => ({
-  useRegisterExternalAgentMutation: () => [mocks.registerMutation, { isLoading: false }],
-  useRefreshExternalAgentTokenMutation: () => [mocks.refreshMutation, { isLoading: false }],
-  useRemoveExternalAgentMutation: () => [mocks.removeMutation, { isLoading: false }],
-  useGetSessionExternalAgentsQuery: () => ({
-    data: mocks.initialAgents,
-    refetch: mocks.refetchList,
-  }),
+  useRegisterExternalAgentMutation: () => [
+    mocks.registerMutation,
+    { isLoading: false },
+  ],
+  useRefreshExternalAgentTokenMutation: () => [
+    mocks.refreshMutation,
+    { isLoading: false },
+  ],
+  useRemoveExternalAgentMutation: () => [
+    mocks.removeMutation,
+    { isLoading: false },
+  ],
+  useGetSessionExternalAgentsQuery: (sessionId, options) => {
+    mocks.lastQueryArgs = { sessionId, options }
+    return {
+      data: options?.skip ? undefined : mocks.initialAgents,
+      refetch: mocks.refetchList,
+    }
+  },
 }))
 
 vi.mock("react-hot-toast", () => ({
@@ -47,10 +60,10 @@ const createFakeLkRoom = () => {
     off: vi.fn((event, cb) => {
       listeners.get(event)?.delete(cb)
     }),
-    emitData(topic, obj) {
+    emitData(topic, obj, participant = null) {
       const encoded = new TextEncoder().encode(JSON.stringify(obj))
       for (const cb of listeners.get(RoomEvent.DataReceived) || []) {
-        cb(encoded, null, undefined, topic)
+        cb(encoded, participant, undefined, topic)
       }
     },
   }
@@ -75,11 +88,19 @@ const renderHook = async (props) => {
     root.render(<Harness hookRef={hookRef} {...props} />)
   })
   mounted = { container, root }
-  return () => hookRef.current
+  const rerender = async (nextProps) => {
+    await act(async () => {
+      root.render(<Harness hookRef={hookRef} {...nextProps} />)
+    })
+  }
+  const getHook = () => hookRef.current
+  getHook.rerender = rerender
+  return getHook
 }
 
 beforeEach(() => {
   mocks.initialAgents = []
+  mocks.lastQueryArgs = null
   mocks.refetchList.mockReset()
   mocks.registerMutation.mockReset().mockReturnValue({
     unwrap: vi.fn().mockResolvedValue({
@@ -149,7 +170,11 @@ describe("useExternalAiAgents", () => {
       {
         identity: "ext-agent-101-20-a1",
         name: "OpenClaw Bot",
-        metadata: JSON.stringify({ is_external_agent: true, agent_id: "a1", owner_account_id: 20 }),
+        metadata: JSON.stringify({
+          is_external_agent: true,
+          agent_id: "a1",
+          owner_account_id: 20,
+        }),
       },
     ]
 
@@ -158,7 +183,9 @@ describe("useExternalAiAgents", () => {
       lkRoom: createFakeLkRoom(),
       allParticipants,
       isHost: false,
-      isCoHost: false,
+      isCoHostWithAiSummary: true,
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
       isAISession: false,
       user: { accountId: 20 },
       t: {},
@@ -169,7 +196,7 @@ describe("useExternalAiAgents", () => {
     expect(getHook().connectedExternalAgents[0].agentName).toBe("OpenClaw Bot")
     expect(getHook().hasConnectedExternalAgent).toBe(true)
 
-    // Owner 20 can remove a1, NOT a2
+    // Owner 20 (co-host with ai_summary) can remove a1, NOT a2
     expect(getHook().canRemoveAgent(getHook().externalAgents[0])).toBe(true)
     expect(getHook().canRemoveAgent(getHook().externalAgents[1])).toBe(false)
   })
@@ -181,13 +208,16 @@ describe("useExternalAiAgents", () => {
       lkRoom,
       allParticipants: [],
       isHost: true,
-      isCoHost: false,
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
       isAISession: false,
       user: { accountId: 10 },
       t: {},
     })
 
-    expect(getHook().canRemoveAgent({ agentId: "other", ownerAccountId: 99 })).toBe(true)
+    expect(
+      getHook().canRemoveAgent({ agentId: "other", ownerAccountId: 99 }),
+    ).toBe(true)
 
     await act(async () => {
       await getHook().registerAgent("My Notetaker")
@@ -198,17 +228,259 @@ describe("useExternalAiAgents", () => {
     })
     expect(getHook().lastIssuedCredentials?.botToken).toBe("JWT_TOKEN_123")
 
-    // Control packet from another participant triggers transparency toast & refetch
+    // Server-originated control packet (participant == null) triggers transparency toast & refetch
     await act(async () => {
-      lkRoom.emitData("external-agent-control", {
-        action: "agent_registered",
-        agent_id: "b2",
-        agent_name: "Team Bot",
-        owner_name: "Minh",
-        owner_account_id: 30,
-      })
+      lkRoom.emitData(
+        "external-agent-control",
+        {
+          action: "agent_registered",
+          agent_id: "b2",
+          agent_name: "Team Bot",
+          owner_name: "Minh",
+          owner_account_id: 30,
+        },
+        null,
+      )
     })
     expect(mocks.toastInfo).toHaveBeenCalled()
     expect(mocks.refetchList).toHaveBeenCalled()
+  })
+
+  it("drops spoofed external-agent-control packets with non-null participant and accepts server packets", async () => {
+    const lkRoom = createFakeLkRoom()
+    const getHook = await renderHook({
+      sessionId: 101,
+      lkRoom,
+      allParticipants: [],
+      isHost: true,
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
+      isAISession: false,
+      user: { accountId: 20 },
+      t: {},
+    })
+
+    await act(async () => {
+      await getHook().registerAgent("My Notetaker")
+    })
+    expect(getHook().lastIssuedCredentials?.agentId).toBe("a1")
+    mocks.toastInfo.mockClear()
+    mocks.refetchList.mockClear()
+
+    // Spoofed removal packet from a participant (member or bot) must be silently dropped
+    await act(async () => {
+      lkRoom.emitData(
+        "external-agent-control",
+        {
+          action: "agent_removed",
+          agent_id: "a1",
+          agent_name: "My Notetaker",
+        },
+        { identity: "99", name: "Spoofer" },
+      )
+      lkRoom.emitData(
+        "external-agent-control",
+        {
+          action: "agent_registered",
+          agent_id: "rogue",
+          agent_name: "Rogue Bot",
+          owner_account_id: 99,
+          owner_name: "Spoofer",
+        },
+        { identity: "ext-agent-101-99-rogue", name: "Rogue Bot" },
+      )
+    })
+
+    expect(getHook().lastIssuedCredentials?.botToken).toBe("JWT_TOKEN_123")
+    expect(mocks.refetchList).not.toHaveBeenCalled()
+    expect(mocks.toastInfo).not.toHaveBeenCalled()
+
+    // Genuine server-originated control packet (participant == null) IS accepted
+    await act(async () => {
+      lkRoom.emitData(
+        "external-agent-control",
+        {
+          action: "agent_removed",
+          agent_id: "a1",
+          agent_name: "My Notetaker",
+        },
+        null,
+      )
+    })
+
+    expect(getHook().lastIssuedCredentials).toBeNull()
+    expect(mocks.refetchList).toHaveBeenCalledTimes(1)
+    expect(mocks.toastInfo).toHaveBeenCalledTimes(1)
+  })
+
+  it("enforces role-gated canRemoveAgent for host, ai_summary co-host, member, and plain co-host", async () => {
+    const ownAgent = { agentId: "a1", ownerAccountId: 20 }
+    const hostAgent = { agentId: "a0", ownerAccountId: 10 }
+    const commonProps = {
+      sessionId: 101,
+      lkRoom: createFakeLkRoom(),
+      allParticipants: [],
+      isAISession: false,
+      isExternalAgentSupported: true,
+      user: { accountId: 20 },
+      t: {},
+    }
+
+    // 1. Host can remove any agent
+    const getHook = await renderHook({
+      ...commonProps,
+      isHost: true,
+      isCoHostWithAiSummary: false,
+      canManageExternalAgent: true,
+    })
+    expect(getHook().canRemoveAgent(ownAgent)).toBe(true)
+    expect(getHook().canRemoveAgent(hostAgent)).toBe(true)
+
+    // 2. Co-host with ai_summary can remove OWN only (denied removing Host's agent)
+    await getHook.rerender({
+      ...commonProps,
+      isHost: false,
+      isCoHostWithAiSummary: true,
+      canManageExternalAgent: true,
+    })
+    expect(getHook().canRemoveAgent(ownAgent)).toBe(true)
+    expect(getHook().canRemoveAgent(hostAgent)).toBe(false)
+
+    // 3. Co-host without ai_summary returns false even for own agent
+    await getHook.rerender({
+      ...commonProps,
+      isHost: false,
+      isCoHostWithAiSummary: false,
+      canManageExternalAgent: true,
+    })
+    expect(getHook().canRemoveAgent(ownAgent)).toBe(false)
+    expect(getHook().canRemoveAgent(hostAgent)).toBe(false)
+
+    // 4. Regular member returns false
+    await getHook.rerender({
+      ...commonProps,
+      isHost: false,
+      isCoHostWithAiSummary: false,
+      canManageExternalAgent: false,
+    })
+    expect(getHook().canRemoveAgent(ownAgent)).toBe(false)
+    expect(getHook().canRemoveAgent(hostAgent)).toBe(false)
+  })
+
+  it("skips RTK query and keeps externalAgents empty when isExternalAgentSupported is false", async () => {
+    mocks.initialAgents = [
+      {
+        agentId: "a1",
+        agentIdentity: "ext-agent-101-20-a1",
+        agentName: "OpenClaw Bot",
+        ownerAccountId: 20,
+      },
+    ]
+
+    const getHook = await renderHook({
+      sessionId: 101,
+      lkRoom: createFakeLkRoom(),
+      allParticipants: [{ identity: "20", name: "Quang", metadata: "{}" }],
+      isHost: true,
+      isExternalAgentSupported: false,
+      canManageExternalAgent: false,
+      isAISession: false,
+      user: { accountId: 20 },
+      t: {},
+    })
+
+    expect(mocks.lastQueryArgs?.options?.skip).toBe(true)
+    expect(getHook().externalAgents).toEqual([])
+    expect(getHook().connectedExternalAgents).toEqual([])
+  })
+
+  it("clears lastIssuedCredentials and local overrides when sessionId changes", async () => {
+    const lkRoom = createFakeLkRoom()
+    const baseProps = {
+      sessionId: 101,
+      lkRoom,
+      allParticipants: [],
+      isHost: true,
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
+      isAISession: false,
+      user: { accountId: 20 },
+      t: {},
+    }
+    const getHook = await renderHook(baseProps)
+
+    await act(async () => {
+      await getHook().registerAgent("My Notetaker")
+    })
+    expect(getHook().lastIssuedCredentials?.botToken).toBe("JWT_TOKEN_123")
+    expect(getHook().externalAgents).toHaveLength(1)
+
+    await getHook.rerender({
+      ...baseProps,
+      sessionId: 202,
+    })
+
+    expect(getHook().lastIssuedCredentials).toBeNull()
+    expect(getHook().externalAgents).toEqual([])
+  })
+
+  it("preserves memoization stability when allParticipants gets a new array reference with unchanged external-agent signatures", async () => {
+    const lkRoom = createFakeLkRoom()
+    const user = { accountId: 20 }
+    const t = {}
+    const agentMeta = JSON.stringify({
+      is_external_agent: true,
+      agent_id: "a1",
+      agent_name: "OpenClaw Bot",
+      owner_account_id: 20,
+      owner_name: "Quang",
+    })
+
+    const initialParticipants = [
+      { identity: "20", name: "Quang", metadata: "{}" },
+      {
+        identity: "ext-agent-101-20-a1",
+        name: "OpenClaw Bot",
+        metadata: agentMeta,
+      },
+    ]
+
+    const baseProps = {
+      sessionId: 101,
+      lkRoom,
+      allParticipants: initialParticipants,
+      isHost: true,
+      isExternalAgentSupported: true,
+      canManageExternalAgent: true,
+      isAISession: false,
+      user,
+      t,
+    }
+
+    const getHook = await renderHook(baseProps)
+    const firstResult = getHook()
+    const firstConnected = firstResult.connectedExternalAgents
+
+    // New array reference & churned human participant, but identical external agent signature
+    const nextParticipants = [
+      { identity: "20", name: "Quang (Speaking)", metadata: "{}" },
+      { identity: "30", name: "Lan", metadata: "{}" },
+      {
+        identity: "ext-agent-101-20-a1",
+        name: "OpenClaw Bot",
+        metadata: agentMeta,
+      },
+    ]
+
+    await getHook.rerender({
+      ...baseProps,
+      allParticipants: nextParticipants,
+    })
+
+    const secondResult = getHook()
+    expect(Object.is(firstResult, secondResult)).toBe(true)
+    expect(
+      Object.is(firstConnected, secondResult.connectedExternalAgents),
+    ).toBe(true)
   })
 })

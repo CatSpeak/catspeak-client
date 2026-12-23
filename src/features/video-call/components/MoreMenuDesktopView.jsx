@@ -80,6 +80,7 @@ const MoreMenuDesktopView = ({
     subtitleSelectedLanguage,
     connectedExternalAgents = [],
     setShowExternalAgentModal,
+    isExternalAgentSupported = false,
   } = useGlobalVideoCall()
 
   const { isBreakoutActive } = useSelector((s) => s.videoCall)
@@ -238,14 +239,14 @@ const MoreMenuDesktopView = ({
               trackColorClass="bg-primaryBg dark:bg-[#272727]"
               colorClass={
                 isDanger
-                  ? "bg-red-500 animate-pulse"
+                  ? "bg-red-500 animate-pulse motion-reduce:animate-none"
                   : isWarning
                     ? "bg-amber-500"
                     : "bg-emerald-500"
               }
             />
             {isDanger && (
-              <div className="flex items-center gap-1 text-xs text-red-600 font-bold mt-1 animate-pulse">
+              <div className="flex items-center gap-1 text-xs text-red-600 font-bold mt-1 animate-pulse motion-reduce:animate-none">
                 <AlertTriangle size={18} />
                 <span>Critical Space!</span>
               </div>
@@ -260,7 +261,7 @@ const MoreMenuDesktopView = ({
         )}
       </div>
 
-      {!isAISession && (
+      {!isAISession && isExternalAgentSupported && (
         <MenuItem
           onClick={() => {
             setShowExternalAgentModal?.(true)
@@ -283,7 +284,7 @@ const MoreMenuDesktopView = ({
           rightText={
             connectedExternalAgents.length > 0 ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
                 {connectedExternalAgents.length}
               </span>
             ) : undefined

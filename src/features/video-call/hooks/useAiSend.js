@@ -7,6 +7,10 @@ import {
   EXTERNAL_AGENT_REQUEST_TOPIC,
   EXTERNAL_AGENT_RESPONSE_TOPIC,
 } from "@/features/video-call/hooks/useExternalAiAgents"
+import {
+  clearPendingExternalAgentTargets,
+  registerPendingExternalAgentTarget,
+} from "@/features/video-call/hooks/useAiMessages"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { unwrapAiAnswerPayload } from "@/features/video-call/utils/aiAnswerPayload"
 import { parseApiError } from "@/shared/utils/apiError"
@@ -20,6 +24,51 @@ const AI_PREFIX_REGEX =
   /^((@(AIPublic|AIPrivate|public-ai|private-ai|AISystem))\s*)+/gi
 
 export const EXTERNAL_AGENT_RESPONSE_TIMEOUT_MS = 30000
+// LiveKit reliable DataPacket limit is 15 KiB; stay safely below it.
+export const MAX_DATA_PACKET_BYTES = 14336
+
+// Truncates a string by UTF-8 byte length without splitting code points, and
+// verifies the final serialized JSON payload stays under the byte cap.
+const buildCappedSummaryPayload = (basePayload, encoder) => {
+  const serialize = (payload) => JSON.stringify(payload)
+  let payload = { ...basePayload }
+  if (
+    encoder.encode(serialize(payload)).byteLength <= MAX_DATA_PACKET_BYTES
+  ) {
+    return serialize(payload)
+  }
+
+  // Drop follow-up questions first — they are optional payload weight.
+  if (payload.follow_up_questions != null) {
+    delete payload.follow_up_questions
+    if (
+      encoder.encode(serialize(payload)).byteLength <= MAX_DATA_PACKET_BYTES
+    ) {
+      return serialize(payload)
+    }
+  }
+
+  // Binary search the longest code-point prefix of `summary` whose serialized
+  // UTF-8 bytes fit under the cap.
+  const chars = Array.from(String(payload.summary ?? ""))
+  let low = 0
+  let high = chars.length
+  let best = null
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const candidate = { ...payload, summary: chars.slice(0, mid).join("") }
+    const serializedCandidate = serialize(candidate)
+    if (
+      encoder.encode(serializedCandidate).byteLength <= MAX_DATA_PACKET_BYTES
+    ) {
+      best = serializedCandidate
+      low = mid + 1
+    } else {
+      high = mid - 1
+    }
+  }
+  return best
+}
 
 /**
  * Resolves whether the current user may use Private AI chat.
@@ -153,6 +202,7 @@ export const useAiSend = () => {
     chatPublicAi,
     chatPrivateAi,
     currentUserId,
+    sessionId,
     lkRoomName,
     localParticipant,
     isCurrentUserPrompting,
@@ -165,7 +215,17 @@ export const useAiSend = () => {
     id: roomIdFromContext,
     user,
     isHost: isHostFromContext,
+    canManageExternalAgent,
   } = useGlobalVideoCall()
+
+  // A new room/session must never inherit timers or pending target bindings
+  // from the previous room.
+  useEffect(() => {
+    const timers = pendingExternalTimersRef.current
+    timers.forEach((timerId) => clearTimeout(timerId))
+    timers.clear()
+    clearPendingExternalAgentTargets()
+  }, [sessionId])
 
   // Canonical numeric room id — must match the RTK Query cache key used by
   // every other room-state consumer (see technical spec §2.2 #1).
@@ -473,8 +533,16 @@ export const useAiSend = () => {
       targetAgent = null,
       { question = null, isPublic = false } = {},
     ) => {
-      if (sendingRef.current || isCurrentUserPrompting) return false
       const copy = t?.rooms?.videoCall?.externalAiAgent || {}
+      if (!canManageExternalAgent) {
+        toast.error(
+          copy.permissionDeniedError ||
+            copy.readOnlyNotice ||
+            "Bạn không có quyền quản lý AI Agent trong phòng này.",
+        )
+        return false
+      }
+      if (sendingRef.current || isCurrentUserPrompting) return false
 
       if (!localParticipant?.publishData || !targetAgent?.agentIdentity) {
         toast.error(
@@ -486,10 +554,10 @@ export const useAiSend = () => {
 
       sendingRef.current = true
       const modeLabels = {
-        catch_up: `📝 ${copy.chipCatchUp || "Tóm tắt từ đầu"}`,
-        recent_15m: `⏱️ ${copy.chipRecent15m || "15 phút gần nhất"}`,
-        action_items: `✅ ${copy.chipActionItems || "Quyết định & Việc cần làm"}`,
-        language_recap: `📚 ${copy.chipLanguageRecap || "Từ vựng & câu hay"}`,
+        catch_up: copy.chipCatchUp || "Tóm tắt từ đầu",
+        recent_15m: copy.chipRecent15m || "15 phút gần nhất",
+        action_items: copy.chipActionItems || "Quyết định & Việc cần làm",
+        language_recap: copy.chipLanguageRecap || "Từ vựng & câu hay",
         custom_question: question || copy.modalTitle || "Hỏi AI Agent",
       }
       const displayPrompt = `${modeLabels[mode] || modeLabels.catch_up} (${targetAgent.agentName || "AI Agent"})`
@@ -497,6 +565,10 @@ export const useAiSend = () => {
       const interactionId = `ai-ext-${Date.now()}`
       const requesterName =
         user?.fullName || user?.username || localParticipant.name || "User"
+
+      // Pin the request to the exact target agent so a response from any other
+      // identity is rejected by useAiMessages.
+      registerPendingExternalAgentTarget(requestId, targetAgent.agentIdentity)
 
       try {
         addOptimisticAiMessage({
@@ -512,6 +584,8 @@ export const useAiSend = () => {
           summaryMode: mode,
           agentName: targetAgent.agentName || "AI Agent",
           agentIdentity: targetAgent.agentIdentity,
+          targetAgentIdentity: targetAgent.agentIdentity,
+          isPublic: Boolean(isPublic),
           response: null,
           status: "loading",
           from: {
@@ -553,10 +627,20 @@ export const useAiSend = () => {
                 "AI Agent không phản hồi sau 30 giây. Hãy kiểm tra bot của bạn đang lắng nghe topic external-agent-request và trả về external-agent-response.",
               isSummary: true,
               summaryMode: mode,
+              agentName: targetAgent.agentName || "AI Agent",
+              agentIdentity: targetAgent.agentIdentity,
+              targetAgentIdentity: targetAgent.agentIdentity,
+              isPublic: Boolean(isPublic),
               aiFrom: {
-                name: `🤖 ${targetAgent.agentName || "AI Agent"}`,
+                name: targetAgent.agentName || "AI Agent",
                 isSystem: true,
                 isAi: true,
+                isSummary: true,
+                summaryMode: mode,
+                agentName: targetAgent.agentName || "AI Agent",
+                agentIdentity: targetAgent.agentIdentity,
+                targetAgentIdentity: targetAgent.agentIdentity,
+                isPublic: Boolean(isPublic),
                 errorCode: "EXTERNAL_AGENT_TIMEOUT",
                 retryable: true,
               },
@@ -575,10 +659,20 @@ export const useAiSend = () => {
             "Không thể gửi yêu cầu tới AI Agent qua LiveKit. Vui lòng thử lại.",
           isSummary: true,
           summaryMode: mode,
+          agentName: targetAgent.agentName || "AI Agent",
+          agentIdentity: targetAgent.agentIdentity,
+          targetAgentIdentity: targetAgent.agentIdentity,
+          isPublic: Boolean(isPublic),
           aiFrom: {
-            name: `🤖 ${targetAgent.agentName || "AI Agent"}`,
+            name: targetAgent.agentName || "AI Agent",
             isSystem: true,
             isAi: true,
+            isSummary: true,
+            summaryMode: mode,
+            agentName: targetAgent.agentName || "AI Agent",
+            agentIdentity: targetAgent.agentIdentity,
+            targetAgentIdentity: targetAgent.agentIdentity,
+            isPublic: Boolean(isPublic),
             retryable: true,
           },
         })
@@ -590,6 +684,7 @@ export const useAiSend = () => {
       }
     },
     [
+      canManageExternalAgent,
       isCurrentUserPrompting,
       t,
       localParticipant,
@@ -607,21 +702,67 @@ export const useAiSend = () => {
    */
   const shareSummaryMessage = useCallback(
     async (msg) => {
-      if (!msg?.message || !localParticipant?.publishData) return false
       const copy = t?.rooms?.videoCall?.externalAiAgent || {}
+      if (!canManageExternalAgent) {
+        toast.error(
+          copy.permissionDeniedError ||
+            copy.readOnlyNotice ||
+            "Bạn không có quyền quản lý AI Agent trong phòng này.",
+        )
+        return false
+      }
+      if (!msg?.message || !localParticipant?.publishData) return false
       try {
-        const packetPayload = JSON.stringify({
-          id: `ext-shared-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          agent_name: msg.agentName || "AI Agent",
-          agent_identity: msg.agentIdentity || undefined,
-          mode: msg.summaryMode || "catch_up",
-          window_label: msg.windowLabel || msg.agentName || "AI Summary",
-          summary: msg.message,
-          questioner: currentUserId != null ? String(currentUserId) : undefined,
-          is_public: true,
-          timestamp: Date.now(),
-        })
-        const encoded = new TextEncoder().encode(packetPayload)
+        const rawFollowUps = Array.isArray(msg.followUpSuggestions)
+          ? msg.followUpSuggestions
+          : Array.isArray(msg.follow_up_questions)
+            ? msg.follow_up_questions
+            : []
+        const followUps = rawFollowUps
+          .slice(0, 5)
+          .map((q) =>
+            String(q ?? "")
+              .slice(0, 200)
+              .trim(),
+          )
+          .filter(Boolean)
+        const sharerName =
+          user?.fullName ||
+          user?.username ||
+          localParticipant?.name ||
+          ""
+        const sharerId =
+          user?.accountId != null
+            ? String(user.accountId)
+            : currentUserId != null
+              ? String(currentUserId)
+              : undefined
+
+        const encoder = new TextEncoder()
+        const serialized = buildCappedSummaryPayload(
+          {
+            id: `ext-shared-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            agent_name: msg.agentName || "AI Agent",
+            agent_identity: msg.agentIdentity || undefined,
+            mode: msg.summaryMode || "catch_up",
+            window_label: msg.windowLabel || msg.agentName || "AI Summary",
+            summary: String(msg.message ?? ""),
+            follow_up_questions: followUps.length ? followUps : undefined,
+            questioner: currentUserId != null ? String(currentUserId) : undefined,
+            shared_by_name: sharerName,
+            shared_by_id: sharerId,
+            is_public: true,
+            timestamp: Date.now(),
+          },
+          encoder,
+        )
+        if (!serialized) {
+          toast.error(
+            copy.shareError || "Không thể chia sẻ bản tóm tắt vào phòng.",
+          )
+          return false
+        }
+        const encoded = encoder.encode(serialized)
         await localParticipant.publishData(encoded, {
           reliable: true,
           topic: EXTERNAL_AGENT_RESPONSE_TOPIC,
@@ -638,7 +779,7 @@ export const useAiSend = () => {
         return false
       }
     },
-    [localParticipant, currentUserId, t],
+    [canManageExternalAgent, localParticipant, currentUserId, user, t],
   )
 
   return {

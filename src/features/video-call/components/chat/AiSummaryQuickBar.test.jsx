@@ -43,7 +43,7 @@ describe("AiSummaryQuickBar (BYO External AI Agent)", () => {
     expect(onOpenAgentModal).toHaveBeenCalledTimes(1)
   })
 
-  it("renders all 4 quick summary chips and passes target external agent on click", async () => {
+  it("renders 4 canonical modes with Lucide SVG icons, scrollable strip with localized aria-label, no custom input or OS emojis, and triggers each mode", async () => {
     const onTriggerSummary = vi.fn()
     const agent = {
       agentId: "a1",
@@ -57,18 +57,47 @@ describe("AiSummaryQuickBar (BYO External AI Agent)", () => {
       disabled: false,
       onTriggerSummary,
       onOpenAgentModal: vi.fn(),
-      t: {},
+      t: {
+        rooms: {
+          videoCall: {
+            externalAiAgent: {
+              ariaQuickSummaryBar: "Thanh tóm tắt AI nhanh",
+            },
+          },
+        },
+      },
     })
 
-    const chips = [...container.querySelectorAll("button[data-summary-mode]")]
-    expect(chips.map((c) => c.getAttribute("data-summary-mode"))).toEqual([
-      "catch_up",
-      "recent_15m",
-      "action_items",
-      "language_recap",
-    ])
+    // No custom instruction input
+    expect(container.querySelector("input, textarea")).toBeNull()
 
-    await act(async () => chips[0].click())
-    expect(onTriggerSummary).toHaveBeenCalledWith("catch_up", agent)
+    // Single-row horizontally scrollable strip with localized aria-label
+    const groupStrip = container.querySelector('[role="group"]')
+    expect(groupStrip).not.toBeNull()
+    expect(groupStrip.getAttribute("aria-label")).toBe("Thanh tóm tắt AI nhanh")
+    expect(groupStrip.className).toContain("flex-nowrap")
+    expect(groupStrip.className).toContain("overflow-x-auto")
+
+    // Exactly 4 canonical modes
+    const chips = [...container.querySelectorAll("button[data-summary-mode]")]
+    const expectedModes = ["catch_up", "recent_15m", "action_items", "language_recap"]
+    expect(chips.map((c) => c.getAttribute("data-summary-mode"))).toEqual(expectedModes)
+
+    // Lucide SVG icons rendered, no OS emojis
+    for (const chip of chips) {
+      const svg = chip.querySelector("svg")
+      expect(svg).not.toBeNull()
+      expect(svg.getAttribute("aria-hidden")).toBe("true")
+    }
+    ;["📝", "⏱️", "✅", "📚"].forEach((emoji) => {
+      expect(container.textContent).not.toContain(emoji)
+    })
+
+    // Clicking each chip invokes onTriggerSummary(mode, activeAgent)
+    for (let i = 0; i < expectedModes.length; i += 1) {
+      await act(async () => chips[i].click())
+      expect(onTriggerSummary).toHaveBeenNthCalledWith(i + 1, expectedModes[i], agent)
+    }
+    expect(onTriggerSummary).toHaveBeenCalledTimes(4)
   })
 })

@@ -30,6 +30,7 @@ import {
   MessageSquareOff,
   AlertTriangle,
   Loader2,
+  Bot,
 } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import Label from "@/shared/components/ui/Label"
@@ -55,7 +56,7 @@ import {
   CO_HOST_PRESET_ASSISTANT_LABEL_ROOM,
   CO_HOST_HEADER_SUBTITLE_ROOM,
   CO_HOST_NOTE_DESC_ROOM,
-  countByGroup,
+  isPermissionAllowedForRoomType,
 } from "./constants"
 
 /**
@@ -81,6 +82,7 @@ const PERMISSION_ICONS = {
   manage_student_share: Sliders,
   allow_member_recording: CircleDot,
   record: Disc,
+  [CO_HOST_PERMISSIONS.AI_SUMMARY]: Bot,
 }
 
 /** Icon theo nhóm quyền */
@@ -142,6 +144,24 @@ const CoHostModal = ({
   onSubmit,
 }) => {
   const { t } = useLanguage()
+  const allowedGroups = useMemo(
+    () =>
+      CO_HOST_GROUPS.map((g) => {
+        const allowedPermissions = g.permissions.filter((p) =>
+          isPermissionAllowedForRoomType(p, roomType),
+        )
+        return {
+          ...g,
+          permissions: allowedPermissions,
+          total: allowedPermissions.length,
+        }
+      }),
+    [roomType],
+  )
+  const allowedPermissionCodes = useMemo(
+    () => allowedGroups.flatMap((g) => g.permissions),
+    [allowedGroups],
+  )
   const defaultTitle = t.rooms?.coHost?.assignCoHost || "Phân công Co-host"
   const defaultConfirm = t.rooms?.coHost?.assignCoHost || "Phân công Co-host"
   const modalTitle = title || defaultTitle
@@ -164,10 +184,24 @@ const CoHostModal = ({
     setQuery("")
     setListOpen(false)
     setSelectedId(initialAccountId)
-    setPermissions(initialPermissions || [])
+    setPermissions(
+      (initialPermissions || []).filter((p) =>
+        isPermissionAllowedForRoomType(p, roomType),
+      ),
+    )
   }
   if (!open && prevOpenKey !== null) {
     setPrevOpenKey(null)
+  }
+  // Strip permissions that are not allowed for the current room type
+  // (e.g. `ai_summary` is custom-room only and must never apply to classes).
+  const hasDisallowedPermission = permissions.some(
+    (p) => !isPermissionAllowedForRoomType(p, roomType),
+  )
+  if (open && hasDisallowedPermission) {
+    setPermissions((prev) =>
+      prev.filter((p) => isPermissionAllowedForRoomType(p, roomType)),
+    )
   }
 
   // Tự động focus vào ô tìm kiếm khi mở danh sách mà chưa chọn ai
@@ -193,6 +227,7 @@ const CoHostModal = ({
   }, [candidates, query])
 
   const togglePerm = (code) => {
+    if (!isPermissionAllowedForRoomType(code, roomType)) return
     setPermissions((prev) =>
       prev.includes(code) ? prev.filter((p) => p !== code) : [...prev, code],
     )
@@ -202,11 +237,11 @@ const CoHostModal = ({
     () =>
       JSON.stringify({
         id: initialAccountId,
-        perms: [...(initialPermissions || [])].sort((a, b) =>
-          String(a).localeCompare(String(b)),
-        ),
+        perms: [...(initialPermissions || [])]
+          .filter((p) => isPermissionAllowedForRoomType(p, roomType))
+          .sort((a, b) => String(a).localeCompare(String(b))),
       }),
-    [initialAccountId, initialPermissions],
+    [initialAccountId, initialPermissions, roomType],
   )
   const currentKey = useMemo(
     () =>
@@ -222,30 +257,49 @@ const CoHostModal = ({
   const canSubmit =
     selectedId != null && permissions.length > 0 && isDirty && !isSaving
 
-  const counts = useMemo(() => countByGroup(permissions), [permissions])
+  const counts = useMemo(() => {
+    const selected = new Set(permissions)
+    const out = {}
+    for (const group of allowedGroups) {
+      out[group.id] = group.permissions.filter((p) => selected.has(p)).length
+    }
+    return out
+  }, [allowedGroups, permissions])
 
-  // Ticket 02: dynamic "x/12" — the denominator follows the catalog size.
+  // Ticket 02: dynamic "x/20" — the denominator follows the allowed catalog size.
   const permissionCountLabel = (
     t.rooms?.coHost?.permissionsCount || "{count}/{total} quyền"
   )
     .replace("{count}", String(permissions.length))
-    .replace("{total}", String(CO_HOST_ALL.length))
+    .replace("{total}", String(allowedPermissionCodes.length))
 
   // Smart Presets
   const applyPreset = (presetKey) => {
     const presetList = CO_HOST_PRESETS[presetKey] || []
-    setPermissions([...presetList])
+    setPermissions(
+      presetList.filter((p) => isPermissionAllowedForRoomType(p, roomType)),
+    )
   }
 
+  const allowedAssistantPreset = useMemo(
+    () =>
+      CO_HOST_PRESETS.ASSISTANT.filter((p) =>
+        isPermissionAllowedForRoomType(p, roomType),
+      ),
+    [roomType],
+  )
+
   const isAssistantPreset = useMemo(() => {
-    const assistantSet = new Set(CO_HOST_PRESETS.ASSISTANT)
+    const assistantSet = new Set(allowedAssistantPreset)
     return (
-      permissions.length === CO_HOST_PRESETS.ASSISTANT.length &&
+      permissions.length === allowedAssistantPreset.length &&
       permissions.every((p) => assistantSet.has(p))
     )
-  }, [permissions])
+  }, [permissions, allowedAssistantPreset])
 
-  const isAllPreset = permissions.length === CO_HOST_ALL.length
+  const isAllPreset =
+    permissions.length === allowedPermissionCodes.length &&
+    allowedPermissionCodes.every((p) => permissions.includes(p))
 
   // Toggle toàn bộ quyền theo từng nhóm
   const handleToggleGroup = (group) => {
@@ -322,6 +376,7 @@ const CoHostModal = ({
               onSubmit?.({ coHostAccountId: selectedId, permissions })
             }
             disabled={!canSubmit}
+            title={validationHint || undefined}
             loading={isSaving}
             loadingText={t.rooms?.coHost?.saving || "Đang lưu..."}
             innerClassName="max-md:whitespace-normal"
@@ -528,7 +583,7 @@ const CoHostModal = ({
         </div>
 
         <div className="flex flex-col gap-4">
-          {CO_HOST_GROUPS.map((g) => {
+          {allowedGroups.map((g) => {
             const groupCount = counts[g.id] ?? 0
             const isFullGroup = groupCount === g.total
             // Room (Custom) uses member/room copy, Class keeps student/class copy.

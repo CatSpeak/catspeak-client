@@ -7,7 +7,10 @@ import { useSessionTimer } from "@/features/video-call"
 import { IconButton } from "@/shared/components/ui/buttons"
 import { Copy, HelpCircle, RefreshCcw, Bot } from "lucide-react"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
-import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  isCustomRoom,
+  isRoomHost,
+} from "@/features/video-call/utils/roomTypeHelpers"
 import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi"
 import BugReportModal from "@/features/bug-report/components/BugReportModal"
 import { RoomBadges } from "@/features/rooms"
@@ -22,9 +25,16 @@ const RoomHeader = () => {
     showTroubleshoot,
     setShowTroubleshoot,
     isAISession,
+    isExternalAgentSupported: contextExternalAgentSupported,
     connectedExternalAgents = [],
     setShowExternalAgentModal,
   } = useVideoCallContext()
+  // Fail closed: fall back to the custom-room check only when the context
+  // does not provide an explicit support flag.
+  const isExternalAgentSupported =
+    contextExternalAgentSupported !== undefined
+      ? Boolean(contextExternalAgentSupported)
+      : isCustomRoom(room?.roomType)
   const [createInviteLink] = useCreateRoomInviteLinkMutation()
   const [isReportOpen, setIsReportOpen] = useState(false)
   const { formattedRemaining, formattedMax, hasDuration, remainingSeconds } =
@@ -46,7 +56,7 @@ const RoomHeader = () => {
 
   return (
     <div className="flex items-center justify-between bg-white dark:bg-[#1A1A1A] px-4 min-h-14 py-1.5 shrink-0 border-b border-border dark:border-[#3F3F3F]">
-      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 overflow-hidden">
         <div className="hidden w-40 shrink-0 items-center md:flex">
           <div className="flex items-center gap-4 p-0">
             <Link
@@ -70,7 +80,7 @@ const RoomHeader = () => {
 
         <div className="flex gap-1.5 sm:gap-2 items-center min-w-0 flex-1">
           <div
-            className="font-bold text-foreground dark:text-white min-w-0 flex-1 line-clamp-2 break-words leading-snug sm:flex-none sm:line-clamp-1 sm:max-w-xs"
+            className="font-bold text-foreground dark:text-white min-w-0 flex-1 truncate leading-snug"
             title={rawRoomName}
           >
             {rawRoomName}
@@ -87,33 +97,43 @@ const RoomHeader = () => {
           <div className="hidden sm:flex shrink-0 max-w-full overflow-hidden">
             <RoomBadges room={room} />
           </div>
-          {!isAISession && connectedExternalAgents.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowExternalAgentModal?.(true)}
-              title={
-                t?.rooms?.videoCall?.externalAiAgent?.listeningTooltip ||
-                "AI Agent của thành viên đang nghe âm thanh cuộc họp — Bấm để xem hoặc gỡ"
-              }
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0 transition-colors cursor-pointer"
-            >
-              <Bot size={13} className="shrink-0 animate-pulse" aria-hidden="true" />
-              <span className="hidden md:inline">
-                {connectedExternalAgents.length === 1
-                  ? (
-                      t?.rooms?.videoCall?.externalAiAgent?.listeningBadgeSingle ||
-                      "{{name}} đang nghe"
-                    ).replace("{{name}}", connectedExternalAgents[0].agentName)
-                  : (
-                      t?.rooms?.videoCall?.externalAiAgent?.listeningBadgeMulti ||
-                      "{{count}} AI Agents đang nghe"
-                    ).replace("{{count}}", String(connectedExternalAgents.length))}
-              </span>
-              <span className="md:hidden">
-                {connectedExternalAgents.length} AI
-              </span>
-            </button>
-          )}
+          {!isAISession &&
+            isExternalAgentSupported &&
+            connectedExternalAgents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowExternalAgentModal?.(true)}
+                title={
+                  t?.rooms?.videoCall?.externalAiAgent?.listeningTooltip ||
+                  "AI Agent của thành viên chỉ nhận âm thanh, video camera và chia sẻ màn hình cuộc họp — Bấm để xem hoặc gỡ"
+                }
+                aria-label={
+                  t?.rooms?.videoCall?.externalAiAgent?.ariaOpenAgentSettings ||
+                  "Open external AI agent settings"
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+              >
+                <Bot
+                  size={13}
+                  className="shrink-0 animate-pulse motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                <span className="hidden lg:inline-block max-w-[160px] truncate align-bottom">
+                  {connectedExternalAgents.length === 1
+                    ? (
+                        t?.rooms?.videoCall?.externalAiAgent?.listeningBadgeSingle ||
+                        "{{name}} đang nghe"
+                      ).replace("{{name}}", connectedExternalAgents[0].agentName)
+                    : (
+                        t?.rooms?.videoCall?.externalAiAgent?.listeningBadgeMulti ||
+                        "{{count}} AI Agents đang nghe"
+                      ).replace("{{count}}", String(connectedExternalAgents.length))}
+                </span>
+                <span className="lg:hidden whitespace-nowrap">
+                  {connectedExternalAgents.length} AI
+                </span>
+              </button>
+            )}
         </div>
       </div>
 
