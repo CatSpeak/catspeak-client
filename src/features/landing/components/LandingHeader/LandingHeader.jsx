@@ -66,14 +66,14 @@ const LandingHeader = ({ onGetStarted }) => {
 
   return (
     <header
-      className={`sticky top-0 z-40 h-14 w-full transition-all duration-300 border-b border-border dark:border-darkBorder ${
+      className={`sticky top-0 z-40 h-14 w-full transition-shadow duration-200 border-b border-border dark:border-darkBorder ${
         scrolled
           ? "bg-white/90 dark:bg-[#0F0F0F]/90 backdrop-blur-md shadow-sm"
           : "bg-white dark:bg-[#0F0F0F]"
       }`}
     >
-      <div className="flex h-full w-full items-center justify-between gap-2 px-1 xl:pl-4 xl:pr-1">
-        <div className="flex items-center gap-2 shrink-0 z-10">
+      <div className="flex h-full w-full items-center justify-between gap-1 sm:gap-2 px-1 xl:pl-4 xl:pr-1">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0 z-10">
           <IconButton
             onClick={handleDrawerToggle}
             variant="ghost"
@@ -109,12 +109,16 @@ const LandingHeader = ({ onGetStarted }) => {
           ))}
         </nav>
 
-        <div className="flex min-w-0 items-center justify-end gap-2 z-10">
+        <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1.5 md:gap-2 z-10">
           <HeaderRewardsWidget />
           {isLoggedIn ? (
             <>
-              <LanguageSwitcher />
-              <ThemeToggle />
+              <div className="hidden md:block">
+                <LanguageSwitcher />
+              </div>
+              <div className="hidden md:block">
+                <ThemeToggle />
+              </div>
               <LandingHeaderUserControls />
             </>
           ) : (
@@ -123,7 +127,8 @@ const LandingHeader = ({ onGetStarted }) => {
               <PillButton
                 variant="primary"
                 onClick={() => onGetStarted?.("register")}
-                endIcon={<ArrowRight />}
+                innerClassName="px-3 sm:px-4 gap-0 sm:gap-2"
+                endIcon={<ArrowRight className="hidden sm:block" />}
               >
                 {headerT.joinNow || "Tham gia ngay"}
               </PillButton>

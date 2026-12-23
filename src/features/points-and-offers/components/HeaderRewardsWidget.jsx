@@ -23,6 +23,20 @@ function formatShortDayMonth(dateValue) {
   return `${day}/${month}`
 }
 
+function formatCompactBalance(value, locale) {
+  if (!Number.isFinite(value) || Math.abs(value) < 10000) {
+    return value.toLocaleString(locale)
+  }
+  try {
+    return new Intl.NumberFormat(locale, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value)
+  } catch {
+    return `${Math.floor(value / 1000)}k`
+  }
+}
+
 function detectTouchOrNarrowViewport() {
   if (typeof window === "undefined") return false
   const hoverNone =
@@ -87,6 +101,7 @@ const HeaderRewardsWidget = () => {
 
   const balance = Number(overviewData?.balance ?? 0)
   const formattedBalance = balance.toLocaleString(numberLocale)
+  const compactBalance = formatCompactBalance(balance, numberLocale)
   const guestLabel = hr.guestLabel || "Nhận quà ngay"
   const coinLabel = (hr.coinLabel || "{{count}} coin").replace(
     "{{count}}",
@@ -184,7 +199,7 @@ const HeaderRewardsWidget = () => {
       <Gift size={16} className="shrink-0" aria-hidden="true" />
       {isAuthenticated ? (
         <>
-          <span className="md:hidden">{formattedBalance}</span>
+          <span className="md:hidden">{compactBalance}</span>
           <span className="hidden md:inline">{coinLabel}</span>
         </>
       ) : (

@@ -6,7 +6,7 @@ import { NotificationWidget } from "@/features/notifications"
 const LandingHeaderUserControls = () => {
   const { isAuthenticated } = useAuth()
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-0 sm:gap-1 md:gap-2">
       <NotificationWidget />
 
       {isAuthenticated && <MessageWidget />}

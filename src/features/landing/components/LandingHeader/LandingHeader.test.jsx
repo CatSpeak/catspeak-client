@@ -40,9 +40,10 @@ vi.mock("@/shared/components/ui/buttons", () => ({
       {children}
     </button>
   ),
-  PillButton: ({ children, ...props }) => (
-    <button type="button" {...props}>
+  PillButton: ({ children, innerClassName, endIcon, ...props }) => (
+    <button type="button" data-inner-class={innerClassName} {...props}>
       {children}
+      {endIcon}
     </button>
   ),
 }))
@@ -98,16 +99,32 @@ describe("TASK-194 LandingHeader controls", () => {
 
   it("renders the LanguageSwitcher beside the ThemeToggle for logged-in users", () => {
     const container = render()
+    const header = container.querySelector("header")
+    const languageSwitcher = container.querySelector('[data-testid="language-switcher"]')
+    const themeToggle = container.querySelector('[data-testid="theme-toggle"]')
+    const rewards = container.querySelector('[data-testid="header-rewards"]')
 
-    expect(container.querySelector('[data-testid="language-switcher"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="theme-toggle"]')).not.toBeNull()
+    expect(header.className).toContain("transition-shadow duration-200")
+    expect(languageSwitcher).not.toBeNull()
+    expect(themeToggle).not.toBeNull()
+    expect(languageSwitcher.parentElement.className).toContain("hidden md:block")
+    expect(themeToggle.parentElement.className).toContain("hidden md:block")
+    expect(rewards.parentElement.className).toContain("shrink-0")
+    expect(rewards.parentElement.className).not.toContain("min-w-0")
   })
 
   it("keeps guest settings without the logged-in controls for guests", () => {
     authState.isLoggedIn = false
     const container = render()
+    const joinButton = [...container.querySelectorAll("button")].find((btn) =>
+      btn.textContent.includes("Tham gia ngay"),
+    )
 
     expect(container.querySelector('[data-testid="guest-controls"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="language-switcher"]')).toBeNull()
+    expect(joinButton).toBeTruthy()
+    expect(joinButton.getAttribute("data-inner-class")).toContain("px-3 sm:px-4")
+    expect(joinButton.getAttribute("data-inner-class")).toContain("gap-0 sm:gap-2")
+    expect(joinButton.querySelector("svg")?.getAttribute("class")).toContain("hidden sm:block")
   })
 })
