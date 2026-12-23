@@ -89,7 +89,7 @@ const InstructorCredentials = ({ formData, onAddCredential, onRemoveCredential, 
           <PillButton
             onClick={onAddCredential}
             startIcon={<Plus className="w-4 h-4" />}
-            className="min-h-[44px] sm:min-h-[40px] !h-9 !px-4"
+            className="min-h-[44px] sm:min-h-[40px]"
           >
             {ins.addCredential || "Thêm chứng chỉ"}
           </PillButton>

@@ -653,11 +653,11 @@ export default {
       "e.g., Learning English through real-life conversations...",
     competencyMethodsPlaceholder: "e.g., Natural immersion, Shadowing...",
     competencyEducationEmpty:
-      "No education added yet. Click \"Add\" to add one.",
+      "No education added yet. Click \"Add Education\" to add one.",
     competencyExperienceEmpty:
-      "No teaching experience added yet. Click \"Add\" to add one.",
+      "No teaching experience added yet. Click \"Add Experience\" to add one.",
     competencyCertsEmpty:
-      "No certificates added yet. Click \"Add\" to add one.",
+      "No certificates added yet. Click \"Add Certificate\" to add one.",
     competencySchoolPlaceholder: "School / institution name",
     competencyDegreePlaceholder: "Degree / major",
     competencyYearPlaceholder: "Year (e.g., 2020)",

@@ -105,7 +105,7 @@ const MobileActionButton = ({ onClick, disabled = false, children }) => (
     type="button"
     onClick={disabled ? undefined : onClick}
     disabled={disabled}
-    className={`mt-1 inline-flex h-8 min-h-[44px] items-center justify-center rounded-[7px] border px-3 text-xs font-semibold transition-colors md:min-h-[32px] ${
+    className={`mt-1 inline-flex min-h-[44px] items-center justify-center rounded-[7px] border px-3 text-xs font-semibold transition-colors ${
       disabled
         ? `${DISABLED_TEXT_CLASS} border-[#E2E2E2] dark:border-[#333333]`
         : "border-[#990011] text-[#990011] hover:bg-[#990011]/5 dark:border-red-400 dark:text-red-400 dark:hover:bg-red-950/30"

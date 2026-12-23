@@ -108,7 +108,7 @@ const InstructorMedia = ({
               <PillButton
                 onClick={onSelectVideo}
                 startIcon={<Upload className="w-4 h-4" />}
-                className="min-h-[44px] sm:min-h-[40px] !h-9 !px-4"
+                className="min-h-[44px] sm:min-h-[40px]"
               >
                 {videoSrc
                   ? ins.replaceVideo || "Thay video"

@@ -43,7 +43,7 @@ export default function BankAccountStepIndicator({
           <li
             key={stepKey}
             aria-current={isActive ? "step" : undefined}
-            className="flex min-w-0 items-center gap-2"
+            className="flex min-w-0 flex-col items-center gap-1 text-center sm:flex-row sm:gap-2 sm:text-left"
           >
             <span
               aria-hidden="true"
@@ -52,7 +52,7 @@ export default function BankAccountStepIndicator({
               {isCompleted ? <Check size={14} /> : index + 1}
             </span>
             <span
-              className={`min-w-0 text-xs whitespace-nowrap truncate ${LABEL_CLASSES[state]}`}
+              className={`min-w-0 text-xs leading-tight ${LABEL_CLASSES[state]}`}
             >
               {cleanLabel}
             </span>

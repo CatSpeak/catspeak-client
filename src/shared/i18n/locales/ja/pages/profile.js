@@ -648,11 +648,11 @@ export default {
     competencyMottoPlaceholder: "例：実践的な会話で英語を学ぶ...",
     competencyMethodsPlaceholder: "例：シャドーイング、自然な会話練習...",
     competencyEducationEmpty:
-      "学歴がまだ登録されていません。「追加」をクリックして登録してください。",
+      "学歴がまだ登録されていません。「学歴を追加」をクリックして登録してください。",
     competencyExperienceEmpty:
-      "指導経験がまだ登録されていません。「追加」をクリックして登録してください。",
+      "指導経験がまだ登録されていません。「経歴を追加」をクリックして登録してください。",
     competencyCertsEmpty:
-      "資格がまだ登録されていません。「追加」をクリックして登録してください。",
+      "資格がまだ登録されていません。「資格を追加」をクリックして登録してください。",
     competencySchoolPlaceholder: "学校・教育機関名",
     competencyDegreePlaceholder: "学位・専攻",
     competencyYearPlaceholder: "年（例：2020）",

@@ -1,5 +1,5 @@
 import React from "react"
-import { motion } from "framer-motion"
+import { motion as Motion } from "framer-motion"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
 /**
@@ -78,7 +78,7 @@ const Switch = ({
       <div
         className={`relative shrink-0 rounded-full transition-colors duration-[220ms] ease-[cubic-bezier(0.25,1,0.5,1)] bg-[#E9E9EA] dark:bg-[#39393D] ${colorClass} ${currentSize.track} peer-focus-visible:ring-2 peer-focus-visible:ring-cath-red-700/50 dark:peer-focus-visible:ring-cath-red-1000/50 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-gray-900`}
       >
-        <motion.span
+        <Motion.span
           initial={false}
           className={`absolute rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.15),0_3px_1px_rgba(0,0,0,0.06)] border border-black/[0.04] pointer-events-none ${currentSize.thumbSize} ${currentSize.thumbPosition}`}
           animate={{

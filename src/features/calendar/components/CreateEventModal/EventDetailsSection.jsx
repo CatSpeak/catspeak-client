@@ -234,6 +234,7 @@ const EventDetailsSection = ({
                   activeColor={eventColor}
                   className="w-full"
                   roundedClass="rounded-xl"
+                  fullWidth
                   enableSearch
                 />
                 {errors.countryId && (

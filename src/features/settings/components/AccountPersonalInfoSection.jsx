@@ -7,6 +7,7 @@ import Dropdown from "@/shared/components/ui/Dropdown"
 import {
   countryOptions,
   getCountryLabel,
+  getCountryOption,
 } from "@/shared/constants/countriesOptions"
 import { getTimezoneOptions } from "@/shared/constants/timezones"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -116,7 +117,9 @@ const AccountPersonalInfoSection = ({
       />
       <SettingsReadRow
         className="sm:col-span-2"
-        label={personalInfoText.timeZone || "Múi giờ"}
+        label={
+          personalInfoText.timeZone || t.nav?.timezoneTitle || "Múi giờ"
+        }
         value={
           profileSource.timeZone
             ? readTimeZone || notProvided
@@ -193,7 +196,7 @@ const AccountPersonalInfoSection = ({
             <Dropdown
               fullWidth
               options={countryOptions}
-              value={formData.country || ""}
+              value={getCountryOption(formData.country)?.value || formData.country || ""}
               onChange={(val) => onCountryChange?.(val)}
               disabled={isUpdating}
               enableSearch={true}
@@ -246,7 +249,7 @@ const AccountPersonalInfoSection = ({
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="profile-timeZone" className={SETTINGS_LABEL_TEXT}>
-              {personalInfoText.timeZone || "Múi giờ"}
+              {personalInfoText.timeZone || t.nav?.timezoneTitle || "Múi giờ"}
             </label>
             <Dropdown
               fullWidth
@@ -258,10 +261,14 @@ const AccountPersonalInfoSection = ({
               disabled={isUpdating}
               enableSearch={true}
               searchPlaceholder={
-                personalInfoText.searchTimeZone || "Tìm kiếm múi giờ..."
+                personalInfoText.searchTimeZone ||
+                t.nav?.timezoneSelect ||
+                "Chọn múi giờ"
               }
               placeholder={
-                personalInfoText.selectTimeZone || "Chọn múi giờ"
+                personalInfoText.selectTimeZone ||
+                t.nav?.timezoneSelect ||
+                "Chọn múi giờ"
               }
               trigger={(isOpen, selectedOption, toggle) => (
                 <button
@@ -282,7 +289,9 @@ const AccountPersonalInfoSection = ({
                   >
                     {selectedOption
                       ? selectedOption.label
-                      : personalInfoText.selectTimeZone || "Chọn múi giờ"}
+                      : personalInfoText.selectTimeZone ||
+                        t.nav?.timezoneSelect ||
+                        "Chọn múi giờ"}
                   </span>
                   <ChevronDown
                     className={`w-5 h-5 shrink-0 text-[#667085] dark:text-neutral-400 transition-transform duration-200 ${

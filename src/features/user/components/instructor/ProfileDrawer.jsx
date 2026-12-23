@@ -115,12 +115,12 @@ const DrawerContent = ({
         aria-label={typeof title === "string" ? undefined : ariaLabel}
         tabIndex={-1}
       >
-        <div className="flex h-[70px] shrink-0 items-center justify-between gap-3 border-b border-[#E2E2E2] dark:border-[#2E2E2E] pl-7 pr-6">
+        <div className="flex min-h-[70px] shrink-0 items-center justify-between gap-3 border-b border-[#E2E2E2] dark:border-[#2E2E2E] py-2.5 pl-7 pr-6">
           {title ? (
             typeof title === "string" ? (
               <h2
                 id={titleId}
-                className="truncate text-[20px] font-semibold leading-[26px] text-[#101828] dark:text-white"
+                className="line-clamp-2 min-w-0 text-[20px] font-semibold leading-tight text-[#101828] dark:text-white"
               >
                 {title}
               </h2>

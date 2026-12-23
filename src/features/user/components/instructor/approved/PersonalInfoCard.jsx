@@ -77,9 +77,21 @@ const normalizeNativeLanguage = (raw, options) => {
   return option ? option.value : candidate
 }
 
-const Row = ({ icon, label, children, htmlFor }) => (
-  <div className="flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3">
-    <div className="flex items-center gap-2.5 sm:w-[182px] sm:shrink-0">
+const Row = ({ icon, label, children, htmlFor, stacked = false }) => (
+  <div
+    className={
+      stacked
+        ? "flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0"
+        : "flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3"
+    }
+  >
+    <div
+      className={
+        stacked
+          ? "flex items-center gap-2.5"
+          : "flex items-center gap-2.5 sm:w-[182px] sm:shrink-0"
+      }
+    >
       <span className="flex shrink-0 items-center text-[#101828] dark:text-neutral-300">{icon}</span>
       {htmlFor ? (
         <label
@@ -310,8 +322,9 @@ const PersonalInfoCard = ({ profile, t }) => {
       </div>
 
       {isEditing ? (
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-1.5">
           <Row
+            stacked
             icon={<User size={20} />}
             label={ins.fullName || "Họ và tên"}
             htmlFor="ins-pi-fullname"
@@ -335,6 +348,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             </div>
           </Row>
           <Row
+            stacked
             icon={<Calendar size={20} />}
             label={t.profile?.personalInfo?.dateOfBirth || t.auth?.dateOfBirthLabel || "Ngày sinh"}
             htmlFor="ins-pi-dob"
@@ -348,13 +362,14 @@ const PersonalInfoCard = ({ profile, t }) => {
                 handleChange("dateOfBirth", formattedDate)
               }}
               disabled={isSaving}
-              className={`w-full flex ${errors.dateOfBirth ? "[&>button]:!border-red-500" : "[&>button]:!border-[#D0D5DD] dark:[&>button]:!border-[#3F3F3F]"} [&>button]:!h-9 [&>button]:!rounded-[7px] [&>button]:!bg-white dark:[&>button]:!bg-[#242424] dark:[&>button]:!text-white [&>button]:w-full [&>button]:justify-between [&>button]:!text-xs`}
+              className={`w-full flex ${errors.dateOfBirth ? "[&>button]:!border-red-500" : "[&>button]:!border-[#D0D5DD] dark:[&>button]:!border-[#3F3F3F]"} [&>button]:min-h-[44px] sm:[&>button]:min-h-[40px] [&>button]:!rounded-[7px] [&>button]:!bg-white dark:[&>button]:!bg-[#242424] dark:[&>button]:!text-white [&>button]:w-full [&>button]:justify-between [&>button]:!text-xs`}
             />
             {errors.dateOfBirth && (
               <p className="mt-1 text-xs text-red-500">{errors.dateOfBirth}</p>
             )}
           </Row>
           <Row
+            stacked
             icon={<Globe size={20} />}
             label={ins.nationality || "Quốc tịch"}
             htmlFor="ins-pi-nationality"
@@ -409,6 +424,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             )}
           </Row>
           <Row
+            stacked
             icon={<Languages size={20} />}
             label={ins.nativeLanguage || "Ngôn ngữ mẹ đẻ"}
             htmlFor="ins-pi-native-lang"
@@ -457,6 +473,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             )}
           </Row>
           <Row
+            stacked
             icon={<MapPin size={20} />}
             label={addressLabel}
             htmlFor="ins-pi-address"

@@ -1,5 +1,5 @@
 import React, { memo, useId } from "react"
-import { motion, LayoutGroup } from "framer-motion"
+import { motion as Motion, LayoutGroup } from "framer-motion"
 
 /**
  * Reusable SegmentedControl component.
@@ -114,7 +114,7 @@ const SegmentedControl = memo(
               >
                 {/* Active pill background sliding via Framer Motion layoutId */}
                 {isSelected && (
-                  <motion.div
+                  <Motion.div
                     layoutId={pillLayoutId}
                     className={`absolute inset-0 rounded-full pointer-events-none z-0 ${indicatorClassName}`}
                     transition={smoothTransition}

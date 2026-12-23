@@ -56,19 +56,21 @@ const InstructorSubmitSection = ({
               {ins.certifyPrefix ||
                 "Tôi xác nhận rằng thông tin cung cấp là chính xác. Tôi đồng ý tuân thủ"}
             </label>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setSelectedPolicy(policyLabel);
-              }}
-              className="inline text-sm leading-relaxed text-[#990011] dark:text-[#FF6B78] hover:underline font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/20 rounded min-h-[44px] sm:min-h-0"
-            >
-              {policyLabel}
-            </button>
-            <span className={`select-none ${agreementTextClass}`} aria-hidden="true">
-              .
+            <span className="inline-flex items-baseline">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSelectedPolicy(policyLabel);
+                }}
+                className="inline text-sm leading-relaxed text-[#990011] dark:text-[#FF6B78] hover:underline font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/20 rounded min-h-[44px] sm:min-h-0"
+              >
+                {policyLabel}
+              </button>
+              <span className={`select-none ${agreementTextClass}`} aria-hidden="true">
+                .
+              </span>
             </span>
           </div>
         </div>

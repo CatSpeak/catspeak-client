@@ -283,6 +283,16 @@ describe("Settings i18n copy regressions", () => {
       "personalInfo.teacherManagedNotice",
       viProfile.personalInfo.teacherManagedNotice,
     )
+    for (const [label, section] of [
+      ["completedClass", viProfile.completedClass],
+      ["teacherProfile", viProfile.teacherProfile],
+      ["friends", viProfile.friends],
+    ]) {
+      expect(section, label).toBeTruthy()
+      const json = JSON.stringify(section)
+      expect(json, label).toMatch(/giáo viên/i)
+      expect(json, label).not.toMatch(/giảng viên/i)
+    }
   })
 
   it("vi common copy uses canonical Giáo viên and never giảng viên", () => {
@@ -310,6 +320,9 @@ describe("Settings i18n copy regressions", () => {
       "notifications.instructor_profile_request_edit.defaultNote",
       viCommon.notifications.instructor_profile_request_edit.defaultNote,
     )
+    const inviteDropdownJson = JSON.stringify(viCommon.inviteDropdown)
+    expect(inviteDropdownJson, "inviteDropdown").toMatch(/giáo viên/i)
+    expect(inviteDropdownJson, "inviteDropdown").not.toMatch(/giảng viên/i)
   })
 
   it("vi header copy uses canonical Giáo viên and never giảng viên", () => {
@@ -374,6 +387,40 @@ describe("Ticket 05 settings i18n keys", () => {
           instructor[key].trim(),
           `${lang}.profile.instructor.${key}`,
         ).not.toBe("")
+      }
+    },
+  )
+
+  it.each(LOCALES)(
+    "profile.instructor competency empty states include the add button labels in %s",
+    (lang) => {
+      const instructor = profileDicts[lang]?.instructor
+      expect(instructor, `${lang}.profile.instructor`).toBeTruthy()
+      const pairs = [
+        ["competencyCertsEmpty", "addCertificate"],
+        ["competencyEducationEmpty", "addEducation"],
+        ["competencyExperienceEmpty", "addExperience"],
+      ]
+      for (const [emptyKey, addKey] of pairs) {
+        const empty = instructor[emptyKey]
+        const addLabel = instructor[addKey]
+        expect(typeof empty, `${lang}.profile.instructor.${emptyKey}`).toBe(
+          "string",
+        )
+        expect(typeof addLabel, `${lang}.profile.instructor.${addKey}`).toBe(
+          "string",
+        )
+        expect(
+          empty.trim().length,
+          `${lang}.profile.instructor.${emptyKey} must be non-empty`,
+        ).toBeGreaterThan(0)
+        expect(
+          addLabel.trim().length,
+          `${lang}.profile.instructor.${addKey} must be non-empty`,
+        ).toBeGreaterThan(0)
+        expect(empty, `${lang}.profile.instructor.${emptyKey}`).toContain(
+          addLabel,
+        )
       }
     },
   )

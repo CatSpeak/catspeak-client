@@ -42,10 +42,10 @@ const TextInput = forwardRef(
       helperText,
       helperTextClassName = "",
       leftContent,
-      leftContentWidthClass, // deprecated: retained for backward compatibility
+      leftContentWidthClass: _leftContentWidthClass,
       rightContent,
-      rightContentWidthClass, // deprecated: retained for backward compatibility
-      rightContentClassName, // deprecated: retained for backward compatibility
+      rightContentWidthClass: _rightContentWidthClass,
+      rightContentClassName: _rightContentClassName,
       multiline = false,
       floatingLabel = false,
       required = false,
@@ -55,6 +55,10 @@ const TextInput = forwardRef(
     },
     ref,
   ) => {
+    // Deprecated props are consumed only to keep them out of ...props.
+    void _leftContentWidthClass
+    void _rightContentWidthClass
+    void _rightContentClassName
     const [isPasswordVisible, setIsPasswordVisible] = useState(false)
     const isPassword = type === "password"
     const isSettings = focusVariant === "settings"
@@ -115,7 +119,6 @@ const TextInput = forwardRef(
     const bgClass = `${hasLightBg ? "" : "bg-white"} ${hasDarkBg ? "" : "dark:bg-[#272727]"}`
 
     const hasAdornmentLeft = Boolean(leftContent || Icon)
-    const hasAdornmentRight = Boolean(rightContent || RightIcon || isPassword)
 
     const isPill = variant === "rounded-full"
 
@@ -142,12 +145,14 @@ const TextInput = forwardRef(
           : "pr-4"
 
     const containerClassNameCompiled = `group/input relative flex w-full ${
-      multiline ? "items-start" : "items-center"
-    } py-1 ${containerPaddingLeft} ${containerPaddingRight} gap-1 ${bgClass} text-gray-900 dark:text-white border border-border dark:border-[#3F3F3F] transition-all duration-200 ${focusClass} has-[:disabled]:opacity-60 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-border ${radiusClass} ${errorClass} ${heightClass} ${className}`
+      multiline ? "items-start py-1" : "items-center py-0"
+    } ${containerPaddingLeft} ${containerPaddingRight} gap-1 ${bgClass} text-gray-900 dark:text-white border border-border dark:border-[#3F3F3F] transition-all duration-200 ${focusClass} has-[:disabled]:opacity-60 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-border ${radiusClass} ${errorClass} ${heightClass} ${className}`
 
     const inputClassesCompiled = `flex-1 min-w-0 bg-transparent p-0 text-gray-900 dark:text-white placeholder-[var(--placeholder-color)] dark:placeholder-[#AAAAAA] outline-none border-none focus:outline-none focus:ring-0 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-ms-reveal]:hidden [&::-ms-clear]:hidden ${
       multiline ? "resize-none overflow-y-auto max-h-[140px]" : "h-full"
-    } ${floatingLabel ? "peer placeholder-transparent" : ""} ${isSettings ? SETTINGS_INPUT_TEXT : ""}`
+    } ${floatingLabel ? "peer placeholder-transparent" : ""} ${
+      isSettings ? SETTINGS_INPUT_TEXT : ""
+    } ${isSettings && !multiline ? "min-h-[44px] sm:min-h-0" : ""}`
 
     const internalRef = useRef(null)
     const setRefs = (node) => {

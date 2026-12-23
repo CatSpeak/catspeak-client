@@ -110,7 +110,7 @@ const InstructorPersonalInfo = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div id="field-phoneNumber" className="flex flex-col gap-2">
+          <div id="field-phoneNumber" className="flex flex-col gap-2 sm:col-span-2">
             <label htmlFor="instructor-phone" className="text-sm font-semibold text-gray-800 dark:text-neutral-200">
               {ins.phoneNumber || "Số điện thoại"}
             </label>
