@@ -15,7 +15,7 @@ const FullscreenOverlayShell = ({
 }) => {
   return (
     <div
-      className="flex h-[100dvh] w-full flex-col bg-cover bg-center bg-no-repeat relative overflow-y-auto"
+      className="flex h-full w-full flex-col bg-cover bg-center bg-no-repeat relative overflow-y-auto"
       style={
         backgroundImageUrl
           ? { backgroundImage: `url(${backgroundImageUrl})` }
