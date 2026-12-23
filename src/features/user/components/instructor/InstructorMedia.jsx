@@ -151,7 +151,7 @@ const InstructorMedia = ({
                 className={`text-[12px] max-w-lg ${errors.videoFile ? "text-red-500" : "text-gray-400 dark:text-neutral-400"}`}
               >
                 {ins.videoNote ||
-                  "Chúng tôi khuyến khích bạn tải lên video ngắn 1-3 phút giới thiệu bản thân để thu hút và gây ấn tượng với học viên tiềm năng. Video nên ở định dạng ngang (mp4) và dưới 500MB."}
+                  "Chúng tôi khuyến khích bạn tải lên video ngắn 1-3 phút giới thiệu bản thân để thu hút và gây ấn tượng với học viên tiềm năng. Video nên ở định dạng ngang (mp4) và dưới 50MB."}
               </p>
               {wasRemoved && (
                 <p className="text-[12px] text-amber-600 mt-2">

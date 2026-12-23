@@ -1,12 +1,12 @@
 export default {
   bankAccounts: {
-    title: "支払い受取用銀行口座",
+    title: "銀行口座",
     addButton: "口座を追加",
     addFirstAccount: "今すぐ口座を追加",
     loading: "銀行口座を読み込み中...",
     emptyTitle: "銀行口座はまだ追加されていません",
     emptyDescription:
-      "銀行口座を追加すると、システムから直接支払いを受け取れます。",
+      "システムからの受取や返金を受け取るために銀行口座を追加してください。",
     verified: "確認済み",
     unverified: "未確認",
     accountNumber: "口座番号",
@@ -27,6 +27,9 @@ export default {
     errorLoadList: "銀行口座リストの読み込みに失敗しました",
     retryBtn: "再試行",
     modal: {
+      stepEnterDetails: "1. 情報入力",
+      stepConfirm: "2. 内容確認",
+      stepVerifyOtp: "3. OTP認証",
       title: "銀行口座を追加",
       searchPlaceholder: "銀行名またはコードを検索...",
       notFound: '「{query}」に一致する結果が見つかりません',
@@ -39,6 +42,9 @@ export default {
       helperErrorText:
         "現在、口座名義人名を自動で照会できません。口座の追加はそのまま続行できます。",
       defaultCheckboxLabel: "デフォルトの支払い受取口座に設定",
+      accountHolderLabel: "口座名義人名",
+      accountHolderPlaceholder: "口座名義人名を入力（例: NGUYEN VAN A）",
+      errorAccountHolder: "口座名義人名を入力してください",
       errorSelectBank: "銀行を選択してください",
       errorMinLength: "口座番号は6桁以上である必要があります",
       errorAdd: "銀行口座の追加に失敗しました",

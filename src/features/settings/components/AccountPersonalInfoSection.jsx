@@ -36,7 +36,7 @@ const AccountPersonalInfoSection = ({
           <div>
             <span>
               {t.profile?.personalInfo?.teacherManagedNotice ||
-                "Họ tên, ngày sinh, quốc tịch và địa chỉ của giảng viên được quản lý tại "}
+                "Họ tên, ngày sinh, quốc tịch và địa chỉ của giáo viên được quản lý tại "}
             </span>
             <Link
               to="/setting/instructor"

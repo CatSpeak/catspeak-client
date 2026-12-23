@@ -52,7 +52,8 @@ const CompetencyCard = ({
             </h3>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               {ins.competencyProfileSubtitle ||
-                "Quản lý chuyên môn, triết lý giảng dạy, học vấn, kinh nghiệm và chứng chỉ công khai."}
+                ins.competencyDrawerSubtitle ||
+                "Thông tin này sẽ hiển thị công khai trên hồ sơ giáo viên của bạn."}
             </p>
           </div>
         </div>
@@ -113,17 +114,32 @@ const CompetencyCard = ({
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-100 dark:border-blue-900/40">
               <GraduationCap size={13} />
-              <span>{educationCount} học vấn</span>
+              <span>
+                {(ins.educationCount || "{count} học vấn").replace(
+                  "{count}",
+                  educationCount
+                )}
+              </span>
             </span>
 
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-100 dark:border-emerald-900/40">
               <Briefcase size={13} />
-              <span>{experienceCount} kinh nghiệm</span>
+              <span>
+                {(ins.experienceCount || "{count} kinh nghiệm").replace(
+                  "{count}",
+                  experienceCount
+                )}
+              </span>
             </span>
 
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 text-xs font-bold border border-amber-100 dark:border-amber-900/40">
               <Award size={13} />
-              <span>{certsCount} chứng chỉ</span>
+              <span>
+                {(ins.certsCount || "{count} chứng chỉ").replace(
+                  "{count}",
+                  certsCount
+                )}
+              </span>
             </span>
           </div>
         </div>

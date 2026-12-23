@@ -387,7 +387,7 @@ const InstructorPage = () => {
           ins.invalidDateOfBirth || "Ngày sinh không hợp lệ"
       } else if (age < 18) {
         newErrors.dateOfBirth =
-          ins.approvedDateOfBirthAge || "Giảng viên phải từ 18 tuổi trở lên"
+          ins.approvedDateOfBirthAge || "Giáo viên phải từ 18 tuổi trở lên"
       }
     }
 
@@ -680,7 +680,7 @@ const InstructorPage = () => {
     setIsSavingPersonalInfo(true)
     try {
       await updateInstructor(buildPayload()).unwrap()
-      toast.success("Cập nhật thông tin giảng viên thành công!")
+      toast.success("Cập nhật thông tin giáo viên thành công!")
       setIsEditingPersonalInfo(false)
       store.dispatch(instructorApi.util.invalidateTags(["InstructorProfile"]))
     } catch (err) {
@@ -741,7 +741,7 @@ const InstructorPage = () => {
         setIsTaskSubmitting(true)
 
         startTask({
-          title: t?.uploadWidget?.instructorTaskTitle || "Gửi hồ sơ giảng viên",
+          title: t?.uploadWidget?.instructorTaskTitle || "Gửi hồ sơ giáo viên",
           taskType: "InstructorApplication",
           isUploadTask: true,
           url: "/InstructorProfile/apply",
@@ -824,10 +824,10 @@ const InstructorPage = () => {
   if (hasProfileError || hasRoleResolutionError) {
     return (
       <div className="flex flex-col gap-4">
-        <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
+        <PageTitle>{t.nav?.instructor || "Giáo viên"}</PageTitle>
         <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/35 p-5">
           <h3 className="text-sm font-bold text-red-800 dark:text-red-200">
-            {ins.loadErrorTitle || "Không tải được hồ sơ giảng viên"}
+            {ins.loadErrorTitle || "Không tải được hồ sơ giáo viên"}
           </h3>
           <p className="text-sm text-red-700 dark:text-red-300 mt-1">
             {ins.loadErrorDesc || "Vui lòng kiểm tra kết nối và thử lại."}
@@ -859,7 +859,7 @@ const InstructorPage = () => {
   if ((hasNotApplied || isStudentWithLinkedTeacher) && !showForm) {
     return (
       <div className="flex flex-col gap-4">
-        <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
+        <PageTitle>{t.nav?.instructor || "Giáo viên"}</PageTitle>
         {hasLinkedTeacherAccount ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800/80 dark:bg-emerald-950/35 p-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -873,7 +873,7 @@ const InstructorPage = () => {
                   </h3>
                   <p className="text-sm text-emerald-700 dark:text-emerald-300">
                     {ins.switchToTeacherDesc ||
-                      "Hồ sơ Giảng viên của bạn đã được phê duyệt. Chuyển sang tài khoản giáo viên để quản lý nội dung giảng dạy."}
+                      "Hồ sơ Giáo viên của bạn đã được phê duyệt. Chuyển sang tài khoản giáo viên để quản lý nội dung giảng dạy."}
                   </p>
                 </div>
               </div>
@@ -916,7 +916,7 @@ const InstructorPage = () => {
     <div className="flex flex-col gap-6">
       {/* Header row: title + Edit / Cancel / Save on the same line */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
+        <PageTitle>{t.nav?.instructor || "Giáo viên"}</PageTitle>
       </div>
 
       {/* Task submitting banner */}
@@ -925,7 +925,7 @@ const InstructorPage = () => {
           <div className="w-5 h-5 border-2 border-amber-600 dark:border-amber-400 border-t-transparent rounded-full animate-spin" />
           <span className="font-medium">
             {t?.uploadWidget?.instructorSubmitting ||
-              "Đang gửi hồ sơ giảng viên, vui lòng chờ..."}
+              "Đang gửi hồ sơ giáo viên, vui lòng chờ..."}
           </span>
         </div>
       )}

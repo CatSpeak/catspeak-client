@@ -44,8 +44,8 @@ const InstructorSubmitSection = ({
             }}
             className={`text-[13px] leading-relaxed transition-colors select-none ${isDisabled ? "cursor-not-allowed" : "cursor-pointer"} ${errors.agreed ? "text-red-500" : "text-gray-500 group-hover:text-gray-800"}`}
           >
-            Tôi xác nhận rằng thông tin cung cấp là chính xác.{" "}
-            Tôi đồng ý tuân thủ{" "}
+            {ins.certifyPrefix ||
+              "Tôi xác nhận rằng thông tin cung cấp là chính xác. Tôi đồng ý tuân thủ"}{" "}
             <button 
               type="button" 
               onClick={(e) => {
@@ -55,7 +55,7 @@ const InstructorSubmitSection = ({
               }} 
               className="text-[#8f0d15] hover:underline font-medium cursor-pointer"
             >
-              Quy định nền tảng
+              {ins.platformPolicy || "Quy định nền tảng"}
             </button>
             .
           </span>

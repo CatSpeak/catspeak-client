@@ -293,6 +293,8 @@ export default {
     imageLoadError: "无法加载图片",
     showPassword: "显示密码",
     hidePassword: "隐藏密码",
+    close: "关闭",
+    clearSearch: "清除搜索",
   },
   learnerDashboard: {
     purchases: {

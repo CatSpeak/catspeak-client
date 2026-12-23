@@ -18,7 +18,7 @@ const InstructorEmptyState = ({ onApply, t }) => {
       </h2>
 
       <p className="text-sm text-gray-500 dark:text-neutral-400 max-w-md mb-8 leading-relaxed">
-        {ins.notAppliedDescription || "Chia sẻ chuyên môn của bạn với học viên trên toàn thế giới. Đăng ký trở thành giảng viên và bắt đầu giảng dạy ngay hôm nay."}
+        {ins.notAppliedDescription || "Chia sẻ chuyên môn của bạn với học viên trên toàn thế giới. Đăng ký trở thành giáo viên và bắt đầu giảng dạy ngay hôm nay."}
       </p>
 
       <PillButton onClick={onApply} className="px-8">

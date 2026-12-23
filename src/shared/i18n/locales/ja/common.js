@@ -299,6 +299,8 @@ export default {
     imageLoadError: "画像を読み込めません",
     showPassword: "パスワードを表示",
     hidePassword: "パスワードを隠す",
+    close: "閉じる",
+    clearSearch: "検索をクリア",
   },
   learnerDashboard: {
     purchases: {

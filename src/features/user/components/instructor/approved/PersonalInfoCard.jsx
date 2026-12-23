@@ -167,7 +167,7 @@ const PersonalInfoCard = ({ profile, t }) => {
       if (isNaN(dobDate.getTime())) {
         next.dateOfBirth = ins.approvedDateOfBirthInvalid || "Ngày sinh không hợp lệ"
       } else if (age < 18) {
-        next.dateOfBirth = ins.approvedDateOfBirthAge || "Giảng viên phải từ 18 tuổi trở lên"
+        next.dateOfBirth = ins.approvedDateOfBirthAge || "Giáo viên phải từ 18 tuổi trở lên"
       }
     }
 

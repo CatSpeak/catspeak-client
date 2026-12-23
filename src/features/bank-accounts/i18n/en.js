@@ -1,11 +1,11 @@
 export default {
   bankAccounts: {
-    title: "Payout Bank Accounts",
+    title: "Bank Accounts",
     addButton: "Add account",
     addFirstAccount: "Add account now",
     loading: "Loading bank accounts...",
     emptyTitle: "No bank accounts added yet",
-    emptyDescription: "Add a bank account to receive payout payments directly from the system.",
+    emptyDescription: "Add a bank account to receive payouts and refunds from the system.",
     verified: "Verified",
     unverified: "Unverified",
     accountNumber: "Account number",
@@ -24,6 +24,9 @@ export default {
     errorLoadList: "Failed to load bank account list",
     retryBtn: "Retry",
     modal: {
+      stepEnterDetails: "1. Enter details",
+      stepConfirm: "2. Confirm",
+      stepVerifyOtp: "3. Verify OTP",
       title: "Add Bank Account",
       searchPlaceholder: "Search bank name or code...",
       notFound: "No results found for \"{query}\"",

@@ -43,8 +43,8 @@ export default {
   switchRole: "Vai trò",
   roleLoading: "Đang tải vai trò...",
   studentRole: "Học viên",
-  teacherRole: "Giảng viên",
-  noPermissionTeacher: "Bạn không có quyền chuyển sang vai trò Giảng viên!",
+  teacherRole: "Giáo viên",
+  noPermissionTeacher: "Bạn không có quyền chuyển sang vai trò Giáo viên!",
   switchRoleSuccess: "Chuyển vai trò thành công!",
   switchRoleFail: "Chuyển vai trò thất bại!",
   sessionExpired:

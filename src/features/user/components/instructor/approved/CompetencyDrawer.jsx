@@ -14,7 +14,7 @@ import { toast } from "@/shared/utils/toastBridge"
 import { parseApiError } from "@/shared/utils/apiError"
 
 /**
- * Drawer chỉnh sửa Hồ sơ Năng lực Giảng viên (Ticket 10)
+ * Drawer chỉnh sửa Hồ sơ Năng lực Giáo viên (Ticket 10)
  */
 const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
   const ins = t.profile?.instructor || {}
@@ -188,7 +188,11 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
       open={open}
       onClose={onClose}
       title={ins.editCompetencyProfile || "Chỉnh sửa hồ sơ năng lực"}
-      primaryLabel={isSubmitting ? "Đang lưu..." : ins.saveChanges || "Lưu thay đổi"}
+      primaryLabel={
+        isSubmitting
+          ? ins.saving || "Đang lưu..."
+          : ins.saveChanges || "Lưu thay đổi"
+      }
       onPrimary={handleSubmit}
       primaryDisabled={isSubmitting}
       secondaryLabel={ins.cancel || "Hủy"}
@@ -206,7 +210,7 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
             maxLength={250}
             value={headline}
             onChange={(e) => setHeadline(e.target.value)}
-            placeholder="Ví dụ: Giảng viên chuyên môn IELTS & Giao tiếp quốc tế"
+            placeholder="Ví dụ: Giáo viên chuyên môn IELTS & Giao tiếp quốc tế"
             className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#242424] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011]"
           />
           <span className="text-[11px] text-slate-400 dark:text-neutral-500 text-right">
@@ -224,7 +228,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
             maxLength={1000}
             value={teachingMotto}
             onChange={(e) => setTeachingMotto(e.target.value)}
-            placeholder="Ví dụ: Học thật, ứng dụng thật và tạo dựng tư duy phản xạ ngôn ngữ tự nhiên lên hàng đầu."
+            placeholder={
+              ins.competencyMottoPlaceholder ||
+              "Ví dụ: Học thật, ứng dụng thật và tạo dựng tư duy phản xạ ngôn ngữ tự nhiên lên hàng đầu."
+            }
             className="w-full p-3 rounded-xl border border-slate-200 dark:border-[#3F3F3F] bg-white dark:bg-[#242424] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-[#990011] focus:border-[#990011] resize-none"
           />
           <span className="text-[11px] text-slate-400 dark:text-neutral-500 text-right">
@@ -253,7 +260,8 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
 
           {certificates.length === 0 ? (
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#202020] border border-dashed border-slate-200 dark:border-[#3F3F3F] text-center text-xs text-slate-400 dark:text-neutral-500">
-              Chưa có chứng chỉ nào. Nhấn "Thêm chứng chỉ" để bắt đầu.
+              {ins.competencyCertsEmpty ||
+                'Chưa có chứng chỉ nào. Nhấn "Thêm chứng chỉ" để bắt đầu.'}
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -266,7 +274,7 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     type="button"
                     onClick={() => handleRemoveCertificate(index)}
                     className="absolute right-3 top-3 text-slate-400 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
-                    title="Xóa"
+                    title={ins.deleteItem || "Xóa"}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -274,7 +282,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-6">
                     <input
                       type="text"
-                      placeholder="Tên chứng chỉ (VD: IELTS 8.5 Overall)"
+                      placeholder={
+                        ins.competencyCertNamePlaceholder ||
+                        "Tên chứng chỉ (VD: IELTS 8.5 Overall)"
+                      }
                       value={cert.name}
                       onChange={(e) =>
                         handleUpdateCertificate(index, "name", e.target.value)
@@ -296,7 +307,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     />
                     <input
                       type="text"
-                      placeholder="Nơi cấp (VD: British Council)"
+                      placeholder={
+                        ins.competencyIssuerPlaceholder ||
+                        "Nơi cấp (VD: British Council)"
+                      }
                       value={cert.issuedBy || ""}
                       onChange={(e) =>
                         handleUpdateCertificate(
@@ -309,7 +323,9 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     />
                     <input
                       type="text"
-                      placeholder="Năm cấp (VD: 2021)"
+                      placeholder={
+                        ins.competencyYearPlaceholder || "Năm cấp (VD: 2021)"
+                      }
                       value={cert.issuedYear || ""}
                       onChange={(e) =>
                         handleUpdateCertificate(
@@ -348,7 +364,8 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
 
           {education.length === 0 ? (
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#202020] border border-dashed border-slate-200 dark:border-[#3F3F3F] text-center text-xs text-slate-400 dark:text-neutral-500">
-              Chưa có thông tin học vấn nào. Nhấn "Thêm học vấn" để bắt đầu.
+              {ins.competencyEducationEmpty ||
+                'Chưa có thông tin học vấn nào. Nhấn "Thêm học vấn" để bắt đầu.'}
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -361,7 +378,7 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     type="button"
                     onClick={() => handleRemoveEducation(index)}
                     className="absolute right-3 top-3 text-slate-400 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
-                    title="Xóa"
+                    title={ins.deleteItem || "Xóa"}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -369,7 +386,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-6">
                     <input
                       type="text"
-                      placeholder="Trường đại học (VD: Đại học Hà Nội)"
+                      placeholder={
+                        ins.competencySchoolPlaceholder ||
+                        "Trường đại học (VD: Đại học Hà Nội)"
+                      }
                       value={edu.school}
                       onChange={(e) =>
                         handleUpdateEducation(index, "school", e.target.value)
@@ -378,7 +398,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     />
                     <input
                       type="text"
-                      placeholder="Chuyên ngành (VD: Thạc sĩ Ngôn ngữ Anh)"
+                      placeholder={
+                        ins.competencyDegreePlaceholder ||
+                        "Chuyên ngành (VD: Thạc sĩ Ngôn ngữ Anh)"
+                      }
                       value={edu.major || ""}
                       onChange={(e) =>
                         handleUpdateEducation(index, "major", e.target.value)
@@ -387,7 +410,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     />
                     <input
                       type="text"
-                      placeholder="Niên khóa (VD: 2017 – 2019)"
+                      placeholder={
+                        ins.competencyYearPlaceholder ||
+                        "Niên khóa (VD: 2017 – 2019)"
+                      }
                       value={edu.period || ""}
                       onChange={(e) =>
                         handleUpdateEducation(index, "period", e.target.value)
@@ -435,7 +461,8 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
 
           {experience.length === 0 ? (
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#202020] border border-dashed border-slate-200 dark:border-[#3F3F3F] text-center text-xs text-slate-400 dark:text-neutral-500">
-              Chưa có thông tin kinh nghiệm nào. Nhấn "Thêm kinh nghiệm" để bắt đầu.
+              {ins.competencyExperienceEmpty ||
+                'Chưa có thông tin kinh nghiệm nào. Nhấn "Thêm kinh nghiệm" để bắt đầu.'}
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -448,7 +475,7 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     type="button"
                     onClick={() => handleRemoveExperience(index)}
                     className="absolute right-3 top-3 text-slate-400 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
-                    title="Xóa"
+                    title={ins.deleteItem || "Xóa"}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -456,7 +483,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-6">
                     <input
                       type="text"
-                      placeholder="Chức vụ (VD: Giảng viên IELTS cao cấp)"
+                      placeholder={
+                        ins.competencyRolePlaceholder ||
+                        "Chức vụ (VD: Giáo viên IELTS cao cấp)"
+                      }
                       value={exp.role || ""}
                       onChange={(e) =>
                         handleUpdateExperience(index, "role", e.target.value)
@@ -465,7 +495,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     />
                     <input
                       type="text"
-                      placeholder="Tổ chức / Trung tâm (VD: Lumina Academy)"
+                      placeholder={
+                        ins.competencyOrganizationPlaceholder ||
+                        "Tổ chức / Trung tâm (VD: Lumina Academy)"
+                      }
                       value={exp.organization || ""}
                       onChange={(e) =>
                         handleUpdateExperience(
@@ -478,7 +511,9 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                     />
                     <input
                       type="text"
-                      placeholder="Thời gian công tác (VD: 2021 – Nay)"
+                      placeholder={
+                        `${ins.competencyStartYearPlaceholder || "Từ năm"} – ${ins.competencyEndYearPlaceholder || "Đến năm"}`
+                      }
                       value={exp.period || ""}
                       onChange={(e) =>
                         handleUpdateExperience(index, "period", e.target.value)
@@ -519,7 +554,9 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                       }
                       className="rounded text-[#990011] focus:ring-[#990011]"
                     />
-                    <span>Hiện đang làm việc tại đây</span>
+                    <span>
+                      {ins.currentlyWorkingHere || "Hiện đang làm việc tại đây"}
+                    </span>
                   </label>
 
                   {/* Mô tả chi tiết */}
@@ -552,7 +589,10 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
             <div className="flex items-center gap-2">
               <input
                 type="text"
-                placeholder="Nhập từ khóa phương pháp (nhấn Enter để thêm)..."
+                placeholder={
+                  ins.competencyMethodsPlaceholder ||
+                  "Nhập từ khóa phương pháp (nhấn Enter để thêm)..."
+                }
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleTagKeyDown}
@@ -563,7 +603,7 @@ const CompetencyDrawer = ({ open, onClose, competencyData, t }) => {
                 onClick={handleAddTag}
                 className="px-3.5 h-9 rounded-lg bg-slate-800 dark:bg-[#333333] text-white text-xs font-bold hover:bg-slate-900 dark:hover:bg-[#444444] transition-colors cursor-pointer"
               >
-                Thêm
+                {ins.addItem || "Thêm"}
               </button>
             </div>
 

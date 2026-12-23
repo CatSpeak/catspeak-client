@@ -298,6 +298,8 @@ export default {
     imageLoadError: "Unable to load image",
     showPassword: "Show password",
     hidePassword: "Hide password",
+    close: "Close",
+    clearSearch: "Clear search",
   },
   learnerDashboard: {
     purchases: {

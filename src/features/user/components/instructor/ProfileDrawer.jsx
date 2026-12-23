@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion" // eslint-disable-line n
 import { X } from "lucide-react"
 import useScrollLock from "@/shared/hooks/useScrollLock"
 import { CAPTURE_IGNORE_ATTR } from "@/shared/utils/screenshotUtils"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 export const DISABLED_TEXT_CLASS = "text-[#667085] dark:text-neutral-300 cursor-not-allowed"
 export const DISABLED_FILLED_CLASS =
@@ -27,6 +28,7 @@ const DrawerContent = ({
   secondaryVariant = "default",
 }) => {
   useScrollLock(true)
+  const { t } = useLanguage()
   const panelRef = useRef(null)
   const previousFocusRef = useRef(null)
   const onCloseRef = useRef(onClose)
@@ -130,7 +132,7 @@ const DrawerContent = ({
           )}
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t?.common?.close || "Close"}
             onClick={onClose}
             className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[#101828] dark:text-neutral-300 transition-colors hover:bg-[#F2F4F7] dark:hover:bg-[#272727] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:focus-visible:ring-red-400/40 sm:min-h-[36px] sm:min-w-[36px]"
           >

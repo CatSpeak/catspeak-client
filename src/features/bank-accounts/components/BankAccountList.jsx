@@ -54,17 +54,17 @@ export default function BankAccountList() {
               icon={UserCheck}
               title={
                 t?.bankAccounts?.instructorProfileRequiredTitle ||
-                "Yêu cầu Hồ sơ Giảng viên"
+                "Yêu cầu Hồ sơ Giáo viên"
               }
               description={
                 t?.bankAccounts?.instructorProfileRequiredDesc ||
-                "Bạn cần có hồ sơ Giảng viên được phê duyệt để liên kết tài khoản ngân hàng và nhận thù lao giảng dạy."
+                "Bạn cần có hồ sơ Giáo viên được phê duyệt để liên kết tài khoản ngân hàng và nhận thù lao giảng dạy."
               }
               action={
                 <a href="/setting/instructor" className="mt-4">
                   <PillButton variant="primary">
                     {t?.bankAccounts?.registerInstructorBtn ||
-                      "Đăng ký Giảng viên ngay"}
+                      "Đăng ký Giáo viên ngay"}
                   </PillButton>
                 </a>
               }

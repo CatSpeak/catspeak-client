@@ -206,7 +206,7 @@ const ProfileDropdown = () => {
     },
     {
       key: "Teacher",
-      label: t.header?.teacherRole || "Giảng viên",
+      label: t.header?.teacherRole || "Giáo viên",
       icon: <GraduationCap size={18} />,
       isActive: isTeacher,
     },
@@ -626,7 +626,7 @@ const ProfileDropdown = () => {
               renderItem({
                 key: "becomeInstructor",
                 icon: <GraduationCap />,
-                label: t.nav?.becomeInstructor || "Đăng ký giảng viên",
+                label: t.nav?.becomeInstructor || "Đăng ký giáo viên",
                 rightContent: (
                   <ChevronRightIcon className="w-4 h-4 text-gray-400 dark:text-[#AAAAAA]" />
                 ),
