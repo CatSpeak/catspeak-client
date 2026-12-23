@@ -58,7 +58,7 @@ const Switch = ({
 
   return (
     <label
-      className={`relative inline-flex items-center select-none ${
+      className={`relative inline-flex items-center min-h-[44px] sm:min-h-0 select-none ${
         disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
       } ${className}`}
     >

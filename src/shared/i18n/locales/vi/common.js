@@ -186,6 +186,11 @@ export default {
     timezoneUpdateFailed: "Cập nhật múi giờ thất bại.",
     emailNotifyOn: "Đã bật nhận email thông báo & tin tức từ CatSpeak.",
     emailNotifyOff: "Đã tắt nhận email thông báo từ CatSpeak.",
+    emailNotifyUpdateFailed:
+      "Không thể cập nhật cài đặt thông báo email. Vui lòng thử lại.",
+    unsubMissingEmail: "Thiếu thông tin email để hủy đăng ký.",
+    unsubSuccess: "Đã hủy đăng ký nhận thông báo qua email thành công.",
+    unsubError: "Không thể hủy đăng ký lúc này. Vui lòng thử lại sau.",
     websites: "Trang web",
     test: "Test trình độ tiếng Anh",
     platform: "Nền tảng học tổng hợp",

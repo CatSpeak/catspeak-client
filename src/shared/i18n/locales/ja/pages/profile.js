@@ -698,6 +698,22 @@ export default {
     idCardUploadCta: "クリックして身分証の写真をアップロード",
     idCardZoomAria: "{side}の写真を拡大表示",
     credentialPreviewAria: "証明書 {name} をプレビュー",
+    dismiss: "通知を閉じる",
+    updateSuccess: "講師情報を更新しました。",
+    updateError: "情報の更新中にエラーが発生しました。",
+    submitError: "申請の送信中にエラーが発生しました。",
+    delete: "削除",
+    deleteVideoTitle: "紹介動画を削除しますか？",
+    deleteVideoConfirm:
+      "この紹介動画を削除してもよろしいですか？この操作は取り消せません。",
+    deleteCredentialTitle: "証明書を削除しますか？",
+    deleteCredentialConfirm:
+      "この証明書を削除してもよろしいですか？この操作は取り消せません。",
+    removeLanguageAria: "{lang}を削除",
+    removeCredentialAria: "証明書 {name} を削除",
+    previewCredentialAria: "証明書 {name} をプレビュー",
+    uploadIdFrontAria: "身分証の表面をアップロード",
+    uploadIdBackAria: "身分証の裏面をアップロード",
   },
   friends: {
     searchPlaceholder: "友達を検索...",

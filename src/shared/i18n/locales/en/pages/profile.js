@@ -705,6 +705,22 @@ export default {
     idCardUploadCta: "Click to upload ID card photo",
     idCardZoomAria: "Zoom {side} photo",
     credentialPreviewAria: "Preview certificate {name}",
+    dismiss: "Dismiss notice",
+    updateSuccess: "Teacher information updated successfully!",
+    updateError: "An error occurred while updating your information.",
+    submitError: "An error occurred while submitting your application.",
+    delete: "Delete",
+    deleteVideoTitle: "Delete introduction video?",
+    deleteVideoConfirm:
+      "Are you sure you want to delete this introduction video? This action cannot be undone.",
+    deleteCredentialTitle: "Delete certificate?",
+    deleteCredentialConfirm:
+      "Are you sure you want to delete this certificate? This action cannot be undone.",
+    removeLanguageAria: "Remove language {lang}",
+    removeCredentialAria: "Remove certificate {name}",
+    previewCredentialAria: "Preview certificate {name}",
+    uploadIdFrontAria: "Upload front side of ID card",
+    uploadIdBackAria: "Upload back side of ID card",
   },
   friends: {
     teacher: "Teacher",

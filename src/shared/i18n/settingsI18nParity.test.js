@@ -323,3 +323,68 @@ describe("Settings i18n copy regressions", () => {
     expect(json).not.toMatch(/giảng viên/i)
   })
 })
+
+describe("Ticket 05 settings i18n keys", () => {
+  const ticket05NavKeys = [
+    "emailNotifyUpdateFailed",
+    "unsubMissingEmail",
+    "unsubSuccess",
+    "unsubError",
+  ]
+
+  const ticket05InstructorKeys = [
+    "dismiss",
+    "updateSuccess",
+    "updateError",
+    "submitError",
+    "delete",
+    "deleteVideoTitle",
+    "deleteVideoConfirm",
+    "deleteCredentialTitle",
+    "deleteCredentialConfirm",
+    "removeLanguageAria",
+    "removeCredentialAria",
+    "previewCredentialAria",
+    "uploadIdFrontAria",
+    "uploadIdBackAria",
+  ]
+
+  it.each(LOCALES)(
+    "common.js nav Ticket 05 keys are present and non-empty in %s",
+    (lang) => {
+      const nav = commonDicts[lang]?.nav
+      expect(nav, `${lang}.common.nav`).toBeTruthy()
+      for (const key of ticket05NavKeys) {
+        expect(typeof nav[key], `${lang}.common.nav.${key}`).toBe("string")
+        expect(nav[key].trim(), `${lang}.common.nav.${key}`).not.toBe("")
+      }
+    },
+  )
+
+  it.each(LOCALES)(
+    "pages/profile.js instructor Ticket 05 keys are present and non-empty in %s",
+    (lang) => {
+      const instructor = profileDicts[lang]?.instructor
+      expect(instructor, `${lang}.profile.instructor`).toBeTruthy()
+      for (const key of ticket05InstructorKeys) {
+        expect(typeof instructor[key], `${lang}.profile.instructor.${key}`).toBe(
+          "string",
+        )
+        expect(
+          instructor[key].trim(),
+          `${lang}.profile.instructor.${key}`,
+        ).not.toBe("")
+      }
+    },
+  )
+
+  it.each(LOCALES)(
+    "profile.instructor.videoNote states 50MB and never 500MB in %s",
+    (lang) => {
+      const note = profileDicts[lang]?.instructor?.videoNote
+      expect(typeof note, `${lang}.profile.instructor.videoNote`).toBe("string")
+      expect(note).toContain("50MB")
+      expect(note).not.toContain("500MB")
+    },
+  )
+})

@@ -185,6 +185,11 @@ export default {
     timezoneUpdateFailed: "Failed to update timezone.",
     emailNotifyOn: "Enabled CatSpeak email notifications & news.",
     emailNotifyOff: "Disabled CatSpeak email notifications.",
+    emailNotifyUpdateFailed:
+      "Could not update email notification settings. Please try again.",
+    unsubMissingEmail: "Missing email information to unsubscribe.",
+    unsubSuccess: "Successfully unsubscribed from email notifications.",
+    unsubError: "Unable to unsubscribe right now. Please try again later.",
     websites: "Websites",
     test: "English Level Tests",
     platform: "Learning Platforms",

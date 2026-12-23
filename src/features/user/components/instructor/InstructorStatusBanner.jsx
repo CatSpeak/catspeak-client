@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
+import { Clock, CheckCircle, XCircle, AlertTriangle, X } from "lucide-react";
 import { useTimezone } from "@/shared/hooks/useTimezone";
 
 const STATUS_CONFIG = {
@@ -72,22 +72,22 @@ const InstructorStatusBanner = ({
 
   return (
     <div
-      className={`relative rounded-xl border ${config.borderColor} ${config.bgColor} p-5`}
+      className={`relative scroll-mt-24 rounded-xl border ${config.borderColor} ${config.bgColor} p-5`}
     >
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          aria-label={dismissLabel || "Đóng"}
-          title={dismissLabel || "Đóng"}
-          className="absolute top-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-gray-400 dark:text-neutral-400 hover:bg-white/70 dark:hover:bg-neutral-800/70 hover:text-gray-600 dark:hover:text-white transition cursor-pointer"
+          aria-label={dismissLabel || ins.dismiss || "Đóng thông báo"}
+          title={dismissLabel || ins.dismiss || "Đóng thông báo"}
+          className="absolute top-3 right-3 min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 flex items-center justify-center rounded-lg text-gray-500 dark:text-neutral-300 hover:bg-white/70 dark:hover:bg-neutral-800/70 hover:text-gray-700 dark:hover:text-white transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/20"
         >
-          ✕
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       )}
       {/* Header */}
       <div className="flex items-center gap-3 mb-2">
-        <Icon className={`w-5 h-5 ${config.iconColor} flex-shrink-0`} />
+        <Icon className={`w-5 h-5 ${config.iconColor} flex-shrink-0`} aria-hidden="true" />
         <h3 className={`text-sm font-bold ${config.titleColor}`}>
           {statusLabels[status]}
         </h3>
@@ -109,8 +109,9 @@ const InstructorStatusBanner = ({
             </p>
             <div className="pt-2">
               <button
+                type="button"
                 onClick={onReapply}
-                className="px-4 py-2 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors shadow-sm"
+                className="px-4 py-2 min-h-[44px] sm:min-h-[40px] bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/20"
               >
                 {ins.resubmit || "Gửi lại đơn"}
               </button>
@@ -139,8 +140,9 @@ const InstructorStatusBanner = ({
           {(!banUntil || new Date(banUntil) <= new Date()) && onReapply && !isReapplying && (
             <div className="pt-2">
               <button
+                type="button"
                 onClick={onReapply}
-                className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+                className="px-4 py-2 min-h-[44px] sm:min-h-[40px] bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/20"
               >
                 {ins.resubmit || "Gửi lại đơn"}
               </button>

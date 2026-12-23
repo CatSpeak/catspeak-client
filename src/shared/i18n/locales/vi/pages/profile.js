@@ -707,6 +707,22 @@ export default {
     idCardUploadCta: "Nhấn để tải ảnh căn cước công dân",
     idCardZoomAria: "Phóng to ảnh {side}",
     credentialPreviewAria: "Xem chứng chỉ {name}",
+    dismiss: "Đóng thông báo",
+    updateSuccess: "Cập nhật thông tin giáo viên thành công!",
+    updateError: "Đã có lỗi xảy ra khi cập nhật thông tin.",
+    submitError: "Đã có lỗi xảy ra khi gửi đơn đăng ký.",
+    delete: "Xóa",
+    deleteVideoTitle: "Xóa video giới thiệu?",
+    deleteVideoConfirm:
+      "Bạn có chắc chắn muốn xóa video giới thiệu này? Hành động này không thể hoàn tác.",
+    deleteCredentialTitle: "Xóa chứng chỉ?",
+    deleteCredentialConfirm:
+      "Bạn có chắc chắn muốn xóa chứng chỉ này? Hành động này không thể hoàn tác.",
+    removeLanguageAria: "Bỏ chọn ngôn ngữ {lang}",
+    removeCredentialAria: "Xóa chứng chỉ {name}",
+    previewCredentialAria: "Xem trước chứng chỉ {name}",
+    uploadIdFrontAria: "Tải lên ảnh mặt trước CCCD/CMND",
+    uploadIdBackAria: "Tải lên ảnh mặt sau CCCD/CMND",
   },
   friends: {
     teacher: "Giảng viên",
