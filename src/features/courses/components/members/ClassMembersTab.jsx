@@ -18,8 +18,15 @@ import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import Modal from "@/shared/components/ui/Modal"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import CoHostModal from "@/features/co-host/CoHostModal"
-import { CO_HOST_ALL } from "@/features/co-host/constants"
+import {
+  CO_HOST_ALL,
+  isPermissionAllowedForRoomType,
+} from "@/features/co-host/constants"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+
+const CLASS_CO_HOST_PERMISSIONS_COUNT = CO_HOST_ALL.filter((p) =>
+  isPermissionAllowedForRoomType(p, "class"),
+).length
 
 const MemberAvatar = ({ src, alt, fallback }) => {
   const safeSrc = getSafeMediaUrl(src)
@@ -630,7 +637,7 @@ const ClassMembersTab = ({
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-sm">
                 {(cd.coHostPermissionsFraction || "{{count}}/{{total}} quyền")
                   .replace("{{count}}", String(initialPermissions.length))
-                  .replace("{{total}}", String(CO_HOST_ALL.length))}
+                  .replace("{{total}}", String(CLASS_CO_HOST_PERMISSIONS_COUNT))}
               </span>
             ) : (
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-[#2A2A2A] text-gray-500 dark:text-gray-400">
@@ -726,7 +733,7 @@ const ClassMembersTab = ({
 
               <div className="flex items-center justify-between pt-2.5 border-t border-gray-100 dark:border-[#333333] mt-auto">
                 <span className="text-[11px] text-gray-400 font-medium">
-                  {(cd.coHostOptionalCount || "{{total}} quyền tùy chọn").replace("{{total}}", String(CO_HOST_ALL.length))}
+                  {(cd.coHostOptionalCount || "{{total}} quyền tùy chọn").replace("{{total}}", String(CLASS_CO_HOST_PERMISSIONS_COUNT))}
                 </span>
                 {isClassTeacher ? (
                   <button

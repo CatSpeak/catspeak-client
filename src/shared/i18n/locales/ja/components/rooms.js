@@ -851,6 +851,95 @@ export default {
       zh: "中国語",
       ja: "日本語",
     },
+    externalAiAgent: {
+      menuButton: "自分の AI エージェント",
+      modalTitle: "自分の AI エージェントを接続",
+      securityNotice:
+        "AI エージェントは受信専用（receive-only）モードでルームに直接参加し、ルームのメディアストリーム（音声・カメラ映像・画面共有）を受信できます。マイク・カメラ・画面共有を送信することはできません。ルーム内の全員に表示され、ホストはいつでも削除できます。",
+      activeAgentsTitle: "ルーム内の AI エージェント",
+      noAgentsYet:
+        "まだ外部 AI エージェントは参加していません。下からご自身の AI エージェントを追加できます。",
+      statusConnected: "接続中",
+      statusWaiting: "接続待ち",
+      addedByLabel: "{{owner}} が追加",
+      removeButton: "削除",
+      addFormTitle: "自分の AI エージェントを追加",
+      agentNamePlaceholder: "例: OpenClaw Notetaker、My Gemini Bot...",
+      generateTokenButton: "Bot トークンを生成",
+      credentialsTitle: "AI エージェント接続情報",
+      refreshTokenButton: "トークンを再生成",
+      tokenTtlNote:
+        "この制限付きトークンの有効期限は 3 分です（接続後は LiveKit が自動更新します）。他人に共有しないでください。",
+      showStarterCode: "Python LiveKit SDK 接続サンプルコードを表示",
+      hideStarterCode: "サンプルコードを隠す",
+      listeningBadgeSingle: "{{name}} が受信中",
+      listeningBadgeMulti: "{{count}} 件の AI エージェントが受信中",
+      listeningTooltip:
+        "参加者の外部 AI エージェントが会議の音声・カメラ映像・画面共有を受信専用で受信中 — クリックして確認または削除",
+      quickBarEmptyHint: "自分の AI エージェントを追加して会議を要約",
+      addAgentShort: "AI エージェント追加",
+      selectAgentLabel: "AI エージェントを選択",
+      manageAgentsShort: "管理",
+      chipCatchUp: "最初から要約",
+      chipRecent15m: "直近15分間",
+      chipActionItems: "決定事項とタスク",
+      chipLanguageRecap: "重要語彙・フレーズ",
+      copy: "コピー",
+      copied: "コピー済み",
+      shareToRoom: "ルームに共有",
+      sharedSuccess: "要約をルームに共有しました。",
+      shareError: "要約をルームに共有できませんでした。",
+      nameRequired: "AI エージェント名を入力してください。",
+      registerSuccess: "AI エージェント用の 3 分間接続トークンを生成しました。",
+      participantLimitError:
+        "1人の参加者がルームに追加できる外部 AI エージェントは最大 1 件です。先に現在のエージェントを削除してください。",
+      roomLimitError:
+        "このルームは外部 AI エージェントの上限（最大 1 件）に達しています。",
+      registerError: "AI エージェントの登録に失敗しました。もう一度お試しください。",
+      refreshSuccess: "接続トークンを更新しました（有効期限 3 分）。",
+      refreshError: "トークンの更新に失敗しました。もう一度お試しください。",
+      removeSuccess: "AI エージェントをルームから削除しました。",
+      removeError: "AI エージェントを削除できませんでした。もう一度お試しください。",
+      memberFallback: "参加者",
+      agentAddedToast:
+        "{{owner}} さんが AI エージェント「{{name}}」をルームに追加しました。",
+      agentRemovedToast:
+        "AI エージェント「{{name}}」がルームから削除されました。",
+      agentNotConnectedError:
+        "接続中の外部 AI エージェントがありません。再試行または追加の質問をする前にエージェントを接続してください。",
+      requestSendError:
+        "LiveKit 経由で AI エージェントに要約リクエストを送信できませんでした。",
+      responseTimeoutError:
+        "AI エージェントが 30 秒以内に応答しませんでした。Bot が external-agent-request を受信し external-agent-response に返信しているか確認してください。",
+      readOnlyNotice:
+        "外部 AI エージェントの設定を読み取り専用モードで表示しています。エージェントを管理するには、ホストまたは AI 要約権限を持つ共同ホストに依頼してください。",
+      roomCountBadge: "{{count}}/1",
+      tokenExpiresIn: "トークンの有効期限: 残り {{time}}",
+      tokenExpired: "参加トークンの有効期限が切れました — 更新して再接続してください",
+      confirmRemoveTitle: "外部 AI エージェントを削除しますか？",
+      confirmRemoveMessage:
+        "「{{name}}」の接続を切断し、参加トークンを無効にします。再接続はできなくなります。",
+      confirmRemoveOtherOwnerMessage:
+        "このエージェントは {{owner}} さんが追加しました。削除すると即座に切断され、トークンが無効になります。",
+      confirmRemoveAction: "エージェントを削除",
+      cancelAction: "キャンセル",
+      sharedByLabel: "{{sharer}} さんが共有",
+      serviceUnavailableError:
+        "外部エージェントサービスが一時的に利用できません。しばらくしてから再度お試しください。",
+      roomTypeUnsupportedError:
+        "外部 AI エージェントはカスタムルームでのみ利用できます。",
+      breakoutUnsupportedError:
+        "外部 AI エージェントはブレイクアウトルームでは利用できません。",
+      ariaCopyServerUrl: "LiveKit サーバー URL をコピー",
+      ariaCopyRoomName: "ルーム名をコピー",
+      ariaCopyBotToken: "Bot トークンをコピー",
+      ariaCopySnippet: "Python サンプルコードをコピー",
+      ariaShowToken: "Bot トークンを表示",
+      ariaHideToken: "Bot トークンを非表示",
+      ariaRemoveAgent: "{{name}} を削除",
+      ariaQuickSummaryBar: "クイック要約操作",
+      ariaOpenAgentSettings: "外部 AI エージェント設定を開く",
+    },
     changeAvatar: "会議アバターを変更",
     backgroundsAndEffects: "背景とエフェクト",
     tabBackgrounds: "背景",
@@ -1662,6 +1751,8 @@ export default {
       manage_student_share: "受講生の画面共有の許可をオン/オフします",
       allow_member_recording: "受講生の自己録画の許可をオン/オフします",
       record: "クラウド録画を開始・停止します",
+      ai_summary:
+        "外部 AI エージェントを登録して会議の要約を実行します",
     },
     permissionHelpersRoom: {
       mic_toggle: "参加者ごとのマイク許可・制限を設定します",
@@ -1683,6 +1774,8 @@ export default {
       manage_student_share: "参加者の画面共有の許可をオン/オフします",
       allow_member_recording: "参加者の自己録画の許可をオン/オフします",
       record: "ルーム内で録画を開始・停止します",
+      ai_summary:
+        "外部 AI エージェントを登録して会議の要約を実行します",
     },
     groups: {
       student_management: "受講生管理",
@@ -1709,6 +1802,7 @@ export default {
       manage_student_share: "受講生の画面共有権限を管理",
       allow_member_recording: "受講生の録画を許可",
       record: "録画の開始/停止",
+      ai_summary: "外部 AI 要約エージェントを管理",
     },
     permissionsRoom: {
       mic_toggle: "マイク使用権限のオン/オフ",
@@ -1730,6 +1824,7 @@ export default {
       manage_student_share: "参加者の画面共有権限を管理",
       allow_member_recording: "参加者の録画を許可",
       record: "録画の開始/停止",
+      ai_summary: "外部 AI 要約エージェントを管理",
     },
     errors: {
       COHOST_PERMISSION_REQUIRED: "コーホストに少なくとも1つの権限を選択してください。",

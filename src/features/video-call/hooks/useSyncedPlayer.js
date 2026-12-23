@@ -10,6 +10,7 @@ import {
   tapToSync as tapToSyncState,
   reportPlayerError,
 } from "@/features/video-call/utils/watchSyncMachine"
+import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
 
 const runPlayerEffect = (playerRef, effect) => {
   const player = playerRef?.current
@@ -103,8 +104,9 @@ export const useSyncedPlayer = ({
   useEffect(() => {
     if (disabled || !lkRoom) return
 
-    const handleData = (payload, _participant, _kind, topic) => {
+    const handleData = (payload, participant, _kind, topic) => {
       if (topic !== WATCH_SYNC_TOPIC) return
+      if (participant && isExternalAiAgent(participant)) return
       const msg = parseWatchSyncMessage(payload)
       if (!msg) return
 

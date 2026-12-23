@@ -1,5 +1,5 @@
-import React from "react"
-import { Reply, Globe, RotateCw, Sparkles } from "lucide-react"
+import React, { useState } from "react"
+import { Reply, Globe, RotateCw, Copy, Check, Share2, Bot } from "lucide-react"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
@@ -146,12 +146,25 @@ const MessageBubble = ({
   onLoadMoreSuggestions,
   onSelectFollowUp,
   onRetryAi,
+  onShareSummary,
+  canManageExternalAgent,
   isRetrying = false,
   isAnyRetrying = false,
   isUserTyping = false,
 }) => {
   const { formatTime } = useTimezone()
-  const { user } = useGlobalVideoCall()
+  const {
+    user,
+    canManageExternalAgent: contextCanManageExternalAgent = false,
+  } = useGlobalVideoCall()
+  // Fail closed when neither the prop nor context explicitly grants permission.
+  const canShareExternalSummary = Boolean(
+    canManageExternalAgent !== undefined
+      ? canManageExternalAgent
+      : contextCanManageExternalAgent,
+  )
+  const [copiedSummary, setCopiedSummary] = useState(false)
+  const [isSharingSummary, setIsSharingSummary] = useState(false)
 
   // Special rendering: Starter Greeting (FR-001)
   if (msg.isStarterGreeting) {
@@ -229,9 +242,26 @@ const MessageBubble = ({
     msg.from?.retryable !== false &&
     !NON_RETRYABLE_AI_ERRORS.includes(aiErrorCode)
 
+  const rawFromName = String(msg.from?.name || msg.from?.identity || "")
+  const isExternalAiAgent = Boolean(
+    msg.isSummary ||
+      msg.agentName ||
+      msg.agentIdentity ||
+      msg.from?.agentIdentity ||
+      msg.from?.isSummary ||
+      rawFromName.includes("🤖"),
+  )
+  if (isExternalAiAgent) {
+    senderName = senderName.replace(/🤖\uFE0F?/gu, "").trim() || "AI Agent"
+  }
+
   const displayName = isMe
     ? t?.rooms?.chatBox?.you || t?.chat?.you || "You"
     : senderName
+  const sharerLabel = (
+    t?.rooms?.videoCall?.externalAiAgent?.sharedByLabel ||
+    "Shared by {{sharer}}"
+  ).replace("{{sharer}}", msg.sharedBy || "")
 
   return (
     <div
@@ -239,6 +269,9 @@ const MessageBubble = ({
     >
       {/* Header Info: Sender Name, Exception Warning (FR-006) & Timestamp */}
       <div className="flex items-center gap-1 mb-1 max-w-full">
+        {!isMe && isExternalAiAgent && (
+          <Bot size={14} className="shrink-0" aria-hidden="true" />
+        )}
         <span
           className={`font-bold text-xs ${isAi ? "text-gray-500 dark:text-[#AAAAAA]" : "text-gray-800 dark:text-neutral-100"} truncate shrink`}
           title={displayName}
@@ -260,6 +293,12 @@ const MessageBubble = ({
           {formatTime(msg.timestamp)}
         </span>
       </div>
+
+      {msg.sharedBy && (
+        <div className="text-[11px] text-gray-500 dark:text-[#AAAAAA] mb-1 truncate max-w-full">
+          {sharerLabel}
+        </div>
+      )}
 
       {/* Main Bubble */}
       <div
@@ -424,7 +463,7 @@ const MessageBubble = ({
             onRetryAi(
               msg.promptRaw || msg.replyTo?.message || msg.message,
               msg.interactionId || msg.id,
-              { isPrivateAi: !msg.isPublic }
+              { isPrivateAi: !msg.isPublic, message: msg },
             )
           }
           startIcon={<RotateCw />}
@@ -432,6 +471,58 @@ const MessageBubble = ({
         >
           {t.rooms?.chatBox?.aiRetry || "Thử lại"}
         </PillButton>
+      )}
+
+      {/* Summary Action Bar: Copy + Share to Room (when private) */}
+      {isAi && msg.isSummary && msg.status === "done" && msg.message && (
+        <div className="flex flex-wrap items-center gap-1.5 mt-1.5 max-w-[85%]">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard?.writeText(msg.message)
+                setCopiedSummary(true)
+                setTimeout(() => setCopiedSummary(false), 2000)
+              } catch {
+                /* ignore clipboard permission errors */
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#222222] hover:bg-gray-50 dark:hover:bg-[#2C2C2C] px-2.5 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer"
+          >
+            {copiedSummary ? (
+              <Check size={12} className="text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy size={12} />
+            )}
+            <span>
+              {copiedSummary
+                ? t?.rooms?.videoCall?.externalAiAgent?.copied || "Đã sao chép"
+                : t?.rooms?.videoCall?.externalAiAgent?.copy || "Sao chép"}
+            </span>
+          </button>
+
+          {onShareSummary && canShareExternalSummary && !msg.isPublic && (
+            <button
+              type="button"
+              disabled={isSharingSummary}
+              onClick={async () => {
+                setIsSharingSummary(true)
+                try {
+                  await onShareSummary(msg)
+                } finally {
+                  setIsSharingSummary(false)
+                }
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-red-200/80 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100/80 dark:hover:bg-red-950/50 px-2.5 py-1 text-xs font-medium text-[#990011] dark:text-red-300 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <Share2 size={12} />
+              <span>
+                {t?.rooms?.videoCall?.externalAiAgent?.shareToRoom ||
+                  "Chia sẻ vào phòng"}
+              </span>
+            </button>
+          )}
+        </div>
       )}
 
       {/* Follow-up Question Buttons (FR-002, FR-005) */}

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react"
 import { X } from "lucide-react"
+import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useAiSend } from "@/features/video-call/hooks/useAiSend"
 import MessageList from "./MessageList"
 import ChatInput from "./ChatInput"
+import AiSummaryQuickBar from "./AiSummaryQuickBar"
 import Tabs, { TabContent } from "@/shared/components/ui/navigation/Tabs"
 import { IconButton } from "@/shared/components/ui/buttons"
 
@@ -28,9 +30,15 @@ const ChatBox = ({
     room,
     triggerStarterGreeting,
     loadMoreMeetingSuggestions,
+    isAISession,
+    isExternalAgentSupported = false,
+    canManageExternalAgent = false,
+    connectedExternalAgents = [],
+    setShowExternalAgentModal,
+    isCurrentUserPrompting,
   } = useGlobalVideoCall()
 
-  const { sendAiMessage } = useAiSend()
+  const { sendAiMessage, sendExternalAgentSummary, shareSummaryMessage } = useAiSend()
   const [aiReplyTarget, setAiReplyTarget] = useState(null)
   const [roomReplyTarget, setRoomReplyTarget] = useState(null)
   const [isUserTyping, setIsUserTyping] = useState(false)
@@ -111,11 +119,41 @@ const ChatBox = ({
     }
   }
 
+  const externalAiCopy = t?.rooms?.videoCall?.externalAiAgent || {}
+  const externalAgentNotConnectedMessage =
+    externalAiCopy.agentNotConnectedError ||
+    "Chưa có AI Agent nào đang kết nối trong phòng."
+
+  const resolveExternalAgentTarget = (identity) =>
+    (identity != null
+      ? connectedExternalAgents.find(
+          (agent) => String(agent.agentIdentity) === String(identity),
+        )
+      : null) ||
+    connectedExternalAgents[0] ||
+    null
+
   // Handler when user clicks a follow-up question button (FR-002, FR-005)
   // The parent message is forwarded so the thread (and therefore
   // `conversations`) continues instead of resetting to an empty array.
   const handleSelectFollowUp = (questionText, parentMessage = null) => {
     if (!questionText) return
+    if (parentMessage?.isSummary) {
+      // Strict Zero-Cost BYO isolation: external-agent summaries and their
+      // follow-ups never fall back to catspeak-ai / sendAiMessage.
+      const targetAgent = resolveExternalAgentTarget(
+        parentMessage.agentIdentity || parentMessage.targetAgentIdentity,
+      )
+      if (connectedExternalAgents.length > 0 && canManageExternalAgent && targetAgent) {
+        sendExternalAgentSummary("follow_up", targetAgent, {
+          question: questionText,
+          isPublic: Boolean(parentMessage?.isPublic),
+        })
+        return
+      }
+      toast.error(externalAgentNotConnectedMessage)
+      return
+    }
     sendAiMessage(questionText, {
       isPrivateAi: !parentMessage?.isPublic,
       replyTarget: parentMessage,
@@ -124,7 +162,46 @@ const ChatBox = ({
 
   // Handler to retry a failed AI prompt (E-003)
   const handleRetryAi = async (promptText, interactionId, options = {}) => {
-    if (!promptText || retryingInteractionId) return
+    if (retryingInteractionId) return
+    const retryTarget =
+      options?.message || options?.interaction || options || {}
+    const isSummaryRetry = Boolean(
+      retryTarget?.isSummary || retryTarget?.summaryMode,
+    )
+
+    if (isSummaryRetry) {
+      setRetryingInteractionId(
+        interactionId || retryTarget?.id || promptText || "external-agent-retry",
+      )
+      try {
+        // Strict Zero-Cost BYO isolation: never fall back to sendAiMessage.
+        const targetAgent = resolveExternalAgentTarget(
+          retryTarget.agentIdentity ||
+            retryTarget.targetAgentIdentity ||
+            retryTarget.from?.agentIdentity ||
+            retryTarget.from?.targetAgentIdentity,
+        )
+        if (connectedExternalAgents.length > 0 && canManageExternalAgent && targetAgent) {
+          const mode = retryTarget.summaryMode || "catch_up"
+          const question =
+            retryTarget.question ||
+            (mode === "follow_up" || mode === "custom_question"
+              ? retryTarget.promptRaw || promptText || null
+              : null)
+          await sendExternalAgentSummary(mode, targetAgent, {
+            question,
+            isPublic: Boolean(retryTarget.isPublic),
+          })
+        } else {
+          toast.error(externalAgentNotConnectedMessage)
+        }
+      } finally {
+        setRetryingInteractionId(null)
+      }
+      return
+    }
+
+    if (!promptText) return
     setRetryingInteractionId(interactionId || promptText)
     try {
       await sendAiMessage(promptText, {
@@ -134,7 +211,6 @@ const ChatBox = ({
     } finally {
       setRetryingInteractionId(null)
     }
-
   }
 
   return (
@@ -182,9 +258,24 @@ const ChatBox = ({
               onLoadMoreSuggestions={handleLoadMoreSuggestions}
               onSelectFollowUp={handleSelectFollowUp}
               onRetryAi={handleRetryAi}
+              onShareSummary={shareSummaryMessage}
               retryingInteractionId={retryingInteractionId}
               isUserTyping={isUserTyping}
             />
+            {!isAISession &&
+              isExternalAgentSupported &&
+              canManageExternalAgent &&
+              connectedExternalAgents.length > 0 && (
+                <AiSummaryQuickBar
+                  connectedExternalAgents={connectedExternalAgents}
+                  disabled={isCurrentUserPrompting}
+                  onTriggerSummary={(mode, agent) =>
+                    sendExternalAgentSummary(mode, agent)
+                  }
+                  onOpenAgentModal={() => setShowExternalAgentModal?.(true)}
+                  t={t}
+                />
+              )}
             <ChatInput
               onSendMessage={onSendMessage}
               isConnected={isConnected}

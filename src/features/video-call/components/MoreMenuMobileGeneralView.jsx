@@ -20,6 +20,7 @@ import {
   Sun,
   Moon,
   SunMoon,
+  Bot,
 } from "lucide-react"
 import { useTheme } from "@/shared/context/ThemeContext"
 import GameSetupModal from "@/features/games/components/shared/GameSetupModal"
@@ -77,6 +78,9 @@ const MoreMenuMobileGeneralView = ({
     stopSubtitles,
     showWatchTogether,
     setShowWatchTogether,
+    connectedExternalAgents = [],
+    setShowExternalAgentModal,
+    isExternalAgentSupported = false,
   } = useGlobalVideoCall()
 
   const { isHost, canStartGame, gameDisabledReason } = useGameControlStatus()
@@ -398,6 +402,30 @@ const MoreMenuMobileGeneralView = ({
           )}
         </button>
       </div>
+
+      {!isAISession && isExternalAgentSupported && (
+        <button
+          type="button"
+          onClick={() => {
+            setShowExternalAgentModal?.(true)
+            setShowMoreMenu(false)
+          }}
+          className={`w-full h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
+            connectedExternalAgents.length > 0
+              ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800/60"
+              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
+          }`}
+        >
+          <Bot size={20} className="shrink-0" />
+          <span className="truncate">
+            {t?.rooms?.videoCall?.externalAiAgent?.menuButton ||
+              "AI Agent của bạn"}
+            {connectedExternalAgents.length > 0
+              ? ` (${connectedExternalAgents.length})`
+              : ""}
+          </span>
+        </button>
+      )}
 
       <button
         type="button"

@@ -58,10 +58,17 @@ import {
 import {
   CO_HOST_PERMISSIONS,
   hasCoHostPermission,
+  isCoHostUser as checkIsCoHostUser,
   normalizeCoHost,
 } from "@/features/co-host/constants"
 import { useChatManager } from "@/features/video-call/hooks/useChatManager"
 import { useSubtitleControls } from "@/features/video-call/hooks/useSubtitleControls"
+import { useExternalAiAgents } from "@/features/video-call/hooks/useExternalAiAgents"
+import {
+  clearExternalAgentAuthContext,
+  setExternalAgentAuthContext,
+} from "@/features/video-call/hooks/useAiMessages"
+import ExternalAiAgentModal from "@/features/video-call/components/ExternalAiAgentModal"
 import { useDeviceSelection } from "@/features/rooms/hooks/useDeviceSelection"
 import {
   setRoomSetting,
@@ -129,7 +136,8 @@ const GlobalCallContent = ({
 }) => {
   const { t, language } = useLanguage()
   const dispatch = useDispatch()
-  const { isInCall, isPiP, callInfo } = useSelector((s) => s.videoCall)
+  const { isInCall, isPiP, callInfo, isBreakoutActive, parentSessionId } =
+    useSelector((s) => s.videoCall)
   const { roomData, user } = callInfo ?? {}
   // Class rooms keep "class-{id}" as the URL roomId but carry the numeric
   // cath-api room id separately (callInfo.apiRoomId). Every room-governance
@@ -886,6 +894,78 @@ const GlobalCallContent = ({
     setSubtitleSelectedLanguage,
   })
 
+  const isCoHostUser = checkIsCoHostUser(liveCoHost, user?.accountId)
+  const isCoHostWithAiSummary = hasCoHostPermission(
+    liveCoHost,
+    user?.accountId,
+    CO_HOST_PERMISSIONS.AI_SUMMARY,
+  )
+  // Room-level check: the co-host account holds AI_SUMMARY regardless of
+  // which browser (host/member) is currently viewing the room.
+  const coHostHasAiSummary = hasCoHostPermission(
+    liveCoHost,
+    liveCoHost?.coHostAccountId,
+    CO_HOST_PERMISSIONS.AI_SUMMARY,
+  )
+
+  const isBreakoutSession = Boolean(
+    isBreakoutActive ||
+      callInfo?.isBreakout ||
+      callInfo?.parentSessionId ||
+      roomData?.parentSessionId ||
+      (parentSessionId &&
+        callInfo?.sessionId &&
+        String(parentSessionId) !== String(callInfo.sessionId)),
+  )
+  const isExternalAgentSupported =
+    isCustomRoom(roomData?.roomType) && !isBreakoutSession && !isAISession
+  const canManageExternalAgent =
+    isExternalAgentSupported && (isHostUser || isCoHostWithAiSummary)
+  const externalAgentSharerIdentities = useMemo(() => {
+    const ids = []
+    if (roomData?.creatorId != null) ids.push(String(roomData.creatorId))
+    if (coHostHasAiSummary && liveCoHost?.coHostAccountId != null) {
+      ids.push(String(liveCoHost.coHostAccountId))
+    }
+    return ids
+  }, [
+    roomData?.creatorId,
+    coHostHasAiSummary,
+    liveCoHost?.coHostAccountId,
+  ])
+
+  const externalAiAgents = useExternalAiAgents({
+    sessionId,
+    lkRoom,
+    allParticipants,
+    isHost: isHostUser,
+    isCoHost: isCoHostUser,
+    isAISession,
+    isExternalAgentSupported,
+    canManageExternalAgent,
+    isCoHostWithAiSummary,
+    user,
+    t,
+  })
+
+  // Keep the AI-message external-agent verification context in sync even
+  // though useChatManager (outside this slice) only forwards `participants`.
+  useEffect(() => {
+    setExternalAgentAuthContext({
+      connectedExternalAgents: externalAiAgents.connectedExternalAgents,
+      hostAccountId: roomData?.creatorId ?? null,
+      coHostAccountId: coHostHasAiSummary
+        ? liveCoHost?.coHostAccountId ?? null
+        : null,
+    })
+    return () => clearExternalAgentAuthContext()
+  }, [
+    externalAiAgents.connectedExternalAgents,
+    roomData?.creatorId,
+    coHostHasAiSummary,
+    liveCoHost?.coHostAccountId,
+  ])
+
   // Audio is handled by <RoomAudioRenderer /> in the JSX below.
 
   // ── Participants ──
@@ -1463,6 +1543,26 @@ const GlobalCallContent = ({
       stopSubtitles: subtitleControls.stopSubtitles,
       changeSubtitleLanguage: subtitleControls.changeSubtitleLanguage,
 
+      // BYO External AI Agents (LiveKit Bot Token)
+      externalAgents: externalAiAgents.externalAgents,
+      connectedExternalAgents: externalAiAgents.connectedExternalAgents,
+      hasConnectedExternalAgent: externalAiAgents.hasConnectedExternalAgent,
+      isExternalAgentSupported,
+      canManageExternalAgent,
+      externalAgentSharerIdentities,
+      myExternalAgent: externalAiAgents.myExternalAgent,
+      lastIssuedCredentials: externalAiAgents.lastIssuedCredentials,
+      showExternalAgentModal: externalAiAgents.showExternalAgentModal,
+      setShowExternalAgentModal: externalAiAgents.setShowExternalAgentModal,
+      modalError: externalAiAgents.modalError,
+      isRegisteringExternalAgent: externalAiAgents.isRegistering,
+      isRefreshingExternalAgent: externalAiAgents.isRefreshing,
+      isRemovingExternalAgent: externalAiAgents.isRemoving,
+      canRemoveExternalAgent: externalAiAgents.canRemoveAgent,
+      registerExternalAgent: externalAiAgents.registerAgent,
+      refreshExternalAgentToken: externalAiAgents.refreshAgentToken,
+      removeExternalAgent: externalAiAgents.removeAgent,
+
       // Chat
       messages: chatMessages,
       aiMessages: combinedAiMessages,
@@ -1598,6 +1698,10 @@ const GlobalCallContent = ({
       showRoomSubtitles,
       subtitleSelectedLanguage,
       subtitleControls,
+      externalAiAgents,
+      isExternalAgentSupported,
+      canManageExternalAgent,
+      externalAgentSharerIdentities,
       chatMessages,
       combinedAiMessages,
       addOptimisticAiMessage,
@@ -1654,6 +1758,28 @@ const GlobalCallContent = ({
         onClose={() => setShowRoomSettings(false)}
         initialTab={activeSettingsTab}
       />
+      {isExternalAgentSupported ? (
+        <ExternalAiAgentModal
+          open={externalAiAgents.showExternalAgentModal}
+          onClose={() => externalAiAgents.setShowExternalAgentModal(false)}
+          externalAgents={externalAiAgents.externalAgents}
+          canRemoveAgent={externalAiAgents.canRemoveAgent}
+          myExternalAgent={externalAiAgents.myExternalAgent}
+          lastIssuedCredentials={externalAiAgents.lastIssuedCredentials}
+          onRegister={externalAiAgents.registerAgent}
+          onRefresh={externalAiAgents.refreshAgentToken}
+          onRemove={externalAiAgents.removeAgent}
+          isRegistering={externalAiAgents.isRegistering}
+          isRefreshing={externalAiAgents.isRefreshing}
+          isRemoving={externalAiAgents.isRemoving}
+          isExternalAgentSupported={isExternalAgentSupported}
+          canManageExternalAgent={canManageExternalAgent}
+          isHost={isHostUser}
+          sessionId={sessionId}
+          currentUserId={user?.accountId}
+          modalError={externalAiAgents.modalError}
+        />
+      ) : null}
       <ConfirmationModal
         open={screenShareState.showTakeoverModal}
         onClose={() => screenShareState.setShowTakeoverModal(false)}

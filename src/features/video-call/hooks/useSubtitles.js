@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { RoomEvent } from "livekit-client"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
 
 const ROOM_SUBTITLE_TOPIC = "room-subtitle"
 const MAX_COMMITTED = 100
@@ -29,8 +30,9 @@ export const useSubtitles = () => {
   useEffect(() => {
     if (!lkRoom) return
 
-    const handleData = (payload, _participant, _kind, topic) => {
+    const handleData = (payload, participant, _kind, topic) => {
       if (topic !== ROOM_SUBTITLE_TOPIC) return
+      if (participant && isExternalAiAgent(participant)) return
       try {
         const data = JSON.parse(new TextDecoder().decode(payload))
         if (!data?.text) return
