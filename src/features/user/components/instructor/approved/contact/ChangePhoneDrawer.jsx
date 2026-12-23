@@ -2,6 +2,8 @@ import React, { useState } from "react"
 import { ChevronDown, Info } from "lucide-react"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import Dropdown from "@/shared/components/ui/Dropdown"
+import TextInput from "@/shared/components/ui/inputs/TextInput"
+import { SETTINGS_LABEL_TEXT } from "@/shared/constants/settingsTokens"
 import { parsePhoneData, phonePrefixes } from "@/shared/constants/countriesOptions"
 import {
   useRequestPhoneChangeOtpMutation,
@@ -172,16 +174,19 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
     >
       <div className="flex flex-col gap-[18px]">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+          <span className={SETTINGS_LABEL_TEXT}>
             {ins.contactCurrentPhone || "Số điện thoại hiện tại"}
           </span>
           <div className={readonlyFieldClass}>{currentPhone || "—"}</div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+          <label
+            htmlFor={isVerifyStep ? undefined : "contact-new-phone"}
+            className={SETTINGS_LABEL_TEXT}
+          >
             {ins.contactNewPhone || "Số điện thoại mới"}
-          </span>
+          </label>
           {isVerifyStep ? (
             <>
               <div className={readonlyFieldClass}>{pendingPhone}</div>
@@ -191,7 +196,7 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start gap-2.5">
                 <Dropdown
                   options={phonePrefixes}
                   value={prefix}
@@ -207,14 +212,14 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
                       type="button"
                       onClick={toggle}
                       disabled={isRequesting}
-                      className={`flex h-11 w-[90px] shrink-0 items-center justify-between gap-2 rounded-[7px] border bg-white px-2.5 text-xs text-[#101828] transition-colors hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#242424] dark:text-white dark:hover:bg-[#2C2C2C] ${
+                      className={`flex h-11 min-h-[44px] sm:h-10 sm:min-h-[40px] min-w-[104px] shrink-0 items-center justify-between gap-2 rounded-[7px] border bg-white px-3 text-sm text-[#101828] transition-colors hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#242424] dark:text-white dark:hover:bg-[#2C2C2C] ${
                         shownValueError
                           ? "border-red-500 dark:border-red-400"
                           : "border-[#D0D5DD] dark:border-[#3F3F3F]"
                       }`}
                     >
                       {selectedOption?.icon}
-                      <span className="truncate">{prefix}</span>
+                      <span className="whitespace-nowrap shrink-0">{prefix}</span>
                       <ChevronDown
                         size={12}
                         className={`shrink-0 text-[#667085] dark:text-neutral-400 transition-transform duration-200 ${
@@ -224,7 +229,8 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
                     </button>
                   )}
                 />
-                <input
+                <TextInput
+                  id="contact-new-phone"
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
@@ -237,21 +243,21 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
                     setLocal(digitsOnly(event.target.value))
                     setValueError("")
                   }}
-                  className={`h-11 min-w-0 flex-1 rounded-[7px] border bg-white px-3 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#242424] dark:text-white dark:placeholder:text-neutral-500 dark:hover:bg-[#2C2C2C] dark:focus:border-red-400 ${
-                    shownValueError
-                      ? "border-red-500 dark:border-red-400"
-                      : "border-[#D0D5DD] dark:border-[#3F3F3F]"
-                  }`}
+                  focusVariant="settings"
+                  containerClassName="flex-1 min-w-0"
+                  error={shownValueError || undefined}
                 />
               </div>
-              {shownValueError && (
-                <p className="text-xs text-red-500 dark:text-red-400">
-                  {shownValueError}
-                </p>
-              )}
             </>
           )}
         </div>
+
+        {!isVerifyStep && (
+          <div className="flex items-start gap-2 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 p-3 text-xs leading-relaxed text-blue-800 dark:text-blue-200">
+            <Info size={15} className="mt-0.5 shrink-0" />
+            <span>{ins.changePhoneEmailOtpHint}</span>
+          </div>
+        )}
 
         {isVerifyStep ? (
           <>
@@ -263,10 +269,11 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
             </ContactHelper>
 
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-semibold text-[#101828] dark:text-white">
+              <label htmlFor="contact-phone-otp" className={SETTINGS_LABEL_TEXT}>
                 {ins.contactOtpLabel || "Nhập mã xác thực"}
-              </span>
+              </label>
               <OtpCodeInput
+                id="contact-phone-otp"
                 value={otp}
                 onChange={(next) => {
                   setOtp(next)
@@ -300,7 +307,7 @@ const ChangePhoneDrawer = ({ open, onClose, currentPhone, t }) => {
                 type="button"
                 onClick={handleResend}
                 disabled={isCoolingDown || isRequesting}
-                className={`self-start text-[11px] font-semibold transition-colors ${
+                className={`self-start inline-flex items-center min-h-[44px] sm:min-h-[40px] text-[11px] font-semibold transition-colors ${
                   isCoolingDown
                     ? "cursor-not-allowed text-[#98A2B3] dark:text-neutral-500"
                     : "text-[#F52235] hover:underline dark:text-red-400"

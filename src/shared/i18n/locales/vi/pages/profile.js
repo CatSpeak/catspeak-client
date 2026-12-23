@@ -692,6 +692,21 @@ export default {
     approvedDateOfBirthInvalid: "Ngày sinh không hợp lệ.",
     approvedDateOfBirthAge:
       "Bạn phải đủ 18 tuổi trở lên để đăng ký làm giáo viên.",
+    competencyHeadlinePlaceholder:
+      "Ví dụ: Giáo viên chuyên môn IELTS & Giao tiếp quốc tế",
+    competencyCertScoreDetailsPlaceholder:
+      "Điểm số chi tiết (VD: L: 9.0 · R: 9.0 · W: 8.0 · S: 8.0)",
+    competencyEduGradePlaceholder:
+      "Xếp loại / Bằng cấp (VD: Tốt nghiệp loại Giỏi)",
+    competencyExpYearsPlaceholder: "Số năm kinh nghiệm (VD: 3)",
+    competencyExpLocationPlaceholder: "Địa điểm (VD: Hà Nội, Việt Nam)",
+    competencyExpDescriptionPlaceholder:
+      "Mô tả công việc và đóng góp chi tiết...",
+    competencyMethodsDescriptionPlaceholder:
+      "Mô tả chi tiết phương pháp, kỹ thuật và cách tiếp cận trong giờ dạy...",
+    idCardUploadCta: "Nhấn để tải ảnh căn cước công dân",
+    idCardZoomAria: "Phóng to ảnh {side}",
+    credentialPreviewAria: "Xem chứng chỉ {name}",
   },
   friends: {
     teacher: "Giảng viên",

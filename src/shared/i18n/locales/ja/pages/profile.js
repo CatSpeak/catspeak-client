@@ -685,6 +685,19 @@ export default {
     approvedDateOfBirthInvalid: "生年月日が無効です。",
     approvedDateOfBirthAge:
       "教師として登録するには18歳以上である必要があります。",
+    competencyHeadlinePlaceholder: "例：IELTS・国際コミュニケーション専門教師",
+    competencyCertScoreDetailsPlaceholder:
+      "詳細スコア（例：L: 9.0 · R: 9.0 · W: 8.0 · S: 8.0）",
+    competencyEduGradePlaceholder: "成績・学位区分（例：優等で卒業）",
+    competencyExpYearsPlaceholder: "指導年数（例：3）",
+    competencyExpLocationPlaceholder: "勤務地（例：ベトナム・ハノイ）",
+    competencyExpDescriptionPlaceholder:
+      "担当業務や主な成果を詳しく記入してください...",
+    competencyMethodsDescriptionPlaceholder:
+      "授業での指導法・テクニック・アプローチを詳しく記入してください...",
+    idCardUploadCta: "クリックして身分証の写真をアップロード",
+    idCardZoomAria: "{side}の写真を拡大表示",
+    credentialPreviewAria: "証明書 {name} をプレビュー",
   },
   friends: {
     searchPlaceholder: "友達を検索...",

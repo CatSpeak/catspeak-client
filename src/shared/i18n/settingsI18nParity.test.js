@@ -125,6 +125,16 @@ const INSTRUCTOR_KEYS = [
   "fullNameKycNote",
   "approvedDateOfBirthInvalid",
   "approvedDateOfBirthAge",
+  "competencyHeadlinePlaceholder",
+  "competencyCertScoreDetailsPlaceholder",
+  "competencyEduGradePlaceholder",
+  "competencyExpYearsPlaceholder",
+  "competencyExpLocationPlaceholder",
+  "competencyExpDescriptionPlaceholder",
+  "competencyMethodsDescriptionPlaceholder",
+  "idCardUploadCta",
+  "idCardZoomAria",
+  "credentialPreviewAria",
 ]
 
 const COMMON_KEYS = [

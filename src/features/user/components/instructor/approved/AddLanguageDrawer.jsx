@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react"
+import React, { useId, useMemo, useState } from "react"
 import { isAllowedInstructorLevel } from "../../../utils/instructorLevels"
 import { getInstructorLevelLabel } from "../../../utils/instructorLevelLabels"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
@@ -31,8 +31,15 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
   const [level, setLevel] = useState("")
   const [certificate, setCertificate] = useState(null)
   const [submitError, setSubmitError] = useState("")
+  const languageFieldId = useId()
+  const levelFieldId = useId()
+  const certificateLabelId = useId()
 
-  const { data: languagesData } = useGetInstructorLanguagesQuery(undefined, {
+  const {
+    data: languagesData,
+    isLoading: isLoadingLanguages,
+    isFetching: isFetchingLanguages,
+  } = useGetInstructorLanguagesQuery(undefined, {
     skip: !open,
   })
 
@@ -85,8 +92,16 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
     setLevel("")
   }
 
+  const isLoadingOptions = Boolean(isLoadingLanguages || isFetchingLanguages)
+  const allLanguagesAdded =
+    !isLoadingOptions && languageOptions.length === 0
+
   const canSubmit =
-    Boolean(language) && Boolean(level) && Boolean(certificate) && !isLoading
+    !allLanguagesAdded &&
+    Boolean(language) &&
+    Boolean(level) &&
+    Boolean(certificate) &&
+    !isLoading
 
   const handleSubmit = async () => {
     if (!canSubmit) return
@@ -124,37 +139,69 @@ const AddLanguageDrawer = ({ open, onClose, excludedLanguages = [], t }) => {
       primaryDisabled={!canSubmit}
     >
       <div className="flex flex-col gap-4">
+        {allLanguagesAdded && (
+          <div
+            role="status"
+            className="rounded-lg border border-dashed border-slate-300 dark:border-neutral-600 bg-slate-50 dark:bg-[#242424] p-4 text-sm text-slate-600 dark:text-neutral-300"
+          >
+            {ins.addLanguageAllAdded ||
+              "You have added all available languages."}
+          </div>
+        )}
+
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+          <label
+            htmlFor={languageFieldId}
+            className="text-xs font-semibold text-[#101828] dark:text-white"
+          >
             {ins.approvedLanguageCol || "Ngôn ngữ"}
-          </span>
-          <FormSelect
-            value={language}
-            options={languageOptions}
-            onChange={handleLanguageChange}
-            placeholder={ins.languageSelectPlaceholder || "Chọn ngôn ngữ"}
-            disabled={isLoading}
-          />
+          </label>
+          <div
+            id={languageFieldId}
+            className="min-h-[44px] sm:min-h-[40px]"
+          >
+            <FormSelect
+              value={language}
+              options={languageOptions}
+              onChange={handleLanguageChange}
+              placeholder={ins.languageSelectPlaceholder || "Chọn ngôn ngữ"}
+              disabled={isLoading || isLoadingLanguages}
+            />
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+          <label
+            htmlFor={levelFieldId}
+            className="text-xs font-semibold text-[#101828] dark:text-white"
+          >
             {ins.approvedLevelCol || "Trình độ"}
-          </span>
-          <FormSelect
-            value={level}
-            options={levelOptions}
-            onChange={setLevel}
-            placeholder={ins.languageLevelPlaceholder || "Chọn trình độ"}
-            disabled={isLoading || !language}
-          />
+          </label>
+          <div id={levelFieldId} className="min-h-[44px] sm:min-h-[40px]">
+            <FormSelect
+              value={level}
+              options={levelOptions}
+              onChange={setLevel}
+              placeholder={ins.languageLevelPlaceholder || "Chọn trình độ"}
+              disabled={isLoading || !language}
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+        <div
+          className="flex flex-col gap-2"
+          role="group"
+          aria-labelledby={certificateLabelId}
+        >
+          <span
+            id={certificateLabelId}
+            className="text-xs font-semibold text-[#101828] dark:text-white"
+          >
             {ins.languageCertificateLabel || "Chứng chỉ / Bằng cấp"}
           </span>
-          <CertificateField onChange={setCertificate} t={t} />
+          <div className="min-h-[44px] sm:min-h-[40px]">
+            <CertificateField onChange={setCertificate} t={t} />
+          </div>
         </div>
 
         {submitError && (

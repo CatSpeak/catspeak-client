@@ -649,6 +649,18 @@ export default {
     fullNameKycNote: "请填写与身份证件一致的姓名。",
     approvedDateOfBirthInvalid: "出生日期无效。",
     approvedDateOfBirthAge: "您必须年满 18 周岁才能注册成为教师。",
+    competencyHeadlinePlaceholder: "例如：雅思与国际交流专业教师",
+    competencyCertScoreDetailsPlaceholder:
+      "详细成绩（例如：L: 9.0 · R: 9.0 · W: 8.0 · S: 8.0）",
+    competencyEduGradePlaceholder: "等级 / 学位评价（例如：优秀毕业）",
+    competencyExpYearsPlaceholder: "教学年限（例如：3）",
+    competencyExpLocationPlaceholder: "地点（例如：越南河内）",
+    competencyExpDescriptionPlaceholder: "详细描述工作内容与主要贡献...",
+    competencyMethodsDescriptionPlaceholder:
+      "详细描述您的教学方法、技巧与课堂思路...",
+    idCardUploadCta: "点击上传身份证照片",
+    idCardZoomAria: "放大查看{side}照片",
+    credentialPreviewAria: "预览证书 {name}",
   },
   friends: {
     filter: "筛选",

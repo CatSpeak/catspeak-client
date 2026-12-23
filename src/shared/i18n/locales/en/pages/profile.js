@@ -690,6 +690,21 @@ export default {
     approvedDateOfBirthInvalid: "Invalid date of birth.",
     approvedDateOfBirthAge:
       "You must be at least 18 years old to register as a teacher.",
+    competencyHeadlinePlaceholder:
+      "e.g., IELTS & International Communication Teacher",
+    competencyCertScoreDetailsPlaceholder:
+      "Score details (e.g., L: 9.0 · R: 9.0 · W: 8.0 · S: 8.0)",
+    competencyEduGradePlaceholder:
+      "Grade / honors (e.g., Graduated with Distinction)",
+    competencyExpYearsPlaceholder: "Years of experience (e.g., 3)",
+    competencyExpLocationPlaceholder: "Location (e.g., Hanoi, Vietnam)",
+    competencyExpDescriptionPlaceholder:
+      "Describe your responsibilities and key contributions...",
+    competencyMethodsDescriptionPlaceholder:
+      "Describe your teaching methods, techniques, and classroom approach...",
+    idCardUploadCta: "Click to upload ID card photo",
+    idCardZoomAria: "Zoom {side} photo",
+    credentialPreviewAria: "Preview certificate {name}",
   },
   friends: {
     teacher: "Teacher",

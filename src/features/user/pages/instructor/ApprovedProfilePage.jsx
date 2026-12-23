@@ -1,4 +1,6 @@
 import React, { useMemo, useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import { ExternalLink } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   useGetInstructorProfileQuery,
@@ -23,6 +25,9 @@ import UpdateLanguageDrawer from "@/features/user/components/instructor/approved
 import RequestDetailDrawer from "@/features/user/components/instructor/approved/RequestDetailDrawer"
 import CompetencyCard from "@/features/user/components/instructor/approved/CompetencyCard"
 import CompetencyDrawer from "@/features/user/components/instructor/approved/CompetencyDrawer"
+import ProfileCompletionBar from "@/features/user/components/instructor/approved/ProfileCompletionBar"
+import { useGetUserProfileQuery } from "@/store/api/userApi"
+import { SETTINGS_PAGE_WIDE_COL } from "@/shared/constants/settingsTokens"
 import { useGetInstructorCompetencyQuery } from "@/store/api/instructorApi"
 import {
   fileNameFromUrl,
@@ -77,7 +82,7 @@ const ApprovedProfilePage = () => {
   const [updateLanguageSession, setUpdateLanguageSession] = useState(0)
   const [viewRequestId, setViewRequestId] = useState(null)
   const [viewRequestSession, setViewRequestSession] = useState(0)
-  const [videoViewerOpen, setVideoViewerOpen] = useState(false)
+  const [viewerMedia, setViewerMedia] = useState(null)
   const [confirmRemoveVideo, setConfirmRemoveVideo] = useState(false)
   const [videoMeta, setVideoMeta] = useState(null)
   const [competencyDrawerOpen, setCompetencyDrawerOpen] = useState(false)
@@ -104,6 +109,7 @@ const ApprovedProfilePage = () => {
 
   const { data: bankAccountsData } = useGetInstructorBankAccountsQuery()
   const { data: competencyData } = useGetInstructorCompetencyQuery()
+  const { data: userProfileData } = useGetUserProfileQuery()
 
   const profile = useMemo(
     () => instructorData?.data || instructorData || null,
@@ -144,11 +150,96 @@ const ApprovedProfilePage = () => {
     return Array.from(names)
   }, [profile, requests])
 
+  const userProfile = userProfileData?.data ?? userProfileData ?? null
+  const isEmailVerified = Boolean(
+    userProfile?.isEmailVerified ??
+      userProfile?.IsEmailVerified ??
+      profile?.isEmailVerified ??
+      profile?.IsEmailVerified ??
+      false,
+  )
+
   const isIdCardVerified = pick(profile, "isIdCardVerified", "IsIdCardVerified")
   const showIdCardUpdatedNote = idCardUpdated || isIdCardVerified === false
   const videoUrl = pick(profile, "introVideoUrl", "IntroVideoUrl")
 
-  const handleEditPersonalInfo = () => {}
+  const publicSlug =
+    competencyData?.slug ||
+    competencyData?.data?.slug ||
+    profile?.slug ||
+    profile?.accountId ||
+    profile?.id
+  const publicProfileUrl = publicSlug
+    ? `/explore/teachers/${publicSlug}`
+    : "/explore/teachers"
+
+  const completionItems = (() => {
+    const hasText = (value) => Boolean(String(value ?? "").trim())
+    const comp = competencyData?.data ?? competencyData ?? {}
+    const hasListItems = (...values) =>
+      values.some((value) => {
+        if (!value) return false
+        if (Array.isArray(value)) return value.length > 0
+        if (typeof value === "string") return safeParseArray(value).length > 0
+        return false
+      })
+    const methods = comp.teachingMethods ?? comp.TeachingMethods
+    const tags = Array.isArray(methods)
+      ? methods
+      : (methods?.tags ?? methods?.Tags)
+    const hasCompetencies =
+      hasText(pick(comp, "headline", "Headline")) ||
+      hasText(pick(comp, "teachingMotto", "TeachingMotto")) ||
+      hasListItems(comp.education, comp.Education) ||
+      hasListItems(comp.experience, comp.Experience) ||
+      hasListItems(comp.certificates, comp.Certificates) ||
+      hasListItems(tags)
+    const scrollTo = (id) =>
+      document.getElementById(id)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      })
+    const hasIdCardPhotos = Boolean(
+      (profile?.idCardFrontUrl || profile?.IdCardFrontUrl) &&
+        (profile?.idCardBackUrl || profile?.IdCardBackUrl),
+    )
+
+    return [
+      {
+        key: "introduction",
+        label: ins.completionIntroduction || "Self-introduction",
+        completed: hasText(profile?.introduction ?? profile?.Introduction),
+        onAction: () => scrollTo("instructor-personal-info"),
+      },
+      {
+        key: "bankAccount",
+        label: ins.completionBankAccount || "Bank account",
+        completed: Boolean(
+          bankAccount?.accountNumber || bankAccount?.AccountNumber,
+        ),
+        onAction: () => handleChangeBank(),
+      },
+      {
+        key: "idCard",
+        label: ins.completionIdCard || "ID Card",
+        completed: Boolean(isIdCardVerified || hasIdCardPhotos),
+        onAction: () => handleUpdateIdCard(),
+      },
+      {
+        key: "introVideo",
+        label: ins.completionIntroVideo || "Intro video",
+        completed: Boolean(videoUrl),
+        onAction: () => scrollTo("instructor-video-card"),
+      },
+      {
+        key: "competencies",
+        label: ins.completionCompetencies || "Competencies & Certificates",
+        completed: hasCompetencies,
+        onAction: () => handleEditCompetency(),
+      },
+    ]
+  })()
+
   const openContactDrawer = (which) => {
     setContactSession((session) => session + 1)
     setContactDrawer(which)
@@ -182,7 +273,14 @@ const ApprovedProfilePage = () => {
     setViewRequestId(null)
     refetchRequests()
   }
-  const handlePlayVideo = () => setVideoViewerOpen(true)
+  const handlePlayVideo = () => {
+    if (!videoUrl) return
+    setViewerMedia({
+      mediaUrl: videoUrl,
+      mediaType: "Video",
+      fileName: fileNameFromUrl(videoUrl),
+    })
+  }
   const handleReplaceVideo = () => videoInputRef.current?.click()
   const handleRemoveVideo = () => setConfirmRemoveVideo(true)
   const handleEditCompetency = () => {
@@ -274,23 +372,34 @@ const ApprovedProfilePage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle>{t.nav?.instructor || "Hồ sơ giáo viên"}</PageTitle>
+    <div className={`${SETTINGS_PAGE_WIDE_COL} flex flex-col gap-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>{t.nav?.instructor || "Hồ sơ giáo viên"}</PageTitle>
+        <Link
+          to={publicProfileUrl}
+          className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 rounded-lg border border-[#E2E2E2] bg-white px-4 text-sm font-medium text-[#111827] transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-white dark:hover:bg-[#2A2A2A]"
+        >
+          <span>{ins.viewPublicProfile || "View Public Profile"}</span>
+          <ExternalLink size={15} aria-hidden="true" />
+        </Link>
+      </div>
+
+      <ProfileCompletionBar items={completionItems} t={t} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[480fr_757fr] [&>*]:min-w-0">
-        <PersonalInfoCard
-          profile={profile}
-          t={t}
-          onEdit={handleEditPersonalInfo}
-        />
+        <div id="instructor-personal-info" className="min-w-0 scroll-mt-4">
+          <PersonalInfoCard profile={profile} t={t} />
+        </div>
         <VerificationCard
           profile={profile}
           bankAccount={bankAccount}
           t={t}
+          isEmailVerified={isEmailVerified}
           onChangeEmail={handleChangeEmail}
           onChangePhone={handleChangePhone}
           onChangeBank={handleChangeBank}
           onUpdateIdCard={handleUpdateIdCard}
+          onPreviewImage={(media) => setViewerMedia(media)}
           showIdCardUpdated={showIdCardUpdatedNote}
         />
       </div>
@@ -308,18 +417,19 @@ const ApprovedProfilePage = () => {
         onViewRequest={handleViewRequest}
       />
 
-      <VideoCard
-        profile={profile}
-        t={t}
-        videoMeta={videoMeta}
-        onPlay={handlePlayVideo}
-        onReplace={handleReplaceVideo}
-        onRemove={handleRemoveVideo}
-      />
+      <div id="instructor-video-card" className="min-w-0 scroll-mt-4">
+        <VideoCard
+          profile={profile}
+          t={t}
+          videoMeta={videoMeta}
+          onPlay={handlePlayVideo}
+          onReplace={handleReplaceVideo}
+          onRemove={handleRemoveVideo}
+        />
+      </div>
 
       <CompetencyCard
         competencyData={competencyData}
-        profile={profile}
         t={t}
         onEdit={handleEditCompetency}
       />
@@ -377,6 +487,11 @@ const ApprovedProfilePage = () => {
         onClose={() => setUpdateLanguageTarget(null)}
         language={updateLanguageTarget?.language}
         currentLevel={updateLanguageTarget?.level}
+        currentCredentialUrl={
+          updateLanguageTarget
+            ? updateLanguageTarget.credentialUrl || currentCredentialUrl || null
+            : null
+        }
         t={t}
       />
       <RequestDetailDrawer
@@ -414,14 +529,10 @@ const ApprovedProfilePage = () => {
         isPending={isRemovingVideo}
       />
 
-      {videoViewerOpen && videoUrl && (
+      {viewerMedia && (
         <MediaViewerModal
-          media={{
-            mediaUrl: videoUrl,
-            mediaType: "Video",
-            fileName: fileNameFromUrl(videoUrl),
-          }}
-          onClose={() => setVideoViewerOpen(false)}
+          media={viewerMedia}
+          onClose={() => setViewerMedia(null)}
         />
       )}
     </div>

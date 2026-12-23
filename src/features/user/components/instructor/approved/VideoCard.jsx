@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react"
 import { MoreVertical, Play, UploadCloud } from "lucide-react"
 import FluentCard from "@/shared/components/ui/FluentCard"
+import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
 import {
   fileNameFromUrl,
   formatBytes,
@@ -61,12 +62,14 @@ const VideoCard = ({
 
   return (
     <FluentCard
-      rounded="rounded-[10px]"
+      rounded="rounded-xl"
       padding="px-5 py-3.5"
-      className="!justify-start gap-2.5"
+      className={`${SETTINGS_CARD_CLASS} !justify-start gap-2.5`}
     >
       <h2 className="text-[15px] font-semibold text-[#101828] dark:text-white">
-        {ins.uploadVideo || "Tải video giới thiệu bản thân"}
+        {videoUrl
+          ? ins.videoUploadedTitle || "Current intro video"
+          : ins.uploadVideo || "Upload intro video"}
       </h2>
 
       {videoUrl ? (
@@ -75,7 +78,7 @@ const VideoCard = ({
             type="button"
             onClick={onPlay}
             aria-label={ins.videoLabel || "Video"}
-            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[7px] bg-[#17302D] text-white transition-opacity hover:opacity-90"
+            className="flex h-[42px] w-[42px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[7px] bg-[#17302D] text-white transition-opacity hover:opacity-90 sm:min-h-[36px] sm:min-w-[36px]"
           >
             <Play size={18} fill="currentColor" />
           </button>
@@ -96,7 +99,7 @@ const VideoCard = ({
               aria-label={ins.approvedOptions || "Tùy chọn"}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[#101828] transition-colors hover:bg-[#F2F4F7] dark:text-neutral-200 dark:hover:bg-[#2C2C2C]"
+              className="flex h-8 w-8 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#101828] transition-colors hover:bg-[#F2F4F7] dark:text-neutral-200 dark:hover:bg-[#2C2C2C] sm:min-h-[36px] sm:min-w-[36px]"
             >
               <MoreVertical size={18} />
             </button>
@@ -112,7 +115,7 @@ const VideoCard = ({
                     setMenuOpen(false)
                     onReplace?.()
                   }}
-                  className="block w-full px-4 py-2 text-left text-sm text-[#101828] transition-colors hover:bg-[#F9FAFB] dark:text-neutral-100 dark:hover:bg-[#2C2C2C]"
+                  className="flex min-h-[44px] w-full items-center px-4 py-2 text-left text-sm text-[#101828] transition-colors hover:bg-[#F9FAFB] dark:text-neutral-100 dark:hover:bg-[#2C2C2C] sm:min-h-[36px]"
                 >
                   {ins.approvedReplaceVideo || "Thay video"}
                 </button>
@@ -123,7 +126,7 @@ const VideoCard = ({
                     setMenuOpen(false)
                     onRemove?.()
                   }}
-                  className="block w-full px-4 py-2 text-left text-sm text-[#F52235] transition-colors hover:bg-[#FEF3F2] dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  className="flex min-h-[44px] w-full items-center px-4 py-2 text-left text-sm text-[#F52235] transition-colors hover:bg-[#FEF3F2] dark:text-rose-400 dark:hover:bg-rose-950/40 sm:min-h-[36px]"
                 >
                   {ins.approvedDeleteVideo || "Xóa video"}
                 </button>
@@ -135,12 +138,16 @@ const VideoCard = ({
         <button
           type="button"
           onClick={onReplace}
-          className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[7px] border border-dashed border-[#D0D5DD] py-6 text-center text-sm text-[#667085] transition-colors hover:border-[#990011] hover:bg-[#990011]/5 dark:border-[#3F3F3F] dark:text-neutral-300 dark:hover:border-red-400 dark:hover:bg-red-950/20"
+          className="flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-[7px] border border-dashed border-[#D0D5DD] py-6 text-center text-sm text-[#667085] transition-colors hover:border-[#990011] hover:bg-[#990011]/5 dark:border-[#3F3F3F] dark:text-neutral-300 dark:hover:border-red-400 dark:hover:bg-red-950/20"
         >
           <UploadCloud size={22} className="text-[#667085] dark:text-neutral-400" />
           <span>{ins.approvedNoVideo || "Chưa có video giới thiệu"}</span>
           <span className="text-xs font-semibold text-[#990011] dark:text-red-400">
             {ins.approvedUploadVideo || "Chọn video"}
+          </span>
+          <span className="text-xs text-slate-600 dark:text-neutral-300">
+            {ins.videoDropzoneGuidance ||
+              "MP4 or MOV · Max 50MB · 60–90 seconds"}
           </span>
         </button>
       )}
