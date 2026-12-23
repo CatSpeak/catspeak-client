@@ -1,11 +1,24 @@
+import { MemoryRouter } from "react-router-dom"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
+import { LanguageContext } from "@/shared/context/LanguageContext"
 import MainHeader from "./MainHeader"
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
-  Link: ({ children }) => <a href="/">{children}</a>,
+  Link: ({ children, to, ...props }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
   useLocation: () => ({ pathname: "/zh/cat-speak/learning-path" }),
+}))
+
+vi.mock("@/shared/context/presenceContext", () => ({
+  useGlobalPresence: () => ({
+    onlineCounts: { chinese: 42 },
+    activeLanguageCode: "zh",
+  }),
 }))
 
 vi.mock("@/features/auth", () => ({
@@ -29,5 +42,41 @@ describe("MainHeader learning path title", () => {
     expect(html).toContain("Lộ trình 5 ngày")
     expect(html).toContain("text-gray-900 dark:text-white")
     expect(html).toContain("dark:text-[#FF7A8A]")
+  })
+
+  it("keeps accessible mobile touch targets and tight right-cluster gap", () => {
+    const html = renderToStaticMarkup(<MainHeader />)
+
+    expect(html).toContain("!h-11 !w-11")
+    expect(html).toMatch(/<a href="\/"[^>]*min-h-\[44px\]/)
+    expect(html).toContain("gap-0.5 sm:gap-1.5")
+  })
+
+  it("renders compact online presence with localized accessibility text and 2xl suffix", async () => {
+    const { default: OnlinePresence } = await vi.importActual(
+      "./OnlinePresence",
+    )
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <OnlinePresence />
+      </MemoryRouter>,
+    )
+
+    expect(html).toContain(">42<")
+    expect(html).toContain('title="42 đang trực tuyến"')
+    expect(html).toContain('aria-label="42 đang trực tuyến"')
+    expect(html).toContain("bg-green-500")
+    expect(html).toContain("hidden 2xl:inline")
+
+    const englishHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <LanguageContext.Provider value={{ language: "en", t: {} }}>
+          <OnlinePresence />
+        </LanguageContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(englishHtml).toContain('title="42 online"')
+    expect(englishHtml).not.toContain("đang trực tuyến")
   })
 })

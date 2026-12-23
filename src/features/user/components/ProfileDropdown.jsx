@@ -737,7 +737,7 @@ const ProfileDropdown = () => {
   )
 
   return (
-    <div className="relative h-12 w-12" ref={menuRef}>
+    <div className="relative h-11 w-11 sm:h-12 sm:w-12" ref={menuRef}>
       {isLoading ? (
         <div className="flex h-10 w-10 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#7A7574]" />
@@ -746,6 +746,7 @@ const ProfileDropdown = () => {
         <IconButton
           onClick={handleToggleMenu}
           variant="ghost"
+          className="!h-11 !w-11 sm:!h-12 sm:!w-12"
           innerClassName="overflow-hidden rounded-full"
           aria-expanded={isOpen}
           aria-haspopup="true"

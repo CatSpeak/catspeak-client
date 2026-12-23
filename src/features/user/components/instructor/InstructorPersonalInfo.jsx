@@ -176,6 +176,7 @@ const InstructorPersonalInfo = ({
               {ins.nationality || "Quốc tịch"}
             </label>
             <Dropdown
+              fullWidth
               options={countryOptions}
               value={formData.nationality}
               onChange={(val) => onChange({ target: { name: "nationality", value: val } })}

@@ -291,6 +291,8 @@ export default {
     sending: "发送中...",
     closeDialog: "关闭对话框",
     imageLoadError: "无法加载图片",
+    showPassword: "显示密码",
+    hidePassword: "隐藏密码",
   },
   learnerDashboard: {
     purchases: {

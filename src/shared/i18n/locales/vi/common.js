@@ -297,6 +297,8 @@ export default {
     sending: "Đang gửi...",
     closeDialog: "Đóng hộp thoại",
     imageLoadError: "Không thể tải hình ảnh",
+    showPassword: "Hiển thị mật khẩu",
+    hidePassword: "Ẩn mật khẩu",
   },
   learnerDashboard: {
     purchases: {

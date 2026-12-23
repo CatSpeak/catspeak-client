@@ -297,6 +297,8 @@ export default {
     sending: "送信中...",
     closeDialog: "ダイアログを閉じる",
     imageLoadError: "画像を読み込めません",
+    showPassword: "パスワードを表示",
+    hidePassword: "パスワードを隠す",
   },
   learnerDashboard: {
     purchases: {

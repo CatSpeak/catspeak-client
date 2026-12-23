@@ -730,30 +730,40 @@ const DatePicker = ({
                                       currentViewDate.month() ===
                                         today.month() &&
                                       currentViewDate.year() === today.year()
+                                    const normalizedColor = String(
+                                      color || "",
+                                    )
+                                      .trim()
+                                      .toLowerCase()
+                                    const isBrandColor =
+                                      !normalizedColor ||
+                                      normalizedColor === "#990011" ||
+                                      normalizedColor === "#72000d"
+                                    const isTodayHighlight =
+                                      isToday && !isSelected && !isDisabled
 
                                     return (
                                       <button
                                         type="button"
                                         key={item.key}
                                         disabled={isDisabled}
+                                        data-today={
+                                          isToday ? "true" : undefined
+                                        }
                                         onClick={() =>
                                           handleSelectDate(item.day)
                                         }
                                         className={`
                                           w-8 h-8 flex items-center justify-center text-[13px] rounded-md mx-auto transition-colors font-medium
-                                          ${isDisabled ? "text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50" : isSelected ? "text-white font-bold hover:brightness-90" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#2A2A2A]"}
+                                          ${isDisabled ? "text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50" : isSelected ? "text-white font-bold hover:brightness-90" : isTodayHighlight ? (isBrandColor ? "border border-[#990011] dark:border-red-400 text-[#990011] dark:text-red-300 bg-[#990011]/5 dark:bg-red-500/15 font-semibold hover:bg-[#990011]/10 dark:hover:bg-red-500/20" : "border text-gray-800 dark:text-red-200 bg-[#990011]/5 dark:bg-red-500/15 font-semibold hover:bg-[#990011]/10 dark:hover:bg-red-500/20") : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#2A2A2A]"}
                                         `}
                                         style={{
                                           ...(isSelected && !isDisabled
                                             ? { backgroundColor: color }
                                             : {}),
-                                          ...(isToday &&
-                                          !isSelected &&
-                                          !isDisabled
-                                            ? {
-                                                border: `1px solid ${color}`,
-                                                color: color,
-                                              }
+                                          ...(isTodayHighlight &&
+                                          !isBrandColor
+                                            ? { borderColor: color }
                                             : {}),
                                         }}
                                       >

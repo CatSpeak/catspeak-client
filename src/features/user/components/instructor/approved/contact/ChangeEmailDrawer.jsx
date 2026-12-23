@@ -1,7 +1,9 @@
 import React, { useState } from "react"
 import { useDispatch } from "react-redux"
 import { useNavigate } from "react-router-dom"
-import { Eye, EyeOff, Info } from "lucide-react"
+import { Info } from "lucide-react"
+import PasswordToggleButton from "@/shared/components/ui/inputs/PasswordToggleButton"
+import { SETTINGS_INPUT_BASE } from "@/shared/constants/settingsTokens"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
   useRequestEmailChangeOtpMutation,
@@ -224,16 +226,15 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
                 disabled={isRequesting}
                 placeholder={ins.contactCurrentPasswordPlaceholder || "Nhập mật khẩu hiện tại..."}
                 onChange={(event) => setCurrentPassword(event.target.value)}
-                className="h-11 w-full rounded-[7px] border border-[#D0D5DD] bg-white px-3.5 pr-11 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-red-400"
+                className={`${SETTINGS_INPUT_BASE} pr-12`}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#667085] dark:text-neutral-400"
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <PasswordToggleButton
+                visible={showPassword}
+                onToggle={() => setShowPassword((prev) => !prev)}
+                disabled={isRequesting}
+                iconSize={18}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2"
+              />
             </div>
             <ContactHelper>
               {ins.contactCurrentPasswordHint ||

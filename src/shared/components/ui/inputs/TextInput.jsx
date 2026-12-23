@@ -1,7 +1,13 @@
 import React, { useState, forwardRef, useRef, useEffect } from "react"
 import { colors } from "@/shared/utils/colors"
-import { Eye, EyeOff } from "lucide-react"
 import Label from "@/shared/components/ui/Label"
+import PasswordToggleButton from "@/shared/components/ui/inputs/PasswordToggleButton"
+import {
+  SETTINGS_CONTROL_HEIGHT,
+  SETTINGS_CONTROL_RADIUS,
+  SETTINGS_FOCUS_WITHIN,
+  SETTINGS_INPUT_TEXT,
+} from "@/shared/constants/settingsTokens"
 
 /**
  * TextInput component.
@@ -44,12 +50,15 @@ const TextInput = forwardRef(
       floatingLabel = false,
       required = false,
       disabled = false,
+      focusVariant = "default",
       ...props
     },
     ref,
   ) => {
     const [isPasswordVisible, setIsPasswordVisible] = useState(false)
     const isPassword = type === "password"
+    const isSettings = focusVariant === "settings"
+    const togglePasswordVisibility = () => setIsPasswordVisible((prev) => !prev)
     const inputType = isPassword
       ? isPasswordVisible
         ? "text"
@@ -65,9 +74,10 @@ const TextInput = forwardRef(
       "rounded-full": multiline ? "rounded-2xl" : "rounded-full",
     }
 
-    const radiusClass = Object.hasOwn(variantClasses, variant)
+    const baseRadiusClass = Object.hasOwn(variantClasses, variant)
       ? variantClasses[variant]
       : "rounded-xl"
+    const radiusClass = isSettings ? SETTINGS_CONTROL_RADIUS : baseRadiusClass
 
     const errorClass = error
       ? "!border-red-500 focus-within:!border-red-500 hover:!border-red-500 animate-shake"
@@ -87,7 +97,14 @@ const TextInput = forwardRef(
       ? "min-h-14 min-h-[56px]"
       : hasCustomHeight
         ? ""
-        : "h-14 min-h-[56px]"
+        : isSettings
+          ? SETTINGS_CONTROL_HEIGHT
+          : "h-14 min-h-[56px]"
+    const focusClass = isSettings
+      ? error
+        ? ""
+        : SETTINGS_FOCUS_WITHIN
+      : "focus-within:border-[var(--focus-color)] hover:border-[var(--focus-color)]"
 
     const hasDarkBg = className
       .split(" ")
@@ -126,11 +143,11 @@ const TextInput = forwardRef(
 
     const containerClassNameCompiled = `group/input relative flex w-full ${
       multiline ? "items-start" : "items-center"
-    } py-1 ${containerPaddingLeft} ${containerPaddingRight} gap-1 ${bgClass} text-gray-900 dark:text-white border border-border dark:border-[#3F3F3F] transition-all duration-200 focus-within:border-[var(--focus-color)] hover:border-[var(--focus-color)] has-[:disabled]:opacity-60 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-border ${radiusClass} ${errorClass} ${heightClass} ${className}`
+    } py-1 ${containerPaddingLeft} ${containerPaddingRight} gap-1 ${bgClass} text-gray-900 dark:text-white border border-border dark:border-[#3F3F3F] transition-all duration-200 ${focusClass} has-[:disabled]:opacity-60 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-border ${radiusClass} ${errorClass} ${heightClass} ${className}`
 
     const inputClassesCompiled = `flex-1 min-w-0 bg-transparent p-0 text-gray-900 dark:text-white placeholder-[var(--placeholder-color)] dark:placeholder-[#AAAAAA] outline-none border-none focus:outline-none focus:ring-0 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-ms-reveal]:hidden [&::-ms-clear]:hidden ${
       multiline ? "resize-none overflow-y-auto max-h-[140px]" : "h-full"
-    } ${floatingLabel ? "peer placeholder-transparent" : ""}`
+    } ${floatingLabel ? "peer placeholder-transparent" : ""} ${isSettings ? SETTINGS_INPUT_TEXT : ""}`
 
     const internalRef = useRef(null)
     const setRefs = (node) => {
@@ -237,15 +254,13 @@ const TextInput = forwardRef(
 
           {/* Right Adornments */}
           {isPassword && (
-            <button
-              type="button"
-              onClick={() => setIsPasswordVisible(!isPasswordVisible)}
-              className="shrink-0 flex items-center justify-center p-2 rounded-full text-secondary dark:text-[#AAAAAA] hover:text-[#333] dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#3D3D3D] transition-colors"
-              tabIndex={-1}
-              aria-label={isPasswordVisible ? "Hide password" : "Show password"}
-            >
-              {isPasswordVisible ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
+            <PasswordToggleButton
+              visible={isPasswordVisible}
+              onToggle={togglePasswordVisibility}
+              disabled={disabled}
+              iconSize={isSettings ? 18 : 20}
+              tabIndex={isSettings ? 0 : -1}
+            />
           )}
 
           {RightIcon && !rightContent && !isPassword && (

@@ -57,6 +57,7 @@ const AccountPersonalInfoSection = ({
                 </Label>
 
                 <Dropdown
+                  fullWidth
                   options={countryOptions}
                   value={formData.country}
                   onChange={(val) => onCountryChange(val)}

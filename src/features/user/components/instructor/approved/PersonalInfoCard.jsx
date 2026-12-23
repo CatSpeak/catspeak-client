@@ -289,6 +289,7 @@ const PersonalInfoCard = ({ profile, t }) => {
           </Row>
           <Row icon={<Globe size={20} />} label={ins.nationality || "Quốc tịch"}>
             <Dropdown
+              fullWidth
               options={countryOptions}
               value={form.nationality}
               onChange={(value) => handleChange("nationality", value)}
@@ -296,7 +297,7 @@ const PersonalInfoCard = ({ profile, t }) => {
               enableSearch
               searchPlaceholder={ins.searchCountry || "Tìm kiếm quốc gia..."}
               placeholder={ins.selectNationality || "Chọn quốc tịch"}
-              dropdownClassName="w-full min-w-[260px]"
+              dropdownClassName="w-full"
               trigger={(isOpen, selectedOption, toggle) => (
                 <button
                   type="button"

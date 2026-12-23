@@ -416,7 +416,11 @@ const Dropdown = ({
       aria-haspopup="listbox"
       aria-expanded={isOpen}
       className={`group/dropdown-trigger relative outline-none flex items-center ${wrapperHeight} ${
-        fitContent ? "w-auto min-w-fit max-w-full inline-flex" : "w-full"
+        fullWidth
+          ? "w-full"
+          : fitContent
+            ? "w-auto min-w-fit max-w-full inline-flex"
+            : "w-full"
       } ${
         isInteractive
           ? "cursor-pointer"
@@ -458,14 +462,13 @@ const Dropdown = ({
       ? "left-1/2"
       : "left-0"
 
-  const resolvedDropdownClassName =
-    dropdownClassName !== undefined
+  const resolvedDropdownClassName = fullWidth
+    ? `!w-full !min-w-0 !max-w-none ${dropdownClassName ?? ""}`.trim()
+    : dropdownClassName !== undefined
       ? dropdownClassName
-      : fullWidth
-        ? "!w-full !min-w-0 !max-w-none"
-        : fitContent
-          ? "w-max min-w-[200px] max-w-[min(480px,calc(100vw-32px))]"
-          : "min-w-[260px] max-w-[260px]"
+      : fitContent
+        ? "w-max min-w-[200px] max-w-[min(480px,calc(100vw-32px))]"
+        : "min-w-[260px] max-w-[260px]"
 
   return (
     <div

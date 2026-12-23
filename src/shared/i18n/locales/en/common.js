@@ -296,6 +296,8 @@ export default {
     sending: "Sending...",
     closeDialog: "Close dialog",
     imageLoadError: "Unable to load image",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
   },
   learnerDashboard: {
     purchases: {
