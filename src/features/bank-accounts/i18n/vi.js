@@ -23,7 +23,9 @@ export default {
     registerInstructorBtn: "Đăng ký Giáo viên ngay",
     errorLoadList: "Không thể tải danh sách tài khoản ngân hàng",
     retryBtn: "Thử lại",
+    setAsDefaultAria: "Đặt {bank} ({number}) làm tài khoản mặc định",
     modal: {
+      stepLabel: "Tiến trình thêm tài khoản ngân hàng",
       stepEnterDetails: "1. Nhập thông tin",
       stepConfirm: "2. Xác nhận",
       stepVerifyOtp: "3. Xác thực OTP",
@@ -38,6 +40,7 @@ export default {
       verifiedOwnerTitle: "Tên chủ tài khoản đã xác thực",
       helperErrorText: "Không thể tự động tra cứu tên chủ tài khoản lúc này. Bạn vẫn có thể tiếp tục thêm tài khoản.",
       defaultCheckboxLabel: "Đặt làm tài khoản mặc định nhận thanh toán",
+      defaultCheckboxLabelMember: "Đặt làm tài khoản ngân hàng mặc định",
       accountHolderLabel: "Tên chủ tài khoản",
       accountHolderPlaceholder: "Nhập tên chủ tài khoản (ví dụ: NGUYEN VAN A)",
       errorAccountHolder: "Vui lòng nhập tên chủ tài khoản",

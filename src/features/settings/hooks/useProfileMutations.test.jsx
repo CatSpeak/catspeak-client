@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const updateProfile = vi.hoisted(() => vi.fn())
+const updateSecurity = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
 
@@ -13,7 +14,7 @@ vi.mock("@/store/api/userApi", () => ({
   useUpdateUserProfileMutation: () => [updateProfile, { isLoading: false }],
   useRequestUserProfileOtpMutation: () => [vi.fn(), { isLoading: false }],
   useUpdateAvatarMutation: () => [vi.fn()],
-  useUpdateSecurityProfileMutation: () => [vi.fn(), { isLoading: false }],
+  useUpdateSecurityProfileMutation: () => [updateSecurity, { isLoading: false }],
 }))
 
 vi.mock("react-redux", () => ({
@@ -88,6 +89,7 @@ describe("useProfileMutations bio behaviour", () => {
 
   beforeEach(() => {
     updateProfile.mockReset()
+    updateSecurity.mockReset()
     toastSuccess.mockClear()
     toastError.mockClear()
     container = document.createElement("div")
@@ -170,5 +172,87 @@ describe("useProfileMutations bio behaviour", () => {
     expect(toastError).toHaveBeenCalledWith(message)
     const updater = setErrors.mock.calls.at(-1)[0]
     expect(updater({})).toEqual(expect.objectContaining({ bio: message }))
+  })
+
+  it("updates only draft formData on handleCountryChange without calling updateProfile", async () => {
+    const { actions, setFormData } = await render({
+      formData: { ...profileData, country: "Vietnam" },
+    })
+
+    act(() => {
+      actions.handleCountryChange("Japan")
+    })
+
+    expect(updateProfile).not.toHaveBeenCalled()
+    expect(setFormData).toHaveBeenCalledTimes(1)
+    const updater = setFormData.mock.calls[0][0]
+    expect(updater({ country: "Vietnam", bio: "Old bio" })).toEqual({
+      country: "Japan",
+      bio: "Old bio",
+    })
+  })
+
+  it("formats phone with phonePrefix on handleOtpVerify and avoids double-prefixing", async () => {
+    updateSecurity.mockReturnValue({ unwrap: () => Promise.resolve({}) })
+    const { actions: withLocal } = await render({
+      editingField: "securityInfo",
+      formData: {
+        ...profileData,
+        phonePrefix: "+84",
+        phoneNumber: "0912345678",
+      },
+    })
+
+    await act(async () => {
+      await withLocal.handleOtpVerify("123456", { setError: vi.fn() })
+    })
+
+    expect(updateSecurity).toHaveBeenCalledTimes(1)
+    const fd1 = updateSecurity.mock.calls[0][0]
+    expect(fd1.get("PhoneNumber")).toBe("+84912345678")
+    expect(fd1.get("OtpCode")).toBe("123456")
+
+    updateSecurity.mockClear()
+    const { actions: alreadyPrefixed } = await render({
+      editingField: "securityInfo",
+      formData: {
+        ...profileData,
+        phonePrefix: "+84",
+        phoneNumber: "+84912345678",
+      },
+    })
+
+    await act(async () => {
+      await alreadyPrefixed.handleOtpVerify("123456", { setError: vi.fn() })
+    })
+
+    expect(updateSecurity).toHaveBeenCalledTimes(1)
+    const fd2 = updateSecurity.mock.calls[0][0]
+    expect(fd2.get("PhoneNumber")).toBe("+84912345678")
+  })
+
+  it("includes fullName when saving personalInfo without requiring currentPassword", async () => {
+    updateProfile.mockReturnValue({ unwrap: () => Promise.resolve({}) })
+    const { actions, setErrors } = await render({
+      editingField: "personalInfo",
+      formData: {
+        ...profileData,
+        fullName: "Nguyen Van B",
+        currentPassword: "",
+      },
+    })
+
+    await act(async () => {
+      await actions.handleSave()
+    })
+
+    expect(updateProfile).toHaveBeenCalledTimes(1)
+    expect(updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fullName: "Nguyen Van B",
+        bio: "Old bio",
+      }),
+    )
+    expect(setErrors).toHaveBeenCalledWith({})
   })
 })

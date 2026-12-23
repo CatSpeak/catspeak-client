@@ -85,6 +85,25 @@ describe("SettingsSubNav", () => {
     expect(inactive.className).not.toContain("bg-[#990011]/10")
   })
 
+  it("aligns width with max-w-4xl on /setting/account and max-w-5xl on /setting/instructor", async () => {
+    const accountMounted = await mountSubNav("/setting/account")
+    const accountNav = accountMounted.querySelector("nav")
+    expect(accountNav.className).toContain("max-w-4xl")
+    expect(accountNav.className).not.toContain("max-w-5xl")
+
+    await act(async () => {
+      root?.unmount()
+    })
+    container?.remove()
+    root = null
+    container = null
+
+    const instructorMounted = await mountSubNav("/setting/instructor")
+    const instructorNav = instructorMounted.querySelector("nav")
+    expect(instructorNav.className).toContain("max-w-5xl")
+    expect(instructorNav.className).not.toContain("max-w-4xl")
+  })
+
   it("shows only the public system settings link for guests", async () => {
     mockAuthState.isAuthenticated = false
 

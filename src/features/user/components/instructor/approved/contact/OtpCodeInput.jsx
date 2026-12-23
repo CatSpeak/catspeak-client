@@ -8,6 +8,7 @@ const OTP_LENGTH = 6
  * natively while the visuals stay as discrete slots.
  */
 const OtpCodeInput = ({
+  id,
   value = "",
   onChange,
   length = OTP_LENGTH,
@@ -33,6 +34,7 @@ const OtpCodeInput = ({
     >
       <input
         ref={inputRef}
+        id={id}
         type="text"
         inputMode="numeric"
         autoComplete="one-time-code"

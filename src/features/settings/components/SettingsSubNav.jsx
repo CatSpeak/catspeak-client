@@ -1,8 +1,12 @@
 import React from "react"
-import { NavLink } from "react-router-dom"
+import { NavLink, useLocation } from "react-router-dom"
 import { GraduationCap, SlidersHorizontal, User } from "lucide-react"
 import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  SETTINGS_PAGE_SINGLE_COL,
+  SETTINGS_PAGE_WIDE_COL,
+} from "@/shared/constants/settingsTokens"
 
 const SETTINGS_TABS = [
   {
@@ -38,6 +42,10 @@ const tabClassName = ({ isActive }) =>
 const SettingsSubNav = () => {
   const { isAuthenticated } = useAuth()
   const { t } = useLanguage()
+  const { pathname } = useLocation()
+  const containerClass = pathname.startsWith("/setting/instructor")
+    ? SETTINGS_PAGE_WIDE_COL
+    : SETTINGS_PAGE_SINGLE_COL
 
   // Fail-closed: guests only see the public system settings tab.
   const visibleTabs =
@@ -48,7 +56,7 @@ const SettingsSubNav = () => {
   return (
     <nav
       aria-label={t.nav?.settings || "Settings"}
-      className="mb-5 w-full"
+      className={`mb-5 w-full ${containerClass}`}
     >
       <div className="inline-flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-gray-200/80 bg-white/80 p-1 dark:border-[#2A2A2A] dark:bg-[#1A1A1A]">
         {visibleTabs.map(({ key, to, labelKey, icon }) => {

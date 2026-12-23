@@ -6,7 +6,11 @@ import {
   useUpdateAvatarMutation,
   useUpdateSecurityProfileMutation,
 } from "@/store/api/userApi"
-import { buildProfilePayload, validatePhoneInput } from "../utils/profileValidation"
+import {
+  buildProfilePayload,
+  validatePhoneInput,
+  formatPhoneWithPrefix,
+} from "../utils/profileValidation"
 import { logout } from "@/store/slices/authSlice"
 
 /**
@@ -102,7 +106,7 @@ const parseProfileApiError = (err, t, fallbackField) => {
 /**
  * Validates field inputs before triggering API requests.
  */
-const validateFieldInput = (field, formData, t) => {
+const validateFieldInput = (field, formData, t, profileData) => {
   if (field === "phoneNumber" && formData.phoneNumber) {
     if (!validatePhoneInput(formData.phoneNumber, formData.phonePrefix)) {
       return { phoneNumber: t.auth?.validationPhoneInvalid || "Số điện thoại không đúng định dạng" }
@@ -125,6 +129,19 @@ const validateFieldInput = (field, formData, t) => {
         bio:
           t.profile?.bio?.tooLong ||
           "Nội dung giới thiệu cá nhân không được vượt quá 300 ký tự.",
+      }
+    }
+  }
+
+  if (field === "credentials" || field === "username") {
+    const usernameChanged =
+      String(formData.username ?? "").trim() !==
+      String(profileData?.username ?? "").trim()
+    if (usernameChanged && !String(formData.currentPassword || "").trim()) {
+      return {
+        currentPassword:
+          t.profile?.personalInfo?.currentPasswordRequired ||
+          "Vui lòng nhập mật khẩu hiện tại.",
       }
     }
   }
@@ -248,7 +265,12 @@ export const useProfileMutations = (t, profileData, stateHooks, identityState) =
       return
     }
 
-    const validationError = validateFieldInput(editingField, formData, t)
+    const validationError = validateFieldInput(
+      editingField,
+      formData,
+      t,
+      profileData,
+    )
     if (validationError) {
       setErrors(validationError)
       return
@@ -261,7 +283,10 @@ export const useProfileMutations = (t, profileData, stateHooks, identityState) =
     try {
       const fd = new FormData()
       fd.append("Email", formData.email || "")
-      fd.append("PhoneNumber", formData.phoneNumber || "")
+      fd.append(
+        "PhoneNumber",
+        formatPhoneWithPrefix(formData.phonePrefix, formData.phoneNumber),
+      )
       if (idFiles?.front instanceof File) fd.append("IdCardFront", idFiles.front)
       if (idFiles?.back instanceof File) fd.append("IdCardBack", idFiles.back)
       fd.append("OtpCode", otpValue)
@@ -298,13 +323,8 @@ export const useProfileMutations = (t, profileData, stateHooks, identityState) =
     await requestUserProfileOtp({}).unwrap()
   }
 
-  const handleCountryChange = async (val) => {
+  const handleCountryChange = (val) => {
     setFormData((prev) => ({ ...prev, country: val }))
-    try {
-      await updateProfile(buildProfilePayload("country", { ...formData, country: val })).unwrap()
-    } catch (error) {
-      console.error("Failed to update country", error)
-    }
   }
 
   const handleUpdateAvatarFile = async (file) => {

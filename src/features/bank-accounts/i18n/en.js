@@ -23,7 +23,9 @@ export default {
     registerInstructorBtn: "Register as Instructor Now",
     errorLoadList: "Failed to load bank account list",
     retryBtn: "Retry",
+    setAsDefaultAria: "Set {bank} ({number}) as default account",
     modal: {
+      stepLabel: "Bank account setup progress",
       stepEnterDetails: "1. Enter details",
       stepConfirm: "2. Confirm",
       stepVerifyOtp: "3. Verify OTP",
@@ -38,6 +40,7 @@ export default {
       verifiedOwnerTitle: "Verified Account Holder Name",
       helperErrorText: "Unable to automatically lookup account holder name right now. You can still proceed to add the account.",
       defaultCheckboxLabel: "Set as default payout receiving account",
+      defaultCheckboxLabelMember: "Set as default bank account",
       accountHolderLabel: "Account Holder Name",
       accountHolderPlaceholder: "Enter account holder name (e.g. NGUYEN VAN A)",
       errorAccountHolder: "Please enter account holder name",

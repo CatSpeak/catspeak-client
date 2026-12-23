@@ -23,7 +23,9 @@ export default {
     registerInstructorBtn: "立即申请成为教师",
     errorLoadList: "无法加载银行账户列表",
     retryBtn: "重试",
+    setAsDefaultAria: "将 {bank}（{number}）设为默认账户",
     modal: {
+      stepLabel: "添加银行账户进度",
       stepEnterDetails: "1. 填写信息",
       stepConfirm: "2. 确认信息",
       stepVerifyOtp: "3. 验证 OTP",
@@ -38,6 +40,7 @@ export default {
       verifiedOwnerTitle: "已验证开户人姓名",
       helperErrorText: "目前无法自动查询户名，您仍可继续添加该账户。",
       defaultCheckboxLabel: "设置为默认收款账户",
+      defaultCheckboxLabelMember: "设为默认银行账户",
       accountHolderLabel: "开户人姓名",
       accountHolderPlaceholder: "请输入开户人姓名（例如：NGUYEN VAN A）",
       errorAccountHolder: "请输入开户人姓名",

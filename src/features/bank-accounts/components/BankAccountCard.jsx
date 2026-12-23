@@ -80,6 +80,12 @@ export default function BankAccountCard({ account }) {
     }
   }
 
+  const radioAriaLabel = (
+    t?.bankAccounts?.setAsDefaultAria || "Đặt {bank} ({number}) làm tài khoản mặc định"
+  )
+    .replace("{bank}", account?.bankShortName || account?.bankFullName || "")
+    .replace("{number}", account?.accountNumber || "")
+
   const bankDisplayName =
     bankShortName ||
     bankFullName ||
@@ -109,6 +115,7 @@ export default function BankAccountCard({ account }) {
                 variant="white"
                 disabled={isSettingDefault}
                 onChange={handleSetDefault}
+                aria-label={radioAriaLabel}
               />
 
               <div className="flex flex-col min-w-0 flex-1">
@@ -132,11 +139,17 @@ export default function BankAccountCard({ account }) {
             {/* Badges container */}
             <div className="flex flex-col items-end gap-1.5 shrink-0">
               {isVerified ? (
-                <Badge color="white">
+                <Badge
+                  color="emerald"
+                  className="border border-emerald-200/70 !bg-emerald-600/95 !text-white font-semibold"
+                >
                   {t?.bankAccounts?.verified || "Đã xác thực"}
                 </Badge>
               ) : (
-                <Badge color="white">
+                <Badge
+                  color="amber"
+                  className="border border-amber-100/80 !bg-amber-300/95 !text-amber-950 font-semibold"
+                >
                   {t?.bankAccounts?.unverified || "Chưa xác thực"}
                 </Badge>
               )}

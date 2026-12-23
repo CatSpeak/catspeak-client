@@ -26,7 +26,9 @@ export default {
     registerInstructorBtn: "今すぐ講師として登録",
     errorLoadList: "銀行口座リストの読み込みに失敗しました",
     retryBtn: "再試行",
+    setAsDefaultAria: "{bank}（{number}）をデフォルト口座に設定",
     modal: {
+      stepLabel: "銀行口座の追加手順",
       stepEnterDetails: "1. 情報入力",
       stepConfirm: "2. 内容確認",
       stepVerifyOtp: "3. OTP認証",
@@ -42,6 +44,7 @@ export default {
       helperErrorText:
         "現在、口座名義人名を自動で照会できません。口座の追加はそのまま続行できます。",
       defaultCheckboxLabel: "デフォルトの支払い受取口座に設定",
+      defaultCheckboxLabelMember: "デフォルトの銀行口座に設定",
       accountHolderLabel: "口座名義人名",
       accountHolderPlaceholder: "口座名義人名を入力（例: NGUYEN VAN A）",
       errorAccountHolder: "口座名義人名を入力してください",
