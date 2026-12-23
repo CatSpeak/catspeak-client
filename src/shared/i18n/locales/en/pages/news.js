@@ -23,6 +23,9 @@ export default {
   },
   newsDetail: {
     back: "Back",
+    sharedThisPost: "shared this post",
+    originalPost: "Original post",
+    sharedPostFallback: "Shared post",
     views: "views",
     view: "view",
     reactions: "reactions",

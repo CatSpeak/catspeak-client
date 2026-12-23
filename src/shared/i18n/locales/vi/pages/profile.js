@@ -677,6 +677,13 @@ export default {
       savePost: "Lưu bài viết",
       sharePost: "Chia sẻ lên tường",
     },
+    editor: {
+      shareTitle: "Chia sẻ bài viết",
+      share: "Chia sẻ",
+      sharingPost: "Đang chia sẻ bài viết...",
+      shareCommentLabel: "Thêm bình luận (không bắt buộc)",
+      shareCommentPlaceholder: "Bạn muốn nói gì về bài viết này?",
+    },
   },
   notifications: {
     friend_request: {

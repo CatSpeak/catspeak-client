@@ -23,6 +23,9 @@ export default {
   },
   newsDetail: {
     back: "返回",
+    sharedThisPost: "分享了这篇帖子",
+    originalPost: "原帖",
+    sharedPostFallback: "分享的帖子",
     views: "次观看",
     view: "次观看",
     reactions: "互动",

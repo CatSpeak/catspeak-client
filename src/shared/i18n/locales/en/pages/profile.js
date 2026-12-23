@@ -676,6 +676,13 @@ export default {
       savePost: "Save post",
       sharePost: "Share to wall",
     },
+    editor: {
+      shareTitle: "Share post",
+      share: "Share",
+      sharingPost: "Sharing post...",
+      shareCommentLabel: "Add a comment (optional)",
+      shareCommentPlaceholder: "What would you like to say about this post?",
+    },
   },
   notifications: {
     friend_request: {

@@ -7,8 +7,10 @@ import {
   getCommunityName,
   getLocalizedCommunityName,
   isEmptyGhostPost,
+  isPublicPostPrivacy,
   isPostInCommunity,
   isTopicInCommunity,
+  isUsablePostTitle,
 } from "./newsUtils"
 
 describe("community mapping", () => {
@@ -169,6 +171,27 @@ describe("isEmptyGhostPost", () => {
     expect(isEmptyGhostPost({ content: "Body" })).toBe(false)
     expect(isEmptyGhostPost({ contentUrl: "https://example.com" })).toBe(false)
     expect(isEmptyGhostPost({ media: [{ mediaUrl: "/a.png" }] })).toBe(false)
+    expect(isEmptyGhostPost({ sharedPost: { postId: 12 } })).toBe(false)
+  })
+})
+
+describe("isUsablePostTitle", () => {
+  it("rejects empty and Untitled values regardless of casing or surrounding spaces", () => {
+    expect(isUsablePostTitle("")).toBe(false)
+    expect(isUsablePostTitle("   ")).toBe(false)
+    expect(isUsablePostTitle("Untitled")).toBe(false)
+    expect(isUsablePostTitle("  UNTITLED ")).toBe(false)
+    expect(isUsablePostTitle("Original title")).toBe(true)
+  })
+})
+
+describe("isPublicPostPrivacy", () => {
+  it("recognizes public enum names and values", () => {
+    expect(isPublicPostPrivacy("Public")).toBe(true)
+    expect(isPublicPostPrivacy(1)).toBe(true)
+    expect(isPublicPostPrivacy("public")).toBe(true)
+    expect(isPublicPostPrivacy("FriendsOnly")).toBe(false)
+    expect(isPublicPostPrivacy(2)).toBe(false)
   })
 })
 

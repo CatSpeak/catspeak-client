@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast"
 import {
   useUpdatePostMutation,
   useDeletePostMutation,
+  useSharePostToWallMutation,
 } from "../../../store/api/social/profilePostsApi"
 import {
   useLazyGetPostBySlugQuery,
@@ -16,6 +17,7 @@ import ContentReportModal from "@/shared/components/modals/ContentReportModal"
 import useSharePost from "@/shared/hooks/useSharePost"
 import usePostReaction from "@/shared/hooks/usePostReaction"
 import FluentCard from "@/shared/components/ui/FluentCard"
+import Avatar from "@/shared/components/ui/Avatar"
 import PostMediaGallery from "./PostMediaGallery"
 import ShareModal from "@/features/news/components/ShareModal"
 import CommentsSection from "@/features/news/components/CommentsSection"
@@ -24,9 +26,14 @@ import HighlightedText from "@/features/news/components/HighlightedText"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import PostHeader from "./PostHeader"
 import PostActionBar from "./PostActionBar"
+import PostDetailModal from "./PostDetailModal"
 import ReactionStackedBadges from "@/features/news/components/ReactionStackedBadges"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { formatCountUnit } from "@/shared/utils/pluralize"
+import {
+  isPublicPostPrivacy,
+  isUsablePostTitle,
+} from "@/features/news/utils/newsUtils"
 
 // TinyMCE is heavy and is never needed while browsing the feed: only load the
 // editor when the user actually opens it.
@@ -37,9 +44,11 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   const { t, language } = useLanguage()
   const currentLang = paramLang || language || "vi"
   const [isEditing, setIsEditing] = useState(false)
+  const [isSharingToWall, setIsSharingToWall] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
+  const [detailModalPost, setDetailModalPost] = useState(null)
   const { user, isAuthenticated } = useAuth()
   const { openAuthModal } = useAuthModal()
   const [reportPost, { isLoading: isReporting }] = useReportPostMutation()
@@ -67,11 +76,27 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   const hasContent = Boolean(hasRichContent || excerpt)
   // ISS-68: only explicitly Public posts may bypass the Bearer media gateway.
   const isPublicPost =
-    !post?.privacy || String(post.privacy).toLowerCase() === "public"
-  const articlePath =
-    post?.slug || post?.postId
-      ? `/${currentLang}/cat-speak/news/${post.slug || post.postId}`
+    !post?.privacy || isPublicPostPrivacy(post.privacy)
+  const isPublicSharedPost =
+    post?.sharedPost?.privacy == null
+      ? isPublicPost
+      : isPublicPostPrivacy(post.sharedPost.privacy)
+  const displayTitle = post?.sharedPost
+    ? isUsablePostTitle(post.title)
+      ? post.title.trim()
+      : isUsablePostTitle(post.sharedPost.title)
+      ? post.sharedPost.title.trim()
+      : t.news?.newsDetail?.sharedPostFallback ||
+        (language === "vi" ? "Bài viết được chia sẻ" : "Shared post")
+    : isUsablePostTitle(post?.title)
+      ? post.title.trim()
       : null
+  const articlePath =
+    post?.sharedPost && post?.postId != null
+      ? `/${currentLang}/cat-speak/news/${post.postId}`
+      : post?.slug || post?.postId
+        ? `/${currentLang}/cat-speak/news/${post.slug || post.postId}`
+        : null
 
   useEffect(() => {
     const el = contentRef.current
@@ -98,6 +123,7 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
   } = useSharePost()
 
   const [updatePost, { isLoading: isUpdating }] = useUpdatePostMutation()
+  const [sharePostToWall, { isLoading: isSharing }] = useSharePostToWallMutation()
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation()
   const { handleReact } = usePostReaction(post)
 
@@ -144,6 +170,15 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
     setIsEditing(false)
   }
 
+  const handleUpdateSharedPost = async ({ comment, privacy }) => {
+    if (!targetPostId) return
+    const formData = new FormData()
+    formData.append("Content", comment)
+    formData.append("Privacy", privacy)
+    await updatePost({ postId: targetPostId, formData }).unwrap()
+    setIsEditing(false)
+  }
+
   const handleConfirmDelete = async () => {
     if (!targetPostId) return
     try {
@@ -165,6 +200,45 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
     triggerShare(e, post)
   }
 
+  const handleOpenPostDetailModal = (e, targetPost = post) => {
+    if (
+      e &&
+      (e.defaultPrevented ||
+        (e.button !== undefined && e.button !== 0) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey)
+    ) {
+      return
+    }
+    e?.preventDefault()
+    setDetailModalPost(targetPost)
+  }
+
+  const originalPost = post?.sharedPost
+  const originalPostId = originalPost?.postId ?? targetPostId
+  const originalPrivacy = String(originalPost?.privacy ?? post?.privacy ?? "")
+    .toLowerCase()
+  const originalIsPrivate = originalPrivacy === "private" || originalPrivacy === "3"
+  const originalIsFriendsOnly =
+    originalPrivacy === "friendsonly" || originalPrivacy === "2"
+  const canShareToWall = Boolean(
+    isAuthenticated && !originalIsPrivate && !originalPost,
+  )
+
+  const handleSubmitShareToWall = async ({ comment, privacy }) => {
+    await sharePostToWall({
+      postId: originalPostId,
+      comment,
+      privacy,
+    }).unwrap()
+    setIsSharingToWall(false)
+    toast.success(
+      language === "vi" ? "Đã chia sẻ bài viết lên tường." : "Post shared to your wall.",
+    )
+  }
+
   return (
     <>
       <FluentCard padding="p-0" rounded="rounded-2xl">
@@ -183,27 +257,55 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
               setIsReportModalOpen(true)
             }}
             canSave
-            onShare={handleShare}
+            onShareToWall={
+              canShareToWall
+                ? () => {
+                    if (!isAuthenticated) {
+                      openAuthModal("login")
+                      return
+                    }
+                    setIsSharingToWall(true)
+                  }
+                : undefined
+            }
           />
 
-          {post.title && post.title !== "Untitled" && (
+          {displayTitle && (
             <h4 className="text-lg sm:text-xl font-bold leading-snug">
-              {searchKeyword ? (
-                <HighlightedText
-                  text={post.title}
-                  keyword={searchKeyword}
-                  searchKeyword={searchKeyword}
-                  onHashtagClick={onHashtagClick}
-                />
-              ) : articlePath ? (
+              {articlePath ? (
                 <Link
                   to={articlePath}
-                  className="hover:text-cath-red-700 dark:hover:text-red-400 transition-colors"
+                  onClick={(e) => handleOpenPostDetailModal(e, post)}
+                  className="hover:text-cath-red-700 dark:hover:text-red-400 transition-colors cursor-pointer"
                 >
-                  {post.title}
+                  {searchKeyword ? (
+                    <HighlightedText
+                      text={displayTitle}
+                      keyword={searchKeyword}
+                      searchKeyword={searchKeyword}
+                      onHashtagClick={onHashtagClick}
+                    />
+                  ) : (
+                    displayTitle
+                  )}
                 </Link>
               ) : (
-                post.title
+                <button
+                  type="button"
+                  onClick={() => setDetailModalPost(post)}
+                  className="text-left hover:text-cath-red-700 dark:hover:text-red-400 transition-colors cursor-pointer"
+                >
+                  {searchKeyword ? (
+                    <HighlightedText
+                      text={displayTitle}
+                      keyword={searchKeyword}
+                      searchKeyword={searchKeyword}
+                      onHashtagClick={onHashtagClick}
+                    />
+                  ) : (
+                    displayTitle
+                  )}
+                </button>
               )}
             </h4>
           )}
@@ -257,6 +359,42 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
 
           <PostMediaGallery media={post.media} isPublicPost={isPublicPost} />
 
+          {post.sharedPost && (
+            <div className="rounded-xl border border-border p-3">
+              <Link
+                to={`/${currentLang}/cat-speak/news/${post.sharedPost.postId}`}
+                onClick={(e) => handleOpenPostDetailModal(e, post.sharedPost)}
+                className="block hover:text-cath-red-700 dark:hover:text-red-400"
+              >
+                <div className="flex items-center gap-2">
+                  <Avatar
+                    size={32}
+                    src={post.sharedPost.avatarUrl}
+                    name={post.sharedPost.authorName || "User"}
+                  />
+                  <span className="text-sm font-semibold">
+                    {post.sharedPost.authorName || "User"}
+                  </span>
+                </div>
+                <h4 className="mt-2 font-semibold">
+                  {isUsablePostTitle(post.sharedPost.title)
+                    ? post.sharedPost.title.trim()
+                    : t.news?.newsDetail?.originalPost ||
+                      (language === "vi" ? "Bài viết gốc" : "Original post")}
+                </h4>
+                {post.sharedPost.excerpt && (
+                  <p className="mt-1 text-sm text-secondary dark:text-neutral-300 line-clamp-3">
+                    {post.sharedPost.excerpt}
+                  </p>
+                )}
+              </Link>
+              <PostMediaGallery
+                media={post.sharedPost.media}
+                isPublicPost={isPublicSharedPost}
+              />
+            </div>
+          )}
+
           <div className="flex items-center justify-between text-sm text-secondary dark:text-[#AAAAAA]">
             <span>
               {typeof post?.viewCount === "number"
@@ -297,6 +435,33 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
         )}
       </FluentCard>
 
+      {detailModalPost && (
+        <PostDetailModal
+          open={Boolean(detailModalPost)}
+          onClose={() => setDetailModalPost(null)}
+          initialPost={detailModalPost}
+          canManageRootPost={
+            (detailModalPost?.postId ?? detailModalPost?.id) === targetPostId &&
+            canManagePost
+          }
+          onEditRootPost={() => setIsEditing(true)}
+          onDeleteRootPost={() => setIsDeleteModalOpen(true)}
+          onShareRootToWall={
+            (detailModalPost?.postId ?? detailModalPost?.id) === targetPostId &&
+            canShareToWall
+              ? () => {
+                  if (!isAuthenticated) {
+                    openAuthModal("login")
+                    return
+                  }
+                  setIsSharingToWall(true)
+                }
+              : undefined
+          }
+          onHashtagClick={onHashtagClick}
+        />
+      )}
+
       {isShareModalOpen && (
         <ShareModal
           open={isShareModalOpen}
@@ -311,15 +476,35 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
           <PostEditorModal
             isOpen={isEditing}
             onClose={() => setIsEditing(false)}
-            initialTitle={post.title || ""}
-            initialSlug={post.slug || ""}
+            initialTitle={post.sharedPost ? "" : post.title || ""}
+            initialSlug={post.sharedPost ? "" : post.slug || ""}
             initialContent={post.content || ""}
             initialPrivacy={post.privacy || "Public"}
             initialLanguageCommunity={post.languageCommunity || "All"}
             initialMedias={post.media || []}
+            shareMode={Boolean(post.sharedPost)}
+            sharedPost={post.sharedPost}
             isEditMode={true}
             isSubmitting={isUpdating}
-            onSubmit={handleUpdatePost}
+            onSubmit={post.sharedPost ? handleUpdateSharedPost : handleUpdatePost}
+          />
+        </React.Suspense>
+      )}
+
+      {isSharingToWall && (
+        <React.Suspense fallback={null}>
+          <PostEditorModal
+            isOpen={isSharingToWall}
+            onClose={() => setIsSharingToWall(false)}
+            initialPrivacy={originalIsFriendsOnly ? "FriendsOnly" : "Public"}
+            shareMode
+            sharedPost={{
+              ...post,
+              ...(originalPost || {}),
+              privacy: originalPrivacy,
+            }}
+            isSubmitting={isSharing}
+            onSubmit={handleSubmitShareToWall}
           />
         </React.Suspense>
       )}
