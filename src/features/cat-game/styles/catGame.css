@@ -1,0 +1,222 @@
+/*
+ * Phần nhìn của Cat Speak Game, port từ prototype (002-co-so.css).
+ * Chỉ giữ màu, mèo, chip chỉ số, thanh tiến độ, sân khấu. Bố cục (grid, khoảng cách, breakpoint) viết bằng Tailwind.
+ * Mọi selector nằm dưới .cs-game để không ảnh hưởng phần còn lại của client.
+ * Màu tối lấy từ nhánh dark của light-dark() trong prototype.
+ */
+.cs-game {
+  --g-brand: #990012;
+  --g-red: #e3222f;
+  --g-red-shadow: #9e0f1a;
+  --g-gold: #f2b632;
+  --g-ok: #1f9d55;
+  --g-bg: #fff6f6;
+  --g-card: #ffffff;
+  --g-ink: #22090c;
+  --g-muted: #76545a;
+  --g-line: #f0d6d8;
+  --g-chip: #fde3e5;
+  --g-acc: #990012;
+  --g-bubble: #ffffff;
+  --g-bubble-ink: #990012;
+  color: var(--g-ink);
+}
+
+.dark .cs-game {
+  --g-bg: #1a080b;
+  --g-card: #2a0f14;
+  --g-ink: #fbeeee;
+  --g-muted: #cfb0b4;
+  --g-line: #47222a;
+  --g-chip: #3d1219;
+  --g-acc: #ff8794;
+  --g-bubble: #fff6f6;
+  --g-bubble-ink: #990012;
+}
+
+.cs-game .g-display {
+  font-family: var(--font-nunito), var(--font-primary), system-ui, sans-serif;
+}
+
+/* Chip chỉ số (prototype: .stat) */
+.cs-game .g-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--g-card);
+  border: 1px solid var(--g-line);
+  border-radius: 999px;
+  padding: 4px 12px 4px 7px;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.cs-game .g-stat svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* Nút tròn (prototype: .ib) */
+.cs-game .g-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--g-line);
+  background: var(--g-card);
+  color: var(--g-ink);
+  cursor: pointer;
+  transition: transform 0.12s, background-color 0.15s;
+}
+.cs-game .g-icon-btn:hover {
+  background: var(--g-chip);
+}
+.cs-game .g-icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Thanh tiến độ (prototype: .bar, .bar.g) */
+.cs-game .g-bar {
+  height: 12px;
+  border-radius: 9px;
+  background: var(--g-chip);
+  overflow: hidden;
+}
+.cs-game .g-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--g-red);
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cs-game .g-bar.is-food > i {
+  background: linear-gradient(90deg, var(--g-gold), #f59a23);
+}
+
+/* Thẻ (prototype: .card) */
+.cs-game .g-card {
+  background: var(--g-card);
+  border: 1px solid var(--g-line);
+  border-radius: 20px;
+}
+
+/* Sân khấu mèo (prototype: .stage, .room-*) */
+.cs-game .g-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 26px;
+}
+.cs-game .g-stage-label {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: #ffffffd9;
+  color: var(--g-brand);
+  font-weight: 800;
+  font-size: 14px;
+}
+.cs-game .room-blush { background: radial-gradient(circle at 50% 30%, #fff, #ffe0e3 70%); }
+.cs-game .room-mint { background: radial-gradient(circle at 50% 30%, #fff, #d4f3ea 70%); }
+.cs-game .room-sky { background: radial-gradient(circle at 50% 30%, #fff, #d6ebff 70%); }
+.cs-game .room-night { background: radial-gradient(circle at 50% 20%, #3b2a63, #160d2b 75%); }
+.cs-game .room-gold { background: radial-gradient(circle at 50% 30%, #fff8e0, #f7d377 80%); }
+.dark .cs-game .room-blush { background: radial-gradient(circle at 50% 30%, #4a1a22, #24090d 72%); }
+.dark .cs-game .room-mint { background: radial-gradient(circle at 50% 30%, #1d4a40, #0c211c 72%); }
+.dark .cs-game .room-sky { background: radial-gradient(circle at 50% 30%, #1d3550, #0b1724 72%); }
+.dark .cs-game .room-gold { background: radial-gradient(circle at 50% 30%, #5a4514, #2a1f07 78%); }
+
+/* Tab game dưới đáy (prototype: .nav) */
+.cs-game .g-tab {
+  color: var(--g-muted);
+}
+.cs-game .g-tab:hover {
+  background: var(--g-chip);
+}
+.cs-game .g-tab[aria-current="page"] {
+  color: var(--g-red);
+  background: var(--g-chip);
+}
+.dark .cs-game .g-tab[aria-current="page"] {
+  color: var(--g-acc);
+}
+
+/* Mèo (prototype: .cat và các class màu) */
+.cs-game .cat {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  --cr: #e3222f;
+  --cd: #b3121d;
+  --cw: #fff;
+  --cp: #ff8f9a;
+  --ci: #ffe3e6;
+  --cg: #f2b632;
+  --ck: #3b0d0d;
+}
+.cs-game .cat .r { fill: var(--cr); }
+.cs-game .cat .d { fill: var(--cd); }
+.cs-game .cat .w,
+.cs-game .cat .f { fill: var(--cw); }
+.cs-game .cat .p { fill: var(--cp); }
+.cs-game .cat .ie { fill: var(--ci); }
+.cs-game .cat .g { fill: var(--cg); }
+.cs-game .cat .k { fill: var(--ck); }
+.cs-game .cat .hl { fill: #fff; }
+.cs-game .cat .s { fill: none; stroke: var(--cd); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cs-game .cat .ks { fill: none; stroke: var(--ck); stroke-width: 4.5; stroke-linecap: round; }
+.cs-game .cat .gl { fill: none; stroke: var(--cg); stroke-width: 4; stroke-linecap: round; }
+.cs-game .cat .ln { fill: none; stroke: var(--ck); stroke-width: 3; stroke-linecap: round; }
+.cs-game .cat .sh { fill: #3b0006; opacity: 0.13; }
+.cs-game .cat .gs { fill: #3b0006; opacity: 0.14; }
+.cs-game .cat .bb { fill: var(--g-bubble); stroke: #990012; stroke-width: 2.5; }
+.cs-game .cat .bt { fill: var(--g-bubble-ink); font: 800 17px var(--font-nunito), sans-serif; }
+.cs-game .cat .z { fill: #990012; font: 800 20px var(--font-nunito), sans-serif; }
+.cs-game .cat .ht { fill: #ff4f6a; }
+.cs-game .cat .bk { fill: #fff; stroke: var(--cd); stroke-width: 2; }
+.cs-game .cat.classic .r { fill: url(#csg-gR); }
+.cs-game .cat.classic .f { fill: url(#csg-gF); }
+.cs-game .cat.classic .g { fill: url(#csg-gG); }
+.cs-game .cat.classic .w { fill: url(#csg-gW); }
+.cs-game .cat.flat .sh { display: none; }
+.dark .cs-game .cat .gs { fill: #000; opacity: 0.35; }
+
+.cs-game .cat .tail { transform-box: view-box; transform-origin: 136px 196px; }
+.cs-game .cat .eyes { transform-box: view-box; transform-origin: 100px 96px; }
+.cs-game .cat .waver { transform-box: view-box; transform-origin: 66px 150px; }
+
+/* Hiệu ứng mèo: chỉ transform, tắt khi người dùng chọn giảm chuyển động */
+@media (prefers-reduced-motion: no-preference) {
+  .cs-game .cat.is-animated { animation: csg-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+  .cs-game .cat.is-animated .tail { animation: csg-sway 2.6s ease-in-out infinite; }
+  .cs-game .cat.is-animated .eyes { animation: csg-blink 5s infinite; }
+  .cs-game .cat.is-animated .waver { animation: csg-wave 1.3s ease-in-out infinite; }
+  .cs-game .g-icon-btn:hover { transform: scale(1.07); }
+}
+
+@keyframes csg-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-3px) scaleY(1.015); }
+}
+@keyframes csg-sway {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(-9deg); }
+}
+@keyframes csg-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes csg-wave {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(-14deg); }
+}
