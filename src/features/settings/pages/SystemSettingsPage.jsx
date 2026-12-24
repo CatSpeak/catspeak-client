@@ -11,7 +11,6 @@ import { VietNam, China, UK, Japan } from "@/shared/assets/icons/flags"
 import { useAuth } from "@/features/auth"
 import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
-import PageTitle from "@/shared/components/ui/PageTitle"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import {
   getTimezoneOptions,
@@ -264,10 +263,6 @@ const SystemSettingsPage = () => {
 
   return (
     <div className={`pb-8 ${SETTINGS_PAGE_SINGLE_COL}`}>
-      <PageTitle className="mb-4">
-        {t.nav?.systemConfig || "Thiết lập hệ thống"}
-      </PageTitle>
-
       <div>
         <div className="flex flex-col gap-4">
           {/* Language Preference */}

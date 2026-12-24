@@ -12,6 +12,7 @@ import {
 import { getTimezoneOptions } from "@/shared/constants/timezones"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
+  SETTINGS_CARD_CLASS,
   SETTINGS_INPUT_BASE,
   SETTINGS_LABEL_TEXT,
 } from "@/shared/constants/settingsTokens"
@@ -46,8 +47,8 @@ const AccountPersonalInfoSection = ({
 
   if (isTeacherAccount) {
     return (
-      <div>
-        <h2 className="text-base sm:text-lg font-semibold text-[#101828] dark:text-white mb-2">
+      <section className={`${SETTINGS_CARD_CLASS} p-5 sm:p-6`}>
+        <h2 className="text-base sm:text-lg font-semibold text-[#101828] dark:text-white mb-4">
           {personalInfoText.title || "Thông tin cá nhân"}
         </h2>
         <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-100">
@@ -68,7 +69,7 @@ const AccountPersonalInfoSection = ({
             </div>
           </div>
         </div>
-      </div>
+      </section>
     )
   }
 

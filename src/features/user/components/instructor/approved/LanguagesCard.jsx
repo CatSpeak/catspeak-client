@@ -1,7 +1,10 @@
 import React, { useMemo } from "react"
 import { FileText, Loader2, Plus } from "lucide-react"
 import FluentCard from "@/shared/components/ui/FluentCard"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
 import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 import { DISABLED_TEXT_CLASS } from "../ProfileDrawer"
@@ -105,7 +108,7 @@ const MobileActionButton = ({ onClick, disabled = false, children }) => (
     type="button"
     onClick={disabled ? undefined : onClick}
     disabled={disabled}
-    className={`mt-1 inline-flex min-h-[44px] items-center justify-center rounded-[7px] border px-3 text-xs font-semibold transition-colors ${
+    className={`mt-1 inline-flex min-h-[44px] items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-colors ${
       disabled
         ? `${DISABLED_TEXT_CLASS} border-[#E2E2E2] dark:border-[#333333]`
         : "border-[#990011] text-[#990011] hover:bg-[#990011]/5 dark:border-red-400 dark:text-red-400 dark:hover:bg-red-950/30"
@@ -188,9 +191,9 @@ const LanguagesCard = ({
         <button
           type="button"
           onClick={onAddLanguage}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[7px] border border-[#990011] px-3 text-xs font-semibold text-[#990011] transition-colors hover:bg-[#990011]/5 md:h-[34px] md:min-h-[34px] dark:border-red-400 dark:text-red-400 dark:hover:bg-red-950/30"
+          className={`${SETTINGS_ACTION_BUTTON_CLASS} md:min-h-[36px]`}
         >
-          <Plus size={15} />
+          <Plus size={15} aria-hidden="true" className="shrink-0" />
           <span>{ins.approvedAddLanguage || "Thêm ngôn ngữ"}</span>
         </button>
       </div>

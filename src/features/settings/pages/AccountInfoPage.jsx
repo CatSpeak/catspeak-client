@@ -14,7 +14,6 @@ import AccountPersonalInfoSection from "@/features/settings/components/AccountPe
 import AccountSecuritySection from "@/features/settings/components/AccountSecuritySection"
 import ChangePasswordSection from "@/features/settings/components/ChangePasswordSection"
 import ProfileOtpModal from "@/features/settings/components/ProfileOtpModal"
-import PageTitle from "@/shared/components/ui/PageTitle"
 import { BankAccountList } from "@/features/bank-accounts"
 
 const AccountInfoPage = () => {
@@ -106,8 +105,6 @@ const AccountInfoPage = () => {
     <div
       className={`flex flex-col gap-4 w-full ${SETTINGS_PAGE_SINGLE_COL} pb-8`}
     >
-      <PageTitle>{t.nav?.accountInfo || "Thông tin tài khoản"}</PageTitle>
-
       <AccountAvatarSection profile={profile} user={user} t={t} />
 
       <div id="account-info-sections" className="w-full flex flex-col gap-4">

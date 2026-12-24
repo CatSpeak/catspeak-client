@@ -1,7 +1,10 @@
 import React from "react"
 import { CreditCard, Landmark, Mail, Phone, Upload, ZoomIn } from "lucide-react"
 import FluentCard from "@/shared/components/ui/FluentCard"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 import { maskAccountNumber, pick } from "./utils"
 import { useAuthenticatedMediaUrl } from "@/shared/utils/authenticatedMedia"
 
@@ -42,7 +45,7 @@ const Row = ({ icon, label, value, badge, actionLabel, onAction }) => (
       <button
         type="button"
         onClick={onAction}
-        className="inline-flex min-h-[44px] sm:min-h-[36px] shrink-0 items-center rounded-[7px] border border-[#990011] dark:border-red-400 px-3 text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30"
+        className={`${SETTINGS_ACTION_BUTTON_CLASS} sm:min-h-[36px]`}
       >
         {actionLabel}
       </button>
@@ -214,9 +217,9 @@ const VerificationCard = ({
           <button
             type="button"
             onClick={onUpdateIdCard}
-            className="inline-flex min-h-[44px] sm:min-h-[36px] shrink-0 items-center gap-2 rounded-[7px] border border-[#990011] dark:border-red-400 px-3 text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30"
+            className={`${SETTINGS_ACTION_BUTTON_CLASS} sm:min-h-[36px]`}
           >
-            <CreditCard size={14} />
+            <CreditCard size={14} aria-hidden="true" className="shrink-0" />
             <span>{ins.approvedUpdate || "Cập nhật"}</span>
           </button>
         </div>

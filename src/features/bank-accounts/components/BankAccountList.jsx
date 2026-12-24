@@ -4,7 +4,10 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import Banner from "@/shared/components/ui/Banner"
 import { EmptyState } from "@/shared/components/ui/indicators"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 import BankAccountCard from "./BankAccountCard"
 import BankAccountCardSkeleton from "./BankAccountCardSkeleton"
 import BankAccountDrawer from "@/features/user/components/instructor/approved/BankAccountDrawer"
@@ -39,14 +42,14 @@ export default function BankAccountList({ currentEmail }) {
           {t?.bankAccounts?.title || "Tài khoản ngân hàng nhận thanh toán"}
         </h2>
 
-        <PillButton
-          variant="primary"
+        <button
+          type="button"
           onClick={openDrawer}
-          startIcon={<Plus className="h-4 w-4" />}
-          className="min-h-[44px] sm:min-h-[40px] whitespace-nowrap shrink-0"
+          className={SETTINGS_ACTION_BUTTON_CLASS}
         >
-          {t?.bankAccounts?.addButton || "Thêm tài khoản"}
-        </PillButton>
+          <Plus size={15} aria-hidden="true" className="shrink-0" />
+          <span>{t?.bankAccounts?.addButton || "Thêm tài khoản"}</span>
+        </button>
       </div>
 
       {/* Content State */}

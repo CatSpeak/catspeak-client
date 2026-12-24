@@ -1,5 +1,6 @@
-export const SETTINGS_PAGE_SINGLE_COL = "max-w-4xl mx-auto"
-export const SETTINGS_PAGE_WIDE_COL = "max-w-5xl mx-auto"
+export const SETTINGS_PAGE_CONTAINER = "max-w-5xl mx-auto"
+export const SETTINGS_PAGE_SINGLE_COL = SETTINGS_PAGE_CONTAINER
+export const SETTINGS_PAGE_WIDE_COL = SETTINGS_PAGE_CONTAINER
 export const SETTINGS_CARD_CLASS =
   "rounded-xl bg-white dark:bg-[#1A1A1A] border border-gray-200/80 dark:border-[#2E2E2E]"
 export const SETTINGS_CONTROL_RADIUS = "rounded-lg"
@@ -18,3 +19,5 @@ export const SETTINGS_INPUT_BASE =
 export const SETTINGS_DISABLED_TEXT = "text-[#667085] dark:text-neutral-300"
 export const SETTINGS_DISABLED_FILLED =
   "bg-[#F2F4F7] dark:bg-[#2A2A2A] text-[#667085] dark:text-neutral-300 border-[#D0D5DD] dark:border-[#3F3F3F] cursor-not-allowed"
+export const SETTINGS_ACTION_BUTTON_CLASS =
+  "inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-lg border border-[#990011] dark:border-red-400 bg-transparent px-3.5 text-xs sm:text-sm font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 active:bg-[#990011]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:focus-visible:ring-red-400/40 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"

@@ -135,6 +135,8 @@ const INSTRUCTOR_KEYS = [
   "idCardUploadCta",
   "idCardZoomAria",
   "credentialPreviewAria",
+  "uploadPhoto",
+  "replacePhoto",
 ]
 
 const COMMON_KEYS = [

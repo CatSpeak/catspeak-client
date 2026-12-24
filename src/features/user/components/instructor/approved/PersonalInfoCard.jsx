@@ -10,7 +10,10 @@ import { useUpdateInstructorBasicInfoMutation } from "@/store/api/instructorApi"
 import { parseApiError } from "@/shared/utils/apiError"
 import { toast } from "@/shared/utils/toastBridge"
 import { pick } from "./utils"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 
 const NAME_PATTERN = /^[\p{L}\s'’-]+$/u
 const NAME_HAS_LETTER = /\p{L}/u
@@ -313,9 +316,9 @@ const PersonalInfoCard = ({ profile, t }) => {
           <button
             type="button"
             onClick={startEdit}
-            className="inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center gap-2 rounded-[7px] border border-[#990011] dark:border-red-400 px-3 text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30"
+            className={SETTINGS_ACTION_BUTTON_CLASS}
           >
-            <Pencil size={15} />
+            <Pencil size={14} aria-hidden="true" className="shrink-0" />
             <span>{ins.edit || "Chỉnh sửa"}</span>
           </button>
         )}

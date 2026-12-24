@@ -27,7 +27,6 @@ import InstructorIdentity from "@/features/user/components/instructor/Instructor
 import InstructorCredentials from "@/features/user/components/instructor/InstructorCredentials"
 import InstructorMedia from "@/features/user/components/instructor/InstructorMedia"
 import InstructorSubmitSection from "@/features/user/components/instructor/InstructorSubmitSection"
-import PageTitle from "@/shared/components/ui/PageTitle"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { PillButton } from "@/shared/components/ui/buttons"
 
@@ -845,7 +844,6 @@ const InstructorPage = () => {
   if (hasProfileError || hasRoleResolutionError) {
     return (
       <div className={`${SETTINGS_PAGE_SINGLE_COL} flex flex-col gap-4`}>
-        <PageTitle>{t.nav?.instructor || "Giáo viên"}</PageTitle>
         <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/35 p-5">
           <h2 className="text-sm font-bold text-red-800 dark:text-red-200">
             {ins.loadErrorTitle || "Không tải được hồ sơ giáo viên"}
@@ -880,7 +878,6 @@ const InstructorPage = () => {
   if ((hasNotApplied || isStudentWithLinkedTeacher) && !showForm) {
     return (
       <div className={`${SETTINGS_PAGE_SINGLE_COL} flex flex-col gap-4`}>
-        <PageTitle>{t.nav?.instructor || "Giáo viên"}</PageTitle>
         {hasLinkedTeacherAccount ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800/80 dark:bg-emerald-950/35 p-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -935,11 +932,6 @@ const InstructorPage = () => {
 
   return (
     <div className={`${SETTINGS_PAGE_SINGLE_COL} flex flex-col gap-6`}>
-      {/* Header row: title + Edit / Cancel / Save on the same line */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 scroll-mt-24">
-        <PageTitle>{t.nav?.instructor || "Giáo viên"}</PageTitle>
-      </div>
-
       {/* Task submitting banner */}
       {isTaskSubmitting && (
         <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 animate-pulse scroll-mt-24">

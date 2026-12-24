@@ -350,6 +350,8 @@ export default {
     idCard: "Căn cước công dân",
     idFront: "Mặt trước",
     idBack: "Mặt sau",
+    uploadPhoto: "Tải ảnh lên",
+    replacePhoto: "Thay ảnh",
     idWarning:
       "Sau khi xác nhận và gửi thông tin, thông tin nhận dạng của bạn không thể thay đổi!",
     background: "Trình độ và Chứng chỉ của bạn",

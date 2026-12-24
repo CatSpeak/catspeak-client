@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
 import { ExternalLink } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -9,7 +10,7 @@ import {
   useRemoveInstructorIntroVideoMutation,
 } from "@/store/api/instructorApi"
 import { useGetInstructorBankAccountsQuery } from "@/features/bank-accounts/api/instructorBankAccountsApi"
-import PageTitle from "@/shared/components/ui/PageTitle"
+import { useSettingsHeaderSlot } from "@/features/settings/context/SettingsHeaderContext"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import PersonalInfoCard from "@/features/user/components/instructor/approved/PersonalInfoCard"
@@ -68,6 +69,7 @@ const videoMagicOk = async (file) => {
 
 const ApprovedProfilePage = () => {
   const { t } = useLanguage()
+  const headerSlotEl = useSettingsHeaderSlot()
   const ins = t.profile?.instructor || {}
   const [contactDrawer, setContactDrawer] = useState(null)
   const [contactSession, setContactSession] = useState(0)
@@ -351,11 +353,10 @@ const ApprovedProfilePage = () => {
   if (isProfileError && !profile) {
     return (
       <div className="flex flex-col gap-4">
-        <PageTitle>{t.nav?.instructor || "Hồ sơ giáo viên"}</PageTitle>
         <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/35 p-5">
-          <h3 className="text-sm font-bold text-red-800 dark:text-red-200">
+          <h2 className="text-sm font-bold text-red-800 dark:text-red-200">
             {ins.loadErrorTitle || "Không tải được hồ sơ giáo viên"}
-          </h3>
+          </h2>
           <p className="mt-1 text-sm text-red-700 dark:text-red-300">
             {ins.loadErrorDesc || "Vui lòng kiểm tra kết nối và thử lại."}
           </p>
@@ -371,18 +372,23 @@ const ApprovedProfilePage = () => {
     )
   }
 
+  const publicProfileLink = (
+    <Link
+      to={publicProfileUrl}
+      className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 rounded-lg border border-[#E2E2E2] bg-white px-4 text-sm font-medium text-[#111827] transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-white dark:hover:bg-[#2A2A2A]"
+    >
+      <span>{ins.viewPublicProfile || "View Public Profile"}</span>
+      <ExternalLink size={15} aria-hidden="true" />
+    </Link>
+  )
+
   return (
     <div className={`${SETTINGS_PAGE_WIDE_COL} flex flex-col gap-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>{t.nav?.instructor || "Hồ sơ giáo viên"}</PageTitle>
-        <Link
-          to={publicProfileUrl}
-          className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 rounded-lg border border-[#E2E2E2] bg-white px-4 text-sm font-medium text-[#111827] transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-white dark:hover:bg-[#2A2A2A]"
-        >
-          <span>{ins.viewPublicProfile || "View Public Profile"}</span>
-          <ExternalLink size={15} aria-hidden="true" />
-        </Link>
-      </div>
+      {headerSlotEl ? (
+        createPortal(publicProfileLink, headerSlotEl)
+      ) : (
+        <div className="flex justify-end">{publicProfileLink}</div>
+      )}
 
       <ProfileCompletionBar items={completionItems} t={t} />
 

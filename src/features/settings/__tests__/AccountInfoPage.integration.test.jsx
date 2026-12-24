@@ -235,11 +235,11 @@ afterEach(async () => {
 })
 
 describe("AccountInfoPage integration", () => {
-  it("renders single-column max-w-4xl layout and all member read sections with key-value rows", async () => {
+  it("renders unified max-w-5xl layout and all member read sections with key-value rows", async () => {
     const mounted = await mountPage()
 
     const pageRoot = mounted.firstElementChild
-    expect(pageRoot.className).toContain("max-w-4xl")
+    expect(pageRoot.className).toContain("max-w-5xl")
 
     const headings = Array.from(mounted.querySelectorAll("h2")).map((h) =>
       h.textContent.trim(),

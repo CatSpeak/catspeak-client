@@ -347,6 +347,8 @@ export default {
     idCard: "ID Card",
     idFront: "Front",
     idBack: "Back",
+    uploadPhoto: "Upload photo",
+    replacePhoto: "Replace photo",
     idWarning:
       "After confirming and submitting your information, your identification details can no longer be changed!",
     background: "Your background and Credentials",

@@ -1,5 +1,9 @@
 import React from "react"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import { Pencil } from "lucide-react"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 
 export const SettingsReadRow = ({ label, value, children, className = "" }) => (
   <div
@@ -13,9 +17,6 @@ export const SettingsReadRow = ({ label, value, children, className = "" }) => (
     </div>
   </div>
 )
-
-const EDIT_BUTTON_CLASS =
-  "min-h-[44px] sm:min-h-[38px] rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-medium text-[#344054] hover:bg-gray-50 dark:border-[#333333] dark:bg-[#222222] dark:text-neutral-200 dark:hover:bg-[#2A2A2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:focus-visible:ring-red-400/40 whitespace-nowrap shrink-0"
 
 const CANCEL_BUTTON_CLASS =
   "min-h-[44px] sm:min-h-[40px] rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-medium text-[#344054] hover:bg-gray-50 dark:border-[#333333] dark:bg-[#222222] dark:text-neutral-200 dark:hover:bg-[#2A2A2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/30 dark:focus-visible:ring-red-400/40 disabled:cursor-not-allowed disabled:opacity-50"
@@ -66,8 +67,13 @@ export const SettingsSectionCard = ({
         {headerAction ? (
           <div className="shrink-0">{headerAction}</div>
         ) : showEditButton ? (
-          <button type="button" onClick={onEdit} className={EDIT_BUTTON_CLASS}>
-            {editLabel}
+          <button
+            type="button"
+            onClick={onEdit}
+            className={SETTINGS_ACTION_BUTTON_CLASS}
+          >
+            <Pencil size={14} aria-hidden="true" className="shrink-0" />
+            <span>{editLabel}</span>
           </button>
         ) : null}
       </div>

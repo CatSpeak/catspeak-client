@@ -6,7 +6,10 @@ import {
   Briefcase,
   Sparkles,
 } from "lucide-react"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 
 /**
  * Card hiển thị tổng quan Hồ sơ Năng lực của Giáo viên trong trang Settings (Ticket 10)
@@ -52,10 +55,10 @@ const CompetencyCard = ({ competencyData, t, onEdit }) => {
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-[7px] border border-[#990011] dark:border-red-400 px-3 text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 active:bg-[#990011]/10 shadow-2xs cursor-pointer"
+            className={SETTINGS_ACTION_BUTTON_CLASS}
           >
-            <Pencil size={14} className="shrink-0" />
-            <span className="whitespace-nowrap">{ins.edit}</span>
+            <Pencil size={14} aria-hidden="true" className="shrink-0" />
+            <span>{ins.edit}</span>
           </button>
         </div>
       </div>

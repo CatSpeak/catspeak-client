@@ -367,6 +367,8 @@ export default {
     idCard: "身分証明書",
     idFront: "表面",
     idBack: "裏面",
+    uploadPhoto: "写真をアップロード",
+    replacePhoto: "写真を変更",
     idWarning:
       "情報を確認して送信すると、本人確認の詳細は変更できなくなります！",
     background: "あなたの経歴と資格",

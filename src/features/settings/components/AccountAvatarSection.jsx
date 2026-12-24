@@ -1,14 +1,16 @@
 import React, { useRef, useState } from "react"
 import toast from "react-hot-toast"
-import { Camera } from "lucide-react"
+import { Camera, Loader2 } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
-import PillButton from "@/shared/components/ui/buttons/PillButton"
 import ImageCropModal from "@/shared/components/ui/ImageCropModal"
 import { useUpdateAvatarMutation } from "@/store/api/userApi"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetadataUtils"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
-import { SETTINGS_CARD_CLASS } from "@/shared/constants/settingsTokens"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 import {
   SAFE_RASTER_IMAGE_EXTENSIONS,
   SAFE_RASTER_IMAGE_MIME_TYPES,
@@ -128,13 +130,12 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
   }
 
   return (
-    <div>
-      <h2 className="text-base sm:text-lg font-semibold text-[#101828] dark:text-white mb-2">
+    <section className={`${SETTINGS_CARD_CLASS} w-full p-5 sm:p-6`}>
+      <h2 className="text-base sm:text-lg font-semibold text-[#101828] dark:text-white mb-4">
         {personalInfoText.avatarTitle || "Ảnh đại diện"}
       </h2>
 
-      <div className={`${SETTINGS_CARD_CLASS} w-full p-5 sm:p-6`}>
-        <div className="flex flex-col items-center text-center gap-4 sm:flex-row sm:items-center sm:justify-between sm:text-left">
+      <div className="flex flex-col items-center text-center gap-4 sm:flex-row sm:items-center sm:justify-between sm:text-left">
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-4 min-w-0">
             <Avatar
               size={64}
@@ -165,24 +166,32 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
               onChange={handleFileSelect}
               className="hidden"
             />
-            <PillButton
+            <button
               type="button"
-              variant="outline"
-              startIcon={<Camera />}
               onClick={() => fileInputRef.current?.click()}
               disabled={isUpdatingAvatar}
-              loading={isUpdatingAvatar}
-              loadingText={personalInfoText.updatingAvatar || "Đang cập nhật..."}
-              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40 dark:focus-visible:ring-red-400/50 focus-visible:ring-offset-2"
+              className={`${SETTINGS_ACTION_BUTTON_CLASS} w-full sm:w-auto`}
             >
-              {personalInfoText.changeAvatar || "Đổi ảnh đại diện"}
-            </PillButton>
+              {isUpdatingAvatar ? (
+                <Loader2
+                  size={15}
+                  aria-hidden="true"
+                  className="shrink-0 animate-spin"
+                />
+              ) : (
+                <Camera size={15} aria-hidden="true" className="shrink-0" />
+              )}
+              <span>
+                {isUpdatingAvatar
+                  ? personalInfoText.updatingAvatar || "Đang cập nhật..."
+                  : personalInfoText.changeAvatar || "Đổi ảnh đại diện"}
+              </span>
+            </button>
             <p className="text-xs text-[#475467] dark:text-neutral-300">
               {personalInfoText.avatarHint ||
                 "PNG, JPG hoặc WebP. Tối đa 5MB."}
             </p>
           </div>
-        </div>
       </div>
 
       {isCropOpen && fileToCrop && (
@@ -206,7 +215,7 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
           }}
         />
       )}
-    </div>
+    </section>
   )
 }
 

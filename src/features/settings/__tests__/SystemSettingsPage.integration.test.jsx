@@ -316,7 +316,7 @@ describe("SystemSettingsPage layout and accessibility", () => {
     const el = await mountPage()
     const pageRoot = el.firstElementChild
 
-    expect(pageRoot.className).toContain("max-w-4xl")
+    expect(pageRoot.className).toContain("max-w-5xl")
     expect(pageRoot.className).not.toContain("max-w-7xl")
     expect(pageRoot.querySelector(".flex.flex-col.gap-4")).not.toBeNull()
 

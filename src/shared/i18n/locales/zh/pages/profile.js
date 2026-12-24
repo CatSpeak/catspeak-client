@@ -362,6 +362,8 @@ export default {
     idCard: "身份证",
     idFront: "正面",
     idBack: "背面",
+    uploadPhoto: "上传照片",
+    replacePhoto: "更换照片",
     idWarning: "确认并提交信息后，您的身份信息将无法更改！",
     background: "您的背景和证书",
     introduceYourself: "自我介绍",

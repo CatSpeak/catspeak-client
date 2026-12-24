@@ -61,63 +61,72 @@ afterEach(async () => {
 })
 
 describe("SettingsSubNav", () => {
-  it("renders all three links for an authenticated user and marks the active route", async () => {
+  it("renders unified Settings heading and three underline links for an authenticated user", async () => {
     const mounted = await mountSubNav("/setting/account")
 
-    const nav = mounted.querySelector("nav")
+    const header = mounted.querySelector("header")
+    expect(header).toBeTruthy()
+    const h1 = header.querySelector("h1")
+    expect(h1).toBeTruthy()
+    expect(h1.textContent.trim()).toBe("Settings")
+
+    const nav = header.querySelector("nav")
     expect(nav).toBeTruthy()
     expect(nav.getAttribute("aria-label")).toBe("Settings")
+    expect(nav.className).toContain("border-b")
 
-    const links = Array.from(mounted.querySelectorAll("a"))
+    const links = Array.from(nav.querySelectorAll("a"))
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/setting/account",
       "/setting/instructor",
       "/setting/system",
     ])
 
-    const active = mounted.querySelector('a[href="/setting/account"]')
+    const active = nav.querySelector('a[href="/setting/account"]')
     expect(active.getAttribute("aria-current")).toBe("page")
-    expect(active.className).toContain("bg-[#990011]/10")
+    expect(active.className).toContain("border-[#990011]")
     expect(active.className).toContain("text-[#990011]")
 
-    const inactive = mounted.querySelector('a[href="/setting/instructor"]')
+    const inactive = nav.querySelector('a[href="/setting/instructor"]')
     expect(inactive.getAttribute("aria-current")).toBeNull()
-    expect(inactive.className).not.toContain("bg-[#990011]/10")
+    expect(inactive.className).not.toContain("border-[#990011]")
+    expect(inactive.className).toContain("border-transparent")
   })
 
-  it("aligns width with max-w-4xl on /setting/account and max-w-5xl on /setting/instructor", async () => {
-    const accountMounted = await mountSubNav("/setting/account")
-    const accountNav = accountMounted.querySelector("nav")
-    expect(accountNav.className).toContain("max-w-4xl")
-    expect(accountNav.className).not.toContain("max-w-5xl")
+  it("keeps header width consistent (max-w-5xl) across all three settings tabs", async () => {
+    for (const pathname of [
+      "/setting/account",
+      "/setting/instructor",
+      "/setting/system",
+    ]) {
+      const mounted = await mountSubNav(pathname)
+      const header = mounted.querySelector("header")
+      expect(header.className, pathname).toContain("max-w-5xl")
+      expect(header.className, pathname).not.toContain("max-w-4xl")
 
-    await act(async () => {
-      root?.unmount()
-    })
-    container?.remove()
-    root = null
-    container = null
-
-    const instructorMounted = await mountSubNav("/setting/instructor")
-    const instructorNav = instructorMounted.querySelector("nav")
-    expect(instructorNav.className).toContain("max-w-5xl")
-    expect(instructorNav.className).not.toContain("max-w-4xl")
+      await act(async () => {
+        root?.unmount()
+      })
+      container?.remove()
+      root = null
+      container = null
+    }
   })
 
-  it("shows only the public system settings link for guests", async () => {
+  it("renders an anchored System heading without redundant tabs for guests", async () => {
     mockAuthState.isAuthenticated = false
 
     const mounted = await mountSubNav("/setting/system")
 
-    const hrefs = Array.from(mounted.querySelectorAll("a")).map((link) =>
-      link.getAttribute("href"),
-    )
-    expect(hrefs).toEqual(["/setting/system"])
+    const header = mounted.querySelector("header")
+    expect(header).toBeTruthy()
+    expect(header.className).toContain("border-b")
+    expect(header.querySelector("h1")?.textContent.trim()).toBe("System")
+    expect(mounted.querySelector("nav")).toBeNull()
+    expect(mounted.querySelectorAll("a").length).toBe(0)
     expect(mounted.innerHTML).not.toContain("/setting/account")
     expect(mounted.innerHTML).not.toContain("/setting/instructor")
-
-    const active = mounted.querySelector('a[href="/setting/system"]')
-    expect(active.getAttribute("aria-current")).toBe("page")
+    expect(mounted.innerHTML).not.toContain("/setting/system")
   })
 })
 
