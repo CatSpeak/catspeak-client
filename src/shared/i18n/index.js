@@ -22,6 +22,7 @@ import { placementTestTranslations } from "@/features/placement-test/i18n"
 import { aiTutorTranslations } from "@/features/ai-tutor/i18n"
 import { vocabularyGalaxyTranslations } from "@/features/vocabulary-galaxy/i18n"
 import { vocabularyPracticeTranslations } from "@/features/vocabulary-practice/i18n"
+import { catGameTranslations } from "@/features/cat-game/i18n"
 
 const isObject = (item) =>
   Boolean(item && typeof item === "object" && !Array.isArray(item))
@@ -68,6 +69,7 @@ export const translations = {
     { aiTutor: aiTutorTranslations.vi },
     { vocabularyGalaxy: vocabularyGalaxyTranslations.vi },
     { vocabularyPractice: vocabularyPracticeTranslations.vi },
+    catGameTranslations.vi,
   ),
   en: deepMerge(
     en,
@@ -90,6 +92,7 @@ export const translations = {
     { aiTutor: aiTutorTranslations.en },
     { vocabularyGalaxy: vocabularyGalaxyTranslations.en },
     { vocabularyPractice: vocabularyPracticeTranslations.en },
+    catGameTranslations.en,
   ),
   zh: deepMerge(
     zh,
@@ -112,6 +115,7 @@ export const translations = {
     { aiTutor: aiTutorTranslations.zh },
     { vocabularyGalaxy: vocabularyGalaxyTranslations.zh },
     { vocabularyPractice: vocabularyPracticeTranslations.zh },
+    catGameTranslations.zh,
   ),
   ja: deepMerge(
     ja,
@@ -134,6 +138,7 @@ export const translations = {
     { aiTutor: aiTutorTranslations.ja },
     { vocabularyGalaxy: vocabularyGalaxyTranslations.ja },
     { vocabularyPractice: vocabularyPracticeTranslations.ja },
+    catGameTranslations.ja,
   ),
 }
 

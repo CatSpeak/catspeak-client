@@ -25,6 +25,7 @@ import {
   Bot,
   Target,
   Layers,
+  Gamepad2,
 } from "lucide-react"
 import { FEATURES } from "@/shared/config/featureFlags"
 import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
@@ -49,6 +50,22 @@ const vocabularyNavItem = FEATURES.vocabGalaxy
       icon: Bookmark,
       badge: "vocabCount",
     }
+
+/**
+ * Cat Speak Game (sau cờ VITE_FF_LANG_GAME): một icon trên dock, panel chứa các tab của game.
+ * Game chỉ có nội dung cho en, zh, ja nên ẩn với `vi`.
+ * Chỉ khai báo tab đã có màn hình; giữ cùng thứ tự với GAME_TABS trong features/cat-game/constants/catGame.js.
+ * Key dùng tiền tố `game` vì sidebar xử lý riêng key `profile`.
+ */
+const GAME_EXCLUDE_LANGS = ["vi"]
+const gameNavItems = [
+  { 
+    key: "gameHome", 
+    path: "/game/home", 
+    icon: Home, 
+    excludeLangs: GAME_EXCLUDE_LANGS 
+  },
+]
 
 export const workspaceGroups = [
   {
@@ -233,6 +250,13 @@ export const navSections = [
     ],
   },
   {
+    key: "game",
+    labelKey: "game",
+    defaultLabel: "Cat Speak Game",
+    excludeLangs: GAME_EXCLUDE_LANGS,
+    items: gameNavItems,
+  },
+  {
     key: "aiTutor",
     labelKey: "aiTutor",
     defaultLabel: "Gia sư AI",
@@ -294,6 +318,13 @@ export const dockNavGroups = [
         path: "/ai-tutor/learning-path",
         hasSublinks: true,
         lang: "zh",
+      },
+      {
+        key: "game",
+        icon: Gamepad2,
+        path: "/game/home",
+        hasSublinks: true,
+        excludeLangs: GAME_EXCLUDE_LANGS,
       },
     ],
   },
@@ -381,6 +412,9 @@ export const isNavItemVisible = (
 export const getActiveDockSection = (pathname) => {
   if (!pathname) return "community"
   const cleanPath = pathname.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
+  if (/^\/game(?:\/|$)/.test(cleanPath)) {
+    return "game"
+  }
   if (cleanPath.startsWith("/pricing")) {
     return "pricing"
   }
@@ -451,6 +485,13 @@ export const navLinks = [
         lang: "zh",
       },
     ],
+  },
+  {
+    key: "game",
+    hasDropdown: true,
+    icon: Gamepad2,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+    subItems: gameNavItems,
   },
   {
     key: "horizontalBar-secondary",

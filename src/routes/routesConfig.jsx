@@ -113,6 +113,14 @@ const AiHistoryProgressPage = lazy(
   () => import("@/features/ai-tutor/pages/HistoryProgressPage"),
 )
 
+// Cat Speak Game (sau cờ VITE_FF_LANG_GAME)
+const CatGameLayout = lazy(
+  () => import("@/features/cat-game/layouts/CatGameLayout"),
+)
+const GameHomePage = lazy(
+  () => import("@/features/cat-game/pages/GameHomePage"),
+)
+
 // Shared Pages
 import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
 
@@ -952,7 +960,41 @@ const routesConfig = [
           },
         ],
       },
-
+      // Cat Speak Game
+      {
+        path: "/:lang/game",
+        element: <LanguageLayout />,
+        children: [
+          {
+            element: <MainLayout />,
+            children: [
+              {
+                element: (
+                  <LazyRoute>
+                    <CatGameLayout />
+                  </LazyRoute>
+                ),
+                // Mỗi tab là một route ngang hàng (/game/home, /game/learn…) để mục đang chọn
+                // trên sidebar tính đúng bằng so khớp tiền tố sẵn có.
+                // handle.gameRail: trang hub, có cột phải từ xl. handle.railCat: false khi trang đã có mèo lớn.
+                children: [
+                  { index: true, element: <Navigate to="home" replace /> },
+                  {
+                    path: "home",
+                    handle: { gameRail: true, railCat: false },
+                    element: (
+                      <LazyRoute>
+                        <GameHomePage />
+                      </LazyRoute>
+                    ),
+                  },
+                  { path: "*", element: <PageNotFound /> },
+                ],
+              },
+            ],
+          },
+        ],
+      },
       // Language-prefixed learning-path route (backward compatibility)
       {
         path: "/:lang/learning-path",
