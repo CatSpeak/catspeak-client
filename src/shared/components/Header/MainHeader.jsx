@@ -53,14 +53,14 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           : "bg-white dark:bg-[#0F0F0F]"
       }`}
     >
-      <div className="flex w-full h-full items-center justify-between gap-1 sm:gap-2 px-1">
+      <div className="flex w-full h-full items-center justify-between gap-1 sm:gap-2 px-1.5 sm:px-4">
         {/* Left Section: Mobile Menu + Community Switcher + Online count */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
           {showSidebar && (
             <IconButton
               onClick={handleDrawerToggle}
               variant="ghost"
-              className="lg:hidden shrink-0"
+              className="lg:hidden shrink-0 !h-11 !w-11 sm:!h-12 sm:!w-12"
               data-tour="mobile-menu-trigger"
             >
               <Menu />
@@ -70,7 +70,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           {/* Logo */}
           <Link
             to="/"
-            className={`flex items-center gap-2 shrink-0 ${
+            className={`flex items-center gap-2 shrink-0 min-h-[44px] ${
               showSidebar ? "lg:hidden" : "flex"
             }`}
           >
@@ -112,7 +112,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
 
         {/* Right Section: Search + Filter + Lang + User */}
         {/* shrink-0: giữ cụm điều khiển bên phải không co đè sang trái lên OnlinePresence */}
-        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
+        <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1.5">
           <HeaderRewardsWidget />
           {/* Search */}
           <div data-tour="header-search-filter">

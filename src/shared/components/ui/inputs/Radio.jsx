@@ -19,11 +19,28 @@ const Radio = ({
   disabled = false,
   variant = "default",
   withWrapper = false,
-  size = 20,
+  size: _size,
   className = "",
   ...props
 }) => {
+  // Ignored deprecated prop, consumed so it never reaches the DOM.
+  void _size
   const isWhite = variant === "white"
+  const isInteractive = typeof onChange === "function"
+  const handleKeyDown = (event) => {
+    if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+      event.preventDefault()
+      if (!disabled) onChange(event)
+    }
+  }
+  const interactionProps = isInteractive
+    ? {
+        role: "radio",
+        "aria-checked": Boolean(checked),
+        tabIndex: disabled ? -1 : 0,
+        onKeyDown: handleKeyDown,
+      }
+    : { "aria-hidden": "true" }
 
   const outerBorderClass = isWhite
     ? checked
@@ -58,6 +75,7 @@ const Radio = ({
           disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
         } ${className}`}
         {...props}
+        {...interactionProps}
       >
         <span
           className={`w-10 h-10 inline-flex items-center justify-center rounded-full transition-colors ${
@@ -80,6 +98,7 @@ const Radio = ({
         disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
       } ${className}`}
       {...props}
+      {...interactionProps}
     >
       {radioIndicator}
     </div>

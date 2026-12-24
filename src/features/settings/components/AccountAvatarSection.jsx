@@ -1,14 +1,16 @@
 import React, { useRef, useState } from "react"
 import toast from "react-hot-toast"
-import { Camera } from "lucide-react"
+import { Camera, Loader2 } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
-import FluentCard from "@/shared/components/ui/FluentCard"
-import PillButton from "@/shared/components/ui/buttons/PillButton"
 import ImageCropModal from "@/shared/components/ui/ImageCropModal"
 import { useUpdateAvatarMutation } from "@/store/api/userApi"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetadataUtils"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 import {
   SAFE_RASTER_IMAGE_EXTENSIONS,
   SAFE_RASTER_IMAGE_MIME_TYPES,
@@ -42,6 +44,7 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
   const displayName = getUserDisplayName(source, "User")
   const handle = getUserHandle(source)
   const avatarUrl = getUserAvatarUrl(source)
+  const personalInfoText = t.profile?.personalInfo || {}
 
   const [fileToCrop, setFileToCrop] = useState(null)
   const [isCropOpen, setIsCropOpen] = useState(false)
@@ -71,9 +74,9 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
     if (!validation.valid) {
       toast.error(
         validation.reason === "size"
-          ? t.profile?.personalInfo?.avatarSizeLimit ||
+          ? personalInfoText.avatarSizeLimit ||
               "Kích thước ảnh không được vượt quá 5MB"
-          : t.profile?.personalInfo?.invalidImageFormat ||
+          : personalInfoText.invalidImageFormat ||
               "Vui lòng chọn tệp hình ảnh hợp lệ",
       )
       if (fileInputRef.current) fileInputRef.current.value = ""
@@ -94,7 +97,7 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
 
       try {
         toast.loading(
-          t.profile?.personalInfo?.updatingAvatar || "Đang cập nhật...",
+          personalInfoText.updatingAvatar || "Đang cập nhật...",
           { id: "avatar-update" },
         )
         const res = await updateAvatar(avatarData).unwrap()
@@ -111,13 +114,13 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
         }
 
         toast.success(
-          t.profile?.personalInfo?.updateAvatarSuccess ||
+          personalInfoText.updateAvatarSuccess ||
             "Cập nhật ảnh đại diện thành công",
           { id: "avatar-update" },
         )
       } catch (error) {
         toast.error(
-          t.profile?.personalInfo?.updateAvatarError ||
+          personalInfoText.updateAvatarError ||
             "Không thể cập nhật ảnh đại diện",
           { id: "avatar-update" },
         )
@@ -127,13 +130,12 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
   }
 
   return (
-    <div>
-      <h2 className="text-base font-bold text-gray-900 dark:text-white mb-1">
-        {t.profile?.personalInfo?.avatarTitle || "Ảnh đại diện"}
+    <section className={`${SETTINGS_CARD_CLASS} w-full p-5 sm:p-6`}>
+      <h2 className="text-base sm:text-lg font-semibold text-[#101828] dark:text-white mb-4">
+        {personalInfoText.avatarTitle || "Ảnh đại diện"}
       </h2>
 
-      <FluentCard className="w-full p-4 border-border rounded-xl">
-        <div className="flex flex-col items-center text-center gap-4 sm:flex-row sm:items-center sm:justify-between sm:text-left">
+      <div className="flex flex-col items-center text-center gap-4 sm:flex-row sm:items-center sm:justify-between sm:text-left">
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-4 min-w-0">
             <Avatar
               size={64}
@@ -145,14 +147,18 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
             />
 
             <div className="min-w-0 flex flex-col">
-              <p className="text-base truncate">{displayName}</p>
+              <p className="text-base font-semibold text-[#101828] dark:text-white truncate">
+                {displayName}
+              </p>
               {handle && (
-                <p className="text-sm text-secondary truncate">@{handle}</p>
+                <p className="text-sm text-[#475467] dark:text-neutral-300 truncate">
+                  @{handle}
+                </p>
               )}
             </div>
           </div>
 
-          <div className="shrink-0 w-full sm:w-auto flex flex-col items-end">
+          <div className="shrink-0 w-full sm:w-auto flex flex-col items-center sm:items-end text-center sm:text-right gap-1.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -160,27 +166,33 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
               onChange={handleFileSelect}
               className="hidden"
             />
-            <PillButton
+            <button
               type="button"
-              variant="outline"
-              startIcon={<Camera />}
               onClick={() => fileInputRef.current?.click()}
               disabled={isUpdatingAvatar}
-              loading={isUpdatingAvatar}
-              loadingText={
-                t.profile?.personalInfo?.updatingAvatar || "Đang cập nhật..."
-              }
-              className="w-full sm:w-auto"
+              className={`${SETTINGS_ACTION_BUTTON_CLASS} w-full sm:w-auto`}
             >
-              {t.profile?.personalInfo?.changeAvatar || "Đổi ảnh đại diện"}
-            </PillButton>
-            <p className="pt-1 text-xs text-secondary">
-              {t.profile?.personalInfo?.avatarHint ||
+              {isUpdatingAvatar ? (
+                <Loader2
+                  size={15}
+                  aria-hidden="true"
+                  className="shrink-0 animate-spin"
+                />
+              ) : (
+                <Camera size={15} aria-hidden="true" className="shrink-0" />
+              )}
+              <span>
+                {isUpdatingAvatar
+                  ? personalInfoText.updatingAvatar || "Đang cập nhật..."
+                  : personalInfoText.changeAvatar || "Đổi ảnh đại diện"}
+              </span>
+            </button>
+            <p className="text-xs text-[#475467] dark:text-neutral-300">
+              {personalInfoText.avatarHint ||
                 "PNG, JPG hoặc WebP. Tối đa 5MB."}
             </p>
           </div>
-        </div>
-      </FluentCard>
+      </div>
 
       {isCropOpen && fileToCrop && (
         <ImageCropModal
@@ -188,7 +200,7 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
           image={fileToCrop}
           cropPreset="avatar"
           title={
-            t.profile?.personalInfo?.cropAvatarTitle ||
+            personalInfoText.cropAvatarTitle ||
             t.imageCrop?.title ||
             "Cắt ảnh đại diện"
           }
@@ -203,7 +215,7 @@ const AccountAvatarSection = ({ profile, user, t = {} }) => {
           }}
         />
       )}
-    </div>
+    </section>
   )
 }
 

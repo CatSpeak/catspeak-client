@@ -748,7 +748,7 @@ export default {
         "チャット枠にCat Speakアシスタントの自動提案メッセージを表示します。",
       joinLeaveSound: "参加・退出のサウンドアラート",
       joinLeaveSoundDesc:
-        "参加者会の参加・退出時にサウンド通知を再生します。",
+        "参加者の参加・退出時にサウンド通知を再生します。",
       allowMemberRecording: "メンバーの会議録画を許可",
       allowMemberRecordingDesc:
         "無効にすると、メンバーはプラットフォームの録画機能を使えず、外部の画面録画（音声は影響を受けません）でキャプチャされても映像は黒くなります。",

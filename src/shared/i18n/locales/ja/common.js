@@ -186,6 +186,12 @@ export default {
     timezoneUpdateFailed: "タイムゾーンの更新に失敗しました。",
     emailNotifyOn: "CatSpeakのメール通知・ニュースを有効にしました。",
     emailNotifyOff: "CatSpeakのメール通知を無効にしました。",
+    emailNotifyUpdateFailed:
+      "メール通知設定を更新できませんでした。もう一度お試しください。",
+    unsubMissingEmail: "配信停止に必要なメールアドレスがありません。",
+    unsubSuccess: "メール通知の配信を停止しました。",
+    unsubError:
+      "現在配信を停止できません。しばらくしてからもう一度お試しください。",
     websites: "ウェブサイト",
     test: "英語レベルテスト",
     platform: "学習プラットフォーム",
@@ -297,6 +303,10 @@ export default {
     sending: "送信中...",
     closeDialog: "ダイアログを閉じる",
     imageLoadError: "画像を読み込めません",
+    showPassword: "パスワードを表示",
+    hidePassword: "パスワードを隠す",
+    close: "閉じる",
+    clearSearch: "検索をクリア",
   },
   learnerDashboard: {
     purchases: {

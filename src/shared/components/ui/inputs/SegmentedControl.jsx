@@ -1,5 +1,5 @@
 import React, { memo, useId } from "react"
-import { motion, LayoutGroup } from "framer-motion"
+import { motion as Motion, LayoutGroup } from "framer-motion"
 
 /**
  * Reusable SegmentedControl component.
@@ -31,6 +31,12 @@ import { motion, LayoutGroup } from "framer-motion"
  * @param {boolean} [props.disabled=false] - Whether the entire control is disabled
  * @param {Object} [props.transition] - Custom Framer Motion transition config
  */
+const hasHeightClass = (classes = "") =>
+  classes
+    .split(/\s+/)
+    .filter(Boolean)
+    .some((token) => /^(?:[^:\s]+:)*!?(?:min-)?h-/.test(token))
+
 const SegmentedControl = memo(
   ({
     options = [],
@@ -47,10 +53,15 @@ const SegmentedControl = memo(
     disabled = false,
     transition,
     "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledByProp,
+    ariaLabelledBy,
   }) => {
     const generatedId = useId()
     const layoutGroupId = id || `segmented-group-${generatedId.replace(/:/g, "")}`
     const pillLayoutId = `segmented-pill-${generatedId.replace(/:/g, "")}`
+    const resolvedAriaLabelledBy = ariaLabelledByProp ?? ariaLabelledBy
+    const wrapperHasCustomHeight = hasHeightClass(className)
+    const buttonHasCustomHeight = hasHeightClass(buttonClassName)
 
     // Smooth glide transition: direct ease with zero spring bounce, overshoot, or jiggle
     const smoothTransition = transition || {
@@ -62,11 +73,15 @@ const SegmentedControl = memo(
     return (
       <LayoutGroup id={layoutGroupId}>
         <div
+          id={id}
           role="radiogroup"
           aria-label={ariaLabel}
+          aria-labelledby={resolvedAriaLabelledBy}
           className={`relative ${
             fullWidth ? "flex w-full" : "inline-flex"
-          } items-center gap-1 px-1 py-[3px] h-12 rounded-full bg-gray-100 dark:bg-[#242424] border border-border dark:border-[#3F3F3F] select-none ${className}`}
+          } items-center gap-1 px-1 py-[3px] ${
+            wrapperHasCustomHeight ? "" : "h-12"
+          } rounded-full bg-gray-100 dark:bg-[#242424] border border-border dark:border-[#3F3F3F] select-none ${className}`}
         >
           {options.map((option) => {
             const isSelected = option.value === value
@@ -85,7 +100,9 @@ const SegmentedControl = memo(
                     onChange(option.value)
                   }
                 }}
-                className={`relative h-10 px-4 rounded-full flex items-center justify-center text-sm font-semibold select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/50 dark:focus-visible:ring-cath-red-1000/50 transition-colors duration-150 ${
+                className={`relative ${
+                  buttonHasCustomHeight ? "" : "h-10"
+                } px-4 rounded-full flex items-center justify-center text-sm font-semibold select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/50 dark:focus-visible:ring-cath-red-1000/50 transition-colors duration-150 ${
                   fullWidth ? "flex-1" : ""
                 } ${
                   isItemDisabled
@@ -97,7 +114,7 @@ const SegmentedControl = memo(
               >
                 {/* Active pill background sliding via Framer Motion layoutId */}
                 {isSelected && (
-                  <motion.div
+                  <Motion.div
                     layoutId={pillLayoutId}
                     className={`absolute inset-0 rounded-full pointer-events-none z-0 ${indicatorClassName}`}
                     transition={smoothTransition}

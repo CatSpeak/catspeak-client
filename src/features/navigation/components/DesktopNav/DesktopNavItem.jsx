@@ -65,6 +65,7 @@ const DesktopNavItem = ({
         to={to}
         onClick={onClick}
         title={label}
+        aria-label={label}
         className="relative block w-full outline-none no-underline"
       >
         {({ isActive }) => (

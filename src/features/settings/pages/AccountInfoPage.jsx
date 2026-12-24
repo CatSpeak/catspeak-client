@@ -6,6 +6,7 @@ import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useProfileState } from "@/features/settings/hooks/useProfileState"
 import { useProfileMutations } from "@/features/settings/hooks/useProfileMutations"
+import { SETTINGS_PAGE_SINGLE_COL } from "@/shared/constants/settingsTokens"
 
 import AccountAvatarSection from "@/features/settings/components/AccountAvatarSection"
 import AccountCredentialsForm from "@/features/settings/components/AccountCredentialsForm"
@@ -13,7 +14,6 @@ import AccountPersonalInfoSection from "@/features/settings/components/AccountPe
 import AccountSecuritySection from "@/features/settings/components/AccountSecuritySection"
 import ChangePasswordSection from "@/features/settings/components/ChangePasswordSection"
 import ProfileOtpModal from "@/features/settings/components/ProfileOtpModal"
-import PageTitle from "@/shared/components/ui/PageTitle"
 import { BankAccountList } from "@/features/bank-accounts"
 
 const AccountInfoPage = () => {
@@ -39,6 +39,7 @@ const AccountInfoPage = () => {
     handleEdit,
     handleCancel,
     handleChange,
+    isSectionDirty,
   } = stateHooks
 
   const {
@@ -54,23 +55,43 @@ const AccountInfoPage = () => {
   // "Thêm bio cá nhân của bạn" deep-link: /setting/account#bio opens the
   // personal-info editor and focuses the bio textarea exactly once.
   const bioOpenedRef = useRef(false)
+  const pendingBioFocusRef = useRef(false)
+
   useEffect(() => {
-    if (isTeacherAccount || bioOpenedRef.current) return
-    if (location.hash !== "#bio" || isLoading || !profile) return
+    if (location.hash !== "#bio") {
+      bioOpenedRef.current = false
+      pendingBioFocusRef.current = false
+      return
+    }
+    if (isTeacherAccount || bioOpenedRef.current || isLoading || !profile) {
+      return
+    }
 
     bioOpenedRef.current = true
+    pendingBioFocusRef.current = true
     handleEdit("personalInfo")
+  }, [isTeacherAccount, location.hash, isLoading, profile, handleEdit])
+
+  useEffect(() => {
+    if (
+      editingField !== "personalInfo" ||
+      isTeacherAccount ||
+      !pendingBioFocusRef.current
+    ) {
+      return
+    }
+    pendingBioFocusRef.current = false
 
     const timer = window.setTimeout(() => {
-      const textarea = document.querySelector('textarea[name="bio"]')
-      if (textarea) {
-        textarea.scrollIntoView({ behavior: "smooth", block: "center" })
-        textarea.focus()
+      const el = document.querySelector('textarea[name="bio"]')
+      if (el) {
+        el.scrollIntoView?.({ behavior: "smooth", block: "center" })
+        el.focus?.({ preventScroll: true })
       }
     }, 60)
 
     return () => window.clearTimeout(timer)
-  }, [isTeacherAccount, location.hash, isLoading, profile, handleEdit])
+  }, [editingField, isTeacherAccount])
 
   if (isLoading) {
     return (
@@ -81,16 +102,42 @@ const AccountInfoPage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-7xl mx-auto pb-8">
-      <PageTitle>{t.nav?.accountInfo || "Thông tin tài khoản"}</PageTitle>
-
+    <div
+      className={`flex flex-col gap-4 w-full ${SETTINGS_PAGE_SINGLE_COL} pb-8`}
+    >
       <AccountAvatarSection profile={profile} user={user} t={t} />
 
       <div id="account-info-sections" className="w-full flex flex-col gap-4">
+        {isTeacherAccount ? (
+          <AccountPersonalInfoSection
+            profileData={profile}
+            isTeacherAccount={true}
+            t={t}
+          />
+        ) : (
+          <AccountPersonalInfoSection
+            formData={formData}
+            editingField={editingField}
+            isUpdating={isUpdating}
+            onEdit={handleEdit}
+            onCancel={handleCancel}
+            onSave={handleSave}
+            onChange={handleChange}
+            onCountryChange={handleCountryChange}
+            errors={errors}
+            t={t}
+            profileData={profile}
+            isDirty={isSectionDirty("personalInfo")}
+            isTeacherAccount={false}
+          />
+        )}
+
         <AccountCredentialsForm
           formData={formData}
+          profileData={profile}
           editingField={editingField}
           isUpdating={isUpdating}
+          isDirty={isSectionDirty("credentials")}
           onEdit={handleEdit}
           onCancel={handleCancel}
           onSave={handleSave}
@@ -100,39 +147,31 @@ const AccountInfoPage = () => {
           isTeacher={isTeacherAccount}
         />
 
-        <AccountSecuritySection
-          formData={formData}
-          editingField={editingField}
-          isUpdating={isUpdating}
-          onEdit={handleEdit}
-          onCancel={handleCancel}
-          onSave={handleSave}
-          onChange={handleChange}
-          errors={errors}
-          t={t}
-          isTeacherAccount={isTeacherAccount}
-        />
+        {!isTeacherAccount && (
+          <AccountSecuritySection
+            formData={formData}
+            profileData={profile}
+            editingField={editingField}
+            isUpdating={isUpdating}
+            isDirty={isSectionDirty("securityInfo")}
+            onEdit={handleEdit}
+            onCancel={handleCancel}
+            onSave={handleSave}
+            onChange={handleChange}
+            errors={errors}
+            t={t}
+            isTeacherAccount={false}
+          />
+        )}
 
         <ChangePasswordSection t={t} />
 
-        <AccountPersonalInfoSection
-          formData={formData}
-          editingField={editingField}
-          isUpdating={isUpdating}
-          onEdit={handleEdit}
-          onCancel={handleCancel}
-          onSave={handleSave}
-          onChange={handleChange}
-          onCountryChange={handleCountryChange}
-          errors={errors}
-          t={t}
-          isTeacherAccount={isTeacherAccount}
-        />
+        {/* Bank Accounts Section — teacher accounts manage this on
+            /setting/instructor (see BankAccountDrawer). */}
+        {!isTeacherAccount && (
+          <BankAccountList currentEmail={profile?.email} />
+        )}
       </div>
-
-      {/* Bank Accounts Section — teacher accounts manage this on
-          /setting/instructor (see BankAccountDrawer). */}
-      {!isTeacherAccount && <BankAccountList />}
 
       <ProfileOtpModal
         open={isOtpModalOpen}

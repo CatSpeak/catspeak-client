@@ -40,7 +40,7 @@ vi.mock("@/features/courses/components/RoleSwitcher", () => ({
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
-      nav: { instructor: "Giảng viên" },
+      nav: { instructor: "Giáo viên" },
       profile: { instructor: {} },
     },
   }),
@@ -225,7 +225,7 @@ describe("R1-1: role resolution error does not hang the spinner", () => {
     })
 
     expect(container.textContent).toContain(
-      "Không tải được hồ sơ giảng viên",
+      "Không tải được hồ sơ giáo viên",
     )
     expect(container.querySelector(".animate-spin")).toBeNull()
 
