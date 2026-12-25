@@ -10,6 +10,7 @@ import { learnPath, playPath, practicePath } from "../utils/catGamePaths"
 import { nextTarget } from "../utils/pathLocks"
 import { todayKey } from "../utils/catGameState"
 import { activeReview, isDue } from "../utils/reviewBank"
+import useServerReviewBank from "../hooks/useServerReviewBank"
 import CatMeters from "../components/CatMeters"
 import CatStage from "../components/CatStage"
 import { DailyGoal, MissionList } from "../components/home/DailyMissions"
@@ -47,7 +48,10 @@ const GameHomePage = () => {
 
   const { cost } = GAME_RULES.feed
   const today = todayKey()
-  const due = activeReview(state.review[lang]).filter((it) => isDue(it, today)).length
+  const serverReview = useServerReviewBank(lang)
+  const due = serverReview.server
+    ? serverReview.total || 0
+    : activeReview(state.review[lang]).filter((it) => isDue(it, today)).length
 
   return (
     <div className="flex flex-col gap-5">

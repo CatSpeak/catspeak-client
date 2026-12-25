@@ -12,6 +12,7 @@ import { PRACTICE_FILTERS, practicePool } from "../utils/practicePool"
 import { REVIEW_RULES, activeReview, isDue, masteredCount } from "../utils/reviewBank"
 import Cat from "../components/Cat"
 import TabHint from "../components/TabHint"
+import useServerReviewBank from "../hooks/useServerReviewBank"
 
 const badge = (n, cap) => (n > cap ? `${cap}+` : n || "")
 
@@ -58,12 +59,14 @@ const PracticePage = () => {
   const { lessonsOf } = useLessonLookup(lang)
   const bank = state.review[lang]
   const today = todayKey()
+  // Lộ trình học ở server: số mục ôn lấy từ Review Bank của server (không có ngày đến hạn, không đếm mục thành thạo).
+  const { server, total } = useServerReviewBank(lang)
   const counts = useMemo(() => {
     const active = activeReview(bank)
     return {
-      mistakes: active.length,
-      due: active.filter((it) => isDue(it, today)).length,
-      mastered: masteredCount(bank),
+      mistakes: server ? total || 0 : active.length,
+      due: server ? total || 0 : active.filter((it) => isDue(it, today)).length,
+      mastered: server ? 0 : masteredCount(bank),
       ...Object.fromEntries(
         ["words", "listen", "speak", "mixed"].map((k) => [
           k,
@@ -71,7 +74,7 @@ const PracticePage = () => {
         ]),
       ),
     }
-  }, [bank, today, state, lang, lessonsOf])
+  }, [bank, today, state, lang, lessonsOf, server, total])
 
   const session = (mode) => playPath(lang, "practice", mode)
   const canWeak = counts.mistakes > 0 || counts.mixed > 0
@@ -151,7 +154,11 @@ const PracticePage = () => {
           <HubRow
             to={practicePath(lang, "review")}
             title={p.bank.title}
-            sub={fmt(p.bank.summary, { n: counts.mistakes, due: counts.due, mastered: counts.mastered })}
+            sub={
+              server
+                ? fmt(p.bank.server.summary, { n: counts.mistakes })
+                : fmt(p.bank.summary, { n: counts.mistakes, due: counts.due, mastered: counts.mastered })
+            }
             icon={BookOpenText}
             color="#e3222f"
             count={badge(counts.due, 99)}

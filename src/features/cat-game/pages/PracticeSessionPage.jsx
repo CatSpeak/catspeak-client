@@ -11,6 +11,9 @@ import { PRACTICE_FILTERS, practicePool } from "../utils/practicePool"
 import { REVIEW_RULES, pickReview, questionId } from "../utils/reviewBank"
 import { shuffle } from "../utils/random"
 import ExerciseSession from "../components/exercises/ExerciseSession"
+import LoadState from "../components/LoadState"
+import ServerReviewRun from "../components/review/ServerReviewRun"
+import useServerReviewBank from "../hooks/useServerReviewBank"
 
 /** Lượt luyện có tối đa 10 câu ("Luyện điểm yếu", "Lỗi sai"), lượt theo kỹ năng 8 câu (111-cua-hang.js). */
 const LONG = 10
@@ -84,4 +87,29 @@ const LocalPracticeSessionPage = () => {
   )
 }
 
-export default LocalPracticeSessionPage
+/**
+ * Lượt ôn mục trong Review Bank khi Lộ trình học ở server: server chỉ có một kiểu ôn (Review Challenge, 5 mục sai
+ * nhiều nhất), nên "Lỗi sai", "Đến hạn", "Ôn tất cả", ôn theo kỹ năng và "Luyện điểm yếu" (khi bank còn mục) đều
+ * thành Review Challenge. Các lượt luyện kỹ năng vẫn lấy câu tại chỗ.
+ */
+const SERVER_REVIEW_MODES = new Set(["review", "mistakes", "due", "all", "area"])
+
+const PracticeSessionPage = () => {
+  const { lang, mode } = useParams()
+  const g = useCatGameText()
+  const { server, query, total } = useServerReviewBank(lang)
+  const review = server && (SERVER_REVIEW_MODES.has(mode) || (mode === "weak" && total > 0))
+  if (!review) {
+    // "Luyện điểm yếu" chờ biết bank còn mục hay không.
+    if (server && mode === "weak" && total === undefined && !query.error)
+      return (
+        <div className="grid min-h-dvh place-items-center bg-[var(--g-bg)] p-6">
+          <LoadState />
+        </div>
+      )
+    return <LocalPracticeSessionPage />
+  }
+  return <ServerReviewRun lang={lang} title={g.practice.sessions.review} exitTo={practicePath(lang, "review")} />
+}
+
+export default PracticeSessionPage
