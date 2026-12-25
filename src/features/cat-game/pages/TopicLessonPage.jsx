@@ -7,6 +7,9 @@ import useLearnText from "../hooks/useLearnText"
 import ExerciseSession from "../components/exercises/ExerciseSession"
 import useTopics from "../hooks/useTopics"
 import { topicLessonKey } from "../utils/catGameState"
+import useCatGameState from "../context/useCatGameState"
+import { isServerPath } from "../utils/catGameServer"
+import ServerTopicRun from "../components/topics/ServerTopicRun"
 
 /** /:lang/game/play/topics/:topicId/:lesson — một bài luyện chủ đề, toàn màn hình. */
 const LocalTopicLessonPage = () => {
@@ -33,4 +36,13 @@ const LocalTopicLessonPage = () => {
   )
 }
 
-export default LocalTopicLessonPage
+/** Lộ trình học ở server thì bài chủ đề lấy và chấm ở server (components/topics/ServerTopicRun.jsx). */
+const TopicLessonPage = () => {
+  const { lang, topicId, lesson } = useParams()
+  const state = useCatGameState()
+  if (!isServerPath(state, lang)) return <LocalTopicLessonPage />
+  if (!/^\d+$/.test(lesson ?? "")) return <Navigate to={learnPath(lang, "topics", topicId)} replace />
+  return <ServerTopicRun lang={lang} code={topicId} index={Number(lesson)} />
+}
+
+export default TopicLessonPage

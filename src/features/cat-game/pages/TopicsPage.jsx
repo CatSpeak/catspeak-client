@@ -8,6 +8,9 @@ import SectionHeader from "../components/SectionHeader"
 import { PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
 import useTopics from "../hooks/useTopics"
 import TabHint from "../components/TabHint"
+import ServerTopics from "../components/topics/ServerTopics"
+import useCatGameState from "../context/useCatGameState"
+import { isServerPath } from "../utils/catGameServer"
 
 /** Lưới 12 chủ đề: 2 → 3 → 4 cột. Mỗi ô hiện 3 từ đầu để người học biết chủ đề có gì. */
 const LocalTopicsPage = ({ lang }) => {
@@ -48,9 +51,11 @@ const LocalTopicsPage = ({ lang }) => {
   )
 }
 
+/** Lộ trình học ở server thì chủ đề cũng đọc từ server (components/topics/ServerTopics.jsx). */
 const TopicsPage = () => {
   const { lang } = useParams()
-  return <LocalTopicsPage lang={lang} />
+  const state = useCatGameState()
+  return isServerPath(state, lang) ? <ServerTopics lang={lang} /> : <LocalTopicsPage lang={lang} />
 }
 
 export default TopicsPage

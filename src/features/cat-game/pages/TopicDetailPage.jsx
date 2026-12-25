@@ -11,6 +11,8 @@ import { topicLessonKey } from "../utils/catGameState"
 import SpeakButton from "../components/SpeakButton"
 import { PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
 import useTopics from "../hooks/useTopics"
+import ServerTopicDetail from "../components/topics/ServerTopicDetail"
+import { isServerPath } from "../utils/catGameServer"
 
 /** Một chủ đề: bảng từ bên trái, 2 bài luyện bên phải (từ `lg`). */
 const LocalTopicDetailPage = () => {
@@ -91,4 +93,11 @@ const LocalTopicDetailPage = () => {
   )
 }
 
-export default LocalTopicDetailPage
+/** Lộ trình học ở server thì danh sách bài của chủ đề đọc từ server. */
+const TopicDetailPage = () => {
+  const { lang, topicId } = useParams()
+  const state = useCatGameState()
+  return isServerPath(state, lang) ? <ServerTopicDetail lang={lang} code={topicId} /> : <LocalTopicDetailPage />
+}
+
+export default TopicDetailPage
