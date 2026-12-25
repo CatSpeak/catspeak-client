@@ -11,6 +11,7 @@ import { BTN_PRIMARY, PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
 import useCatGameState from "../../context/useCatGameState"
 import useCatGameDispatch from "../../context/useCatGameDispatch"
 import { learnPath } from "../../utils/catGamePaths"
+import { serverErrorKind } from "../../utils/catGameServer"
 
 const CHOICE_TYPES = new Set(["mc", "fill", "ls", "rd"])
 /** Câu chọn bằng các ô bấm, cần Enter để bấm ô đang focus. */
@@ -40,8 +41,15 @@ const describeCorrect = (item, graded, g) =>
  * với nhận xét và nút Kiểm tra / Tiếp tục. Phím 1–4 chọn đáp án, Enter để kiểm tra hoặc đi tiếp.
  * `progress` ({ kind, key, level, unitCount }) nối kết quả vào state game: chấm từng câu (XP, tim)
  * và khi xong bài (cá, bài đã xong, lên cấp). Không có `progress` thì chỉ chấm trong phiên.
+ *
+ * `server` thay cách chấm ở client bằng server (bài của Lộ trình khi đã nối API):
+ *   grade(item, answer) → Promise<kết quả như gradeItem | null>. null là chưa chấm (Challenge nộp cả bài một lần):
+ *     câu đó vào danh sách và đi tiếp, không hiện đúng sai.
+ *   finish(log) → Promise<log mới | undefined>. Gọi khi xong câu cuối; trả log mới nếu server chấm lúc nộp bài.
+ * Hai hàm tự ghi vào state game, nên Run không dispatch "answer" và "lessonFinished" nữa.
+ * Lỗi mạng hoặc lỗi server thì giữ nguyên câu trả lời, hiện thông báo và cho bấm lại.
  */
-export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
+export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server }) => {
   const g = useLearnText()
   const dispatch = useCatGameDispatch()
   const { lives } = useCatGameState()
@@ -53,15 +61,32 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
   const [log, setLog] = useState([])
   const [startedAt] = useState(() => Date.now())
   const [finishedAt, setFinishedAt] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(null)
+  // Đã trả lời hết, đang nộp bài (hoặc nộp lỗi và chờ bấm lại).
+  const [ending, setEnding] = useState(false)
 
   const item = items[index]
   const ready = item && isAnswerReady(item, answer)
   const isLast = index === items.length - 1
 
   const finish = useCallback(
-    (finalLog) => {
+    async (finalLog) => {
       const end = Date.now()
-      if (progress) {
+      if (server) {
+        setEnding(true)
+        setPending(true)
+        setError(null)
+        try {
+          const updated = await server.finish(finalLog)
+          if (updated) setLog(updated)
+        } catch (e) {
+          setError(serverErrorKind(e))
+          return
+        } finally {
+          setPending(false)
+        }
+      } else if (progress) {
         const wrong = finalLog.filter((x) => !x.ok).length
         dispatch({
           type: "lessonFinished",
@@ -75,14 +100,14 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
       }
       setFinishedAt(end)
     },
-    [progress, dispatch, lang, items.length, startedAt],
+    [server, progress, dispatch, lang, items.length, startedAt],
   )
 
   /** Sang câu sau, hoặc nộp bài khi đã hết câu hay bị dừng. */
   const advance = useCallback(
     (logNow) => {
       // Thi nhảy unit: sai quá `maxWrong` câu là dừng bài ngay (JMAX của prototype).
-      const wrong = logNow.filter((x) => !x.ok).length
+      const wrong = logNow.filter((x) => !x.ok && !x.pending).length
       const stopped = progress?.maxWrong !== undefined && wrong > progress.maxWrong
       if (isLast || stopped) {
         finish(logNow)
@@ -95,21 +120,46 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
     [progress, isLast, finish],
   )
 
-  const check = useCallback(() => {
-    if (!ready || graded) return
-    const result = gradeItem(item, answer, lang)
-    if (progress) dispatch({ type: "answer", lang, kind: progress.kind, correct: result.ok, question: item.q })
+  const check = useCallback(async () => {
+    if (!ready || graded || pending) return
+    let result
+    if (server) {
+      setPending(true)
+      setError(null)
+      try {
+        result = await server.grade(item, answer)
+      } catch (e) {
+        setError(serverErrorKind(e))
+        return
+      } finally {
+        setPending(false)
+      }
+    } else {
+      result = gradeItem(item, answer, lang)
+      if (progress) dispatch({ type: "answer", lang, kind: progress.kind, correct: result.ok, question: item.q })
+    }
     const entry = {
       id: item.q.id,
       group: item.q.group,
       prompt: item.q.q || item.q.say || g.exercise.prompts[item.q.t],
       yours: describeAnswer(item, answer, g),
     }
+    if (result === null) {
+      const logNow = [...log, { ...entry, ok: false, pending: true, correct: "" }]
+      setLog(logNow)
+      advance(logNow)
+      return
+    }
     setGraded(result)
     setLog((prev) => [...prev, { ...entry, ok: result.ok, correct: describeCorrect(item, result, g) }])
-  }, [ready, graded, item, answer, lang, g, progress, dispatch])
+  }, [ready, graded, pending, server, item, answer, lang, g, progress, dispatch, log, advance])
 
   const next = useCallback(() => {
+    if (pending) return
+    if (ending) {
+      finish(log)
+      return
+    }
     if (!graded) return
     // Hết tim giữa bài: bỏ câu đang hiện, màn NoLivesPanel thay chỗ (không tính là xong bài).
     if (outOfLives) {
@@ -117,7 +167,7 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
       return
     }
     advance(log)
-  }, [graded, outOfLives, log, advance])
+  }, [pending, ending, graded, outOfLives, finish, log, advance])
 
   useEffect(() => {
     if (finishedAt || (outOfLives && !graded)) return undefined
@@ -130,7 +180,7 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
       if (e.key === "Enter" && onTile) return
       if (e.key === "Enter") {
         e.preventDefault()
-        if (graded) next()
+        if (graded || ending) next()
         else check()
         return
       }
@@ -142,7 +192,7 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [item, graded, check, next, finishedAt, outOfLives])
+  }, [item, graded, ending, check, next, finishedAt, outOfLives])
 
   if (finishedAt) {
     return (
@@ -161,7 +211,8 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
 
   const pct = Math.round((index / items.length) * 100)
   // Server chỉ gửi đáp án đúng và lời giải sau khi chấm: ghép vào câu hỏi để tô màu đáp án.
-  const explain = graded && item.q.ex
+  const shown = graded?.reveal ? { ...item, q: { ...item.q, ...graded.reveal } } : item
+  const explain = graded && shown.q.ex
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--g-bg)]">
@@ -202,11 +253,11 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
           </p>
           <QuestionView
             key={index}
-            item={item}
+            item={shown}
             lang={lang}
             answer={answer}
             onAnswer={setAnswer}
-            checked={Boolean(graded)}
+            checked={Boolean(graded) || ending}
           />
         </div>
         <p className={`mx-auto mt-4 hidden max-w-3xl text-center text-xs lg:block ${TEXT_MUTED}`}>
@@ -239,14 +290,30 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
                 {explain && <p className={`mt-1 text-sm ${TEXT_MUTED}`}>{explain}</p>}
               </>
             )}
+            {error && (
+              <p role="alert" className={`mt-1 text-sm font-semibold ${TEXT_STRONG}`}>
+                {error === "offline" ? g.exercise.serverOffline : g.exercise.serverFailed}
+              </p>
+            )}
           </div>
           <button
             type="button"
-            onClick={graded ? next : check}
-            disabled={!graded && !ready}
+            onClick={graded || ending ? next : check}
+            disabled={pending || (!graded && !ending && !ready)}
+            aria-busy={pending}
             className={`${BTN_PRIMARY} sm:min-w-40`}
           >
-            {graded ? (isLast ? g.exercise.finish : g.exercise.next) : g.exercise.check}
+            {pending
+              ? g.exercise.sending
+              : ending
+                ? g.exercise.retry
+                : graded
+                  ? isLast
+                    ? g.exercise.finish
+                    : g.exercise.next
+                  : error
+                    ? g.exercise.retry
+                    : g.exercise.check}
           </button>
         </div>
       </footer>

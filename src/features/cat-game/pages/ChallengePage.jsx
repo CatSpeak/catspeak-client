@@ -9,6 +9,8 @@ import ExerciseSession from "../components/exercises/ExerciseSession"
 import { learnPath } from "../utils/catGamePaths"
 import { buildChallenge } from "../utils/curriculum"
 import { challengeLevels } from "../utils/pathLocks"
+import { isServerPath } from "../utils/catGameServer"
+import ServerChallengeRun from "../components/path/ServerChallengeRun"
 
 /**
  * /:lang/game/play/challenge/:level — Challenge lên cấp cao hơn (prototype: act "challenge", vChResult).
@@ -32,6 +34,8 @@ const ChallengePage = () => {
   const progress = useMemo(() => ({ kind: "challenge", key: `challenge:${level}`, level }), [level])
 
   if (!allowed) return <Navigate to={learnPath(lang, "path")} replace />
+  // Lộ trình đã nối API: server lấy câu hỏi và chấm cả bài (components/path/ServerChallengeRun.jsx).
+  if (isServerPath(state, lang)) return <ServerChallengeRun lang={lang} level={level} />
   if (!lookup.unitsOf(level).length) return <Navigate to={learnPath(lang, "path")} replace />
 
   return (

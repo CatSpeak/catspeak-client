@@ -30,6 +30,8 @@ import UnitBand from "../components/path/UnitBand"
 import UnitNotebook from "../components/path/UnitNotebook"
 import LevelSummary from "../components/path/LevelSummary"
 import LockedLevelCard from "../components/path/LockedLevelCard"
+import ServerPath from "../components/path/ServerPath"
+import { isServerPath } from "../utils/catGameServer"
 
 const NODES_PER_UNIT = GAME_RULES.lessonsPerUnit + 1
 
@@ -215,12 +217,17 @@ const LocalPathPage = ({ lang, level }) => {
   )
 }
 
+/** Đã nối API và ngôn ngữ này có Lộ trình ở server thì đọc từ server (components/path/ServerPath.jsx). */
 const PathPage = () => {
   const { lang, level: levelParam } = useParams()
   const state = useCatGameState()
   if (levelParam !== undefined && !isLevel(levelParam)) return <Navigate to={learnPath(lang, "path")} replace />
   const level = isLevel(levelParam) ? levelParam : levelOf(state, lang)
-  return <LocalPathPage lang={lang} level={level} />
+  return isServerPath(state, lang) ? (
+    <ServerPath lang={lang} level={level} />
+  ) : (
+    <LocalPathPage lang={lang} level={level} />
+  )
 }
 
 export default PathPage

@@ -10,6 +10,12 @@ import useCatGameState from "../context/useCatGameState"
 import ExerciseSession from "../components/exercises/ExerciseSession"
 import { lessonKey, unitTestKey } from "../utils/catGameState"
 import { isLessonOpen, isTestOpen } from "../utils/pathLocks"
+import { isServerPath } from "../utils/catGameServer"
+import { isLevel } from "../constants/learnModes"
+import ServerLessonRun from "../components/path/ServerLessonRun"
+
+/** Số thứ tự unit trong URL: số nguyên không âm, hoặc null. */
+const unitOf = (param) => (/^\d+$/.test(param ?? "") ? Number(param) : null)
 
 /**
  * /:lang/game/play/path/:level/:unit/:lesson — một bài (0–7) hoặc bài tổng kết ("test"), toàn màn hình.
@@ -91,4 +97,15 @@ const LocalPathLessonPage = () => {
   )
 }
 
-export default LocalPathLessonPage
+/** Lộ trình đã nối API thì bài lấy và chấm ở server (components/path/ServerLessonRun.jsx); Giáo trình vẫn học tại chỗ. */
+const PathLessonPage = () => {
+  const { lang, bookId, level, unit: unitParam, lesson: lessonParam } = useParams()
+  const state = useCatGameState()
+  if (bookId || !isServerPath(state, lang)) return <LocalPathLessonPage />
+  const unitIndex = unitOf(unitParam)
+  const lessonOk = lessonParam === "test" || /^[0-7]$/.test(lessonParam ?? "")
+  if (!isLevel(level) || unitIndex === null || !lessonOk) return <Navigate to={learnPath(lang, "path")} replace />
+  return <ServerLessonRun lang={lang} level={level} unitIndex={unitIndex} lessonParam={lessonParam} />
+}
+
+export default PathLessonPage

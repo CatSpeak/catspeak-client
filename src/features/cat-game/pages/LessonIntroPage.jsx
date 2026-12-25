@@ -6,7 +6,8 @@ import useLearnText from "../hooks/useLearnText"
 import usePathLesson from "../hooks/usePathLesson"
 import useLessonLinks from "../hooks/useLessonLinks"
 import useCatGameState from "../context/useCatGameState"
-import { learnPath } from "../utils/catGamePaths"
+import { learnPath, playPath } from "../utils/catGamePaths"
+import { isServerPath } from "../utils/catGameServer"
 import { lessonKey } from "../utils/catGameState"
 import { isLessonOpen } from "../utils/pathLocks"
 import Cat from "../components/Cat"
@@ -29,6 +30,10 @@ const LessonIntroPage = () => {
   const links = useLessonLinks()
   const back = links.lessonBack(unitIndex)
 
+  // Lộ trình đã nối API: nội dung bài ở server, trang giới thiệu (lý thuyết tại chỗ) không khớp, nên vào thẳng bài.
+  if (!links.free && isServerPath(state, lang)) {
+    return <Navigate to={playPath(lang, "path", level, unitParam, lessonParam)} replace />
+  }
   if (!valid || isTest || !links.inBook(unitIndex))
     return <Navigate to={valid ? back : learnPath(lang, "path")} replace />
 

@@ -7,7 +7,14 @@ import useLearnText from "../hooks/useLearnText"
 import usePathLesson from "../hooks/usePathLesson"
 import useLessonLinks from "../hooks/useLessonLinks"
 import useCatGameState from "../context/useCatGameState"
-import { learnPath } from "../utils/catGamePaths"
+import { learnPath, playPath } from "../utils/catGamePaths"
+import { isLevel } from "../constants/learnModes"
+import useServerPathLesson from "../hooks/useServerPathLesson"
+import { useGetUnitHandbookQuery } from "../api/catGameApi"
+import { isServerPath, SERVER_TEST_LESSON } from "../utils/catGameServer"
+import { toNotebookUnit } from "../utils/serverHandbook"
+import LoadState from "../components/LoadState"
+import ServerErrorCard from "../components/ServerErrorCard"
 import { lessonKey, unitTestKey } from "../utils/catGameState"
 import { isLessonOpen, isTestOpen } from "../utils/pathLocks"
 import { wordsToChars, writtenCount } from "../utils/writingSets"
@@ -43,6 +50,63 @@ const LessonRow = ({ to, open, done, number, tone, title, sub }) => {
         </div>
       )}
     </li>
+  )
+}
+
+/** Sổ tay unit của Lộ trình server: từ và ngữ pháp từ handbook, danh sách 9 bài theo trạng thái server. */
+const ServerUnitNotebook = ({ lang, level, unitIndex }) => {
+  const g = useLearnText()
+  const { path: p, curriculum: c } = g
+  const { path, unit } = useServerPathLesson(lang, level, unitIndex)
+  const handbook = useGetUnitHandbookQuery(unit?.unitId, { skip: !unit })
+  const back = `${learnPath(lang, "path", level)}?unit=${unitIndex}`
+  const failed = path.error || handbook.error
+  const retry = path.error ? path.refetch : handbook.refetch
+
+  if (path.data && !unit) return <Navigate to={learnPath(lang, "path", level)} replace />
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title={unit?.titleVi || p.allLessons}
+        subtitle={fmt(p.unitLabel, { level, n: unitIndex + 1 })}
+        backTo={back}
+        backLabel={g.modes.path.name}
+      />
+      {failed ? (
+        <ServerErrorCard error={failed} onRetry={retry} />
+      ) : !handbook.data ? (
+        <LoadState />
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+          <section className="g-card p-5 lg:p-6">
+            <UnitNotebook lang={lang} unit={toNotebookUnit(handbook.data, unit.grammarTitle)} />
+          </section>
+          <section className="g-card p-4">
+            <h2 className="g-display mb-3 text-lg font-extrabold text-[var(--g-ink)]">{p.allLessons}</h2>
+            <ol className="flex flex-col gap-2">
+              {unit.lessons.map((lesson) => {
+                const test = lesson.lessonNumber === SERVER_TEST_LESSON
+                return (
+                  <LessonRow
+                    key={lesson.lessonId}
+                    to={playPath(lang, "path", level, unitIndex, test ? "test" : lesson.lessonNumber - 1)}
+                    open={lesson.status !== "locked"}
+                    done={lesson.status === "completed"}
+                    number={lesson.lessonNumber}
+                    tone={test ? "s4" : `s${(lesson.lessonNumber - 1) >> 1}`}
+                    title={
+                      test
+                        ? p.testName
+                        : `${fmt(c.lesson, { n: lesson.lessonNumber })} · ${c.skills[lesson.skill]} · ${c.focus[lesson.focus]}`
+                    }
+                  />
+                )
+              })}
+            </ol>
+          </section>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -123,4 +187,13 @@ const LocalUnitNotebookPage = () => {
   )
 }
 
-export default LocalUnitNotebookPage
+/** Lộ trình đã nối API thì đọc sổ tay và danh sách bài từ server; Giáo trình vẫn đọc tại chỗ. */
+const UnitNotebookPage = () => {
+  const { lang, bookId, level, unit: unitParam } = useParams()
+  const state = useCatGameState()
+  if (bookId || !isServerPath(state, lang)) return <LocalUnitNotebookPage />
+  if (!isLevel(level) || !/^\d+$/.test(unitParam ?? "")) return <Navigate to={learnPath(lang, "path")} replace />
+  return <ServerUnitNotebook lang={lang} level={level} unitIndex={Number(unitParam)} />
+}
+
+export default UnitNotebookPage

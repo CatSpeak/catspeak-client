@@ -11,6 +11,11 @@ import { learnPath } from "../utils/catGamePaths"
 import { unitTestKey } from "../utils/catGameState"
 import { buildJumpTest } from "../utils/curriculum"
 import { jumpRange } from "../utils/pathLocks"
+import { isServerPath } from "../utils/catGameServer"
+import ServerJumpRun from "../components/path/ServerJumpRun"
+
+/** Số thứ tự unit trong URL: số nguyên không âm, hoặc null. */
+const unitOf = (param) => (/^\d+$/.test(param ?? "") ? Number(param) : null)
 
 /**
  * /:lang/game/play/jump/:level/:unit — thi nhảy unit (prototype: jumpStart, jumpFinish trong 215-thi-nhay-unit.js).
@@ -57,4 +62,14 @@ const LocalJumpTestPage = () => {
   )
 }
 
-export default LocalJumpTestPage
+/** Lộ trình đã nối API thì thi nhảy ở server (components/path/ServerJumpRun.jsx). */
+const JumpTestPage = () => {
+  const { lang, level, unit: unitParam } = useParams()
+  const state = useCatGameState()
+  if (!isServerPath(state, lang)) return <LocalJumpTestPage />
+  const unitIndex = unitOf(unitParam)
+  if (!isLevel(level) || unitIndex === null) return <Navigate to={learnPath(lang, "path")} replace />
+  return <ServerJumpRun lang={lang} level={level} unitIndex={unitIndex} />
+}
+
+export default JumpTestPage

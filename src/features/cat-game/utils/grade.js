@@ -10,6 +10,7 @@ export const SPEAK_PASS = 0.7
 
 /**
  * Thứ tự hiển thị của đáp án, thẻ từ và cột phải, xáo một lần khi bắt đầu phiên.
+ * Câu xếp từ của server (utils/serverExercise.js) có sẵn `words` và `tokenIds`, xáo cùng nhau.
  */
 export const prepareItem = (q, rand = Math.random) => {
   const item = {
@@ -30,7 +31,12 @@ export const prepareItem = (q, rand = Math.random) => {
         : null,
   }
   if (q.t !== "order") return item
-  return { ...item, tokens: shuffle([...q.a.split(" "), ...(q.x || [])], rand) }
+  if (!q.words) return { ...item, tokens: shuffle([...q.a.split(" "), ...(q.x || [])], rand) }
+  const idx = shuffle(
+    q.words.map((_, i) => i),
+    rand,
+  )
+  return { ...item, tokens: idx.map((i) => q.words[i]), tokenIds: idx.map((i) => q.tokenIds[i]) }
 }
 
 /** Câu trả lời đã đủ để bấm Kiểm tra chưa. */
