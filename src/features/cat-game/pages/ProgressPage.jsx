@@ -8,7 +8,10 @@ import useLearnText from "../hooks/useLearnText"
 import useCatGameState from "../context/useCatGameState"
 import { catGamePath, learnPath } from "../utils/catGamePaths"
 import { catStageOf, goalXpOf, levelOf, levelProgressOf, todayKey } from "../utils/catGameState"
+import { isServerPath } from "../utils/catGameServer"
+import { useGetProgressSummaryQuery, useGetStreakCalendarQuery } from "../api/catGameApi"
 import useMedalBoard from "../hooks/useMedalBoard"
+import ServerErrorCard from "../components/ServerErrorCard"
 import { PASSPORT_BOOKS, stampCount } from "../utils/passport"
 import { MINIGAMES } from "../constants/minigames"
 import XpChart from "../components/progress/XpChart"
@@ -37,11 +40,31 @@ const Kpi = ({ icon, label, value, sub }) => {
   )
 }
 
+/** Kỹ năng có nhiều mục cần ôn nhất ở server (GET progress/summary: weakSkills), thay cho độ chính xác tính ở máy. */
+const WeakSkills = ({ items }) => {
+  const p = useCatGameText().progress.skills
+  const c = useLearnText().curriculum
+  if (!items.length) return <p className="text-sm text-[var(--g-muted)]">{p.weakEmpty}</p>
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map(({ skill, reviewItemCount }) => (
+        <li key={skill} className="flex justify-between gap-2 text-sm">
+          <span className="font-bold">{c.skills[skill] || skill}</span>
+          <span className="text-[var(--g-muted)] tabular-nums">{fmt(p.weakItem, { n: reviewItemCount })}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * /:lang/game/progress — tab Tiến độ (prototype: vProgress trong 047-man-tien-do.js, medalSec, ppProgCard, vMiniSec).
  * Bố cục plan 1.5.3, không có rail: hàng KPI 4 ô, cấp độ và lịch chuỗi ngày, biểu đồ XP rộng,
  * kỹ năng và thành tích chia 2 cột, rồi Language Passport và Minigame.
  * Không port: Cat Score, thống kê bạn bè (dữ liệu mẫu) và bảng xếp hạng (chờ BE).
+ * Có server: chuỗi ngày và biểu đồ XP lấy từ GET streak/calendar, huy chương từ GET achievements (useMedalBoard).
+ * Ngôn ngữ có Lộ trình server thì số bài và kỹ năng cần ôn lấy từ GET progress/summary; % cấp và Hộ chiếu đọc state
+ * đã được CatGameProgressSync đổ tiến độ server vào.
  */
 const ProgressPage = () => {
   const { lang } = useParams()
@@ -49,12 +72,18 @@ const ProgressPage = () => {
   const p = g.progress
   const c = useLearnText().curriculum
   const state = useCatGameState()
-  const today = todayKey()
-  const { days, xpLog } = state
+  const server = state.source === "server"
+  const serverPath = isServerPath(state, lang)
+  const cal = useGetStreakCalendarQuery({ days: CALENDAR_DAYS }, { skip: !server })
+  const summary = useGetProgressSummaryQuery({ lang }, { skip: !serverPath })
+  const today = server && cal.data ? cal.data.today : todayKey()
+  const days = server ? (cal.data?.items || []).filter((d) => d.active).map((d) => d.date) : state.days
+  const xpLog = server ? Object.fromEntries((cal.data?.items || []).map((d) => [d.date, d.xpEarned])) : state.xpLog
   const level = levelOf(state, lang)
   const pct = levelProgressOf(state, lang)
   const stage = catStageOf(state, lang)
   const medals = useMedalBoard()
+  const lessons = serverPath ? (summary.data?.lessonsDone ?? "…") : state.stats.lessons
   const calendar = Array.from({ length: CALENDAR_DAYS }, (_, i) => shiftDay(today, i - CALENDAR_DAYS + 1))
   const skills = Object.entries(state.skills[lang])
   const stamps = stampCount(state, lang)
@@ -73,10 +102,10 @@ const ProgressPage = () => {
         <Kpi
           icon={BookCheck}
           label={p.kpi.lessons}
-          value={state.stats.lessons}
-          sub={fmt(p.kpi.perfect, { n: state.stats.perfect })}
+          value={lessons}
+          sub={serverPath ? "" : fmt(p.kpi.perfect, { n: state.stats.perfect })}
         />
-        <Kpi icon={Award} label={p.kpi.achievements} value={`${medals.got}/${medals.total}`} />
+        <Kpi icon={Award} label={p.kpi.achievements} value={medals.loading ? "…" : `${medals.got}/${medals.total}`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -125,41 +154,51 @@ const ProgressPage = () => {
           )}
         </section>
 
-        <section className="g-card p-4" aria-labelledby="pg-streak">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="pg-streak" className="g-display font-extrabold">
-              {fmt(p.streak.title, { n: state.streak })}
-            </h2>
-            <span className="text-sm text-[var(--g-muted)]">{fmt(p.kpi.best, { n: state.best })}</span>
-          </div>
-          <ol className="mt-3 grid grid-cols-7 gap-1.5" aria-label={p.streak.calendar}>
-            {calendar.map((d) => {
-              const on = days.includes(d)
-              return (
-                <li
-                  key={d}
-                  className={`flex aspect-square items-center justify-center rounded-lg text-sm font-bold tabular-nums ${
-                    on ? "bg-[var(--g-red)] text-white" : "bg-[var(--g-chip)] text-[var(--g-muted)]"
-                  } ${d === today ? "ring-2 ring-[var(--g-gold)]" : ""}`}
-                  aria-label={on ? fmt(p.streak.active, { date: d }) : d}
-                >
-                  {Number(d.slice(8))}
-                </li>
-              )
-            })}
-          </ol>
-          <p className="mt-2 text-xs text-[var(--g-muted)]">{p.streak.legend}</p>
-        </section>
+        {cal.isError ? (
+          <ServerErrorCard error={cal.error} onRetry={cal.refetch} />
+        ) : (
+          <section className="g-card p-4" aria-labelledby="pg-streak" aria-busy={server && cal.isLoading}>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="pg-streak" className="g-display font-extrabold">
+                {fmt(p.streak.title, { n: state.streak })}
+              </h2>
+              <span className="text-sm text-[var(--g-muted)]">{fmt(p.kpi.best, { n: state.best })}</span>
+            </div>
+            <ol className="mt-3 grid grid-cols-7 gap-1.5" aria-label={p.streak.calendar}>
+              {calendar.map((d) => {
+                const on = days.includes(d)
+                return (
+                  <li
+                    key={d}
+                    className={`flex aspect-square items-center justify-center rounded-lg text-sm font-bold tabular-nums ${
+                      on ? "bg-[var(--g-red)] text-white" : "bg-[var(--g-chip)] text-[var(--g-muted)]"
+                    } ${d === today ? "ring-2 ring-[var(--g-gold)]" : ""}`}
+                    aria-label={on ? fmt(p.streak.active, { date: d }) : d}
+                  >
+                    {Number(d.slice(8))}
+                  </li>
+                )
+              })}
+            </ol>
+            <p className="mt-2 text-xs text-[var(--g-muted)]">{p.streak.legend}</p>
+          </section>
+        )}
       </div>
 
-      <XpChart xpLog={xpLog} today={today} goal={goalXpOf(state)} />
+      {(!server || cal.data) && <XpChart xpLog={xpLog} today={today} goal={goalXpOf(state)} />}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <section className="g-card p-4" aria-labelledby="pg-skills">
           <h2 id="pg-skills" className="g-display mb-3 font-extrabold">
-            {p.skills.title}
+            {serverPath ? p.skills.weakTitle : p.skills.title}
           </h2>
-          {skills.length ? (
+          {serverPath ? (
+            summary.isError ? (
+              <ServerErrorCard error={summary.error} onRetry={summary.refetch} />
+            ) : (
+              summary.data && <WeakSkills items={summary.data.weakSkills} />
+            )
+          ) : skills.length ? (
             <ul className="flex flex-col gap-3">
               {skills.map(([sk, [ok, all]]) => {
                 const acc = Math.round((ok / all) * 100)

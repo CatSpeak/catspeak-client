@@ -6,6 +6,7 @@ import useCatGameText from "../../hooks/useCatGameText"
 import useCatGameState from "../../context/useCatGameState"
 import useCatGameDispatch from "../../context/useCatGameDispatch"
 import { dailyGoalReached, dailyOf, goalXpOf } from "../../utils/catGameState"
+import ServerMissionList from "./ServerMissionList"
 
 /** Thứ tự nhiệm vụ như prototype (vHome0). */
 const MISSIONS = ["lessons", "review", "speak", "fed", "acc"]
@@ -61,11 +62,12 @@ export const DailyGoal = ({ className = "" }) => {
   )
 }
 
-/** Danh sách nhiệm vụ hôm nay (prototype: "Daily missions" trong vHome0). */
+/** Danh sách nhiệm vụ hôm nay (prototype: "Daily missions" trong vHome0). Có server thì dùng nhiệm vụ của server. */
 export const MissionList = ({ className = "" }) => {
   const h = useCatGameText().home
   const state = useCatGameState()
   const daily = dailyOf(state)
+  if (state.source === "server") return <ServerMissionList className={className} />
   return (
     <section className={`g-card p-4 ${className}`} aria-labelledby="game-missions">
       <h2 id="game-missions" className="g-display mb-2 font-extrabold">

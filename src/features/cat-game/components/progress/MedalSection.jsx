@@ -5,6 +5,7 @@ import { fmt } from "../../i18n"
 import useCatGameText from "../../hooks/useCatGameText"
 import useMedalBoard from "../../hooks/useMedalBoard"
 import { MEDAL_TIERS, compactNumber } from "../../utils/medals"
+import ServerErrorCard from "../ServerErrorCard"
 import Medal from "./Medal"
 
 /** Viền thẻ theo bậc (mdc.t0–t3). */
@@ -89,6 +90,8 @@ const MedalSection = () => {
   const byTier = MEDAL_TIERS.map((_, i) => medals.filter((m) => m.tier >= i).length)
   const milestones = board.milestones.filter((a) => a.date).length
   const n = (x) => compactNumber(x, language)
+
+  if (board.error) return <ServerErrorCard error={board.error} onRetry={board.refetch} />
 
   return (
     <section className="g-card p-4" aria-labelledby="pg-ach" aria-busy={board.loading}>

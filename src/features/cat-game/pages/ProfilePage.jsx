@@ -38,7 +38,7 @@ const ProfilePage = () => {
     [<CoinIcon key="i" className="size-7" />, num(state.coin), "CatXu"],
     [
       <Award key="i" size={26} className="text-[#d99a00]" aria-hidden="true" />,
-      `${count.got}/${count.total}`,
+      count.loading ? "…" : `${count.got}/${count.total}`,
       t.medals,
     ],
   ]
