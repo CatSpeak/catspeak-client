@@ -8,7 +8,9 @@ import useCatGameDispatch from "../context/useCatGameDispatch"
 import { WORD_GAME, letterTray, scoreGuess, wordCandidates, wordGameXp } from "../utils/wordGame"
 import SpeakButton from "../components/SpeakButton"
 import MinigameShell from "../components/minigame/MinigameShell"
+import MinigameSource from "../components/minigame/MinigameSource"
 import WordGameBoard from "../components/minigame/WordGameBoard"
+import ServerWordGame from "../components/minigame/ServerWordGame"
 
 const newRound = (candidates) => {
   const answer = candidates[Math.floor(Math.random() * candidates.length)]
@@ -18,9 +20,6 @@ const newRound = (candidates) => {
 /**
  * Minigame 1 không lưu: từ ra đề lấy từ nội dung bài học, chấm và tính XP ở máy (prototype: 218-wordle.js).
  * Tiếng Anh gõ bằng bàn phím máy hoặc bàn phím trên màn; tiếng Trung, tiếng Nhật chọn chữ trong khay 16 ô.
- */
-/**
- * /:lang/game/play/minigame/word — Minigame 1: đoán từ trong 6 lượt. Tên game để trung tính, chờ đặt tên chính thức.
  */
 const LocalWordGame = () => {
   const { lang } = useParams()
@@ -109,4 +108,10 @@ const LocalWordGame = () => {
   )
 }
 
-export default LocalWordGame
+/**
+ * /:lang/game/play/minigame/word — Minigame 1: đoán từ trong 6 lượt. Đã đăng nhập thì server ra đề và chấm
+ * (ServerWordGame), không thì chơi không lưu. Tên game để trung tính, chờ đặt tên chính thức.
+ */
+const WordGamePage = () => <MinigameSource server={ServerWordGame} local={LocalWordGame} />
+
+export default WordGamePage

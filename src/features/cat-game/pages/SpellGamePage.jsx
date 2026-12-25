@@ -11,6 +11,8 @@ import { levelOf } from "../utils/catGameState"
 import { shuffle } from "../utils/random"
 import { SPELL_GAME, spellPoints, spellTray, spellWords, spellXp } from "../utils/spellGame"
 import MinigameShell from "../components/minigame/MinigameShell"
+import MinigameSource from "../components/minigame/MinigameSource"
+import ServerSpellGame from "../components/minigame/ServerSpellGame"
 
 const newGame = (all) => ({
   words: shuffle(all).slice(0, SPELL_GAME.words),
@@ -270,4 +272,9 @@ const LocalSpellGame = () => {
   )
 }
 
-export default LocalSpellGame
+/**
+ * Đã đăng nhập thì chơi bản server (ServerSpellGame), có lưu và có thưởng; khách chơi bản không lưu ở trên.
+ */
+const SpellGamePage = () => <MinigameSource server={ServerSpellGame} local={LocalSpellGame} />
+
+export default SpellGamePage

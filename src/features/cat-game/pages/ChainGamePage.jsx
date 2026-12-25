@@ -21,6 +21,8 @@ import {
 } from "../utils/chainGame"
 import Cat from "../components/Cat"
 import MinigameShell from "../components/minigame/MinigameShell"
+import MinigameSource from "../components/minigame/MinigameSource"
+import ServerChainGame from "../components/minigame/ServerChainGame"
 import useTicker from "../hooks/useTicker"
 
 const newGame = (lang) => {
@@ -319,4 +321,7 @@ const LocalChainGame = () => {
   )
 }
 
-export default LocalChainGame
+/** Đã đăng nhập thì chơi bản server (ServerChainGame), có lưu và có thưởng; khách chơi bản không lưu ở trên. */
+const ChainGamePage = () => <MinigameSource server={ServerChainGame} local={LocalChainGame} />
+
+export default ChainGamePage

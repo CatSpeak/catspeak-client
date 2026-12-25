@@ -25,6 +25,8 @@ import {
   pressKey,
 } from "../utils/escapeGame"
 import MinigameShell from "../components/minigame/MinigameShell"
+import MinigameSource from "../components/minigame/MinigameSource"
+import ServerEscapeGame from "../components/minigame/ServerEscapeGame"
 import EscapeScene from "../components/minigame/EscapeScene"
 import { DoorPad, MODAL, Stars, Swatch } from "../components/minigame/EscapeParts"
 import Cat from "../components/Cat"
@@ -494,4 +496,7 @@ const LocalEscapeGame = () => {
   )
 }
 
-export default LocalEscapeGame
+/** Đã đăng nhập thì chơi bản server (ServerEscapeGame), có lưu và có thưởng; khách chơi bản không lưu ở trên. */
+const EscapeGamePage = () => <MinigameSource server={ServerEscapeGame} local={LocalEscapeGame} />
+
+export default EscapeGamePage
