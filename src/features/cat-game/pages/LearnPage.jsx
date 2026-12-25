@@ -17,7 +17,7 @@ const modeStat = (key, data, g, lang) => {
     case "path":
       return fmt(g.stats.units, { count: Object.values(data.curriculum).reduce((s, units) => s + units.length, 0) })
     case "books":
-      return fmt(g.stats.books, { count: booksFor(lang).length })
+      return booksFor(lang).length ? fmt(g.stats.books, { count: booksFor(lang).length }) : g.stats.serverBooks
     case "topics":
       return fmt(g.stats.topics, { count: Object.keys(data.topics).length })
     case "ai":
@@ -59,7 +59,7 @@ const LearnPage = () => {
         getHref={(lv) => `${learnPath(lang)}?level=${lv}`}
       />
       <ul aria-label={g.menu.modesLabel} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2">
-        {modesFor(lang).map((mode) => (
+        {modesFor(lang, state.source === "server").map((mode) => (
           <li key={mode.key}>
             <LearnModeCard
               mode={mode}

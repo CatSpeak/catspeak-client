@@ -9,15 +9,20 @@ import useLearnText from "../hooks/useLearnText"
 import SectionHeader from "../components/SectionHeader"
 import { PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
 import TabHint from "../components/TabHint"
+import ServerSpeakingList from "../components/ServerSpeakingList"
+import useCatGameState from "../context/useCatGameState"
+import { SERVER_SPEAKING_LANGS } from "../utils/catGameServer"
 
 /**
- * Chọn tình huống. Từ `lg`: lưới 2 cột tình huống + cột phải hướng dẫn và ghi chú chế độ kịch bản.
+ * Chọn tình huống. Từ `lg`: lưới 2 cột tình huống + cột phải hướng dẫn và ghi chú chế độ kịch bản. Đã đăng nhập (ngôn
+ * ngữ trong SERVER_SPEAKING_LANGS) thì có thêm hội thoại lưu ở server ở trên.
  */
 const AiScenariosPage = () => {
   const { lang } = useParams()
   const g = useLearnText()
   const a = g.ai
   const { scenarios } = useLangData(lang)
+  const server = useCatGameState().source === "server" && SERVER_SPEAKING_LANGS.includes(lang)
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
@@ -27,6 +32,7 @@ const AiScenariosPage = () => {
         backLabel={fmt(g.title, { lang: g.langNames[lang] })}
       />
       <TabHint id="ai" />
+      {server && <ServerSpeakingList />}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <ul className="grid gap-4 md:grid-cols-2">
           {scenarios.map((sc, i) => (

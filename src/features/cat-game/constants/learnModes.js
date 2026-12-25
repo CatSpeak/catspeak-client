@@ -10,12 +10,12 @@ export const DEFAULT_LEVEL = LEVELS[0]
 
 /**
  * Mục học theo thứ tự của prototype (MODES, 060-menu-hoc.js). Lộ trình học đứng đầu và là mục mặc định
- * (U.lmode = "path"), Giáo trình là mục "hsk". Giáo trình hiện chỉ có tiếng Trung (xem constants/books.js).
- * Viết chữ chỉ có ở tiếng Trung và tiếng Nhật.
+ * (U.lmode = "path"), Giáo trình là mục "hsk". Giáo trình tại chỗ chỉ có tiếng Trung (xem constants/books.js);
+ * đã đăng nhập thì có giáo trình ở server cho mọi ngôn ngữ (`server: true`). Viết chữ chỉ có ở tiếng Trung và tiếng Nhật.
  */
 export const MODES = Object.freeze([
   { key: "path", color: "#990011" },
-  { key: "books", color: "#e3222f", langs: ["zh"] },
+  { key: "books", color: "#e3222f", langs: ["zh"], server: true },
   { key: "topics", color: "#f0782a" },
   { key: "ai", color: "#3a7bd5" },
   { key: "exam", color: "#1f9d8a" },
@@ -36,5 +36,7 @@ export const SPEECH_LANG = Object.freeze({ en: "en-US", zh: "zh-CN", ja: "ja-JP"
 
 export const isLevel = (level) => LEVELS.includes(level)
 
-export const modesFor = (lang) => MODES.filter((mode) => !mode.langs || mode.langs.includes(lang))
+/** Mục học của một ngôn ngữ. `server`: đang dùng dữ liệu server, mở thêm các mục chỉ có ở server. */
+export const modesFor = (lang, server = false) =>
+  MODES.filter((mode) => !mode.langs || mode.langs.includes(lang) || (server && mode.server))
 export const isModeAvailable = (lang, modeKey) => modesFor(lang).some((mode) => mode.key === modeKey)

@@ -10,6 +10,8 @@ import SectionHeader from "../components/SectionHeader"
 import { BTN_PRIMARY, BTN_SECONDARY, PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
 import { sectionSummary } from "../utils/examSummary"
 import TabHint from "../components/TabHint"
+import ServerExamList from "../components/exam/ServerExamList"
+import useCatGameState from "../context/useCatGameState"
 
 const ExamBadge = ({ exam }) => (
   <span
@@ -23,6 +25,7 @@ const ExamBadge = ({ exam }) => (
 /**
  * Luyện đề: tab "Phòng thi thử" (thẻ đề, 2 cột từ `lg`) và "Luyện theo kỹ năng"
  * (mỗi đề liệt kê các phần, bấm để luyện riêng một phần ở chế độ luyện tập). `?tab=` giữ tab.
+ * Đã đăng nhập thì tab đầu có thêm các đề lưu ở server (ServerExamList) trên các đề tại chỗ.
  */
 const ExamListPage = () => {
   const { lang } = useParams()
@@ -31,6 +34,7 @@ const ExamListPage = () => {
   const { exams } = useLangData(lang)
   const [params, setParams] = useSearchParams()
   const tab = params.get("tab") === "skill" ? "skill" : "room"
+  const server = useCatGameState().source === "server"
 
   return (
     <div className="flex flex-col gap-5">
@@ -64,6 +68,7 @@ const ExamListPage = () => {
         ))}
       </div>
 
+      {tab === "room" && server && <ServerExamList />}
       {tab === "skill" && <p className={`text-sm ${TEXT_MUTED}`}>{ex.skillIntro}</p>}
 
       <ul className="grid gap-4 lg:grid-cols-2">

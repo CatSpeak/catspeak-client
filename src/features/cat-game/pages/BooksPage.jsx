@@ -9,10 +9,12 @@ import { learnPath } from "../utils/catGamePaths"
 import { bookProgress } from "../utils/bookProgress"
 import SectionHeader from "../components/SectionHeader"
 import TabHint from "../components/TabHint"
+import ServerBookList from "../components/books/ServerBookList"
 
 /**
  * /:lang/game/learn/books — thư mục Giáo trình (prototype: vGtHome, gtBooks trong 102-thu-muc-giao-trinh.js).
- * Mỗi bộ là một thẻ gáy sách màu riêng; lưới 1 → 2 cột. Ngôn ngữ chưa có bộ nào thì về menu Học.
+ * Mỗi bộ là một thẻ gáy sách màu riêng; lưới 1 → 2 cột. Đã đăng nhập thì có thêm giáo trình lưu ở server
+ * (ServerBookList) ở trên, cho mọi ngôn ngữ. Không có bộ tại chỗ nào và chưa đăng nhập thì về menu Học.
  */
 const BooksPage = () => {
   const { lang } = useParams()
@@ -20,7 +22,8 @@ const BooksPage = () => {
   const b = g.books
   const state = useCatGameState()
   const books = booksFor(lang)
-  if (!books.length) return <Navigate to={learnPath(lang)} replace />
+  const server = state.source === "server"
+  if (!books.length && !server) return <Navigate to={learnPath(lang)} replace />
 
   return (
     <div className="flex flex-col gap-5">
@@ -31,6 +34,7 @@ const BooksPage = () => {
         backLabel={fmt(g.title, { lang: g.langNames[lang] })}
       />
       <TabHint id="books" />
+      {server && <ServerBookList alone={!books.length} />}
       {books.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2">
           {books.map((book) => {

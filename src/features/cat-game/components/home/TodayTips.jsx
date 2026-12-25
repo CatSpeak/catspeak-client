@@ -9,6 +9,7 @@ import { todayKey } from "../../utils/catGameState"
 import { playPath } from "../../utils/catGamePaths"
 import { weakestSkill } from "../../utils/reviewBank"
 import useCatGameState from "../../context/useCatGameState"
+import useServerReviewBank from "../../hooks/useServerReviewBank"
 import { Target } from "lucide-react"
 import SpeakButton from "../SpeakButton"
 import LearnModeCard from "../learn/LearnModeCard"
@@ -26,10 +27,13 @@ const TodayTips = ({ lang }) => {
   const k = dayIndex(today, phrases.length)
   const [text, reading] = phrases[k]
   const state = useCatGameState()
-  const modes = modesFor(lang).filter((m) => m.key !== "path")
+  const modes = modesFor(lang, state.source === "server").filter((m) => m.key !== "path")
   const first = dayIndex(today, modes.length)
   const picks = [modes[first], modes[(first + 1) % modes.length]]
-  const weak = weakestSkill(state.review[lang])
+  const serverReview = useServerReviewBank(lang)
+  // Lộ trình học ở server: kỹ năng có nhiều mục ôn nhất trong Review Bank của server.
+  const serverWeak = [...(serverReview.query.data?.bySkill || [])].sort((x, y) => y.count - x.count)[0]?.skill
+  const weak = serverReview.server ? serverWeak || null : weakestSkill(state.review[lang])
   const c = g.learn.curriculum
 
   return (
