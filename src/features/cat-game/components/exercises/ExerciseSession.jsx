@@ -1,0 +1,277 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { Link } from "react-router-dom"
+import { CheckCircle2, X, XCircle } from "lucide-react"
+import QuestionView from "./QuestionView"
+import ExerciseResult from "./ExerciseResult"
+import NoLivesPanel from "./NoLivesPanel"
+import { gradeItem, isAnswerReady, prepareItem } from "../../utils/grade"
+import useLearnText from "../../hooks/useLearnText"
+import { fmt } from "../../i18n"
+import { BTN_PRIMARY, PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
+import useCatGameState from "../../context/useCatGameState"
+import useCatGameDispatch from "../../context/useCatGameDispatch"
+import { learnPath } from "../../utils/catGamePaths"
+
+const CHOICE_TYPES = new Set(["mc", "fill", "ls", "rd"])
+/** Câu chọn bằng các ô bấm, cần Enter để bấm ô đang focus. */
+const TILE_TYPES = new Set(["match", "order"])
+/** Bài mất tim khi sai (BR-003). Bài chủ đề học tự do, không mất tim. */
+const LIFE_KINDS = new Set(["lesson", "test"])
+
+/** Câu trả lời của người học để hiện lại trong danh sách câu sai. */
+const describeAnswer = (item, answer, g) => {
+  const { q } = item
+  if (CHOICE_TYPES.has(q.t)) return q.o[answer.sel] ?? ""
+  if (q.t === "tf") return answer.sel ? g.exercise.true : g.exercise.false
+  if (q.t === "order") return (answer.picked || []).map((k) => item.tokens[k]).join(" ")
+  if (q.t === "match")
+    return Object.entries(answer.pairs || {})
+      .map(([l, r]) => `${q.p[l][0]} = ${q.p[r][1]}`)
+      .join(" · ")
+  return answer.text || ""
+}
+
+const describeCorrect = (item, graded, g) =>
+  item.q.t === "tf" ? (graded.answer ? g.exercise.true : g.exercise.false) : graded.answer
+
+/**
+ * Một lượt làm bài, toàn màn hình trong CatGamePlayLayout. Bố cục cho web:
+ * thanh trên (thoát, tiêu đề, tiến độ) → thẻ câu hỏi giữa trang (max-w-3xl) → chân trang dính đáy
+ * với nhận xét và nút Kiểm tra / Tiếp tục. Phím 1–4 chọn đáp án, Enter để kiểm tra hoặc đi tiếp.
+ * `progress` ({ kind, key, level, unitCount }) nối kết quả vào state game: chấm từng câu (XP, tim)
+ * và khi xong bài (cá, bài đã xong, lên cấp). Không có `progress` thì chỉ chấm trong phiên.
+ */
+export const Run = ({ questions, lang, title, exitTo, onRetry, progress }) => {
+  const g = useLearnText()
+  const dispatch = useCatGameDispatch()
+  const { lives } = useCatGameState()
+  const outOfLives = Boolean(progress) && LIFE_KINDS.has(progress.kind) && lives <= 0
+  const items = useMemo(() => questions.map((q) => prepareItem(q)), [questions])
+  const [index, setIndex] = useState(0)
+  const [answer, setAnswer] = useState({})
+  const [graded, setGraded] = useState(null)
+  const [log, setLog] = useState([])
+  const [startedAt] = useState(() => Date.now())
+  const [finishedAt, setFinishedAt] = useState(null)
+
+  const item = items[index]
+  const ready = item && isAnswerReady(item, answer)
+  const isLast = index === items.length - 1
+
+  const finish = useCallback(
+    (finalLog) => {
+      const end = Date.now()
+      if (progress) {
+        const wrong = finalLog.filter((x) => !x.ok).length
+        dispatch({
+          type: "lessonFinished",
+          lang,
+          ...progress,
+          ok: finalLog.length - wrong,
+          total: items.length,
+          answered: finalLog.length,
+          avgMs: (end - startedAt) / finalLog.length,
+        })
+      }
+      setFinishedAt(end)
+    },
+    [progress, dispatch, lang, items.length, startedAt],
+  )
+
+  /** Sang câu sau, hoặc nộp bài khi đã hết câu hay bị dừng. */
+  const advance = useCallback(
+    (logNow) => {
+      // Thi nhảy unit: sai quá `maxWrong` câu là dừng bài ngay (JMAX của prototype).
+      const wrong = logNow.filter((x) => !x.ok).length
+      const stopped = progress?.maxWrong !== undefined && wrong > progress.maxWrong
+      if (isLast || stopped) {
+        finish(logNow)
+        return
+      }
+      setIndex((i) => i + 1)
+      setAnswer({})
+      setGraded(null)
+    },
+    [progress, isLast, finish],
+  )
+
+  const check = useCallback(() => {
+    if (!ready || graded) return
+    const result = gradeItem(item, answer, lang)
+    if (progress) dispatch({ type: "answer", lang, kind: progress.kind, correct: result.ok, question: item.q })
+    const entry = {
+      id: item.q.id,
+      group: item.q.group,
+      prompt: item.q.q || item.q.say || g.exercise.prompts[item.q.t],
+      yours: describeAnswer(item, answer, g),
+    }
+    setGraded(result)
+    setLog((prev) => [...prev, { ...entry, ok: result.ok, correct: describeCorrect(item, result, g) }])
+  }, [ready, graded, item, answer, lang, g, progress, dispatch])
+
+  const next = useCallback(() => {
+    if (!graded) return
+    // Hết tim giữa bài: bỏ câu đang hiện, màn NoLivesPanel thay chỗ (không tính là xong bài).
+    if (outOfLives) {
+      setGraded(null)
+      return
+    }
+    advance(log)
+  }, [graded, outOfLives, log, advance])
+
+  useEffect(() => {
+    if (finishedAt || (outOfLives && !graded)) return undefined
+    const onKey = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)
+      // Nối từ và xếp câu chọn bằng nút: Enter trên một ô phải bấm ô đó, không phải Kiểm tra.
+      const onTile =
+        !graded && TILE_TYPES.has(item?.q.t) && e.target instanceof HTMLElement && e.target.closest("main button")
+      if (e.key === "Enter" && onTile) return
+      if (e.key === "Enter") {
+        e.preventDefault()
+        if (graded) next()
+        else check()
+        return
+      }
+      if (typing || graded || !item) return
+      const n = Number(e.key)
+      if (!Number.isInteger(n) || n < 1) return
+      if (CHOICE_TYPES.has(item.q.t) && item.order[n - 1] !== undefined) setAnswer({ sel: item.order[n - 1] })
+      if (item.q.t === "tf" && n <= 2) setAnswer({ sel: n === 1 })
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [item, graded, check, next, finishedAt, outOfLives])
+
+  if (finishedAt) {
+    return (
+      <ExerciseResult
+        title={title}
+        log={log}
+        seconds={Math.round((finishedAt - startedAt) / 1000)}
+        exitTo={exitTo}
+        onRetry={onRetry}
+        progress={progress}
+      />
+    )
+  }
+
+  if (outOfLives && !graded) return <NoLivesPanel backTo={learnPath(lang)} />
+
+  const pct = Math.round((index / items.length) * 100)
+  // Server chỉ gửi đáp án đúng và lời giải sau khi chấm: ghép vào câu hỏi để tô màu đáp án.
+  const explain = graded && item.q.ex
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-[var(--g-bg)]">
+      <header className="sticky top-0 z-10 border-b border-[var(--g-line)] bg-[var(--g-bg)] backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 lg:px-8">
+          <Link
+            to={exitTo}
+            aria-label={g.exercise.exit}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--g-muted)] hover:bg-[var(--g-chip)]"
+          >
+            <X size={22} aria-hidden="true" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <h1 className={`truncate text-sm font-semibold ${TEXT_STRONG}`}>{title}</h1>
+              <p className={`shrink-0 text-xs ${TEXT_MUTED}`}>
+                {fmt(g.exercise.progress, { current: index + 1, total: items.length })}
+              </p>
+            </div>
+            <div
+              className="g-bar is-lesson mt-2"
+              role="progressbar"
+              aria-label={title}
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <i style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 px-4 py-8 lg:py-12">
+        <div className={`${PANEL} mx-auto w-full max-w-3xl p-6 lg:p-10`}>
+          <p className={`mb-5 text-xs font-semibold uppercase tracking-wide ${TEXT_MUTED}`}>
+            {g.exercise.prompts[item.q.t]}
+          </p>
+          <QuestionView
+            key={index}
+            item={item}
+            lang={lang}
+            answer={answer}
+            onAnswer={setAnswer}
+            checked={Boolean(graded)}
+          />
+        </div>
+        <p className={`mx-auto mt-4 hidden max-w-3xl text-center text-xs lg:block ${TEXT_MUTED}`}>
+          {g.exercise.shortcuts}
+        </p>
+      </main>
+
+      <footer className={`g-feedback sticky bottom-0 ${graded ? (graded.ok ? "is-ok" : "is-no") : ""}`}>
+        <div
+          className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+          aria-live="polite"
+        >
+          <div className="min-w-0">
+            {graded && (
+              <>
+                <p className="g-feedback-title flex items-center gap-2 text-base font-bold">
+                  {graded.ok ? <CheckCircle2 size={20} aria-hidden="true" /> : <XCircle size={20} aria-hidden="true" />}
+                  {graded.ok ? g.exercise.correct : g.exercise.wrong}
+                  {graded.score !== undefined && (
+                    <span className="text-sm font-medium">
+                      · {fmt(g.exercise.similarity, { pct: Math.round(graded.score * 100) })}
+                    </span>
+                  )}
+                </p>
+                {!graded.ok && (
+                  <p className={`mt-1 text-sm ${TEXT_STRONG}`}>
+                    {fmt(g.exercise.answerIs, { answer: describeCorrect(item, graded, g) })}
+                  </p>
+                )}
+                {explain && <p className={`mt-1 text-sm ${TEXT_MUTED}`}>{explain}</p>}
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={graded ? next : check}
+            disabled={!graded && !ready}
+            className={`${BTN_PRIMARY} sm:min-w-40`}
+          >
+            {graded ? (isLast ? g.exercise.finish : g.exercise.next) : g.exercise.check}
+          </button>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+/**
+ * Bọc `Run` để "Làm lại" bắt đầu lượt mới (xáo lại đáp án). `makeQuestions` được gọi mỗi lượt,
+ * nên bài tổng kết có bộ câu mới mỗi lần làm.
+ */
+const ExerciseSession = ({ makeQuestions, lang, title, exitTo, progress }) => {
+  const [run, setRun] = useState(0)
+  const questions = useMemo(() => makeQuestions(), [makeQuestions, run]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Run
+      key={run}
+      questions={questions}
+      lang={lang}
+      title={title}
+      exitTo={exitTo}
+      progress={progress}
+      onRetry={() => setRun((r) => r + 1)}
+    />
+  )
+}
+
+export default ExerciseSession

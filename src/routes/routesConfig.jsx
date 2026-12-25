@@ -126,6 +126,27 @@ const CatGamePlayLayout = lazy(
 const GameHomePage = lazy(
   () => import("@/features/cat-game/pages/GameHomePage"),
 )
+const GameLearnPage = lazy(
+  () => import("@/features/cat-game/pages/LearnPage")
+)
+const GamePathPage = lazy(
+  () => import("@/features/cat-game/pages/PathPage")
+)
+const GameUnitNotebookPage = lazy(
+  () => import("@/features/cat-game/pages/UnitNotebookPage"),
+)
+const GameLessonIntroPage = lazy(
+  () => import("@/features/cat-game/pages/LessonIntroPage"),
+)
+const GamePathLessonPage = lazy(
+  () => import("@/features/cat-game/pages/PathLessonPage"),
+)
+const GameJumpTestPage = lazy(
+  () => import("@/features/cat-game/pages/JumpTestPage"),
+)
+const GameChallengePage = lazy(
+  () => import("@/features/cat-game/pages/ChallengePage"),
+)
 
 // Shared Pages
 import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
