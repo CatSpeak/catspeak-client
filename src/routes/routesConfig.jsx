@@ -171,6 +171,15 @@ const GameWritingPage = lazy(
 const GameWritingPadPage = lazy(
   () => import("@/features/cat-game/pages/WritingPadPage"),
 )
+const GameExamListPage = lazy(
+  () => import("@/features/cat-game/pages/ExamListPage"),
+)
+const GameExamLobbyPage = lazy(
+  () => import("@/features/cat-game/pages/ExamLobbyPage"),
+)
+const GameExamRoomPage = lazy(
+  () => import("@/features/cat-game/pages/ExamRoomPage"),
+)
 
 // Shared Pages
 import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
