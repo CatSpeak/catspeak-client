@@ -522,7 +522,7 @@ export default {
     updateNameError: "更新昵称失败",
     editName: "编辑名称",
     namePlaceholder: "输入昵称",
-    noOneHere: "还没其他人在这里。",
+    noOneHere: "还没其他人在这里",
     isHere: "在这里",
     loading: "加载中...",
     loadingRoom: "正在加载房间...",

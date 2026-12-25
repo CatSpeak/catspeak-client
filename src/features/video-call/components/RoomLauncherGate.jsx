@@ -11,6 +11,7 @@ import {
 } from "@/store/api/authApi"
 import { selectIsAuthenticated } from "@/store/slices/authSlice"
 import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
+import VideoCallLoading from "./VideoCallLoading"
 import { buildHandoffDeepLink } from "../utils/desktopHandoff"
 import {
   detectDesktopPlatform,
@@ -53,10 +54,7 @@ const formatSize = (bytes) => {
 }
 
 const Spinner = ({ label }) => (
-  <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-primaryBg px-4 text-center text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
-    <Loader2 size={30} className="animate-spin text-cath-red-700 dark:text-red-400" />
-    <p className="text-sm text-secondary dark:text-[#AAAAAA]">{label}</p>
-  </div>
+  <VideoCallLoading message={label} immediate />
 )
 
 /**

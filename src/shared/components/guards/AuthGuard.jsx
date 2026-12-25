@@ -4,10 +4,12 @@ import { useStore } from "react-redux"
 import { useAuth } from "@/features/auth"
 import { ensureRefresh } from "@/store/api/baseApi"
 import { getAuthItem } from "@/shared/utils/authStorage"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 
 const AuthGuard = ({ allowedRoles, children }) => {
   const { isAuthenticated, role } = useAuth()
+  const { t } = useLanguage()
   const location = useLocation()
   const store = useStore()
 
@@ -41,7 +43,14 @@ const AuthGuard = ({ allowedRoles, children }) => {
   }, [isAuthenticated, isInMeetRoute, hasLocalCredentials, store])
 
   if (isRecoveringCallAuth) {
-    return <VideoCallLoading message="Đang kết nối lại phòng gọi..." />
+    return (
+      <VideoCallLoading
+        message={
+          t?.rooms?.videoCall?.provider?.reconnecting ??
+          "Reconnecting to call..."
+        }
+      />
+    )
   }
 
   if (!isAuthenticated) {

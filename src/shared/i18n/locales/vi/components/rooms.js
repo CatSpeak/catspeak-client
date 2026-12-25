@@ -535,7 +535,7 @@ export default {
     updateNameError: "Cập nhật biệt danh thất bại",
     editName: "Sửa Tên",
     namePlaceholder: "Nhập biệt danh",
-    noOneHere: "Chưa có ai ở đây cả.",
+    noOneHere: "Chưa có ai ở đây cả",
     isHere: "đang ở đây",
     loading: "Đang tải...",
     loadingRoom: "Đang tải phòng...",

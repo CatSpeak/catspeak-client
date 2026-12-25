@@ -559,7 +559,7 @@ export default {
     updateNameError: "Failed to update nickname",
     editName: "Edit Name",
     namePlaceholder: "Enter nickname",
-    noOneHere: "No one else is here yet.",
+    noOneHere: "No one else is here yet",
     isHere: "is here",
     loading: "Loading...",
     loadingRoom: "Loading room...",
