@@ -28,7 +28,11 @@ const GameHud = ({ className = "" }) => {
     <div className={`flex items-center gap-2 ${className}`}>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={g.hud.label}>
         <Stat icon={FireIcon} value={state.streak} label={fmt(g.hud.streak, { n: state.streak })} />
-        <Stat icon={HeartIcon} value={state.lives} label={fmt(g.hud.lives, { n: state.lives, max: GAME_RULES.maxLives })} />
+        <Stat
+          icon={HeartIcon}
+          value={state.lives}
+          label={fmt(g.hud.lives, { n: state.lives, max: GAME_RULES.maxLives })}
+        />
         <Stat icon={FishIcon} value={state.food} label={fmt(g.hud.food, { n: state.food })} />
         <Stat icon={CoinIcon} value={state.coin} label={fmt(g.hud.coin, { n: state.coin })} />
       </div>

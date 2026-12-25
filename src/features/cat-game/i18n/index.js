@@ -6,7 +6,6 @@ import ja from "./ja"
 export const catGameTranslations = { vi, en, zh, ja }
 
 /** Thay {key} trong chuỗi dịch. */
-export const fmt = (text, vars = {}) =>
-  String(text ?? "").replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? `{${k}}`))
+export const fmt = (text, vars = {}) => String(text ?? "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`)
 
 export default catGameTranslations

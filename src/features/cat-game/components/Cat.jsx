@@ -58,10 +58,33 @@ const HappyEye = ({ x }) => <path className="ks" d={`M${x - 12} 99Q${x} 84 ${x +
 const ShutEye = ({ x }) => <path className="ks" d={`M${x - 12} 94Q${x} 104 ${x + 12} 94`} />
 
 const Eyes = ({ type }) => {
-  if (type === "happy") return <><HappyEye x={76} /><HappyEye x={124} /></>
-  if (type === "sleep") return <><ShutEye x={76} /><ShutEye x={124} /></>
-  if (type === "wink") return <><OpenEye x={76} /><HappyEye x={124} /></>
-  return <><OpenEye x={76} /><OpenEye x={124} /></>
+  if (type === "happy")
+    return (
+      <>
+        <HappyEye x={76} />
+        <HappyEye x={124} />
+      </>
+    )
+  if (type === "sleep")
+    return (
+      <>
+        <ShutEye x={76} />
+        <ShutEye x={124} />
+      </>
+    )
+  if (type === "wink")
+    return (
+      <>
+        <OpenEye x={76} />
+        <HappyEye x={124} />
+      </>
+    )
+  return (
+    <>
+      <OpenEye x={76} />
+      <OpenEye x={124} />
+    </>
+  )
 }
 
 const Mouth = ({ type }) => {
@@ -91,7 +114,17 @@ const SpeechBubble = ({ text }) => {
   )
 }
 
-const Cat = ({ pose = "down", eyes = "open", mouth = "open", props = [], tilt = 0, skin = "classic", say = "", animated = true, className = "" }) => {
+const Cat = ({
+  pose = "down",
+  eyes = "open",
+  mouth = "open",
+  props = [],
+  tilt = 0,
+  skin = "classic",
+  say = "",
+  animated = true,
+  className = "",
+}) => {
   const has = new Set(props)
   const [a0, a1] = POSES[pose] || POSES.down
   const [hx, hy] = handEnd(1, a1)
@@ -169,7 +202,10 @@ const Cat = ({ pose = "down", eyes = "open", mouth = "open", props = [], tilt = 
         <path className="ie" d="M52 56Q50 30 60 22Q70 28 82 42Z" />
         <path className="ie" d="M148 56Q150 30 140 22Q130 28 118 42Z" />
         <ellipse className="f" cx="100" cy="96" rx="66" ry="56" />
-        <path className="r" d="M34 98Q30 36 100 34Q170 36 166 98Q158 68 130 62Q112 58 100 68Q88 58 70 62Q42 68 34 98Z" />
+        <path
+          className="r"
+          d="M34 98Q30 36 100 34Q170 36 166 98Q158 68 130 62Q112 58 100 68Q88 58 70 62Q42 68 34 98Z"
+        />
         <path className="s" d="M91 40L93 52M100 38V54M109 40L107 52M67 76Q75 71 84 75M116 75Q125 71 133 76" />
         <g className="eyes">
           <Eyes type={eyes} />
@@ -252,9 +288,15 @@ const Cat = ({ pose = "down", eyes = "open", mouth = "open", props = [], tilt = 
       )}
       {has.has("zzz") && (
         <>
-          <text className="z" x="150" y="40">z</text>
-          <text className="z" x="166" y="22" style={{ fontSize: 26 }}>Z</text>
-          <text className="z" x="184" y="2" style={{ fontSize: 32 }}>Z</text>
+          <text className="z" x="150" y="40">
+            z
+          </text>
+          <text className="z" x="166" y="22" style={{ fontSize: 26 }}>
+            Z
+          </text>
+          <text className="z" x="184" y="2" style={{ fontSize: 32 }}>
+            Z
+          </text>
         </>
       )}
       {say ? <SpeechBubble text={say} /> : null}

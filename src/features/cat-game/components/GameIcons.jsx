@@ -81,7 +81,14 @@ export const CatTabIcon = ({ className }) => (
 )
 
 export const ShopTabIcon = ({ className }) => (
-  <Svg className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+  <Svg
+    className={className}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
     <path d="M4 8h16l-1.3 12H5.3Z" />
     <path d="M9 10V6a3 3 0 0 1 6 0v4" />
   </Svg>
@@ -97,5 +104,77 @@ export const ProfileTabIcon = ({ className }) => (
   <Svg className={className} fill="none" stroke="currentColor" strokeWidth="2">
     <circle cx="12" cy="8" r="4" />
     <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+  </Svg>
+)
+
+/*
+ * Icon mục học (prototype: MIC2 trong 060-menu-hoc.js). Màu lấy từ currentColor.
+ * Lộ trình học dùng dấu chân mèo (prototype: 🐾 trong 156-menu-cap-do-va-muc.js), vẽ lại bằng SVG.
+ */
+export const PathModeIcon = ({ className }) => (
+  <Svg className={className} fill="currentColor">
+    <ellipse cx="6" cy="9.5" rx="2" ry="2.6" />
+    <ellipse cx="10" cy="5.5" rx="2" ry="2.7" />
+    <ellipse cx="14.5" cy="5.5" rx="2" ry="2.7" />
+    <ellipse cx="18.5" cy="9.5" rx="2" ry="2.6" />
+    <path d="M12.2 11.2c-2.9 0-6 3.6-6 6.3 0 2 1.6 2.9 3.2 2.9 1.2 0 1.9-.6 2.8-.6s1.6.6 2.8.6c1.6 0 3.2-.9 3.2-2.9 0-2.7-3.1-6.3-6-6.3z" />
+  </Svg>
+)
+
+export const BooksModeIcon = ({ className }) => (
+  <Svg
+    className={className}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+    <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+    <path d="M9 8h7M9 12h5" />
+  </Svg>
+)
+
+export const TopicsModeIcon = ({ className }) => (
+  <Svg className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+    <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+    <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+    <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+    <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+  </Svg>
+)
+
+export const AiModeIcon = ({ className }) => (
+  <Svg className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
+    <path d="M4 5h16v11H10l-5 4v-4H4z" />
+    <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" strokeLinecap="round" strokeWidth="3" />
+  </Svg>
+)
+
+export const ExamModeIcon = ({ className }) => (
+  <Svg
+    className={className}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M9 11l2 2 4-4M9 17h6" />
+  </Svg>
+)
+
+export const WritingModeIcon = ({ className }) => (
+  <Svg
+    className={className}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M4 20c3 0 4-2 5-4l9-11 2 2-11 9c-2 1-4 2-5 4z" />
   </Svg>
 )

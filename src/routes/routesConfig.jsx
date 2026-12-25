@@ -114,8 +114,14 @@ const AiHistoryProgressPage = lazy(
 )
 
 // Cat Speak Game (sau cờ VITE_FF_LANG_GAME)
+const CatGameShell = lazy(
+  () => import("@/features/cat-game/layouts/CatGameShell"),
+)
 const CatGameLayout = lazy(
   () => import("@/features/cat-game/layouts/CatGameLayout"),
+)
+const CatGamePlayLayout = lazy(
+  () => import("@/features/cat-game/layouts/CatGamePlayLayout"),
 )
 const GameHomePage = lazy(
   () => import("@/features/cat-game/pages/GameHomePage"),
@@ -960,35 +966,35 @@ const routesConfig = [
           },
         ],
       },
-      // Cat Speak Game
+      // Cat Speak Game: CatGameShell giữ state game chung cho trang có khung và màn toàn màn hình.
       {
         path: "/:lang/game",
         element: <LanguageLayout />,
         children: [
           {
-            element: <MainLayout />,
+            element: (
+              <LazyRoute>
+                <CatGameShell />
+              </LazyRoute>
+            ),
             children: [
               {
-                element: (
-                  <LazyRoute>
-                    <CatGameLayout />
-                  </LazyRoute>
-                ),
-                // Mỗi tab là một route ngang hàng (/game/home, /game/learn…) để mục đang chọn
-                // trên sidebar tính đúng bằng so khớp tiền tố sẵn có.
-                // handle.gameRail: trang hub, có cột phải từ xl. handle.railCat: false khi trang đã có mèo lớn.
+                element: <MainLayout />,
                 children: [
-                  { index: true, element: <Navigate to="home" replace /> },
-                  {
-                    path: "home",
-                    handle: { gameRail: true, railCat: false },
-                    element: (
-                      <LazyRoute>
-                        <GameHomePage />
-                      </LazyRoute>
-                    ),
-                  },
-                  { path: "*", element: <PageNotFound /> },
+                ],
+              },
+              {
+                // Làm bài, chat AI, phòng thi: toàn màn hình, không header, sidebar, footer.
+                path: "play",
+                element: (
+                  <MainLayout
+                    showHeader={false}
+                    showSidebar={false}
+                    showFooter={false}
+                  />
+                ),
+                handle: { noBottomPadding: true , flush: true },
+                children: [
                 ],
               },
             ],

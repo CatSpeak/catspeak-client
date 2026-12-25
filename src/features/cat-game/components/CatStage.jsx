@@ -14,12 +14,16 @@ const STAGE_SIZES = {
   compact: "min-h-[150px]",
 }
 
-const CatStage = ({ lang, size = "hero", showSay = true }) => {
+/**
+ * `mood` thay tư thế và câu nói mặc định của tính cách, ví dụ lúc đói hoặc vừa được cho ăn
+ * (prototype: U.mood trong vHome0): `{ pose, eyes, mouth, props, say }`.
+ */
+const CatStage = ({ lang, size = "hero", showSay = true, mood = null }) => {
   const g = useCatGameText()
   const state = useCatGameState()
-  const pose = PERSONALITY_POSES[state.personality] || PERSONALITY_POSES.cute
+  const pose = mood || PERSONALITY_POSES[state.personality] || PERSONALITY_POSES.cute
   const stage = g.stages[catStageOf(state, lang)]
-  const say = showSay ? g.personality[state.personality] : ""
+  const say = showSay ? (mood?.say ?? g.personality[state.personality]) : ""
 
   return (
     <div className={`g-stage room-${state.room} px-3 pb-1 pt-9 ${STAGE_SIZES[size]}`}>
