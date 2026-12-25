@@ -178,7 +178,7 @@ export default {
       other: "Anything & Everything",
     },
     seeMore: "See more",
-    noRoomsFound: "No rooms found for these categories",
+    noRoomsFound: "No matching rooms found",
     noRoomsFoundCategory:
       "No rooms here yet! Feel free to explore other categories.",
     clear: "Clear",

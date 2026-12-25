@@ -611,7 +611,13 @@ const routesConfig = [
               {
                 index: true,
                 element: (
-                  <LazyRoute>
+                  <LazyRoute
+                    fallback={
+                      <div className="p-4">
+                        <RoomsListSkeleton />
+                      </div>
+                    }
+                  >
                     <RoomsPage />
                   </LazyRoute>
                 ),

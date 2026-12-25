@@ -179,7 +179,7 @@ export default {
       other: "なんでも＆すべて",
     },
     seeMore: "もっと見る",
-    noRoomsFound: "これらのカテゴリーのルームは見つかりません",
+    noRoomsFound: "一致するルームが見つかりません",
     noRoomsFoundCategory:
       "ここにはまだルームがありません！他のカテゴリーもぜひご覧ください。",
     clear: "クリア",

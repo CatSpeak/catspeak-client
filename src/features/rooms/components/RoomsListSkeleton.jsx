@@ -1,6 +1,6 @@
 import React from "react"
 
-const RoomsListSkeleton = ({ count = 8 }) => (
+const RoomsListSkeleton = ({ count = 12 }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full">
     {Array.from({ length: count }).map((_, i) => (
       <div

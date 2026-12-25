@@ -179,7 +179,7 @@ export default {
       other: "Chủ đề tự do",
     },
     seeMore: "Xem thêm",
-    noRoomsFound: "Không tìm thấy phòng nào cho các danh mục này",
+    noRoomsFound: "Không tìm thấy phòng phù hợp",
     noRoomsFoundCategory:
       "Hiện tại chưa có phòng nào ở đây! Hãy khám phá các danh mục khác nhé.",
     clear: "Xóa",
