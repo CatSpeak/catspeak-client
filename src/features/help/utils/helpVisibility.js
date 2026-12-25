@@ -2,6 +2,7 @@
 // phòng học trực tuyến, chat, phòng thi đánh giá trình độ và các form dài một cột
 // — nơi nút "?" đè lên khối nút điều khiển/CTA cuối khung.
 const HELP_HIDDEN_PATHS = [
+  "/community/lobby",
   "/meet",
   "/room",
   "/chat",

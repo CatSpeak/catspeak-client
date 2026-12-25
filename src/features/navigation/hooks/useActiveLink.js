@@ -7,20 +7,7 @@ export const useActiveLink = () => {
   const currentLang =
     lang || localStorage.getItem("communityLanguage") || DEFAULT_COMMUNITY_LANG
 
-  // Resolves the path with the current language prefix if needed
-  const resolvePath = (p) => {
-    if (!p) return p
-    if (
-      p.startsWith("/community") ||
-      p.startsWith("/cat-speak") ||
-      p.startsWith("/ai-tutor") ||
-      p.startsWith("/learning-path") ||
-      p.startsWith("/explore-courses")
-    ) {
-      return `/${currentLang}${p}`
-    }
-    return p
-  }
+  const resolvePath = path => resolveNavigationPath(path, currentLang)
 
   // Checks if a navigation item or its dropdown sub-items are active
   const checkIsActive = (item) => {
@@ -52,4 +39,19 @@ export const useActiveLink = () => {
     currentLang,
     pathname: location.pathname,
   }
+}
+
+// Resolves the path with the current language prefix if needed
+export function resolveNavigationPath(p, currentLang) {
+  if (!p) return p
+  if (
+    p.startsWith("/community") ||
+    p.startsWith("/cat-speak") ||
+    p.startsWith("/ai-tutor") ||
+    p.startsWith("/learning-path") ||
+    p.startsWith("/explore-courses")
+  ) {
+    return `/${currentLang}${p}`
+  }
+  return p
 }

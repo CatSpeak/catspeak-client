@@ -16,3 +16,7 @@ Enforce these guidelines alongside `catspeak-security-checklist` for auth, media
 - Verify helpers are wired at real runtime call sites.
 - Iterate with `../scripts/verify.ps1 -Repo catspeak-client` (changed files only); run the full gate once before reporting completion — this is the final gate, not a per-edit gate.
 - Full gate: `../scripts/verify.ps1 -Repo catspeak-client -Full` (`npm run lint`, `npx vitest run`, `npm run build`), plus `npm audit --audit-level=high` when the network is available.
+
+## 4. 3D lobby handoff
+- Read `docs/3d-lobby/PROGRESS.md` first when resuming lobby work. Inspect only relevant files and keep replies concise.
+- Update that file after each meaningful change, decision or verification result and before pausing unfinished work. Keep it short and current. Record what changed, what was verified, any blockers and the next agreed step. Keep proposals separate from completed work.

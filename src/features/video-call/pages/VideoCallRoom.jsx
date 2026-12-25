@@ -36,7 +36,12 @@ import SpeakingTimeBalancePanel from "@/features/video-call/components/SpeakingT
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 
 import { VideoCallProvider } from "@/features/video-call/context/VideoCallProvider"
-import { GameProvider } from "@/features/games/context/GameContext"
+import { GameProvider, useGame } from "@/features/games/context/GameContext"
+import { lobbyPreviewEnabled } from "../lobby/preview"
+import { CampusStage } from "../lobby/stageContext"
+import { LoungeToggle } from "../lobby/LoungeAccess"
+import { useLoungeVisit } from "../lobby/visit"
+import loungeStyles from "../lobby/lobby.module.css"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 import {
@@ -75,10 +80,13 @@ const VideoCallRoomContent = () => {
     isConnected,
     // PiP controls
     enterPiP,
+    lkRoom,
+    isPiP,
     // Room subtitles
     showRoomSubtitles,
     // Recording
     participants,
+    screenShareTracks,
     isHost: isHostFromContext,
     // Watch together (YouTube, client-sync)
     mediaActive,
@@ -101,6 +109,14 @@ const VideoCallRoomContent = () => {
   const { isBreakoutActive, breakoutRoomName, parentSessionId } = useSelector(
     (s) => s.videoCall,
   )
+  const { gameState, gameType } = useGame()
+  const [loungeVisit, toggleLounge] = useLoungeVisit(lkRoom)
+  const loungeBusy = Boolean(
+    (mediaActive && mediaVideoId) ||
+    screenShareTracks?.length ||
+    (gameState !== "idle" && gameType),
+  )
+  const loungeVisible = lobbyPreviewEnabled && !!loungeVisit && !loungeBusy && !isPiP
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)
   const isHost = isHostFromContext
@@ -442,7 +458,15 @@ const VideoCallRoomContent = () => {
         </div>
       )}
       {/* Top Bar */}
-      <RoomHeader />
+      <RoomHeader
+        loungeToggle={lobbyPreviewEnabled && (
+          <LoungeToggle
+            active={loungeVisible}
+            busy={loungeBusy}
+            onToggle={toggleLounge}
+          />
+        )}
+      />
 
       {/* Main Content Area — the only scrollable region; header above and
           control bar below stay pinned to the viewport */}
@@ -506,7 +530,12 @@ const VideoCallRoomContent = () => {
                 </div>
               </div>
             ) : (
-              <VideoGrid />
+              <VideoGrid>
+                {loungeVisible && (
+                  <CampusStage visit={loungeVisit} externalOpen={isSidePanelOpen}
+                    onExit={toggleLounge} />
+                )}
+              </VideoGrid>
             )}
 
           </div>
@@ -543,7 +572,7 @@ const VideoCallRoomContent = () => {
               }}
               exit={{ width: 0, marginLeft: 0 }}
               transition={{ duration: 0.15, ease: [0.32, 0.72, 0, 1] }}
-              className="flex flex-col overflow-hidden relative shrink-0"
+                className={`flex flex-col overflow-hidden relative shrink-0 ${loungeVisible ? "z-[22] mb-16" : ""}`}
             >
               <div
                 className={`${
@@ -612,7 +641,9 @@ const VideoCallRoomContent = () => {
         )}
       </AnimatePresence>
 
-      <VideoCallControlBar />
+      <div className={loungeVisible ? loungeStyles.callBar : "contents"}>
+        <VideoCallControlBar />
+      </div>
     </div>
   )
 }

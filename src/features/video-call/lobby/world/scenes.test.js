@@ -1,0 +1,315 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { lobbyCopy } from "../copy"
+import { actions, scenes } from "../registry"
+import { defaults } from "../settings"
+import { createVisit } from "../visit"
+import { dockRooms } from "../directory"
+import { ringRadius, routeTo } from "./loungeShell"
+import { createBody } from "./body"
+import { createPlan } from "./loungePlan"
+import { nearby } from "./nearby"
+import { PerspectiveCamera } from "three"
+import { advance, canStand } from "./walk"
+import { explore } from "./explore"
+
+const render = vi.hoisted(() => vi.fn())
+vi.mock("three", async original => ({
+  ...await original(),
+  WebGLRenderer: class {
+    setPixelRatio(value) { this.ratio = value }
+    getPixelRatio() { return this.ratio }
+    setSize() {}
+    render = render
+    dispose() {}
+  },
+}))
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    fillText: vi.fn(), createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), fill: vi.fn(), stroke: vi.fn(), roundRect: vi.fn(),
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  render.mockClear()
+})
+
+const copy = lobbyCopy.en
+const rooms = dockRooms({ currentLang: "zh" })
+it.each(Object.keys(scenes))("keeps %s walkable and within the mobile geometry budget in light and dark mode", async id => {
+  const { build } = await scenes[id]()
+  const worlds = [false, true].map(dark => build({ copy, rooms, dark }))
+  expect(worlds[0].plan.obstacles).toEqual(worlds[1].plan.obstacles)
+  expect(worlds[0].plan.spawn).toEqual(worlds[1].plan.spawn)
+  for (const world of worlds) {
+    const { plan, stations, scene } = world
+    expect(canStand(plan, ...plan.spawn)).toBe(true)
+    for (const [x, z] of plan.obstacles) expect(canStand(plan, x, z)).toBe(false)
+    expect(stations.filter(group => group.seat)).toHaveLength({ lobby: 38, classroom: 24, studio: 36 }[id])
+    for (const group of stations) {
+      expect(group.bounds.isEmpty()).toBe(false)
+      expect(group.name === "sit" || Object.hasOwn(actions, group.name) || Object.hasOwn(scenes, group.name)).toBe(true)
+    }
+    const meshes = scene.children.filter(child => child.isMesh)
+    if (id === "lobby") {
+      expect(scene.children.some(object => object.isLight || object.castShadow || object.receiveShadow)).toBe(false)
+      expect(meshes.every(mesh => mesh.material.isMeshBasicMaterial)).toBe(true)
+      expect(meshes.every(mesh => mesh.geometry.attributes.color?.array.every(Number.isFinite) ?? true)).toBe(true)
+    }
+    const triangles = meshes.reduce((sum, mesh) =>
+      sum + (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3 * (mesh.count ?? 1), 0)
+    expect(meshes.length + 1).toBeLessThanOrEqual(40)
+    const body = createBody()
+    for (const avatar of ["blue", "pink"]) {
+      body.select(avatar)
+      body.pose(.1, .05)
+      expect(triangles + body.mesh.geometry.index.count / 3).toBeLessThanOrEqual(50000)
+    }
+    body.mesh.geometry.dispose()
+    body.mesh.material.dispose()
+    const dispose = vi.spyOn(meshes.at(-1).geometry, "dispose")
+    world.dispose()
+    expect(dispose).toHaveBeenCalledOnce()
+  }
+})
+
+it.each(["zh", "en"])("walks every %s path from spawn, through the arch and back", async currentLang => {
+  const { build } = await scenes.lobby()
+  const world = build({ copy, rooms: dockRooms({ currentLang }) })
+  const { plan } = world
+  for (const room of plan.rooms) {
+    const path = routeTo(room)
+    expect(path.getPoint(0).length()).toBeCloseTo(ringRadius)
+    const points = [
+      plan.spawn, ...Array.from({ length: 33 }, (_, i) => {
+        const angle = (room.yaw + Math.PI) * i / 32
+        return [ringRadius * Math.sin(angle), ringRadius * Math.cos(angle)]
+      }), ...path.getPoints(50).map(p => [p.x, p.z]), room.at(0, -1.84),
+    ]
+    const pos = { x: plan.spawn[0], z: plan.spawn[1] }
+    for (const [x, z] of [...points, ...points.slice().reverse()]) {
+      const dx = x - pos.x
+      const dz = z - pos.z
+      const distance = Math.hypot(dx, dz)
+      const steps = Math.ceil(distance / .14)
+      for (let i = 0; i < steps; i++) advance(plan, pos, 0, dx / distance, -dz / distance, distance / steps)
+      expect(pos.x, room.key).toBeCloseTo(x)
+      expect(pos.z, room.key).toBeCloseTo(z)
+    }
+    for (const side of [-1, 1]) {
+      expect(canStand(plan, ...room.at(side * (room.width + .15), 0))).toBe(false)
+    }
+    for (const p of room.outline) expect(canStand(plan, ...room.at(p.x, p.y))).toBe(false)
+  }
+  const names = world.stations.map(group => group.name)
+  expect(names).toEqual(expect.arrayContaining([
+    "catSpeak", "courses", "resources", "events", "messages", "workspace", "cards", "sit", "globalNews", "community",
+  ]))
+  expect(names.includes("practice")).toBe(currentLang === "zh")
+  world.dispose()
+})
+
+it("offers each dock action only beside its furniture and uses the dock translations", async () => {
+  const { build } = await scenes.lobby()
+  const nav = Object.fromEntries(rooms.map(key => [key, `dock-${key}`]))
+  const world = build({ copy, rooms, nav })
+  const targets = {
+    community: [0, -2.8, "community", 0, -4.06, 1.25],
+    catSpeak: [-.65, -2.55, "globalNews", -.65, -4.3, 1.2],
+    aiTutor: [0, -1.96, "practice", 0, -3.93, 1.25],
+    exploreCourses: [.5, -3.3, "courses", 2.34, -3.7, .86],
+    learningResources: [0, -3.4, "resources", 0, -4.8, .82],
+    workspace: [.4, -2.95, "workspace", 0, -4.96, .9],
+  }
+  for (const room of world.plan.rooms) {
+    expect(HTMLCanvasElement.prototype.getContext().fillText).toHaveBeenCalledWith(nav[room.key], 256, expect.any(Number), 490)
+    const [u, v, expected, tx, tz, y] = targets[room.key]
+    const [x, z] = room.at(u, v)
+    expect(canStand(world.plan, x, z), room.key).toBe(true)
+    const camera = new PerspectiveCamera()
+    camera.position.set(x, 1.68, z)
+    const [ax, az] = room.at(tx, tz)
+    camera.lookAt(ax, y, az)
+    expect(nearby(world, camera)?.name, room.key).toBe(expected)
+    camera.lookAt(x, 4, z)
+    expect(nearby(world, camera), room.key).toBeNull()
+    if (room.key === "community") {
+      for (const side of [-1, 1]) expect(canStand(world.plan, ...room.at(side * 1.41, -3.53))).toBe(true)
+    }
+  }
+  world.dispose()
+})
+
+it("targets a stool, the tabletop or nothing from the same position", async () => {
+  const { build } = await scenes.lobby()
+  const world = build({ copy, rooms })
+  const [x, z, , , yaw] = world.plan.stools[0]
+  const camera = new PerspectiveCamera()
+  camera.position.set(3 * Math.sin(yaw), 1.68, 3 * Math.cos(yaw))
+  camera.lookAt(x, .58, z)
+  expect(nearby(world, camera)?.name).toBe("sit")
+  camera.lookAt(0, .9, 0)
+  expect(nearby(world, camera)?.name).toBe("catSpeak")
+  camera.lookAt(2 * x, 1.68, 2 * z)
+  expect(nearby(world, camera)).toBeNull()
+  camera.position.set(4.2 * Math.sin(yaw), 1.68, 4.2 * Math.cos(yaw))
+  camera.lookAt(x, .58, z)
+  expect(nearby(world, camera)).toBeNull()
+  world.dispose()
+})
+
+it("blocks a classroom stool behind its desktop", async () => {
+  const { build } = await scenes.classroom()
+  const world = build({ copy })
+  const camera = new PerspectiveCamera()
+  camera.position.set(5.46, 1.68, -2.03)
+  camera.lookAt(5.46, .585, -.25)
+  expect(nearby(world, camera)).toBeNull()
+  camera.position.set(5.46, 1.68, .48)
+  camera.lookAt(5.46, .585, -.25)
+  expect(nearby(world, camera)?.name).toBe("sit")
+  world.dispose()
+})
+
+it("culls rooms behind the viewer and keeps the current room visible facing away from its entrance", async () => {
+  const { build } = await scenes.lobby()
+  const world = build({ copy, rooms })
+  const camera = new PerspectiveCamera(68, 1.6, .08, 280)
+  const room = world.plan.rooms.find(room => room.key === "workspace")
+  const meshes = world.scene.children.filter(child => child.userData.room === room.key)
+  expect(meshes.length).toBeGreaterThan(0)
+  camera.updateMatrixWorld()
+  world.updateVisibility(camera)
+  expect(meshes.every(mesh => !mesh.visible)).toBe(true)
+  const [x, z] = room.at(0, -1.6)
+  camera.position.set(x, 1.68, z)
+  camera.rotation.y = room.yaw
+  camera.updateMatrixWorld()
+  world.updateVisibility(camera)
+  expect(meshes.every(mesh => mesh.visible)).toBe(true)
+  world.dispose()
+})
+
+it("gestures on click, crouches smoothly, uses F only nearby and restores the camera after changing scenes", async () => {
+  const canvas = document.createElement("canvas")
+  Object.defineProperties(canvas, { clientWidth: { value: 1000 }, clientHeight: { value: 600 } })
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 600 })
+  canvas.setPointerCapture = vi.fn()
+  let frame
+  vi.stubGlobal("requestAnimationFrame", callback => { frame = callback; return 1 })
+  vi.stubGlobal("cancelAnimationFrame", () => { frame = null })
+  let time = 100
+  function draw() {
+    const next = frame
+    frame = null
+    next?.(time += 16)
+  }
+  const visit = createVisit()
+  const open = vi.fn()
+  const label = vi.fn()
+  const controls = explore(canvas, open, vi.fn(), label, visit)
+  const { build } = await scenes.lobby()
+  controls.show("lobby", build, { copy, rooms })
+  controls.configure(defaults, false, false)
+  draw()
+  const camera = render.mock.calls.at(-1)[1]
+  const start = camera.position.clone()
+  function click(pointerType, clientX, clientY) {
+    for (const type of ["pointerdown", "pointerup", "lostpointercapture"]) {
+      canvas.dispatchEvent(new PointerEvent(type, { button: 0, pointerType, pointerId: 1, clientX, clientY }))
+    }
+  }
+  const key = (code, type = "keydown") => canvas.dispatchEvent(new KeyboardEvent(type, { code }))
+  key("KeyF")
+  for (const pointer of ["mouse", "touch"]) {
+    click(pointer, 500, 300)
+    draw()
+    const player = render.mock.calls.at(-1)[0].children.at(-1)
+    expect(player.morphTargetInfluences[4]).toBeGreaterThan(0)
+    for (let i = 0; i < 50; i++) draw()
+    expect(camera.position.equals(start)).toBe(true)
+    expect(frame).toBeFalsy()
+    expect(open).not.toHaveBeenCalled()
+  }
+  key("ControlLeft")
+  draw()
+  expect(camera.position.y).toBeLessThan(start.y)
+  expect(camera.position.y).toBeGreaterThan(1.18)
+  for (let i = 0; i < 20; i++) draw()
+  expect(camera.position.y).toBeCloseTo(1.18)
+  key("ControlLeft", "keyup")
+  for (let i = 0; i < 20; i++) draw()
+  expect(camera.position.equals(start)).toBe(true)
+  // Under pointer lock the screen coordinates are ignored. Aim down at the floor.
+  Object.defineProperty(document, "pointerLockElement", { configurable: true, value: canvas })
+  try {
+    const pitch = camera.rotation.x
+    const look = new MouseEvent("mousemove")
+    Object.defineProperties(look, { movementX: { value: 0 }, movementY: { value: 400 } })
+    canvas.dispatchEvent(look)
+    draw()
+    expect(camera.rotation.x - pitch).toBeCloseTo(-400 * defaults.sensitivity * .022 * Math.PI / 180)
+    click("mouse", 500, 300)
+    draw()
+    expect(open).not.toHaveBeenCalled()
+    for (let i = 0; i < 50; i++) draw()
+    expect(camera.position.equals(start)).toBe(true)
+    expect(frame).toBeFalsy()
+  } finally {
+    delete document.pointerLockElement
+  }
+  time += 800
+  key("KeyW")
+  key("KeyD")
+  draw()
+  expect(camera.position.distanceTo(start)).toBeCloseTo(4 / 60)
+  key("KeyD", "keyup")
+  for (let i = 0; i < 104; i++) draw()
+  key("KeyW", "keyup")
+  click("mouse", 500, 300)
+  expect(open).not.toHaveBeenCalled()
+  key("KeyF")
+  expect(open).toHaveBeenCalledWith("catSpeak")
+  const moved = camera.position.clone()
+  expect(moved.z).toBeLessThan(start.z)
+  controls.show("lobby", build, { copy, rooms, dark: true })
+  draw()
+  expect(camera.position.equals(moved)).toBe(true)
+  controls.show("classroom", (await scenes.classroom()).build, { copy, rooms })
+  draw()
+  expect(visit.scene).toBe("classroom")
+  controls.steer(1, 0)
+  draw()
+  expect(camera.position.x).toBeGreaterThan(0)
+  controls.show("lobby", build, { copy, rooms, dark: true })
+  draw()
+  expect(camera.position.equals(moved)).toBe(true)
+  const [x, z, , , yaw] = createPlan(rooms).stools[0]
+  controls.show("classroom", (await scenes.classroom()).build, { copy, rooms })
+  visit.poses.lobby = { x: x * 1.35, z: z * 1.35, yaw, pitch: -.96 }
+  controls.show("lobby", build, { copy, rooms })
+  draw()
+  for (let i = 0; i < 50; i++) draw()
+  const standing = camera.position.clone()
+  expect(label).toHaveBeenLastCalledWith("sit")
+  controls.interact("catSpeak")
+  expect(open).toHaveBeenCalledOnce()
+  controls.interact("sit")
+  draw()
+  expect(camera.position.y).toBeLessThan(standing.y)
+  expect(camera.position.y).toBeGreaterThan(1.45)
+  for (let i = 0; i < 30; i++) draw()
+  expect(camera.position.x).toBeCloseTo(x)
+  expect(camera.position.z).toBeCloseTo(z)
+  expect(frame).toBeFalsy()
+  expect(label).toHaveBeenLastCalledWith("stand")
+  key("KeyF")
+  for (let i = 0; i < 30; i++) draw()
+  expect(camera.position.equals(standing)).toBe(true)
+  controls.dispose()
+  expect(frame).toBeFalsy()
+})

@@ -18,7 +18,7 @@ import PiPLayout from "./layouts/PiPLayout"
  *  - "spotlight"  → PiPLayout (for 2 items) or full-screen first participant
  *  - "sidebar"   → always SpotlightLayout with first item as spotlight
  */
-const VideoGrid = () => {
+const VideoGrid = ({ children }) => {
   const { participants, screenShareTracks, layoutMode, maxTiles, hideEmptyTiles, setPinnedParticipantId } = useVideoCallContext()
   const { gameState, gameType } = useGame()
   const isGameActive = gameState !== "idle" && !!gameType
@@ -28,15 +28,18 @@ const VideoGrid = () => {
     participants,
   )
 
+  const showingLounge = Boolean(children)
   useEffect(() => {
     if (!setPinnedParticipantId) return
 
     setPinnedParticipantId(
-      spotlightItem?.type === "video"
+      !showingLounge && spotlightItem?.type === "video"
         ? (spotlightItem.participant?.identity ?? null)
         : null,
     )
-  }, [spotlightItem, setPinnedParticipantId])
+  }, [spotlightItem, setPinnedParticipantId, showingLounge])
+
+  if (showingLounge) return children
 
   const filteredParticipants = hideEmptyTiles
     ? participants.filter((p) => p.isLocal || p.isCameraEnabled)

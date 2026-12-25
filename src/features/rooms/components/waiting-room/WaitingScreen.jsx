@@ -24,6 +24,8 @@ import {
 import DeviceSettingsModal from "./DeviceSettingsModal"
 import { detectWebView } from "@/shared/utils/isWebView"
 import { AlertTriangle } from "lucide-react"
+import { lobbyPreviewEnabled } from "@/features/video-call/lobby/preview"
+import { PreviewLoungeButton } from "@/features/video-call/lobby/LoungeAccess"
 
 const WaitingScreen = ({
   session,
@@ -228,6 +230,8 @@ const WaitingScreen = ({
                 {t?.rooms?.waitingScreen?.copyLink || "Copy Link"}
               </PillButton>
             </div>
+
+            {lobbyPreviewEnabled && <PreviewLoungeButton disabled={isJoining} />}
 
             {/* Long wait (> 5s): Progress indicator */}
             {isLongJoining && (

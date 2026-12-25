@@ -8,6 +8,8 @@ import BottomRightStack from "@/shared/components/BottomRightStack"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import NavigationProgress from "@/shared/components/NavigationProgress"
 import { TourGuideProvider, TourGuideManager } from "@/features/tour-guide"
+import CampusShell from "@/features/video-call/lobby/CampusShell"
+import { lobbyPreviewEnabled } from "@/features/video-call/lobby/preview"
 import NProgress from "nprogress"
 
 const AiLevelAssessmentPage = lazy(
@@ -49,7 +51,7 @@ export const RootLayout = () => {
     <TourGuideProvider>
       <TourGuideManager />
       <NavigationProgress />
-      <Outlet />
+      {lobbyPreviewEnabled ? <CampusShell><Outlet /></CampusShell> : <Outlet />}
       <BottomRightStack />
     </TourGuideProvider>
   )

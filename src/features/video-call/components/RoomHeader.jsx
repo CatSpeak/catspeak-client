@@ -15,7 +15,7 @@ import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi"
 import BugReportModal from "@/features/bug-report/components/BugReportModal"
 import { RoomBadges } from "@/features/rooms"
 
-const RoomHeader = () => {
+const RoomHeader = ({ loungeToggle }) => {
   const { t } = useLanguage()
   const { lang, id: routeRoomId } = useParams()
   const {
@@ -137,7 +137,8 @@ const RoomHeader = () => {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        {loungeToggle}
         {hasDuration && (
           <div
             className={`hidden md:flex items-center justify-center text-xs md:text-sm font-semibold rounded-full py-1.5 px-3.5 h-9 transition-all select-none ${
