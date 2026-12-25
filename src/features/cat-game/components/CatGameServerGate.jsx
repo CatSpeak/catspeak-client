@@ -10,6 +10,7 @@ import useCatGameText from "../hooks/useCatGameText"
 import { GAME_LANGS } from "../constants/catGame"
 import { newRequestId, serverErrorKind } from "../utils/catGameServer"
 import LoadState from "./LoadState"
+import CatGamePrefsSync from "./CatGamePrefsSync"
 
 const Panel = ({ children }) => <div className="cs-game grid min-h-dvh place-items-center p-6">{children}</div>
 
@@ -17,7 +18,7 @@ const Panel = ({ children }) => <div className="cs-game grid min-h-dvh place-ite
  * Nối hồ sơ game với server (đợt 1 của catspeak-game/ke-hoach-noi-api.md).
  * Khách, hoặc khi tắt cờ VITE_FF_GAME_API, chơi không lưu như cũ. Đã đăng nhập thì chờ GET /v1/games/bootstrap rồi
  * mới hiện game; hồ sơ chưa qua onboarding thì gọi quickstart với ngôn ngữ trên URL. Lỗi thì cho thử lại hoặc chơi
- * không lưu.
+ * không lưu. Khi đã vào game thì lưu cài đặt lên server (CatGamePrefsSync).
  */
 const CatGameServerGate = ({ children }) => {
   const { lang } = useParams()
@@ -53,7 +54,12 @@ const CatGameServerGate = ({ children }) => {
 
   if (!server) return children
   if (state.source === "server") {
-    return children
+    return (
+      <>
+        {children}
+        {profile && <CatGamePrefsSync lang={lang} profile={profile} />}
+      </>
+    )
   }
 
   const error = bootstrap.error || quickstartResult.error

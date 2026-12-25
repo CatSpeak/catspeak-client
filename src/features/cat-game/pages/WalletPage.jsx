@@ -10,6 +10,10 @@ import { catGamePath } from "../utils/catGamePaths"
 import { CoinIcon } from "../components/GameIcons"
 import SectionHeader from "../components/SectionHeader"
 import ExchangePacks from "../components/shop/ExchangePacks"
+import LoadState from "../components/LoadState"
+import ServerErrorCard from "../components/ServerErrorCard"
+import CatXuHistory from "../components/wallet/CatXuHistory"
+import { useGetCatGameRuntimeConfigQuery, useGetCatXuWalletQuery } from "../api/catGameApi"
 
 const shiftDay = (key, n) => {
   const d = new Date(key)
@@ -43,19 +47,48 @@ const localWallet = (state, t) => {
   }
 }
 
+/** Số liệu ví từ GET /v1/games/catxu/wallet; tỉ lệ XP → CatXu từ config/runtime (chưa tải thì chưa hiện). */
+const serverWallet = (wallet, config, t) => ({
+  balance: wallet.balance,
+  earned: wallet.totalEarned,
+  rate: config?.economy?.catXuPerXp,
+  days: wallet.chart7Days.map((d, i, all) => ({
+    key: d.date,
+    n: d.earnedCatXu,
+    label: i === all.length - 1 ? t.today : t.weekdays[new Date(`${d.date}T00:00:00`).getDay()],
+  })),
+})
+
 /**
  * /:lang/game/wallet — ví CatXu (prototype: vCoin trong 087-vi-catxu.js). Số dư, CatXu kiếm được 7 ngày qua,
- * đổi CatXu lấy cá và cách kiếm CatXu.
- * Không port: giá trị quy ra tiền, các mốc giảm giá và link đổi trên website, chờ PO chốt.
+ * đổi CatXu lấy cá và cách kiếm CatXu. Đã đăng nhập thì số liệu và lịch sử giao dịch lấy từ server.
+ * Không port: giá trị quy ra tiền, các mốc giảm giá và link đổi trên website. Server đã có (vndValue, milestones,
+ * webRedeemUrl) nhưng PO chưa chốt câu 4 (catspeak-game/ke-hoach-noi-api.md, mục 3).
  */
 const WalletPage = () => {
   const { lang } = useParams()
   const g = useCatGameText()
   const t = g.wallet
   const state = useCatGameState()
+  const server = state.source === "server"
+  const walletQuery = useGetCatXuWalletQuery(undefined, { skip: !server })
+  const config = useGetCatGameRuntimeConfigQuery(undefined, { skip: !server })
   const num = (n) => n.toLocaleString(g.numberLocale)
-  const data = localWallet(state, t)
+  const data = server ? walletQuery.data && serverWallet(walletQuery.data, config.data, t) : localWallet(state, t)
   const header = <SectionHeader title={t.title} backTo={catGamePath(lang, "profile")} backLabel={g.tabs.profile} />
+
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-5">
+        {header}
+        {walletQuery.error ? (
+          <ServerErrorCard error={walletQuery.error} onRetry={walletQuery.refetch} retrying={walletQuery.isFetching} />
+        ) : (
+          <LoadState />
+        )}
+      </div>
+    )
+  }
 
   const { days, earned } = data
   const top = Math.max(1, ...days.map((d) => d.n))
@@ -135,8 +168,12 @@ const WalletPage = () => {
             )
           })}
         </ul>
-        <p className="mt-2 text-sm text-[var(--g-muted)]">{fmt(t.rate, { n: num(data.rate) })}</p>
+        {data.rate !== undefined && (
+          <p className="mt-2 text-sm text-[var(--g-muted)]">{fmt(t.rate, { n: num(data.rate) })}</p>
+        )}
       </section>
+
+      {server && <CatXuHistory num={num} />}
     </div>
   )
 }

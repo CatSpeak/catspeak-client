@@ -86,6 +86,7 @@ const SettingsPage = () => {
   const voices = useVoiceList(lang)
   const speak = useSpeak(lang)
   const voice = state.voice[lang]
+  const server = state.source === "server"
   const set = (key, value) => dispatch({ type: "setPref", key, value })
   const setVoice = (patch) => dispatch({ type: "setVoice", lang, patch })
   const sections = ["learning", "names", "course", "voice", "effects", "hints", "about"]
@@ -137,6 +138,7 @@ const SettingsPage = () => {
               max={24}
               onSave={(v) => set("userName", v)}
             />
+            {server && <p className="text-xs text-[var(--g-muted)]">{t.names.userServer}</p>}
             <NameField
               key={`c-${state.catName}`}
               id="set-cat"
@@ -254,7 +256,7 @@ const SettingsPage = () => {
           <Card id="set-about" title={t.about.title}>
             <p className="text-sm">{t.about.body}</p>
             <p className="text-sm text-[var(--g-muted)]">{t.about.coin}</p>
-            <p className="text-sm text-[var(--g-muted)]">{t.about.saved}</p>
+            <p className="text-sm text-[var(--g-muted)]">{server ? t.about.savedServer : t.about.saved}</p>
           </Card>
         </div>
       </div>
