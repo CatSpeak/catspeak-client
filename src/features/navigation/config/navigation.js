@@ -26,6 +26,10 @@ import {
   Target,
   Layers,
   Gamepad2,
+  Dumbbell,
+  ShoppingBag,
+  UserRound,
+  Cat,
 } from "lucide-react"
 import { FEATURES } from "@/shared/config/featureFlags"
 import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
@@ -54,7 +58,7 @@ const vocabularyNavItem = FEATURES.vocabGalaxy
 /**
  * Cat Speak Game (sau cờ VITE_FF_LANG_GAME): một icon trên dock, panel chứa các tab của game.
  * Game chỉ có nội dung cho en, zh, ja nên ẩn với `vi`.
- * Chỉ khai báo tab đã có màn hình; giữ cùng thứ tự với GAME_TABS trong features/cat-game/constants/catGame.js.
+ * Giữ cùng thứ tự với GAME_TABS trong features/cat-game/constants/catGame.js.
  * Key dùng tiền tố `game` vì sidebar xử lý riêng key `profile`.
  */
 const GAME_EXCLUDE_LANGS = ["vi"]
@@ -64,6 +68,42 @@ const gameNavItems = [
     path: "/game/home", 
     icon: Home, 
     excludeLangs: GAME_EXCLUDE_LANGS 
+  },
+  {
+    key: "gameLearn",
+    path: "/game/learn",
+    icon: BookOpen,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gamePractice",
+    path: "/game/practice",
+    icon: Dumbbell,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameCat",
+    path: "/game/cat",
+    icon: Cat,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameShop",
+    path: "/game/shop",
+    icon: ShoppingBag,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameProgress",
+    path: "/game/progress",
+    icon: BarChart,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameProfile",
+    path: "/game/profile",
+    icon: UserRound,
+    excludeLangs: GAME_EXCLUDE_LANGS,
   },
 ]
 
