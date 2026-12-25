@@ -1,21 +1,30 @@
 import { CAT_STAGES, GAME_LANGS, GAME_RULES, LEVELS } from "../constants/catGame"
 import { addMistake, gradeReview } from "./reviewBank"
 import { withAchievements } from "./achievements"
-import { withMedals } from "./medals"
+import { MEDALS, withMedals } from "./medals"
 import { DAILY_GOALS, SHOP_RULES } from "../constants/shop"
+import { SERVER_TEST_LESSON, serverFields } from "./catGameServer"
 
 /**
  * State của game, port từ `fresh()` và các luật trong prototype:
  * 029-helpers-state-luu-tru-log.js (state), 032-xp-ca.js (addXP), 053-phien-lam-bai-va-cham.js (chấm, finish,
  * checkLevel, challenge), 215-thi-nhay-unit.js (jumpFinish), 031-reset-ngay-va-tinh-streak.js (activity),
  * 087-vi-catxu.js (CatXu theo XP).
- * State nằm trong bộ nhớ: tải lại trang là về trạng thái ban đầu.
+ * Khách (hoặc khi tắt cờ gameApi) chơi với state trong bộ nhớ: tải lại trang là về trạng thái ban đầu. Đã đăng nhập thì
+ * các chỉ số server giữ (XP, cá, tim, streak, CatXu, mèo, cài đặt) lấy từ bootstrap qua action "hydrate"
+ * (utils/catGameServer.js); các phần chưa có API vẫn nằm trong bộ nhớ.
  */
 const freshDaily = (date) => ({ date, xp: 0, claimed: false, lessons: 0, review: 0, speak: 0, fed: 0, acc: 0 })
 
 const perLang = (value) => Object.fromEntries(GAME_LANGS.map((lang) => [lang, value()]))
 
 export const createInitialGameState = () => ({
+  /** "local": chơi không lưu; "server": đã lấy hồ sơ từ API (action "hydrate"). */
+  source: "local",
+  /** Sự kiện đang chạy theo server (bootstrap.seasonalEvent): { code, endsAt }. */
+  event: null,
+  /** Bài kế tiếp theo server (bootstrap.nextLesson): { lang, level, unit, lesson }, lesson là 0–7 hoặc "test". */
+  next: null,
   streak: 0,
   best: 0,
   lastActive: "",
@@ -354,6 +363,123 @@ const finishLesson = (state, action) => {
   return { ...next, food: next.food + reward.food, lastReward: reward }
 }
 
+const MEDAL_IDS = new Set(MEDALS.map((m) => m.id))
+
+/**
+ * Cộng phần thưởng server đã ghi (RewardDto của complete, challenge…) vào state để HUD và màn ăn mừng cập nhật ngay;
+ * bootstrap lấy lại sau đó ghi đè bằng số của server. Bậc huy chương server báo được ghi trước, để withMedals không
+ * xếp màn ăn mừng lần hai.
+ */
+const applyReward = (state, reward, today = todayKey()) => {
+  if (!reward) return state
+  let celebrate = state.celebrate
+  // Lần học đầu tiên trong ngày: màn ăn mừng chuỗi ngày đứng đầu hàng đợi, như withActivity.
+  if (reward.streak > 0 && state.lastActive !== today) {
+    celebrate = [{ k: "streak", n: reward.streak }, ...celebrate.filter((c) => c.k !== "streak")]
+  }
+  let medals = state.medals
+  for (const { medalId, tier } of reward.medalTierUps || []) {
+    if (!MEDAL_IDS.has(medalId) || medals[medalId]?.[tier]) continue
+    const filled = { ...medals[medalId] }
+    for (let i = 0; i <= tier; i++) filled[i] = filled[i] || today
+    medals = { ...medals, [medalId]: filled }
+    celebrate = [...celebrate, { k: "medal", id: medalId, tier }]
+  }
+  const active = reward.xp > 0 || reward.food > 0 || reward.streak !== state.streak
+  return bumpDaily(
+    {
+      ...state,
+      xp: state.xp + reward.xp,
+      food: state.food + reward.food,
+      coin: state.coin + reward.catXu,
+      streak: reward.streak,
+      best: reward.bestStreak,
+      lastActive: active ? today : state.lastActive,
+      days: active && !state.days.includes(today) ? [...state.days, today] : state.days,
+      medals,
+      celebrate,
+    },
+    { xp: reward.dailyXp, claimed: state.daily.claimed || reward.dailyGoalReachedNow },
+  )
+}
+
+const markDone = (state, lang, field, key, value) => ({
+  ...state,
+  [field]: { ...state[field], [lang]: { ...state[field][lang], [key]: value } },
+})
+
+/**
+ * Xong một bài chấm ở server (Lộ trình, nhảy unit, Challenge): ghi kết quả vào state theo cùng dạng finishLesson để
+ * màn kết quả (state.lastReward), Hộ chiếu và Home dùng chung. Số XP, cá là số server trả, không tự tính.
+ *   lesson, test: { response: LessonCompleteResponse }
+ *   jump:         { passed }
+ *   minigame:     { response: { reward }, game, win, score?, room?, stars? }
+ *   challenge:    { response: ChallengeSubmitResponse }
+ *   exam:         { response: ExamSubmitResponse }
+ *   speaking:     { response: SpeakingFinishResponse }
+ */
+const finishServer = (state, action) => {
+  const { lang, kind, key, level } = action
+  const response = action.response || {}
+  const reward = response.reward
+  const today = todayKey()
+  let next = applyReward(state, reward, today)
+  const last = { key, kind, xp: reward?.xp || 0, food: reward?.food || 0, passed: true }
+  if (kind === "lesson") {
+    const prev = next.done[lang][key]
+    const entry = {
+      perfect: response.perfect || Boolean(prev?.perfect),
+      acc: Math.max(response.accuracy, prev?.acc || 0),
+    }
+    next = bumpStat(markDone(next, lang, "done", key, entry), "lessons")
+    if (response.perfect) next = bumpStat(next, "perfect")
+  } else if (kind === "test") {
+    last.passed = response.unitCompleted
+    if (last.passed) {
+      next = markDone(next, lang, "tests", key, true)
+      if (reward?.stampAdded) {
+        last.stamp = true
+        next = { ...next, stamps: { ...next.stamps, [`${lang}:${key}`]: today } }
+      }
+    }
+  } else if (kind === "topic") {
+    // Điểm cao nhất của bài chủ đề, như bản không lưu (finishLesson, kind "topic").
+    const best = next.topics[lang][key]
+    const acc = Math.max(response.accuracy || 0, best || 0)
+    next = { ...next, topics: { ...next.topics, [lang]: { ...next.topics[lang], [key]: acc } } }
+  } else if (kind === "jump") {
+    last.passed = action.passed
+  } else if (kind === "minigame") {
+    // Ván minigame server đã chấm: { game, win, score?, room?, stars? }. XP, cá là số server trả trong reward.
+    last.passed = action.win
+    next = withMinigameStat(next, action)
+  } else if (kind === "exam") {
+    last.passed = (response.accuracy || 0) >= 0.6
+  } else if (kind === "speaking") {
+    // Lượt đã nói tính cho nhiệm vụ nói, như "aiTurn" của hội thoại không lưu.
+    next = bumpDaily(next, { speak: next.daily.speak + (response.turnsCompleted || 0) })
+  } else if (kind === "review") {
+    // BR-003: server hồi 1 tim khi xong Review Challenge; số câu đã ôn tính cho nhiệm vụ "Ôn 5 mục" và huy chương.
+    const answered = (response.answers || []).length
+    last.life = Boolean(response.heartRestored)
+    last.mastered = (response.masteredItemIds || []).length
+    if (response.hearts) next = { ...next, lives: response.hearts.hearts }
+    next = bumpDaily(bumpStat(next, "reviews", answered), { review: next.daily.review + answered })
+  } else if (kind === "challenge") {
+    const status = { passed: "pass", near: "border" }[response.result] || "fail"
+    last.status = status
+    last.passed = status === "pass"
+    if (status === "pass") {
+      const target = response.levelUnlocked || level
+      next = { ...bumpStat(openUpTo(next, lang, target), "challenges"), levelUp: { lang, level: target } }
+    } else if (status === "border") {
+      const until = addDays(today, GAME_RULES.challenge.cooldownDays)
+      next = { ...next, cooldown: { ...next.cooldown, [lang]: { ...next.cooldown[lang], [level]: until } } }
+    }
+  }
+  return { ...next, lastReward: last }
+}
+
 const feedCat = (state) => {
   if (feedOutcome(state) !== "fed") return state
   return bumpDaily(
@@ -472,7 +598,75 @@ const claimDaily = (state) => {
   return bumpDaily({ ...state, food: state.food + GAME_RULES.food.daily }, { claimed: true })
 }
 
+/**
+ * Đổ hồ sơ từ server vào state. Lần đầu (đang ở chế độ không lưu) thì bắt đầu từ state trống để tiến độ của khách
+ * không lẫn vào tài khoản; các lần sau (lấy lại bootstrap) chỉ ghi đè phần server giữ.
+ * Huy chương và thành tích tính lại theo số liệu server nhưng không mở màn ăn mừng cho những gì đã đạt từ trước.
+ */
+const hydrate = (current, bootstrap, today = todayKey()) => {
+  const base = current.source === "server" ? withToday(current, today) : createInitialGameState()
+  const { lang, level, dailyXp, dailyClaimed, ...fields } = serverFields(bootstrap, today, addDays(today, -1))
+  const next = {
+    ...base,
+    ...fields,
+    source: "server",
+    levels: lang && level ? { ...base.levels, [lang]: level } : base.levels,
+    daily: { ...dailyOf(base, today), xp: dailyXp, claimed: dailyClaimed },
+    xpLog: { ...base.xpLog, [today]: dailyXp },
+    days: dailyXp > 0 && !base.days.includes(today) ? [...base.days, today] : base.days,
+  }
+  return { ...withMedals(withAchievements(next, today), today), celebrate: base.celebrate }
+}
+
+/**
+ * Tiến độ Lộ trình lấy từ server, đổi sang khoá của state để các màn đọc state.done, state.tests (thanh % cấp, Hộ
+ * chiếu, màn Xong Unit, tủ đồ) hiện đúng sau khi tải lại trang.
+ *   passport (GET /v1/games/passport): mỗi con dấu là một unit đã qua → tests và ngày đóng dấu của mọi cấp.
+ *   path (GET /v1/learn/path của một cấp, có thể không có): bài 1–8 đã xong → done của cấp đó.
+ * Các khoá đã có trong phiên được giữ: server chỉ thêm, không xoá.
+ */
+const serverProgress = (current, { lang, passport, path }) => {
+  const tests = { ...current.tests[lang] }
+  const stamps = { ...current.stamps }
+  for (const group of passport?.levels || []) {
+    for (const item of group.items) {
+      if (!item.stampedAtUtc) continue
+      const key = unitTestKey(group.level, item.unitNumber - 1)
+      tests[key] = true
+      stamps[`${lang}:${key}`] = todayKey(new Date(item.stampedAtUtc))
+    }
+  }
+  const done = { ...current.done[lang] }
+  for (const unit of path?.units || []) {
+    if (unit.status === "completed") tests[unitTestKey(path.level, unit.unitNumber - 1)] = true
+    for (const lesson of unit.lessons) {
+      if (lesson.status !== "completed" || lesson.lessonNumber === SERVER_TEST_LESSON) continue
+      const key = lessonKey(path.level, unit.unitNumber - 1, lesson.lessonNumber - 1)
+      const prev = done[key]
+      done[key] = {
+        perfect: lesson.stars === 3 || Boolean(prev?.perfect),
+        acc: Math.max(lesson.bestAccuracy || 0, prev?.acc || 0),
+      }
+    }
+  }
+  return {
+    ...current,
+    tests: { ...current.tests, [lang]: tests },
+    done: { ...current.done, [lang]: done },
+    stamps,
+  }
+}
+
 export const gameReducer = (current, action) => {
+  if (action.type === "hydrate") return hydrate(current, action.bootstrap)
+  // Như hydrate: huy chương tính lại theo tiến độ server nhưng không mở màn ăn mừng cho những gì đã đạt từ trước.
+  if (action.type === "serverProgress") {
+    if (current.source !== "server") return current
+    const next = serverProgress(current, action)
+    return { ...withMedals(withAchievements(next, todayKey()), todayKey()), celebrate: current.celebrate }
+  }
+  // Đăng xuất hoặc chọn chơi không lưu: bỏ số liệu của tài khoản, quay về state trống.
+  if (action.type === "useLocal") return current.source === "server" ? createInitialGameState() : current
   const next = reduce(withToday(current), action)
   return next === current ? current : withMedals(withAchievements(next, todayKey()), todayKey())
 }
@@ -543,6 +737,14 @@ const reduce = (state, action) => {
       return { ...state, freezeUsed: null }
     case "missionFinished":
       return finishMission(state, action)
+    case "serverHearts":
+      // Tim sau khi server chấm một câu (BR-002: sai trừ 1 tim ở server).
+      return state.lives === action.hearts ? state : { ...state, lives: action.hearts }
+    case "serverFinished":
+      return finishServer(state, action)
+    case "serverReward":
+      // Thưởng server đã ghi mà không gắn với bài nào (nhận thưởng nhiệm vụ ngày).
+      return applyReward(state, action.reward)
     default:
       return state
   }

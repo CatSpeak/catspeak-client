@@ -73,7 +73,9 @@ const FestiveBanner = ({ lang }) => {
   const dispatch = useCatGameDispatch()
   const [gift, setGift] = useState(null)
   const today = todayKey()
-  if (!state.festive || today > TET_EVENT.end) return null
+  // Đã nối server thì sự kiện do server bật (bootstrap.seasonalEvent, mã bắt đầu bằng "tet"); không lưu thì theo lịch.
+  const running = state.source === "server" ? state.event?.code.startsWith("tet") : today <= TET_EVENT.end
+  if (!state.festive || !running) return null
   const d = dayGap(today, TET_EVENT.day)
   const when =
     d > 1
