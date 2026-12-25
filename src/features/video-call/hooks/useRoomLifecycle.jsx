@@ -996,7 +996,11 @@ export const useRoomLifecycle = ({
 
       const reason = sessionEndReasonRef.current
       if (!reason || reason === "voluntary") {
-        sendExplicitLeave()
+        // StrictMode immediately runs setup again after its cleanup probe.
+        // Only leave if this hook is still unmounted after that replay.
+        queueMicrotask(() => {
+          if (isUnmountedRef.current) sendExplicitLeave()
+        })
       }
     }
   }, [sendExplicitLeave, store])

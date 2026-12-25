@@ -39,13 +39,11 @@ For a dedicated physical landmark, register a named page, group or panel in [reg
 
 ## Enter 3D
 
-Join a meeting through normal admission. After LiveKit connects, select **3D** in the call header. Choose **Video** to return. Screen sharing, games and Watch Together take priority. Production builds need `VITE_LOBBY_PREVIEW=true`. There is no global or waiting-room entry.
-
-Only `npm run dev:lobby` registers `/en/community/lobby` for isolated testing. It connects to a local data-only room before showing the scene.
+New meetings start in the normal video layout. After LiveKit connects, each participant can select **3D** in the call header and choose **Video** to return. The choice lasts only for that call. Screen sharing, games and Watch Together take priority. There is no global or waiting-room entry.
 
 ## Controls and implementation handoff
 
-The lounge fills the viewport on desktop, tablet and phone. Entry from a button requests mouse capture. On direct navigation click the canvas first. The call bar stays visible. Use Close lounge in the menu to return to video or Community. Unsupported graphics show retry and exit actions.
+The lounge fills the viewport on desktop, tablet and phone. Entry from a button requests mouse capture. On direct navigation click the canvas first. The call bar stays visible. Use Close lounge in the menu to return to video. Unsupported graphics show retry and exit actions.
 
 | Action | Default |
 | --- | --- |

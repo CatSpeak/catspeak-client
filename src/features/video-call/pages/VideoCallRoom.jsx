@@ -37,7 +37,6 @@ import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call
 
 import { VideoCallProvider } from "@/features/video-call/context/VideoCallProvider"
 import { GameProvider, useGame } from "@/features/games/context/GameContext"
-import { lobbyPreviewEnabled } from "../lobby/preview"
 import { CampusStage } from "../lobby/stageContext"
 import { LoungeToggle } from "../lobby/LoungeAccess"
 import { useLoungeVisit } from "../lobby/visit"
@@ -116,7 +115,7 @@ const VideoCallRoomContent = () => {
     screenShareTracks?.length ||
     (gameState !== "idle" && gameType),
   )
-  const canUseLounge = lobbyPreviewEnabled && isConnected && !!lkRoom
+  const canUseLounge = isConnected && !!lkRoom
   const loungeVisible = canUseLounge && !!loungeVisit && !loungeBusy && !isPiP
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)

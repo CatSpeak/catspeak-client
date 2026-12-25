@@ -147,8 +147,8 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     root = createRoot(container)
   })
 
-  afterEach(() => {
-    act(() => {
+  afterEach(async () => {
+    await act(async () => {
       root.unmount()
     })
     container.remove()
@@ -196,6 +196,27 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
       lkRoom.emit(RoomEvent.Connected)
     })
     expect(store.getState().videoCall.isInCall).toBe(true)
+  })
+
+  it("keeps membership during StrictMode replay and leaves once on real unmount", async () => {
+    const store = createStoreWithActiveCall()
+    await act(async () => {
+      root.render(
+        <React.StrictMode>
+          <Provider store={store}>
+            <Harness lkRoom={createMockRoom()} activeSessionId={1001} />
+          </Provider>
+        </React.StrictMode>,
+      )
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await act(async () => root.unmount())
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/livekit/leave"),
+      expect.objectContaining({ body: JSON.stringify({ sessionId: 1001 }) }),
+    )
   })
 
   it("leaves call immediately and sends explicit leave on CLIENT_INITIATED disconnect", async () => {

@@ -24,7 +24,7 @@ export default function CampusShell({ children }) {
   const atHome = stage?.home.pathname === pathname
   const browsing = stage?.browsing && !atHome
   if (stage?.browsing && (stage.session !== session ||
-    (browsing && (matchPath("/:lang/meet/*", pathname) || matchPath("/:lang/community/lobby", pathname))))) {
+    (browsing && matchPath("/:lang/meet/*", pathname)))) {
     setStage(null)
   }
 
