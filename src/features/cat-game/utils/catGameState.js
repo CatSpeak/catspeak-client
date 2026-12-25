@@ -132,7 +132,7 @@ const levelIndex = (level) => LEVELS.indexOf(level)
  * Sang ngày mới (tick): tim hồi đầy, mèo đói dần theo số ngày đã qua, số liệu hôm nay về 0.
  * Chạy trước mỗi action nên state luôn là của hôm nay.
  */
-const withToday = (state, today = todayKey()) => {
+export const withToday = (state, today = todayKey()) => {
   if (state.daily.date === today) return state
   const days = Math.max(1, dayGap(state.daily.date, today))
   const { perDay, min } = GAME_RULES.hunger
@@ -603,8 +603,9 @@ const claimDaily = (state) => {
  * không lẫn vào tài khoản; các lần sau (lấy lại bootstrap) chỉ ghi đè phần server giữ.
  * Huy chương và thành tích tính lại theo số liệu server nhưng không mở màn ăn mừng cho những gì đã đạt từ trước.
  */
-const hydrate = (current, bootstrap, today = todayKey()) => {
-  const base = current.source === "server" ? withToday(current, today) : createInitialGameState()
+const hydrate = (current, bootstrap, today = todayKey(), saved = null) => {
+  // Vào từ chế độ không lưu: lấy ngăn đã lưu của tài khoản (catGameStorage), không có thì state trống.
+  const base = withToday(current.source === "server" ? current : saved || createInitialGameState(), today)
   const { lang, level, dailyXp, dailyClaimed, ...fields } = serverFields(bootstrap, today, addDays(today, -1))
   const next = {
     ...base,
@@ -658,15 +659,16 @@ const serverProgress = (current, { lang, passport, path }) => {
 }
 
 export const gameReducer = (current, action) => {
-  if (action.type === "hydrate") return hydrate(current, action.bootstrap)
+  if (action.type === "hydrate") return hydrate(current, action.bootstrap, todayKey(), action.saved)
   // Như hydrate: huy chương tính lại theo tiến độ server nhưng không mở màn ăn mừng cho những gì đã đạt từ trước.
   if (action.type === "serverProgress") {
     if (current.source !== "server") return current
     const next = serverProgress(current, action)
     return { ...withMedals(withAchievements(next, todayKey()), todayKey()), celebrate: current.celebrate }
   }
-  // Đăng xuất hoặc chọn chơi không lưu: bỏ số liệu của tài khoản, quay về state trống.
-  if (action.type === "useLocal") return current.source === "server" ? createInitialGameState() : current
+  // Đăng xuất hoặc chọn chơi không lưu: bỏ số liệu của tài khoản, quay về ngăn khách đã lưu (`saved`) hoặc state trống.
+  if (action.type === "useLocal")
+    return current.source === "server" ? withToday(action.saved || createInitialGameState()) : current
   const next = reduce(withToday(current), action)
   return next === current ? current : withMedals(withAchievements(next, todayKey()), todayKey())
 }

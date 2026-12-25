@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react"
 import { useSelector } from "react-redux"
 import { useParams } from "react-router-dom"
-import { selectIsAuthenticated } from "@/store/slices/authSlice"
+import { selectCurrentUser, selectIsAuthenticated } from "@/store/slices/authSlice"
 import { FEATURES } from "@/shared/config/featureFlags"
 import { useCatGameQuickstartMutation, useGetCatGameBootstrapQuery } from "../api/catGameApi"
 import useCatGameState from "../context/useCatGameState"
@@ -9,6 +9,7 @@ import useCatGameDispatch from "../context/useCatGameDispatch"
 import useCatGameText from "../hooks/useCatGameText"
 import { GAME_LANGS } from "../constants/catGame"
 import { newRequestId, serverErrorKind } from "../utils/catGameServer"
+import { loadGameState } from "../utils/catGameStorage"
 import LoadState from "./LoadState"
 import CatGamePrefsSync from "./CatGamePrefsSync"
 import CatGameProgressSync from "./CatGameProgressSync"
@@ -28,6 +29,7 @@ const CatGameServerGate = ({ children }) => {
   const state = useCatGameState()
   const dispatch = useCatGameDispatch()
   const isAuthenticated = useSelector(selectIsAuthenticated)
+  const accountId = useSelector(selectCurrentUser)?.accountId
   const [playLocal, setPlayLocal] = useState(false)
   const server = FEATURES.gameApi && isAuthenticated && !playLocal
 
@@ -38,9 +40,15 @@ const CatGameServerGate = ({ children }) => {
   const onboarded = profile?.onboardingCompleted
 
   useEffect(() => {
-    if (!server) dispatch({ type: "useLocal" })
-    else if (onboarded) dispatch({ type: "hydrate", bootstrap: bootstrap.data })
-  }, [server, onboarded, bootstrap.data, dispatch])
+    // Ngăn đã lưu trên máy (catGameStorage) chỉ được đọc khi đổi chế độ; hydrate lại trong chế độ server thì bỏ qua.
+    if (!server) dispatch({ type: "useLocal", saved: loadGameState("guest") })
+    else if (onboarded)
+      dispatch({
+        type: "hydrate",
+        bootstrap: bootstrap.data,
+        saved: accountId != null ? loadGameState(`acc:${accountId}`) : null,
+      })
+  }, [server, onboarded, bootstrap.data, accountId, dispatch])
 
   const startQuickstart = () => {
     // Giữ một mã cho mọi lần thử lại để server chỉ ghi một lần.
