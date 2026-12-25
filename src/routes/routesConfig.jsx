@@ -132,6 +132,8 @@ const GameLearnPage = lazy(
 const GamePathPage = lazy(
   () => import("@/features/cat-game/pages/PathPage")
 )
+const GameBooksPage = lazy(() => import("@/features/cat-game/pages/BooksPage"))
+const GameBookPage = lazy(() => import("@/features/cat-game/pages/BookPage"))
 const GameUnitNotebookPage = lazy(
   () => import("@/features/cat-game/pages/UnitNotebookPage"),
 )
