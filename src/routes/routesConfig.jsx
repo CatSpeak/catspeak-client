@@ -140,6 +140,8 @@ const GameReviewBankPage = lazy(() => import("@/features/cat-game/pages/ReviewBa
 const GameRadioPage = lazy(() => import("@/features/cat-game/pages/RadioPage"))
 const GamePracticeSessionPage = lazy(() => import("@/features/cat-game/pages/PracticeSessionPage"))
 const GameCatPage = lazy(() => import("@/features/cat-game/pages/CatPage"))
+const GameProgressPage = lazy(() => import("@/features/cat-game/pages/ProgressPage"))
+const GamePassportPage = lazy(() => import("@/features/cat-game/pages/PassportPage"))
 const GameUnitNotebookPage = lazy(
   () => import("@/features/cat-game/pages/UnitNotebookPage"),
 )
