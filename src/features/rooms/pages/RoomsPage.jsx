@@ -10,8 +10,6 @@ import {
   RoomsBannerContent,
 } from "@/features/rooms"
 import { WorkshopCarousel } from "@/features/workshops"
-import { lobbyPreviewEnabled } from "@/features/video-call/lobby/preview"
-import LobbyEntry from "../components/LobbyEntry"
 
 import { useCreateAISessionMutation } from "@/store/api/roomsApi"
 import { AnimatePresence, motion as Motion, LayoutGroup, useReducedMotion } from "framer-motion"
@@ -264,7 +262,6 @@ const RoomsPage = () => {
         >
           <LayoutGroup id="rooms-page-layout">
             <div className="w-full flex flex-col">
-              {lobbyPreviewEnabled && <LobbyEntry />}
               {!isFiltered && (
                 <Motion.div
                   layout="position"

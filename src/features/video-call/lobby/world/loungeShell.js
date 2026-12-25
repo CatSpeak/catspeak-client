@@ -5,7 +5,7 @@ import { halfOpening } from "./loungePlan"
 export const ringRadius = 3.25
 
 export function routeTo(room) {
-  const [x, z] = room.at(0, 0)
+  const [x, z] = room.at(0, room.halfDepth)
   return new LineCurve3(
     new Vector3(-ringRadius * room.sin, .01, -ringRadius * room.cos),
     new Vector3(x, .01, z),
@@ -24,9 +24,13 @@ function wayfinding(mesh, rooms, dark) {
   for (const room of rooms) {
     const path = routeTo(room)
     const tangent = path.getTangent(0)
-    mesh.strip(path.getPoints(1), p => {
-      return [-.135, .135].map(w => [p.x - w * tangent.z, p.y, p.z + w * tangent.x, gold])
-    })
+    mesh.strip(path.getPoints(1), p =>
+      [-.135, .135].map(w => [p.x - w * tangent.z, p.y, p.z + w * tangent.x, gold]))
+    // Join the stripe flush to a full-width sill centered on the floor seam.
+    mesh.strip([-room.halfDepth, room.halfDepth], v => [-room.width, room.width].map(u => {
+      const [x, z] = room.at(u, v)
+      return [x, .01, z, gold]
+    }))
   }
 }
 

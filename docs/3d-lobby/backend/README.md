@@ -2,7 +2,7 @@
 
 **Request for the pilot** — Confirm whether an existing public Custom room can host one shared lobby for signed-in users. No backend implementation is requested if the checks below pass. The frontend will use the ordinary meeting flow.
 
-Movement in the current 3D preview is local. Opening the lounge inside a meeting preserves the admitted session and current media controls. The standalone Community preview simulates guests and chat. Neither preview requests a new lobby session. Flashcards use sample data pending connection to existing queries. Resource search uses the client catalog. No new API is requested for those features.
+The in-call 3D view now exchanges avatar poses with other admitted participants. The scene reuses the admitted session and existing media controls. Only the isolated development launcher creates a local test connection. Flashcards use sample data pending connection to existing queries. Resource search uses the client catalog. No new API is requested for those features.
 
 ## What the frontend needs
 
@@ -19,7 +19,7 @@ The team can provision the pilot through the current Custom room UI if those set
 ## Contract to keep
 
 - Continue existing room lookup, admission and `POST /livekit/token`. The body contains only applicable `roomId` and `sessionId` fields. The server resolves and authorizes the session. The client never chooses a LiveKit room name or signs a token.
-- Movement is temporary. The proposed `catspeak.lobby.pose.v1` topic carries only presence and floor position, at up to 8 updates per moving user per second. No database writes, additional socket, browsing event stream or proxy are needed.
+- Movement is temporary. The `catspeak.lobby.pose.v2` topic carries presence, scene, pose and avatar color, at up to 8 updates per moving user per second. No database writes, additional socket, browsing event stream or proxy are needed.
 - Check the effective [LiveKit data publishing grant](https://docs.livekit.io/frontends/reference/tokens-grants/). It applies to room data generally. Topic names do not enforce permission boundaries. If policy blocks data, keep the restriction and report it. The client will keep the ordinary call available.
 
 ## Only if an existing capability is missing

@@ -10,14 +10,12 @@ it("applies the requested angle per count independently of batching or DPI", () 
   expect(cm360(1600, .5)).toBe(cm360(800, 1))
 })
 
-it("swaps conflicting keys, supports modifier keys and reserves Escape", () => {
-  expect(actionFor(bindings, "AltRight")).toBeUndefined()
-  expect(actionFor(bindings, "AltLeft")).toBeUndefined()
-  expect(actionFor(bindings, "ControlLeft")).toBe("crouch")
-  expect(actionFor(bindings, "ControlRight")).toBe("crouch")
-  const swapped = rebind(bindings, "crouch", "KeyS")
-  expect(actionFor(swapped, "KeyS")).toBe("crouch")
-  expect(actionFor(swapped, "ControlLeft")).toBe("backstep")
-  expect(actionFor(swapped, "ControlRight")).toBeUndefined()
-  expect(rebind(swapped, "forward", "Escape")).toBe(swapped)
+it("swaps conflicting keys and reserves browser modifiers and Escape", () => {
+  for (const code of ["ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight", "Escape"]) {
+    expect(actionFor(bindings, code)).toBeUndefined()
+    expect(rebind(bindings, "forward", code)).toBe(bindings)
+  }
+  const swapped = rebind(bindings, "interact", "KeyS")
+  expect(actionFor(swapped, "KeyS")).toBe("interact")
+  expect(actionFor(swapped, "KeyF")).toBe("backstep")
 })

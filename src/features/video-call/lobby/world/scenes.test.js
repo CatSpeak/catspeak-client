@@ -9,7 +9,7 @@ import { ringRadius, routeTo } from "./loungeShell"
 import { createBody } from "./body"
 import { createPlan } from "./loungePlan"
 import { nearby } from "./nearby"
-import { PerspectiveCamera } from "three"
+import { PerspectiveCamera, Vector3 } from "three"
 import { advance, canStand } from "./walk"
 import { explore } from "./explore"
 
@@ -77,6 +77,29 @@ it.each(Object.keys(scenes))("keeps %s walkable and within the mobile geometry b
   }
 })
 
+it.each([true, false])("preserves limb thickness while sitting and raising hands (remote %s)", remote => {
+  const body = createBody({ remote })
+  const { mesh } = body
+  for (const color of ["blue", "pink"]) {
+    body.select(color)
+    const positions = mesh.geometry.attributes.position
+    body.gesture()
+    for (let step = 0; step <= 8; step++) {
+      body.pose(0, step ? .09 : 0, step / 8)
+      // Opposite points on each ring should stay close to their rest diameter.
+      for (let i = 0; i < positions.count; i += 16) {
+        const diameter = positions.getZ(i + 4) - positions.getZ(i + 12)
+        if (diameter < .05) continue
+        const front = mesh.getVertexPosition(i + 4, new Vector3())
+        const back = mesh.getVertexPosition(i + 12, new Vector3())
+        expect(front.distanceTo(back) / diameter).toBeGreaterThan(.9)
+      }
+    }
+  }
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+})
+
 it.each(["zh", "en"])("walks every %s path from spawn, through the arch and back", async currentLang => {
   const { build } = await scenes.lobby()
   const world = build({ copy, rooms: dockRooms({ currentLang }) })
@@ -84,6 +107,8 @@ it.each(["zh", "en"])("walks every %s path from spawn, through the arch and back
   for (const room of plan.rooms) {
     const path = routeTo(room)
     expect(path.getPoint(0).length()).toBeCloseTo(ringRadius)
+    const end = path.getPoint(1)
+    expect(Math.hypot(end.x, end.z)).toBeCloseTo(plan.distance - room.halfDepth)
     const points = [
       plan.spawn, ...Array.from({ length: 33 }, (_, i) => {
         const angle = (room.yaw + Math.PI) * i / 32
@@ -194,7 +219,30 @@ it("culls rooms behind the viewer and keeps the current room visible facing away
   world.dispose()
 })
 
-it("gestures on click, crouches smoothly, uses F only nearby and restores the camera after changing scenes", async () => {
+it("updates the local clock on the minute and cancels its timer on exit", async () => {
+  const { build } = await scenes.lobby()
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 25, 9, 59, 59))
+  const world = build({ copy, rooms, dark: true })
+  try {
+    const request = vi.fn()
+    const { fillText } = HTMLCanvasElement.prototype.getContext()
+    world.clock.update(request)
+    expect(fillText.mock.calls.at(-2)[0]).toBe("09:59")
+    expect(fillText.mock.lastCall[0]).toBe(copy.lightMode)
+    vi.advanceTimersByTime(1000)
+    expect(request).toHaveBeenCalledOnce()
+    world.clock.update(request)
+    expect(fillText.mock.calls.at(-2)[0]).toBe("10:00")
+  } finally {
+    world.dispose()
+    const timers = vi.getTimerCount()
+    vi.useRealTimers()
+    expect(timers).toBe(0)
+  }
+})
+
+it("gestures on click, leaves browser shortcuts alone, uses F only nearby and restores the camera after changing scenes", async () => {
   const canvas = document.createElement("canvas")
   Object.defineProperties(canvas, { clientWidth: { value: 1000 }, clientHeight: { value: 600 } })
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 600 })
@@ -224,30 +272,42 @@ it("gestures on click, crouches smoothly, uses F only nearby and restores the ca
     }
   }
   const key = (code, type = "keydown") => canvas.dispatchEvent(new KeyboardEvent(type, { code }))
+  const clock = new Vector3(0, 2.74, 0).project(camera)
+  click("touch", 500 * (1 + clock.x), 300 * (1 - clock.y))
+  expect(open).toHaveBeenCalledExactlyOnceWith("darkMode")
+  expect(render.mock.lastCall[0].children.at(-1).morphTargetInfluences[3]).toBe(0)
+  open.mockClear()
   key("KeyF")
   for (const pointer of ["mouse", "touch"]) {
     click(pointer, 500, 300)
     draw()
     const player = render.mock.calls.at(-1)[0].children.at(-1)
-    expect(player.morphTargetInfluences[4]).toBeGreaterThan(0)
+    expect(player.morphTargetInfluences[3]).toBeGreaterThan(0)
     for (let i = 0; i < 50; i++) draw()
     expect(camera.position.equals(start)).toBe(true)
     expect(frame).toBeFalsy()
     expect(open).not.toHaveBeenCalled()
   }
-  key("ControlLeft")
-  draw()
-  expect(camera.position.y).toBeLessThan(start.y)
-  expect(camera.position.y).toBeGreaterThan(1.18)
-  for (let i = 0; i < 20; i++) draw()
-  expect(camera.position.y).toBeCloseTo(1.18)
-  key("ControlLeft", "keyup")
-  for (let i = 0; i < 20; i++) draw()
+  for (const code of ["ControlLeft", "ControlRight", "KeyW", "KeyF", "Space"]) {
+    for (const modifier of ["ctrlKey", "altKey", "metaKey"]) {
+      const event = new KeyboardEvent("keydown", { code, [modifier]: true, cancelable: true })
+      canvas.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(frame).toBeFalsy()
+    }
+  }
   expect(camera.position.equals(start)).toBe(true)
   // Under pointer lock the screen coordinates are ignored. Aim down at the floor.
   Object.defineProperty(document, "pointerLockElement", { configurable: true, value: canvas })
   try {
     const pitch = camera.rotation.x
+    camera.lookAt(0, 2.74, 0)
+    camera.updateMatrixWorld()
+    click("mouse", 10, 10)
+    expect(open).toHaveBeenCalledExactlyOnceWith("darkMode")
+    open.mockClear()
+    camera.rotation.x = pitch
+    camera.updateMatrixWorld()
     const look = new MouseEvent("mousemove")
     Object.defineProperties(look, { movementX: { value: 0 }, movementY: { value: 400 } })
     canvas.dispatchEvent(look)

@@ -51,7 +51,7 @@ export function advance(plan, position, yaw, sideways, forward, distance) {
   }
 }
 
-export const movementScale = (crouched, sprinting) => crouched ? .48 : sprinting ? 1.65 : 1
+export const movementScale = sprinting => sprinting ? 1.65 : 1
 
 // Ballistic arc in seconds, with a 0.6 m peak and no per-frame integration error.
 export function jumpHeight(seconds) {

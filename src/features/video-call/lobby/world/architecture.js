@@ -57,7 +57,7 @@ const palettes = {
 }
 
 export function entrance(mesh, room, dark) {
-  const { width: w, recess, key } = room
+  const { width: w, halfDepth, key } = room
   const paint = new Color(palettes[key][0])
   const shade = k => paint.clone().multiplyScalar(k * (dark ? .65 : 1))
   const gold = key === "exploreCourses"
@@ -78,15 +78,15 @@ export function entrance(mesh, room, dark) {
   }
   // Face, rounded lip, shaded soffit, warm reflected edge, inner wall.
   mesh.strip(arch, ([u, y]) => [
-    vertex(u, 4.6, .18, shade(.85)),
-    vertex(u, y, .18, shade(y ? 1 : .74)),
-    vertex(u, y, .12, shade(.55)),
-    vertex(u, y, -recess + .1, shade(.32)),
-    vertex(u, y, -recess, shade(.73)),
-    vertex(u, 4.6, -recess, shade(.52)),
+    vertex(u, 4.6, halfDepth, shade(.85)),
+    vertex(u, y, halfDepth, shade(y ? 1 : .74)),
+    vertex(u, y, halfDepth - .06, shade(.55)),
+    vertex(u, y, -halfDepth + .1, shade(.32)),
+    vertex(u, y, -halfDepth, shade(.73)),
+    vertex(u, 4.6, -halfDepth, shade(.52)),
   ])
   for (const x of [-halfOpening, halfOpening]) {
-    mesh.strip([.18, -recess], v => [vertex(x, 0, v, shade(.48)), vertex(x, 4.6, v, shade(.68))])
+    mesh.strip([halfDepth, -halfDepth], v => [vertex(x, 0, v, shade(.48)), vertex(x, 4.6, v, shade(.68))])
   }
 }
 
@@ -111,7 +111,7 @@ export function floorColor(footprints, base) {
 
 export function roomShell(b, room, dark, furniture) {
   const mesh = surface()
-  const { outline, recess, key } = room
+  const { outline, key } = room
   const palette = palettes[key]
   const wall = new Color(palette[dark ? 3 : 1])
   const floor = floorColor(furniture, palette[dark ? 4 : 2])
@@ -129,7 +129,7 @@ export function roomShell(b, room, dark, furniture) {
     const u = x * i / 9
     const v = center + (z - center) * i / 9
     const edge = 1 - .28 * (i / 9) ** 12
-    const threshold = .6 + .4 * Math.min(1, Math.abs(v + recess * .5) / 1.35)
+    const threshold = .6 + .4 * Math.min(1, Math.abs(v) / 1.35)
     return [u, 0, v, floor(u, v).multiplyScalar(edge * threshold)]
   }))
   ceiling(mesh, room, dark, wall, ring)

@@ -170,7 +170,59 @@ function workspace(place, b, copy) {
   })
 }
 
-function community(place, b, copy) {
+function planter({ add }) {
+  add(new CylinderGeometry(.36, .24, .59, 16), cream, 0, .295, 0)
+  add(new CylinderGeometry(.37, .37, .07, 16), gold, 0, .55, 0)
+  add(new CylinderGeometry(.32, .32, .02, 16), wood, 0, .59, 0)
+  for (let i = 0; i < 7; i++) {
+    const a = i * Math.PI * 2 / 7
+    const leaf = new SphereGeometry(1, 8, 5).scale(.15, i % 2 ? .46 : .62, .075)
+    leaf.rotateX(i % 2 ? .87 : .38).rotateY(a)
+    add(leaf, i % 2 ? "#60bc8d" : teal, .22 * Math.sin(a), i % 2 ? .89 : 1.12, .22 * Math.cos(a))
+  }
+}
+
+// Three framed views of one sunset above the bench.
+function gallery({ add, box }) {
+  for (const panel of [-1, 0, 1]) {
+    const x = 1.42 * panel
+    box(wood, x, 2.69, -.58, 1.29, 1.62, .12, .055)
+    box(cream, x, 2.69, -.51, 1.22, 1.55, .04)
+    box("#69498e", x, 2.69, -.48, 1.09, 1.42, .03)
+    if (!panel) add(new CylinderGeometry(.34, .34, .02, 32).rotateX(Math.PI / 2), gold, x, 2.79, -.45)
+    for (const side of [-1, 1]) {
+      box(cream, x + side * .31, 3.15 + side * .065, -.45, .034, .09, .02)
+      box(cream, x + side * .31, 3.15 + side * .065, -.45, .09, .034, .02)
+    }
+    for (const layer of [0, 1]) {
+      const hill = new Shape()
+      const crest = u => 2.46 - .21 * layer + .16 * Math.cos((u + x) * 2.5 + layer * 2)
+      hill.moveTo(-.545, 1.98)
+      for (let i = 0; i <= 12; i++) {
+        const u = 1.09 * (i / 12 - .5)
+        hill.lineTo(u, crest(u))
+      }
+      hill.lineTo(.545, 1.98)
+      add(new ShapeGeometry(hill), layer ? teal : "#f58276", x, 0, -.42 + layer * .02)
+    }
+  }
+}
+
+function community(place, b, copy, decorate) {
+  for (const side of [-1, 1]) {
+    place(null, [side * 3.13, -5.32, .4, .4], planter)
+    decorate(side * 3.72, -3.46, ({ box, add }) => {
+      box(wood, 0, 2.3, 0, .16, .89, .36, .06)
+      add(new CylinderGeometry(.23, .32, .53, 16), "#ffdf8a", -side * .24, 2.45, 0)
+      add(new CylinderGeometry(.14, .14, .1, 16), gold, -side * .24, 2.14, 0)
+    })
+  }
+  decorate(0, -6.12, gallery)
+  decorate(0, -4.06, ({ add }) => {
+    for (const [radius, y, paint] of [[2.14, .012, cream], [2.02, .018, "#bd526c"], [1.92, .024, "#e78c86"]]) {
+      add(new CylinderGeometry(radius, radius, .006, 48).scale(1, 1, .67), paint, 0, y, 0)
+    }
+  })
   place("community", [0, -4.06, .84, .71], ({ add, box }) => {
     add(new CylinderGeometry(.84, .81, .13, 32).scale(1, 1, .83), cream, 0, .92, 0)
     add(new CylinderGeometry(.29, .55, .86, 24), "#c94569", 0, .43, 0)
@@ -187,6 +239,6 @@ function community(place, b, copy) {
 
 const interiors = { exploreCourses: classroom, catSpeak: news, aiTutor: practice, workspace, community }
 
-export function furnishRoom(key, place, b, copy) {
-  interiors[key](place, b, copy)
+export function furnishRoom(key, place, b, copy, decorate) {
+  interiors[key](place, b, copy, decorate)
 }

@@ -8,7 +8,7 @@ import { dockRooms } from "./directory"
 import { scenes } from "./registry"
 import styles from "./lobby.module.css"
 
-export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, open, fail, settings, blocked, paused, mode, enter, prejoin, scene, visit }) {
+export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, open, fail, settings, blocked, paused, mode, enter, scene, visit }) {
   // Reuse the dock labels on interior signs and nearby actions as well.
   const copy = useMemo(() => ({
     ...interfaceCopy,
@@ -18,6 +18,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
     practice: nav.aiTutor,
     workspace: nav.workspace,
   }), [interfaceCopy, nav])
+  const [available, setAvailable] = useState(true)
   const [target, label] = useState(null)
   const controls = useRef(null)
   const [loaded, setLoaded] = useState(null)
@@ -33,7 +34,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
       if (cancelled) return
       const assets = await loadAssets?.(rooms)
       if (cancelled) return assets?.shadows?.dispose()
-      controls.current ??= explore(canvas.current, name => activate(name), fail, label, visit)
+      controls.current ??= explore(canvas.current, name => activate(name), fail, label, visit, setAvailable)
       controls.current.show(scene, build, { copy, dark, nav, rooms, ...assets })
       setLoaded(scene)
     }).catch(() => {
@@ -65,11 +66,13 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   return (
     <div className={styles.world}>
       <canvas ref={canvas} aria-label={copy.look} tabIndex={blocked ? -1 : 0}
-        onClick={() => {
+        onClick={event => {
+          if (!blocked && paused && controls.current?.clickClock(event)) return
           // A returning click can restore window focus after pointerdown.
           if (!blocked && (paused || mode === "drag")) enter()
         }}
       />
+      {!available && <p role="status" className="absolute top-20 left-1/2 -translate-x-1/2 rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white">{copy.localOnly}</p>}
       {!ready && <Loader2 role="status" className="absolute left-1/2 top-1/2 animate-spin" />}
       {ready && !paused && !blocked && <span className={styles.reticle} aria-hidden="true" />}
       {ready && target && !paused && !blocked && (
@@ -83,7 +86,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
           </div>
         </div>
       )}
-      {ready && !blocked && createPortal(<div className={styles.pad} data-prejoin={!!prejoin} aria-hidden="true"
+      {ready && !blocked && createPortal(<div className={styles.pad} aria-hidden="true"
         onPointerDown={event => {
           event.currentTarget.setPointerCapture(event.pointerId)
           steer(event)

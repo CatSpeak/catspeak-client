@@ -1,11 +1,10 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three"
 
-const paints = { blue: "#368cf2", pink: "#ff669e" }
+export const paints = { blue: "#368cf2", pink: "#ff669e" }
 const segments = 16
 
 // Horizontal elliptical sections follow the proportions of the reference.
-// Each row is height, half width, half depth, lateral offset. The head is
-// the first-person camera, so only surfaces below the eyes are needed.
+// Each row is height, half width, half depth, lateral offset.
 const torso = [
   [.73, 0, 0], [.76, .18, .11], [.81, .21, .14], [.96, .205, .13],
   [1.13, .21, .15], [1.25, .245, .155], [1.34, .28, .13],
@@ -18,27 +17,65 @@ const dress = [
 ]
 
 // Lower dress rings drape over the lap, ending before the knees.
-// Each pair gives seated height and the ring's center along Z.
-const lap = [[.6, -.16], [.62, -.16], [.81, -.16], [.85, -.12], [.87, .02]]
+// Seated height and front/back edges. Keep the back aligned with the hips
+// while the front extends over the thighs.
+const lap = [
+  [.6, -.33, .15], [.62, -.35, .18], [.8, -.36, .2],
+  [.84, -.32, .19], [.89, -.13, .17],
+]
 
-function firstPersonGeometry(kind) {
+// Restore the radius lost halfway through a linear blend of rotated rings.
+function preserveRadius(target, z, angle) {
+  const half = angle / 2
+  const correction = z * (1 - Math.cos(half))
+  target.push(0, -correction * Math.sin(half), correction * Math.cos(half))
+}
+
+// Follow the centerline from shoulder to hand, rotating each cross-section
+// with the limb. Spread the turn across the elbow instead of folding one row.
+function armPose(rows, progress, remote) {
+  let height = 1.37
+  let depth = remote ? 0 : .17
+  let previous = height
+  let angle = 0
+  const poses = []
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const [y] = rows[i]
+    const upper = Math.min(1, Math.max(0, (1.37 - y) / .22))
+    const elbow = Math.min(1, Math.max(0, (1.12 - y) / .24))
+    const next = progress * (1.63 * upper + 1.0 * elbow)
+    const length = (previous - y) * (remote ? 1 : 1.15)
+    height -= length * Math.cos((angle + next) / 2)
+    depth -= length * Math.sin((angle + next) / 2)
+    const viewOffset = remote ? 0 : .12 * upper * progress
+    poses[i] = { height, depth: depth - viewOffset, sin: Math.sin(next), cos: Math.cos(next) }
+    previous = y
+    angle = next
+  }
+  return poses
+}
+
+function bodyGeometry(kind, remote) {
   const pink = kind === "pink"
   const paint = new Color(paints[kind])
   const positions = [], colors = [], indices = []
-  const swing = [], left = [], right = [], squat = [], reach = [], arc = [], sit = [], lift = []
+  const swing = [], left = [], right = [], reach = [], arc = [], sit = [], lift = [], kneeArc = []
 
   // Build a single indexed mesh. All poses are relative offsets, blended
-  // on the GPU so walking, crouching and hand gestures can overlap.
+  // on the GPU so walking, sitting and hand gestures can overlap.
   function loft(rows, limb, side = 0) {
     const arm = limb === "arm"
     const leg = limb === "leg"
+    const raised = arm && armPose(rows, 1, remote)
+    const halfway = arm && armPose(rows, .5, remote)
     for (const [row, [y, rx, rz, offset = 0]] of rows.entries()) {
       const base = positions.length / 3
       const shoulder = Math.min(1, Math.max(0, (y - .77) / .54))
-      const center = arm ? -.17 + shoulder * .34 : .055 + shoulder * .115
+      // Camera offsets keep the local chest behind the eyes and hands in view.
+      const cameraDepth = arm ? -.17 + shoulder * .34 : .055 + shoulder * .115
+      const center = remote ? 0 : cameraDepth
       const wrist = arm ? Math.max(0, (1.31 - y) / .61) : 0
       const foot = leg ? Math.max(0, 1 - y / .79) : 0
-      const knee = leg ? Math.max(0, 1 - Math.abs(y - .4) / .4) : 0
       for (let j = 0; j < segments; j++) {
         const angle = 2 * Math.PI * j / segments
         const dx = Math.cos(angle)
@@ -55,23 +92,32 @@ function firstPersonGeometry(kind) {
         const rise = leg ? Math.min(1, y / .64) : 1
         lift.push(0, rise, 0)
         if (leg) {
-          const bend = Math.max(0, Math.min(1, (y - .39) / .25))
-          const thigh = Math.max(0, (y - .48) / .36)
-          const seatedY = Math.min(.69, y * 1.34) - z * bend
-          const seatedZ = -.5 + .55 * thigh + z * (1 - bend)
+          const angle = Math.min(1, Math.max(0, (y - .38) / .2)) * Math.PI / 2
+          const radius = .15 - z
+          const seatedY = Math.min(.54, y * .54 / .38) + radius * Math.sin(angle)
+          const seatedZ = -.35 - radius * Math.cos(angle) + .4 * Math.max(0, (y - .58) / .26)
           sit.push(0, seatedY - y, seatedZ - center - z)
+          preserveRadius(kneeArc, z, angle)
         } else if (pink && !arm && lap[row]) {
-          const [height, depth] = lap[row]
-          sit.push(0, height - y, depth - center)
+          const [height, front, back] = lap[row]
+          sit.push(0, height - y, (front + back + dz * (back - front)) / 2 - center - z)
         } else {
-          sit.push(0, -.15, 0)
+          sit.push(0, -.15, remote ? .055 : 0)
         }
-        squat.push(0, -.5 * Math.min(1, y / .79), -.31 * knee + .07 * (1 - foot - shoulder))
-        // Bend at the elbow and round the path of the hands as they rise.
-        const elbow = Math.max(0, 2 * wrist - 1)
-        reach.push(-side * (pink ? .14 : .038) * wrist, .46 * wrist + .39 * elbow - z * wrist,
-          -.47 * wrist + .084 * elbow - 2 * z * wrist)
-        arc.push(0, 0, -.19 * wrist)
+        if (!leg) kneeArc.push(0, 0, 0)
+        if (arm) {
+          const end = raised[row]
+          const mid = halfway[row]
+          const dy = end.height - end.sin * z - y
+          const dz = end.depth + end.cos * z - center - z
+          reach.push(-side * (pink ? .14 : .038) * wrist, dy, dz)
+          // Correct the midpoint of the linear blend so the elbow keeps its volume.
+          arc.push(0, mid.height - mid.sin * z - y - dy / 2,
+            mid.depth + mid.cos * z - center - z - dz / 2)
+        } else {
+          reach.push(0, 0, 0)
+          arc.push(0, 0, 0)
+        }
         if (row) {
           const a = base + j
           const b = base + (j + 1) % segments
@@ -88,8 +134,10 @@ function firstPersonGeometry(kind) {
     const ankle = pink ? .071 : hip
     loft([
       [0, 0, 0, ankle], [.018, width * .68, .067, ankle], [.05, width * .94, .092, ankle],
-      [.09, width, .096, ankle], [.23, width, .087, ankle], [.39, width, .091, (hip + ankle) / 2],
-      [.48, width, .1, hip], [.64, width, .103, hip], [.79, width, .105, hip], [.84, 0, 0, hip],
+      [.09, width, .096, ankle], [.23, width, .087, ankle],
+      [.38, width, .091, (hip + ankle) / 2],
+      [.43, width, .095, hip], [.48, width, .1, hip], [.53, width, .102, hip],
+      [.58, width, .103, hip], [.68, width, .104, hip], [.79, width, .105, hip], [.84, 0, 0, hip],
     ], "leg", side)
     const hand = pink ? .4 : .308
     const shoulder = pink ? .19 : .26
@@ -97,7 +145,9 @@ function firstPersonGeometry(kind) {
     loft([
       [.7, 0, 0, hand], [.705, forearm * .4, .025, hand], [.72, forearm * .76, .05, hand],
       [.739, forearm * .94, forearm * .94, hand], [.762, forearm, forearm, hand],
-      [.81, forearm, forearm, pink ? .38 : hand], [.99, forearm, forearm, pink ? .32 : hand],
+      [.81, forearm, forearm, pink ? .38 : hand], [.88, forearm, forearm, pink ? .355 : hand],
+      [.94, forearm, forearm, pink ? .335 : hand], [1, forearm, forearm, pink ? .315 : hand],
+      [1.06, forearm, forearm, pink ? .295 : hand],
       [1.13, forearm, forearm, pink ? .27 : hand], [1.24, forearm, .077, pink ? .23 : hand],
       [1.31, .08, .09, shoulder + .024], [1.37, .072, .082, shoulder],
       [1.41, .055, .067, shoulder - .035], [1.435, 0, 0, shoulder - .07],
@@ -108,13 +158,13 @@ function firstPersonGeometry(kind) {
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3))
   geometry.morphTargetsRelative = true
-  geometry.morphAttributes.position = [swing, left, right, squat, reach, arc, sit, lift].map(values => new Float32BufferAttribute(values, 3))
+  geometry.morphAttributes.position = [swing, left, right, reach, arc, sit, lift, kneeArc].map(values => new Float32BufferAttribute(values, 3))
   return geometry
 }
 
-export function createBody() {
+export function createBody({ remote = false } = {}) {
   let kind = "blue"
-  const mesh = new Mesh(firstPersonGeometry(kind), new MeshBasicMaterial({ vertexColors: true }))
+  const mesh = new Mesh(bodyGeometry(kind, remote), new MeshBasicMaterial({ vertexColors: true }))
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
   let phase = 0
   let stride = 0
@@ -125,15 +175,17 @@ export function createBody() {
     if (next === kind) return
     mesh.geometry.dispose()
     kind = next
-    mesh.geometry = firstPersonGeometry(kind)
+    mesh.geometry = bodyGeometry(kind, remote)
     mesh.updateMorphTargets()
   }
 
   function gesture() {
-    if (!reduced.matches && gestureTime >= 1) gestureTime = 0
+    if (reduced.matches || gestureTime < 1) return false
+    gestureTime = 0
+    return true
   }
 
-  function pose(distance, dt, crouch = 0, seated = 0, seatLift = 0) {
+  function pose(distance, dt, seated = 0, seatLift = 0) {
     phase += distance * 3.7
     const moving = !reduced.matches && distance > 0
     stride += ((moving ? 1 : 0) - stride) * Math.min(1, dt * 16)
@@ -145,11 +197,11 @@ export function createBody() {
     const step = Math.cos(phase) * stride
     weights[1] = Math.max(0, -step)
     weights[2] = Math.max(0, step)
-    weights[3] = crouch
-    weights[4] = hands
-    weights[5] = 4 * hands * (1 - hands)
-    weights[6] = seated
-    weights[7] = seatLift
+    weights[3] = hands
+    weights[4] = 4 * hands * (1 - hands)
+    weights[5] = seated
+    weights[6] = seatLift
+    weights[7] = 4 * seated * (1 - seated)
     return (!moving && stride > 0) || gestureTime < 1
   }
 

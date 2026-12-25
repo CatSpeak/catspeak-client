@@ -8,7 +8,6 @@ import { ThemeProvider } from "@/shared/context/ThemeContext"
 import { store } from "@/store"
 import { GlobalVideoCallContext, IDLE_VALUE } from "../context/videoCallContext"
 import VideoCallRoom from "../pages/VideoCallRoom"
-import { PreviewLoungeButton } from "./LoungeAccess"
 import MeetingLounge from "./MeetingLounge"
 import CampusShell from "./CampusShell"
 import { readSettings, saveSettings, defaults } from "./settings"
@@ -73,6 +72,19 @@ function mount(path = "/", call = {}) {
 
 const button = label => Array.from(document.querySelectorAll("button"))
   .find(node => node.textContent.trim() === label)
+
+it("leaves modified settings shortcuts to the browser on the lobby canvas", async () => {
+  await mount()(<MeetingLounge onExit={vi.fn()} />)
+  const canvas = document.querySelector("canvas")
+  for (const modifier of ["ctrlKey", "altKey", "metaKey"]) {
+    const event = new KeyboardEvent("keydown", { code: "KeyO", [modifier]: true, bubbles: true, cancelable: true })
+    act(() => canvas.dispatchEvent(event))
+    expect(event.defaultPrevented).toBe(false)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  }
+  act(() => canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyO", bubbles: true })))
+  expect(document.querySelector('[role="dialog"]')).toBeTruthy()
+})
 
 it("releases the native pointer on Escape and opens the menu until Resume", async () => {
   vi.stubGlobal("matchMedia", query => ({ matches: query === "(pointer: fine)" }))
@@ -235,16 +247,18 @@ it("shares the room controls and opens the language-specific kiosk route through
   }
 })
 
-it("opens the preview before admission without joining", async () => {
-  const render = mount()
-  await render(<PreviewLoungeButton />)
-  await act(async () => button("Xem thử sảnh").click())
-  expect(document.querySelector('[role="dialog"]')).toBeTruthy()
+it.each([
+  { isConnected: false, lkRoom: {} },
+  { isConnected: true, lkRoom: null },
+])("hides 3D without an active room connection", async call => {
+  await mount("/vi/meet/4", call)(<VideoCallRoom />)
+  expect(button("3D")).toBeUndefined()
+  expect(document.querySelector("canvas")).toBeNull()
 })
 
 it("keeps the same canvas and call actions across real nested routes until returning to video", async () => {
   const handleToggleMic = vi.fn()
-  const render = mount("/vi/meet/4", { handleToggleMic, lkRoom: {} })
+  const render = mount("/vi/meet/4", { handleToggleMic, isConnected: true, lkRoom: {} })
   const meeting = (
     <Routes>
       <Route path="/:lang/meet/:id" element={<VideoCallRoom />} />
@@ -274,21 +288,23 @@ it("keeps the same canvas and call actions across real nested routes until retur
   expect(document.querySelector("canvas")).toBeNull()
 })
 
-it("switches the meeting stage locally and keeps the call controls mounted", async () => {
-  const render = mount()
+it("shares movement in an admitted call and keeps the call controls mounted", async () => {
+  const lkRoom = { localParticipant: { identity: "one" }, remoteParticipants: new Map([["two", {}]]) }
+  const render = mount("/vi/meet/4", { lkRoom, isConnected: true })
   await render(<VideoCallRoom />)
   const controls = button("Meeting controls")
   expect(controls).toBeTruthy()
   expect(document.body.textContent).toContain("Camera tiles")
   await act(async () => button("3D").click())
   await act(async () => { await import("./MeetingLounge") })
-  expect(document.body.textContent).toContain("Chỉ bạn thấy chuyển động")
+  expect(document.body.textContent).toContain("Chuyển động 3D được gửi đến cuộc gọi này")
+  expect(document.body.textContent).not.toContain("Chỉ bạn thấy chuyển động")
   expect(document.body.textContent).not.toContain("Camera tiles")
   expect(document.body.textContent).not.toContain("Mika")
   expect(button("Meeting controls")).toBe(controls)
   await render(<VideoCallRoom />, [{ publication: { trackSid: "share" } }])
   expect(button("3D").disabled).toBe(true)
-  expect(document.body.textContent).not.toContain("Chỉ bạn thấy chuyển động")
+  expect(document.body.textContent).not.toContain("Chuyển động 3D được gửi đến cuộc gọi này")
   await render(<VideoCallRoom />)
   await act(async () => button("Video").click())
   expect(document.body.textContent).toContain("Camera tiles")

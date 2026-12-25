@@ -13,13 +13,13 @@ import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
 import FirstPerson from "./FirstPerson"
 import ViewSettings from "./ViewSettings"
 import { useImmersiveView } from "./useImmersiveView"
-import { actionFor, readSettings, saveSettings } from "./settings"
+import { actionFor, hasShortcutModifier, readSettings, saveSettings } from "./settings"
 import { lobbyCopy } from "./copy"
 import styles from "./lobby.module.css"
 
 const ResourceDesk = lazy(() => import("./ResourceDesk"))
 
-export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: activeVisit, onNavigate, lang: homeLang, browsing, hidden }) {
+export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit, onNavigate, lang: homeLang, browsing, hidden }) {
   const { user } = useAuth()
   const params = useParams()
   const lang = homeLang ?? params.lang ?? getCommunityLang()
@@ -72,6 +72,7 @@ export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: ac
   }
 
   function select(id) {
+    if (id === "lightMode" || id === "darkMode") return setTheme(id === "lightMode" ? "light" : "dark")
     if (Object.hasOwn(scenes, id)) {
       setScene(id)
       resume()
@@ -85,7 +86,7 @@ export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: ac
 
   useEffect(() => {
     function handleKey(event) {
-      if (externalOpen || (failed && !panel) || event.metaKey) return
+      if (externalOpen || (failed && !panel) || hasShortcutModifier(event)) return
       if (event.key === "Escape") {
         event.stopPropagation()
         if (event.repeat) return
@@ -94,8 +95,7 @@ export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: ac
         else open("destinations")
         return
       }
-      if (event.repeat || panel) return
-      if (event.target.closest?.("input, textarea, select, [contenteditable=true]")) return
+      if (event.repeat || panel || event.target !== canvas.current) return
       const action = actionFor(settings.bindings, event.code)
       if (action === "settings") {
         event.preventDefault()
@@ -104,13 +104,13 @@ export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: ac
     }
     window.addEventListener("keydown", handleKey, true)
     return () => window.removeEventListener("keydown", handleKey, true)
-  }, [externalOpen, failed, open, panel, resume, settings.bindings])
+  }, [canvas, externalOpen, failed, open, panel, resume, settings.bindings])
 
   return (
     <section className={styles.meeting} hidden={hidden} inert={!!browsing} data-exploring={!paused && !failed} aria-label={copy.title}>
       {!failed && (
         <FirstPerson nav={t.nav} lang={lang} canvas={canvas} copy={copy} open={select} fail={fail} scene={scene} visit={visit}
-          settings={settings} blocked={!!panel || !!externalOpen} paused={paused} mode={mode} enter={enter} prejoin={prejoin} />
+          settings={settings} blocked={!!panel || !!externalOpen} paused={paused} mode={mode} enter={enter} />
       )}
       {!failed && !externalOpen && !panel && (
         <div className={styles.rotate}>
@@ -166,7 +166,7 @@ export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: ac
               </>
             )}
             {panel === "settings" && (
-              <ViewSettings copy={copy} values={settings} fallback={fallback} change={changeSettings} />
+              <ViewSettings shared={!!visit.room} copy={copy} values={settings} fallback={fallback} change={changeSettings} />
             )}
             {panel === "cards" && <CardDeck copy={copy}/>}
             {panel === "desk" && (
@@ -183,7 +183,7 @@ export default function MeetingLounge({ onExit, prejoin, externalOpen, visit: ac
           </button>
         </div>
       )}
-      <span className="sr-only">{copy.local}</span>
+      <span className="sr-only">{visit.room ? copy.shared : copy.local}</span>
     </section>
   )
 }

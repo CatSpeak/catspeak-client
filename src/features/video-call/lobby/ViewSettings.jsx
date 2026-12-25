@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { defaults, ranges, keyLabel, rebind, validCode } from "./settings"
+import { defaults, ranges, hasShortcutModifier, keyLabel, rebind, validCode } from "./settings"
 import styles from "./lobby.module.css"
 
 function NumericField({ name, value, update, title }) {
@@ -19,7 +19,7 @@ function NumericField({ name, value, update, title }) {
   )
 }
 
-export default function ViewSettings({ copy, values, change, fallback }) {
+export default function ViewSettings({ shared, copy, values, change, fallback }) {
   const [listening, listen] = useState(null)
   const update = (field, value) => change({ ...values, [field]: value })
 
@@ -39,13 +39,6 @@ export default function ViewSettings({ copy, values, change, fallback }) {
           aria-label={copy.fov} onChange={event => update("fov", event.target.valueAsNumber)} />
       </label>
       <label>
-        {copy.crouch}
-        <select value={values.toggle ? "toggle" : "hold"} onChange={event => update("toggle", event.target.value === "toggle")}>
-          <option value="hold">{copy.hold}</option>
-          <option value="toggle">{copy.toggle}</option>
-        </select>
-      </label>
-      <label>
         {copy.avatar}
         <select value={values.avatar} onChange={event => update("avatar", event.target.value)}>
           <option value="blue">{copy.blue}</option>
@@ -59,7 +52,7 @@ export default function ViewSettings({ copy, values, change, fallback }) {
             onClick={() => listen(listening === action ? null : action)}
             onBlur={() => listen(null)}
             onKeyDown={event => {
-              if (listening !== action || !validCode(event.code)) return
+              if (listening !== action || hasShortcutModifier(event) || !validCode(event.code)) return
               event.preventDefault()
               update("bindings", rebind(values.bindings, action, event.code))
               listen(null)
@@ -72,7 +65,7 @@ export default function ViewSettings({ copy, values, change, fallback }) {
         <button className={styles.action} onClick={() => change(defaults)}>{copy.reset}</button>
       </div>
       <p>{copy.look}</p>
-      <p>{copy.local}</p>
+      <p>{shared ? copy.shared : copy.local}</p>
     </div>
   )
 }

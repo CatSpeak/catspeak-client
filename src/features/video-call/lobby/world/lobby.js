@@ -11,6 +11,7 @@ import { createPlan, depth } from "./loungePlan"
 import { entrance, roomShell, surface } from "./architecture"
 import { furnishRoom } from "./interiors"
 import { hologram, loadIcon } from "./hologram"
+import { lobbyClock } from "./clock"
 import { loungeShell } from "./loungeShell"
 
 const ivory = "#fff1d2"
@@ -102,13 +103,13 @@ function library(b, room, dark, place) {
 
 // Keep the shell and door faces visible. Interior batches can only be seen
 // through their openings, except from within the room itself.
-function visibility(scene, rooms, logo) {
+function visibility(scene, rooms, logo, clock) {
   const frustum = new Frustum()
   const matrix = new Matrix4()
   const portals = rooms.map(room => {
     const bounds = new Box3()
     for (const x of [-room.width, room.width]) {
-      for (const z of [-room.recess, .18]) {
+      for (const z of [-room.halfDepth, room.halfDepth]) {
         const [u, v] = room.at(x, z)
         bounds.expandByPoint(new Vector3(u, 0, v))
         bounds.expandByPoint(new Vector3(u, 3.8, v))
@@ -120,10 +121,11 @@ function visibility(scene, rooms, logo) {
   })
   return camera => {
     logo.rotation.y = Math.atan2(camera.position.x, camera.position.z)
+    clock.face(logo.rotation.y)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const { room, bounds, meshes, x, z } of portals) {
       const v = (camera.position.x - x) * room.sin + (camera.position.z - z) * room.cos
-      const visible = v < .3 || frustum.intersectsBox(bounds)
+      const visible = v < room.halfDepth || frustum.intersectsBox(bounds)
       for (const mesh of meshes) mesh.visible = visible
     }
   }
@@ -143,19 +145,20 @@ export function build({ copy, nav, dark, rooms, shadows = null, icon }) {
   welcome(hub, plan)
   hub.flush()
   const logo = hologram(b, icon)
+  const clock = lobbyClock(b, dark, copy, plan.distance)
   for (const room of plan.rooms) {
     const [x, z] = room.at(0, 0)
     const gold = room.key === "exploreCourses"
     const door = b.origin(x, z, gold ? "courses" : null, room.yaw)
     // Keep the golden frame itself selectable, with an unobstructed opening.
     if (gold) {
-      door.footprints = [-1, 1].map(side => room.at(side * (room.width + .26), -.4, .26, .52))
+      door.footprints = [-1, 1].map(side => room.at(side * (room.width + .26), 0, .26, room.halfDepth))
       const frame = surface()
       entrance(frame, room, dark)
       frame.install(b)
     }
     b.sign(nav?.[room.key] || room.key, 0, room.key === "learningResources" ? 4.12 : 3.96,
-      .193, 3.74, .63, gold ? "#533019" : ivory)
+      room.halfDepth + .013, 3.74, .63, gold ? "#533019" : ivory)
     b.origin(0, 0)
     b.room(room.key)
     const batch = furnitureBatch(b, dark, room.lamp)
@@ -168,7 +171,8 @@ export function build({ copy, nav, dark, rooms, shadows = null, icon }) {
     }
     if (room.key === "learningResources") library({ ...b, furnish: batch.furnish }, room, dark, place)
     else {
-      furnishRoom(room.key, place, b, copy)
+      const decorate = (x, z, draw) => batch.furnish(null, room.at(x, z), draw)
+      furnishRoom(room.key, place, b, copy, decorate)
       b.origin(0, 0)
       roomShell(b, room, dark, furniture)
     }
@@ -176,5 +180,11 @@ export function build({ copy, nav, dark, rooms, shadows = null, icon }) {
     b.room(null)
   }
   const world = b.finish()
-  return { ...world, plan, updateVisibility: visibility(world.scene, plan.rooms, logo) }
+  return {
+    ...world, plan, clock, updateVisibility: visibility(world.scene, plan.rooms, logo, clock),
+    dispose() {
+      clock.dispose()
+      world.dispose()
+    },
+  }
 }

@@ -116,7 +116,8 @@ const VideoCallRoomContent = () => {
     screenShareTracks?.length ||
     (gameState !== "idle" && gameType),
   )
-  const loungeVisible = lobbyPreviewEnabled && !!loungeVisit && !loungeBusy && !isPiP
+  const canUseLounge = lobbyPreviewEnabled && isConnected && !!lkRoom
+  const loungeVisible = canUseLounge && !!loungeVisit && !loungeBusy && !isPiP
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)
   const isHost = isHostFromContext
@@ -459,7 +460,7 @@ const VideoCallRoomContent = () => {
       )}
       {/* Top Bar */}
       <RoomHeader
-        loungeToggle={lobbyPreviewEnabled && (
+        loungeToggle={canUseLounge && (
           <LoungeToggle
             active={loungeVisible}
             busy={loungeBusy}

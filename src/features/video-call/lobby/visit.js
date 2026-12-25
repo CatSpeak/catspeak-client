@@ -1,21 +1,28 @@
 import { useCallback, useState } from "react"
 
-// A call can outlive the meeting route. Keep only local camera data for its lifetime.
+// A call can outlive the meeting route. Keep the room reference and local camera data for its lifetime.
 const activeVisits = new WeakMap()
 
-export function createVisit() {
-  return { scene: "lobby", poses: {} }
+export function createVisit(room) {
+  const poses = {}
+  if (room?.remoteParticipants?.size) {
+    const identities = [room.localParticipant.identity, ...room.remoteParticipants.keys()].sort()
+    const index = identities.indexOf(room.localParticipant.identity)
+    const side = index % 2 ? 1 : -1
+    poses.lobby = { x: side * .85, z: 4.65 + .8 * Math.floor(index / 2), yaw: side * Math.PI / 2, pitch: -.12 }
+  }
+  return { room, scene: "lobby", poses }
 }
 
 export function useLoungeVisit(room) {
   const [visit, setVisit] = useState(() => activeVisits.get(room))
   const toggle = useCallback(() => {
-    const next = visit ? undefined : createVisit()
+    const next = visit && visit.room === room ? undefined : createVisit(room)
     if (room) {
       if (next) activeVisits.set(room, next)
       else activeVisits.delete(room)
     }
     setVisit(next)
   }, [room, visit])
-  return [visit, toggle]
+  return [visit?.room === room ? visit : undefined, toggle]
 }

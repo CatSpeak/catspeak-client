@@ -53,9 +53,9 @@ function doorway(key, yaw, distance) {
     return (u, v) => (v - start.y) * normal.x - (u - start.x) * normal.y >= .27
   })
   const width = key === "learningResources" ? 2.29 : key === "exploreCourses" ? 2.12 : 1.98
-  const recess = key === "exploreCourses" ? .94 : .46
+  const halfDepth = key === "exploreCourses" ? .56 : .32
   function contains(u, v) {
-    if (v > -recess - .26 && Math.abs(u) > width - .26) return false
+    if (v > -halfDepth - .26 && Math.abs(u) > width - .26) return false
     if (key === "learningResources") {
       const angle = Math.atan2(u, -v - depth)
       if (Math.abs(angle) < .99 && Math.hypot(u, v + depth) > 2.94) return false
@@ -64,7 +64,7 @@ function doorway(key, yaw, distance) {
   }
   const center = key === "learningResources" ? -depth : Math.min(...outline.map(p => p.y)) / 2
   const [x, z] = at(0, center)
-  return { key, yaw, sin, cos, at, outline, width, recess, contains, center, lamp: [x, 4.5, z] }
+  return { key, yaw, sin, cos, at, outline, width, halfDepth, contains, center, lamp: [x, 4.5, z] }
 }
 
 export function createPlan(keys) {
@@ -72,6 +72,7 @@ export function createPlan(keys) {
   const distance = Math.max(8, 7.05 / Math.tan(Math.min(step / 2, Math.PI / 2)))
   const hubRadius = Math.hypot(distance, halfOpening)
   const rooms = keys.map((key, i) => doorway(key, (.5 - i) * step, distance))
+  const clearRadius = distance - Math.max(0, ...rooms.map(room => room.halfDepth)) - .26
   const tableRadius = 1.6
   const seatRadius = tableRadius + .59
   const table = [0, 0, tableRadius, tableRadius, 0, "circle"]
@@ -83,10 +84,10 @@ export function createPlan(keys) {
   const limit = hubRadius + 11
   function inside(x, z) {
     const r = Math.hypot(x, z)
-    if (r < distance - .5) return true
+    if (r < clearRadius) return true
     for (const room of rooms) {
       const v = distance + x * room.sin + z * room.cos
-      if (v >= .5) continue
+      if (v >= room.halfDepth + .26) continue
       const u = x * room.cos - z * room.sin
       if (v <= 0 && Math.abs(u) < halfOpening - v * 1.4) return room.contains(u, v)
       if (Math.abs(u) < halfOpening + .26 && Math.abs(u) > room.width - .26) return false

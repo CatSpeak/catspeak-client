@@ -4,13 +4,12 @@ import { createPlan, depth, halfOpening } from "./loungePlan"
 import { obstacles, studioPlan } from "./plan"
 
 describe("First-person lounge", () => {
-  it("lands on the floor and gives crouch priority over sprint", () => {
+  it("lands on the floor and increases speed only for sprint", () => {
     expect(jumpHeight(0)).toBe(0)
     expect(jumpHeight(.35)).toBeCloseTo(.59, 2)
     expect(jumpHeight(.7)).toBe(0)
-    expect(movementScale(false, true)).toBe(1.65)
-    expect(movementScale(false, false)).toBe(1)
-    expect(movementScale(true, true)).toBe(movementScale(true, false))
+    expect(movementScale(true)).toBe(1.65)
+    expect(movementScale(false)).toBe(1)
   })
 
   it("keeps a full-length aisle clear and blocks the exterior and the furniture", () => {

@@ -40,7 +40,7 @@ export default function CampusShell({ children }) {
       </div>
       {stage && (
         <Suspense fallback={null}>
-          <MeetingLounge visit={stage.visit} lang={stage.lang} onExit={stage.onExit}
+          <MeetingLounge key={stage.visit?.room?.localParticipant?.sid} visit={stage.visit} lang={stage.lang} onExit={stage.onExit}
             externalOpen={stage.externalOpen || stage.browsing} browsing={stage.browsing} hidden={stage.browsing && atHome} onNavigate={openPage} />
           {browsing && (
             <Suspense fallback={null}>

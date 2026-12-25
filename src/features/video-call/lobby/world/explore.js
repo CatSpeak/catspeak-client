@@ -1,7 +1,9 @@
 import { PerspectiveCamera, WebGLRenderer } from "three"
+import { connectPresence } from "../presence"
+import { createPeers } from "./peers"
 import { nearby } from "./nearby"
 import { createBody } from "./body"
-import { defaults, actionFor, mouseRadians } from "../settings"
+import { defaults, actionFor, hasShortcutModifier, mouseRadians } from "../settings"
 import { advance, canStand, jumpHeight, movementScale } from "./walk"
 
 const walkingSpeed = 4 // metres per second
@@ -9,13 +11,17 @@ const direction = {
   forward: [0, 1], backstep: [0, -1], left: [-1, 0], right: [1, 0],
 }
 
-export function explore(canvas, open, fail, label, visit) {
+export function explore(canvas, open, fail, label, visit, status) {
   const touch = window.matchMedia("(pointer: coarse)").matches
   const renderer = new WebGLRenderer({ canvas, antialias: !touch })
   const maxRatio = Math.min(window.devicePixelRatio, touch ? 1 : 1.4)
   renderer.setPixelRatio(maxRatio)
   let slowFrames = 0
   let world = null
+  let peers
+  const presence = visit.room && connectPresence(
+    visit.room, (peer, pose) => peers?.receive(peer, pose), status, peer => peers?.gesture(peer),
+  )
   const feet = { x: 0, z: 0 }
   const { mesh: body, pose, select, gesture } = createBody()
   const camera = new PerspectiveCamera(64, 1, .08, 280)
@@ -27,8 +33,6 @@ export function explore(canvas, open, fail, label, visit) {
   const { signal } = events
   let settings = defaults
   let paused = false
-  let crouched = false
-  let crouch = 0
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
   const stand = { name: "stand", parts: [] }
   let seat = null
@@ -50,7 +54,7 @@ export function explore(canvas, open, fail, label, visit) {
     if (!canvas.clientWidth || document.hidden) return
     const elapsed = now - last
     const dt = elapsed > 100 ? 1 / 60 : Math.min(.05, elapsed / 1000)
-    const distance = dt * walkingSpeed * movementScale(crouched, sprintKeys.size > 0)
+    const distance = dt * walkingSpeed * movementScale(sprintKeys.size > 0)
     last = now
     let [sideways, forward] = stick
     keys.forEach(key => {
@@ -71,9 +75,6 @@ export function explore(canvas, open, fail, label, visit) {
       request()
     }
     const moved = Math.hypot(pos.x - startX, pos.z - startZ)
-    const crouchTarget = Number(!seat && crouched)
-    crouch += Math.sign(crouchTarget - crouch) * Math.min(Math.abs(crouchTarget - crouch), dt / .28)
-    const bend = crouch * crouch * (3 - 2 * crouch)
     let sit = 0
     let x = pos.x
     let z = pos.z
@@ -89,7 +90,7 @@ export function explore(canvas, open, fail, label, visit) {
       } else if (seat.leaving || sit < 1) request()
     }
     const lift = seat ? (seat.height - .58) * sit : 0
-    if (pose(moved, dt, bend, sit, lift) || crouch !== crouchTarget) request()
+    if (pose(moved, dt, sit, lift)) request()
     let height = 0
     if (jumpStart !== null) {
       const elapsed = (now - jumpStart) / 1000
@@ -99,15 +100,19 @@ export function explore(canvas, open, fail, label, visit) {
     }
     body.position.set(x, height, z)
     body.rotation.y = seat ? seat.facing + seat.turn * (1 - sit) : camera.rotation.y
-    camera.position.set(x, height + 1.68 - bend * .5 - sit * .15 + lift, z)
+    camera.position.set(x, height + 1.68 - sit * .15 + lift, z)
     camera.updateMatrixWorld()
     world.updateVisibility?.(camera)
-    const next = paused ? null : seat ? stand : nearby(world, camera)
+    world.clock?.update(request)
+    const next = paused ? null : seat ? stand : world.clock?.hit(camera) ? world.clock : nearby(world, camera)
     if (next !== target) {
       target = next
       world.highlight(target)
       label(target?.name ?? null)
     }
+    const yaw = body.rotation.y
+    presence?.update([visit.scene, x, z, Math.atan2(Math.sin(yaw), Math.cos(yaw)), height, sit, lift, settings.avatar])
+    peers?.draw(now, dt, camera)
     renderer.render(world.scene, camera)
   }
 
@@ -116,7 +121,6 @@ export function explore(canvas, open, fail, label, visit) {
     keys.clear()
     sprintKeys.clear()
     jumpStart = null
-    if (!settings.toggle) crouched = false
     stick = [0, 0]
     drag = null
     cancelAnimationFrame(frame)
@@ -145,8 +149,6 @@ export function explore(canvas, open, fail, label, visit) {
       else {
         const delta = camera.rotation.y - choice.seat.yaw
         seat = { ...choice.seat, facing: choice.seat.yaw, progress: 0, turn: Math.atan2(Math.sin(delta), Math.cos(delta)) }
-        crouched = false
-        crouch = 0
       }
       request()
       return
@@ -154,8 +156,19 @@ export function explore(canvas, open, fail, label, visit) {
     open(name)
   }
 
-  function raiseHands() {
-    gesture()
+  function clickClock(event) {
+    if (!world?.clock) return false
+    const rect = canvas.getBoundingClientRect()
+    const x = locked() ? 0 : (event.clientX - rect.left) * 2 / rect.width - 1
+    const y = locked() ? 0 : 1 - (event.clientY - rect.top) * 2 / rect.height
+    if (!world.clock.hit(camera, x, y)) return false
+    open(world.clock.name)
+    return true
+  }
+
+  function handleClick(event) {
+    if (clickClock(event)) return
+    if (gesture()) presence?.gesture()
     request()
   }
 
@@ -169,7 +182,7 @@ export function explore(canvas, open, fail, label, visit) {
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   canvas.addEventListener("keydown", event => {
-    if (!world || paused || event.metaKey) return
+    if (!world || paused || hasShortcutModifier(event)) return
     const action = actionFor(settings.bindings, event.code)
     if (!action) return
     event.preventDefault()
@@ -178,7 +191,6 @@ export function explore(canvas, open, fail, label, visit) {
     if (action === "sprint") sprintKeys.add(event.code)
     if (action === "jump" && jumpStart === null) jumpStart = performance.now()
     if (action === "interact") return interact()
-    if (action === "crouch") crouched = !settings.toggle || !crouched
     if (Object.hasOwn(direction, action)) keys.add(action)
     request()
   }, { signal })
@@ -186,10 +198,6 @@ export function explore(canvas, open, fail, label, visit) {
     const action = actionFor(settings.bindings, event.code)
     keys.delete(action)
     sprintKeys.delete(event.code)
-    if (action === "crouch" && !settings.toggle) {
-      crouched = false
-      request()
-    }
   }, { signal })
   canvas.addEventListener("blur", stop, { signal })
   window.addEventListener("blur", stop, { signal })
@@ -204,7 +212,7 @@ export function explore(canvas, open, fail, label, visit) {
     if (!world || paused || drag || e.button !== 0) return
     if (locked()) {
       e.preventDefault()
-      return raiseHands()
+      return handleClick(e)
     }
     canvas.focus({ preventScroll: true })
     canvas.setPointerCapture(e.pointerId)
@@ -226,13 +234,14 @@ export function explore(canvas, open, fail, label, visit) {
   canvas.addEventListener("pointerup", e => {
     if (!drag || drag.id !== e.pointerId || drag.moved) return
     if (locked() || paused) return
-    raiseHands()
+    handleClick(e)
   }, { signal })
 
   function unload() {
     stop()
     if (!world) return
     visit.poses[visit.scene] = { ...feet, yaw: camera.rotation.y, pitch: camera.rotation.x }
+    peers?.dispose()
     world.scene.remove(body)
     world.dispose()
     world = null
@@ -246,6 +255,7 @@ export function explore(canvas, open, fail, label, visit) {
       unload()
       label(null)
       world = build(options)
+      if (presence) peers = createPeers(world, request)
       visit.scene = id
       world.scene.add(body)
       const [x, z] = world.plan.spawn
@@ -259,14 +269,13 @@ export function explore(canvas, open, fail, label, visit) {
       resize()
     },
     configure(values, suspended) {
-      if (settings.toggle !== values.toggle) crouched = false
       select(values.avatar)
       settings = values
       paused = suspended
       if (paused) stop()
       resize()
     },
-    interact,
+    interact, clickClock,
     steer(x, y) {
       if (!world || paused || seat) return
       stick = [x, y]
@@ -274,6 +283,7 @@ export function explore(canvas, open, fail, label, visit) {
     },
     dispose() {
       unload()
+      presence?.dispose()
       events.abort()
       observer.disconnect()
       body.geometry.dispose()

@@ -2,7 +2,7 @@
 
 **Decision** — Use the 3D campus to reach CatSpeak pages, learning tools and other spaces. Each caller can choose their own environment or return to video. Changing scenes never joins a meeting, changes audio access or moves other participants. Everyone in the same call can still hear each other.
 
-The current frontend is a local prototype on `feature/3d-lobby`. A future shared Community entry depends on a reusable meeting and existing LiveKit permissions. See the [backend handoff](backend/README.md) for the checks. Capacity and frame rates below are pilot targets to validate.
+The current frontend supports in-call movement and a local two-browser LiveKit test on `feature/3d-lobby`. A future shared Community entry depends on a reusable meeting and existing LiveKit permissions. See the [backend handoff](backend/README.md) for the checks. Capacity and frame rates below are pilot targets to validate.
 
 ## Rooms and destinations
 
@@ -23,7 +23,7 @@ Press **Esc** or tap the room button in [landscape mode](hub/landscape.png) to o
 
 ### Layout and rendering
 
-Community, prejoin and in-call views share the [same scene](../../src/features/video-call/lobby/world/lobby.js). The [directory](../../src/features/video-call/lobby/directory.js) filters the primary dock items. Pricing remains available in the page directory. The [layout](../../src/features/video-call/lobby/world/loungePlan.js) divides a full turn by the remaining room count. Six doorways sit 12.21 m from center at 60° intervals. Five sit 9.70 m from center at 72° intervals. The wall outlines and furniture footprints also drive movement checks.
+The local test and in-call views share the [same scene](../../src/features/video-call/lobby/world/lobby.js). The [directory](../../src/features/video-call/lobby/directory.js) filters the primary dock items. Pricing remains available in the page directory. The [layout](../../src/features/video-call/lobby/world/loungePlan.js) divides a full turn by the remaining room count. Six doorways sit 12.21 m from center at 60° intervals. Five sit 9.70 m from center at 72° intervals. The wall outlines and furniture footprints also drive movement checks.
 
 Each room batches its furniture in a single mesh. Furniture footprints limit the reach of [crosshair targeting](../../src/features/video-call/lobby/world/nearby.js). Vertex ranges let the renderer highlight a single item. The renderer skips interiors outside the view through their doorways. Scene tests enforce the triangle and mesh budgets below.
 
@@ -37,13 +37,11 @@ Add ordinary page links to the existing [navigation configuration](../../src/fea
 
 For a dedicated physical landmark, register a named page, group or panel in [registry.js](../../src/features/video-call/lobby/registry.js), supply a translated label, then place a station in [lobby.js](../../src/features/video-call/lobby/world/lobby.js) or [classroom.js](../../src/features/video-call/lobby/world/classroom.js). Each placement defines its anchor and footprint. Keep routing in React. Scene modules only emit local action IDs.
 
-## Try the UI preview
+## Enter 3D
 
-Run `npm run dev:mock` and open `/en/community/lobby` on the printed local origin. You can also choose **Community lounge** above the session actions on Community. Substitute `vi`, `zh` or `ja` for the community language. Interface labels follow the app's language preference. This route is available in development. Production builds omit the entry and route unless built with `VITE_LOBBY_PREVIEW=true`.
+Join a meeting through normal admission. After LiveKit connects, select **3D** in the call header. Choose **Video** to return. Screen sharing, games and Watch Together take priority. Production builds need `VITE_LOBBY_PREVIEW=true`. There is no global or waiting-room entry.
 
-**Inside a meeting** — Open `/:lang/meet/:id` through normal admission. Select **Preview lounge** below the join actions to explore before joining. In the call, use **3D** in the header and **Video** to return to the grid. Screen sharing, games and Watch Together take priority on the meeting stage. This local view is available in development meetings regardless of room ID. A caller in room 4 stays in room 4.
-
-**Standalone** — The Community preview requires no sign-in and makes no call. It has simulated controls and practice chat. Leave returns to Community.
+Only `npm run dev:lobby` registers `/en/community/lobby` for isolated testing. It connects to a local data-only room before showing the scene.
 
 ## Controls and implementation handoff
 
@@ -56,25 +54,24 @@ The lounge fills the viewport on desktop, tablet and phone. Entry from a button 
 | Menu | Esc releases mouse capture and opens the menu. Press Esc again or choose Resume to return. Browsers may require another click for capture. |
 | Sit or stand | Aim at the seat of a nearby stool, bench or sofa and press F. Press F again to return to your previous spot. Touch users can tap the same actions. |
 | Jump | Press Space once per jump. Land before jumping again. Furniture still blocks movement. |
-| Sprint | Hold either Shift key for 1.65× walking speed. Crouching takes priority. |
-| Crouch | Hold either Ctrl key to [crouch](hub/zh-crouch.png). The camera lowers by 0.5 m over 280 ms. Toggle mode is available. |
-| Settings | Menu or O. Click a binding and press a letter, digit, arrow, Space, Shift, Ctrl or Alt. Conflicting bindings swap. Reset restores defaults. |
+| Sprint | Hold either Shift key for 1.65× walking speed. |
+| Settings | Menu or O. Click a binding and press a letter, digit, arrow, Space or Shift. Ctrl, Alt and Command shortcuts pass through. Conflicting bindings swap. Reset restores defaults. |
 
 [Settings](../../src/features/video-call/lobby/settings.js) are stored locally. Mouse yaw uses movementX × sensitivity × 0.022 × π / 180 radians per event. Sensitivity defaults to 5. Use the 1–10 slider or enter the exact value in steps of 0.01. DPI stays on the mouse. The expected distance is 914.4 / (DPI × sensitivity × 0.022) cm per turn. At 400 DPI and sensitivity 5 that gives 20.78 cm. [Capture](../../src/features/video-call/lobby/useImmersiveView.js) requests unadjusted movement, then tries regular pointer lock if raw input is unsupported. Verify physical travel on target hardware. Touch uses a separate swipe scale.
 
-[Studio](../../src/features/video-call/lobby/world/studio.js) builds the 26 × 22 hall. Keep furniture colliders in [plan.js](../../src/features/video-call/lobby/world/plan.js) aligned with visible props. [Explore](../../src/features/video-call/lobby/world/explore.js) owns movement, camera, interaction and rendering. A local [body](../../src/features/video-call/lobby/world/body.js) follows yaw and crouch height in one draw. Walking animates the continuous silhouette based on distance traveled. Reduced motion disables stride and hand gestures. No body poses are sent to peers. [MeetingLounge](../../src/features/video-call/lobby/MeetingLounge.jsx) manages panels and input focus.
+[Studio](../../src/features/video-call/lobby/world/studio.js) builds the 26 × 22 hall. Keep furniture colliders in [plan.js](../../src/features/video-call/lobby/world/plan.js) aligned with visible props. [Explore](../../src/features/video-call/lobby/world/explore.js) owns movement, camera, interaction and rendering. A local [body](../../src/features/video-call/lobby/world/body.js) follows yaw in one draw. Walking animates the continuous silhouette based on distance traveled. Reduced motion disables stride and hand gestures. Players in the same scene share movement and gestures. [MeetingLounge](../../src/features/video-call/lobby/MeetingLounge.jsx) manages panels and input focus.
 
 Earlier Classic Studio references — [Fullscreen](first-person.png) · [Mobile](mobile.png) · [Body](body.png)
 
 | Feature | Current preview | Path to live use |
 | --- | --- | --- |
 | Floor, stations and movement | Local first-person WebGL 2 view | Share the same floor coordinates across clients. |
-| People and positions | Three sample guests in the standalone participant list. No simulated guests in calls. | Use the admitted LiveKit roster and data packets after the room and grants are confirmed. |
-| Mic, camera and chat | Existing controls inside meetings, simulated controls on Community | Keep the existing meeting policy and permission flow. |
+| People and positions | Admitted callers share poses in 3D. | Verify grants on the deployment before opening a shared Community room. |
+| Mic, camera and chat | Existing controls inside meetings | Keep the existing meeting policy and permission flow. |
 | Browse | Existing CatSpeak catalog, language filters, search and validated external links | No new endpoint. External websites open in another tab. |
 | Flashcards | Three sample Japanese cards | Connect the existing authenticated deck and card queries. |
 
-When connecting the real room, replace the standalone preview entry with the guarded meeting flow below. Never load the sample roster or practice messages into an active call.
+Any future global entry needs a separate decision on room admission.
 
 ## Future shared visits
 
@@ -104,7 +101,7 @@ Keep resources in one React panel across all scenes. Keep text selectable, input
 | UI and data | Existing React 19, JavaScript, Vite, Tailwind, RTK Query and i18n | Keep discovery in `features/rooms`. Put the meeting-specific code under `src/features/video-call/lobby/`. Reuse existing UI primitives. |
 | 3D | Three.js WebGL 2 | [FirstPerson](../../src/features/video-call/lobby/FirstPerson.jsx) imports the renderer on demand. Static objects share geometry and materials through instancing. |
 | Movement | Each scene supplies bounds, spawn, obstacles and station anchors | Keyboard and stick input drive movement. Keep frame updates in the render loop. No physics engine or per-frame Redux actions. |
-| Shared presence | Current `livekit-client` and the room provided by the app | One `useLobbyPresence` hook owns the topic and cleanup. Test the packet codec and interpolation separately. |
+| Shared presence | Current `livekit-client` and the room provided by the app | `connectPresence` owns the topic and cleanup for each mounted renderer. Test the packet codec and interpolation separately. |
 | Desk | One normal HTML panel alongside the canvas | Reuse catalog filtering from [ResourcesHubPage](../../src/features/websites/pages/ResourcesHubPage.jsx) and the existing [website lookup](../../src/features/websites/api/websiteApi.js). Fetch [flashcards](../../src/features/ai-tutor/api/flashcardApi.js) one page at a time on demand. Show real loading, empty and error states. |
 
 Keep the React panel in the existing provider tree. Do not mount another app, render pages to canvas textures or run a second WebGL vocabulary scene. The room artist needs a floor layout, nearby interaction points and an original low-poly avatar with a few color variants. One frontend engineer can prototype all of this with primitives before art production.
@@ -121,7 +118,7 @@ If users often leave the desk for the same partner site, evaluate that site's su
 
 ## How everyone sees movement
 
-Future work. Use the existing [LiveKit data packet API](https://docs.livekit.io/transport/data/packets/) on `catspeak.lobby.pose.v1`. Include an allowlisted scene ID and render peers only in the matching scene. Clear old poses when a peer changes scenes. All scenes share call audio. No additional WebSocket or server tick loop is planned.
+The in-call client uses the existing [LiveKit data packet API](https://docs.livekit.io/transport/data/packets/) on `catspeak.lobby.pose.v2`. Include an allowlisted scene ID and render peers only in the matching scene. Clear old poses when a peer changes scenes. All scenes share call audio. No additional WebSocket or server tick loop is planned.
 
 - Take roster, names, speaking state and departures from LiveKit. Reuse [human participant filtering](../../src/features/video-call/utils/participantIdentity.js). Show callers without a position in the participant list. Never invent a location for them.
 - Send compact absolute floor position, heading and sequence number at up to **8 Hz while moving**, using lossy delivery. Render local motion immediately. Interpolate remote samples over about 120 ms. Stop at the latest known position after loss. A missing packet must never cause continuous walking.

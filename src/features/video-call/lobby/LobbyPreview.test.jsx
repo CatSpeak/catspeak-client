@@ -21,9 +21,10 @@ describe("Lounge controls", () => {
     expect(actionFor(defaults.bindings, "Space")).toBe("jump")
     expect(actionFor(defaults.bindings, "ShiftLeft")).toBe("sprint")
     expect(actionFor(defaults.bindings, "ShiftRight")).toBe("sprint")
-    saveSettings({ bindings: { interact: "Space", crouch: "ShiftLeft" } })
+    saveSettings({ toggle: true, bindings: { interact: "Space", crouch: "ShiftLeft", sprint: "ControlLeft" } })
     const { bindings } = readSettings()
-    expect(bindings).toMatchObject({ interact: "Space", crouch: "ShiftLeft", jump: "KeyF", sprint: "ControlLeft" })
+    expect(bindings).toEqual({ ...defaults.bindings, interact: "Space", jump: "KeyF" })
+    expect(readSettings()).not.toHaveProperty("toggle")
     saveSettings(defaults)
   })
 
@@ -31,7 +32,7 @@ describe("Lounge controls", () => {
     const key = "catspeak.lounge.view.v1"
     const bindings = { crouch: "KeyC", interact: "KeyE" }
     localStorage.setItem(key, JSON.stringify({ version: 3, bindings }))
-    expect(readSettings().bindings).toMatchObject({ crouch: "ControlLeft", interact: "KeyF" })
+    expect(readSettings().bindings).toMatchObject({ interact: "KeyF" })
     localStorage.setItem(key, JSON.stringify({ version: 3, bindings: { ...bindings, right: "KeyF" } }))
     expect(readSettings().bindings).toMatchObject({ right: "KeyF", interact: "KeyE" })
     saveSettings(defaults)
@@ -39,14 +40,14 @@ describe("Lounge controls", () => {
 
   it("updates previous defaults and honors explicit settings through sensitivity 10", () => {
     localStorage.setItem("catspeak.lounge.view.v1", JSON.stringify({ sensitivity: 1, bindings: { crouch: "ControlLeft" } }))
-    expect(readSettings()).toMatchObject({ sensitivity: 5, bindings: { crouch: "ControlLeft" } })
+    expect(readSettings()).toMatchObject({ sensitivity: 5, bindings: defaults.bindings })
     localStorage.setItem("catspeak.lounge.view.v1", JSON.stringify({ version: 2, sensitivity: 1.8, speed: 7 }))
     expect(readSettings()).toEqual(defaults)
     expect(readSettings()).not.toHaveProperty("speed")
     saveSettings({ sensitivity: 1.8 })
     expect(readSettings().sensitivity).toBe(1.8)
-    saveSettings({ sensitivity: 10, bindings: { crouch: "ControlLeft" } })
-    expect(readSettings()).toMatchObject({ sensitivity: 10, bindings: { crouch: "ControlLeft" } })
+    saveSettings({ sensitivity: 10, bindings: { interact: "KeyR" } })
+    expect(readSettings()).toMatchObject({ sensitivity: 10, bindings: { interact: "KeyR" } })
     saveSettings({ sensitivity: 1 })
     expect(readSettings().sensitivity).toBe(1)
     saveSettings(defaults)

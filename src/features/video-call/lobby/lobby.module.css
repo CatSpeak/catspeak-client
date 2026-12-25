@@ -197,7 +197,6 @@
 }
 @media (pointer: coarse) and (orientation: landscape) {
   .callBar { left: max(124px, calc(108px + env(safe-area-inset-left))); }
-  .pad[data-prejoin="true"] { z-index: 1301; }
   .pad {
     display: grid;
     place-items: center;

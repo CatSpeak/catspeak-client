@@ -1,6 +1,5 @@
 import { lazy } from "react"
 import { MainLayout, VideoCallLayout } from "@layouts"
-import { lobbyPreviewEnabled } from "@/features/video-call/lobby/preview"
 import ExploreCoursesPageSkeleton from "@/features/courses/components/ExploreCoursesPageSkeleton"
 import StudentCourseDetailSkeleton from "@/features/courses/components/StudentCourseDetailSkeleton"
 import CheckoutClassSkeleton from "@/features/billing/checkout-class/components/CheckoutClassSkeleton"
@@ -27,9 +26,9 @@ const RoomLauncherGate = lazy(
 )
 const QueuePage = lazy(() => import("@/features/queue/pages/QueuePage"))
 const RoomsPage = lazy(() => import("@/features/rooms/pages/RoomsPage"))
-const LobbyPreview = lazy(
-  () => import("@/features/video-call/lobby/LobbyPreview"),
-)
+const LocalLobby = import.meta.env.DEV && import.meta.env.VITE_LOCAL_LOBBY === true
+  ? lazy(() => import("@/features/video-call/lobby/LocalLobby"))
+  : null
 const ContactPage = lazy(() => import("@/features/landing/pages/ContactPage"))
 
 // Cat Speak Feature Pages
@@ -609,12 +608,12 @@ const routesConfig = [
         path: "/:lang/community",
         element: <LanguageLayout />,
         children: [
-          ...(lobbyPreviewEnabled
+          ...(LocalLobby
             ? [{
                 path: "lobby",
                 element: (
                   <LazyRoute>
-                    <LobbyPreview />
+                    <LocalLobby />
                   </LazyRoute>
                 ),
               }]
