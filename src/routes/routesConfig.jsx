@@ -135,6 +135,11 @@ const GamePathPage = lazy(
 const GameBooksPage = lazy(() => import("@/features/cat-game/pages/BooksPage"))
 const GameBookPage = lazy(() => import("@/features/cat-game/pages/BookPage"))
 const GameLessonWritingPage = lazy(() => import("@/features/cat-game/pages/LessonWritingPage"))
+const GamePracticePage = lazy(() => import("@/features/cat-game/pages/PracticePage"))
+const GameReviewBankPage = lazy(() => import("@/features/cat-game/pages/ReviewBankPage"))
+const GameRadioPage = lazy(() => import("@/features/cat-game/pages/RadioPage"))
+const GamePracticeSessionPage = lazy(() => import("@/features/cat-game/pages/PracticeSessionPage"))
+const GameCatPage = lazy(() => import("@/features/cat-game/pages/CatPage"))
 const GameUnitNotebookPage = lazy(
   () => import("@/features/cat-game/pages/UnitNotebookPage"),
 )
