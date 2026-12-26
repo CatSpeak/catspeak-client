@@ -142,7 +142,7 @@ const ScreenShareTile = ({
   const annotation = useScreenAnnotation({
     room: lkRoom,
     screenTrackSid,
-    enabled: !trackRef?.isMockScreen,
+    enabled: true,
     isPrimary: !readOnly,
     isHost,
     isPresenter,
@@ -161,11 +161,7 @@ const ScreenShareTile = ({
     annotation,
     trackSid: screenTrackSid,
     isPresenter: isPresenter && !readOnly,
-    isShareActive:
-      isPresenter &&
-      !readOnly &&
-      Boolean(screenTrackSid) &&
-      !trackRef?.isMockScreen,
+    isShareActive: isPresenter && !readOnly && Boolean(screenTrackSid),
     selection: screenShareSelection,
     tool: annotationTool,
     color: annotationColor,
@@ -187,7 +183,6 @@ const ScreenShareTile = ({
     isLocalPresenter: isPresenter,
     isFullDisplay: screenShareSelection?.isFullDisplay === true,
     trackSid: screenTrackSid,
-    isMock: trackRef?.isMockScreen === true,
   })
 
   // Volume state (0 to 1)
@@ -409,28 +404,14 @@ const ScreenShareTile = ({
           : "rounded-xl border border-border dark:border-darkBorder"
       } ${!isHovered && isFullscreen ? "cursor-none" : onClick ? "cursor-pointer" : ""}`}
     >
-      {trackRef?.isMockScreen ? (
-        <div className="h-full w-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-950 via-slate-900 to-indigo-950 p-6 text-white text-center border border-white/10 select-none">
-          <div className="w-16 h-16 rounded-xl bg-indigo-600/30 flex items-center justify-center text-indigo-400 mb-3 border border-indigo-500/30 shadow-lg animate-pulse">
-            <MonitorUp size={32} />
-          </div>
-          <h3 className="font-semibold text-base text-neutral-200">
-            {labelText}
-          </h3>
-          <p className="text-xs text-neutral-400 mt-1 max-w-sm">
-            Màn hình trình chiếu demo (Mock Screen Share)
-          </p>
-        </div>
-      ) : (
-        <video
-          autoPlay
-          playsInline
-          muted
-          disablePictureInPicture
-          ref={videoRef}
-          className="h-full w-full object-contain"
-        />
-      )}
+      <video
+        autoPlay
+        playsInline
+        muted
+        disablePictureInPicture
+        ref={videoRef}
+        className="h-full w-full object-contain"
+      />
 
       {/*
        * Double-stroke prevention: while this machine presents a full display,
@@ -438,7 +419,7 @@ const ScreenShareTile = ({
        * content-protected, so the captured screen contains neither the native
        * strokes nor a second baked-in copy of the DataChannel vector layer.
        */}
-      {!trackRef?.isMockScreen && !hideLocalFullDisplayCanvas && (
+      {!hideLocalFullDisplayCanvas && (
         <AnnotationCanvas
           containerRef={containerRef}
           videoRef={videoRef}
@@ -494,8 +475,7 @@ const ScreenShareTile = ({
 
       {desktopOverlay.suppressed &&
         isPresenter &&
-        screenShareSelection?.isFullDisplay === true &&
-        !trackRef?.isMockScreen && (
+        screenShareSelection?.isFullDisplay === true && (
           <button
             type="button"
             onClick={(event) => {

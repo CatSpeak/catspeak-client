@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
+import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -35,18 +35,6 @@ import BreakoutSidebarPanel from "@/features/video-call/components/breakout-room
 import SpeakingTimeBalancePanel from "@/features/video-call/components/SpeakingTimeBalancePanel"
 
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
-import { GlobalVideoCallContext } from "@/features/video-call/context/videoCallContext"
-import RoomMockPreviewBar from "@/features/video-call/components/RoomMockPreviewBar"
-import {
-  DEFAULT_ROOM_MOCK_STATE,
-  MOCK_CHAT_MESSAGES,
-  MOCK_RESTRICTIONS_BY_ACCOUNT,
-  MOCK_SCREEN_SHARE_TRACKS,
-  getMockExternalAgents,
-  getMockParticipants,
-  getMockRoomOverrides,
-  hasActiveRoomMock,
-} from "@/features/video-call/utils/roomMockData"
 
 import { VideoCallProvider } from "@/features/video-call/context/VideoCallProvider"
 import { GameProvider } from "@/features/games/context/GameContext"
@@ -658,62 +646,6 @@ const ROOM_LANGUAGE_BY_TYPE = {
   english: "en",
 }
 
-const DevRoomMockProvider = ({ children }) => {
-  const realContext = useVideoCallContext()
-  const [mockState, setMockState] = useState(DEFAULT_ROOM_MOCK_STATE)
-
-  const value = useMemo(() => {
-    if (!hasActiveRoomMock(mockState)) return realContext
-
-    const next = { ...realContext }
-
-    if (mockState.participants !== "off") {
-      const mocks = getMockParticipants(mockState.participants)
-      next.participants = [...(realContext.participants || []), ...mocks]
-    }
-
-    if (mockState.screenShare) {
-      next.screenShareTracks = [
-        ...(realContext.screenShareTracks || []),
-        ...MOCK_SCREEN_SHARE_TRACKS,
-      ]
-      next.screenShareOn = true
-    }
-
-    const roomOverride = getMockRoomOverrides(realContext.room, mockState.header)
-    if (roomOverride) {
-      next.room = roomOverride.room
-      next.closingRemainingSeconds = roomOverride.closingRemainingSeconds
-    }
-
-    if (mockState.aiAgents > 0) {
-      next.isAISession = false
-      next.isExternalAgentSupported = true
-      next.connectedExternalAgents = getMockExternalAgents(mockState.aiAgents)
-    }
-
-    if (mockState.chat) {
-      next.messages = [...(realContext.messages || []), ...MOCK_CHAT_MESSAGES]
-    }
-
-    if (mockState.restrictions) {
-      next.restrictionByAccountId = {
-        ...(realContext.restrictionByAccountId || {}),
-        ...MOCK_RESTRICTIONS_BY_ACCOUNT,
-      }
-    }
-
-    return next
-  }, [realContext, mockState])
-
-  return (
-    <GlobalVideoCallContext.Provider value={value}>
-      {children}
-      <RoomMockPreviewBar mockState={mockState} onChange={setMockState} />
-    </GlobalVideoCallContext.Provider>
-  )
-}
-
 const VideoCallRoomWrapper = () => {
   const { lang } = useParams()
   const roomData = useSelector((state) => state.videoCall?.callInfo?.roomData)
@@ -726,13 +658,7 @@ const VideoCallRoomWrapper = () => {
   return (
     <VideoCallProvider>
       <GameProvider roomLanguage={gameLanguage}>
-        {import.meta.env.DEV ? (
-          <DevRoomMockProvider>
-            <VideoCallRoomContent />
-          </DevRoomMockProvider>
-        ) : (
-          <VideoCallRoomContent />
-        )}
+        <VideoCallRoomContent />
       </GameProvider>
     </VideoCallProvider>
   )

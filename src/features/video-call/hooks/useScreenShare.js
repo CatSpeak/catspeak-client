@@ -28,28 +28,6 @@ import { resolvePresenterDisplayName } from "@/features/video-call/utils/screenS
  * - Detects active screen shares via useTracks(ScreenShare)
  * - Toggle via room.localParticipant.setScreenShareEnabled()
  */
-// Toggle mock screen share for testing Takeover Modal & Layouts (set to false to disable)
-const ENABLE_MOCK_SCREEN_SHARE = false
-
-const MOCK_SCREEN_TRACKS = ENABLE_MOCK_SCREEN_SHARE
-  ? [
-      {
-        source: Track.Source.ScreenShare,
-        participant: {
-          identity: "mock-presenter-1",
-          name: "Mock Presenter",
-          isLocal: false,
-          metadata: "{}",
-        },
-        publication: {
-          trackSid: "mock-screen-track-1",
-          isMuted: false,
-        },
-        isMockScreen: true,
-      },
-    ]
-  : []
-
 export const useScreenShare = ({
   roomData,
   user,
@@ -68,14 +46,10 @@ export const useScreenShare = ({
     Track.Source.ScreenShareAudio,
   ])
 
-  // Expose video tracks (hide mock screens if local user starts presenting)
-  const realScreenShareTracks = allScreenShareTracks.filter(
+  // Expose video tracks
+  const screenShareTracks = allScreenShareTracks.filter(
     (t) => t.source === Track.Source.ScreenShare,
   )
-
-  const screenShareTracks = isScreenShareEnabled
-    ? realScreenShareTracks
-    : [...realScreenShareTracks, ...MOCK_SCREEN_TRACKS]
 
   // Find the first active screen share (legacy support)
   const screenShareTrackRef =

@@ -182,9 +182,7 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
     }
   })()
   const isVideoVisible =
-    webcamOn &&
-    (!!cameraTrack || participant.isMockCamera) &&
-    (isLocal ? isTrackLive || !!cameraTrack : true)
+    webcamOn && !!cameraTrack && (isLocal ? isTrackLive || !!cameraTrack : true)
 
   const videoRef = useRef(null)
 
@@ -304,31 +302,17 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
         }`}
       />
 
-      {/* Video element for real camera track OR Mock Camera Preview */}
+      {/* Video element for camera track */}
       {isVideoVisible ? (
-        participant.isMockCamera && !cameraTrack ? (
-          <div className="relative h-full w-full bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 flex flex-col items-center justify-center p-4 select-none">
-            <Avatar
-              src={avatarUrl}
-              name={displayName}
-              size="lg"
-              theme={theme}
-            />
-            <span className="mt-2 text-[10px] font-semibold text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded-full border border-indigo-500/30 backdrop-blur-sm animate-pulse">
-              🎥 Camera (Mock)
-            </span>
-          </div>
-        ) : (
-          <video
-            autoPlay
-            playsInline
-            muted={isLocal}
-            ref={videoRef}
-            className={`h-full w-full object-cover ${
-              isVideoVisible ? "block" : "hidden"
-            } ${isLocal ? "transform -scale-x-100" : ""}`}
-          />
-        )
+        <video
+          autoPlay
+          playsInline
+          muted={isLocal}
+          ref={videoRef}
+          className={`h-full w-full object-cover ${
+            isVideoVisible ? "block" : "hidden"
+          } ${isLocal ? "transform -scale-x-100" : ""}`}
+        />
       ) : null}
 
       {/* Avatar fallback when no video */}
