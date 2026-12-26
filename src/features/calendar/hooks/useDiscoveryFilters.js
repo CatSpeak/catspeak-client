@@ -174,6 +174,10 @@ export const useDiscoveryFilters = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
+  const legacyShow =
+    filters.show === "saved" || filters.show === "registered"
+      ? filters.show
+      : "";
 
   const setFilter = useCallback(
     (key, value, options = {}) => {
@@ -262,8 +266,7 @@ export const useDiscoveryFilters = () => {
           filters.cityId ||
           filters.topicSlugs.length > 0 ||
           filters.price !== "all" ||
-          filters.date ||
-          filters.show !== "all",
+          filters.date,
       ),
     [filters],
   );
@@ -277,13 +280,13 @@ export const useDiscoveryFilters = () => {
         filters.topicSlugs.length > 0,
         filters.price !== "all",
         Boolean(filters.date),
-        filters.show !== "all",
       ].filter(Boolean).length,
     [filters],
   );
 
   return {
     filters,
+    legacyShow,
     setFilter,
     updateFilters,
     toggleTopicSlug,

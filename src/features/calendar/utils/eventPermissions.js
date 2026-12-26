@@ -1,20 +1,18 @@
 // Shared identity helpers for calendar event surfaces.
 
+const normalizeId = (v) => (v == null ? "" : String(v).trim())
+
 export const getIsCreator = (user, event, override) => {
   if (override !== undefined) return override
+  if (!user || !event) return false
+
+  const eventCreatorId = normalizeId(event.creatorId)
+  const userId = normalizeId(user.id)
+  const userAccountId = normalizeId(user.accountId)
+
   return Boolean(
-    user &&
-      event &&
-      ((user.id != null && event.creatorId != null && user.id === event.creatorId) ||
-        (user.accountId != null &&
-          event.creatorId != null &&
-          user.accountId === event.creatorId) ||
-        (user.username != null &&
-          event.creatorName != null &&
-          user.username === event.creatorName) ||
-        (user.fullName != null &&
-          event.creatorName != null &&
-          user.fullName === event.creatorName)),
+    eventCreatorId !== "" &&
+      (userId === eventCreatorId || userAccountId === eventCreatorId),
   )
 }
 

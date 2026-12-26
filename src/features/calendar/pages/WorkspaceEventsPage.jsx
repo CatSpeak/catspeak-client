@@ -43,6 +43,11 @@ const WorkspaceEventsPage = () => {
   const switchViewAria =
     cal.hubSwitchViewAria || "Chuyển chế độ xem sự kiện"
   const breadcrumbAria = cal.hubBreadcrumbAria || "Breadcrumb"
+  const scopeCopy =
+    view === "calendar"
+      ? cal.hubScopeCalendar || "Hiển thị cả sự kiện và buổi học của bạn"
+      : cal.hubScopeList ||
+        "Hiển thị các sự kiện bạn tạo, đã đăng ký hoặc đã lưu"
 
   return (
     <div className="min-h-full w-full min-w-0 overflow-x-hidden bg-[#F6F6F6] p-4 dark:bg-zinc-950 sm:p-6">
@@ -60,36 +65,44 @@ const WorkspaceEventsPage = () => {
           </span>
         </nav>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="tablist"
-            aria-label={switchViewAria}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "list"}
-              onClick={() => setView("list")}
-              className={
-                view === "list" ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS
-              }
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
+          <div className="flex flex-col gap-1.5">
+            <div
+              role="tablist"
+              aria-label={switchViewAria}
+              className="flex flex-wrap items-center gap-2"
             >
-              <List className="w-4 h-4" aria-hidden="true" />
-              <span>{viewListLabel}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "calendar"}
-              onClick={() => setView("calendar")}
-              className={
-                view === "calendar" ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS
-              }
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "list"}
+                onClick={() => setView("list")}
+                className={
+                  view === "list" ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS
+                }
+              >
+                <List className="w-4 h-4" aria-hidden="true" />
+                <span>{viewListLabel}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "calendar"}
+                onClick={() => setView("calendar")}
+                className={
+                  view === "calendar" ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS
+                }
+              >
+                <Calendar className="w-4 h-4" aria-hidden="true" />
+                <span>{viewCalendarLabel}</span>
+              </button>
+            </div>
+            <p
+              data-testid="hub-scope-subtitle"
+              className="text-sm text-zinc-600 dark:text-zinc-300"
             >
-              <Calendar className="w-4 h-4" aria-hidden="true" />
-              <span>{viewCalendarLabel}</span>
-            </button>
+              {scopeCopy}
+            </p>
           </div>
 
           {isTeacher === true && (

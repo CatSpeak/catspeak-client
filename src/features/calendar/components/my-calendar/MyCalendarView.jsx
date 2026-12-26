@@ -377,7 +377,7 @@ const MyCalendarView = ({
         <EventFetcher eventId={actions.editFetch.eventId} onReady={actions.handleFetchReady} onError={actions.handleFetchError} />
       )}
       {actions.detailTarget?.eventId && (
-        <EventDetailModal event={actions.detailTarget} onClose={actions.closeDetailTarget} bookmarkController={actions.bookmarkController} />
+        <EventDetailModal event={actions.detailTarget} source="workspace" onClose={actions.closeDetailTarget} bookmarkController={actions.bookmarkController} />
       )}
       {actions.registrationsTarget?.occurrenceId && (
         <RegistrationsModal

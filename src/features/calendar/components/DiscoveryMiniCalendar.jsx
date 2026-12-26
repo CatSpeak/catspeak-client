@@ -9,22 +9,12 @@ import {
   isIsoDateKey,
 } from "../utils/discoveryDateUtils";
 
-const SHOW_OPTIONS = [
-  { value: "all", labelKey: "calendar.discovery.show.all" },
-  { value: "registered", labelKey: "calendar.discovery.show.registered" },
-  { value: "saved", labelKey: "calendar.discovery.show.saved" },
-];
-
 const FALLBACK_LABELS = {
   "calendar.discovery.dayEventCountOne": "{{count}} event",
   "calendar.discovery.dayEventCountOther": "{{count}} events",
   "calendar.discovery.browseByDate": "Browse by date",
   "calendar.discovery.prevMonth": "Previous month",
   "calendar.discovery.nextMonth": "Next month",
-  "calendar.discovery.showHeading": "Show",
-  "calendar.discovery.show.all": "All",
-  "calendar.discovery.show.registered": "Registered",
-  "calendar.discovery.show.saved": "Saved",
   "calendar.discovery.legend.hasEvents": "Has events",
   "calendar.discovery.legend.registered": "Registered",
   "calendar.discovery.legend.waitlisted": "Waitlisted",
@@ -71,8 +61,6 @@ const DiscoveryMiniCalendar = ({
   monthYear,
   onPrevMonth,
   onNextMonth,
-  show = "all",
-  onShowChange,
   selectedDateKey = "",
   todayKey,
   dailyCountsMap = {},
@@ -84,7 +72,6 @@ const DiscoveryMiniCalendar = ({
   className = "",
 }) => {
   const tr = (key, options) => translateWithFallback(t, key, options);
-  const activeShow = show === "registered" || show === "saved" ? show : "all";
   const { year, monthIndex } = normalizeMonthYear(monthYear);
   const monthLabel = formatMonthYearLabel(year, monthIndex, lang);
   const weekdayLabels = getWeekdayShortLabels(lang);
@@ -100,26 +87,15 @@ const DiscoveryMiniCalendar = ({
   const buildCellAriaLabel = (cell) => {
     const parts = [formatShortDateLabel(cell.dateKey, lang)];
     if (cell.isToday) parts.push(tr("calendar.discovery.legend.today"));
-    if (activeShow === "all") {
-      if (cell.totalEvents > 0) parts.push(countLabel(cell.totalEvents));
-      if (isAuthenticated && cell.registeredEvents > 0) {
-        parts.push(`${tr("calendar.discovery.legend.registered")} (${cell.registeredEvents})`);
-      }
-      if (isAuthenticated && cell.waitlistedEvents > 0) {
-        parts.push(`${tr("calendar.discovery.legend.waitlisted")} (${cell.waitlistedEvents})`);
-      }
-      if (isAuthenticated && cell.savedEvents > 0) {
-        parts.push(`${tr("calendar.discovery.legend.saved")} (${cell.savedEvents})`);
-      }
-    } else if (activeShow === "registered") {
-      if (cell.registeredEvents > 0) {
-        parts.push(`${tr("calendar.discovery.legend.registered")} (${cell.registeredEvents})`);
-      }
-      if (cell.waitlistedEvents > 0) {
-        parts.push(`${tr("calendar.discovery.legend.waitlisted")} (${cell.waitlistedEvents})`);
-      }
-    } else if (activeShow === "saved" && (cell.savedEvents > 0 || cell.totalEvents > 0)) {
-      parts.push(tr("calendar.discovery.legend.saved"));
+    if (cell.totalEvents > 0) parts.push(countLabel(cell.totalEvents));
+    if (isAuthenticated && cell.registeredEvents > 0) {
+      parts.push(`${tr("calendar.discovery.legend.registered")} (${cell.registeredEvents})`);
+    }
+    if (isAuthenticated && cell.waitlistedEvents > 0) {
+      parts.push(`${tr("calendar.discovery.legend.waitlisted")} (${cell.waitlistedEvents})`);
+    }
+    if (isAuthenticated && cell.savedEvents > 0) {
+      parts.push(`${tr("calendar.discovery.legend.saved")} (${cell.savedEvents})`);
     }
     return parts.filter(Boolean).join(", ");
   };
@@ -129,32 +105,25 @@ const DiscoveryMiniCalendar = ({
     const checkClass = `w-2.5 h-2.5 ${isSelected ? "text-white" : "text-emerald-600 dark:text-emerald-400"}`;
     const amberClass = `w-1.5 h-1.5 rounded-full ${isSelected ? "bg-white" : "bg-amber-500"}`;
     const bookmarkClass = `w-2 h-2 ${isSelected ? "text-white" : "text-amber-600"} fill-current`;
-    const addCheck = () =>
-      items.push(<Check key="registered" data-marker="registered" aria-hidden="true" strokeWidth={3} className={checkClass} />);
-    const addWaitlist = () =>
-      items.push(<span key="waitlisted" data-marker="waitlisted" aria-hidden="true" className={amberClass} />);
-    const addBookmark = () =>
-      items.push(<Bookmark key="saved" data-marker="saved" aria-hidden="true" className={bookmarkClass} />);
 
-    if (activeShow === "all") {
-      if (cell.totalEvents > 0) {
-        items.push(
-          <span
-            key="events"
-            data-marker="events"
-            aria-hidden="true"
-            className={`w-1 h-1 rounded-full ${isSelected ? "bg-white" : "bg-[var(--cath-primary)]"}`}
-          />,
-        );
-      }
-      if (isAuthenticated && cell.registeredEvents > 0) addCheck();
-      if (isAuthenticated && cell.waitlistedEvents > 0) addWaitlist();
-      if (isAuthenticated && cell.savedEvents > 0) addBookmark();
-    } else if (activeShow === "registered") {
-      if (cell.registeredEvents > 0) addCheck();
-      if (cell.waitlistedEvents > 0) addWaitlist();
-    } else if (activeShow === "saved" && (cell.savedEvents > 0 || cell.totalEvents > 0)) {
-      addBookmark();
+    if (cell.totalEvents > 0) {
+      items.push(
+        <span
+          key="events"
+          data-marker="events"
+          aria-hidden="true"
+          className={`w-1 h-1 rounded-full ${isSelected ? "bg-white" : "bg-[var(--cath-primary)]"}`}
+        />,
+      );
+    }
+    if (isAuthenticated && cell.registeredEvents > 0) {
+      items.push(<Check key="registered" data-marker="registered" aria-hidden="true" strokeWidth={3} className={checkClass} />);
+    }
+    if (isAuthenticated && cell.waitlistedEvents > 0) {
+      items.push(<span key="waitlisted" data-marker="waitlisted" aria-hidden="true" className={amberClass} />);
+    }
+    if (isAuthenticated && cell.savedEvents > 0) {
+      items.push(<Bookmark key="saved" data-marker="saved" aria-hidden="true" className={bookmarkClass} />);
     }
     return items;
   };
@@ -203,36 +172,6 @@ const DiscoveryMiniCalendar = ({
           >
             <ChevronRight size={16} strokeWidth={2.5} aria-hidden="true" />
           </button>
-        </div>
-      </div>
-
-      <div className="mt-3">
-        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-          {tr("calendar.discovery.showHeading")}
-        </span>
-        <div
-          role="group"
-          aria-label={tr("calendar.discovery.showHeading")}
-          className="grid grid-cols-3 gap-0.5 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800"
-        >
-          {SHOW_OPTIONS.map((option) => {
-            const isActive = activeShow === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => onShowChange?.(option.value)}
-                className={`inline-flex min-h-[32px] items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] ${
-                  isActive
-                    ? "bg-white text-neutral-950 shadow-sm dark:bg-neutral-950 dark:text-white"
-                    : "bg-transparent text-neutral-600 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"
-                }`}
-              >
-                {tr(option.labelKey)}
-              </button>
-            );
-          })}
         </div>
       </div>
 

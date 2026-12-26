@@ -204,10 +204,16 @@ describe("WorkspaceEventsPage — Unified List View", () => {
     const progress = container.querySelector('[role="progressbar"]')
     expect(progress.getAttribute("aria-valuenow")).toBe("8")
     expect(progress.getAttribute("aria-valuemax")).toBe("20")
+    expect(container.querySelector('[data-testid="hub-scope-subtitle"]')?.textContent).toBe(
+      "Hiển thị các sự kiện bạn tạo, đã đăng ký hoặc đã lưu",
+    )
+    expect(container.querySelector('[data-testid="hub-create-event-cta"]')?.getAttribute("href")).toBe(
+      "/workspace/events/create",
+    )
     expect(container.textContent).toContain("Sự kiện của tôi")
     expect(container.textContent).toContain("Sự kiện đã đăng ký")
     expect(container.textContent).toContain("Danh sách chờ")
-    expect(container.textContent).toContain("Đã lưu")
+    expect(container.textContent).toContain("Đã lưu (chưa đăng ký)")
   })
 
   it("omits Sự kiện của tôi from Student List View legend while including it for Teacher", () => {
@@ -223,7 +229,7 @@ describe("WorkspaceEventsPage — Unified List View", () => {
     expect(getLegendText()).not.toContain("Sự kiện của tôi")
     expect(getLegendText()).toContain("Sự kiện đã đăng ký")
     expect(getLegendText()).toContain("Danh sách chờ")
-    expect(getLegendText()).toContain("Đã lưu")
+    expect(getLegendText()).toContain("Đã lưu (chưa đăng ký)")
 
     state.isTeacher = true
     state.teacherRegistered = [{
@@ -234,7 +240,7 @@ describe("WorkspaceEventsPage — Unified List View", () => {
     expect(getLegendText()).toContain("Sự kiện của tôi")
     expect(getLegendText()).toContain("Sự kiện đã đăng ký")
     expect(getLegendText()).toContain("Danh sách chờ")
-    expect(getLegendText()).toContain("Đã lưu")
+    expect(getLegendText()).toContain("Đã lưu (chưa đăng ký)")
   })
 
   it("enforces dedupe priority, sort order, and status priority including ended saved events", () => {
@@ -383,18 +389,20 @@ describe("WorkspaceEventsPage — Unified List View", () => {
     expect(getDesktopRows()).toHaveLength(1)
   })
 
-  it("enforces Student visibility, Become-a-Teacher modal, Error retry, and Light/Dark Empty state", () => {
+  it("enforces Student visibility without Create Event or Become-a-Teacher CTA, Error retry, and Light/Dark Empty state", () => {
     renderPage()
     expect(container.querySelector('[data-testid="hub-create-event-cta"]')).toBeNull()
+    expect(container.querySelector('[data-testid="hub-scope-subtitle"]')?.textContent).toBe(
+      "Hiển thị các sự kiện bạn tạo, đã đăng ký hoặc đã lưu",
+    )
+    expect(container.textContent).not.toContain("Trở thành giảng viên")
+    expect(container.textContent).not.toContain("Tạo sự kiện")
     expect(container.textContent).toContain("Chưa có sự kiện nào")
     expect(container.innerHTML).toContain("dark:bg-[#1A1A1A]")
     expect(container.querySelector('a[href="/cat-speak/calendar"]')).toBeTruthy()
 
     clickButton((b) => b.getAttribute("aria-label") === "Bộ lọc sự kiện")
     expect(container.querySelector('[role="dialog"]').textContent).not.toContain("Bản nháp")
-
-    clickButton((b) => b.textContent.includes("Trở thành giảng viên để tổ chức sự kiện"))
-    expect(container.textContent).toContain("Tạo sự kiện dành cho Giảng viên")
 
     state.error = { data: { message: "Network fail" } }
     renderPage()

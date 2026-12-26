@@ -83,11 +83,34 @@ const useCalendarPanelActions = ({
     const eventId = getEventId(item)
     if (!eventId) return
     const isSeriesGroup = item?.isRecurringGroup === true
+    const registrationStatus =
+      item?.registrationStatus ??
+      (item?.eventType === EVENT_TYPE_KEYS.WAITLISTED_EVENT ||
+      item?.source === "waitlisted"
+        ? "WAITLISTED"
+        : item?.eventType === EVENT_TYPE_KEYS.REGISTERED_EVENT ||
+            item?.source === "registered"
+          ? "CONFIRMED"
+          : null)
     setDetailTarget({
       eventId,
       occurrenceId: isSeriesGroup
         ? undefined
         : item?.occurrenceId ?? undefined,
+      source: "workspace",
+      isSaved: Boolean(
+        item?.isSaved ||
+          item?.source === "saved" ||
+          item?.eventType === EVENT_TYPE_KEYS.SAVED_EVENT,
+      ),
+      registrationStatus,
+      isRegistered: Boolean(
+        item?.isRegistered ||
+          item?.source === "registered" ||
+          item?.source === "waitlisted" ||
+          item?.eventType === EVENT_TYPE_KEYS.REGISTERED_EVENT ||
+          item?.eventType === EVENT_TYPE_KEYS.WAITLISTED_EVENT,
+      ),
       ...(isSeriesGroup
         ? { isRecurringGroup: true, subOccurrences: item.subOccurrences }
         : {}),

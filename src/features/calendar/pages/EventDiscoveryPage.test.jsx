@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
-import { MemoryRouter, Route, Routes } from "react-router-dom"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import enCalendar from "@/shared/i18n/locales/en/pages/calendar"
 import viCalendar from "@/shared/i18n/locales/vi/pages/calendar"
@@ -175,6 +175,11 @@ import { useEventForm } from "../hooks/useEventForm"
 
 const DEFAULT_TOPICS = [{ id: 1, slug: "exam-prep" }, { id: 2, slug: "career" }]
 
+const WorkspaceRedirectProbe = () => {
+  const loc = useLocation()
+  return <div data-testid="workspace-redirect">{`${loc.pathname}${loc.search}`}</div>
+}
+
 const mountRoute = (element, entry = "/en/cat-speak/calendar") => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const container = document.createElement("div")
@@ -186,6 +191,7 @@ const mountRoute = (element, entry = "/en/cat-speak/calendar") => {
         <Routes>
           <Route path="/:lang/cat-speak/calendar" element={element} />
           <Route path="/cat-speak/calendar" element={element} />
+          <Route path="/workspace/events" element={<WorkspaceRedirectProbe />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -364,13 +370,19 @@ describe("CalendarPage Event Discovery", () => {
   })
   afterEach(() => { cleanupMount(mounted); mounted = null })
 
-  it("gates My Events and Create Event for Guest, Non-Teacher, and Teacher", () => {
+  it("renders a single h1 heading and gates My Events and Create Event for Guest, Non-Teacher, and Teacher", () => {
     mocks.isAuthenticated = false
     mounted = mountRoute(<CalendarPage />)
+    expect(mounted.container.querySelectorAll("h1")).toHaveLength(1)
+    expect(mounted.container.querySelector("h1")?.textContent).toBe(enCalendar.discovery.title)
+    expect(
+      Array.from(mounted.container.querySelectorAll("h2")).some(
+        (h) => h.textContent === enCalendar.discovery.title,
+      ),
+    ).toBe(false)
     act(() => mounted.container.querySelector('button[aria-label="My Events"]').click())
     expect(mocks.openAuthModal).toHaveBeenCalledWith("login", "/workspace/events")
-    act(() => mounted.container.querySelector('button[aria-label="Create Event"]').click())
-    expect(mocks.openAuthModal).toHaveBeenCalledWith("login")
+    expect(mounted.container.querySelector('button[aria-label="Create Event"]')).toBeNull()
 
     cleanupMount(mounted)
     mocks.isAuthenticated = true
@@ -378,8 +390,7 @@ describe("CalendarPage Event Discovery", () => {
     mounted = mountRoute(<CalendarPage />)
     act(() => mounted.container.querySelector('button[aria-label="My Events"]').click())
     expect(mocks.navigate).toHaveBeenCalledWith("/workspace/events")
-    act(() => mounted.container.querySelector('button[aria-label="Create Event"]').click())
-    expect(mounted.container.querySelector('[data-testid="permission-modal"]')).not.toBeNull()
+    expect(mounted.container.querySelector('button[aria-label="Create Event"]')).toBeNull()
 
     cleanupMount(mounted)
     mocks.isTeacher = true
@@ -390,28 +401,36 @@ describe("CalendarPage Event Discovery", () => {
     })
   })
 
-  it("syncs topic chips and left-rail checkboxes while displaying disjunctive tabular-nums facet counts", () => {
+  it("renders topic chips with disjunctive tabular-nums facet counts without duplicate left-rail checkboxes", () => {
     mounted = mountRoute(<CalendarPage />)
     const chipGroup = mounted.container.querySelector('[role="group"][aria-label="Topics"]')
     const aside = mounted.container.querySelector("aside")
+    const allChip = findBtn(chipGroup, "All topics")
     const examChip = findBtn(chipGroup, "Exam Prep")
-    const examCheckbox = aside.querySelectorAll('input[type="checkbox"]')[0]
-    const careerCheckbox = aside.querySelectorAll('input[type="checkbox"]')[1]
+    const careerChip = findBtn(chipGroup, "Career")
 
+    expect(aside.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(aside.querySelector('[role="group"][aria-label="Show"]')).toBeNull()
+    expect(
+      aside.querySelector('a[data-testid="discovery-my-events-link"]')?.getAttribute("href"),
+    ).toBe("/workspace/events")
+
+    expect(allChip.querySelector(".tabular-nums").textContent).toBe("11")
     expect(examChip.querySelector(".tabular-nums").textContent).toBe("7")
-    expect(aside.querySelectorAll(".tabular-nums")[1].textContent).toBe("7")
-    expect(aside.querySelectorAll(".tabular-nums")[2].textContent).toBe("4")
-    expect(examCheckbox.checked).toBe(false)
+    expect(careerChip.querySelector(".tabular-nums").textContent).toBe("4")
+    expect(examChip.getAttribute("aria-pressed")).toBe("false")
 
     act(() => examChip.click())
     expect(examChip.getAttribute("aria-pressed")).toBe("true")
-    expect(examCheckbox.checked).toBe(true)
     expect(mocks.discoverArgs.topicSlugs).toEqual(["exam-prep"])
-    expect(aside.querySelectorAll(".tabular-nums")[2].textContent).toBe("4")
+    expect(careerChip.querySelector(".tabular-nums").textContent).toBe("4")
 
-    act(() => careerCheckbox.click())
-    expect(findBtn(chipGroup, "Career").getAttribute("aria-pressed")).toBe("true")
+    act(() => careerChip.click())
+    expect(careerChip.getAttribute("aria-pressed")).toBe("true")
     expect(mocks.discoverArgs.topicSlugs).toEqual(["exam-prep", "career"])
+
+    act(() => allChip.click())
+    expect(mocks.discoverArgs.topicSlugs).toBeUndefined()
   })
 
   it("renders valid ThumbnailUrl and switches to clean fallback tile when missing or image error fires", () => {
@@ -470,7 +489,11 @@ describe("CalendarPage Event Discovery", () => {
     act(() => findBtn(mounted.container, "Filters").click())
     const dialog = mounted.container.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
-    expect(dialog.querySelectorAll('input[type="checkbox"]')).toHaveLength(2)
+    expect(dialog.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(dialog.querySelector('section[aria-label="Browse by date"]')).not.toBeNull()
+    expect(
+      dialog.querySelector('a[data-testid="discovery-my-events-link"]')?.getAttribute("href"),
+    ).toBe("/workspace/events")
 
     act(() => dialog.querySelector('button[aria-label="Close filters"]').click())
     expect(mounted.container.querySelector('[role="dialog"]')).toBeNull()
@@ -503,7 +526,7 @@ describe("CalendarPage Event Discovery", () => {
     expect(mounted.container.textContent).not.toContain("Stale Event")
   })
 
-  it("wires keyword search, format pills, location, price radios, and sort into the discovery query", () => {
+  it("wires keyword search, format pills, location visibility, header price select, and sort into the discovery query", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
     expect(mocks.discoverArgs).toMatchObject({ community: "en", sort: "soonest", page: 1, pageSize: 24 })
@@ -524,8 +547,12 @@ describe("CalendarPage Event Discovery", () => {
         .click()
     act(() => clickFormat("Online"))
     expect(mocks.discoverArgs.format).toBe("online")
+    expect(container.querySelector('select[aria-label="In-person location"]')).toBeNull()
+
     act(() => clickFormat("In person"))
     expect(mocks.discoverArgs.format).toBe("in_person")
+    expect(container.querySelector('select[aria-label="In-person location"]')).not.toBeNull()
+
     act(() => clickFormat("All formats"))
     expect(mocks.discoverArgs.format).toBeUndefined()
 
@@ -538,16 +565,34 @@ describe("CalendarPage Event Discovery", () => {
     expect(mocks.discoverArgs.format).toBeUndefined()
     expect(mocks.discoverArgs.q).toBe("HSK")
 
+    act(() => clickFormat("Online"))
+    expect(mocks.discoverArgs.cityId).toBeUndefined()
+    expect(container.querySelector('select[aria-label="In-person location"]')).toBeNull()
+    act(() => clickFormat("All formats"))
+
     const aside = container.querySelector("aside")
-    act(() => aside.querySelector('input[type="radio"][value="free"]').click())
+    expect(aside.querySelector('input[type="radio"]')).toBeNull()
+
+    const priceSelect = container.querySelector('select[aria-label="Price"]')
+    const sortSelect = container.querySelector('select[aria-label="Sort by"]')
+    expect(priceSelect).not.toBeNull()
+    expect(sortSelect).not.toBeNull()
+    expect(priceSelect.closest("label")?.parentElement).toBe(sortSelect.closest("label")?.parentElement)
+
+    const changePrice = (value) => {
+      act(() => {
+        setNativeValue(priceSelect, value)
+        priceSelect.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+    }
+    changePrice("free")
     expect(mocks.discoverArgs.price).toBe("free")
-    act(() => aside.querySelector('input[type="radio"][value="paid"]').click())
+    changePrice("paid")
     expect(mocks.discoverArgs.price).toBe("paid")
-    act(() => aside.querySelector('input[type="radio"][value="all"]').click())
+    changePrice("all")
     expect(mocks.discoverArgs.price).toBeUndefined()
 
     const changeSort = (value) => {
-      const sortSelect = container.querySelector('select[aria-label="Sort by"]')
       act(() => {
         setNativeValue(sortSelect, value)
         sortSelect.dispatchEvent(new Event("change", { bubbles: true }))
@@ -611,9 +656,9 @@ describe("CalendarPage Event Discovery", () => {
     expect(container.querySelector('input[type="search"]').value).toBe("HSK")
     expect(formatBtn("In person").getAttribute("aria-pressed")).toBe("true")
     expect(container.querySelector('select[aria-label="In-person location"]').value).toBe("2")
-    const aside = container.querySelector("aside")
-    expect(aside.querySelectorAll('input[type="checkbox"]')[0].checked).toBe(true)
-    expect(aside.querySelector('input[type="radio"][value="free"]').checked).toBe(true)
+    const chipGroup = container.querySelector('[role="group"][aria-label="Topics"]')
+    expect(findBtn(chipGroup, "Exam Prep").getAttribute("aria-pressed")).toBe("true")
+    expect(container.querySelector('select[aria-label="Price"]').value).toBe("free")
     expect(container.querySelector('select[aria-label="Sort by"]').value).toBe("newest")
     expect(mocks.discoverOptions?.skip).toBeFalsy()
     expect(mocks.discoverArgs).toMatchObject({ community: "en", ...hydrated, page: 1, pageSize: 24 })
@@ -621,12 +666,12 @@ describe("CalendarPage Event Discovery", () => {
     expect(modalOccurrence()).toBe("99")
 
     act(() => formatBtn("Online").click())
-    expect(mocks.discoverArgs).toMatchObject({ ...hydrated, format: "online" })
+    expect(mocks.discoverArgs).toMatchObject({ ...hydrated, format: "online", cityId: undefined })
     expect(modalOccurrence()).toBe("99")
 
     act(() => container.querySelector('[data-testid="close-detail-modal"]').click())
     expect(container.querySelector('[data-testid="event-detail-modal"]')).toBeNull()
-    expect(mocks.discoverArgs).toMatchObject({ ...hydrated, format: "online" })
+    expect(mocks.discoverArgs).toMatchObject({ ...hydrated, format: "online", cityId: undefined })
 
     const clearBtn = Array.from(
       container.querySelector('[role="region"][aria-label="Active filters"]').querySelectorAll("button"),
@@ -704,79 +749,40 @@ describe("CalendarPage Event Discovery", () => {
     expect(card.querySelector('button[aria-label="Remove from saved"]')).not.toBeNull()
   })
 
-  it("gates Show: Saved for guests with a sign-in prompt and skips the discovery query", () => {
+  it("shows legacy-show-guest-banner for guest ?show=saved on Discovery without skipping discovery", () => {
     mocks.isAuthenticated = false
     mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=saved")
-    expect(mocks.discoverOptions?.skip).toBe(true)
-    expect(mocks.discoverArgs.show).toBe("saved")
-    expect(mounted.container.textContent).toContain(enCalendar.discovery.savedSignInTitle)
-    expect(mounted.container.textContent).toContain(enCalendar.discovery.savedSignInSubtitle)
-    expect(mounted.container.textContent).not.toContain("HSK Prep Night")
+    expect(mocks.discoverOptions?.skip).toBeFalsy()
+    expect(mocks.discoverArgs.show).toBeUndefined()
+    expect(mounted.container.textContent).toContain("HSK Prep Night")
 
-    const signInBtn = findBtn(mounted.container, enCalendar.discovery.signInButton)
+    const banner = mounted.container.querySelector('[data-testid="legacy-show-guest-banner"]')
+    expect(banner).not.toBeNull()
+    expect(banner.textContent).toContain(enCalendar.discovery.savedSignInTitle)
+    expect(banner.textContent).toContain(enCalendar.discovery.legacyShowSavedBanner)
+    expect(banner.querySelector('a[href="/workspace/events?filter=type:saved"]')).not.toBeNull()
+
+    const signInBtn = findBtn(banner, enCalendar.discovery.signInButton)
     expect(signInBtn).not.toBeUndefined()
     act(() => signInBtn.click())
-    expect(mocks.openAuthModal).toHaveBeenCalledWith("login", "/en/cat-speak/calendar?show=saved")
+    expect(mocks.openAuthModal).toHaveBeenCalledWith("login", "/workspace/events?filter=type:saved")
 
-    cleanupMount(mounted)
-    mounted = null
-    mocks.openAuthModal.mockReset()
-    mounted = mountRoute(<CalendarPage />)
-    const showGroup = mounted.container
-      .querySelector("aside")
-      .querySelector('[role="group"][aria-label="Show"]')
-    const savedBtn = Array.from(showGroup.querySelectorAll("button")).find(
-      (b) => b.textContent.trim() === enCalendar.discovery.show.saved,
-    )
-    act(() => savedBtn.click())
-    expect(mocks.discoverArgs.show).toBe("saved")
-    expect(mocks.discoverOptions?.skip).toBe(true)
-    expect(mocks.openAuthModal.mock.calls[0]?.[0]).toBe("login")
-    expect(mounted.container.textContent).toContain(enCalendar.discovery.savedSignInTitle)
+    const dismissBtn = banner.querySelector(`button[aria-label="${enCalendar.discovery.legacyShowViewAll}"]`)
+    expect(dismissBtn).not.toBeNull()
+    act(() => dismissBtn.click())
+    expect(mounted.container.querySelector('[data-testid="legacy-show-guest-banner"]')).toBeNull()
   })
 
-  it("shows saved upcoming and ended events at the tail for authenticated users with working unsave", async () => {
+  it("redirects authenticated ?show=saved to /workspace/events?filter=type:saved and skips discovery query", () => {
     mocks.isAuthenticated = true
-    mocks.discoverData = {
-      events: [
-        { eventId: 301, occurrenceId: 401, title: "Upcoming Saved", startTime: "2026-12-25T10:00:00Z", isSaved: true, isOnline: true },
-        { eventId: 302, occurrenceId: 402, title: "Ended Saved", startTime: "2026-12-10T10:00:00Z", isSaved: true, isEnded: true, isOnline: false, location: "Hanoi" },
-      ],
-      total: 2,
-      hasMore: false,
-      topicFacets: { all: 2 },
-    }
     mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=saved")
-    const { container } = mounted
-    expect(mocks.discoverOptions?.skip).toBeFalsy()
-    expect(mocks.discoverArgs.show).toBe("saved")
-    expect(container.textContent).not.toContain(enCalendar.discovery.savedSignInTitle)
-    expect(container.textContent).toContain("Upcoming Saved")
-    const endedSection = container.querySelector('section[aria-label="Ended"]')
-    expect(endedSection).not.toBeNull()
-    expect(endedSection.textContent).toContain("Ended Saved")
-    expect(endedSection.textContent).toContain(enCalendar.discovery.endedBadge)
-    expect(endedSection.textContent).not.toContain("Upcoming Saved")
-
-    const upcomingCard = findEventCard(container, "Upcoming Saved")
-    const unsaveBtn = upcomingCard.querySelector('button[aria-label="Remove from saved"]')
-    expect(unsaveBtn).not.toBeNull()
-    expect(unsaveBtn.getAttribute("aria-pressed")).toBe("true")
-    await act(async () => { unsaveBtn.click() })
-    expect(mocks.deleteEventBookmark).toHaveBeenCalledWith(301)
-    expect(
-      findEventCard(container, "Upcoming Saved").querySelector('button[aria-label="Save event"]'),
-    ).not.toBeNull()
-
-    cleanupMount(mounted)
-    mounted = null
-    mocks.discoverData = { events: [], total: 0, hasMore: false, topicFacets: {} }
-    mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=saved")
-    expect(mounted.container.textContent).toContain(enCalendar.discovery.emptySavedTitle)
-    expect(mounted.container.textContent).toContain(enCalendar.discovery.emptySavedSubtitle)
+    expect(mocks.discoverOptions?.skip).toBe(true)
+    expect(mounted.container.querySelector('[data-testid="workspace-redirect"]')?.textContent).toBe(
+      "/workspace/events?filter=type:saved",
+    )
   })
 
-  it("opens the mobile filter drawer with Show/Price controls and locks then restores body scroll", () => {
+  it("opens the mobile filter drawer with mini-calendar and My Events link without Show/Price controls and locks then restores body scroll", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
     expect(document.body.style.overflow).toBe("")
@@ -785,24 +791,12 @@ describe("CalendarPage Event Discovery", () => {
     expect(dialog).not.toBeNull()
     expect(document.body.style.overflow).toBe("hidden")
 
-    const showGroup = dialog.querySelector('[role="group"][aria-label="Show"]')
-    expect(showGroup).not.toBeNull()
-    expect(Array.from(showGroup.querySelectorAll("button")).map((b) => b.textContent.trim())).toEqual([
-      enCalendar.discovery.show.all,
-      enCalendar.discovery.show.registered,
-      enCalendar.discovery.show.saved,
-    ])
-    const priceFieldset = dialog.querySelector("fieldset")
-    expect(priceFieldset).not.toBeNull()
-    expect(priceFieldset.textContent).toContain(enCalendar.discovery.priceHeading)
-    expect(priceFieldset.textContent).toContain(enCalendar.discovery.price.free)
-    expect(priceFieldset.textContent).toContain(enCalendar.discovery.price.paid)
-
-    const freeRadio = dialog.querySelector('input[type="radio"][value="free"]')
-    expect(freeRadio).not.toBeNull()
-    act(() => freeRadio.click())
-    expect(mocks.discoverArgs.price).toBe("free")
-    expect(dialog.querySelector('input[type="radio"][value="free"]').checked).toBe(true)
+    expect(dialog.querySelector('[role="group"][aria-label="Show"]')).toBeNull()
+    expect(dialog.querySelector("fieldset")).toBeNull()
+    expect(dialog.querySelector('section[aria-label="Browse by date"]')).not.toBeNull()
+    expect(
+      dialog.querySelector('a[data-testid="discovery-my-events-link"]')?.getAttribute("href"),
+    ).toBe("/workspace/events")
 
     act(() => dialog.querySelector('button[aria-label="Close filters"]').click())
     expect(container.querySelector('[role="dialog"]')).toBeNull()
@@ -851,8 +845,15 @@ describe("CalendarPage Event Discovery", () => {
       expect(mocks.countsArgs).not.toHaveProperty("date")
 
       const dateSelect = container.querySelector('select[aria-label="Date"]')
-      expect(dateSelect.value).toBe("2026-12-22")
-      expect(dateSelect.selectedOptions[0].textContent).toContain("(from calendar)")
+      expect(Array.from(dateSelect.options).map((o) => o.value)).toEqual([
+        "",
+        "today",
+        "tomorrow",
+        "this_weekend",
+        "this_week",
+        "next_week",
+      ])
+      expect(dateSelect.value).toBe("")
 
       expect(container.textContent).toContain(enCalendar.discovery.browsingByDate)
       expect(container.textContent).toContain("Tuesday, December 22")
@@ -916,7 +917,7 @@ describe("CalendarPage Event Discovery", () => {
       expect(findBtn(container, enCalendar.discovery.allDates)).toBeUndefined()
     })
 
-    it("wires Show: Registered for authenticated users with CONFIRMED/WAITLISTED badges and calendar markers", () => {
+    it("renders CONFIRMED/WAITLISTED badges and mini-calendar markers for authenticated users and redirects ?show=registered", () => {
       mocks.isAuthenticated = true
       mocks.countsData = {
         counts: [
@@ -953,19 +954,10 @@ describe("CalendarPage Event Discovery", () => {
       mounted = mountRoute(<CalendarPage />)
       const { container } = mounted
       const aside = container.querySelector("aside")
-      const showGroup = aside.querySelector('[role="group"][aria-label="Show"]')
-      const registeredBtn = Array.from(showGroup.querySelectorAll("button")).find(
-        (b) => b.textContent.trim() === enCalendar.discovery.show.registered,
-      )
-
-      act(() => registeredBtn.click())
-
-      expect(mocks.discoverArgs.show).toBe("registered")
-      expect(mocks.countsArgs.show).toBe("registered")
-      expect(container.querySelector("h1").textContent).toBe(enCalendar.discovery.registeredTitle)
+      expect(aside.querySelector('[role="group"][aria-label="Show"]')).toBeNull()
       expect(
-        container.querySelector('[role="region"][aria-label="Active filters"]').textContent,
-      ).toContain(enCalendar.discovery.registeredOnlyChip)
+        aside.querySelector('a[data-testid="discovery-my-events-link"]')?.getAttribute("href"),
+      ).toBe("/workspace/events")
 
       const confirmedCard = findEventCard(container, "Confirmed Meetup")
       expect(confirmedCard.textContent).toContain("Registered")
@@ -980,54 +972,53 @@ describe("CalendarPage Event Discovery", () => {
       expect(
         aside.querySelector('button[data-date="2026-12-20"] [data-marker="waitlisted"]'),
       ).not.toBeNull()
+
+      cleanupMount(mounted)
+      mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=registered")
+      expect(mocks.discoverOptions?.skip).toBe(true)
+      expect(mounted.container.querySelector('[data-testid="workspace-redirect"]')?.textContent).toBe(
+        "/workspace/events?filter=type:registered",
+      )
     })
 
-    it("gates Show: Registered for guests with a sign-in prompt and skips both discovery and daily-counts queries", () => {
+    it("shows legacy-show-guest-banner for guest ?show=registered on Discovery without skipping discovery", () => {
       mocks.isAuthenticated = false
       mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=registered")
 
-      expect(mocks.discoverOptions?.skip).toBe(true)
-      expect(mocks.countsOptions?.skip).toBe(true)
-      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInTitle)
-      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInSubtitle)
-      expect(mounted.container.textContent).not.toContain("HSK Prep Night")
+      expect(mocks.discoverOptions?.skip).toBeFalsy()
+      expect(mocks.countsOptions?.skip).toBeFalsy()
+      expect(mounted.container.textContent).toContain("HSK Prep Night")
 
-      const signInBtn = findBtn(mounted.container, enCalendar.discovery.signInButton)
+      const banner = mounted.container.querySelector('[data-testid="legacy-show-guest-banner"]')
+      expect(banner).not.toBeNull()
+      expect(banner.textContent).toContain(enCalendar.discovery.registeredSignInTitle)
+      expect(banner.textContent).toContain(enCalendar.discovery.legacyShowRegisteredBanner)
+      expect(banner.querySelector('a[href="/workspace/events?filter=type:registered"]')).not.toBeNull()
+
+      const signInBtn = findBtn(banner, enCalendar.discovery.signInButton)
       act(() => signInBtn.click())
       expect(mocks.openAuthModal).toHaveBeenCalledWith(
         "login",
-        "/en/cat-speak/calendar?show=registered",
+        "/workspace/events?filter=type:registered",
       )
 
-      cleanupMount(mounted)
-      mounted = null
-      mocks.openAuthModal.mockReset()
-      mounted = mountRoute(<CalendarPage />)
-      const showGroup = mounted.container
-        .querySelector("aside")
-        .querySelector('[role="group"][aria-label="Show"]')
-      const registeredBtn = Array.from(showGroup.querySelectorAll("button")).find(
-        (b) => b.textContent.trim() === enCalendar.discovery.show.registered,
-      )
-      act(() => registeredBtn.click())
-      expect(mocks.discoverOptions?.skip).toBe(true)
-      expect(mocks.countsOptions?.skip).toBe(true)
-      expect(mocks.openAuthModal).toHaveBeenCalledWith(
-        "login",
-        "/en/cat-speak/calendar?show=registered",
-      )
+      const dismissBtn = banner.querySelector(`button[aria-label="${enCalendar.discovery.legacyShowViewAll}"]`)
+      expect(dismissBtn).not.toBeNull()
+      act(() => dismissBtn.click())
+      expect(mounted.container.querySelector('[data-testid="legacy-show-guest-banner"]')).toBeNull()
     })
 
-    it("falls back to the Frame A4 Sign-In Prompt instead of an error card when show=registered gets 401 on a stale session", () => {
+    it("redirects authenticated ?show=registered to /workspace/events?filter=type:registered even when discovery has a 401 error", () => {
       mocks.isAuthenticated = true
       mocks.discoverIsError = true
       mocks.discoverError = { status: 401 }
 
       mounted = mountRoute(<CalendarPage />, "/en/cat-speak/calendar?show=registered")
 
-      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInTitle)
-      expect(mounted.container.textContent).toContain(enCalendar.discovery.registeredSignInSubtitle)
-      expect(findBtn(mounted.container, enCalendar.discovery.signInButton)).not.toBeUndefined()
+      expect(mocks.discoverOptions?.skip).toBe(true)
+      expect(mounted.container.querySelector('[data-testid="workspace-redirect"]')?.textContent).toBe(
+        "/workspace/events?filter=type:registered",
+      )
       expect(mounted.container.textContent).not.toContain(enCalendar.discovery.errorTitle)
     })
 
@@ -1038,10 +1029,19 @@ describe("CalendarPage Event Discovery", () => {
       const aside = mounted.container.querySelector("aside")
       const miniCalText = aside.querySelector('section[aria-label="Browse by date"]').textContent
       expect(miniCalText).toContain(formatMonthYearLabel(2026, 11, "vi"))
+      expect(miniCalText).toContain(formatShortDateLabel("2026-12-25", "vi"))
       expect(miniCalText).not.toContain("Dec 2026")
 
       const dateSelect = mounted.container.querySelector('select[aria-label="Date"]')
-      expect(dateSelect.selectedOptions[0].textContent).toContain(formatShortDateLabel("2026-12-25", "vi"))
+      expect(dateSelect.value).toBe("")
+      expect(Array.from(dateSelect.options).map((o) => o.value)).toEqual([
+        "",
+        "today",
+        "tomorrow",
+        "this_weekend",
+        "this_week",
+        "next_week",
+      ])
 
       const chipGroup = mounted.container.querySelector('[role="group"][aria-label="Topics"]')
       expect(findBtn(chipGroup, "Exam Prep").textContent).toContain("IELTS / TOEFL")

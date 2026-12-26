@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { MapPin, Search, SlidersHorizontal, Video, X } from "lucide-react";
 
-import { formatShortDateLabel, isIsoDateKey } from "../utils/discoveryDateUtils";
 import {
   getTopicLabel,
   getTopicSubtitle,
@@ -36,6 +35,16 @@ const DATE_PRESET_FALLBACK_LABELS = {
   thisWeek: "This week",
   nextWeek: "Next week",
 };
+
+const QUICK_DATE_PRESETS = [
+  ["", "any"],
+  ["today", "today"],
+  ["tomorrow", "tomorrow"],
+  ["this_weekend", "thisWeekend"],
+  ["this_week", "thisWeek"],
+  ["next_week", "nextWeek"],
+];
+const QUICK_DATE_VALUES = new Set(QUICK_DATE_PRESETS.map(([value]) => value));
 
 export const DiscoveryActiveFilterChips = ({
   chips = [],
@@ -116,7 +125,6 @@ const DiscoveryTopicChips = ({
   onOpenMobileFilters,
   activeFilterCount = 0,
   lang,
-  dateLang,
   t,
   searchQuery = "",
   onSearchSubmit,
@@ -156,27 +164,14 @@ const DiscoveryTopicChips = ({
       ? translated
       : fallbackLabel;
   };
-  const selectedDateValue = typeof dateValue === "string" ? dateValue : "";
-  const dateShortLabel = isIsoDateKey(selectedDateValue) ? formatShortDateLabel(selectedDateValue, dateLang || lang) : "";
-  const datePresetOptions = [
-    ["", "any"], ["today", "today"], ["tomorrow", "tomorrow"],
-    ["this_weekend", "thisWeekend"], ["this_week", "thisWeek"], ["next_week", "nextWeek"],
-  ].map(([value, key]) => ({ value, label: readDateLabel(key, key) }));
-  if (dateShortLabel) {
-    const dateFromCalendarFallback = `${dateShortLabel} (from calendar)`;
-    const rawDateFromCalendarLabel = datePresets.fromCalendar ||
-      translateKey(
-        t,
-        "calendar.discovery.datePresets.fromCalendar",
-        { date: dateShortLabel },
-        dateFromCalendarFallback,
-      );
-    const dateFromCalendarLabel =
-      typeof rawDateFromCalendarLabel === "string" && rawDateFromCalendarLabel.trim()
-        ? rawDateFromCalendarLabel.replace(/\{\{date\}\}/g, dateShortLabel)
-        : dateFromCalendarFallback;
-    datePresetOptions.push({ value: selectedDateValue, label: dateFromCalendarLabel });
-  }
+  const rawDateValue = typeof dateValue === "string" ? dateValue : "";
+  const selectedDateValue = QUICK_DATE_VALUES.has(rawDateValue)
+    ? rawDateValue
+    : "";
+  const datePresetOptions = QUICK_DATE_PRESETS.map(([value, key]) => ({
+    value,
+    label: readDateLabel(key, key),
+  }));
   const formatLabel = discovery.formatPlaceholder || "Format";
   const formatAll = discovery.format?.all || "All formats";
   const formatOnline = discovery.format?.online || "Online";
@@ -267,33 +262,35 @@ const DiscoveryTopicChips = ({
           </button>
         </div>
 
-        <div className="flex min-h-[52px] shrink-0 flex-col justify-center gap-0.5 rounded-none px-4 py-2.5 transition-shadow focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:focus-within:ring-red-400 lg:w-[180px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
-          <span
-            aria-hidden="true"
-            className="text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
-          >
-            {locationLabel}
-          </span>
-          <select
-            aria-label={locationLabel}
-            value={selectedCityId}
-            onChange={(event) => onCityChange?.(event.target.value)}
-            className="h-7 w-full bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 dark:text-neutral-100"
-          >
-            <option value="" className={OPTION_CLASSES}>
-              {allLocationsLabel}
-            </option>
-            {normalizedCities.map((city) => (
-              <option
-                key={city.value}
-                value={city.value}
-                className={OPTION_CLASSES}
-              >
-                {city.label}
+        {activeFormat !== "online" && (
+          <div className="flex min-h-[52px] shrink-0 flex-col justify-center gap-0.5 rounded-none px-4 py-2.5 transition-shadow focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:focus-within:ring-red-400 lg:w-[180px] lg:border-l lg:border-neutral-200 dark:lg:border-neutral-800">
+            <span
+              aria-hidden="true"
+              className="text-[10px] font-bold uppercase leading-none tracking-wider text-neutral-500 dark:text-neutral-400"
+            >
+              {locationLabel}
+            </span>
+            <select
+              aria-label={locationLabel}
+              value={selectedCityId}
+              onChange={(event) => onCityChange?.(event.target.value)}
+              className="h-7 w-full bg-transparent py-0 pr-6 text-sm font-semibold leading-normal text-neutral-900 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 dark:text-neutral-100"
+            >
+              <option value="" className={OPTION_CLASSES}>
+                {allLocationsLabel}
               </option>
-            ))}
-          </select>
-        </div>
+              {normalizedCities.map((city) => (
+                <option
+                  key={city.value}
+                  value={city.value}
+                  className={OPTION_CLASSES}
+                >
+                  {city.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="flex min-h-[52px] shrink-0 flex-col justify-center gap-0.5 rounded-none border-t border-neutral-200 px-4 py-2.5 transition-shadow focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:border-neutral-800 dark:focus-within:ring-red-400 lg:w-[225px] lg:border-t-0 lg:border-l">
           <span

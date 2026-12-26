@@ -283,7 +283,7 @@ const EventDetailBody = ({ ev, onSelectOccurrence }) => {
                       size={30}
                     />
                     <span className="shrink-0 text-xs font-medium text-[var(--cath-red-accessible)] dark:text-red-400">
-                      • {cal.instructor || "Giảng viên"}
+                      • {cal.instructor || "Giáo viên"}
                     </span>
                   </div>
                 )}

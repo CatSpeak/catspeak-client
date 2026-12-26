@@ -551,7 +551,7 @@ describe("MyCalendarView", () => {
 
     expect(aside.querySelector('button[aria-label="Quay lại"]')).toBeTruthy()
     expect(aside.textContent).toContain("Minh")
-    expect(aside.textContent).toContain("Giảng viên")
+    expect(aside.textContent).toContain("Giáo viên")
 
     act(() => {
       aside.querySelector('button[aria-label="Quay lại"]').click()

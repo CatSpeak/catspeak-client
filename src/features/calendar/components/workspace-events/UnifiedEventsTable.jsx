@@ -339,7 +339,7 @@ const UnifiedEventsTable = memo(function UnifiedEventsTable({
             : []),
           { cls: "rounded-full bg-amber-400 dark:bg-amber-500", label: cal.workspaceLegendRegistered || "Sự kiện đã đăng ký" },
           { cls: "rounded-sm border border-dashed border-amber-500", label: cal.workspaceLegendWaitlisted || "Danh sách chờ" },
-          { cls: "rounded-full bg-blue-600 dark:bg-blue-400", label: cal.workspaceLegendSaved || "Đã lưu" },
+          { cls: "rounded-full bg-blue-600 dark:bg-blue-400", label: cal.workspaceLegendSaved || "Đã lưu (chưa đăng ký)" },
         ].map((leg) => (
           <span key={leg.label} className="inline-flex items-center gap-2">
             <span className={`w-2.5 h-2.5 ${leg.cls}`} aria-hidden="true" />

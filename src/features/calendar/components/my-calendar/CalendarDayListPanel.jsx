@@ -23,7 +23,7 @@ const CalendarDayListPanel = ({
   const dateLabel = buildDayListDateLabel(dateStr, locale, t);
   const closeLabel = t.workspaceDayListClose || "Đóng danh sách ngày";
   const organizerLabel = t.workspaceOrganizerLabel || "Người tổ chức";
-  const teacherBadgeLabel = t.workspaceTeacherBadge || "Giảng viên";
+  const teacherBadgeLabel = t.workspaceTeacherBadge || "Giáo viên";
 
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-200 dark:bg-[#1A1A1A] dark:ring-zinc-800">

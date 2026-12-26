@@ -224,7 +224,7 @@ const CalendarDetailPanel = ({
               {event.creatorName}
             </span>
             {event.creatorIsTeacher === true && (
-              <span> • {t.workspaceTeacherBadge || "Giảng viên"}</span>
+              <span> • {t.workspaceTeacherBadge || "Giáo viên"}</span>
             )}
           </p>
         )}

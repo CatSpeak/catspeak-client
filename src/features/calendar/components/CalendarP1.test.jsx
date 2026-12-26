@@ -102,10 +102,6 @@ vi.mock("@/features/calendar/components/EventDetailModal/index", () => ({
   ),
 }))
 
-vi.mock("@/features/calendar/components/CreateEventPermissionModal", () => ({
-  default: ({ open }) => (open ? <div data-testid="permission-modal" /> : null),
-}))
-
 import CalendarPage from "../pages/CalendarPage"
 
 const mount = (entry = "/cat-speak/calendar") => {
@@ -189,24 +185,24 @@ describe("CalendarPage P1 navigation", () => {
     container.remove()
   })
 
-  it("enforces Teacher gating on Create Event", () => {
+  it("shows Create Event CTA only to authenticated approved Teachers", () => {
     const guest = mount("/en/cat-speak/calendar")
-    act(() => guest.container.querySelector('button[aria-label="Create Event"]').click())
-    expect(state.openAuthModal).toHaveBeenCalledWith("login")
+    expect(guest.container.querySelector('button[aria-label="Create Event"]')).toBeNull()
     act(() => guest.root.unmount())
     guest.container.remove()
 
     state.isAuthenticated = true
     state.isTeacher = false
     const student = mount("/en/cat-speak/calendar")
-    act(() => student.container.querySelector('button[aria-label="Create Event"]').click())
-    expect(student.container.querySelector('[data-testid="permission-modal"]')).not.toBeNull()
+    expect(student.container.querySelector('button[aria-label="Create Event"]')).toBeNull()
     act(() => student.root.unmount())
     student.container.remove()
 
     state.isTeacher = true
     const teacher = mount("/en/cat-speak/calendar")
-    act(() => teacher.container.querySelector('button[aria-label="Create Event"]').click())
+    const createBtn = teacher.container.querySelector('button[aria-label="Create Event"]')
+    expect(createBtn).not.toBeNull()
+    act(() => createBtn.click())
     expect(state.navigate).toHaveBeenCalledWith("/en/cat-speak/calendar/create", {
       state: { from: "/en/cat-speak/calendar", fromCommunityCalendar: true },
     })
