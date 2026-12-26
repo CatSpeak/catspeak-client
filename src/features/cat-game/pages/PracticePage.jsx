@@ -13,6 +13,8 @@ import { REVIEW_RULES, activeReview, isDue, masteredCount } from "../utils/revie
 import Cat from "../components/Cat"
 import TabHint from "../components/TabHint"
 import useServerReviewBank from "../hooks/useServerReviewBank"
+import ServerDrillList from "../components/review/ServerDrillList"
+import { isServerMode } from "../utils/catGameServer"
 
 const badge = (n, cap) => (n > cap ? `${cap}+` : n || "")
 
@@ -77,7 +79,9 @@ const PracticePage = () => {
   }, [bank, today, state, lang, lessonsOf, server, total])
 
   const session = (mode) => playPath(lang, "practice", mode)
-  const canWeak = counts.mistakes > 0 || counts.mixed > 0
+  // Chế độ API: bỏ các lượt lấy câu tại chỗ (Từ vựng, Nghe, Nói), Nhiệm vụ đời thực và Radio.
+  const local = !isServerMode(state)
+  const canWeak = counts.mistakes > 0 || (local && counts.mixed > 0)
 
   return (
     <div className="flex flex-col gap-6">
@@ -111,13 +115,15 @@ const PracticePage = () => {
         </h2>
         <div className="grid gap-3 md:grid-cols-2">
           <HubRow to={learnPath(lang, "ai")} title={p.ai.title} sub={p.ai.sub} icon={MessageCircle} color="#ffb020" />
-          <HubRow
-            to={practicePath(lang, "missions")}
-            title={p.missions.title}
-            sub={p.missions.sub}
-            icon={MapPinned}
-            color="#2bb673"
-          />
+          {local && (
+            <HubRow
+              to={practicePath(lang, "missions")}
+              title={p.missions.title}
+              sub={p.missions.sub}
+              icon={MapPinned}
+              color="#2bb673"
+            />
+          )}
         </div>
       </section>
 
@@ -131,18 +137,21 @@ const PracticePage = () => {
             ["words", Layers, "#1cb0f6", counts.words, 30],
             ["listen", Headphones, "#1899d6", counts.listen, 30],
             ["speak", Mic, "#2bb673", counts.speak, 30],
-          ].map(([key, icon, color, n, cap]) => (
-            <li key={key}>
-              <HubRow
-                to={n ? session(key) : ""}
-                title={p.rows[key].title}
-                sub={n ? p.rows[key].sub : p.rows[key].empty}
-                icon={icon}
-                color={color}
-                count={badge(n, cap)}
-              />
-            </li>
-          ))}
+          ]
+            .filter(([key]) => local || key === "mistakes")
+            .map(([key, icon, color, n, cap]) => (
+              <li key={key}>
+                <HubRow
+                  to={n ? session(key) : ""}
+                  title={p.rows[key].title}
+                  sub={n ? p.rows[key].sub : p.rows[key].empty}
+                  icon={icon}
+                  color={color}
+                  count={badge(n, cap)}
+                />
+              </li>
+            ))}
+          {state.source === "server" && <ServerDrillList />}
         </ul>
       </section>
 
@@ -169,20 +178,22 @@ const PracticePage = () => {
         </p>
       </section>
 
-      <section aria-labelledby="practice-collection">
-        <h2 id="practice-collection" className="g-display mb-3 text-lg font-extrabold">
-          {p.groups.collection}
-        </h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          <HubRow
-            to={practicePath(lang, "radio")}
-            title={p.radio.title}
-            sub={p.radio.sub}
-            icon={Radio}
-            color="#ff6b8a"
-          />
-        </div>
-      </section>
+      {local && (
+        <section aria-labelledby="practice-collection">
+          <h2 id="practice-collection" className="g-display mb-3 text-lg font-extrabold">
+            {p.groups.collection}
+          </h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            <HubRow
+              to={practicePath(lang, "radio")}
+              title={p.radio.title}
+              sub={p.radio.sub}
+              icon={Radio}
+              color="#ff6b8a"
+            />
+          </div>
+        </section>
+      )}
     </div>
   )
 }

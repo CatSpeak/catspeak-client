@@ -7,7 +7,7 @@ import ServerErrorCard from "../ServerErrorCard"
 import useLearnText from "../../hooks/useLearnText"
 import useCatGameDispatch from "../../context/useCatGameDispatch"
 import { learnPath } from "../../utils/catGamePaths"
-import { newRequestId } from "../../utils/catGameServer"
+import { newRequestId, sendOnce } from "../../utils/catGameServer"
 import { toQuestion } from "../../utils/serverExercise"
 
 const Screen = ({ children }) => (
@@ -35,7 +35,8 @@ const ServerExerciseSession = ({ start, grade, finish, lang, title, exitTo, prog
   useEffect(() => {
     let alive = true
     requestIds.current[run] = requestIds.current[run] || newRequestId()
-    start(requestIds.current[run])
+    const id = requestIds.current[run]
+    sendOnce(id, () => start(id))
       .then((res) => {
         if (!alive) return
         if (res.hearts) dispatch({ type: "serverHearts", hearts: res.hearts.hearts })

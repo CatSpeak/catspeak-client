@@ -250,6 +250,12 @@ export default {
     },
     practice: {
       title: "Practice",
+      drills: {
+        sub: "{skill} · {focus} · saved to your account",
+        stars: "{n}/3 stars",
+        fresh: "New",
+        session: "Skill practice",
+      },
       weak: {
         title: "Practise weak spots",
         mistakes: "{n} items you often miss",
@@ -904,9 +910,7 @@ export default {
         again: "Play again",
       },
       server: {
-        unsaved: "Not saved",
         noWords: "The server doesn't have enough words for this language and level yet.",
-        playLocal: "Play without saving",
         gone: "This round has expired or already ended on the server.",
         newGame: "New round",
         reward: "+{xp} XP · +{food} fish",
@@ -1028,7 +1032,8 @@ export default {
           chars: "{n} characters · at least {min}",
           earned: "+{n} stars · +{xp} XP · +{food} fish",
           noNewStars: "Saved. No new stars: you already reached this score before.",
-          strokeNote: "Stroke practice isn't saved to the server yet, so this part earns no stars. You can still practise in Writing.",
+          strokeNote:
+            "Stroke practice isn't saved to the server yet, so this part earns no stars. You can still practise in Writing.",
           strokeOpen: "Open Writing",
         },
         heroTitle: "{lang} textbooks",
@@ -1304,6 +1309,44 @@ export default {
         lessonTitle: "Writing · {name}",
         lessonCta: "Practise this lesson's characters",
         lessonCtaMeta: "Written {done}/{total} Chinese characters from the word list",
+        server: {
+          subtitle:
+            "Watch the stroke order, trace it, then write it from memory. Two mistakes or fewer from memory and you know the character.",
+          noSets: "No character sets for this language yet.",
+          variantLabel: "Script",
+          strokes: "{n} strokes",
+          stepsLabel: "Practice step",
+          steps: {
+            demo: "Watch",
+            trace: "Trace",
+            recall: "From memory",
+          },
+          board: "Writing board for {char}",
+          watch: "Watch the order and direction of each stroke.",
+          traced: "All {n} strokes traced. Now try it from memory!",
+          recalled: "All {n} strokes written, no mistakes.",
+          recalledWithMistakes: "All {n} strokes written · {mistakes} mistakes.",
+          mistakes: {
+            reversed: "Wrong direction: start from the other end of the stroke.",
+            short: "Too short, draw it a little longer.",
+            long: "Too long, keep it tighter.",
+            position: "Not quite in place, try again.",
+          },
+          hintShown: "Hint shown.",
+          traceStroke: "Trace stroke {k}/{n}, starting at the red dot.",
+          recallStroke: "Write stroke {k}/{n} without a model.",
+          replay: "Replay",
+          rewrite: "Start over",
+          nextChar: "Next character",
+          saving: "Saving…",
+          notPassed: "A few too many mistakes. Write it from memory with two mistakes or fewer to learn it.",
+          passedReward: "Character learned! +{xp} XP",
+          passedAgain: "Well written! You already got the reward for this one.",
+          noStrokes: "No stroke data for this character yet.",
+          strokeLabel: "Strokes",
+          doneNote: "You know this character. Write it again for practice; it earns no more XP.",
+          passNote: "Write it from memory with two mistakes or fewer to learn it and earn XP the first time.",
+        },
       },
       exam: {
         server: {
@@ -1743,8 +1786,6 @@ export default {
       offline: "Can't reach the server. Check your connection and try again.",
       failed: "The server ran into a problem. Try again in a few minutes.",
       retry: "Try again",
-      playLocal: "Play without saving",
-      playLocalNote: "Without saving, results are kept only until you reload the page.",
     },
   },
 }

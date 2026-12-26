@@ -11,7 +11,7 @@ import { learnPath } from "../utils/catGamePaths"
 import { unitTestKey } from "../utils/catGameState"
 import { buildJumpTest } from "../utils/curriculum"
 import { jumpRange } from "../utils/pathLocks"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 import ServerJumpRun from "../components/path/ServerJumpRun"
 
 /** Số thứ tự unit trong URL: số nguyên không âm, hoặc null. */
@@ -66,7 +66,7 @@ const LocalJumpTestPage = () => {
 const JumpTestPage = () => {
   const { lang, level, unit: unitParam } = useParams()
   const state = useCatGameState()
-  if (!isServerPath(state, lang)) return <LocalJumpTestPage />
+  if (!isServerMode(state)) return <LocalJumpTestPage />
   const unitIndex = unitOf(unitParam)
   if (!isLevel(level) || unitIndex === null) return <Navigate to={learnPath(lang, "path")} replace />
   return <ServerJumpRun lang={lang} level={level} unitIndex={unitIndex} />

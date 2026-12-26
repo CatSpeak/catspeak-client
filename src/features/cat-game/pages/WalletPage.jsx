@@ -7,6 +7,7 @@ import useCatGameState from "../context/useCatGameState"
 import { GAME_RULES } from "../constants/catGame"
 import { todayKey } from "../utils/catGameState"
 import { catGamePath } from "../utils/catGamePaths"
+import { isServerMode } from "../utils/catGameServer"
 import { CoinIcon } from "../components/GameIcons"
 import SectionHeader from "../components/SectionHeader"
 import ExchangePacks from "../components/shop/ExchangePacks"
@@ -108,7 +109,8 @@ const WalletPage = () => {
         <p className="mt-2 max-w-md text-sm text-[var(--g-muted)]">{t.note}</p>
       </section>
 
-      <ExchangePacks headingId="wallet-packs" />
+      {/* API chưa có route đổi CatXu lấy cá: đổi chỉ đổi state local, nên ẩn ở chế độ API. */}
+      {!isServerMode(state) && <ExchangePacks headingId="wallet-packs" />}
 
       <section aria-labelledby="wallet-week" className="g-card p-4">
         <h2 id="wallet-week" className="g-display font-extrabold">

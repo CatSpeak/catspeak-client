@@ -6,6 +6,7 @@ import useLearnText from "../hooks/useLearnText"
 import useLessonLookup from "../hooks/useLessonLookup"
 import useCatGameState from "../context/useCatGameState"
 import { practicePath } from "../utils/catGamePaths"
+import { isServerMode } from "../utils/catGameServer"
 import { todayKey } from "../utils/catGameState"
 import { PRACTICE_FILTERS, practicePool } from "../utils/practicePool"
 import { REVIEW_RULES, pickReview, questionId } from "../utils/reviewBank"
@@ -14,6 +15,8 @@ import ExerciseSession from "../components/exercises/ExerciseSession"
 import LoadState from "../components/LoadState"
 import ServerReviewRun from "../components/review/ServerReviewRun"
 import useServerReviewBank from "../hooks/useServerReviewBank"
+import ServerDrillRun from "../components/review/ServerDrillRun"
+import { useGetSkillDrillsQuery } from "../api/catGameApi"
 
 /** Lượt luyện có tối đa 10 câu ("Luyện điểm yếu", "Lỗi sai"), lượt theo kỹ năng 8 câu (111-cua-hang.js). */
 const LONG = 10
@@ -94,9 +97,16 @@ const LocalPracticeSessionPage = () => {
  */
 const SERVER_REVIEW_MODES = new Set(["review", "mistakes", "due", "all", "area"])
 
-const PracticeSessionPage = () => {
-  const { lang, mode } = useParams()
+/** /:lang/game/play/practice/skill?drill=<id> — bài Luyện kỹ năng của server; tên bài lấy từ danh sách đã tải ở tab Luyện. */
+const DrillSessionPage = ({ lang, drillId }) => {
+  const d = useCatGameText().practice.drills
+  const drill = useGetSkillDrillsQuery({ lang }).data?.items?.find((x) => x.drillId === drillId)
+  return <ServerDrillRun key={drillId} lang={lang} drillId={drillId} title={drill?.titleVi || d.session} />
+}
+
+const ReviewSessionPage = ({ lang, mode }) => {
   const g = useCatGameText()
+  const state = useCatGameState()
   const { server, query, total } = useServerReviewBank(lang)
   const review = server && (SERVER_REVIEW_MODES.has(mode) || (mode === "weak" && total > 0))
   if (!review) {
@@ -107,9 +117,21 @@ const PracticeSessionPage = () => {
           <LoadState />
         </div>
       )
+    if (isServerMode(state)) return <Navigate to={practicePath(lang)} replace />
     return <LocalPracticeSessionPage />
   }
   return <ServerReviewRun lang={lang} title={g.practice.sessions.review} exitTo={practicePath(lang, "review")} />
+}
+
+const PracticeSessionPage = () => {
+  const { lang, mode } = useParams()
+  const [params] = useSearchParams()
+  const state = useCatGameState()
+  if (mode !== "skill") return <ReviewSessionPage lang={lang} mode={mode} />
+  const drillId = Number(params.get("drill"))
+  if (state.source !== "server" || !Number.isInteger(drillId) || drillId <= 0)
+    return <Navigate to={practicePath(lang)} replace />
+  return <DrillSessionPage lang={lang} drillId={drillId} />
 }
 
 export default PracticeSessionPage

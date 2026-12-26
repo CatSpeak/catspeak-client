@@ -11,18 +11,19 @@ import { PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
 import TabHint from "../components/TabHint"
 import ServerSpeakingList from "../components/ServerSpeakingList"
 import useCatGameState from "../context/useCatGameState"
-import { SERVER_SPEAKING_LANGS } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 
 /**
- * Chọn tình huống. Từ `lg`: lưới 2 cột tình huống + cột phải hướng dẫn và ghi chú chế độ kịch bản. Đã đăng nhập (ngôn
- * ngữ trong SERVER_SPEAKING_LANGS) thì có thêm hội thoại lưu ở server ở trên.
+ * Chọn tình huống. Từ `lg`: lưới 2 cột tình huống + cột phải hướng dẫn và ghi chú chế độ kịch bản. Chế độ API chỉ hiện
+ * hội thoại lưu ở server; chế độ tại chỗ chỉ hiện tình huống tại chỗ.
  */
 const AiScenariosPage = () => {
   const { lang } = useParams()
   const g = useLearnText()
   const a = g.ai
   const { scenarios } = useLangData(lang)
-  const server = useCatGameState().source === "server" && SERVER_SPEAKING_LANGS.includes(lang)
+  const state = useCatGameState()
+  const server = isServerMode(state)
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
@@ -35,32 +36,33 @@ const AiScenariosPage = () => {
       {server && <ServerSpeakingList />}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <ul className="grid gap-4 md:grid-cols-2">
-          {scenarios.map((sc, i) => (
-            <li key={sc.id}>
-              <Link
-                to={playPath(lang, "ai", sc.id)}
-                className={`${PANEL} group flex h-full flex-col gap-3 p-5 transition-shadow hover:shadow-md`}
-              >
-                <span className="flex items-center gap-3">
-                  <span
-                    className="flex size-10 items-center justify-center rounded-xl text-white"
-                    style={{ backgroundColor: UNIT_COLORS[i % UNIT_COLORS.length] }}
-                    aria-hidden="true"
-                  >
-                    <MessagesSquare size={20} />
+          {!server &&
+            scenarios.map((sc, i) => (
+              <li key={sc.id}>
+                <Link
+                  to={playPath(lang, "ai", sc.id)}
+                  className={`${PANEL} group flex h-full flex-col gap-3 p-5 transition-shadow hover:shadow-md`}
+                >
+                  <span className="flex items-center gap-3">
+                    <span
+                      className="flex size-10 items-center justify-center rounded-xl text-white"
+                      style={{ backgroundColor: UNIT_COLORS[i % UNIT_COLORS.length] }}
+                      aria-hidden="true"
+                    >
+                      <MessagesSquare size={20} />
+                    </span>
+                    <span>
+                      <span className={`block font-bold ${TEXT_STRONG}`}>{sc.name}</span>
+                      <span className={`text-sm ${TEXT_MUTED}`}>{sc.desc}</span>
+                    </span>
                   </span>
-                  <span>
-                    <span className={`block font-bold ${TEXT_STRONG}`}>{sc.name}</span>
-                    <span className={`text-sm ${TEXT_MUTED}`}>{sc.desc}</span>
+                  <span className="rounded-xl bg-[var(--g-chip)] px-4 py-3 text-sm text-[var(--g-ink)]" lang={lang}>
+                    “{sc.greet[lang]}”
                   </span>
-                </span>
-                <span className="rounded-xl bg-[var(--g-chip)] px-4 py-3 text-sm text-[var(--g-ink)]" lang={lang}>
-                  “{sc.greet[lang]}”
-                </span>
-                <span className="mt-auto text-sm font-semibold text-[var(--g-acc)]">{a.start}</span>
-              </Link>
-            </li>
-          ))}
+                  <span className="mt-auto text-sm font-semibold text-[var(--g-acc)]">{a.start}</span>
+                </Link>
+              </li>
+            ))}
         </ul>
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
           <section className={`${PANEL} p-5`}>

@@ -5,15 +5,6 @@ import { DAILY_GOALS } from "../constants/shop"
 /** Số thứ tự bài tổng kết trong unit của server (CatLearnService.CompleteLessonAsync: LessonNumber == 9). */
 export const SERVER_TEST_LESSON = 9
 
-/** Ngôn ngữ có Lộ trình học lấy từ API. zh, ja chờ seed đủ unit (catspeak-game/ke-hoach-noi-api.md, mục 3.2). */
-export const SERVER_PATH_LANGS = Object.freeze(["en"])
-
-/**
- * Ngôn ngữ có hội thoại luyện nói có lưu ở server. zh, ja chưa bật: server chấm bằng cách tách từ theo dấu cách
- * (CatLearnService.ComputeKeywordOverlapScore), nên câu tiếng Trung, tiếng Nhật chỉ được 0 hoặc 100 điểm.
- */
-export const SERVER_SPEAKING_LANGS = Object.freeze(["en"])
-
 /** Số câu tối đa của một Review Challenge ở server (CatLearnService.StartReviewChallengeAsync: Take(5)). */
 export const SERVER_REVIEW_SIZE = 5
 
@@ -21,13 +12,30 @@ export const SERVER_REVIEW_SIZE = 5
 export const SERVER_REVIEW_MASTERED = 2
 
 /**
- * Lộ trình học của ngôn ngữ này đọc và chấm ở server. Review Bank cũng theo đó: mục ôn ở server chỉ sinh ra từ câu
- * sai trong bài Lộ trình của server.
+ * Game đang chạy bằng API (cờ VITE_FF_GAME_API bật và đã tải xong hồ sơ ở server). Khi đó mọi phần chỉ dùng dữ liệu
+ * từ API, cho cả en, zh, ja; phần chưa có API (Cửa hàng, Phòng mèo, Nhiệm vụ đời thực, Radio, minigame nhóm, giáo
+ * trình và đề tại chỗ) bị ẩn. Tắt cờ thì chỉ chạy dữ liệu tại chỗ, không gọi API game.
  */
-export const isServerPath = (state, lang) => state.source === "server" && SERVER_PATH_LANGS.includes(lang)
+export const isServerMode = (state) => state.source === "server"
 
 /** Mã gửi kèm mỗi lệnh ghi để server không ghi hai lần khi gửi lại (BR-012). Giữ nguyên mã khi thử lại. */
 export const newRequestId = () => crypto.randomUUID()
+
+const pending = new Map()
+
+/**
+ * Gửi `send()` một lần cho mỗi mã đang chờ: lần gọi thứ hai cùng mã khi request trước chưa xong thì dùng lại promise cũ.
+ * Effect mở phiên (bắt đầu bài, ván, phòng thi) chạy hai lần liền trong StrictMode; hai request cùng mã chạy song song
+ * thì server chưa kịp thấy bản ghi của request đầu nên ghi lần nữa và lỗi khóa trùng (500). Xong thì bỏ khỏi danh sách để
+ * bấm thử lại vẫn gửi được.
+ */
+export const sendOnce = (clientRequestId, send) => {
+  if (!pending.has(clientRequestId)) {
+    const promise = send().finally(() => pending.delete(clientRequestId))
+    pending.set(clientRequestId, promise)
+  }
+  return pending.get(clientRequestId)
+}
 
 const minutesForGoal = (xp) => Number(Object.keys(DAILY_GOALS).find((m) => DAILY_GOALS[m] === xp))
 

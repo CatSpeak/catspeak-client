@@ -11,21 +11,42 @@ import useCatGameState from "../context/useCatGameState"
 import SectionHeader from "../components/SectionHeader"
 import { PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
 import TabHint from "../components/TabHint"
+import ServerWriting from "../components/writing/ServerWriting"
 
 const FILTERS = ["all", "todo", "done"]
 
 /**
  * Chọn bộ chữ và chữ cần luyện (prototype: vWriteHome): tab bộ chữ có tiến độ, lọc Tất cả / Chưa viết / Đã viết,
- * lưới 5 → 12 cột. `?set=` giữ bộ đang xem, `?f=` giữ bộ lọc.
+ * lưới 5 → 12 cột. `?set=` giữ bộ đang xem, `?f=` giữ bộ lọc. Đã đăng nhập thì bộ chữ, nét và tiến độ lấy từ server
+ * (ServerWriting); chưa đăng nhập thì dùng bộ chữ tại chỗ, đánh dấu đã viết bằng tay.
  */
 const WritingPage = () => {
   const { lang } = useParams()
   const g = useLearnText()
   const w = g.writing
   const sets = useWritingSets(lang)
-  const written = useCatGameState().written[lang]
+  const state = useCatGameState()
+  const written = state.written[lang]
   const [params, setParams] = useSearchParams()
   if (!isModeAvailable(lang, "writing")) return <Navigate to={learnPath(lang)} replace />
+  const header = (
+    <>
+      <SectionHeader
+        title={g.modes.writing.name}
+        subtitle={state.source === "server" ? w.server.subtitle : w.subtitle}
+        backTo={learnPath(lang)}
+        backLabel={fmt(g.title, { lang: g.langNames[lang] })}
+      />
+      <TabHint id="writing" />
+    </>
+  )
+  if (state.source === "server")
+    return (
+      <div className="flex flex-col gap-5">
+        {header}
+        <ServerWriting />
+      </div>
+    )
 
   const set = sets.find((s) => s.id === params.get("set")) || sets[0]
   const filter = FILTERS.includes(params.get("f")) ? params.get("f") : "all"
@@ -37,13 +58,7 @@ const WritingPage = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionHeader
-        title={g.modes.writing.name}
-        subtitle={w.subtitle}
-        backTo={learnPath(lang)}
-        backLabel={fmt(g.title, { lang: g.langNames[lang] })}
-      />
-      <TabHint id="writing" />
+      {header}
       <div role="tablist" aria-label={w.sets} className="flex flex-wrap gap-2">
         {sets.map((s) => (
           <button

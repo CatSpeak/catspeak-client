@@ -7,6 +7,7 @@ import useCatGameState from "../../context/useCatGameState"
 import useCatGameDispatch from "../../context/useCatGameDispatch"
 import { TET_EVENT } from "../../constants/shop"
 import { dailyOf, todayKey } from "../../utils/catGameState"
+import { isServerMode } from "../../utils/catGameServer"
 import { FishIcon } from "../GameIcons"
 import { Blossom, Goat, Lantern } from "../shop/TetPicture"
 
@@ -88,6 +89,8 @@ const FestiveBanner = ({ lang }) => {
             ? fmt(t.day, { n: 1 - d })
             : ""
   const got = state.lixi === today
+  // Bao lì xì chỉ cộng cá vào state local (API chưa có route nhận lì xì): ẩn ở chế độ API.
+  const lixi = !isServerMode(state)
   const ready = dailyOf(state).xp > 0
 
   const open = () => {
@@ -107,10 +110,10 @@ const FestiveBanner = ({ lang }) => {
           </h2>
           <p className="text-xs opacity-90">{t.greetings}</p>
           <p className="mt-1 text-sm">
-            {when} {got ? t.got : ready ? t.ready : t.learnFirst}
+            {when} {lixi && (got ? t.got : ready ? t.ready : t.learnFirst)}
           </p>
         </div>
-        {!got && (
+        {lixi && !got && (
           <button type="button" className="g-btn is-gold is-small shrink-0" disabled={!ready} onClick={open}>
             {t.open}
           </button>

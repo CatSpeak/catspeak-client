@@ -5,6 +5,8 @@ import useStickyFabOffset from "@/shared/hooks/useStickyFabOffset"
 import { GAME_TABS } from "../constants/catGame"
 import { catGamePath } from "../utils/catGamePaths"
 import useCatGameText from "../hooks/useCatGameText"
+import useCatGameState from "../context/useCatGameState"
+import { isServerMode } from "../utils/catGameServer"
 import {
   CatTabIcon,
   HomeTabIcon,
@@ -14,6 +16,9 @@ import {
   ProgressTabIcon,
   ShopTabIcon,
 } from "./GameIcons"
+
+// Tab chỉ chạy bằng data local (Mèo, Cửa hàng): ẩn ở chế độ API.
+const LOCAL_TABS = ["cat", "shop"]
 
 const TAB_ICONS = {
   home: HomeTabIcon,
@@ -35,6 +40,7 @@ const GameBottomNav = ({ lang }) => {
   const ref = useRef(null)
   const isDesktop = useMediaQuery("(min-width: 1024px)")
   useStickyFabOffset(ref, !isDesktop)
+  const local = !isServerMode(useCatGameState())
 
   return (
     <nav
@@ -43,7 +49,7 @@ const GameBottomNav = ({ lang }) => {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--g-line)] bg-[var(--g-card)] px-1 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] pt-1.5 lg:hidden"
     >
       <ul className="mx-auto flex max-w-xl justify-around">
-        {GAME_TABS.map((tab) => {
+        {GAME_TABS.filter((tab) => local || !LOCAL_TABS.includes(tab.key)).map((tab) => {
           const Icon = TAB_ICONS[tab.key]
           const label = g.tabs[tab.key]
           return (

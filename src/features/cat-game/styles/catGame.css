@@ -1907,3 +1907,31 @@
     opacity: 0;
   }
 }
+
+/* Bảng viết nét, bước Xem nét: từng nét vẽ dần theo thứ tự (animation-delay đặt trong StrokeBoard). Giảm chuyển động
+   thì hiện ngay cả chữ cùng số thứ tự nét. */
+@media (prefers-reduced-motion: no-preference) {
+  .cs-game .g-wdraw {
+    stroke-dasharray: 1;
+    animation: csg-wdraw 0.6s linear both;
+  }
+  .cs-game .g-wnum {
+    animation: csg-wnum 0.15s linear both;
+  }
+}
+@keyframes csg-wdraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes csg-wnum {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

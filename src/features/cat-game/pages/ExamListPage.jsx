@@ -12,6 +12,7 @@ import { sectionSummary } from "../utils/examSummary"
 import TabHint from "../components/TabHint"
 import ServerExamList from "../components/exam/ServerExamList"
 import useCatGameState from "../context/useCatGameState"
+import { isServerMode } from "../utils/catGameServer"
 
 const ExamBadge = ({ exam }) => (
   <span
@@ -33,8 +34,10 @@ const ExamListPage = () => {
   const ex = g.exam
   const { exams } = useLangData(lang)
   const [params, setParams] = useSearchParams()
-  const tab = params.get("tab") === "skill" ? "skill" : "room"
-  const server = useCatGameState().source === "server"
+  const state = useCatGameState()
+  const server = state.source === "server"
+  const local = !isServerMode(state)
+  const tab = local && params.get("tab") === "skill" ? "skill" : "room"
 
   return (
     <div className="flex flex-col gap-5">
@@ -49,30 +52,32 @@ const ExamListPage = () => {
         <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
         {ex.disclaimer}
       </p>
-      <div role="tablist" className="flex gap-6 border-b border-[var(--g-line)]">
-        {["room", "skill"].map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setParams(key === "room" ? {} : { tab: key })}
-            className={`-mb-px border-b-2 pb-2 text-sm font-semibold cursor-pointer ${
-              tab === key
-                ? "border-[var(--g-red)] text-[var(--g-acc)]"
-                : `border-transparent ${TEXT_MUTED} hover:text-[var(--g-ink)]`
-            }`}
-          >
-            {ex.tabs[key]}
-          </button>
-        ))}
-      </div>
+      {local && (
+        <div role="tablist" className="flex gap-6 border-b border-[var(--g-line)]">
+          {["room", "skill"].map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setParams(key === "room" ? {} : { tab: key })}
+              className={`-mb-px border-b-2 pb-2 text-sm font-semibold cursor-pointer ${
+                tab === key
+                  ? "border-[var(--g-red)] text-[var(--g-acc)]"
+                  : `border-transparent ${TEXT_MUTED} hover:text-[var(--g-ink)]`
+              }`}
+            >
+              {ex.tabs[key]}
+            </button>
+          ))}
+        </div>
+      )}
 
       {tab === "room" && server && <ServerExamList />}
       {tab === "skill" && <p className={`text-sm ${TEXT_MUTED}`}>{ex.skillIntro}</p>}
 
       <ul className="grid gap-4 lg:grid-cols-2">
-        {exams.map((exam) => {
+        {(local ? exams : []).map((exam) => {
           const built = buildExam(exam)
           return (
             <li key={exam.id} className={`${PANEL} flex flex-col gap-4 p-6`}>

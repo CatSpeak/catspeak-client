@@ -84,12 +84,14 @@ const gameNavItems = [
   {
     key: "gameCat",
     path: "/game/cat",
+    localGame: true,
     icon: Cat,
     excludeLangs: GAME_EXCLUDE_LANGS,
   },
   {
     key: "gameShop",
     path: "/game/shop",
+    localGame: true,
     icon: ShoppingBag,
     excludeLangs: GAME_EXCLUDE_LANGS,
   },
@@ -436,6 +438,8 @@ export const isNavItemVisible = (
     return false
   if (isHorizontal && item.showOnHorizontalBar === false) return false
   if (item.isPrivate && !isAuthenticated) return false
+  // Trang game chỉ chạy bằng dữ liệu tại chỗ (chưa có API): ẩn ở chế độ API của game (VITE_FF_GAME_API).
+  if (item.localGame && FEATURES.gameApi) return false
   // Guest/unresolved role: role-scoped items stay hidden (fail-closed).
   if (item.roles && !activeRole) return false
   if (item.roles && activeRole && !item.roles.includes(activeRole)) return false

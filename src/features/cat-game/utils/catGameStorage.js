@@ -2,8 +2,8 @@ import { createInitialGameState } from "./catGameState"
 
 /**
  * Lưu state game vào localStorage để tải lại trang không mất tiến độ. Mỗi chủ một ngăn:
- *   "guest"       chơi không lưu server (chưa đăng nhập, tắt VITE_FF_GAME_API, hoặc chọn "Chơi không lưu");
- *   "acc:<id>"    tài khoản đã đăng nhập: giữ phần server chưa lưu (Lộ trình zh/ja, đồ của mèo…). Số server có
+ *   "guest"       chế độ tại chỗ (tắt VITE_FF_GAME_API);
+ *   "acc:<id>"    chế độ API, theo tài khoản: giữ phần server chưa lưu (cài đặt trên máy, gợi ý đã ẩn…). Số server có
  *                 (XP, cá, tim, streak…) được bootstrap ghi đè mỗi lần hydrate.
  * Ngăn của tài khoản tách khỏi ngăn khách nên hai người dùng chung máy không lẫn tiến độ.
  */

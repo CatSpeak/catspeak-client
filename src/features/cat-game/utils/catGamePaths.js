@@ -12,3 +12,6 @@ export const playPath = (lang, ...segments) => join(lang, "play", segments)
 
 /** Trang trong tab Luyện (có khung game): practicePath("zh", "review") → "/zh/game/practice/review". */
 export const practicePath = (lang, ...segments) => join(lang, "practice", segments)
+
+/** Một bài Luyện kỹ năng của server: drillPath("en", 12) → "/en/game/play/practice/skill?drill=12". */
+export const drillPath = (lang, drillId) => `${playPath(lang, "practice", "skill")}?drill=${drillId}`

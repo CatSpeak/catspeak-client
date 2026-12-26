@@ -31,7 +31,7 @@ import UnitNotebook from "../components/path/UnitNotebook"
 import LevelSummary from "../components/path/LevelSummary"
 import LockedLevelCard from "../components/path/LockedLevelCard"
 import ServerPath from "../components/path/ServerPath"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 
 const NODES_PER_UNIT = GAME_RULES.lessonsPerUnit + 1
 
@@ -223,11 +223,7 @@ const PathPage = () => {
   const state = useCatGameState()
   if (levelParam !== undefined && !isLevel(levelParam)) return <Navigate to={learnPath(lang, "path")} replace />
   const level = isLevel(levelParam) ? levelParam : levelOf(state, lang)
-  return isServerPath(state, lang) ? (
-    <ServerPath lang={lang} level={level} />
-  ) : (
-    <LocalPathPage lang={lang} level={level} />
-  )
+  return isServerMode(state) ? <ServerPath lang={lang} level={level} /> : <LocalPathPage lang={lang} level={level} />
 }
 
 export default PathPage

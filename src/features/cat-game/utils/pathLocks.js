@@ -1,6 +1,6 @@
 import { GAME_RULES, LEVELS } from "../constants/catGame"
 import { lessonKey, levelOf, todayKey, unitTestKey } from "./catGameState"
-import { isServerPath } from "./catGameServer"
+import { isServerMode } from "./catGameServer"
 
 /**
  * Luật khoá của Lộ trình học, port từ prototype (042-learning-map-va-gioi-thieu-bai.js: unitOpen, lessonOpen,
@@ -43,7 +43,7 @@ export const unitDoneCount = (state, lang, level, unit) =>
  * Lộ trình ở server thì lấy theo bootstrap.nextLesson.
  */
 export const nextTarget = (state, lang) => {
-  if (isServerPath(state, lang)) return state.next?.lang === lang ? state.next : null
+  if (isServerMode(state)) return state.next?.lang === lang ? state.next : null
   const level = levelOf(state, lang)
   for (let unit = 0; unit < GAME_RULES.unitsPerLevel; unit += 1) {
     for (let lesson = 0; lesson < GAME_RULES.lessonsPerUnit; lesson += 1) {

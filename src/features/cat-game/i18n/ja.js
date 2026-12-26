@@ -250,6 +250,12 @@ export default {
     },
     practice: {
       title: "練習",
+      drills: {
+        sub: "{skill}・{focus}・アカウントに保存",
+        stars: "{n}/3 つ星",
+        fresh: "未挑戦",
+        session: "スキル練習",
+      },
       weak: {
         title: "苦手を練習",
         mistakes: "よく間違える項目 {n} 件",
@@ -902,9 +908,7 @@ export default {
         again: "もう一度",
       },
       server: {
-        unsaved: "保存なし",
         noWords: "この言語とレベルの単語がサーバーにまだ足りません。",
-        playLocal: "保存せずに遊ぶ",
         gone: "このゲームはサーバーで期限切れか、すでに終了しています。",
         newGame: "新しいゲーム",
         reward: "+{xp} XP · 魚 +{food}",
@@ -1026,7 +1030,8 @@ export default {
           chars: "{n} 文字 · 最低 {min}",
           earned: "+{n} 星 · +{xp} XP · +{food} 魚",
           noNewStars: "保存しました。以前に同じ星数を取っているので、新しい星はありません。",
-          strokeNote: "書き順の練習はまだサーバーに保存できないため、この部分は星になりません。文字練習で練習はできます。",
+          strokeNote:
+            "書き順の練習はまだサーバーに保存できないため、この部分は星になりません。文字練習で練習はできます。",
           strokeOpen: "文字練習を開く",
         },
         heroTitle: "{lang}の教材",
@@ -1302,6 +1307,44 @@ export default {
         lessonTitle: "書き取り · {name}",
         lessonCta: "この課の漢字を書く",
         lessonCtaMeta: "単語表の漢字 {done}/{total} 字を書いた",
+        server: {
+          subtitle:
+            "筆順を見て、なぞってから、何も見ずに書きましょう。記憶で書いて間違いが2画以下なら覚えた字になります。",
+          noSets: "この言語の文字セットはまだありません。",
+          variantLabel: "字体",
+          strokes: "{n} 画",
+          stepsLabel: "練習ステップ",
+          steps: {
+            demo: "筆順を見る",
+            trace: "なぞる",
+            recall: "記憶で書く",
+          },
+          board: "{char} の書き取りボード",
+          watch: "各画の順番と向きを見ましょう。",
+          traced: "{n} 画すべてなぞれました。記憶で書いてみましょう！",
+          recalled: "{n} 画すべて書けました。間違いなし。",
+          recalledWithMistakes: "{n} 画すべて書けました · 間違い {mistakes}。",
+          mistakes: {
+            reversed: "向きが逆です。画の反対側から書き始めましょう。",
+            short: "少し短いです。もう少し長く。",
+            long: "長すぎます。短くまとめましょう。",
+            position: "位置がずれています。もう一度。",
+          },
+          hintShown: "ヒントを表示しました。",
+          traceStroke: "{k}/{n} 画目をなぞりましょう。赤い点から始めます。",
+          recallStroke: "{k}/{n} 画目をお手本なしで書きましょう。",
+          replay: "もう一度見る",
+          rewrite: "書き直す",
+          nextChar: "次の字",
+          saving: "保存中…",
+          notPassed: "間違いが少し多いです。記憶で書いて間違いを2画以下にすると覚えた字になります。",
+          passedReward: "覚えました！ +{xp} XP",
+          passedAgain: "正しく書けました！この字の報酬は受け取り済みです。",
+          noStrokes: "この字の筆順データはまだありません。",
+          strokeLabel: "画数",
+          doneNote: "この字は覚えています。練習として書き直せますが、XP は増えません。",
+          passNote: "記憶で書いて間違いが2画以下なら覚えた字になり、初回は XP がもらえます。",
+        },
       },
       exam: {
         server: {
@@ -1741,8 +1784,6 @@ export default {
       offline: "サーバーに接続できません。ネットワークを確認してもう一度お試しください。",
       failed: "サーバーで問題が発生しました。数分後にもう一度お試しください。",
       retry: "もう一度",
-      playLocal: "保存せずに遊ぶ",
-      playLocalNote: "保存しない場合、結果はページを再読み込みするまでしか残りません。",
     },
   },
 }

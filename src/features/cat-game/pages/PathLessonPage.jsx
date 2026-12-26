@@ -10,7 +10,7 @@ import useCatGameState from "../context/useCatGameState"
 import ExerciseSession from "../components/exercises/ExerciseSession"
 import { lessonKey, unitTestKey } from "../utils/catGameState"
 import { isLessonOpen, isTestOpen } from "../utils/pathLocks"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 import { isLevel } from "../constants/learnModes"
 import ServerLessonRun from "../components/path/ServerLessonRun"
 
@@ -101,7 +101,7 @@ const LocalPathLessonPage = () => {
 const PathLessonPage = () => {
   const { lang, bookId, level, unit: unitParam, lesson: lessonParam } = useParams()
   const state = useCatGameState()
-  if (bookId || !isServerPath(state, lang)) return <LocalPathLessonPage />
+  if (bookId || !isServerMode(state)) return <LocalPathLessonPage />
   const unitIndex = unitOf(unitParam)
   const lessonOk = lessonParam === "test" || /^[0-7]$/.test(lessonParam ?? "")
   if (!isLevel(level) || unitIndex === null || !lessonOk) return <Navigate to={learnPath(lang, "path")} replace />

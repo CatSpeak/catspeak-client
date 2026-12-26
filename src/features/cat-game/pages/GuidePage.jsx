@@ -6,6 +6,7 @@ import useCatGameText from "../hooks/useCatGameText"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import useCatGameState from "../context/useCatGameState"
 import { catGamePath } from "../utils/catGamePaths"
+import { isServerMode } from "../utils/catGameServer"
 import SectionHeader from "../components/SectionHeader"
 import Cat from "../components/Cat"
 
@@ -36,12 +37,14 @@ const GuidePage = () => {
   const t = g.guide
   const state = useCatGameState()
   const dispatch = useCatGameDispatch()
+  // Chế độ API: bỏ bước Mèo, Cửa hàng (hai trang chỉ chạy bằng data local).
+  const steps = isServerMode(state) ? STEPS.filter(([id]) => id !== "cat" && id !== "shop") : STEPS
   const hintsHidden = state.hintsOff || Object.keys(state.hints).length > 0
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
         title={t.title}
-        subtitle={fmt(t.subtitle, { n: STEPS.length })}
+        subtitle={fmt(t.subtitle, { n: steps.length })}
         backTo={catGamePath(lang, "profile")}
         backLabel={g.tabs.profile}
         actions={
@@ -58,7 +61,7 @@ const GuidePage = () => {
           <Cat pose="point" mouth="smile" skin={state.skin} props={state.wear} />
         </div>
         <ol className="flex flex-col gap-3">
-          {STEPS.map(([id, to], i) => (
+          {steps.map(([id, to], i) => (
             <li key={id}>
               <Link
                 to={catGamePath(lang, to)}

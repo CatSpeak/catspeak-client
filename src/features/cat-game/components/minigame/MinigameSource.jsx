@@ -1,18 +1,16 @@
-import React, { useState } from "react"
+import React from "react"
 import useCatGameState from "../../context/useCatGameState"
+import { isServerMode } from "../../utils/catGameServer"
 
 /**
- * Chọn bản chơi của một minigame: đã đăng nhập (state.source "server") thì chơi bản server, có lưu và có thưởng;
- * khách thì chơi bản không lưu. Bản server gọi `onLocal` khi server không ra được đề (thiếu từ cho ngôn ngữ, cấp
- * này) và người học chọn chơi không lưu.
+ * Chọn bản chơi của một minigame theo chế độ game: chế độ API chơi bản server (có lưu, có thưởng), chế độ tại chỗ
+ * chơi bản không lưu. Không trộn hai bản: server không ra được đề thì bản server báo lỗi chứ không chuyển sang bản
+ * tại chỗ.
  */
-const MinigameSource = ({ server, local: localGame }) => {
+const MinigameSource = ({ server, local }) => {
   const Server = server
-  const Local = localGame
-  const source = useCatGameState().source
-  const [local, setLocal] = useState(false)
-  if (source !== "server" || local) return <Local />
-  return <Server onLocal={() => setLocal(true)} />
+  const Local = local
+  return isServerMode(useCatGameState()) ? <Server /> : <Local />
 }
 
 export default MinigameSource

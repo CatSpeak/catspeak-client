@@ -3,7 +3,7 @@ import { useGetLearnPathQuery, useGetPassportQuery } from "../api/catGameApi"
 import useCatGameState from "../context/useCatGameState"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import { levelOf } from "../utils/catGameState"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 
 /**
  * Đưa tiến độ Lộ trình của server vào state (đợt 4c): Hộ chiếu (mọi cấp) và lộ trình của cấp đang học.
@@ -13,7 +13,7 @@ import { isServerPath } from "../utils/catGameServer"
 const CatGameProgressSync = ({ lang }) => {
   const state = useCatGameState()
   const dispatch = useCatGameDispatch()
-  const skip = !isServerPath(state, lang)
+  const skip = !isServerMode(state)
   const level = levelOf(state, lang)
   const passport = useGetPassportQuery({ lang }, { skip })
   const path = useGetLearnPathQuery({ lang, level }, { skip })

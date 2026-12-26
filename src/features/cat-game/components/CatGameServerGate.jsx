@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useRef } from "react"
 import { useSelector } from "react-redux"
-import { useParams } from "react-router-dom"
-import { selectCurrentUser, selectIsAuthenticated } from "@/store/slices/authSlice"
+import { Navigate, useLocation, useParams } from "react-router-dom"
+import { selectAuthStatus, selectCurrentUser, selectIsAuthenticated } from "@/store/slices/authSlice"
 import { FEATURES } from "@/shared/config/featureFlags"
 import { useCatGameQuickstartMutation, useGetCatGameBootstrapQuery } from "../api/catGameApi"
 import useCatGameState from "../context/useCatGameState"
@@ -17,11 +17,12 @@ import CatGameProgressSync from "./CatGameProgressSync"
 const Panel = ({ children }) => <div className="cs-game grid min-h-dvh place-items-center p-6">{children}</div>
 
 /**
- * Nối hồ sơ game với server (đợt 1 của catspeak-game/ke-hoach-noi-api.md).
- * Khách, hoặc khi tắt cờ VITE_FF_GAME_API, chơi không lưu như cũ. Đã đăng nhập thì chờ GET /v1/games/bootstrap rồi
- * mới hiện game; hồ sơ chưa qua onboarding thì gọi quickstart với ngôn ngữ trên URL. Lỗi thì cho thử lại hoặc chơi
- * không lưu. Khi đã vào game thì lưu cài đặt lên server (CatGamePrefsSync) và đưa tiến độ Lộ trình vào state
- * (CatGameProgressSync).
+ * Chọn một trong hai chế độ của game theo cờ VITE_FF_GAME_API (đợt 1 của catspeak-game/ke-hoach-noi-api.md).
+ * - Tắt cờ: chỉ chạy dữ liệu tại chỗ, không gọi API game, kể cả khi đã đăng nhập.
+ * - Bật cờ: chỉ chạy bằng API. Khách được đưa về trang chủ với form đăng nhập (đăng nhập xong quay lại đúng trang).
+ *   Đã đăng nhập thì chờ GET /v1/games/bootstrap rồi mới hiện game; hồ sơ chưa qua onboarding thì gọi quickstart
+ *   với ngôn ngữ trên URL. Lỗi thì chỉ cho thử lại. Khi đã vào game thì lưu cài đặt lên server (CatGamePrefsSync)
+ *   và đưa tiến độ Lộ trình vào state (CatGameProgressSync).
  */
 const CatGameServerGate = ({ children }) => {
   const { lang } = useParams()
@@ -30,8 +31,9 @@ const CatGameServerGate = ({ children }) => {
   const dispatch = useCatGameDispatch()
   const isAuthenticated = useSelector(selectIsAuthenticated)
   const accountId = useSelector(selectCurrentUser)?.accountId
-  const [playLocal, setPlayLocal] = useState(false)
-  const server = FEATURES.gameApi && isAuthenticated && !playLocal
+  const authLoading = useSelector(selectAuthStatus) === "loading"
+  const location = useLocation()
+  const server = FEATURES.gameApi && isAuthenticated
 
   const bootstrap = useGetCatGameBootstrapQuery(undefined, { skip: !server })
   const [quickstart, quickstartResult] = useCatGameQuickstartMutation()
@@ -62,7 +64,17 @@ const CatGameServerGate = ({ children }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ gọi một lần khi thấy hồ sơ chưa qua onboarding
   }, [server, profile, onboarded])
 
-  if (!server) return children
+  if (!FEATURES.gameApi) return children
+  if (!isAuthenticated) {
+    if (authLoading)
+      return (
+        <Panel>
+          <LoadState />
+        </Panel>
+      )
+    const redirectTo = `${location.pathname}${location.search}`
+    return <Navigate to="/" state={{ requireLogin: true, authMode: "login", redirectTo }} replace />
+  }
   if (state.source === "server") {
     return (
       <>
@@ -93,11 +105,7 @@ const CatGameServerGate = ({ children }) => {
           <button type="button" className="g-btn" onClick={retry} disabled={bootstrap.isFetching}>
             {t.retry}
           </button>
-          <button type="button" className="g-btn is-ghost" onClick={() => setPlayLocal(true)}>
-            {t.playLocal}
-          </button>
         </div>
-        <p className="text-xs text-[var(--g-muted)]">{t.playLocalNote}</p>
       </section>
     </Panel>
   )

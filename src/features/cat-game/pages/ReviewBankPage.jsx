@@ -11,7 +11,7 @@ import { todayKey } from "../utils/catGameState"
 import { REVIEW_RULES, activeReview, isDue, masteredCount, weakAreas } from "../utils/reviewBank"
 import SectionHeader from "../components/SectionHeader"
 import ServerReviewBank from "../components/review/ServerReviewBank"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 
 const FILTERS = ["all", "due", "mastered"]
 
@@ -178,7 +178,7 @@ const LocalReviewBankPage = ({ lang }) => {
 const ReviewBankPage = () => {
   const { lang } = useParams()
   const state = useCatGameState()
-  return isServerPath(state, lang) ? <ServerReviewBank lang={lang} /> : <LocalReviewBankPage lang={lang} />
+  return isServerMode(state) ? <ServerReviewBank lang={lang} /> : <LocalReviewBankPage lang={lang} />
 }
 
 export default ReviewBankPage

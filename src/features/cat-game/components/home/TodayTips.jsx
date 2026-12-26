@@ -13,6 +13,7 @@ import useServerReviewBank from "../../hooks/useServerReviewBank"
 import { Target } from "lucide-react"
 import SpeakButton from "../SpeakButton"
 import LearnModeCard from "../learn/LearnModeCard"
+import { isServerMode } from "../../utils/catGameServer"
 
 /**
  * "Gợi ý hôm nay" (prototype: vHomeTip trong 127-goi-y-hom-nay.js): câu của ngày có nút nghe,
@@ -42,17 +43,19 @@ const TodayTips = ({ lang }) => {
         {fmt(h.tipsTitle, { lang: g.langNames[lang] })}
       </h2>
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="g-card flex items-start gap-3 p-4 md:col-span-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-[var(--g-acc)]">{h.phraseLabel}</p>
-            <p className="mt-1 text-xl font-bold" lang={lang}>
-              {text}
-            </p>
-            {reading && <p className="text-sm text-[var(--g-muted)]">{reading}</p>}
-            <p className="mt-1 text-sm">{h.phrases[lang][k]}</p>
+        {!isServerMode(state) && (
+          <div className="g-card flex items-start gap-3 p-4 md:col-span-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold uppercase tracking-wide text-[var(--g-acc)]">{h.phraseLabel}</p>
+              <p className="mt-1 text-xl font-bold" lang={lang}>
+                {text}
+              </p>
+              {reading && <p className="text-sm text-[var(--g-muted)]">{reading}</p>}
+              <p className="mt-1 text-sm">{h.phrases[lang][k]}</p>
+            </div>
+            <SpeakButton text={text} lang={lang} label={h.phraseLabel} />
           </div>
-          <SpeakButton text={text} lang={lang} label={h.phraseLabel} />
-        </div>
+        )}
         {weak && (
           <Link
             to={`${playPath(lang, "practice", "area")}?skill=${encodeURIComponent(weak)}`}

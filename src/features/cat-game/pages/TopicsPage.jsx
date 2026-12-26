@@ -10,7 +10,7 @@ import useTopics from "../hooks/useTopics"
 import TabHint from "../components/TabHint"
 import ServerTopics from "../components/topics/ServerTopics"
 import useCatGameState from "../context/useCatGameState"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 
 /** Lưới 12 chủ đề: 2 → 3 → 4 cột. Mỗi ô hiện 3 từ đầu để người học biết chủ đề có gì. */
 const LocalTopicsPage = ({ lang }) => {
@@ -55,7 +55,7 @@ const LocalTopicsPage = ({ lang }) => {
 const TopicsPage = () => {
   const { lang } = useParams()
   const state = useCatGameState()
-  return isServerPath(state, lang) ? <ServerTopics lang={lang} /> : <LocalTopicsPage lang={lang} />
+  return isServerMode(state) ? <ServerTopics lang={lang} /> : <LocalTopicsPage lang={lang} />
 }
 
 export default TopicsPage

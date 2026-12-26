@@ -7,7 +7,7 @@ import { fmt } from "../i18n"
 import useLearnText from "../hooks/useLearnText"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import { learnPath } from "../utils/catGamePaths"
-import { newRequestId, serverErrorKind } from "../utils/catGameServer"
+import { newRequestId, sendOnce, serverErrorKind } from "../utils/catGameServer"
 import ServerErrorCard from "../components/ServerErrorCard"
 import SpeakButton from "../components/SpeakButton"
 import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, INPUT, PANEL, TEXT_MUTED, TEXT_STRONG } from "../components/ui"
@@ -46,8 +46,7 @@ const ServerSpeakingPage = () => {
 
   useEffect(() => {
     let live = true
-    startSpeaking({ scenarioId: Number(scenarioId), clientRequestId: start.id })
-      .unwrap()
+    sendOnce(start.id, () => startSpeaking({ scenarioId: Number(scenarioId), clientRequestId: start.id }).unwrap())
       .then((res) => {
         if (!live) return
         setSession(res)

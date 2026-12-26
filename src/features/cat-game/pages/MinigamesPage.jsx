@@ -8,6 +8,7 @@ import { MINIGAMES } from "../constants/minigames"
 import { ESCAPE_ROOMS } from "../constants/escapeRooms"
 import { catGamePath, playPath } from "../utils/catGamePaths"
 import SectionHeader from "../components/SectionHeader"
+import { isServerMode } from "../utils/catGameServer"
 
 /** Một dòng số liệu của game: thắng / đã chơi cho game một mình, số ván và điểm cao cho game nhóm. */
 const statLine = (stat, t, group) => {
@@ -73,7 +74,7 @@ const MinigamesPage = () => {
         backLabel={g.tabs.progress}
       />
       {section(false)}
-      {section(true)}
+      {!isServerMode(state) && section(true)}
     </div>
   )
 }

@@ -28,7 +28,7 @@ const fresh = (session) => ({
  * ván xong. Server không gửi chữ của từ trước khi chấm, và âm thanh của Word Atlas chưa được CSP cho phép, nên đề là
  * nghĩa của từ: ghép các ô chữ server gửi cho đúng. Gợi ý điền sẵn chữ kế tiếp, tối đa số chữ − 1, không bớt điểm.
  */
-const ServerSpellGame = ({ onLocal }) => {
+const ServerSpellGame = () => {
   const { lang } = useParams()
   const g = useCatGameText()
   const t = g.minigame.spell
@@ -97,7 +97,7 @@ const ServerSpellGame = ({ onLocal }) => {
   if (game.end) {
     const right = game.log.filter((x) => x.ok).length
     return (
-      <MinigameShell name={t.name} saved extra={lives}>
+      <MinigameShell name={t.name} extra={lives}>
         <section className="g-card p-5 text-center" aria-labelledby="sp-end">
           <h2 id="sp-end" className="g-display text-2xl font-extrabold">
             {game.end.status === "won" ? t.win : t.lose}
@@ -140,8 +140,8 @@ const ServerSpellGame = ({ onLocal }) => {
   }
 
   return (
-    <MinigameShell name={t.name} saved extra={session && lives}>
-      <SoloStart solo={solo} onLocal={onLocal} />
+    <MinigameShell name={t.name} extra={session && lives}>
+      <SoloStart solo={solo} />
       {round && (
         <>
           <div className="flex justify-between text-sm font-bold tabular-nums">

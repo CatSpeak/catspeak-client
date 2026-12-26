@@ -99,7 +99,7 @@ const SettingsPage = () => {
           {sections.map((s) => (
             <li key={s}>
               <a href={`#set-${s}`} className="g-tag hover:border-[var(--g-red)]">
-                {t[s].title}
+                {fmt(t[s].title, { lang: g.langNames[lang] })}
               </a>
             </li>
           ))}

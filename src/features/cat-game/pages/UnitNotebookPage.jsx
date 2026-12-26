@@ -11,7 +11,7 @@ import { learnPath, playPath } from "../utils/catGamePaths"
 import { isLevel } from "../constants/learnModes"
 import useServerPathLesson from "../hooks/useServerPathLesson"
 import { useGetUnitHandbookQuery } from "../api/catGameApi"
-import { isServerPath, SERVER_TEST_LESSON } from "../utils/catGameServer"
+import { isServerMode, SERVER_TEST_LESSON } from "../utils/catGameServer"
 import { toNotebookUnit } from "../utils/serverHandbook"
 import LoadState from "../components/LoadState"
 import ServerErrorCard from "../components/ServerErrorCard"
@@ -191,7 +191,7 @@ const LocalUnitNotebookPage = () => {
 const UnitNotebookPage = () => {
   const { lang, bookId, level, unit: unitParam } = useParams()
   const state = useCatGameState()
-  if (bookId || !isServerPath(state, lang)) return <LocalUnitNotebookPage />
+  if (bookId || !isServerMode(state)) return <LocalUnitNotebookPage />
   if (!isLevel(level) || !/^\d+$/.test(unitParam ?? "")) return <Navigate to={learnPath(lang, "path")} replace />
   return <ServerUnitNotebook lang={lang} level={level} unitIndex={Number(unitParam)} />
 }

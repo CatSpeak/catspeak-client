@@ -453,7 +453,7 @@ const finishServer = (state, action) => {
     // Ván minigame server đã chấm: { game, win, score?, room?, stars? }. XP, cá là số server trả trong reward.
     last.passed = action.win
     next = withMinigameStat(next, action)
-  } else if (kind === "exam") {
+  } else if (kind === "exam" || kind === "drill") {
     last.passed = (response.accuracy || 0) >= 0.6
   } else if (kind === "speaking") {
     // Lượt đã nói tính cho nhiệm vụ nói, như "aiTurn" của hội thoại không lưu.

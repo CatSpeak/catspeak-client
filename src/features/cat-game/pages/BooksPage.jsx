@@ -10,6 +10,7 @@ import { bookProgress } from "../utils/bookProgress"
 import SectionHeader from "../components/SectionHeader"
 import TabHint from "../components/TabHint"
 import ServerBookList from "../components/books/ServerBookList"
+import { isServerMode } from "../utils/catGameServer"
 
 /**
  * /:lang/game/learn/books — thư mục Giáo trình (prototype: vGtHome, gtBooks trong 102-thu-muc-giao-trinh.js).
@@ -21,8 +22,8 @@ const BooksPage = () => {
   const g = useLearnText()
   const b = g.books
   const state = useCatGameState()
-  const books = booksFor(lang)
   const server = state.source === "server"
+  const books = isServerMode(state) ? [] : booksFor(lang)
   if (!books.length && !server) return <Navigate to={learnPath(lang)} replace />
 
   return (

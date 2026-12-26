@@ -9,8 +9,8 @@ import { PANEL, TEXT_MUTED, TEXT_STRONG } from "./ui"
 import ServerErrorCard from "./ServerErrorCard"
 
 /**
- * Hội thoại luyện nói có lưu (đợt 6: GET /v1/speaking/scenarios), hiện trên các tình huống tại chỗ. Chỉ bật cho
- * SERVER_SPEAKING_LANGS (xem catGameServer.js). Danh sách rỗng thì không hiện gì.
+ * Hội thoại luyện nói có lưu (đợt 6: GET /v1/speaking/scenarios). Chỉ hiện ở chế độ API.
+ * Danh sách rỗng thì không hiện gì.
  */
 const ServerSpeakingList = () => {
   const { lang } = useParams()

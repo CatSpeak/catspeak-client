@@ -6,9 +6,9 @@ import ServerErrorCard from "../ServerErrorCard"
 
 /**
  * Trạng thái mở ván minigame ở server (useSoloGame): đang mở, lỗi mở (thử lại), hoặc server không có đủ từ cho
- * ngôn ngữ, cấp này (cho chơi không lưu). Ván đã mở thì không hiện gì.
+ * ngôn ngữ, cấp này. Ván đã mở thì không hiện gì.
  */
-export const SoloStart = ({ solo, onLocal }) => {
+export const SoloStart = ({ solo }) => {
   const t = useCatGameText().minigame.server
   const x = useLearnText()
   if (solo.starting)
@@ -20,11 +20,8 @@ export const SoloStart = ({ solo, onLocal }) => {
   if (!solo.startError) return null
   if (!solo.noWords) return <ServerErrorCard error={solo.startError} onRetry={solo.retryStart} />
   return (
-    <section role="alert" className="g-card flex flex-col items-start gap-3 p-6">
+    <section role="alert" className="g-card p-6">
       <p className="text-sm">{t.noWords}</p>
-      <button type="button" className="g-btn" onClick={onLocal}>
-        {t.playLocal}
-      </button>
     </section>
   )
 }

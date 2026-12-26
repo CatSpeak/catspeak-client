@@ -7,7 +7,7 @@ import useLearnText from "../hooks/useLearnText"
 import useTicker from "../hooks/useTicker"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import { learnPath } from "../utils/catGamePaths"
-import { newRequestId, serverErrorKind } from "../utils/catGameServer"
+import { newRequestId, sendOnce, serverErrorKind } from "../utils/catGameServer"
 import { errorCodeOf } from "../hooks/useSoloGame"
 import { clock } from "../utils/escapeGame"
 import { shuffle } from "../utils/random"
@@ -113,8 +113,7 @@ const ServerExamRoomPage = () => {
 
   useEffect(() => {
     let live = true
-    startExam({ examId, setNo: Number(setNo), mode, clientRequestId: startId.id })
-      .unwrap()
+    sendOnce(startId.id, () => startExam({ examId, setNo: Number(setNo), mode, clientRequestId: startId.id }).unwrap())
       .then((attempt) => {
         if (!live) return
         const end = attempt.deadlineUtc

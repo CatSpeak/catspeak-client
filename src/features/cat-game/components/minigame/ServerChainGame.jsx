@@ -34,7 +34,7 @@ const fresh = (session, openedAt) => ({
  * dùng, có trong từ điển; tiếng Nhật không kết thúc bằng ん), rồi mèo máy của server nối tiếp. Mỗi lượt 15 giây; từ
  * bị từ chối hay hết giờ đều mất 1 mạng. Thắng khi mèo máy hết từ. Gợi ý cho xem một từ server đề xuất.
  */
-const ServerChainGame = ({ onLocal }) => {
+const ServerChainGame = () => {
   const { lang } = useParams()
   const g = useCatGameText()
   const t = g.minigame.chain
@@ -133,8 +133,8 @@ const ServerChainGame = ({ onLocal }) => {
   const won = game.end?.status === "won"
 
   return (
-    <MinigameShell name={t.name} saved extra={extra}>
-      <SoloStart solo={solo} onLocal={onLocal} />
+    <MinigameShell name={t.name} extra={extra}>
+      <SoloStart solo={solo} />
       {session && (
         <>
           <p className="text-center text-sm text-[var(--g-muted)]">{t.rules[lang]}</p>

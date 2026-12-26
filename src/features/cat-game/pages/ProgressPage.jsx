@@ -8,7 +8,7 @@ import useLearnText from "../hooks/useLearnText"
 import useCatGameState from "../context/useCatGameState"
 import { catGamePath, learnPath } from "../utils/catGamePaths"
 import { catStageOf, goalXpOf, levelOf, levelProgressOf, todayKey } from "../utils/catGameState"
-import { isServerPath } from "../utils/catGameServer"
+import { isServerMode } from "../utils/catGameServer"
 import { useGetProgressSummaryQuery, useGetStreakCalendarQuery } from "../api/catGameApi"
 import useMedalBoard from "../hooks/useMedalBoard"
 import ServerErrorCard from "../components/ServerErrorCard"
@@ -73,7 +73,7 @@ const ProgressPage = () => {
   const c = useLearnText().curriculum
   const state = useCatGameState()
   const server = state.source === "server"
-  const serverPath = isServerPath(state, lang)
+  const serverPath = isServerMode(state)
   const cal = useGetStreakCalendarQuery({ days: CALENDAR_DAYS }, { skip: !server })
   const summary = useGetProgressSummaryQuery({ lang }, { skip: !serverPath })
   const today = server && cal.data ? cal.data.today : todayKey()

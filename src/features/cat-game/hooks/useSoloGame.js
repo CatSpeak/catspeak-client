@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import { useSoloActionMutation, useStartSoloMutation } from "../api/catGameApi"
 import useCatGameDispatch from "../context/useCatGameDispatch"
-import { newRequestId } from "../utils/catGameServer"
+import { newRequestId, sendOnce } from "../utils/catGameServer"
 
 /** Lỗi mà thử lại cũng không qua: phiên đã hết hạn hoặc đã xong thì phải mở ván mới. */
 const SESSION_GONE = new Set(["GAME_SESSION_NOT_FOUND", "GAME_SESSION_EXPIRED", "GAME_SESSION_ALREADY_COMPLETED"])
@@ -35,8 +35,7 @@ const useSoloGame = (game, { autoStart = true } = {}) => {
   useEffect(() => {
     if (!request) return undefined
     let live = true
-    startSolo({ game, lang, clientRequestId: request.id, ...request.extra })
-      .unwrap()
+    sendOnce(request.id, () => startSolo({ game, lang, clientRequestId: request.id, ...request.extra }).unwrap())
       .then((session) => live && setOpened({ id: request.id, session, error: null, at: Date.now() }))
       .catch((error) => live && setOpened({ id: request.id, session: null, error, at: 0 }))
     return () => {
@@ -84,7 +83,6 @@ const useSoloGame = (game, { autoStart = true } = {}) => {
 
   return {
     session: current.session,
-    /** Lúc nhận được phiên (giờ máy), để tính giờ lượt đầu. */
     openedAt: current.at,
     startError: current.error,
     starting: Boolean(request) && !current.session && !current.error,

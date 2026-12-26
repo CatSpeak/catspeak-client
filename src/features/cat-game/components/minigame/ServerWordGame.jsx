@@ -19,7 +19,7 @@ const empty = { rows: [], cur: [], msg: "", meaning: "", end: null }
  * khi ván xong. Từ đoán phải có trong từ điển của server; từ không có thì không mất lượt. Gợi ý nghĩa không mất XP,
  * mỗi ván một lần. Tiếng Trung, tiếng Nhật chọn chữ trong khay server gửi.
  */
-const ServerWordGame = ({ onLocal }) => {
+const ServerWordGame = () => {
   const { lang } = useParams()
   const g = useCatGameText()
   const t = g.minigame.word
@@ -71,10 +71,9 @@ const ServerWordGame = ({ onLocal }) => {
   return (
     <MinigameShell
       name={t.name}
-      saved
       extra={<span className="g-tag shrink-0 tabular-nums">{fmt(t.streak, { n: stat?.streak || 0 })}</span>}
     >
-      <SoloStart solo={solo} onLocal={onLocal} />
+      <SoloStart solo={solo} />
       {session && (
         <WordGameBoard
           lang={lang}

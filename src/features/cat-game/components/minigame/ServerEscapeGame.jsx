@@ -204,7 +204,7 @@ const freshPlay = (session, openedAt, room) => ({
  * chấm từng câu, giữ giờ và mã cửa. Mã cửa là các chữ số theo thứ tự màu đỏ, xanh dương, xanh lá, vàng. Sai không
  * bị trừ giờ; mỗi phòng 2 gợi ý. Phòng có cảnh vẽ sẵn (lib, lab, train) thì dùng cảnh của bản không lưu.
  */
-const ServerEscapeGame = ({ onLocal }) => {
+const ServerEscapeGame = () => {
   const { lang } = useParams()
   const g = useCatGameText()
   const t = g.minigame.escape
@@ -293,7 +293,7 @@ const ServerEscapeGame = ({ onLocal }) => {
   if (step === "list") {
     const items = rooms.data?.items || []
     return (
-      <MinigameShell name={t.name} saved>
+      <MinigameShell name={t.name}>
         <div className="es-hero rounded-2xl p-5 text-white">
           <p className="g-display text-2xl font-extrabold">{t.name}</p>
           <p className="mt-1">{fmt(t.hero, { lang: g.langNames[lang] })}</p>
@@ -340,7 +340,7 @@ const ServerEscapeGame = ({ onLocal }) => {
 
   if (step === "intro")
     return (
-      <MinigameShell name={t.name} saved>
+      <MinigameShell name={t.name}>
         <section className={`es-intro es-bg-${local ? local.id : "lib"}`} aria-labelledby="es-intro">
           <span className="text-5xl" aria-hidden="true">
             {local ? local.objects[0] : "🚪"}
@@ -367,7 +367,7 @@ const ServerEscapeGame = ({ onLocal }) => {
     const { win } = play.result
     const solved = play.locks.filter((l) => l.solved).length
     return (
-      <MinigameShell name={t.name} saved>
+      <MinigameShell name={t.name}>
         <section className="g-card p-5 text-center" aria-labelledby="es-end">
           <Cat
             pose={win ? "cheer" : "down"}
@@ -421,7 +421,6 @@ const ServerEscapeGame = ({ onLocal }) => {
   return (
     <MinigameShell
       name={t.name}
-      saved
       width="max-w-3xl"
       extra={
         play && (
@@ -436,7 +435,7 @@ const ServerEscapeGame = ({ onLocal }) => {
         )
       }
     >
-      <SoloStart solo={solo} onLocal={onLocal} />
+      <SoloStart solo={solo} />
       {play && (
         <>
           <h2 className="sr-only">{names ? names.name : room.titleVi}</h2>
