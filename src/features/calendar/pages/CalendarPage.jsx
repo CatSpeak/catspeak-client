@@ -692,68 +692,17 @@ const CalendarPage = () => {
                 </div>
               )}
 
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-              {headerSummary ? (
-                <p className="shrink-0 whitespace-nowrap text-sm font-medium text-neutral-600 dark:text-neutral-300">
-                  {headerSummary}
-                </p>
-              ) : (
-                <div />
-              )}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {headerSummary ? (
+                  <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
+                    {headerSummary}
+                  </p>
+                ) : (
+                  <div />
+                )}
 
-              {!effectiveSignInPrompt && (
-                <div className="flex flex-wrap items-center gap-2.5 xl:ml-auto xl:flex-nowrap xl:justify-end">
-                  <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
-                    <span>{discovery.priceHeading || "Price"}</span>
-                    <span className="relative inline-flex items-center">
-                      <select
-                        aria-label={discovery.priceHeading || "Price"}
-                        value={filters.price || "all"}
-                        onChange={(event) => handlePriceChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] lg:h-[40px] lg:min-h-[40px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[38px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
-                      >
-                        <option value="all">
-                          {discovery.price?.any || "Any price"}
-                        </option>
-                        <option value="free">
-                          {discovery.price?.free || "Free"}
-                        </option>
-                        <option value="paid">
-                          {discovery.price?.paid || "Paid"}
-                        </option>
-                      </select>
-                      <ChevronDown
-                        size={15}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
-                      />
-                    </span>
-                  </label>
-
-                  <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
-                    <span>{discovery.sortLabel || "Sort by"}</span>
-                    <span className="relative inline-flex items-center">
-                      <select
-                        aria-label={discovery.sortLabel || "Sort by"}
-                        value={filters.sort || "soonest"}
-                        onChange={(event) => handleSortChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] lg:h-[40px] lg:min-h-[40px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[38px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
-                      >
-                        <option value="soonest">
-                          {discovery.sort?.soonest || "Soonest first"}
-                        </option>
-                        <option value="newest">
-                          {discovery.sort?.newest || "Newest"}
-                        </option>
-                      </select>
-                      <ChevronDown
-                        size={15}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
-                      />
-                    </span>
-                  </label>
-
+                {!effectiveSignInPrompt && (
                   <div
                     role="group"
                     aria-label={discovery.viewModeLabel || "View mode"}
@@ -786,6 +735,61 @@ const CalendarPage = () => {
                       <span>{discovery.mapInPerson || "Map · in person"}</span>
                     </button>
                   </div>
+                )}
+              </div>
+
+              {!effectiveSignInPrompt && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                    <span>{discovery.priceHeading || "Price"}</span>
+                    <span className="relative inline-flex items-center">
+                      <select
+                        aria-label={discovery.priceHeading || "Price"}
+                        value={filters.price || "all"}
+                        onChange={(event) => handlePriceChange(event.target.value)}
+                        className="h-[44px] min-h-[44px] lg:h-[38px] lg:min-h-[38px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[36px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                      >
+                        <option value="all">
+                          {discovery.price?.any || "Any price"}
+                        </option>
+                        <option value="free">
+                          {discovery.price?.free || "Free"}
+                        </option>
+                        <option value="paid">
+                          {discovery.price?.paid || "Paid"}
+                        </option>
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
+                      />
+                    </span>
+                  </label>
+
+                  <label className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                    <span>{discovery.sortLabel || "Sort by"}</span>
+                    <span className="relative inline-flex items-center">
+                      <select
+                        aria-label={discovery.sortLabel || "Sort by"}
+                        value={filters.sort || "soonest"}
+                        onChange={(event) => handleSortChange(event.target.value)}
+                        className="h-[44px] min-h-[44px] lg:h-[38px] lg:min-h-[38px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[36px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                      >
+                        <option value="soonest">
+                          {discovery.sort?.soonest || "Soonest first"}
+                        </option>
+                        <option value="newest">
+                          {discovery.sort?.newest || "Newest"}
+                        </option>
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
+                      />
+                    </span>
+                  </label>
                 </div>
               )}
             </div>
