@@ -103,6 +103,9 @@ export function normalizeClassInvitees(ids, ownerId) {
 // interval or per-occurrence time zone. Interval/end metadata now travels in
 // the class payload, so only a clock-change offset guard remains.
 export function assertExistingScheduleSupport(recurrence, dates, timeZone) {
+  if (recurrence?.frequency === "daily" && Number(recurrence?.interval ?? 1) > 1) {
+    throw new Error("Intervals greater than one are preview only. Choose an interval of one to create the class.")
+  }
   const offsets = new Set(dates.flatMap(date => [date.startTime, date.endTime].map(instant => dayjs(instant).tz(timeZone).utcOffset())))
   if (offsets.size > 1) throw new Error("The current class schedule cannot preserve local teaching times across a clock change. Choose dates within one time-zone offset.")
 }

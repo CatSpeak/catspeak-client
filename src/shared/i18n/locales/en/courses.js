@@ -1052,7 +1052,47 @@ export default {
     avatarDesc2: "Maximum size 5MB",
     editClass: "Edit Class",
     scheduleLocked: "Teaching schedule cannot be changed for this class.",
+    cannotChangeScheduleDirectly:
+      "The schedule cannot be modified directly because students have already enrolled. Please reschedule or edit individual sessions from the class detail page.",
+    scheduleLockedNote:
+      "Schedule, start date, total sessions, and language are locked because this class has enrolled students or is already teaching.",
+    enrollmentDateLockedNote:
+      "Enrollment dates are locked because this class is currently teaching.",
+    languageLocked:
+      "Teaching language cannot be changed once students have enrolled or teaching has started.",
     levelsLocked: "Class level cannot be changed for this class.",
+    totalSessionsLocked:
+      "Total sessions cannot be changed once students have enrolled or teaching has started.",
+    cannotChangeStartDate:
+      "Start date cannot be changed once students have enrolled or teaching has started.",
+    cannotChangeEnrollmentDate:
+      "Enrollment dates cannot be changed while this class is teaching.",
+    cannotChangeCourse:
+      "The parent course of a class cannot be changed after creation.",
+    courseInheritanceViolation:
+      "The class language must match its parent course language.",
+    capacityBelowEnrolled:
+      "Class capacity cannot be lower than the number of enrolled students.",
+    slotHoldViolation:
+      "Class capacity cannot be lower than the total enrolled and reserved payment slots.",
+    slotTierViolation:
+      "Class capacity cannot be changed to a different opening-fee tier. Please stay within the current tier.",
+    capacityTierHint:
+      "Allowed capacity in current tier: {{min}} – {{max}} students.",
+    capacityTierMinOnlyHint:
+      "Minimum allowed capacity: {{min}} students.",
+    classArchived:
+      "This class has finished or been archived and can no longer be edited.",
+    archivedClassBanner:
+      "This class has finished or been archived. Changes can no longer be saved.",
+    invalidTuitionFee:
+      "Tuition fee is invalid or below the allowed minimum.",
+    invalidTimezone: "Invalid timezone. Please check your settings.",
+    courseNotFound: "The selected course could not be found.",
+    classNotFound: "Class not found.",
+    forbiddenAction: "You do not have permission to perform this action.",
+    rateLimitExceeded:
+      "Too many requests. Please wait a moment and try again.",
     priceLocked:
       "Tuition fee cannot be changed because students have already enrolled or paid!",
     priceLockedNote:

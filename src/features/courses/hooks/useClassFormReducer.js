@@ -164,6 +164,10 @@ function classFormReducer(state, action) {
         startDateHours,
       } = action
       const { checkedDays, timeSlots } = parseScheduleFromApi(cls, userTimeZone)
+      const rawFreq = String(cls.recurrenceFrequency || "weekly").toLowerCase()
+      const hydratedFrequency = rawFreq === "single" ? "single" : "weekly"
+      const rawEndType = String(cls.recurrenceEndType || "count").toLowerCase()
+      const hydratedEndCondition = rawEndType === "until" ? "until" : "count"
       return {
         ...state,
         courseId: cls.courseId || "",
@@ -178,7 +182,12 @@ function classFormReducer(state, action) {
         startDateHours,
         retentionDays: cls.retentionDays ?? cls.archiveRetentionDays ?? 10,
         sessions: cls.totalSessions ?? "",
-        recurrence: { frequency: Object.values(checkedDays).every(Boolean) ? "daily" : "weekly", interval: 1, endCondition: "count", endDate: "" },
+        recurrence: {
+          frequency: hydratedFrequency,
+          interval: Number(cls.recurrenceInterval) || 1,
+          endCondition: hydratedEndCondition,
+          endDate: cls.recurrenceEndDate || "",
+        },
         voucherId: "",
         coHostAccountId: "",
         coHostPermissions: ["share_screen"],
