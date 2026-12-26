@@ -216,6 +216,37 @@ const setNativeValue = (element, value) => {
 const findEventCard = (rootEl, title) =>
   Array.from(rootEl.querySelectorAll("article")).find((el) => el.textContent.includes(title))
 
+const openDesktopAdvancedFilters = (rootEl) => {
+  const toggleBtn = rootEl.querySelector('[data-testid="desktop-advanced-filters-toggle"]')
+  expect(toggleBtn).not.toBeNull()
+  if (toggleBtn.getAttribute("aria-expanded") !== "true") {
+    act(() => {
+      toggleBtn.click()
+    })
+  }
+  return rootEl.querySelector('[data-testid="discovery-advanced-panel"]')
+}
+
+const selectCustomOption = (rootEl, ariaLabel, optionText) => {
+  const trigger = rootEl.querySelector(`[role="combobox"][aria-label="${ariaLabel}"]`)
+  expect(trigger).not.toBeNull()
+  act(() => {
+    trigger.click()
+  })
+  const listbox = rootEl.querySelector(`[role="listbox"][aria-label="${ariaLabel}"]`)
+  expect(listbox).not.toBeNull()
+  const optionBtn = Array.from(listbox.querySelectorAll('[role="option"]')).find(
+    (b) => b.textContent.trim() === optionText,
+  )
+  expect(optionBtn).not.toBeUndefined()
+  act(() => {
+    optionBtn.click()
+  })
+}
+
+const getCustomSelectText = (rootEl, ariaLabel) =>
+  rootEl.querySelector(`[role="combobox"][aria-label="${ariaLabel}"]`)?.textContent?.trim()
+
 describe("DiscoverySpotlight adaptive rendering", () => {
   let mounted
   afterEach(() => { cleanupMount(mounted); mounted = null; vi.restoreAllMocks() })
@@ -480,18 +511,23 @@ describe("CalendarPage Event Discovery", () => {
     expect(mounted.container.querySelector('[data-testid="event-detail-modal"]')).toBeNull()
   })
 
-  it("opens mobile Filters slide-over drawer containing DiscoveryFilterPanel and closes cleanly", () => {
+  it("opens mobile Filters slide-over drawer containing unified filters + DiscoveryFilterPanel and closes cleanly", () => {
     mounted = mountRoute(<CalendarPage />)
-    act(() => findBtn(mounted.container, "Filters").click())
+    act(() => mounted.container.querySelector('[data-testid="mobile-filters-trigger"]').click())
     const dialog = mounted.container.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
+    expect(dialog.querySelectorAll("select")).toHaveLength(0)
     expect(dialog.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(dialog.querySelector('[role="group"][aria-label="Format"]')).not.toBeNull()
+    expect(dialog.querySelector('[role="group"][aria-label="Price"]')).not.toBeNull()
+    expect(dialog.querySelector('[role="combobox"][aria-label="Date"]')).not.toBeNull()
+    expect(dialog.querySelector('[role="combobox"][aria-label="In-person location"]')).not.toBeNull()
     expect(dialog.querySelector('section[aria-label="Browse by date"]')).not.toBeNull()
     expect(
       dialog.querySelector('a[data-testid="discovery-my-events-link"]')?.getAttribute("href"),
     ).toBe("/workspace/events")
 
-    act(() => dialog.querySelector('button[aria-label="Close filters"]').click())
+    act(() => findBtn(dialog, "View results").click())
     expect(mounted.container.querySelector('[role="dialog"]')).toBeNull()
   })
 
@@ -522,10 +558,16 @@ describe("CalendarPage Event Discovery", () => {
     expect(mounted.container.textContent).not.toContain("Stale Event")
   })
 
-  it("wires keyword search, format pills, location visibility, header price select, and sort into the discovery query", () => {
+  it("uses progressive disclosure with zero native selects and wires keyword search, advanced filters, and Sort DiscoverySelect", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
     expect(mocks.discoverArgs).toMatchObject({ community: "en", sort: "soonest", page: 1, pageSize: 24 })
+    expect(container.querySelectorAll("select")).toHaveLength(0)
+    expect(container.querySelector('[data-testid="discovery-advanced-panel"]')).toBeNull()
+
+    const desktopToggle = container.querySelector('[data-testid="desktop-advanced-filters-toggle"]')
+    expect(desktopToggle.getAttribute("aria-expanded")).toBe("false")
+    expect(container.querySelector('[role="group"][aria-label="Topics"]')).not.toBeNull()
 
     const searchInput = container.querySelector('input[type="search"]')
     act(() => {
@@ -536,68 +578,86 @@ describe("CalendarPage Event Discovery", () => {
     act(() => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })))
     expect(mocks.discoverArgs.q).toBe("HSK")
 
-    const formatGroup = container.querySelector('[role="group"][aria-label="Format"]')
+    const panel = openDesktopAdvancedFilters(container)
+    expect(panel).not.toBeNull()
+    expect(desktopToggle.getAttribute("aria-expanded")).toBe("true")
+    expect(panel.querySelectorAll("select")).toHaveLength(0)
+
+    const formatGroup = panel.querySelector('[role="group"][aria-label="Format"]')
     const clickFormat = (label) =>
       Array.from(formatGroup.querySelectorAll("button"))
         .find((b) => b.textContent.trim() === label)
         .click()
     act(() => clickFormat("Online"))
     expect(mocks.discoverArgs.format).toBe("online")
-    expect(container.querySelector('select[aria-label="In-person location"]')).toBeNull()
+    expect(panel.querySelector('[role="combobox"][aria-label="In-person location"]')).toBeNull()
 
     act(() => clickFormat("In person"))
     expect(mocks.discoverArgs.format).toBe("in_person")
-    expect(container.querySelector('select[aria-label="In-person location"]')).not.toBeNull()
+    expect(panel.querySelector('[role="combobox"][aria-label="In-person location"]')).not.toBeNull()
 
     act(() => clickFormat("All formats"))
     expect(mocks.discoverArgs.format).toBeUndefined()
 
-    const citySelect = container.querySelector('select[aria-label="In-person location"]')
-    act(() => {
-      setNativeValue(citySelect, "2")
-      citySelect.dispatchEvent(new Event("change", { bubbles: true }))
-    })
+    selectCustomOption(panel, "In-person location", "Ho Chi Minh City")
     expect(mocks.discoverArgs.cityId).toBe(2)
     expect(mocks.discoverArgs.format).toBeUndefined()
     expect(mocks.discoverArgs.q).toBe("HSK")
 
     act(() => clickFormat("Online"))
     expect(mocks.discoverArgs.cityId).toBeUndefined()
-    expect(container.querySelector('select[aria-label="In-person location"]')).toBeNull()
+    expect(panel.querySelector('[role="combobox"][aria-label="In-person location"]')).toBeNull()
     act(() => clickFormat("All formats"))
 
     const aside = container.querySelector("aside")
     expect(aside.querySelector('input[type="radio"]')).toBeNull()
 
-    const priceSelect = container.querySelector('select[aria-label="Price"]')
-    const sortSelect = container.querySelector('select[aria-label="Sort by"]')
-    expect(priceSelect).not.toBeNull()
-    expect(sortSelect).not.toBeNull()
-    expect(priceSelect.closest("label")?.parentElement).toBe(sortSelect.closest("label")?.parentElement)
-
-    const changePrice = (value) => {
-      act(() => {
-        setNativeValue(priceSelect, value)
-        priceSelect.dispatchEvent(new Event("change", { bubbles: true }))
-      })
-    }
-    changePrice("free")
+    const priceGroup = panel.querySelector('[role="group"][aria-label="Price"]')
+    const clickPrice = (label) =>
+      Array.from(priceGroup.querySelectorAll("button"))
+        .find((b) => b.textContent.trim() === label)
+        .click()
+    act(() => clickPrice("Free"))
     expect(mocks.discoverArgs.price).toBe("free")
-    changePrice("paid")
+    act(() => clickPrice("Paid"))
     expect(mocks.discoverArgs.price).toBe("paid")
-    changePrice("all")
+    act(() => clickPrice("Any price"))
     expect(mocks.discoverArgs.price).toBeUndefined()
 
-    const changeSort = (value) => {
-      act(() => {
-        setNativeValue(sortSelect, value)
-        sortSelect.dispatchEvent(new Event("change", { bubbles: true }))
-      })
-    }
-    changeSort("newest")
+    // Collapse panel and verify active filter chips remain visible when collapsed
+    act(() => clickPrice("Free"))
+    act(() => findBtn(panel, "Collapse").click())
+    expect(container.querySelector('[data-testid="discovery-advanced-panel"]')).toBeNull()
+    expect(desktopToggle.textContent).toContain("1")
+    expect(container.querySelector('[role="region"][aria-label="Active filters"]').textContent).toContain("Free")
+
+    // Feed header uses DiscoverySelect for Sort (no Price select in header)
+    expect(container.querySelector('select[aria-label="Price"]')).toBeNull()
+    const sortTrigger = container.querySelector('[role="combobox"][aria-label="Sort by"]')
+    expect(sortTrigger).not.toBeNull()
+    selectCustomOption(container, "Sort by", "Newest")
     expect(mocks.discoverArgs.sort).toBe("newest")
-    changeSort("soonest")
+    selectCustomOption(container, "Sort by", "Soonest first")
     expect(mocks.discoverArgs.sort).toBe("soonest")
+
+    // DiscoverySelect closes on Escape and outside mousedown
+    act(() => {
+      sortTrigger.click()
+    })
+    expect(container.querySelector('[role="listbox"][aria-label="Sort by"]')).not.toBeNull()
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+    })
+    expect(container.querySelector('[role="listbox"][aria-label="Sort by"]')).toBeNull()
+
+    act(() => {
+      sortTrigger.click()
+    })
+    expect(container.querySelector('[role="listbox"][aria-label="Sort by"]')).not.toBeNull()
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+    })
+    expect(container.querySelector('[role="listbox"][aria-label="Sort by"]')).toBeNull()
   })
 
   it("renders active filter chips with per-chip removal and Clear all while preserving ?occurrenceId=", () => {
@@ -642,20 +702,26 @@ describe("CalendarPage Event Discovery", () => {
       "/en/cat-speak/calendar?q=HSK&format=in_person&cityId=2&topic=exam-prep&price=free&sort=newest&show=all&occurrenceId=99",
     )
     const { container } = mounted
-    const formatGroup = container.querySelector('[role="group"][aria-label="Format"]')
-    const formatBtn = (label) =>
-      Array.from(formatGroup.querySelectorAll("button")).find((b) => b.textContent.trim() === label)
     const modalOccurrence = () =>
       container.querySelector('[data-testid="event-detail-modal"]')?.dataset.occurrenceId
     const hydrated = { q: "HSK", format: "in_person", cityId: 2, topicSlugs: ["exam-prep"], price: "free", sort: "newest" }
 
     expect(container.querySelector('input[type="search"]').value).toBe("HSK")
-    expect(formatBtn("In person").getAttribute("aria-pressed")).toBe("true")
-    expect(container.querySelector('select[aria-label="In-person location"]').value).toBe("2")
     const chipGroup = container.querySelector('[role="group"][aria-label="Topics"]')
     expect(findBtn(chipGroup, "Exam Prep").getAttribute("aria-pressed")).toBe("true")
-    expect(container.querySelector('select[aria-label="Price"]').value).toBe("free")
-    expect(container.querySelector('select[aria-label="Sort by"]').value).toBe("newest")
+    expect(getCustomSelectText(container, "Sort by")).toBe("Newest")
+
+    const panel = openDesktopAdvancedFilters(container)
+    const formatGroup = panel.querySelector('[role="group"][aria-label="Format"]')
+    const formatBtn = (label) =>
+      Array.from(formatGroup.querySelectorAll("button")).find((b) => b.textContent.trim() === label)
+    const priceGroup = panel.querySelector('[role="group"][aria-label="Price"]')
+    const priceBtn = (label) =>
+      Array.from(priceGroup.querySelectorAll("button")).find((b) => b.textContent.trim() === label)
+
+    expect(formatBtn("In person").getAttribute("aria-pressed")).toBe("true")
+    expect(priceBtn("Free").getAttribute("aria-pressed")).toBe("true")
+    expect(getCustomSelectText(panel, "In-person location")).toBe("Ho Chi Minh City")
     expect(mocks.discoverOptions?.skip).toBeFalsy()
     expect(mocks.discoverArgs).toMatchObject({ community: "en", ...hydrated, page: 1, pageSize: 24 })
     expect(mocks.discoverArgs.show).toBeUndefined()
@@ -778,17 +844,21 @@ describe("CalendarPage Event Discovery", () => {
     )
   })
 
-  it("opens the mobile filter drawer with mini-calendar and My Events link without Show/Price controls and locks then restores body scroll", () => {
+  it("opens the mobile filter drawer with Format/Price/Date/Location controls, mini-calendar and My Events link without Show controls and locks then restores body scroll", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
     expect(document.body.style.overflow).toBe("")
-    act(() => findBtn(container, "Filters").click())
+    act(() => container.querySelector('[data-testid="mobile-filters-trigger"]').click())
     const dialog = container.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(document.body.style.overflow).toBe("hidden")
 
     expect(dialog.querySelector('[role="group"][aria-label="Show"]')).toBeNull()
     expect(dialog.querySelector("fieldset")).toBeNull()
+    expect(dialog.querySelector('[role="group"][aria-label="Format"]')).not.toBeNull()
+    expect(dialog.querySelector('[role="group"][aria-label="Price"]')).not.toBeNull()
+    expect(dialog.querySelector('[role="combobox"][aria-label="Date"]')).not.toBeNull()
+    expect(dialog.querySelector('[role="combobox"][aria-label="In-person location"]')).not.toBeNull()
     expect(dialog.querySelector('section[aria-label="Browse by date"]')).not.toBeNull()
     expect(
       dialog.querySelector('a[data-testid="discovery-my-events-link"]')?.getAttribute("href"),
@@ -840,16 +910,21 @@ describe("CalendarPage Event Discovery", () => {
       expect(mocks.discoverArgs.dateTo).toBeUndefined()
       expect(mocks.countsArgs).not.toHaveProperty("date")
 
-      const dateSelect = container.querySelector('select[aria-label="Date"]')
-      expect(Array.from(dateSelect.options).map((o) => o.value)).toEqual([
-        "",
-        "today",
-        "tomorrow",
-        "this_weekend",
-        "this_week",
-        "next_week",
+      const panel = openDesktopAdvancedFilters(container)
+      const dateCombo = panel.querySelector('[role="combobox"][aria-label="Date"]')
+      expect(dateCombo.textContent.trim()).toBe(enCalendar.discovery.datePresets.any)
+      act(() => {
+        dateCombo.click()
+      })
+      const dateListbox = panel.querySelector('[role="listbox"][aria-label="Date"]')
+      expect(Array.from(dateListbox.querySelectorAll('[role="option"]')).map((o) => o.textContent.trim())).toEqual([
+        enCalendar.discovery.datePresets.any,
+        enCalendar.discovery.datePresets.today,
+        enCalendar.discovery.datePresets.tomorrow,
+        enCalendar.discovery.datePresets.thisWeekend,
+        enCalendar.discovery.datePresets.thisWeek,
+        enCalendar.discovery.datePresets.nextWeek,
       ])
-      expect(dateSelect.value).toBe("")
 
       expect(container.textContent).toContain(enCalendar.discovery.browsingByDate)
       expect(container.textContent).toContain("Tuesday, December 22")
@@ -860,20 +935,14 @@ describe("CalendarPage Event Discovery", () => {
 
     it("sends resolved dateFrom/dateTo to discoverEvents when selecting a DATE preset", () => {
       mounted = mountRoute(<CalendarPage />)
-      const dateSelect = mounted.container.querySelector('select[aria-label="Date"]')
+      const panel = openDesktopAdvancedFilters(mounted.container)
 
-      act(() => {
-        setNativeValue(dateSelect, "today")
-        dateSelect.dispatchEvent(new Event("change", { bubbles: true }))
-      })
+      selectCustomOption(panel, "Date", enCalendar.discovery.datePresets.today)
       expect(mocks.discoverArgs.date).toBeUndefined()
       expect(mocks.discoverArgs.dateFrom).toBe("2026-12-16")
       expect(mocks.discoverArgs.dateTo).toBe("2026-12-16")
 
-      act(() => {
-        setNativeValue(dateSelect, "this_weekend")
-        dateSelect.dispatchEvent(new Event("change", { bubbles: true }))
-      })
+      selectCustomOption(panel, "Date", enCalendar.discovery.datePresets.thisWeekend)
       expect(mocks.discoverArgs.date).toBeUndefined()
       expect(mocks.discoverArgs.dateFrom).toBe("2026-12-19")
       expect(mocks.discoverArgs.dateTo).toBe("2026-12-20")
@@ -1028,15 +1097,19 @@ describe("CalendarPage Event Discovery", () => {
       expect(miniCalText).toContain(formatShortDateLabel("2026-12-25", "vi"))
       expect(miniCalText).not.toContain("Dec 2026")
 
-      const dateSelect = mounted.container.querySelector('select[aria-label="Date"]')
-      expect(dateSelect.value).toBe("")
-      expect(Array.from(dateSelect.options).map((o) => o.value)).toEqual([
-        "",
-        "today",
-        "tomorrow",
-        "this_weekend",
-        "this_week",
-        "next_week",
+      const panel = openDesktopAdvancedFilters(mounted.container)
+      expect(getCustomSelectText(panel, "Date")).toBe(enCalendar.discovery.datePresets.any)
+      act(() => {
+        panel.querySelector('[role="combobox"][aria-label="Date"]').click()
+      })
+      const dateListbox = panel.querySelector('[role="listbox"][aria-label="Date"]')
+      expect(Array.from(dateListbox.querySelectorAll('[role="option"]')).map((o) => o.textContent.trim())).toEqual([
+        enCalendar.discovery.datePresets.any,
+        enCalendar.discovery.datePresets.today,
+        enCalendar.discovery.datePresets.tomorrow,
+        enCalendar.discovery.datePresets.thisWeekend,
+        enCalendar.discovery.datePresets.thisWeek,
+        enCalendar.discovery.datePresets.nextWeek,
       ])
 
       const chipGroup = mounted.container.querySelector('[role="group"][aria-label="Topics"]')
@@ -1297,14 +1370,11 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     expect(container.textContent).toContain(enCalendar.discovery.mapPromoTitle)
     expect(container.textContent).toContain("1 in-person event matches your filters.")
 
-    const citySelect = container.querySelector('select[aria-label="In-person location"]')
-    act(() => {
-      setNativeValue(citySelect, "2")
-      citySelect.dispatchEvent(new Event("change", { bubbles: true }))
-    })
+    const panel = openDesktopAdvancedFilters(container)
+    selectCustomOption(panel, "In-person location", "Ho Chi Minh City")
     expect(container.textContent).toContain("1 in-person event in Ho Chi Minh City matches your filters.")
 
-    const formatGroup = container.querySelector('[role="group"][aria-label="Format"]')
+    const formatGroup = panel.querySelector('[role="group"][aria-label="Format"]')
     const onlineBtn = Array.from(formatGroup.querySelectorAll("button")).find((b) => b.textContent.trim() === "Online")
     act(() => { onlineBtn.click() })
     expect(container.textContent).not.toContain(enCalendar.discovery.mapPromoTitle)
@@ -1339,11 +1409,8 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     act(() => { container.querySelector('[data-testid="close-detail-modal"]').click() })
 
     // Changing a filter clears selectedMapEvent cleanly
-    const citySelect = container.querySelector('select[aria-label="In-person location"]')
-    act(() => {
-      setNativeValue(citySelect, "3")
-      citySelect.dispatchEvent(new Event("change", { bubbles: true }))
-    })
+    const panel = openDesktopAdvancedFilters(container)
+    selectCustomOption(panel, "In-person location", "Hanoi")
     expect(container.querySelector('[role="dialog"][aria-label="Career Coffee"]')).toBeNull()
   })
 
@@ -1375,11 +1442,12 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     expect(container.textContent).toContain("0 sự kiện · 0 trực tuyến, 0 trực tiếp")
     expect(container.textContent).not.toMatch(/\b0\s+events?\b/i)
 
-    const filtersBtn = findBtn(container, viCalendar.discovery.filtersButton)
-    expect(filtersBtn?.className).toContain("min-h-[44px]")
-    const sortSelect = container.querySelector(`select[aria-label="${viCalendar.discovery.sortLabel}"]`)
-    expect(sortSelect?.className).toContain("h-[44px]")
-    expect(sortSelect?.className).toContain("appearance-none")
+    const mobileFiltersBtn = container.querySelector('[data-testid="mobile-filters-trigger"]')
+    expect(mobileFiltersBtn?.textContent).toContain(viCalendar.discovery.filtersButton)
+    expect(mobileFiltersBtn?.className).toContain("min-h-[42px]")
+    const sortTrigger = container.querySelector(`[role="combobox"][aria-label="${viCalendar.discovery.sortLabel}"]`)
+    expect(sortTrigger?.className).toContain("min-h-[40px]")
+    expect(container.querySelectorAll("select")).toHaveLength(0)
   })
 
   it("falls back EventThumb to topic gradient monogram when a remote thumbnailUrl fails to load in map view", () => {
@@ -1436,7 +1504,8 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     const chipGroup = container.querySelector('[role="group"][aria-label="Topics"]')
     act(() => findBtn(chipGroup, "Exam Prep").click())
     act(() => findBtn(chipGroup, "All topics").click())
-    act(() => findBtn(container, enCalendar.discovery.format.online).click())
+    const panel = openDesktopAdvancedFilters(container)
+    act(() => findBtn(panel, enCalendar.discovery.format.online).click())
     act(() => findBtn(container, enCalendar.discovery.clearAll).click())
     act(() => container.querySelector('[data-testid="close-detail-modal"]').click())
 
@@ -1470,24 +1539,24 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     expect(mounted.container.textContent).toContain(enCalendar.discovery.emptyFilteredTitle)
   })
 
-  it("applies focus-within:ring-2 to search bar segment wrappers and removes tight focus-visible:ring-2 from select elements", () => {
+  it("applies focus-within:ring-2 to unified search bar container and focus-visible rings on DiscoverySelect triggers", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
 
     const searchForm = container.querySelector("form")
     const searchInput = searchForm.querySelector('input[type="search"]')
-    expect(searchForm.className).toContain("focus-within:ring-2")
-    expect(searchForm.className).toContain("focus-within:ring-inset")
+    expect(searchForm.parentElement.className).toContain("focus-within:ring-2")
+    expect(searchForm.parentElement.className).toContain("focus-within:ring-inset")
     expect(searchInput.className).toContain("focus:outline-none")
     expect(searchInput.className).toContain("focus-visible:outline-none")
 
-    const citySelect = container.querySelector('select[aria-label="In-person location"]')
-    const dateSelect = container.querySelector('select[aria-label="Date"]')
-    ;[citySelect, dateSelect].forEach((selectEl) => {
-      expect(selectEl.parentElement.className).toContain("focus-within:ring-2")
-      expect(selectEl.parentElement.className).toContain("focus-within:ring-inset")
-      expect(selectEl.className).not.toContain("focus-visible:ring-2")
-      expect(selectEl.className).toContain("focus-visible:ring-0")
+    const panel = openDesktopAdvancedFilters(container)
+    const cityCombo = panel.querySelector('[role="combobox"][aria-label="In-person location"]')
+    const dateCombo = panel.querySelector('[role="combobox"][aria-label="Date"]')
+    const sortCombo = container.querySelector('[role="combobox"][aria-label="Sort by"]')
+    ;[cityCombo, dateCombo, sortCombo].forEach((triggerEl) => {
+      expect(triggerEl).not.toBeNull()
+      expect(triggerEl.className).toContain("focus-visible:ring-2")
     })
   })
 

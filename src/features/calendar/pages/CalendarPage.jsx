@@ -9,7 +9,6 @@ import {
 } from "react-router-dom"
 import {
   Bookmark,
-  ChevronDown,
   LayoutGrid,
   Map,
   Plus,
@@ -24,6 +23,7 @@ import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useGetEventTopicsQuery } from "@/store/api/eventsApi"
 import { PillButton } from "@/shared/components/ui/buttons"
 import DiscoverySpotlight from "../components/DiscoverySpotlight"
+import DiscoverySelect from "../components/DiscoverySelect"
 import DiscoveryTopicChips, {
   DiscoveryActiveFilterChips,
 } from "../components/DiscoveryTopicChips"
@@ -363,6 +363,18 @@ const CalendarPage = () => {
     setMapSelection(null)
     clearAllFilters()
   }, [clearAllFilters])
+  const handleClearAdvanced = useCallback(() => {
+    setMapSelection(null)
+    updateFilters({ format: "all", price: "all", cityId: "", date: "" })
+  }, [updateFilters])
+
+  const sortOptions = useMemo(
+    () => [
+      { value: "soonest", label: discovery.sort?.soonest || "Soonest first" },
+      { value: "newest", label: discovery.sort?.newest || "Newest" },
+    ],
+    [discovery.sort?.newest, discovery.sort?.soonest],
+  )
 
   const activeFilterChips = useMemo(
     () =>
@@ -603,11 +615,14 @@ const CalendarPage = () => {
             onCityChange={handleCityChange}
             format={filters.format}
             onFormatChange={handleFormatChange}
+            price={filters.price}
+            onPriceChange={handlePriceChange}
             dateValue={filters.date}
             onDateChange={handleDateChange}
             activeFilterChips={isConcreteDayView ? EMPTY_LIST : activeFilterChips}
             onRemoveChip={handleRemoveChip}
             onClearAll={handleClearAll}
+            onClearAdvanced={handleClearAdvanced}
           />
         </div>
 
@@ -692,27 +707,41 @@ const CalendarPage = () => {
                 </div>
               )}
 
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {headerSummary ? (
-                  <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
-                    {headerSummary}
-                  </p>
-                ) : (
-                  <div />
-                )}
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              {headerSummary ? (
+                <p className="whitespace-nowrap text-xs font-medium text-neutral-600 dark:text-neutral-300 sm:text-[13px]">
+                  {headerSummary}
+                </p>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
 
-                {!effectiveSignInPrompt && (
+              {!effectiveSignInPrompt && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+                  <div className="order-2 flex w-full items-center justify-between gap-2 sm:order-1 sm:w-auto">
+                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 sm:hidden">
+                      {discovery.sortLabel || "Sort by"}
+                    </span>
+                    <DiscoverySelect
+                      ariaLabel={discovery.sortLabel || "Sort by"}
+                      value={filters.sort || "soonest"}
+                      options={sortOptions}
+                      onChange={handleSortChange}
+                      menuAlign="right"
+                      compact
+                    />
+                  </div>
+
                   <div
                     role="group"
                     aria-label={discovery.viewModeLabel || "View mode"}
-                    className="inline-flex h-[44px] min-h-[44px] lg:h-[40px] lg:min-h-[40px] shrink-0 items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a]"
+                    className="order-1 grid h-[44px] min-h-[44px] w-full shrink-0 grid-cols-2 items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a] sm:order-2 sm:inline-flex sm:h-[40px] sm:min-h-[40px] sm:w-auto"
                   >
                     <button
                       type="button"
                       aria-pressed={!isMapView}
                       onClick={() => handleViewChange("list")}
-                      className={`inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                      className={`inline-flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
                         !isMapView
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -725,7 +754,7 @@ const CalendarPage = () => {
                       type="button"
                       aria-pressed={isMapView}
                       onClick={() => handleViewChange("map")}
-                      className={`inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                      className={`inline-flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
                         isMapView
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -735,61 +764,6 @@ const CalendarPage = () => {
                       <span>{discovery.mapInPerson || "Map · in person"}</span>
                     </button>
                   </div>
-                )}
-              </div>
-
-              {!effectiveSignInPrompt && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
-                    <span>{discovery.priceHeading || "Price"}</span>
-                    <span className="relative inline-flex items-center">
-                      <select
-                        aria-label={discovery.priceHeading || "Price"}
-                        value={filters.price || "all"}
-                        onChange={(event) => handlePriceChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] lg:h-[38px] lg:min-h-[38px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[36px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
-                      >
-                        <option value="all">
-                          {discovery.price?.any || "Any price"}
-                        </option>
-                        <option value="free">
-                          {discovery.price?.free || "Free"}
-                        </option>
-                        <option value="paid">
-                          {discovery.price?.paid || "Paid"}
-                        </option>
-                      </select>
-                      <ChevronDown
-                        size={15}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
-                      />
-                    </span>
-                  </label>
-
-                  <label className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
-                    <span>{discovery.sortLabel || "Sort by"}</span>
-                    <span className="relative inline-flex items-center">
-                      <select
-                        aria-label={discovery.sortLabel || "Sort by"}
-                        value={filters.sort || "soonest"}
-                        onChange={(event) => handleSortChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] lg:h-[38px] lg:min-h-[38px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[36px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
-                      >
-                        <option value="soonest">
-                          {discovery.sort?.soonest || "Soonest first"}
-                        </option>
-                        <option value="newest">
-                          {discovery.sort?.newest || "Newest"}
-                        </option>
-                      </select>
-                      <ChevronDown
-                        size={15}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
-                      />
-                    </span>
-                  </label>
                 </div>
               )}
             </div>
@@ -896,6 +870,19 @@ const CalendarPage = () => {
         title={filterTitleLabel}
         closeLabel={closeFiltersLabel}
         filterPanelProps={filterPanelProps}
+        format={filters.format}
+        onFormatChange={handleFormatChange}
+        price={filters.price}
+        onPriceChange={handlePriceChange}
+        cityId={filters.cityId}
+        cities={cities}
+        onCityChange={handleCityChange}
+        dateValue={filters.date}
+        onDateChange={handleDateChange}
+        onClearAll={handleClearAll}
+        activeFilterCount={activeFilterCount}
+        t={t}
+        lang={community}
       />
 
       {modalEvent && (
