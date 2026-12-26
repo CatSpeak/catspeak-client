@@ -26,6 +26,7 @@ import {
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 
 const parseMetadata = (metadata) => {
   if (!metadata) return {}
@@ -50,6 +51,7 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const {
     participants,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     room,
     user,
@@ -57,6 +59,7 @@ const AdvancedModerationActions = ({ coHost }) => {
     isHost: isHostFromContext,
     restrictionByAccountId,
   } = useVideoCallContext()
+  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
 
   const isCustom = isCustomRoom(room?.roomType)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
@@ -138,10 +141,10 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmMuteAll = async () => {
     setMuteAllConfirmOpen(false)
-    if (!roomId || bulkInFlightRef.current) return
+    if (!apiRoomId || bulkInFlightRef.current) return
     bulkInFlightRef.current = true
     try {
-      await muteAllApi(roomId).unwrap()
+      await muteAllApi(apiRoomId).unwrap()
     } catch (err) {
       console.warn("Backend mute-all API response:", err)
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenMuteAll))
@@ -171,10 +174,10 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmCameraOffAll = async () => {
     setCameraOffAllConfirmOpen(false)
-    if (!roomId || bulkInFlightRef.current) return
+    if (!apiRoomId || bulkInFlightRef.current) return
     bulkInFlightRef.current = true
     try {
-      await cameraOffAllApi(roomId).unwrap()
+      await cameraOffAllApi(apiRoomId).unwrap()
     } catch (err) {
       toast.error(
         resolveCoHostErrorMessage(
@@ -219,10 +222,10 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmLowerAllHands = async () => {
     setLowerHandsConfirmOpen(false)
-    if (!roomId || bulkInFlightRef.current) return
+    if (!apiRoomId || bulkInFlightRef.current) return
     bulkInFlightRef.current = true
     try {
-      const res = await lowerAllHandsApi(roomId).unwrap()
+      const res = await lowerAllHandsApi(apiRoomId).unwrap()
       if (lkRoom?.localParticipant) {
         safeSetLiveKitMetadata(lkRoom.localParticipant, {
           handRaised: false,
@@ -258,10 +261,10 @@ const AdvancedModerationActions = ({ coHost }) => {
 
   const confirmBlockAllMics = async () => {
     setBlockAllMicsConfirmOpen(false)
-    if (!roomId || bulkInFlightRef.current) return
+    if (!apiRoomId || bulkInFlightRef.current) return
     bulkInFlightRef.current = true
     try {
-      const res = await blockAllMicsApi(roomId).unwrap()
+      const res = await blockAllMicsApi(apiRoomId).unwrap()
       const restrictedCount =
         res?.data?.restrictedCount ??
         res?.restrictedCount ??

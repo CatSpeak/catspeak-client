@@ -387,6 +387,7 @@ export default {
     imageHint: "PNG, JPG, WEBP tối đa 5MB",
     change: "Thay đổi",
     remove: "Xóa",
+    removeCoHost: "Gỡ co-host",
     maxParticipantsLabel: "Số người tối đa",
     maxParticipantsLimit: "Tối đa: {max} người",
     people: "người",
@@ -584,6 +585,40 @@ export default {
   },
   videoCall: {
     roomCoverAlt: "Ảnh bìa phòng",
+    network: {
+      buttonLabel: "Trạng thái mạng",
+      popoverTitle: "Kết nối & chất lượng media",
+      rttLabel: "Độ trễ (RTT)",
+      uplinkLabel: "Đường truyền tải lên",
+      downlinkLabel: "Đường truyền tải xuống",
+      tierBadge: "Mức {{tier}}",
+      tabPaused: "Tạm dừng tab",
+      statusExcellent: "Kết nối rất tốt",
+      statusGood: "Kết nối ổn định",
+      statusPoor: "Kết nối yếu",
+      statusLost: "Mất kết nối",
+      statusUnknown: "Chưa rõ chất lượng kết nối",
+      participantDegraded: "{{name}}: {{status}}",
+      presenterWeak: "Kết nối của {{name}} đang yếu",
+    },
+    banners: {
+      cpuNotice:
+        "CPU đang tải cao do hiệu ứng nền/làm đẹp. Tốc độ khung hình và độ phân giải đã được giảm nhẹ.",
+      disableEffects: "Tắt hiệu ứng",
+      cameraAutoPaused:
+        "Camera đã tạm tắt để ưu tiên giữ âm thanh và chia sẻ màn hình ổn định.",
+      reEnableCamera: "Bật lại camera",
+      uplinkNotice:
+        "Mạng tải lên yếu — chất lượng video phát đi của bạn đã được giảm nhẹ.",
+      downlinkNotice:
+        "Mạng tải xuống yếu — chất lượng video nhận về đã được giảm để giữ âm thanh mượt mà.",
+    },
+    screenShareMode: {
+      slidesLabel: "Slide (8 fps)",
+      videoLabel: "Video (15 fps)",
+      slidesTooltip: "Chế độ Slide (8 fps chữ sắc nét)",
+      videoTooltip: "Chế độ Video (15 fps chuyển động mượt)",
+    },
     pipFallback:
       "Trình duyệt đã chặn Hình trong Hình — đang hiển thị trình phát mini trong ứng dụng.",
     pipNotAvailable: "Hình trong Hình không khả dụng trong môi trường này.",

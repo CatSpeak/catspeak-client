@@ -606,6 +606,40 @@ export default {
   },
   videoCall: {
     roomCoverAlt: "Room cover",
+    network: {
+      buttonLabel: "Network status",
+      popoverTitle: "Connection & Media Status",
+      rttLabel: "Latency (RTT)",
+      uplinkLabel: "Uplink",
+      downlinkLabel: "Downlink",
+      tierBadge: "Tier {{tier}}",
+      tabPaused: "Tab paused",
+      statusExcellent: "Excellent connection",
+      statusGood: "Good connection",
+      statusPoor: "Weak connection",
+      statusLost: "Connection lost",
+      statusUnknown: "Connection quality unknown",
+      participantDegraded: "{{name}}: {{status}}",
+      presenterWeak: "{{name}}'s connection is weak",
+    },
+    banners: {
+      cpuNotice:
+        "High CPU load from background/beauty effects. Frame rate and resolution were lowered.",
+      disableEffects: "Disable effects",
+      cameraAutoPaused:
+        "Camera was paused to keep your audio and screen share stable.",
+      reEnableCamera: "Re-enable camera",
+      uplinkNotice:
+        "Weak upload connection — your outgoing video quality was lowered.",
+      downlinkNotice:
+        "Weak download connection — incoming video quality was reduced to keep audio smooth.",
+    },
+    screenShareMode: {
+      slidesLabel: "Slides (8 fps)",
+      videoLabel: "Video (15 fps)",
+      slidesTooltip: "Slides mode (8 fps crisp text)",
+      videoTooltip: "Video mode (15 fps smooth motion)",
+    },
     pipFallback:
       "Picture-in-Picture is blocked by your browser — showing the in-app mini player instead.",
     pipNotAvailable: "Picture-in-Picture is not available in this environment.",

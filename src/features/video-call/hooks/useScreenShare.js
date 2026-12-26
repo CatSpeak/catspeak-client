@@ -4,7 +4,7 @@ import {
   useLocalParticipant,
   useTracks,
 } from "@livekit/components-react"
-import { Track } from "livekit-client"
+import { Track, VideoPreset } from "livekit-client"
 import { toast } from "react-hot-toast"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
@@ -34,6 +34,7 @@ export const useScreenShare = ({
   isHost,
   coHost = null,
   allowStudentShare = true,
+  screenShareVideoMode = false,
   t,
 } = {}) => {
   const room = useRoomContext()
@@ -154,6 +155,39 @@ export const useScreenShare = ({
     }
   }, [desktopBridge])
 
+  const buildScreenShareOptions = useCallback(
+    (requestAudio) => {
+      const frameRate = screenShareVideoMode ? 15 : 8
+      const maxBitrate = screenShareVideoMode ? 1_500_000 : 900_000
+      const contentHint = screenShareVideoMode ? "motion" : "detail"
+
+      const captureOptions = {
+        audio: requestAudio,
+        resolution: { width: 1920, height: 1080, frameRate },
+        contentHint,
+      }
+      // livekit-client v2.18 LocalParticipant.ts:1089-1105 overrides VP9 screen
+      // share scalabilityMode to 'L1T3' and forces contentHint='motion'. Use VP8
+      // with an explicit 540p lower layer so 1080p+540p simulcast works and slides
+      // keep contentHint='detail'.
+      const publishOptions = {
+        videoCodec: "vp8",
+        screenShareSimulcastLayers: [
+          new VideoPreset(
+            960,
+            540,
+            screenShareVideoMode ? 450_000 : 300_000,
+            screenShareVideoMode ? 8 : 5,
+          ),
+        ],
+        screenShareEncoding: { maxBitrate, maxFramerate: frameRate },
+        videoEncoding: { maxBitrate, maxFramerate: frameRate },
+      }
+      return { captureOptions, publishOptions }
+    },
+    [screenShareVideoMode],
+  )
+
   const confirmScreenPicker = useCallback(
     async (source) => {
       if (isStartingScreenShareRef.current) return
@@ -186,10 +220,13 @@ export const useScreenShare = ({
           return
         }
 
-        await room.localParticipant.setScreenShareEnabled(true, {
-          audio: requestAudio,
-          contentHint: "detail",
-        })
+        const { captureOptions, publishOptions } =
+          buildScreenShareOptions(requestAudio)
+        await room.localParticipant.setScreenShareEnabled(
+          true,
+          captureOptions,
+          publishOptions,
+        )
 
         const metadata = screenShareSelectionMetadata(source)
         setScreenShareSelection(metadata)
@@ -210,7 +247,7 @@ export const useScreenShare = ({
         setIsTogglingScreenShare(false)
       }
     },
-    [desktopBridge, room],
+    [buildScreenShareOptions, desktopBridge, room],
   )
 
   // Ticket 06 (G7): co-host screen-share capability follows share_screen.
@@ -223,15 +260,17 @@ export const useScreenShare = ({
   const startScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
     try {
-      await room.localParticipant.setScreenShareEnabled(true, {
-        audio: true,
-        contentHint: "detail",
-      })
+      const { captureOptions, publishOptions } = buildScreenShareOptions(true)
+      await room.localParticipant.setScreenShareEnabled(
+        true,
+        captureOptions,
+        publishOptions,
+      )
     } finally {
       setIsTogglingScreenShare(false)
       setShowTakeoverModal(false)
     }
-  }, [room])
+  }, [buildScreenShareOptions, room])
 
   const stopScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)

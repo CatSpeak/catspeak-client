@@ -12,6 +12,8 @@ import {
   Hand,
   Split,
   MessageSquare,
+  Film,
+  Presentation,
 } from "lucide-react"
 import { useRaiseHandMutation } from "@/store/api/livekitApi"
 import { useGetBreakoutStatusQuery } from "@/store/api/roomsApi"
@@ -23,6 +25,7 @@ import {
   isBreakoutSupported,
   isRoomHost,
 } from "@/features/video-call/utils/roomTypeHelpers"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import {
   normalizeCoHost,
   hasCoHostPermission,
@@ -36,6 +39,7 @@ import IconButton from "@/shared/components/ui/buttons/IconButton"
 import LeaveCallModal from "./LeaveCallModal"
 import RightSideControls from "./RightSideControls"
 import RecordingButton from "./RecordingButton"
+import NetworkStatusPopover from "./NetworkStatusPopover"
 import toast from "react-hot-toast"
 import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetadataUtils"
 
@@ -73,8 +77,11 @@ const VideoCallControlBar = () => {
     user,
     isAISession,
     isHost: isHostFromContext,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     isVoiceRestricted,
+    screenShareVideoMode = false,
+    setScreenShareVideoMode,
     // RC-11: mobile chat toggle + unread badge
     showChat,
     setShowChat,
@@ -89,19 +96,17 @@ const VideoCallControlBar = () => {
     skip: !parentSessionId,
   })
 
+  // Canonical positive-integer apiRoomId so class rooms ("class-42") never
+  // hit numeric room-governance endpoints or split the RTK Query cache.
+  const apiRoomId =
+    resolveNumericRoomId(contextApiRoomId, roomId) ??
+    resolveNumericRoomId(room?.id)
+
   // Ticket 02: gate tự bật mic — khi tắt, học viên đang mute không tự bật lại được.
   // Host/co-host vẫn bật giùm được (qua popover + MUTE_PARTICIPANT muted=false).
-  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
+  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
-  // Ticket 01: policy comes from the room-state cache (single store). The
-  // cache key must be the canonical positive-integer apiRoomId so class rooms
-  // ("class-42") and string ids never split the cache. The context `id` is the
-  // canonical numeric id, so prefer it over room.id.
-  const rawRoomId = roomId ?? room?.id
-  const numericRoomId = Number(rawRoomId)
-  const apiRoomId =
-    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
   const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
     skip: !apiRoomId,
   })
@@ -193,10 +198,10 @@ const VideoCallControlBar = () => {
   }
 
   return (
-    <div className="relative flex h-16 w-full shrink-0 items-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 pb-[env(safe-area-inset-bottom,0px)]">
+    <div className="relative flex h-16 w-full shrink-0 items-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-2 sm:px-4 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))]">
       <div className="relative flex min-h-[48px] w-full items-center justify-center">
         {/* Centered call controls across the entire bar width */}
-        <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+        <div className="flex items-center justify-center gap-0.5 sm:gap-2">
         <IconButton
           variant={micOn ? "controlActive" : "control"}
           disabled={isTogglingMic || isMicLocked}
@@ -249,6 +254,49 @@ const VideoCallControlBar = () => {
         >
           {isLocalScreenShare ? <MonitorOff /> : <MonitorUp />}
         </IconButton>
+
+        {canShareScreen && typeof setScreenShareVideoMode === "function" && (
+          <button
+            type="button"
+            data-testid="screen-share-video-mode-toggle"
+            aria-pressed={Boolean(screenShareVideoMode)}
+            onClick={() => setScreenShareVideoMode(!screenShareVideoMode)}
+            title={
+              screenShareVideoMode
+                ? t.rooms?.videoCall?.screenShareMode?.videoTooltip ||
+                  "Video mode (15 fps smooth motion)"
+                : t.rooms?.videoCall?.screenShareMode?.slidesTooltip ||
+                  "Slides mode (8 fps crisp text)"
+            }
+            aria-label={
+              screenShareVideoMode
+                ? t.rooms?.videoCall?.screenShareMode?.videoLabel ||
+                  "Video (15 fps)"
+                : t.rooms?.videoCall?.screenShareMode?.slidesLabel ||
+                  "Slides (8 fps)"
+            }
+            className={`${
+              isLocalScreenShare ? "inline-flex" : "hidden md:inline-flex"
+            } min-h-[44px] min-w-[44px] h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer shrink-0 touch-manipulation ${
+              screenShareVideoMode
+                ? "bg-cath-red-600 hover:bg-cath-red-700 text-white shadow-sm"
+                : "bg-primaryBg hover:bg-[#E6E6E6] text-gray-800 dark:bg-[#272727] dark:hover:bg-[#3D3D3D] dark:text-gray-100 shadow-sm"
+            }`}
+          >
+            {screenShareVideoMode ? (
+              <Film size={16} aria-hidden="true" />
+            ) : (
+              <Presentation size={16} aria-hidden="true" />
+            )}
+            <span className="hidden xl:inline">
+              {screenShareVideoMode
+                ? t.rooms?.videoCall?.screenShareMode?.videoLabel ||
+                  "Video (15 fps)"
+                : t.rooms?.videoCall?.screenShareMode?.slidesLabel ||
+                  "Slides (8 fps)"}
+            </span>
+          </button>
+        )}
 
         {/* RC-11: mobile chat toggle + unread badge (desktop uses
             RightSideControls, which renders the same badge). */}
@@ -312,6 +360,8 @@ const VideoCallControlBar = () => {
         >
           <Hand />
         </IconButton>
+
+        <NetworkStatusPopover />
 
         <div className="relative">
           <IconButton

@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { useGetRoomStateQuery } from "@/store/api/roomsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
@@ -40,10 +41,16 @@ const PiPControlBar = ({
   // RC-06: mirror the in-room mic lock in the PiP control bar. Read the policy
   // from the shared RoomState cache with the canonical numeric apiRoomId.
   const { t } = useLanguage()
-  const { room, id: roomId, isHost, isVoiceRestricted } = useGlobalVideoCall()
-  const numericRoomId = Number(roomId ?? room?.id)
+  const {
+    room,
+    apiRoomId: contextApiRoomId,
+    id: roomId,
+    isHost,
+    isVoiceRestricted,
+  } = useGlobalVideoCall()
   const apiRoomId =
-    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+    resolveNumericRoomId(contextApiRoomId, roomId) ??
+    resolveNumericRoomId(room?.id)
   const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
     skip: !apiRoomId,
   })

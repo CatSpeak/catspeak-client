@@ -113,10 +113,30 @@ export const IDLE_VALUE = {
   setActiveChatTab: () => {},
   layoutMode: "grid",
   setLayoutMode: () => {},
-  maxTiles: 16,
+  maxTiles: 9,
   setMaxTiles: () => {},
   hideEmptyTiles: false,
   setHideEmptyTiles: () => {},
+  apiRoomId: null,
+  uplinkGuard: {
+    tier: 0,
+    rttMs: null,
+    uplinkStatus: "good",
+    downlinkStatus: "good",
+    uplinkNotice: false,
+    cpuConstrained: false,
+    cpuNotice: false,
+    cameraAutoPaused: false,
+    targetEffectMaxDim: null,
+    reEnableCamera: async () => {},
+    dismissCpuNotice: () => {},
+    disableVideoEffects: async () => {},
+  },
+  isDownlinkConstrained: false,
+  tabHiddenPaused: false,
+  screenShareVideoMode: false,
+  setScreenShareVideoMode: () => {},
+  disableVideoEffects: async () => {},
 
   showRoomSettings: false,
   setShowRoomSettings: () => {},
@@ -174,6 +194,11 @@ export const IDLE_VALUE = {
 }
 
 export const GlobalVideoCallContext = createContext(IDLE_VALUE)
+
+export const VideoTilePinContext = createContext({
+  pinnedParticipantId: null,
+  setPinnedParticipantId: null,
+})
 
 export const useGlobalVideoCall = () => {
   const ctx = useContext(GlobalVideoCallContext)

@@ -27,6 +27,7 @@ import {
   isRoomHost,
   isCustomRoom,
 } from "@/features/video-call/utils/roomTypeHelpers"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import {
   markLocalEndLive,
   resetLocalEndLive,
@@ -80,6 +81,7 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const {
+    apiRoomId: contextApiRoomId,
     id: roomId,
     room,
     user,
@@ -130,13 +132,11 @@ const RoomPoliciesTab = ({ coHost }) => {
   const canManageGame = isHost
   const canManageHighQuality = isHost
 
-  // Room state cache. Every getRoomState cache key must be a positive integer
-  // (class rooms carry "class-{id}" in the URL but a numeric RoomId upstream).
-  // The context `id` is already canonical, so prefer it over room.id.
-  const rawRoomId = roomId ?? room?.id
-  const numericRoomId = Number(rawRoomId)
+  // Room state cache. Every getRoomState cache key and room-policy mutation
+  // must use a canonical positive-integer apiRoomId, never "class-<id>".
   const apiRoomId =
-    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+    resolveNumericRoomId(contextApiRoomId, roomId) ??
+    resolveNumericRoomId(room?.id)
   const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
     skip: !apiRoomId,
   })
@@ -189,10 +189,10 @@ const RoomPoliciesTab = ({ coHost }) => {
 
   // Handlers
   const handleToggleSelfUnmute = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !allowSelfUnmute
-      await updateSelfUnmute({ id: roomId, allow: next }).unwrap()
+      await updateSelfUnmute({ id: apiRoomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
           JSON.stringify({ action: "SELF_UNMUTE_POLICY", allow: next }),
@@ -219,10 +219,10 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleSelfCamera = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !allowSelfCamera
-      await updateSelfCamera({ id: roomId, allow: next }).unwrap()
+      await updateSelfCamera({ id: apiRoomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
           JSON.stringify({ action: "SELF_CAMERA_POLICY", allow: next }),
@@ -249,10 +249,10 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleStudentShare = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !allowStudentShare
-      await updateStudentShare({ id: roomId, allow: next }).unwrap()
+      await updateStudentShare({ id: apiRoomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
           JSON.stringify({ action: "STUDENT_SHARE_POLICY", allow: next }),
@@ -279,10 +279,10 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleAnnotation = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !allowAnnotation
-      await updateAnnotationPolicy({ id: roomId, allow: next }).unwrap()
+      await updateAnnotationPolicy({ id: apiRoomId, allow: next }).unwrap()
       toast.success(
         next
           ? pl.annotationOn || "Đã cho phép vẽ chú thích màn hình."
@@ -302,7 +302,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       // Mirror the server value into the legacy session store so existing
       // clients (ChatInput / useAiSend) stay in lockstep until they read
       // RoomState directly.
-      setRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
+      setRoomSetting(apiRoomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
       window.dispatchEvent(
         new Event("catspeak_member_private_ai_allowed_changed"),
       )
@@ -311,7 +311,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           JSON.stringify({
             action: "TOGGLE_MEMBER_PRIVATE_AI",
             allowed: next,
-            roomId,
+            roomId: apiRoomId,
           }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
@@ -345,8 +345,8 @@ const RoomPoliciesTab = ({ coHost }) => {
     const next = !allowGame
     setAllowGame(next)
     try {
-      if (roomId) {
-        await updateGamePolicy({ id: roomId, allow: next }).unwrap()
+      if (apiRoomId) {
+        await updateGamePolicy({ id: apiRoomId, allow: next }).unwrap()
       }
     } catch (err) {
       setAllowGame(!next)
@@ -374,10 +374,10 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleLock = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !isLocked
-      await updateRoomLock({ id: roomId, locked: next }).unwrap()
+      await updateRoomLock({ id: apiRoomId, locked: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
           JSON.stringify({ action: "ROOM_LOCK_CHANGED", locked: next }),
@@ -396,11 +396,11 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleRequireApproval = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !requireApproval
       await updateRequireApproval({
-        id: roomId,
+        id: apiRoomId,
         requireApproval: next,
       }).unwrap()
       toast.success(
@@ -422,10 +422,10 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleMemberRecording = async () => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       const next = !allowMemberRecording
-      await updateMemberRecording({ id: roomId, allow: next }).unwrap()
+      await updateMemberRecording({ id: apiRoomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
           JSON.stringify({ action: "MEMBER_RECORDING_POLICY", allow: next }),
@@ -452,12 +452,11 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   const handleToggleHighQuality = async () => {
+    if (!apiRoomId) return
     const next = roomHighQuality !== true
     setRoomHighQuality?.(next)
     try {
-      if (roomId) {
-        await updateHighQualityPolicy({ id: roomId, enabled: next }).unwrap()
-      }
+      await updateHighQualityPolicy({ id: apiRoomId, enabled: next }).unwrap()
     } catch (err) {
       setRoomHighQuality?.(!next)
       toast.error(
@@ -475,7 +474,7 @@ const RoomPoliciesTab = ({ coHost }) => {
         JSON.stringify({
           action: "HIGH_QUALITY_POLICY",
           enabled: next,
-          roomId,
+          roomId: apiRoomId,
         }),
       )
       lkRoom?.localParticipant?.publishData(payload, {
@@ -489,10 +488,10 @@ const RoomPoliciesTab = ({ coHost }) => {
 
   const confirmEndLive = async () => {
     setEndLiveConfirmOpen(false)
-    if (!roomId) return
+    if (!apiRoomId) return
     markLocalEndLive()
     try {
-      await endLiveApi(roomId).unwrap()
+      await endLiveApi(apiRoomId).unwrap()
     } catch (err) {
       resetLocalEndLive()
       toast.error(

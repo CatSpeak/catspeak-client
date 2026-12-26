@@ -47,6 +47,10 @@ import { PreJoinWaitingGate } from "../components/waiting/PreJoinWaitingGate"
 import VideoCallErrorBoundary from "@/shared/components/VideoCallErrorBoundary"
 import { isRoomExpired } from "@/shared/utils/dateUtils"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  extractEgressProfileFromJwt,
+  normalizeEgressProfile,
+} from "@/features/video-call/utils/callPolicy"
 import { useGlobalVideoCall } from "./videoCallContext"
 
 const formatRoomFull = (template, max) =>
@@ -278,6 +282,12 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     location.state?.sessionId ||
       new URLSearchParams(location.search).get("sessionId") ||
       null,
+  )
+  const learningPathEgressProfileRef = useRef(
+    location.state?.egressProfile ?? location.state?.egress_profile ?? null,
+  )
+  const learningPathHighQualityRef = useRef(
+    location.state?.highQuality ?? location.state?.high_quality ?? null,
   )
 
   // RC-08: signed invite links and legacy passwords must never stay in the
@@ -719,6 +729,15 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           learningPathSessionIdRef.current ||
           location.state?.sessionId ||
           searchParams.get("sessionId")
+        egressProfile =
+          learningPathEgressProfileRef.current ??
+          location.state?.egressProfile ??
+          location.state?.egress_profile ??
+          searchParams.get("egressProfile")
+        highQuality =
+          learningPathHighQualityRef.current ??
+          location.state?.highQuality ??
+          location.state?.high_quality
       } else {
         // Fetch LiveKit token to validate connectivity and join
         const livekitTokenBody = {
@@ -739,8 +758,8 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         tokenRoomId = tokenRes?.roomId
         activeSubSessionId = tokenRes?.activeSubSessionId
         activeSubSessionName = tokenRes?.activeSubSessionName
-        egressProfile = tokenRes?.egressProfile
-        highQuality = tokenRes?.highQuality
+        egressProfile = tokenRes?.egressProfile ?? tokenRes?.egress_profile
+        highQuality = tokenRes?.highQuality ?? tokenRes?.high_quality
         // Ticket 01: seed the RoomState cache from the join snapshot so the
         // correct policy (mic lock etc.) is known immediately, no handshake.
         roomState = tokenRes?.roomState
@@ -749,6 +768,21 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
       if (!token || typeof token !== "string") {
         throw new Error("Invalid LiveKit token received from backend")
       }
+
+      const resolvedEgressProfile = normalizeEgressProfile(
+        egressProfile ??
+          location.state?.egressProfile ??
+          location.state?.egress_profile ??
+          learningPathEgressProfileRef.current ??
+          extractEgressProfileFromJwt(token),
+      )
+      const resolvedHighQuality = Boolean(
+        highQuality ??
+          location.state?.highQuality ??
+          location.state?.high_quality ??
+          learningPathHighQualityRef.current ??
+          false,
+      )
 
       // Defensive fallback: class detail may omit roomId (older payloads), but
       // the join/token response still carries the numeric room id.
@@ -801,8 +835,8 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           initCamOn: cameraOn,
           isAISession: isAISession || isLearningPathRoom,
           isLearningPath: isLearningPathRoom || location.state?.isLearningPath,
-          egressProfile,
-          highQuality: highQuality ?? false,
+          egressProfile: resolvedEgressProfile,
+          highQuality: resolvedHighQuality,
           country: user?.country,
         }),
       )

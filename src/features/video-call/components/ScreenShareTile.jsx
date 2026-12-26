@@ -15,6 +15,9 @@ import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
+import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
+import NetworkQualityBadge from "./NetworkQualityBadge"
 import {
   useGetRoomCoHostQuery,
   useGetRoomStateQuery,
@@ -111,19 +114,27 @@ const ScreenShareTile = ({
     user,
     isHost: isHostFromContext,
     isPiP,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     screenShareSelection,
   } = useGlobalVideoCall()
+  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+  const qualities = useParticipantConnectionQualities(lkRoom)
+  const presenterQuality = participant?.identity
+    ? qualities[participant.identity]
+    : undefined
+  const isPresenterDegraded =
+    presenterQuality === "poor" || presenterQuality === "lost"
 
-  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
+  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const coHost = normalizeCoHost(coHostData)
   // Ticket 04: the annotation policy arrives with the join snapshot and is
   // patched in place by the SignalR RoomSettingsChanged handler.
-  const { data: roomStateData } = useGetRoomStateQuery(roomId, {
-    skip: !roomId,
+  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const screenTrackSid = trackRef?.publication?.trackSid ?? null
   const isPresenter = Boolean(participant?.isLocal)
@@ -443,6 +454,26 @@ const ScreenShareTile = ({
           onErase={annotation.eraseAt}
           onToolChange={setAnnotationTool}
         />
+      )}
+
+      {isPresenterDegraded && !isPiP && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="presenter-weak-network-badge"
+          className="pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-amber-200 backdrop-blur-sm"
+        >
+          <NetworkQualityBadge
+            quality={presenterQuality}
+            participantName={presenterDisplayName}
+          />
+          <span>
+            {(
+              t.rooms?.videoCall?.network?.presenterWeak ||
+              "{{name}}'s connection is weak"
+            ).replace("{{name}}", presenterDisplayName)}
+          </span>
+        </div>
       )}
 
       {desktopOverlay.active && (

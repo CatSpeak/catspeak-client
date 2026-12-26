@@ -60,8 +60,22 @@ const withIsolatedModule = async (fn) => {
   }
 }
 
-const MOBILE_BG_MAX_DIM = 640
-const MOBILE_BG_MIN_FRAME_INTERVAL_MS = 66 // ~15 fps cap on mobile when background is active
+export const MOBILE_BG_MAX_DIM = 640
+export const CPU_CONSTRAINED_MAX_DIM = 480
+export const MOBILE_BG_MIN_FRAME_INTERVAL_MS = 66 // ~15 fps cap on mobile / CPU-constrained devices
+
+const detectLowCoreDesktop = () => {
+  try {
+    if (typeof navigator === "undefined") return false
+    return (
+      typeof navigator.hardwareConcurrency === "number" &&
+      navigator.hardwareConcurrency > 0 &&
+      navigator.hardwareConcurrency <= 4
+    )
+  } catch {
+    return false
+  }
+}
 
 const detectMobileDevice = () => {
   try {
@@ -151,10 +165,37 @@ export class CombinedVideoTransformer extends VideoTransformer {
 
   // ── Mobile Safari / DOM perf caches ───────────────────────────────────────
   _isMobile = detectMobileDevice()
+  _isLowCoreDesktop = detectLowCoreDesktop()
+  _targetMaxDimension = null
+  _cpuConstrained = false
   _lastBgFrameTimeMs = 0
   _outputCanvasNodes = null
   _lastSyncedW = 0
   _lastSyncedH = 0
+
+  setTargetMaxDimension(maxDim) {
+    this._targetMaxDimension =
+      typeof maxDim === "number" && Number.isFinite(maxDim) && maxDim > 0
+        ? Math.round(maxDim)
+        : null
+  }
+
+  setCpuConstrained(constrained) {
+    this._cpuConstrained = Boolean(constrained)
+  }
+
+  _resolveEffectiveMaxDimension(hasBeauty, hasBg) {
+    if (!hasBeauty && !hasBg) return null
+    let maxDim = this._targetMaxDimension
+    if (this._cpuConstrained || this._isLowCoreDesktop) {
+      maxDim = maxDim
+        ? Math.min(maxDim, CPU_CONSTRAINED_MAX_DIM)
+        : CPU_CONSTRAINED_MAX_DIM
+    } else if (this._isMobile) {
+      maxDim = maxDim ? Math.min(maxDim, MOBILE_BG_MAX_DIM) : MOBILE_BG_MAX_DIM
+    }
+    return maxDim
+  }
 
   async init(opts) {
     await super.init(opts)
@@ -954,11 +995,16 @@ export class CombinedVideoTransformer extends VideoTransformer {
     // displayCanvas (iOS Safari) must follow the same size or it stretches
     // the portrait frame back into landscape (wide faces).
     const oriented = resolveOrientedSize(fw, fh, effectiveRotation)
-    const isMobileBg = this._isMobile && hasBg
+    const hasEffect = hasBeauty || hasBg
+    const isCpuThrottled =
+      hasEffect &&
+      (this._isMobile || this._isLowCoreDesktop || this._cpuConstrained)
+    const effectiveMaxDim = this._resolveEffectiveMaxDimension(hasBeauty, hasBg)
 
-    // Mobile Safari / mobile virtual background throttle: cap segmentation work
-    // to ~15 fps so audio and WebRTC pacing never starve the main thread.
-    if (isMobileBg) {
+    // Throttle segmentation/beauty work to ~15 fps on mobile, low-core
+    // desktops (<= 4 cores), and CPU-constrained desktops so audio and WebRTC
+    // pacing never starve the main thread.
+    if (isCpuThrottled) {
       const now = typeof performance !== "undefined" ? performance.now() : Date.now()
       if (
         this._lastBgFrameTimeMs > 0 &&
@@ -971,9 +1017,15 @@ export class CombinedVideoTransformer extends VideoTransformer {
     }
 
     // Fast-path: when only virtual background is active on desktop with no
-    // rotation fix needed, pass the VideoFrame straight to BackgroundTransformer
-    // to avoid an extra full-resolution canvas draw + VideoFrame copy.
-    if (!hasBeauty && effectiveRotation === 0 && hasBg && !isMobileBg) {
+    // rotation fix or dimension/CPU cap needed, pass the VideoFrame straight
+    // to BackgroundTransformer to avoid an extra canvas draw + copy.
+    if (
+      !hasBeauty &&
+      effectiveRotation === 0 &&
+      hasBg &&
+      !isCpuThrottled &&
+      !effectiveMaxDim
+    ) {
       await this._ensureBgTransformer()
       if (this._bgTransformerReady) {
         this._syncOutputCanvasSize(oriented.w, oriented.h)
@@ -982,10 +1034,10 @@ export class CombinedVideoTransformer extends VideoTransformer {
       }
     }
 
-    // On mobile with virtual background, downscale working canvas to max 640px
-    // (e.g. 1280x720 -> 640x360 = 4x fewer pixels for MediaPipe + WebGL2).
-    const { w, h } = isMobileBg
-      ? capMaxDimension(oriented.w, oriented.h, MOBILE_BG_MAX_DIM)
+    // Resize working canvases dynamically to match the effective target
+    // dimension (e.g. 640x360 co-publish, 480p CPU-constrained, 320x180 Tier 2).
+    const { w, h } = effectiveMaxDim
+      ? capMaxDimension(oriented.w, oriented.h, effectiveMaxDim)
       : oriented
     this._syncOutputCanvasSize(w, h)
 
@@ -1114,6 +1166,13 @@ export class CombinedVideoTransformer extends VideoTransformer {
   // ── Configuration update ──────────────────────────────────────────────────
 
   update(opts) {
+    if (!opts || typeof opts !== "object") return
+    if (opts.targetMaxDimension !== undefined) {
+      this.setTargetMaxDimension(opts.targetMaxDimension)
+    }
+    if (opts.cpuConstrained !== undefined) {
+      this.setCpuConstrained(opts.cpuConstrained)
+    }
     if (opts.forcePortrait !== undefined) {
       this._forcePortrait = !!opts.forcePortrait
     }

@@ -7,6 +7,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { canViewBannedList } from "@/features/video-call/utils/roomAccess"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { normalizeCoHost } from "@/features/co-host/constants"
 import {
   useGetBannedParticipantsQuery,
@@ -17,13 +18,21 @@ import {
 const BannedListTab = () => {
   const { t } = useLanguage()
   const pl = t?.rooms?.videoCall?.participantList || {}
-  const { room, user, id: roomId, isHost: isHostFromContext } = useVideoCallContext()
-  const currentRoomId = room?.id || roomId
+  const {
+    apiRoomId: contextApiRoomId,
+    room,
+    user,
+    id: roomId,
+    isHost: isHostFromContext,
+  } = useVideoCallContext()
+  const apiRoomId =
+    resolveNumericRoomId(contextApiRoomId, roomId) ??
+    resolveNumericRoomId(room?.id)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
 
   // Mirror the server contract: host + co-host with remove_student
-  const { data: coHostData } = useGetRoomCoHostQuery(currentRoomId, {
-    skip: !currentRoomId,
+  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const canView = canViewBannedList({
     isHost,
@@ -35,8 +44,8 @@ const BannedListTab = () => {
     data: bannedData,
     isLoading: isBannedLoading,
     isError: isBannedError,
-  } = useGetBannedParticipantsQuery(currentRoomId, {
-    skip: !canView || !currentRoomId,
+  } = useGetBannedParticipantsQuery(apiRoomId, {
+    skip: !canView || !apiRoomId,
   })
   const [unbanParticipant, { isLoading: isUnbanning }] =
     useUnbanParticipantMutation()
@@ -49,9 +58,9 @@ const BannedListTab = () => {
   }, [bannedData])
 
   const handleUnban = async (targetAccountId, name) => {
-    if (!currentRoomId || isUnbanning) return
+    if (!apiRoomId || isUnbanning) return
     try {
-      await unbanParticipant({ id: currentRoomId, targetAccountId }).unwrap()
+      await unbanParticipant({ id: apiRoomId, targetAccountId }).unwrap()
       toast.success(
         `${pl.successUnban || "Unbanned member"} ${name ? `(${name})` : ""}`
       )

@@ -450,3 +450,120 @@ describe("Bug 1 room call stability — VideoCallProvider guards", () => {
     expect(container.querySelector('[data-testid="navigate"]')).toBeNull()
   })
 })
+
+describe("ADR-0022: egressProfile JWT fallback & Learning Path navigation state", () => {
+  let container
+  let root
+
+  const makeJwt = (payloadObj) => {
+    const encode = (obj) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj))
+      let binary = ""
+      for (let i = 0; i < bytes.length; i += 1) {
+        binary += String.fromCharCode(bytes[i])
+      }
+      return btoa(binary)
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "")
+    }
+    return `${encode({ alg: "HS256", typ: "JWT" })}.${encode(payloadObj)}.sig`
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    resetState()
+    state.isCallReady = true
+    state.lkRoom = { name: "lk-room" }
+    state.isInCall = false
+    state.callInfo = null
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+    vi.clearAllMocks()
+  })
+
+  it("falls back to JWT metadata.egressProfile when REST token response omits egressProfile", async () => {
+    const jwtWithStandard = makeJwt({
+      metadata: JSON.stringify({ egressProfile: "standard" }),
+    })
+    state.params = { id: "42", lang: "vi" }
+    state.location = {
+      pathname: "/vi/meet/42",
+      search: "",
+      state: { fromQueue: true, sessionId: 88 },
+    }
+    state.roomData = {
+      id: 42,
+      name: "Normal Room",
+      maxParticipants: 5,
+      currentParticipantCount: 0,
+    }
+    state.getToken = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          participantToken: jwtWithStandard,
+          serverUrl: "wss://livekit.test",
+          sessionId: 88,
+          roomId: 42,
+        }),
+    }))
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const enterAction = state.actions.find((a) => a.type === "enterCall")
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.egressProfile).toBe("standard")
+  })
+
+  it("preserves egressProfile and highQuality from Learning Path navigation state", async () => {
+    const jwtToken = makeJwt({ metadata: {} })
+    state.params = { id: "lp_9", lang: "vi" }
+    state.location = {
+      pathname: "/vi/meet/lp_9",
+      search: "",
+      state: {
+        fromQueue: true,
+        isLearningPath: true,
+        sessionId: "lp-s-9",
+        livekitToken: jwtToken,
+        livekitServerUrl: "wss://livekit.test",
+        egressProfile: "standard",
+        highQuality: true,
+      },
+    }
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const enterAction = state.actions.find((a) => a.type === "enterCall")
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.egressProfile).toBe("standard")
+    expect(enterAction.payload.highQuality).toBe(true)
+  })
+})

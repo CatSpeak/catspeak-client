@@ -8,6 +8,7 @@ import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import OverflowTile from "../OverflowTile"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
+import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { M3_MOTION } from "@/shared/constants/motion"
 
 const NormalVideoLayout = ({
@@ -18,6 +19,14 @@ const NormalVideoLayout = ({
   maxTiles,
 }) => {
   const prefersReducedMotion = useReducedMotion()
+  const qualities = useParticipantConnectionQualities()
+  const isLowCore =
+    typeof navigator !== "undefined" &&
+    typeof navigator.hardwareConcurrency === "number" &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 4
+  const enableLayoutAnim =
+    !prefersReducedMotion && totalItems < 4 && !isLowCore
 
   const tileTransition = prefersReducedMotion
     ? { duration: 0 }
@@ -48,13 +57,26 @@ const NormalVideoLayout = ({
     maxTiles,
   )
 
+  const isClickable = totalItems >= 2
+  const videoClickHandlers = useMemo(() => {
+    if (!isClickable || typeof handleTileClick !== "function") return new Map()
+    const map = new Map()
+    for (const item of visibleItems) {
+      if (item.type === "video" && item.data?.identity) {
+        map.set(item.data.identity, () =>
+          handleTileClick({ type: "video", participant: item.data }),
+        )
+      }
+    }
+    return map
+  }, [isClickable, handleTileClick, visibleItems])
+
   const renderTile = (item, extraClass = "") => {
-    const isClickable = totalItems >= 2
     if (item.type === "screen") {
       return (
         <Motion.div
           key={item.key}
-          layout
+          layout={enableLayoutAnim}
           initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
@@ -87,7 +109,7 @@ const NormalVideoLayout = ({
     return (
       <Motion.div
         key={item.key}
-        layout
+        layout={enableLayoutAnim}
         initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
@@ -96,15 +118,8 @@ const NormalVideoLayout = ({
       >
         <VideoTile
           participant={item.data}
-          onClick={
-            isClickable
-              ? () =>
-                  handleTileClick({
-                    type: "video",
-                    participant: item.data,
-                  })
-              : undefined
-          }
+          quality={qualities[item.data.identity]}
+          onClick={videoClickHandlers.get(item.data.identity)}
         />
       </Motion.div>
     )
@@ -137,7 +152,7 @@ const NormalVideoLayout = ({
           {overflowCount > 0 && (
             <Motion.div
               key="overflow-tile"
-              layout
+              layout={enableLayoutAnim}
               initial={
                 prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }
               }

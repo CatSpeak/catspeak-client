@@ -24,6 +24,7 @@ import useEmojiPicker from "@/shared/hooks/useEmojiPicker"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { toast } from "react-hot-toast"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { useAiSend } from "@/features/video-call/hooks/useAiSend"
 import { useGetRoomStateQuery } from "@/store/api/roomsApi"
 import {
@@ -54,6 +55,7 @@ const ChatInput = ({
   const { addRecent } = useEmojiPicker()
   const {
     room,
+    apiRoomId: contextApiRoomId,
     id: roomIdFromContext,
     user,
     participants = [],
@@ -62,9 +64,9 @@ const ChatInput = ({
   } = useGlobalVideoCall()
   // Canonical numeric room id — must match the RTK Query cache key used by
   // every other room-state consumer (technical spec §2.2 #1).
-  const numericRoomId = Number(room?.id ?? roomIdFromContext)
   const apiRoomId =
-    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
+    resolveNumericRoomId(contextApiRoomId, roomIdFromContext) ??
+    resolveNumericRoomId(room?.id)
   const currentRoomId = apiRoomId ?? room?.id ?? roomIdFromContext
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
 

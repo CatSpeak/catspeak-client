@@ -346,6 +346,8 @@ const LearningPathCalendarPage = () => {
             sessionId: result.sessionId,
             livekitToken: result.token,
             livekitServerUrl: result.liveKitUrl,
+            egressProfile: result.egressProfile ?? result.egress_profile,
+            highQuality: result.highQuality ?? result.high_quality ?? false,
           },
         })
       }

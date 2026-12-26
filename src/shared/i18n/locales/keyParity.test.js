@@ -185,6 +185,40 @@ describe("required CatSpeak keys", () => {
     }
   })
 
+  it("ADR-0022 network, banner, and screenShareMode keys exist in all locales", () => {
+    const keys = [
+      "videoCall.network.buttonLabel",
+      "videoCall.network.popoverTitle",
+      "videoCall.network.rttLabel",
+      "videoCall.network.uplinkLabel",
+      "videoCall.network.downlinkLabel",
+      "videoCall.network.tierBadge",
+      "videoCall.network.tabPaused",
+      "videoCall.network.statusExcellent",
+      "videoCall.network.statusGood",
+      "videoCall.network.statusPoor",
+      "videoCall.network.statusLost",
+      "videoCall.network.statusUnknown",
+      "videoCall.network.participantDegraded",
+      "videoCall.network.presenterWeak",
+      "videoCall.banners.cpuNotice",
+      "videoCall.banners.disableEffects",
+      "videoCall.banners.cameraAutoPaused",
+      "videoCall.banners.reEnableCamera",
+      "videoCall.banners.uplinkNotice",
+      "videoCall.banners.downlinkNotice",
+      "videoCall.screenShareMode.slidesLabel",
+      "videoCall.screenShareMode.videoLabel",
+      "videoCall.screenShareMode.slidesTooltip",
+      "videoCall.screenShareMode.videoTooltip",
+    ]
+    for (const [locale, rooms] of Object.entries({ vi: viRooms, en: enRooms, ja: jaRooms, zh: zhRooms })) {
+      for (const key of keys) {
+        expect(getValue(rooms, key), `${locale} rooms.${key}`).toBeTruthy()
+      }
+    }
+  })
+
   it("review error codes exist in all locales", () => {
     for (const [locale, profile] of Object.entries({ vi: viProfile, en: enProfile, ja: jaProfile, zh: zhProfile })) {
       for (const code of ["REVIEW_ALREADY_EXISTS", "REVIEW_NOT_ELIGIBLE", "INVALID_REVIEW_SCORE", "REVIEW_COMMENT_TOO_LONG"]) {

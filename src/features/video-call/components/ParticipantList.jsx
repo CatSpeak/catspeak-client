@@ -11,6 +11,8 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { canViewBannedList } from "@/features/video-call/utils/roomAccess"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
+import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import {
   useGetRoomCoHostQuery,
   useGetRoomStateQuery,
@@ -67,11 +69,15 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
   const { t } = useLanguage()
   const {
     participants,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     room,
+    lkRoom,
     user,
     isHost: isHostFromContext,
   } = useVideoCallContext()
+  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
+  const qualities = useParticipantConnectionQualities(lkRoom)
 
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -82,8 +88,8 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
 
   // Co-host data & permissions
-  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
+  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const coHost = normalizeCoHost(coHostData)
 
@@ -138,8 +144,8 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     canManageGame
 
   // Room state for waiting queue / lock indicator
-  const { data: roomState } = useGetRoomStateQuery(roomId, {
-    skip: !roomId,
+  const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const roomStatePayload = roomState?.data ?? roomState
   const requireApproval = roomStatePayload?.settings?.requireApproval ?? false
@@ -161,8 +167,8 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     accountId: user?.accountId,
   })
 
-  const { data: waitingQueueData } = useGetWaitingQueueQuery(roomId, {
-    skip: !roomId || !canViewWaiting,
+  const { data: waitingQueueData } = useGetWaitingQueueQuery(apiRoomId, {
+    skip: !apiRoomId || !canViewWaiting,
   })
   const pendingCount =
     normalizeWaitingQueue(waitingQueueData)?.pendingCount ??
@@ -445,6 +451,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               participant={participant}
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
+                              networkQuality={qualities[participant.identity]}
                               showOnlyHand
                             />
                           </li>
@@ -469,6 +476,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               participant={participant}
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
+                              networkQuality={qualities[participant.identity]}
                             />
                           </li>
                         ))}
@@ -506,7 +514,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
             {canViewWaiting && safeActiveTab === "waiting" && (
               <div className="flex-1 overflow-y-auto">
                 <WaitingQueueTab
-                  roomId={roomId}
+                  roomId={apiRoomId}
                   externalPending={externalPending}
                 />
               </div>
@@ -531,7 +539,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
       <InviteParticipantModal
         open={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}
-        roomId={roomId}
+        roomId={apiRoomId}
       />
     </div>
   )

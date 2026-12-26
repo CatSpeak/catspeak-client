@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { useCallback, useMemo } from "react"
 import {
   AnimatePresence,
   motion as Motion,
@@ -10,6 +10,7 @@ import GameTile from "../GameTile"
 import OverflowTile from "../OverflowTile"
 import { useGame } from "@/features/games/context/GameContext"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
+import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { M3_MOTION } from "@/shared/constants/motion"
 
@@ -26,6 +27,14 @@ const SpotlightLayout = ({
   const { gameState, gameType } = useGame()
   const isGameActive = gameState !== "idle" && !!gameType
   const prefersReducedMotion = useReducedMotion()
+  const qualities = useParticipantConnectionQualities()
+  const isLowCore =
+    typeof navigator !== "undefined" &&
+    typeof navigator.hardwareConcurrency === "number" &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 4
+  const enableLayoutAnim =
+    !prefersReducedMotion && (totalItems ?? 0) < 4 && !isLowCore
 
   const tileTransition = prefersReducedMotion
     ? { duration: 0 }
@@ -98,12 +107,30 @@ const SpotlightLayout = ({
 
   const hasSidebarItems = sidebarAllItems.length > 0
 
+  const sidebarVideoClickHandlers = useMemo(() => {
+    if (isGameActive || typeof handleTileClick !== "function") return new Map()
+    const map = new Map()
+    for (const item of visibleItems) {
+      if (item.type === "video" && item.data?.identity) {
+        map.set(item.data.identity, () =>
+          handleTileClick({ type: "video", participant: item.data }),
+        )
+      }
+    }
+    return map
+  }, [isGameActive, handleTileClick, visibleItems])
+
+  const handleSpotlightClick = useCallback(() => {
+    if (!spotlightItem || typeof handleTileClick !== "function") return
+    handleTileClick(spotlightItem)
+  }, [handleTileClick, spotlightItem])
+
   const renderSidebarItem = (item) => {
     if (item.type === GAME_SPOTLIGHT_TYPE) {
       return (
         <Motion.div
           key={item.key}
-          layout
+          layout={enableLayoutAnim}
           initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
@@ -122,7 +149,7 @@ const SpotlightLayout = ({
       return (
         <Motion.div
           key={item.key}
-          layout
+          layout={enableLayoutAnim}
           initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
@@ -151,7 +178,7 @@ const SpotlightLayout = ({
     return (
       <Motion.div
         key={item.key}
-        layout
+        layout={enableLayoutAnim}
         initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
@@ -160,11 +187,8 @@ const SpotlightLayout = ({
       >
         <VideoTile
           participant={item.data}
-          onClick={
-            isGameActive
-              ? undefined
-              : () => handleTileClick({ type: "video", participant: item.data })
-          }
+          quality={qualities[item.data.identity]}
+          onClick={sidebarVideoClickHandlers.get(item.data.identity)}
         />
       </Motion.div>
     )
@@ -174,7 +198,7 @@ const SpotlightLayout = ({
     <div className="flex h-full w-full flex-col gap-2 xl:flex-row overflow-hidden p-0">
       {/* Main spotlight tile */}
       <Motion.div
-        layout
+        layout={enableLayoutAnim}
         transition={
           prefersReducedMotion
             ? { duration: 0 }
@@ -202,7 +226,8 @@ const SpotlightLayout = ({
           <div className="h-full w-full">
             <VideoTile
               participant={spotlightItem.participant}
-              onClick={() => handleTileClick(spotlightItem)}
+              quality={qualities[spotlightItem.participant.identity]}
+              onClick={handleSpotlightClick}
             />
           </div>
         ) : isGameActive ? (
@@ -221,7 +246,7 @@ const SpotlightLayout = ({
               {overflowCount > 0 && (
                 <Motion.div
                   key="overflow-tile"
-                  layout
+                  layout={enableLayoutAnim}
                   initial={
                     prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }
                   }

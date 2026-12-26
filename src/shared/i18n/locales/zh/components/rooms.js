@@ -382,6 +382,7 @@ export default {
     imageHint: "PNG, JPG, WEBP 最大 5MB",
     change: "更换",
     remove: "移除",
+    removeCoHost: "移除联合主持人",
     maxParticipantsLabel: "最大参与人数",
     maxParticipantsLimit: "最大: {max} 人",
     people: "人",
@@ -563,6 +564,40 @@ export default {
   },
   videoCall: {
     roomCoverAlt: "房间封面",
+    network: {
+      buttonLabel: "网络状态",
+      popoverTitle: "连接与媒体状态",
+      rttLabel: "延迟 (RTT)",
+      uplinkLabel: "上行连接",
+      downlinkLabel: "下行连接",
+      tierBadge: "第 {{tier}} 级",
+      tabPaused: "标签页已暂停",
+      statusExcellent: "连接极佳",
+      statusGood: "连接良好",
+      statusPoor: "连接较弱",
+      statusLost: "连接断开",
+      statusUnknown: "连接质量未知",
+      participantDegraded: "{{name}}：{{status}}",
+      presenterWeak: "{{name}} 的网络连接较弱",
+    },
+    banners: {
+      cpuNotice:
+        "虚拟背景或美颜特效导致 CPU 负载较高，已降低帧率与分辨率。",
+      disableEffects: "关闭特效",
+      cameraAutoPaused:
+        "已暂停摄像头，以保持音频和屏幕共享稳定。",
+      reEnableCamera: "重新开启摄像头",
+      uplinkNotice:
+        "上行网络较弱 — 已降低您发送的视频画质。",
+      downlinkNotice:
+        "下行网络较弱 — 已降低接收视频画质以保持语音流畅。",
+    },
+    screenShareMode: {
+      slidesLabel: "幻灯片 (8 fps)",
+      videoLabel: "视频 (15 fps)",
+      slidesTooltip: "幻灯片模式 (8 fps 清晰文字)",
+      videoTooltip: "视频模式 (15 fps 流畅动态)",
+    },
     pipFallback: "浏览器已阻止画中画 —— 正在显示应用内迷你播放器。",
     pipNotAvailable: "当前环境不支持画中画。",
     pipActivated: "已开启画中画",

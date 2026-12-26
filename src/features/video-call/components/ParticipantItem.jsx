@@ -13,6 +13,7 @@ import { useIsSpeaking } from "@livekit/components-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Avatar from "@/shared/components/ui/Avatar"
 import { ParticipantActionPopover } from "./ParticipantActionPopover"
+import NetworkQualityBadge from "./NetworkQualityBadge"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
@@ -25,6 +26,7 @@ const ParticipantItem = ({
   participant,
   hostAccountId,
   coHostAccountId,
+  networkQuality,
   showOnlyHand = false,
 }) => {
   const { t } = useLanguage()
@@ -192,6 +194,11 @@ const ParticipantItem = ({
         <Video size={18} />,
         <VideoOff size={18} />,
       )}
+      <NetworkQualityBadge
+        quality={networkQuality ?? participant.connectionQuality ?? "unknown"}
+        participantName={name}
+        className="ml-0.5"
+      />
     </div>
   )
 

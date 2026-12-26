@@ -1,10 +1,10 @@
 import { MicOff, VideoOff, MonitorUp, Hand, Pin } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
-import { useState, useEffect, useRef, useReducer, useMemo } from "react"
+import React, { useEffect, useRef, useReducer, useMemo, useContext } from "react"
 import { useIsSpeaking } from "@livekit/components-react"
 import { Track, ParticipantEvent, TrackEvent } from "livekit-client"
-import { motion } from "framer-motion"
+import { motion as Motion } from "framer-motion"
 
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import {
@@ -17,9 +17,8 @@ import {
 } from "@/features/video-call/utils/videoTileClass"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
-
-import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
-import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
+import NetworkQualityBadge from "./NetworkQualityBadge"
 
 /**
  * Renders a single participant's video tile using LiveKit.
@@ -28,19 +27,22 @@ import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
  * renegotiated (e.g. during screen-share) the audio/video elements
  * are re-attached to the current, live track objects.
  *
- * @param {{ participant: import('livekit-client').Participant }} props
+ * Memoized and isolated from GlobalVideoCallContext so unrelated call state
+ * updates never re-render every tile.
  */
-const VideoTileInner = ({ participant, onClick, compact = false }) => {
+const VideoTileInner = ({
+  participant,
+  onClick,
+  compact = false,
+  quality,
+  isPinned: isPinnedProp,
+  onTogglePin,
+}) => {
   const { t } = useLanguage()
   const isSpeaking = useIsSpeaking(participant)
-  const {
-    room,
-    user,
-    isHost: isHostFromContext,
-    pinnedParticipantId,
-    setPinnedParticipantId,
-  } = useVideoCallContext()
-  const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+  const pinContext = useContext(VideoTilePinContext)
+  const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
+  const setPinnedParticipantId = pinContext?.setPinnedParticipantId
 
   // Force re-render whenever tracks change on this participant so that
   // getTrackPublication() returns the latest track references.
@@ -148,12 +150,18 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
   // (useSubscriptionPolicy) and the spotlight order. Toggled on hover.
   const pinKey = participant.identity ?? meta?.accountId ?? null
   const isPinned =
-    pinnedParticipantId != null &&
-    pinKey != null &&
-    String(pinnedParticipantId) === String(pinKey)
+    isPinnedProp !== undefined
+      ? Boolean(isPinnedProp)
+      : pinnedParticipantId != null &&
+        pinKey != null &&
+        String(pinnedParticipantId) === String(pinKey)
   const handleTogglePin = (event) => {
     event.stopPropagation()
-    setPinnedParticipantId?.(isPinned ? null : pinKey)
+    if (typeof onTogglePin === "function") {
+      onTogglePin(pinKey, isPinned)
+    } else {
+      setPinnedParticipantId?.(isPinned ? null : pinKey)
+    }
   }
   const pinLabel = isPinned
     ? t?.rooms?.videoCall?.videoTile?.unpin || "Unpin"
@@ -277,7 +285,7 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
       {/* Raised Hand Icon */}
       {isHandRaised && (
         <div className="absolute left-2 top-2 z-20 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-none">
-          <motion.div
+          <Motion.div
             animate={{ rotate: [0, 20, -10, 20, -10, 0] }}
             transition={{
               repeat: Infinity,
@@ -289,7 +297,7 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
             className="flex flex-shrink-0 items-center justify-center"
           >
             <Hand />
-          </motion.div>
+          </Motion.div>
         </div>
       )}
 
@@ -369,15 +377,23 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
             {isLocal &&
               (t.rooms?.videoCall?.participantList?.youSuffix || "(You)")}
           </div>
+
+          <NetworkQualityBadge
+            quality={quality ?? participant.connectionQuality ?? "unknown"}
+            participantName={displayName}
+            className="ml-0.5"
+          />
         </div>
       </div>
     </div>
   )
 }
 
-const VideoTile = (props) => {
+const MemoizedVideoTileInner = React.memo(VideoTileInner)
+
+const VideoTile = React.memo((props) => {
   if (!props?.participant) return null
-  return <VideoTileInner {...props} />
-}
+  return <MemoizedVideoTileInner {...props} />
+})
 
 export default VideoTile

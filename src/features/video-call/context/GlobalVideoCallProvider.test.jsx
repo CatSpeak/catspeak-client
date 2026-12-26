@@ -9,6 +9,8 @@ const store = vi.hoisted(() => ({
   token: null,
   callInfo: { sessionId: "s1", user: { accountId: 7 } },
   publish: true,
+  lastLiveKitProps: null,
+  fakeRoom: null,
 }))
 
 vi.mock("react-redux", () => ({
@@ -25,12 +27,24 @@ vi.mock("react-redux", () => ({
   useDispatch: () => () => {},
 }))
 
-vi.mock("@livekit/components-react", async (importOriginal) => ({
-  ...(await importOriginal()),
-  LiveKitRoom: ({ children }) => (
-    <div data-testid="livekit-room">{children}</div>
-  ),
-}))
+vi.mock("@livekit/components-react", async (importOriginal) => {
+  const actual = await importOriginal()
+  const ReactMod = await import("react")
+  return {
+    ...actual,
+    LiveKitRoom: ({ children, ...props }) => {
+      store.lastLiveKitProps = props
+      if (store.fakeRoom) {
+        return ReactMod.createElement(
+          actual.RoomContext.Provider,
+          { value: store.fakeRoom },
+          ReactMod.createElement("div", { "data-testid": "livekit-room" }, children),
+        )
+      }
+      return ReactMod.createElement("div", { "data-testid": "livekit-room" }, children)
+    },
+  }
+})
 
 vi.mock("@/features/video-call/hooks/useVideoCallAuthHeartbeat", () => ({
   useVideoCallAuthHeartbeat: () => {},
@@ -49,14 +63,6 @@ vi.mock("@/features/video-call/services/callBroadcastChannel", () => ({
 vi.mock("@/features/video-call/utils/userPreferences", () => ({
   getUserPref: (_accountId, _key, options) => options?.defaultValue ?? null,
   setUserPref: () => {},
-}))
-
-vi.mock("@/features/video-call/utils/callPolicy", () => ({
-  resolveCallPolicy: () => ({}),
-}))
-
-vi.mock("@/features/video-call/utils/roomOptions", () => ({
-  buildRoomOptions: () => ({}),
 }))
 
 vi.mock("./GlobalCallContent", async () => {
@@ -140,6 +146,9 @@ describe("ISS-79: GlobalVideoCallProvider keeps the app tree mounted", () => {
     store.inCall = false
     store.token = null
     store.publish = true
+    store.lastLiveKitProps = null
+    store.fakeRoom = null
+    store.callInfo = { sessionId: "s1", user: { accountId: 7 } }
     mounts.count = 0
     unmounts.count = 0
     container = document.createElement("div")
@@ -286,5 +295,154 @@ describe("ISS-79: GlobalVideoCallProvider keeps the app tree mounted", () => {
     expect(childNode.getAttribute("data-room")).toBe("lk-room")
     expect(mounts.count).toBe(1)
     expect(unmounts.count).toBe(0)
+  })
+})
+
+describe("ADR-0022: GlobalVideoCallProvider roomOptions & staggered camera join", () => {
+  let container
+  let root
+  let origUserAgent
+
+  const createFakeRoom = () => {
+    const listeners = new Map()
+    return {
+      state: "connecting",
+      localParticipant: {
+        isCameraEnabled: false,
+        setCameraEnabled: vi.fn(async () => {}),
+        on: vi.fn(),
+        off: vi.fn(),
+      },
+      on(evt, fn) {
+        if (!listeners.has(evt)) listeners.set(evt, new Set())
+        listeners.get(evt).add(fn)
+      },
+      off(evt, fn) {
+        listeners.get(evt)?.delete(fn)
+      },
+      emit(evt, ...args) {
+        for (const fn of Array.from(listeners.get(evt) || [])) {
+          fn(...args)
+        }
+      },
+    }
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    origUserAgent = Object.getOwnPropertyDescriptor(navigator, "userAgent")
+    store.inCall = true
+    store.token = "livekit-token"
+    store.publish = false
+    store.lastLiveKitProps = null
+    store.fakeRoom = null
+    store.callInfo = {
+      sessionId: "s-adr22",
+      user: { accountId: 7 },
+      egressProfile: "standard",
+      highQuality: false,
+      initMicOn: true,
+      initCamOn: true,
+    }
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    if (origUserAgent) {
+      Object.defineProperty(navigator, "userAgent", origUserAgent)
+    }
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it("configures AudioPresets.speech with dtx/red and mobile 2-layer / VP9 SVC roomOptions", async () => {
+    const { AudioPresets, VideoPresets } = await import("livekit-client")
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+    })
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallProvider>
+          <Child />
+        </GlobalVideoCallProvider>,
+      )
+    })
+
+    const opts = store.lastLiveKitProps.options
+    expect(opts.publishDefaults.audioPreset).toEqual({
+      ...AudioPresets.speech,
+      maxBitrate: 20_000,
+    })
+    expect(opts.publishDefaults.dtx).toBe(true)
+    expect(opts.publishDefaults.red).toBe(true)
+    expect(opts.publishDefaults.simulcast).toBe(true)
+    expect(opts.publishDefaults.scalabilityMode).toBe("L2T2_KEY")
+    expect(opts.publishDefaults.videoSimulcastLayers).toEqual([
+      VideoPresets.h180,
+      VideoPresets.h360,
+    ])
+    expect(opts.publishDefaults.screenShareSimulcastLayers).toHaveLength(1)
+    expect(opts.publishDefaults.screenShareSimulcastLayers[0]).toMatchObject({
+      width: 960,
+      height: 540,
+    })
+  })
+
+  it("connects with video={false} first and enables camera 500ms after Connected, cancelling on Disconnected", async () => {
+    vi.useFakeTimers()
+    const { RoomEvent } = await import("livekit-client")
+    const fakeRoom = createFakeRoom()
+    store.fakeRoom = fakeRoom
+
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallProvider>
+          <Child />
+        </GlobalVideoCallProvider>,
+      )
+    })
+
+    expect(store.lastLiveKitProps.audio).toBe(true)
+    expect(store.lastLiveKitProps.video).toBe(false)
+
+    // Connected fires -> camera stays off for 500ms
+    await act(async () => {
+      fakeRoom.state = "connected"
+      fakeRoom.emit(RoomEvent.Connected)
+      vi.advanceTimersByTime(499)
+    })
+    expect(fakeRoom.localParticipant.setCameraEnabled).not.toHaveBeenCalled()
+
+    // At 500ms -> enables camera
+    await act(async () => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(fakeRoom.localParticipant.setCameraEnabled).toHaveBeenCalledWith(true)
+
+    // Verify Disconnected cancels pending staggered camera timer
+    const fakeRoom2 = createFakeRoom()
+    store.fakeRoom = fakeRoom2
+    store.callInfo = { ...store.callInfo, sessionId: "s-cancel" }
+    await act(async () => {
+      root.render(
+        <GlobalVideoCallProvider>
+          <Child />
+        </GlobalVideoCallProvider>,
+      )
+    })
+
+    await act(async () => {
+      fakeRoom2.state = "connected"
+      fakeRoom2.emit(RoomEvent.Connected)
+      vi.advanceTimersByTime(200)
+      fakeRoom2.emit(RoomEvent.Disconnected)
+      vi.advanceTimersByTime(500)
+    })
+    expect(fakeRoom2.localParticipant.setCameraEnabled).not.toHaveBeenCalled()
   })
 })

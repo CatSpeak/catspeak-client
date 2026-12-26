@@ -387,6 +387,7 @@ export default {
     imageHint: "PNG、JPG、WEBP 最大5MB",
     change: "変更",
     remove: "削除",
+    removeCoHost: "共同ホストを削除",
     maxParticipantsLabel: "最大参加人数",
     maxParticipantsLimit: "最大: {max}人",
     people: "人",
@@ -582,6 +583,40 @@ export default {
   },
   videoCall: {
     roomCoverAlt: "ルームのカバー画像",
+    network: {
+      buttonLabel: "ネットワーク状態",
+      popoverTitle: "接続とメディアの状態",
+      rttLabel: "遅延 (RTT)",
+      uplinkLabel: "アップロード",
+      downlinkLabel: "ダウンロード",
+      tierBadge: "段階 {{tier}}",
+      tabPaused: "タブ一時停止中",
+      statusExcellent: "接続は非常に良好です",
+      statusGood: "接続は良好です",
+      statusPoor: "接続が不安定です",
+      statusLost: "接続が切断されました",
+      statusUnknown: "接続品質は不明です",
+      participantDegraded: "{{name}}: {{status}}",
+      presenterWeak: "{{name}} の接続が不安定です",
+    },
+    banners: {
+      cpuNotice:
+        "背景・美顔エフェクトによるCPU負荷が高いため、フレームレートと解像度を下げました。",
+      disableEffects: "エフェクトをオフ",
+      cameraAutoPaused:
+        "音声と画面共有を安定させるため、カメラを一時停止しました。",
+      reEnableCamera: "カメラを再開",
+      uplinkNotice:
+        "アップロード回線が不安定なため、送信映像の品質を下げました。",
+      downlinkNotice:
+        "ダウンロード回線が不安定なため、音声を優先して受信映像の品質を下げました。",
+    },
+    screenShareMode: {
+      slidesLabel: "スライド (8 fps)",
+      videoLabel: "動画 (15 fps)",
+      slidesTooltip: "スライドモード (8 fps 文字くっきり)",
+      videoTooltip: "動画モード (15 fps 滑らか)",
+    },
     pipFallback:
       "ブラウザがピクチャーインピクチャーをブロックしました — アプリ内ミニプレーヤーを表示します。",
     pipNotAvailable:
