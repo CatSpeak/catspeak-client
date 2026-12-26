@@ -32,8 +32,12 @@ vi.mock("./CommunitySwitcher", () => ({ default: () => null }))
 vi.mock("./OnlinePresence", () => ({ default: () => null }))
 vi.mock("./HeaderSearchBar", () => ({ default: () => null }))
 vi.mock("@/features/points-and-offers/components/HeaderRewardsWidget", () => ({ default: () => null }))
-vi.mock("@/shared/components/ui/LanguageSwitcher", () => ({ default: () => null }))
-vi.mock("@/shared/components/ui/ThemeToggle", () => ({ default: () => null }))
+vi.mock("@/shared/components/ui/LanguageSwitcher", () => ({
+  default: () => <div data-testid="language-switcher" />,
+}))
+vi.mock("@/shared/components/ui/ThemeToggle", () => ({
+  default: () => <div data-testid="theme-toggle" />,
+}))
 
 describe("MainHeader learning path title", () => {
   it("keeps the 5-day path label readable in dark mode", () => {
@@ -44,12 +48,14 @@ describe("MainHeader learning path title", () => {
     expect(html).toContain("dark:text-[#FF7A8A]")
   })
 
-  it("keeps accessible mobile touch targets and tight right-cluster gap", () => {
+  it("keeps accessible mobile touch targets, tight right-cluster gap, and omits standalone LanguageSwitcher/ThemeToggle", () => {
     const html = renderToStaticMarkup(<MainHeader />)
 
     expect(html).toContain("!h-11 !w-11")
     expect(html).toMatch(/<a href="\/"[^>]*min-h-\[44px\]/)
     expect(html).toContain("gap-0.5 sm:gap-1.5")
+    expect(html).not.toContain('data-testid="language-switcher"')
+    expect(html).not.toContain('data-testid="theme-toggle"')
   })
 
   it("renders compact online presence with localized accessibility text and 2xl suffix", async () => {

@@ -3,8 +3,6 @@ import { Menu, LayoutGrid } from "lucide-react"
 import HeaderUserControls from "./HeaderUserControls"
 import HeaderGuestControls from "./HeaderGuestControls"
 import GuestSettingsControls from "./GuestSettingsControls"
-import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
-import ThemeToggle from "@/shared/components/ui/ThemeToggle"
 import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
@@ -120,19 +118,7 @@ const MainHeader = ({ onGetStarted, onMenuClick, showSidebar = true }) => {
           </div>
 
           {isLoggedIn ? (
-            <>
-              {/* Language flag */}
-              <div className="hidden md:block" data-tour="language-switcher">
-                <LanguageSwitcher />
-              </div>
-
-              {/* Theme Toggle - Visible on md screens, centralized inside profile on smaller screens */}
-              <div className="hidden md:block">
-                <ThemeToggle />
-              </div>
-
-              <HeaderUserControls />
-            </>
+            <HeaderUserControls />
           ) : (
             <>
               <GuestSettingsControls />

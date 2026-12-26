@@ -10,8 +10,6 @@ import GuestSettingsControls from "@/shared/components/Header/GuestSettingsContr
 import LandingHeaderLogo from "./LandingHeaderLogo"
 import LandingHeaderUserControls from "./LandingHeaderUserControls"
 import { MobileSidebar } from "@/features/navigation"
-import ThemeToggle from "@/shared/components/ui/ThemeToggle"
-import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
 import HeaderRewardsWidget from "@/features/points-and-offers/components/HeaderRewardsWidget"
 
 const LandingHeader = ({ onGetStarted }) => {
@@ -112,15 +110,7 @@ const LandingHeader = ({ onGetStarted }) => {
         <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1.5 md:gap-2 z-10">
           <HeaderRewardsWidget />
           {isLoggedIn ? (
-            <>
-              <div className="hidden md:block">
-                <LanguageSwitcher />
-              </div>
-              <div className="hidden md:block">
-                <ThemeToggle />
-              </div>
-              <LandingHeaderUserControls />
-            </>
+            <LandingHeaderUserControls />
           ) : (
             <>
               <GuestSettingsControls />

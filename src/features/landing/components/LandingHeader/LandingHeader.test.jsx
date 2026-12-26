@@ -97,23 +97,23 @@ describe("TASK-194 LandingHeader controls", () => {
     document.body.innerHTML = ""
   })
 
-  it("renders the LanguageSwitcher beside the ThemeToggle for logged-in users", () => {
+  it("omits standalone LanguageSwitcher and ThemeToggle for logged-in users while keeping user controls", () => {
     const container = render()
     const header = container.querySelector("header")
     const languageSwitcher = container.querySelector('[data-testid="language-switcher"]')
     const themeToggle = container.querySelector('[data-testid="theme-toggle"]')
+    const userControls = container.querySelector('[data-testid="user-controls"]')
     const rewards = container.querySelector('[data-testid="header-rewards"]')
 
     expect(header.className).toContain("transition-shadow duration-200")
-    expect(languageSwitcher).not.toBeNull()
-    expect(themeToggle).not.toBeNull()
-    expect(languageSwitcher.parentElement.className).toContain("hidden md:block")
-    expect(themeToggle.parentElement.className).toContain("hidden md:block")
+    expect(languageSwitcher).toBeNull()
+    expect(themeToggle).toBeNull()
+    expect(userControls).not.toBeNull()
     expect(rewards.parentElement.className).toContain("shrink-0")
     expect(rewards.parentElement.className).not.toContain("min-w-0")
   })
 
-  it("keeps guest settings without the logged-in controls for guests", () => {
+  it("keeps guest settings without standalone LanguageSwitcher or ThemeToggle for guests", () => {
     authState.isLoggedIn = false
     const container = render()
     const joinButton = [...container.querySelectorAll("button")].find((btn) =>
@@ -122,6 +122,7 @@ describe("TASK-194 LandingHeader controls", () => {
 
     expect(container.querySelector('[data-testid="guest-controls"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="language-switcher"]')).toBeNull()
+    expect(container.querySelector('[data-testid="theme-toggle"]')).toBeNull()
     expect(joinButton).toBeTruthy()
     expect(joinButton.getAttribute("data-inner-class")).toContain("px-3 sm:px-4")
     expect(joinButton.getAttribute("data-inner-class")).toContain("gap-0 sm:gap-2")
