@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "react-router-dom"
-import { useSoloActionMutation, useStartSoloMutation } from "../api/catGameApi"
+import { useAbandonSoloMutation, useSoloActionMutation, useStartSoloMutation } from "../api/catGameApi"
 import useCatGameDispatch from "../context/useCatGameDispatch"
+import useSfx from "./useSfx"
 import { newRequestId, sendOnce } from "../utils/catGameServer"
 
 /** Lỗi mà thử lại cũng không qua: phiên đã hết hạn hoặc đã xong thì phải mở ván mới. */
@@ -21,12 +22,17 @@ export const errorCodeOf = (error) => error?.data?.errorCode || ""
  * từ không có trong từ điển) thì gọi `onData(null, error)` để trang tự báo; lỗi khác hiện ở `actError`, bấm gửi lại thì
  * gửi đúng lượt đó và kết quả vẫn qua `onData`.
  * `finish(response, stat)` ghi thưởng server trả và thống kê ván ({ game, win, score?, room?, stars? }).
+ * Rời trang hoặc mở ván mới khi ván đang mở chưa xong thì báo bỏ dở (POST .../sessions/{id}/abandon), để server
+ * đóng phiên thay vì chờ hết hạn.
  */
 const useSoloGame = (game, { autoStart = true } = {}) => {
   const { lang } = useParams()
   const dispatch = useCatGameDispatch()
   const [startSolo] = useStartSoloMutation()
   const [soloAction] = useSoloActionMutation()
+  const [abandonSolo] = useAbandonSoloMutation()
+  const sfx = useSfx()
+  const ended = useRef(new Set())
   const [request, setRequest] = useState(() => (autoStart ? { id: newRequestId(), extra: {}, tries: 0 } : null))
   const [opened, setOpened] = useState({ id: null, session: null, error: null, at: 0 })
   const [busy, setBusy] = useState(false)
@@ -44,6 +50,16 @@ const useSoloGame = (game, { autoStart = true } = {}) => {
   }, [game, lang, request, startSolo])
 
   const current = request && opened.id === request.id ? opened : { session: null, error: null, at: 0 }
+  const sessionId = current.session?.sessionId
+
+  // Chạy khi đổi phiên hoặc rời trang, không chạy lúc mount nên StrictMode không bỏ nhầm phiên vừa mở.
+  useEffect(() => {
+    if (!sessionId) return undefined
+    const done = ended.current
+    return () => {
+      if (!done.has(sessionId)) abandonSolo(sessionId).catch(() => {})
+    }
+  }, [sessionId, abandonSolo])
 
   const restart = useCallback((extra = {}) => {
     setActError(null)
@@ -54,7 +70,6 @@ const useSoloGame = (game, { autoStart = true } = {}) => {
 
   const act = useCallback(
     async (action, body, onData, expected = []) => {
-      const sessionId = current.session?.sessionId
       if (!sessionId) return
       setBusy(true)
       setActError(null)
@@ -65,7 +80,9 @@ const useSoloGame = (game, { autoStart = true } = {}) => {
         if (expected.includes(errorCodeOf(error))) onData(null, error)
         else {
           const retry = () => act(action, body, onData, expected)
-          setActError({ error, gone: SESSION_GONE.has(errorCodeOf(error)), retry })
+          const gone = SESSION_GONE.has(errorCodeOf(error))
+          if (gone) ended.current.add(sessionId)
+          setActError({ error, gone, retry })
         }
         return
       } finally {
@@ -73,12 +90,16 @@ const useSoloGame = (game, { autoStart = true } = {}) => {
       }
       onData(data)
     },
-    [current.session, game, soloAction],
+    [sessionId, game, soloAction],
   )
 
   const finish = useCallback(
-    (response, stat) => dispatch({ type: "serverFinished", kind: "minigame", lang, response, ...stat }),
-    [dispatch, lang],
+    (response, stat) => {
+      ended.current.add(sessionId)
+      sfx(stat.win ? "win" : "fail")
+      dispatch({ type: "serverFinished", kind: "minigame", lang, response, ...stat })
+    },
+    [dispatch, lang, sessionId, sfx],
   )
 
   return {

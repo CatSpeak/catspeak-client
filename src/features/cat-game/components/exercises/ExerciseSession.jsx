@@ -10,6 +10,7 @@ import { fmt } from "../../i18n"
 import { BTN_PRIMARY, PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
 import useCatGameState from "../../context/useCatGameState"
 import useCatGameDispatch from "../../context/useCatGameDispatch"
+import useSfx from "../../hooks/useSfx"
 import { learnPath } from "../../utils/catGamePaths"
 import { serverErrorKind } from "../../utils/catGameServer"
 
@@ -50,6 +51,7 @@ const describeCorrect = (item, graded, g) =>
  * Lỗi mạng hoặc lỗi server thì giữ nguyên câu trả lời, hiện thông báo và cho bấm lại.
  */
 export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server }) => {
+  const sfx = useSfx()
   const g = useLearnText()
   const dispatch = useCatGameDispatch()
   const { lives } = useCatGameState()
@@ -99,8 +101,9 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
         })
       }
       setFinishedAt(end)
+      sfx("complete")
     },
-    [server, progress, dispatch, lang, items.length, startedAt],
+    [server, progress, dispatch, lang, items.length, startedAt, sfx],
   )
 
   /** Sang câu sau, hoặc nộp bài khi đã hết câu hay bị dừng. */
@@ -151,8 +154,9 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
       return
     }
     setGraded(result)
+    sfx(result.ok ? "correct" : "wrong")
     setLog((prev) => [...prev, { ...entry, ok: result.ok, correct: describeCorrect(item, result, g) }])
-  }, [ready, graded, pending, server, item, answer, lang, g, progress, dispatch, log, advance])
+  }, [ready, graded, pending, server, item, answer, lang, g, progress, dispatch, log, advance, sfx])
 
   const next = useCallback(() => {
     if (pending) return

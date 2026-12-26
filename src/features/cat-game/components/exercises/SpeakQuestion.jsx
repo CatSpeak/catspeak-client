@@ -1,7 +1,7 @@
 import React, { useCallback } from "react"
 import { Mic, Square } from "lucide-react"
 import SpeakButton from "../SpeakButton"
-import { useSpeechRecognition } from "../../hooks/useSpeech"
+import useSpeechInput from "../../hooks/useSpeechInput"
 import useLearnText from "../../hooks/useLearnText"
 import { INPUT, PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
 
@@ -13,7 +13,7 @@ const SpeakQuestion = ({ item, lang, answer, onAnswer, checked }) => {
   const { q } = item
   const g = useLearnText()
   const onFinal = useCallback((text) => onAnswer({ text }), [onAnswer])
-  const mic = useSpeechRecognition(lang, onFinal)
+  const mic = useSpeechInput(lang, onFinal)
 
   return (
     <div className="flex flex-col gap-5">

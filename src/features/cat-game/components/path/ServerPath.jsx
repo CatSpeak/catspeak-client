@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { GAME_RULES, LEVELS } from "../../constants/catGame"
 import { PERSONALITY_POSES } from "../../constants/catPoses"
 import { PATH_OFFSETS, unitColor } from "../../constants/learnModes"
@@ -142,6 +142,11 @@ const ServerPath = ({ lang, level }) => {
       title={g.modes.path.name}
       backTo={learnPath(lang)}
       backLabel={fmt(g.title, { lang: g.langNames[lang] })}
+      actions={
+        <Link to={playPath(lang, "placement")} className="g-btn is-ghost is-small">
+          {g.placement.open}
+        </Link>
+      }
     />
   )
   if (!path.data) {

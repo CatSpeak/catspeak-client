@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Languages, Lightbulb, Mic, Send, SkipForward, Square } from "lucide-react"
 import { useFinishSpeakingMutation, useSpeakingTurnMutation, useStartSpeakingMutation } from "../api/catGameApi"
-import { useSpeak, useSpeechRecognition } from "../hooks/useSpeech"
+import { useSpeak } from "../hooks/useSpeech"
+import useSpeechInput from "../hooks/useSpeechInput"
 import { fmt } from "../i18n"
 import useLearnText from "../hooks/useLearnText"
 import useCatGameDispatch from "../context/useCatGameDispatch"
@@ -42,7 +43,7 @@ const ServerSpeakingPage = () => {
   const [summary, setSummary] = useState(null)
 
   const onFinal = useCallback((text) => setDraft((d) => (d ? `${d} ${text}` : text)), [])
-  const mic = useSpeechRecognition(lang, onFinal)
+  const mic = useSpeechInput(lang, onFinal)
 
   useEffect(() => {
     let live = true

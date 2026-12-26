@@ -86,6 +86,16 @@ export const catGameApi = baseApi
         extraOptions: CORE_API,
         providesTags: ["CatProfile"],
       }),
+      // POST: gửi một đoạn ghi âm (m4a, wav, webm, tối đa 2 MB) để server chép thành chữ; trả `text`, `confidence`.
+      transcribeSpeech: builder.mutation({
+        query: ({ file, name, lang }) => {
+          const form = new FormData()
+          form.append("file", file, name)
+          form.append("lang", lang)
+          return { url: "/v1/speaking/transcribe", method: "POST", body: form }
+        },
+        extraOptions: CORE_API,
+      }),
       // POST: mở phiên hội thoại theo một kịch bản, trả `sessionId` và lượt đầu tiên.
       startSpeaking: builder.mutation({
         query: (body) => post("/v1/speaking/sessions/start", body),
@@ -110,6 +120,10 @@ export const catGameApi = baseApi
       soloAction: builder.mutation({
         query: ({ game, sessionId, action, ...body }) => post(`/v1/games/solo/${game}/${sessionId}/${action}`, body),
         invalidatesTags: (result) => (result?.reward ? ["CatProfile"] : []),
+      }),
+      // POST: bỏ dở ván minigame đang mở (rời trang hoặc mở ván mới khi chưa xong); server đóng phiên, không thưởng.
+      abandonSolo: builder.mutation({
+        query: (sessionId) => post(`/v1/games/solo/sessions/${sessionId}/abandon`, {}),
       }),
       // GET: danh sách phòng của minigame thoát phòng theo ngôn ngữ, kèm số sao đã đạt. 
       getEscapeRooms: builder.query({
@@ -173,12 +187,34 @@ export const catGameApi = baseApi
       getCatGameRuntimeConfig: builder.query({
         query: () => "/v1/games/config/runtime",
       }),
+      // POST: mở bài kiểm tra trình độ (tối đa 10 câu từ A1 tới C1), trả `attemptId` và câu hỏi chưa kèm đáp án.
+      startPlacement: builder.mutation({
+        query: (body) => post("/v1/games/onboarding/placement/start", body),
+      }),
+      // POST: nộp bài kiểm tra trình độ; trả cấp đề xuất, tỉ lệ đúng theo kỹ năng. `apply` thì đặt Lộ trình theo cấp đó.
+      submitPlacement: builder.mutation({
+        query: (body) => post("/v1/games/onboarding/placement/submit", body),
+        invalidatesTags: (result) => (result?.applied ? ["CatProfile", "CatPath"] : []),
+      }),
+      // PUT: lưu trạng thái hướng dẫn lần đầu (đã xong, bước cuối đã xem, có bỏ qua không).
+      updateCatGameTour: builder.mutation({
+        query: (body) => ({ url: "/v1/games/onboarding/tour", method: "PUT", body }),
+        invalidatesTags: ["CatProfile"],
+      }),
+      // POST: gửi sự kiện thống kê hành vi (tối đa 50 sự kiện một lần: tên, thời điểm, thuộc tính).
+      postCatGameEvents: builder.mutation({
+        query: (body) => post("/v1/games/analytics/events", body),
+      }),
       // POST: tạo hồ sơ game cho tài khoản chưa qua onboarding, với ngôn ngữ đang mở. 
       catGameQuickstart: builder.mutation({
         query: (body) => post("/v1/games/onboarding/quickstart", body),
         invalidatesTags: ["CatProfile"],
       }),
 
+      // GET: các mục học server mở cho ngôn ngữ (giáo trình, chủ đề, nói với AI, luyện đề, viết chữ), Lộ trình không nằm trong danh sách.
+      getLearnModes: builder.query({
+        query: ({ lang }) => ({ url: "/v1/learn/modes", params: { lang } }),
+      }),
       // GET: Lộ trình học của một cấp: các unit, bài trong unit và trạng thái khóa/mở/đã xong. 
       getLearnPath: builder.query({
         query: ({ lang, level }) => ({ url: "/v1/learn/path", params: { lang, level } }),
@@ -272,10 +308,12 @@ export const {
   useCompleteSkillDrillMutation,
   useGetSpeakingScenariosQuery,
   useStartSpeakingMutation,
+  useTranscribeSpeechMutation,
   useSpeakingTurnMutation,
   useFinishSpeakingMutation,
   useStartSoloMutation,
   useSoloActionMutation,
+  useAbandonSoloMutation,
   useGetEscapeRoomsQuery,
   useGetProgressSummaryQuery,
   useGetStreakCalendarQuery,
@@ -294,6 +332,11 @@ export const {
   useCompleteReviewChallengeMutation,
   useGetCatGameBootstrapQuery,
   useCatGameQuickstartMutation,
+  usePostCatGameEventsMutation,
+  useUpdateCatGameTourMutation,
+  useStartPlacementMutation,
+  useSubmitPlacementMutation,
+  useGetLearnModesQuery,
   useGetLearnPathQuery,
   useGetUnitHandbookQuery,
   useStartLessonMutation,

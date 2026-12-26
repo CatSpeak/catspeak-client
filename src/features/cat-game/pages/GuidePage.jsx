@@ -6,25 +6,10 @@ import useCatGameText from "../hooks/useCatGameText"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import useCatGameState from "../context/useCatGameState"
 import { catGamePath } from "../utils/catGamePaths"
+import { guideSteps } from "../constants/guide"
 import { isServerMode } from "../utils/catGameServer"
 import SectionHeader from "../components/SectionHeader"
 import Cat from "../components/Cat"
-
-/** Các bước hướng dẫn (prototype: TOUR) và trang mà mỗi bước dẫn tới. */
-const STEPS = [
-  ["welcome", "home"],
-  ["stats", "wallet"],
-  ["home", "home"],
-  ["learn", "learn"],
-  ["levels", "learn"],
-  ["modes", "learn"],
-  ["lesson", "learn"],
-  ["practice", "practice"],
-  ["cat", "cat"],
-  ["shop", "shop"],
-  ["progress", "progress"],
-  ["profile", "profile"],
-]
 
 /**
  * /:lang/game/guide — Hướng dẫn sử dụng (prototype: TOUR trong 085-huong-dan-su-dung.js). Prototype tô sáng từng phần
@@ -37,8 +22,7 @@ const GuidePage = () => {
   const t = g.guide
   const state = useCatGameState()
   const dispatch = useCatGameDispatch()
-  // Chế độ API: bỏ bước Mèo, Cửa hàng (hai trang chỉ chạy bằng data local).
-  const steps = isServerMode(state) ? STEPS.filter(([id]) => id !== "cat" && id !== "shop") : STEPS
+  const steps = guideSteps(isServerMode(state))
   const hintsHidden = state.hintsOff || Object.keys(state.hints).length > 0
   return (
     <div className="flex flex-col gap-5">

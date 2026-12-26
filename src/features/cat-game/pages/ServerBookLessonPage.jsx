@@ -11,6 +11,7 @@ import { newRequestId, serverErrorKind } from "../utils/catGameServer"
 import SectionHeader from "../components/SectionHeader"
 import ServerErrorCard from "../components/ServerErrorCard"
 import SpeakButton from "../components/SpeakButton"
+import VocabCards from "../components/books/VocabCards"
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -81,10 +82,11 @@ const SubmitStatus = ({ submit }) => {
 }
 
 /** Phần đọc (từ vựng, ngữ pháp, hội thoại): đọc xong bấm "đã học" để nhận sao. */
-const ReadSection = ({ lang, section, stars, submit }) => {
+const ReadSection = ({ lang, title, section, stars, submit }) => {
   const s = useLearnText().books.server
   return (
     <>
+      {section.vocab?.length > 0 && <VocabCards lang={lang} title={title} words={section.vocab} />}
       {section.vocab && (
         <ul className="grid gap-2 sm:grid-cols-2">
           {section.vocab.map((v) => (
@@ -329,7 +331,9 @@ const LessonSection = ({ lang, lessonId, section, stars }) => {
           </span>
         )}
       </h3>
-      {kind === "read" && <ReadSection lang={lang} section={section} stars={stars} submit={submit} />}
+      {kind === "read" && (
+        <ReadSection lang={lang} title={section.titleVi} section={section} stars={stars} submit={submit} />
+      )}
       {kind === "practice" && <PracticeSection lang={lang} section={section} submit={submit} />}
       {kind === "writing" && <WritingSection lang={lang} section={section} submit={submit} />}
       {kind === "stroke" && <StrokeSection lang={lang} section={section} />}

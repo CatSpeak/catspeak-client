@@ -13,7 +13,7 @@ import { useGetProgressSummaryQuery, useGetStreakCalendarQuery } from "../api/ca
 import useMedalBoard from "../hooks/useMedalBoard"
 import ServerErrorCard from "../components/ServerErrorCard"
 import { PASSPORT_BOOKS, stampCount } from "../utils/passport"
-import { MINIGAMES } from "../constants/minigames"
+import { minigamesFor } from "../constants/minigames"
 import XpChart from "../components/progress/XpChart"
 import MedalSection from "../components/progress/MedalSection"
 import TabHint from "../components/TabHint"
@@ -252,8 +252,8 @@ const ProgressPage = () => {
             <span className="block font-bold">{g.minigame.hubTitle}</span>
             <span className="block text-sm text-[var(--g-muted)]">
               {fmt(p.minigame.count, {
-                n: MINIGAMES.length,
-                played: MINIGAMES.filter((m) => state.minigames[m.id]?.[lang]).length,
+                n: minigamesFor(server).length,
+                played: minigamesFor(server).filter((m) => state.minigames[m.id]?.[lang]).length,
               })}
             </span>
           </span>

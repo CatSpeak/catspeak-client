@@ -10,12 +10,13 @@ export const DEFAULT_LEVEL = LEVELS[0]
 
 /**
  * Mục học theo thứ tự của prototype (MODES, 060-menu-hoc.js). Lộ trình học đứng đầu và là mục mặc định
- * (U.lmode = "path"), Giáo trình là mục "hsk". Giáo trình tại chỗ chỉ có tiếng Trung (xem constants/books.js);
- * đã đăng nhập thì có giáo trình ở server cho mọi ngôn ngữ (`server: true`). Viết chữ chỉ có ở tiếng Trung và tiếng Nhật.
+ * (U.lmode = "path"), Giáo trình là mục "hsk". `langs`: ngôn ngữ có mục này ở chế độ tại chỗ (giáo trình tại chỗ chỉ có
+ * tiếng Trung, xem constants/books.js; viết chữ chỉ có ở tiếng Trung và tiếng Nhật). Chế độ API lấy danh sách mục học
+ * từ server (hooks/useLearnModes.js).
  */
 export const MODES = Object.freeze([
   { key: "path", color: "#990011" },
-  { key: "books", color: "#e3222f", langs: ["zh"], server: true },
+  { key: "books", color: "#e3222f", langs: ["zh"] },
   { key: "topics", color: "#f0782a" },
   { key: "ai", color: "#3a7bd5" },
   { key: "exam", color: "#1f9d8a" },
@@ -36,7 +37,6 @@ export const SPEECH_LANG = Object.freeze({ en: "en-US", zh: "zh-CN", ja: "ja-JP"
 
 export const isLevel = (level) => LEVELS.includes(level)
 
-/** Mục học của một ngôn ngữ. `server`: đang dùng dữ liệu server, mở thêm các mục chỉ có ở server. */
-export const modesFor = (lang, server = false) =>
-  MODES.filter((mode) => !mode.langs || mode.langs.includes(lang) || (server && mode.server))
+/** Mục học của một ngôn ngữ ở chế độ tại chỗ. */
+export const modesFor = (lang) => MODES.filter((mode) => !mode.langs || mode.langs.includes(lang))
 export const isModeAvailable = (lang, modeKey) => modesFor(lang).some((mode) => mode.key === modeKey)

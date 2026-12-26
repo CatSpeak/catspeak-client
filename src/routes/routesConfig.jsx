@@ -142,6 +142,7 @@ const GamePracticePage = lazy(() => import("@/features/cat-game/pages/PracticePa
 const GameReviewBankPage = lazy(() => import("@/features/cat-game/pages/ReviewBankPage"))
 const GameRadioPage = lazy(() => import("@/features/cat-game/pages/RadioPage"))
 const GamePracticeSessionPage = lazy(() => import("@/features/cat-game/pages/PracticeSessionPage"))
+const GamePlacementPage = lazy(() => import("@/features/cat-game/pages/PlacementPage"))
 const GameCatPage = lazy(() => import("@/features/cat-game/pages/CatPage"))
 const GameProgressPage = lazy(() => import("@/features/cat-game/pages/ProgressPage"))
 const GamePassportPage = lazy(() => import("@/features/cat-game/pages/PassportPage"))
@@ -153,6 +154,7 @@ const GameBombGamePage = lazy(() => import("@/features/cat-game/pages/BombGamePa
 const GameBoardGamePage = lazy(() => import("@/features/cat-game/pages/BoardGamePage"))
 const GameDrawGamePage = lazy(() => import("@/features/cat-game/pages/DrawGamePage"))
 const GameEscapeGamePage = lazy(() => import("@/features/cat-game/pages/EscapeGamePage"))
+const GameLostCatGamePage = lazy(() => import("@/features/cat-game/pages/LostCatGamePage"))
 const GameShopPage = lazy(() => import("@/features/cat-game/pages/ShopPage"))
 const GameProfilePage = lazy(() => import("@/features/cat-game/pages/ProfilePage"))
 const GameWalletPage = lazy(() => import("@/features/cat-game/pages/WalletPage"))
@@ -1405,6 +1407,14 @@ const routesConfig = [
                         ),
                       },
                       {
+                        path: "placement",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="server" to="learn/path"><GamePlacementPage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
                         path: "practice/:mode",
                         element: (
                           <LazyRoute>
@@ -1481,6 +1491,14 @@ const routesConfig = [
                         element: (
                           <LazyRoute>
                             <GameEscapeGamePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/lost",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="server" to="minigames"><GameLostCatGamePage /></GameModeRoute>
                           </LazyRoute>
                         ),
                       },

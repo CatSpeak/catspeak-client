@@ -7,12 +7,14 @@ import { useCatGameQuickstartMutation, useGetCatGameBootstrapQuery } from "../ap
 import useCatGameState from "../context/useCatGameState"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import useCatGameText from "../hooks/useCatGameText"
+import useCatGameTrack from "../hooks/useCatGameTrack"
 import { GAME_LANGS } from "../constants/catGame"
 import { newRequestId, serverErrorKind } from "../utils/catGameServer"
 import { loadGameState } from "../utils/catGameStorage"
 import LoadState from "./LoadState"
 import CatGamePrefsSync from "./CatGamePrefsSync"
 import CatGameProgressSync from "./CatGameProgressSync"
+import CatGameTour from "./CatGameTour"
 
 const Panel = ({ children }) => <div className="cs-game grid min-h-dvh place-items-center p-6">{children}</div>
 
@@ -37,6 +39,7 @@ const CatGameServerGate = ({ children }) => {
 
   const bootstrap = useGetCatGameBootstrapQuery(undefined, { skip: !server })
   const [quickstart, quickstartResult] = useCatGameQuickstartMutation()
+  const track = useCatGameTrack()
   const requestId = useRef(null)
   const profile = bootstrap.data?.profile
   const onboarded = profile?.onboardingCompleted
@@ -55,7 +58,11 @@ const CatGameServerGate = ({ children }) => {
   const startQuickstart = () => {
     // Giữ một mã cho mọi lần thử lại để server chỉ ghi một lần.
     requestId.current = requestId.current || newRequestId()
-    quickstart({ lang: GAME_LANGS.includes(lang) ? lang : profile.currentLang, clientRequestId: requestId.current })
+    const startLang = GAME_LANGS.includes(lang) ? lang : profile.currentLang
+    quickstart({ lang: startLang, clientRequestId: requestId.current })
+      .unwrap()
+      .then(() => track("onboarding_quickstart", { lang: startLang }))
+      .catch(() => {})
   }
 
   useEffect(() => {
@@ -81,6 +88,7 @@ const CatGameServerGate = ({ children }) => {
         {children}
         {profile && <CatGamePrefsSync lang={lang} profile={profile} />}
         {profile && <CatGameProgressSync lang={lang} />}
+        {profile && <CatGameTour lang={lang} profile={profile} />}
       </>
     )
   }

@@ -1,15 +1,17 @@
 import { useParams, useSearchParams } from "react-router-dom"
-import { modesFor, isLevel } from "../constants/learnModes"
+import { isLevel } from "../constants/learnModes"
 import { booksFor } from "../constants/books"
 import { useLangData } from "../data"
 import { fmt } from "../i18n"
 import useLearnText from "../hooks/useLearnText"
+import useLearnModes from "../hooks/useLearnModes"
 import useCatGameState from "../context/useCatGameState"
 import { levelOf } from "../utils/catGameState"
 import { learnPath } from "../utils/catGamePaths"
 import LevelChips from "../components/learn/LevelChips"
 import LearnModeCard from "../components/learn/LearnModeCard"
 import TabHint from "../components/TabHint"
+import ServerErrorCard from "../components/ServerErrorCard"
 
 /** Số đếm thật từ dữ liệu tĩnh của ngôn ngữ, hiện ở chân mỗi thẻ. */
 const modeStat = (key, data, g, lang) => {
@@ -43,6 +45,7 @@ const LearnPage = () => {
   const data = useLangData(lang)
   const state = useCatGameState()
   const current = levelOf(state, lang)
+  const { modes, query: modesQuery } = useLearnModes(lang)
   const level = isLevel(params.get("level")) ? params.get("level") : current
 
   return (
@@ -59,7 +62,7 @@ const LearnPage = () => {
         getHref={(lv) => `${learnPath(lang)}?level=${lv}`}
       />
       <ul aria-label={g.menu.modesLabel} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2">
-        {modesFor(lang, state.source === "server").map((mode) => (
+        {modes.map((mode) => (
           <li key={mode.key}>
             <LearnModeCard
               mode={mode}
@@ -71,6 +74,9 @@ const LearnPage = () => {
           </li>
         ))}
       </ul>
+      {modesQuery.error && (
+        <ServerErrorCard error={modesQuery.error} onRetry={modesQuery.refetch} retrying={modesQuery.isFetching} />
+      )}
     </div>
   )
 }

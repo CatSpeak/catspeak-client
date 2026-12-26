@@ -1,7 +1,6 @@
 import React from "react"
 import { Link } from "react-router-dom"
 import { DAILY_PHRASES, dayIndex } from "../../constants/dailyPhrases"
-import { modesFor } from "../../constants/learnModes"
 import { fmt } from "../../i18n"
 import useCatGameText from "../../hooks/useCatGameText"
 import { learnPath } from "../../utils/catGamePaths"
@@ -10,6 +9,7 @@ import { playPath } from "../../utils/catGamePaths"
 import { weakestSkill } from "../../utils/reviewBank"
 import useCatGameState from "../../context/useCatGameState"
 import useServerReviewBank from "../../hooks/useServerReviewBank"
+import useLearnModes from "../../hooks/useLearnModes"
 import { Target } from "lucide-react"
 import SpeakButton from "../SpeakButton"
 import LearnModeCard from "../learn/LearnModeCard"
@@ -28,9 +28,10 @@ const TodayTips = ({ lang }) => {
   const k = dayIndex(today, phrases.length)
   const [text, reading] = phrases[k]
   const state = useCatGameState()
-  const modes = modesFor(lang, state.source === "server").filter((m) => m.key !== "path")
-  const first = dayIndex(today, modes.length)
-  const picks = [modes[first], modes[(first + 1) % modes.length]]
+  const modes = useLearnModes(lang).modes.filter((m) => m.key !== "path")
+  // Hai mục học gợi ý mỗi ngày; chế độ API chưa tải xong danh sách thì chưa gợi ý.
+  const first = dayIndex(today, Math.max(modes.length, 1))
+  const picks = modes.length > 2 ? [modes[first], modes[(first + 1) % modes.length]] : modes
   const serverReview = useServerReviewBank(lang)
   // Lộ trình học ở server: kỹ năng có nhiều mục ôn nhất trong Review Bank của server.
   const serverWeak = [...(serverReview.query.data?.bySkill || [])].sort((x, y) => y.count - x.count)[0]?.skill
