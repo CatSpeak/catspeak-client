@@ -310,8 +310,8 @@ const DiscoveryTopicChips = ({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:contents">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             role="group"
             aria-label={formatLabel}
@@ -353,14 +353,9 @@ const DiscoveryTopicChips = ({
         </div>
 
         <div
-          aria-hidden="true"
-          className="mx-0.5 hidden h-6 w-px shrink-0 bg-neutral-200 dark:bg-neutral-700 lg:block"
-        />
-
-        <div
           role="group"
           aria-label={topicsHeadingLabel}
-          className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:contents"
+          className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
         >
           <button
             type="button"

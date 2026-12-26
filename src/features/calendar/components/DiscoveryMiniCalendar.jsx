@@ -148,11 +148,11 @@ const DiscoveryMiniCalendar = ({
           : "border-[1.5px] border-neutral-200 dark:border-neutral-700"
       } ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[15px] font-extrabold leading-tight text-neutral-950 dark:text-white">
+      <div>
+        <h3 className="text-sm font-extrabold text-neutral-950 dark:text-white whitespace-nowrap">
           {tr("calendar.discovery.browseByDate")}
         </h3>
-        <div className="flex items-center gap-1">
+        <div className="mt-2 flex items-center justify-between">
           <button
             type="button"
             aria-label={tr("calendar.discovery.prevMonth")}
@@ -161,7 +161,7 @@ const DiscoveryMiniCalendar = ({
           >
             <ChevronLeft size={16} strokeWidth={2.5} aria-hidden="true" />
           </button>
-          <span className="min-w-[84px] text-center text-xs font-bold text-neutral-900 dark:text-neutral-100">
+          <span className="text-center text-xs font-bold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">
             {monthLabel}
           </span>
           <button

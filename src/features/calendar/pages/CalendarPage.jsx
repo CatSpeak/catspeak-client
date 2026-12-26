@@ -692,9 +692,9 @@ const CalendarPage = () => {
                 </div>
               )}
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               {headerSummary ? (
-                <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
+                <p className="shrink-0 whitespace-nowrap text-sm font-medium text-neutral-600 dark:text-neutral-300">
                   {headerSummary}
                 </p>
               ) : (
@@ -702,15 +702,15 @@ const CalendarPage = () => {
               )}
 
               {!effectiveSignInPrompt && (
-                <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                <div className="flex flex-wrap items-center gap-2.5 xl:ml-auto xl:flex-nowrap xl:justify-end">
+                  <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
                     <span>{discovery.priceHeading || "Price"}</span>
                     <span className="relative inline-flex items-center">
                       <select
                         aria-label={discovery.priceHeading || "Price"}
                         value={filters.price || "all"}
                         onChange={(event) => handlePriceChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-8 text-sm font-semibold leading-[42px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                        className="h-[44px] min-h-[44px] lg:h-[40px] lg:min-h-[40px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[38px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
                       >
                         <option value="all">
                           {discovery.price?.any || "Any price"}
@@ -725,19 +725,19 @@ const CalendarPage = () => {
                       <ChevronDown
                         size={15}
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
+                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
                       />
                     </span>
                   </label>
 
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                  <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-neutral-600 dark:text-neutral-300">
                     <span>{discovery.sortLabel || "Sort by"}</span>
                     <span className="relative inline-flex items-center">
                       <select
                         aria-label={discovery.sortLabel || "Sort by"}
                         value={filters.sort || "soonest"}
                         onChange={(event) => handleSortChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-8 text-sm font-semibold leading-[42px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
+                        className="h-[44px] min-h-[44px] lg:h-[40px] lg:min-h-[40px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-7 text-[13px] font-semibold leading-[42px] lg:leading-[38px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
                       >
                         <option value="soonest">
                           {discovery.sort?.soonest || "Soonest first"}
@@ -749,7 +749,7 @@ const CalendarPage = () => {
                       <ChevronDown
                         size={15}
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
+                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
                       />
                     </span>
                   </label>
@@ -757,13 +757,13 @@ const CalendarPage = () => {
                   <div
                     role="group"
                     aria-label={discovery.viewModeLabel || "View mode"}
-                    className="inline-flex items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a]"
+                    className="inline-flex h-[44px] min-h-[44px] lg:h-[40px] lg:min-h-[40px] shrink-0 items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a]"
                   >
                     <button
                       type="button"
                       aria-pressed={!isMapView}
                       onClick={() => handleViewChange("list")}
-                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                      className={`inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
                         !isMapView
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -776,7 +776,7 @@ const CalendarPage = () => {
                       type="button"
                       aria-pressed={isMapView}
                       onClick={() => handleViewChange("map")}
-                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                      className={`inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
                         isMapView
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
