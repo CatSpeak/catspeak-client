@@ -1539,19 +1539,22 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     expect(mounted.container.textContent).toContain(enCalendar.discovery.emptyFilteredTitle)
   })
 
-  it("applies subtle neutral focus border to unified search bar container and neutral focus-visible rings on DiscoverySelect triggers", () => {
+  it("keeps unified search bar border static without focus ring or border flash and applies neutral focus-visible rings on DiscoverySelect triggers", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
 
     const searchForm = container.querySelector("form")
     const searchInput = searchForm.querySelector('input[type="search"]')
-    expect(searchForm.parentElement.className).toContain("focus-within:border-neutral-400")
-    expect(searchForm.parentElement.className).toContain("dark:focus-within:border-neutral-600")
-    expect(searchForm.parentElement.className).not.toContain("focus-within:ring-2")
-    expect(searchForm.parentElement.className).not.toContain("focus-within:ring-[var(--cath-primary,#990011)]")
-    expect(searchForm.parentElement.className).not.toContain("dark:focus-within:ring-red-400")
+    const searchContainerClasses = searchForm.parentElement.className
+    expect(searchContainerClasses).toContain("border-neutral-200")
+    expect(searchContainerClasses).toContain("dark:border-neutral-800")
+    expect(searchContainerClasses).not.toMatch(/focus(?:-within)?:border-/)
+    expect(searchContainerClasses).not.toMatch(/focus(?:-within)?:ring/)
+    expect(searchContainerClasses).not.toContain("focus-within:ring-[var(--cath-primary,#990011)]")
+    expect(searchContainerClasses).not.toContain("dark:focus-within:ring-red-400")
     expect(searchInput.className).toContain("focus:outline-none")
     expect(searchInput.className).toContain("focus-visible:outline-none")
+    expect(searchInput.className).toContain("focus:ring-0")
 
     const panel = openDesktopAdvancedFilters(container)
     const cityCombo = panel.querySelector('[role="combobox"][aria-label="In-person location"]')

@@ -405,7 +405,7 @@ const DiscoveryTopicChips = ({
   return (
     <div className="flex flex-col gap-3">
       {/* Row 1: Single Unified Search Bar */}
-      <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm transition-colors focus-within:border-neutral-400 dark:border-neutral-800 dark:bg-[#1a1a1a] dark:focus-within:border-neutral-600">
+      <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm transition-colors dark:border-neutral-800 dark:bg-[#1a1a1a]">
         <form
           id={searchFormId}
           onSubmit={(event) => {
@@ -425,7 +425,7 @@ const DiscoveryTopicChips = ({
             onChange={(event) => setDraftQuery(event.target.value)}
             placeholder={searchPlaceholderLabel}
             aria-label={searchPlaceholderLabel}
-            className="h-[40px] w-full min-w-0 bg-transparent text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus-visible:outline-none dark:text-white dark:placeholder:text-neutral-400 [&::-webkit-search-cancel-button]:appearance-none"
+            className="h-[40px] w-full min-w-0 bg-transparent text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus-visible:outline-none focus:ring-0 dark:text-white dark:placeholder:text-neutral-400 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {draftQuery && (
             <button
