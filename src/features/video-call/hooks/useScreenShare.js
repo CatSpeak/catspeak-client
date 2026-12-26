@@ -172,6 +172,7 @@ export const useScreenShare = ({
       // keep contentHint='detail'.
       const publishOptions = {
         videoCodec: "vp8",
+        backupCodec: false,
         screenShareSimulcastLayers: [
           new VideoPreset(
             960,
