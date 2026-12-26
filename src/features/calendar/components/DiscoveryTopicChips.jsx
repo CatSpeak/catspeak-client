@@ -220,9 +220,7 @@ export const DiscoveryAdvancedFields = ({
         <div
           role="group"
           aria-label={formatLabel}
-          className={`${
-            isStack ? "flex w-full" : "inline-flex w-fit"
-          } items-center rounded-xl border border-neutral-200 bg-neutral-50 p-1 dark:border-neutral-700 dark:bg-[#141414]`}
+          className="grid w-full grid-cols-3 items-center gap-1 rounded-xl border border-neutral-200 bg-neutral-50 p-1 dark:border-neutral-700 dark:bg-[#141414]"
         >
           {formatOptions.map((option) => {
             const isActive = activeFormat === option.value;
@@ -233,16 +231,14 @@ export const DiscoveryAdvancedFields = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onFormatChange?.(option.value)}
-                className={`inline-flex min-h-[36px] ${
-                  isStack ? "flex-1" : ""
-                } items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 sm:px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:focus-visible:ring-red-400 ${
+                className={`inline-flex min-h-[36px] min-w-0 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 sm:px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:focus-visible:ring-red-400 ${
                   isActive ? PILL_ACTIVE : PILL_INACTIVE
                 }`}
               >
                 {Icon && (
                   <Icon size={14} aria-hidden="true" className="shrink-0" />
                 )}
-                <span>{option.label}</span>
+                <span className="truncate">{option.label}</span>
               </button>
             );
           })}
@@ -256,9 +252,7 @@ export const DiscoveryAdvancedFields = ({
         <div
           role="group"
           aria-label={priceHeadingLabel}
-          className={`${
-            isStack ? "flex w-full" : "inline-flex w-fit"
-          } items-center rounded-xl border border-neutral-200 bg-neutral-50 p-1 dark:border-neutral-700 dark:bg-[#141414]`}
+          className="grid w-full grid-cols-3 items-center gap-1 rounded-xl border border-neutral-200 bg-neutral-50 p-1 dark:border-neutral-700 dark:bg-[#141414]"
         >
           {priceOptions.map((option) => {
             const isActive = activePrice === option.value;
@@ -268,13 +262,11 @@ export const DiscoveryAdvancedFields = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onPriceChange?.(option.value)}
-                className={`inline-flex min-h-[36px] ${
-                  isStack ? "flex-1" : ""
-                } items-center justify-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:focus-visible:ring-red-400 ${
+                className={`inline-flex min-h-[36px] min-w-0 w-full items-center justify-center whitespace-nowrap rounded-lg px-2 sm:px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:focus-visible:ring-red-400 ${
                   isActive ? PILL_ACTIVE : PILL_INACTIVE
                 }`}
               >
-                <span>{option.label}</span>
+                <span className="truncate">{option.label}</span>
               </button>
             );
           })}
