@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from "react"
+import React, { useState, useMemo } from "react"
 import dayjs from "dayjs"
 import EventBlock from "./EventBlock"
 import EventBlockDetail from "./EventBlockDetail"
@@ -51,7 +51,6 @@ const CalendarWeekView = ({
 
   const [detailEvent, setDetailEvent] = useState(null)
   const [expandedDayStr, setExpandedDayStr] = useState(null)
-  const scrollRef = useRef(null)
 
   const weekDates = useMemo(() => {
     const validSelectedDate = Math.min(selectedDate || 1, daysInMonth)
@@ -87,20 +86,6 @@ const CalendarWeekView = ({
 
   const isCurrentWeek = weekDates.some((d) => d.dateStr === todayStr)
   const todayColIndex = weekDates.findIndex((d) => d.dateStr === todayStr)
-  const currentMinutesRef = useRef(currentHour * 60 + currentMin)
-  const currentDateKey = currentDate?.format?.("YYYY-MM-DD") || ""
-
-  useEffect(() => {
-    currentMinutesRef.current = currentHour * 60 + currentMin
-  }, [currentHour, currentMin])
-
-  useEffect(() => {
-    if (effectiveExpandedDayStr) return
-    const node = scrollRef.current
-    if (!node) return
-    const targetMinutes = isCurrentWeek ? currentMinutesRef.current : 7 * 60
-    node.scrollTop = Math.max(0, targetMinutes - 60)
-  }, [effectiveExpandedDayStr, isCurrentWeek, currentDateKey])
 
   const handleDayClick = (dateObj) => {
     if (onSelectDay) {
@@ -121,10 +106,10 @@ const CalendarWeekView = ({
   }
 
   return (
-    <div className="w-full h-full min-h-0 overflow-x-auto scrollbar-app">
-      <div className={`flex flex-col ${isCompact ? "min-w-[540px]" : "min-w-[640px]"} h-full min-h-0`}>
+    <div className="w-full overflow-x-auto scrollbar-app">
+      <div className={`flex flex-col ${isCompact ? "min-w-[540px]" : "min-w-[640px]"}`}>
         {/* Monday-Sunday Week Header */}
-        <div className="flex items-center border-b border-zinc-200/80 dark:border-zinc-800 py-2.5 bg-white dark:bg-[#1A1A1A] shrink-0">
+        <div className="sticky top-0 z-20 flex items-center border-b border-zinc-200/80 dark:border-zinc-800 py-2.5 bg-white dark:bg-[#1A1A1A] shrink-0">
           <div className="w-16 shrink-0 flex items-center justify-center px-1">
             <span
               className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 text-center truncate"
@@ -200,10 +185,7 @@ const CalendarWeekView = ({
             hideHeader={true}
           />
         ) : (
-          <div
-            ref={scrollRef}
-            className="flex-1 overflow-y-auto relative scrollbar-app"
-          >
+          <div className="flex-1 relative">
             <div className="flex relative pt-3 pb-4">
               {/* Y-Axis Hours */}
               <div className="w-16 flex flex-col shrink-0 select-none">

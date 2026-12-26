@@ -46,7 +46,7 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
   const currentMin = Number.isFinite(zoneMinute) ? zoneMinute : 0
 
   useEffect(() => {
-    if (selectedEvent) return
+    if (hideHeader || selectedEvent) return
     const node = scrollRef.current
     if (!node) return
     const targetMinutes = isToday ? currentHour * 60 + currentMin : 7 * 60
@@ -92,7 +92,7 @@ const CalendarDayView = ({ date = '20/01', targetDate, events = [], activeFilter
       )}
 
       {/* Time Grid Scrollable */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto relative scrollbar-app">
+      <div ref={scrollRef} className={`flex-1 ${hideHeader ? '' : 'overflow-y-auto '}relative scrollbar-app`}>
         {hideHeader && (
           <div className="px-4 pt-2 text-[11px] font-medium text-gray-400 dark:text-neutral-500" title={userTimeZone}>
             {tzLabel}

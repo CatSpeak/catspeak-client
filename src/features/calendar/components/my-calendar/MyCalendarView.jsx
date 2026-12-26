@@ -339,7 +339,7 @@ const MyCalendarView = ({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
-      <div className={`min-w-0 flex-1 w-full flex flex-col ${viewType === "week" ? "h-auto min-h-[680px] lg:h-[calc(100vh-140px)] lg:min-h-[720px] xl:min-h-[760px]" : ""}`}>
+      <div className="min-w-0 flex-1 w-full flex flex-col">
         <CalendarTab
           currentDate={currentDate}
           selectedDate={selectedDate}
