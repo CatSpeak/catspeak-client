@@ -1,15 +1,13 @@
-import Modal from "@/shared/components/ui/Modal"
+import React from "react"
+import { LayoutGrid, X } from "lucide-react"
 import Switch from "@/shared/components/ui/inputs/Switch"
 import Radio from "@/shared/components/ui/inputs/Radio"
 import Slider from "@/shared/components/ui/Slider"
 import ListItem from "@/shared/components/ui/ListItem"
-import { LayoutGrid } from "lucide-react"
+import { IconButton } from "@/shared/components/ui/buttons"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 
-const LOCAL_STORAGE_KEY = "catspeak_video_layout_settings"
-
-// Icons for layout modes
 const LayoutIconAuto = () => (
   <div className="flex gap-[2px] w-12 h-8">
     <div className="bg-gray-300 dark:bg-neutral-600 w-1/4 h-full rounded-[2px]" />
@@ -57,9 +55,10 @@ const LayoutIconSidebar = () => (
   </div>
 )
 
-const ChooseLayoutModal = ({ open, onClose }) => {
+const ChooseLayoutPanel = ({ onClose, hideTitle = false, className = "" }) => {
   const { t } = useLanguage()
   const changeLayoutT = t?.rooms?.videoCall?.changeLayout || {}
+  const title = changeLayoutT.title || "Điều chỉnh chế độ xem"
 
   const {
     layoutMode,
@@ -69,10 +68,6 @@ const ChooseLayoutModal = ({ open, onClose }) => {
     hideEmptyTiles,
     setHideEmptyTiles,
   } = useGlobalVideoCall()
-
-  const handleLayoutChange = (mode) => {
-    setLayoutMode(mode)
-  }
 
   const layoutOptions = [
     {
@@ -98,18 +93,33 @@ const ChooseLayoutModal = ({ open, onClose }) => {
   ]
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={changeLayoutT.title || "Điều chỉnh chế độ xem"}
-      className="md:max-w-[380px]"
-      bodyClassName="!px-0"
+    <div
+      className={`flex flex-col ${hideTitle ? "h-auto" : "h-full"} w-full bg-white dark:bg-[#1A1A1A] text-[#3C4043] dark:text-neutral-200 ${className}`}
     >
-      <div className="flex flex-col text-[#3C4043] dark:text-neutral-200 w-full">
+      {!hideTitle && (
+        <div className="h-16 shrink-0 flex items-center justify-between gap-1 pl-4 pr-1">
+          <h2 className="text-xl font-bold truncate text-foreground dark:text-white">
+            {title}
+          </h2>
+          {onClose && (
+            <IconButton
+              variant="ghost"
+              onClick={onClose}
+              title={t?.common?.close || t?.close || "Đóng"}
+              aria-label={t?.common?.close || t?.close || "Đóng"}
+              className="shrink-0"
+            >
+              <X />
+            </IconButton>
+          )}
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col w-full py-2">
         {/* Layout Modes */}
         <div
           role="radiogroup"
-          aria-label={changeLayoutT.title || "Điều chỉnh chế độ xem"}
+          aria-label={title}
           className="flex flex-col mb-4"
         >
           {layoutOptions.map((option) => {
@@ -121,7 +131,7 @@ const ChooseLayoutModal = ({ open, onClose }) => {
                 role="radio"
                 aria-checked={isSelected}
                 selected={isSelected}
-                onClick={() => handleLayoutChange(option.id)}
+                onClick={() => setLayoutMode(option.id)}
                 hoverEffect
                 leftContent={<Radio checked={isSelected} />}
                 rightContent={
@@ -195,8 +205,8 @@ const ChooseLayoutModal = ({ open, onClose }) => {
           <span>{changeLayoutT.hideNonVideo || "Ẩn ô không có video"}</span>
         </ListItem>
       </div>
-    </Modal>
+    </div>
   )
 }
 
-export default ChooseLayoutModal
+export default ChooseLayoutPanel

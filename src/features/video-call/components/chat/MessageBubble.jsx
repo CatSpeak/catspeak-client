@@ -151,6 +151,7 @@ const MessageBubble = ({
   isRetrying = false,
   isAnyRetrying = false,
   isUserTyping = false,
+  isGroupedWithPrev = false,
 }) => {
   const { formatTime } = useTimezone()
   const {
@@ -265,34 +266,36 @@ const MessageBubble = ({
 
   return (
     <div
-      className={`flex flex-col mb-2.5 ${isMe ? "items-end" : "items-start"}`}
+      className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
     >
       {/* Header Info: Sender Name, Exception Warning (FR-006) & Timestamp */}
-      <div className="flex items-center gap-1 mb-1 max-w-full">
-        {!isMe && isExternalAiAgent && (
-          <Bot size={14} className="shrink-0" aria-hidden="true" />
-        )}
-        <span
-          className={`font-bold text-xs ${isAi ? "text-gray-500 dark:text-[#AAAAAA]" : "text-gray-800 dark:text-neutral-100"} truncate shrink`}
-          title={displayName}
-        >
-          {displayName}
-        </span>
-
-        {msg.isPublic && (
-          <span className="flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400 font-semibold ml-0.5 shrink-0">
-            <Globe size={12} className="shrink-0" />
-            <span>
-              {t?.rooms?.chatBox?.aiPublicWarningBadge ||
-                "🌐 Công khai với phòng"}
-            </span>
+      {!isGroupedWithPrev && (
+        <div className="flex items-center gap-1 mb-1 max-w-full">
+          {!isMe && isExternalAiAgent && (
+            <Bot size={14} className="shrink-0" aria-hidden="true" />
+          )}
+          <span
+            className={`font-bold text-xs ${isAi ? "text-gray-500 dark:text-[#AAAAAA]" : "text-gray-800 dark:text-neutral-100"} truncate shrink`}
+            title={displayName}
+          >
+            {displayName}
           </span>
-        )}
 
-        <span className="text-xs text-[#606060] dark:text-[#AAAAAA] shrink-0">
-          {formatTime(msg.timestamp)}
-        </span>
-      </div>
+          {msg.isPublic && (
+            <span className="flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400 font-semibold ml-0.5 shrink-0">
+              <Globe size={12} className="shrink-0" />
+              <span>
+                {t?.rooms?.chatBox?.aiPublicWarningBadge ||
+                  "🌐 Công khai với phòng"}
+              </span>
+            </span>
+          )}
+
+          <span className="text-xs text-[#606060] dark:text-[#AAAAAA] shrink-0">
+            {formatTime(msg.timestamp)}
+          </span>
+        </div>
+      )}
 
       {msg.sharedBy && (
         <div className="text-[11px] text-gray-500 dark:text-[#AAAAAA] mb-1 truncate max-w-full">

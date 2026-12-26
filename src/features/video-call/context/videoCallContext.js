@@ -40,6 +40,8 @@ export const IDLE_VALUE = {
   setShowChat: () => {},
   showParticipants: false,
   setShowParticipants: () => {},
+  showLayout: false,
+  setShowLayout: () => {},
   showVirtualBackground: false,
   setShowVirtualBackground: () => {},
   showAvatarPicker: false,

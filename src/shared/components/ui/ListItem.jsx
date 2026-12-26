@@ -109,7 +109,9 @@ const ListItem = ({
           {(rightText !== undefined || effectiveRightContent) && (
             <div className="flex items-center shrink-0 [&>svg]:w-6 [&>svg]:h-6">
               {rightText !== undefined && (
-                <span className="text-xs mr-2">{rightText}</span>
+                <span className={`text-xs ${effectiveRightContent ? "mr-2" : ""}`}>
+                  {rightText}
+                </span>
               )}
               {effectiveRightContent}
             </div>

@@ -64,6 +64,21 @@ export const tabContentVariants = {
 }
 
 /**
+ * Full-width horizontal slide variants matching ParticipantList & ExploreCoursesPage
+ */
+export const tabSlideVariants = {
+  enter: (direction) => ({
+    x: (direction || 1) > 0 ? "100%" : "-100%",
+  }),
+  center: {
+    x: "0%",
+  },
+  exit: (direction) => ({
+    x: (direction || 1) > 0 ? "-100%" : "100%",
+  }),
+}
+
+/**
  * Helper to build Framer Motion transition matching M3 standard tokens.
  * Defaults to 'fast' preset (spatial: 350ms, effects: 150ms) for snappy, zero-lag tab transitions.
  */

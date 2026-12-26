@@ -4,45 +4,6 @@ import Avatar from "@/shared/components/ui/Avatar"
 import { filterHumanParticipants } from "@/features/video-call/utils/participantIdentity"
 import ParticipantsListModal from "./ParticipantsListModal"
 
-// TODO: Remove temporary mock data after visual preview
-const MOCK_PARTICIPANTS = [
-  {
-    accountId: "mock-1",
-    username: "Minh Anh",
-    avatarUrl: "https://i.pravatar.cc/150?img=1",
-  },
-  {
-    accountId: "mock-2",
-    username: "Huy Nguyen",
-    avatarUrl: "https://i.pravatar.cc/150?img=12",
-  },
-  {
-    accountId: "mock-3",
-    username: "Sarah Chen",
-    avatarUrl: "https://i.pravatar.cc/150?img=5",
-  },
-  {
-    accountId: "mock-4",
-    username: "Kenji Sato",
-    avatarUrl: "https://i.pravatar.cc/150?img=8",
-  },
-  {
-    accountId: "mock-5",
-    username: "Linh Tran",
-    avatarUrl: "https://i.pravatar.cc/150?img=9",
-  },
-  {
-    accountId: "mock-6",
-    username: "Alex Park",
-    avatarUrl: "https://i.pravatar.cc/150?img=15",
-  },
-  {
-    accountId: "mock-7",
-    username: "Emma Lee",
-    avatarUrl: "https://i.pravatar.cc/150?img=20",
-  },
-]
-
 const ParticipantsPreview = ({
   participants = [],
   participantCount,
@@ -51,12 +12,8 @@ const ParticipantsPreview = ({
   const { t } = useLanguage()
   const [isModalOpen, setIsModalOpen] = useState(false)
   // BE counts are human-only; filter again for stale caches / mixed lists.
-  const humanParticipants = import.meta.env.DEV
-    ? MOCK_PARTICIPANTS
-    : filterHumanParticipants(participants)
-  const count = import.meta.env.DEV
-    ? MOCK_PARTICIPANTS.length
-    : (participantCount ?? humanParticipants.length)
+  const humanParticipants = filterHumanParticipants(participants)
+  const count = participantCount ?? humanParticipants.length
 
   if (count === 0) {
     return (

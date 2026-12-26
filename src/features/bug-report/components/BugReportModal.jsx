@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
+import Label from "@/shared/components/ui/Label"
 import Dropdown from "@/shared/components/ui/Dropdown"
 import TextInput from "@/shared/components/ui/inputs/TextInput"
 import Checkbox from "@/shared/components/ui/inputs/Checkbox"
@@ -115,25 +116,34 @@ export default function BugReportModal({
       <Modal
         open={isModalOpen}
         onClose={handleRequestClose}
+        showCloseButton={false}
         fullScreenOnMobile={true}
-        closeLabel={lang.close || "Close"}
-        className="md:max-w-[620px] !rounded-3xl border border-border dark:border-[#3F3F3F] overflow-hidden"
+        className="md:max-w-[620px] overflow-hidden"
         headerClassName="flex items-start justify-between p-4"
-        bodyClassName="px-4 flex-1 overflow-y-auto"
+        bodyClassName="py-0 px-4 flex-1 overflow-y-auto"
         footerClassName="p-4 flex justify-end"
         title={
-          <div className="min-w-0 flex-1 pr-2">
-            <h3 className="text-xl font-bold text-[#111827] dark:text-white">
-              {lang.modalTitle || "Báo cáo sự cố / Góp ý lỗi"}
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl font-bold mb-4">
+              {lang.modalTitle || "Báo cáo sự cố"}
             </h3>
-            <p className="mt-1 text-sm text-[#6B7280] dark:text-[#AAAAAA]">
+            <p className="text-sm text-secondary">
               {lang.modalSubtitle ||
                 "Gặp lỗi hoặc giao diện không hoạt động đúng? Hãy gửi phản hồi để đội ngũ kỹ thuật khắc phục ngay."}
             </p>
           </div>
         }
         footer={
-          <div className="flex items-center justify-end w-full">
+          <div className="flex items-center justify-end gap-2 w-full">
+            <PillButton
+              type="button"
+              variant="secondary"
+              onClick={handleRequestClose}
+              disabled={isCapturing || isLoading}
+              className="w-full sm:w-auto"
+            >
+              {lang.cancel || "Hủy"}
+            </PillButton>
             <PillButton
               onClick={handleSubmit}
               loading={isLoading || isCapturing}
@@ -154,28 +164,26 @@ export default function BugReportModal({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* Room context header */}
           {(roomContext?.roomId || roomContext?.roomName) && (
-            <div className="flex items-center gap-4 min-h-[56px] rounded-xl bg-neutral-100 dark:bg-white/5 border border-border dark:border-[#3F3F3F] px-4 py-2 text-base text-neutral-600 dark:text-[#AAAAAA]">
-              <Info className="shrink-0 text-cath-red-700 dark:text-red-400" />
-              <span>
-                Báo lỗi từ phòng:{" "}
-                <strong className="font-semibold text-neutral-900 dark:text-white">
-                  {roomContext.roomName || roomContext.roomId}
-                </strong>
+            <p className="text-sm text-neutral-500 dark:text-[#AAAAAA]">
+              {lang.roomLabel || "Phòng"}:{" "}
+              <span className="font-medium text-neutral-900 dark:text-white">
+                {roomContext.roomName || roomContext.roomId}
               </span>
-            </div>
+            </p>
           )}
           {/* Category */}
           <div className="flex flex-col">
-            <label className="text-xs text-[#374151] dark:text-neutral-200">
+            <Label className="mb-1">
               {lang.categoryLabel || "Phân loại sự cố"}
-            </label>
+            </Label>
             <Dropdown
               options={enrichedOptions}
               value={category}
               onChange={(val) => setCategory(val)}
               placeholder={lang.categoryLabel || "Chọn phân loại"}
               fullWidth
-              roundedClass="rounded-xl"
+              roundedClass="rounded"
+              triggerClassName="h-[56px]"
             />
           </div>
 
@@ -184,8 +192,7 @@ export default function BugReportModal({
             multiline
             required
             label={lang.descLabel || "Mô tả chi tiết sự cố"}
-            labelClassName="text-[#374151] dark:text-neutral-200"
-            variant="rounded-xl"
+            variant="rounded"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={
@@ -197,7 +204,7 @@ export default function BugReportModal({
           />
 
           {/* Screenshot option */}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-4">
             <div className="flex items-center gap-4">
               <Checkbox
                 id="include-screenshot"
@@ -226,7 +233,7 @@ export default function BugReportModal({
 
             {/* Thumbnail preview, Retake/Remove actions, and contextual video note */}
             {includeScreenshot && (screenshotDataUrl || screenshotUrl) && (
-              <div ref={screenshotRef} className="flex flex-col gap-2">
+              <div ref={screenshotRef} className="flex flex-col gap-4">
                 <div className="relative group/preview overflow-hidden rounded-xl border border-border dark:border-[#3F3F3F] bg-neutral-100 dark:bg-[#1A1A1A]">
                   <img
                     src={screenshotDataUrl || screenshotUrl}

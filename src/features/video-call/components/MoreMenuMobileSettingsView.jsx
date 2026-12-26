@@ -55,7 +55,7 @@ const MoreMenuMobileSettingsView = ({
           "Quay lại"}
       </ListItem>
 
-      <div className="max-h-[70dvh] overflow-y-auto flex flex-col no-scrollbar pb-4 pb-safe">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col no-scrollbar pb-4 pb-safe">
         <ListItem
           onClick={() => {
             if (!canStartGame) return

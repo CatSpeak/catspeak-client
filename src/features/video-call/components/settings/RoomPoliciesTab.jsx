@@ -19,9 +19,14 @@ import {
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
+import Label from "@/shared/components/ui/Label"
+import PillButton from "@/shared/components/ui/buttons/PillButton"
 import PolicyRow from "./PolicyRow"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
-import { isRoomHost, isCustomRoom } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  isRoomHost,
+  isCustomRoom,
+} from "@/features/video-call/utils/roomTypeHelpers"
 import {
   markLocalEndLive,
   resetLocalEndLive,
@@ -93,14 +98,14 @@ const RoomPoliciesTab = ({ coHost }) => {
     hasCoHostPermission(
       coHost,
       user?.accountId,
-      CO_HOST_PERMISSIONS.ALLOW_SELF_UNMUTE
+      CO_HOST_PERMISSIONS.ALLOW_SELF_UNMUTE,
     )
   const canToggleSelfCamera =
     isHost ||
     hasCoHostPermission(
       coHost,
       user?.accountId,
-      CO_HOST_PERMISSIONS.ALLOW_SELF_CAMERA
+      CO_HOST_PERMISSIONS.ALLOW_SELF_CAMERA,
     )
   const canManageLock =
     isHost ||
@@ -118,7 +123,7 @@ const RoomPoliciesTab = ({ coHost }) => {
     hasCoHostPermission(
       coHost,
       user?.accountId,
-      CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING
+      CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING,
     )
   const canManageRequireApproval = isHost
   const canManagePrivateAi = isHost
@@ -138,7 +143,8 @@ const RoomPoliciesTab = ({ coHost }) => {
   const roomStatePayload = roomState?.data ?? roomState
   const allowSelfUnmute = roomStatePayload?.settings?.allowSelfUnmute ?? true
   const allowSelfCamera = roomStatePayload?.settings?.allowSelfCamera ?? true
-  const allowStudentShare = roomStatePayload?.settings?.allowStudentShare ?? true
+  const allowStudentShare =
+    roomStatePayload?.settings?.allowStudentShare ?? true
   const allowAnnotation = roomStatePayload?.settings?.allowAnnotation ?? true
   const allowMemberRecording =
     roomStatePayload?.settings?.allowMemberRecording ?? true
@@ -189,7 +195,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       await updateSelfUnmute({ id: roomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
-          JSON.stringify({ action: "SELF_UNMUTE_POLICY", allow: next })
+          JSON.stringify({ action: "SELF_UNMUTE_POLICY", allow: next }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
           topic: "moderation",
@@ -205,7 +211,7 @@ const RoomPoliciesTab = ({ coHost }) => {
             : pl.selfUnmuteOn
           : isCustom
             ? pl.selfUnmuteOffRoom || pl.selfUnmuteOff
-            : pl.selfUnmuteOff
+            : pl.selfUnmuteOff,
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenSelfUnmute))
@@ -219,7 +225,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       await updateSelfCamera({ id: roomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
-          JSON.stringify({ action: "SELF_CAMERA_POLICY", allow: next })
+          JSON.stringify({ action: "SELF_CAMERA_POLICY", allow: next }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
           topic: "moderation",
@@ -235,7 +241,7 @@ const RoomPoliciesTab = ({ coHost }) => {
             : pl.selfCameraOn
           : isCustom
             ? pl.selfCameraOffRoom || pl.selfCameraOff
-            : pl.selfCameraOff
+            : pl.selfCameraOff,
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenSelfCamera))
@@ -249,7 +255,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       await updateStudentShare({ id: roomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
-          JSON.stringify({ action: "STUDENT_SHARE_POLICY", allow: next })
+          JSON.stringify({ action: "STUDENT_SHARE_POLICY", allow: next }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
           topic: "moderation",
@@ -265,7 +271,7 @@ const RoomPoliciesTab = ({ coHost }) => {
             : pl.studentShareOn
           : isCustom
             ? pl.studentShareOffRoom || pl.studentShareOff
-            : pl.studentShareOff
+            : pl.studentShareOff,
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenStudentShare))
@@ -280,7 +286,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       toast.success(
         next
           ? pl.annotationOn || "Đã cho phép vẽ chú thích màn hình."
-          : pl.annotationOff || "Đã tắt quyền vẽ chú thích màn hình."
+          : pl.annotationOff || "Đã tắt quyền vẽ chú thích màn hình.",
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenAnnotation))
@@ -297,14 +303,16 @@ const RoomPoliciesTab = ({ coHost }) => {
       // clients (ChatInput / useAiSend) stay in lockstep until they read
       // RoomState directly.
       setRoomSetting(roomId, ROOM_SETTING_KEYS.MEMBER_PRIVATE_AI, next)
-      window.dispatchEvent(new Event("catspeak_member_private_ai_allowed_changed"))
+      window.dispatchEvent(
+        new Event("catspeak_member_private_ai_allowed_changed"),
+      )
       try {
         const payload = new TextEncoder().encode(
           JSON.stringify({
             action: "TOGGLE_MEMBER_PRIVATE_AI",
             allowed: next,
             roomId,
-          })
+          }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
           topic: "moderation",
@@ -315,10 +323,9 @@ const RoomPoliciesTab = ({ coHost }) => {
       }
       toast.success(
         next
-          ? gt.allowMemberPrivateAiOn ||
-              "Members can now use private AI chat."
+          ? gt.allowMemberPrivateAiOn || "Members can now use private AI chat."
           : gt.allowMemberPrivateAiOff ||
-              "Members can no longer use private AI chat."
+              "Members can no longer use private AI chat.",
       )
     } catch (err) {
       toast.error(
@@ -326,8 +333,8 @@ const RoomPoliciesTab = ({ coHost }) => {
           err,
           t,
           pl.forbiddenPrivateAi ||
-            "You do not have permission to change the private AI policy."
-        )
+            "You do not have permission to change the private AI policy.",
+        ),
       )
     } finally {
       privateAiInFlightRef.current = false
@@ -347,14 +354,15 @@ const RoomPoliciesTab = ({ coHost }) => {
         resolveCoHostErrorMessage(
           err,
           t,
-          pl.forbiddenGame || "You do not have permission to change the game policy."
-        )
+          pl.forbiddenGame ||
+            "You do not have permission to change the game policy.",
+        ),
       )
       return
     }
     try {
       const payload = new TextEncoder().encode(
-        JSON.stringify({ action: "GAME_POLICY", allow: next })
+        JSON.stringify({ action: "GAME_POLICY", allow: next }),
       )
       lkRoom?.localParticipant?.publishData(payload, {
         topic: "moderation",
@@ -372,7 +380,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       await updateRoomLock({ id: roomId, locked: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
-          JSON.stringify({ action: "ROOM_LOCK_CHANGED", locked: next })
+          JSON.stringify({ action: "ROOM_LOCK_CHANGED", locked: next }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
           topic: "moderation",
@@ -391,19 +399,24 @@ const RoomPoliciesTab = ({ coHost }) => {
     if (!roomId) return
     try {
       const next = !requireApproval
-      await updateRequireApproval({ id: roomId, requireApproval: next }).unwrap()
+      await updateRequireApproval({
+        id: roomId,
+        requireApproval: next,
+      }).unwrap()
       toast.success(
         next
-          ? pl.requireApprovalOn || "Manual approval for joining the room is now on."
-          : pl.requireApprovalOff || "Manual approval for joining the room is now off."
+          ? pl.requireApprovalOn ||
+              "Manual approval for joining the room is now on."
+          : pl.requireApprovalOff ||
+              "Manual approval for joining the room is now off.",
       )
     } catch (err) {
       toast.error(
         resolveCoHostErrorMessage(
           err,
           t,
-          pl.forbiddenRequireApproval || pl.forbiddenLock
-        )
+          pl.forbiddenRequireApproval || pl.forbiddenLock,
+        ),
       )
     }
   }
@@ -415,7 +428,7 @@ const RoomPoliciesTab = ({ coHost }) => {
       await updateMemberRecording({ id: roomId, allow: next }).unwrap()
       try {
         const payload = new TextEncoder().encode(
-          JSON.stringify({ action: "MEMBER_RECORDING_POLICY", allow: next })
+          JSON.stringify({ action: "MEMBER_RECORDING_POLICY", allow: next }),
         )
         lkRoom?.localParticipant?.publishData(payload, {
           topic: "moderation",
@@ -431,7 +444,7 @@ const RoomPoliciesTab = ({ coHost }) => {
             : pl.memberRecordingOn
           : isCustom
             ? pl.memberRecordingOffRoom || pl.memberRecordingOff
-            : pl.memberRecordingOff
+            : pl.memberRecordingOff,
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenRecord))
@@ -452,8 +465,8 @@ const RoomPoliciesTab = ({ coHost }) => {
           err,
           t,
           t?.rooms?.videoCall?.participantList?.forbiddenHighQuality ||
-            "Only the room host can toggle high-quality mode."
-        )
+            "Only the room host can toggle high-quality mode.",
+        ),
       )
       return
     }
@@ -463,7 +476,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           action: "HIGH_QUALITY_POLICY",
           enabled: next,
           roomId,
-        })
+        }),
       )
       lkRoom?.localParticipant?.publishData(payload, {
         topic: "moderation",
@@ -486,8 +499,8 @@ const RoomPoliciesTab = ({ coHost }) => {
         resolveCoHostErrorMessage(
           err,
           t,
-          isCustom ? pl.forbiddenEndRoom || pl.forbiddenEnd : pl.forbiddenEnd
-        )
+          isCustom ? pl.forbiddenEndRoom || pl.forbiddenEnd : pl.forbiddenEnd,
+        ),
       )
       return
     }
@@ -496,7 +509,7 @@ const RoomPoliciesTab = ({ coHost }) => {
         JSON.stringify({
           action: "ROOM_ENDED",
           senderId: String(user?.accountId ?? ""),
-        })
+        }),
       )
       lkRoom?.localParticipant?.publishData(payload, {
         topic: "moderation",
@@ -512,7 +525,7 @@ const RoomPoliciesTab = ({ coHost }) => {
     }
     dispatch(leaveCallAction())
     toast.success(
-      isCustom ? pl.endLiveSuccessRoom || pl.endLiveSuccess : pl.endLiveSuccess
+      isCustom ? pl.endLiveSuccessRoom || pl.endLiveSuccess : pl.endLiveSuccess,
     )
     const nav = navigate ?? getNavigate()
     if (nav && window.location.pathname.includes("/meet/")) {
@@ -524,10 +537,14 @@ const RoomPoliciesTab = ({ coHost }) => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-4 text-foreground dark:text-white">
+    <div className="flex-1 overflow-y-auto py-4 flex flex-col gap-4 text-foreground dark:text-white">
+      {/* Room locked banner */}
       {isLocked && (
-        <div className="flex items-center gap-2 rounded-xl bg-red-50/60 dark:bg-red-950/30 border border-cath-red-700/20 dark:border-red-900/50 px-3 py-2 text-xs font-semibold text-cath-red-700 dark:text-red-400">
-          <Lock size={14} className="shrink-0 text-cath-red-700 dark:text-red-400" />
+        <div className="mx-4 flex items-center gap-2 rounded-xl bg-red-50/60 dark:bg-red-950/30 px-3 py-2 text-xs font-semibold text-cath-red-700 dark:text-red-400">
+          <Lock
+            size={14}
+            className="shrink-0 text-cath-red-700 dark:text-red-400"
+          />
           <span>
             {pl.lockedBanner ||
               "The room is locked. New users will wait in the approval queue."}
@@ -535,19 +552,19 @@ const RoomPoliciesTab = ({ coHost }) => {
         </div>
       )}
 
-      {/* Group 1: Quyền học viên (Class) / Quyền thành viên (Custom) */}
-      <div className="flex flex-col gap-2">
-        <span className="px-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
+      {/* Section 1: Member / student permissions (no gap between ListItems) */}
+      <section className="flex flex-col">
+        <Label as="div" className="px-4 mb-1">
           {isCustom
             ? pl.groupStudentPermissionsRoom ||
               pl.groupStudentPermissions ||
               "Member permissions"
             : pl.groupStudentPermissions || "Student permissions"}
-        </span>
-        <div className="flex flex-col gap-1.5">
+        </Label>
+        <div className="flex flex-col">
           {canToggleSelfUnmute && (
             <PolicyRow
-              icon={<Mic size={15} aria-hidden="true" />}
+              icon={<Mic aria-hidden="true" />}
               label={
                 isCustom
                   ? pl.allowSelfUnmuteRoom ||
@@ -562,7 +579,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canToggleSelfCamera && (
             <PolicyRow
-              icon={<Video size={15} aria-hidden="true" />}
+              icon={<Video aria-hidden="true" />}
               label={
                 isCustom
                   ? pl.allowSelfCameraRoom ||
@@ -577,7 +594,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManageStudentShare && (
             <PolicyRow
-              icon={<MonitorUp size={15} aria-hidden="true" />}
+              icon={<MonitorUp aria-hidden="true" />}
               label={
                 isCustom
                   ? pl.allowStudentShareRoom ||
@@ -592,7 +609,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManageStudentShare && (
             <PolicyRow
-              icon={<Pencil size={15} aria-hidden="true" />}
+              icon={<Pencil aria-hidden="true" />}
               label={
                 pl.allowAnnotation ||
                 "Cho phép vẽ chú thích khi chia sẻ màn hình"
@@ -604,7 +621,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManagePrivateAi && (
             <PolicyRow
-              icon={<MessageSquareOff size={15} aria-hidden="true" />}
+              icon={<MessageSquareOff aria-hidden="true" />}
               label={
                 gt.allowMemberPrivateAi ||
                 "Allow members to use private AI chat"
@@ -617,7 +634,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManageGame && (
             <PolicyRow
-              icon={<Gamepad2 size={15} aria-hidden="true" />}
+              icon={<Gamepad2 aria-hidden="true" />}
               label={gt.allowGame || "Allow games in the room"}
               description={gt.allowGameDesc}
               checked={allowGame}
@@ -626,25 +643,24 @@ const RoomPoliciesTab = ({ coHost }) => {
             />
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Group 2: Phòng & Ghi hình */}
-      <div className="flex flex-col gap-2">
-        <span className="px-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
+      {/* Section 2: Room & recording settings (no gap between ListItems) */}
+      <section className="flex flex-col">
+        <Label as="div" className="px-4 mb-1">
           {pl.groupRoomSecurity || "Phòng & ghi hình"}
-        </span>
-        <div className="flex flex-col gap-1.5">
+        </Label>
+        <div className="flex flex-col">
           {canManageLock && (
             <PolicyRow
               icon={
                 isLocked ? (
                   <Lock
-                    size={15}
                     className="text-cath-red-700 dark:text-red-400"
                     aria-hidden="true"
                   />
                 ) : (
-                  <LockOpen size={15} aria-hidden="true" />
+                  <LockOpen aria-hidden="true" />
                 )
               }
               label={pl.lockRoom}
@@ -656,7 +672,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManageRequireApproval && (
             <PolicyRow
-              icon={<UserCheck size={15} aria-hidden="true" />}
+              icon={<UserCheck aria-hidden="true" />}
               label={pl.requireApproval || "Require approval to join the room"}
               description={pl.requireApprovalDesc}
               checked={requireApproval}
@@ -666,7 +682,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManageMemberRecording && (
             <PolicyRow
-              icon={<CircleDot size={15} aria-hidden="true" />}
+              icon={<CircleDot aria-hidden="true" />}
               label={
                 isCustom
                   ? pl.allowMemberRecordingRoom ||
@@ -682,7 +698,7 @@ const RoomPoliciesTab = ({ coHost }) => {
           )}
           {canManageHighQuality && (
             <PolicyRow
-              icon={<Gauge size={15} aria-hidden="true" />}
+              icon={<Gauge aria-hidden="true" />}
               label={gt.allowHighQuality || "High-quality mode (720p)"}
               description={gt.allowHighQualityDesc}
               checked={roomHighQuality === true}
@@ -691,49 +707,38 @@ const RoomPoliciesTab = ({ coHost }) => {
             />
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Group 3: Khu vực nguy hiểm */}
+      {/* Section 3: Danger zone (end room for all) */}
       {canEndLive && (
-        <div className="flex flex-col gap-2 pt-1 pb-4">
-          <span className="px-1 text-[11px] font-bold uppercase tracking-wider text-cath-red-700 dark:text-red-400">
-            {pl.dangerZone || "Khu vực nguy hiểm"}
-          </span>
-          <div className="rounded-2xl border border-cath-red-700/20 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 p-3 flex flex-col gap-2.5">
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cath-red-700/10 dark:bg-red-500/20 text-cath-red-700 dark:text-red-400 shrink-0 mt-0.5">
-                <AlertTriangle size={16} />
-              </div>
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                  {isCustom
-                    ? pl.endLiveRoom || pl.endLive || "Kết thúc phòng"
-                    : pl.endLive}
-                </span>
-                <span className="text-[11px] text-neutral-600 dark:text-[#AAAAAA] leading-relaxed">
-                  {isCustom
-                    ? pl.endLiveDescRoom ||
-                      "Close the room and end the session for every member."
-                    : pl.endLiveDesc ||
-                      "End the live session for all students and participants."}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEndLiveConfirmOpen(true)}
-              disabled={isEndingLive}
-              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xl bg-cath-red-700 hover:bg-cath-red-800 active:scale-[0.98] px-3 text-xs font-semibold text-white transition-all shadow-xs disabled:opacity-50"
-            >
-              <PhoneOff size={13} className="rotate-[135deg]" />
-              <span>
+        <section className="flex flex-col gap-4 px-4">
+          <div className="flex items-start gap-4">
+            <div className="flex flex-col min-w-0">
+              <span className="text-base">
                 {isCustom
                   ? pl.endLiveRoom || pl.endLive || "Kết thúc phòng"
                   : pl.endLive}
               </span>
-            </button>
+              <span className="text-sm text-secondary">
+                {isCustom
+                  ? pl.endLiveDescRoom ||
+                    "Close the room and end the session for every member."
+                  : pl.endLiveDesc ||
+                    "End the live session for all students and participants."}
+              </span>
+            </div>
           </div>
-        </div>
+          <PillButton
+            variant="primary"
+            fullWidth
+            disabled={isEndingLive}
+            onClick={() => setEndLiveConfirmOpen(true)}
+          >
+            {isCustom
+              ? pl.endLiveRoom || pl.endLive || "Kết thúc phòng"
+              : pl.endLive}
+          </PillButton>
+        </section>
       )}
 
       {/* Confirmation Modal for End Live */}
@@ -754,11 +759,7 @@ const RoomPoliciesTab = ({ coHost }) => {
             ? pl.confirmEndLiveRoom || pl.confirmEndLive
             : pl.confirmEndLive
         }
-        confirmText={
-          isCustom
-            ? pl.endLiveRoom || pl.endLive
-            : pl.endLive
-        }
+        confirmText={isCustom ? pl.endLiveRoom || pl.endLive : pl.endLive}
         confirmVariant="destructive"
       />
     </div>

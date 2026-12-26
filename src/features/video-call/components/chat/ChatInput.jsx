@@ -1,5 +1,11 @@
 import React, { useState, useRef, useCallback } from "react"
 import {
+  AnimatePresence,
+  motion as Motion,
+  useReducedMotion,
+} from "framer-motion"
+import { accordionVariants } from "@/shared/constants/motion"
+import {
   Send,
   Smile,
   Sparkles,
@@ -377,9 +383,7 @@ const ChatInput = ({
     }
   }, [isHost, allowMemberPrivateAi])
 
-  const currentInputText = (message || "")
-    .replace(/\u00a0/g, " ")
-    .trim()
+  const currentInputText = (message || "").replace(/\u00a0/g, " ").trim()
   const hasContent = currentInputText.length > 0
 
   const handleSend = useCallback(async () => {
@@ -554,9 +558,10 @@ const ChatInput = ({
     (requiresLiveKitConnection && !isConnected) ||
     (isAiInput && isAiBlocked) ||
     (!isAiInput && isChatRestricted === true)
+  const shouldReduceMotion = useReducedMotion()
 
   return (
-    <div className="p-4 bg-white dark:bg-[#1A1A1A] flex flex-col gap-2 relative shrink-0">
+    <div className="px-4 pt-0.5 pb-4 bg-white dark:bg-[#1A1A1A] flex flex-col gap-2 relative shrink-0">
       {/* Mention Autocomplete Popover */}
       {mentionState.isOpen && (
         <MentionPopover
@@ -567,13 +572,24 @@ const ChatInput = ({
       )}
 
       {/* Replying banner */}
-      {replyTarget && (
-        <RepliedMessage
-          senderName={replyTarget.from?.name || "Cat Speak"}
-          content={replyTarget.message}
-          onCancel={onCancelReply}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {replyTarget && (
+          <Motion.div
+            key="reply-banner"
+            variants={shouldReduceMotion ? undefined : accordionVariants}
+            initial={shouldReduceMotion ? false : "initial"}
+            animate="animate"
+            exit={shouldReduceMotion ? undefined : "exit"}
+            className="overflow-hidden"
+          >
+            <RepliedMessage
+              senderName={replyTarget.from?.name || "Cat Speak"}
+              content={replyTarget.message}
+              onCancel={onCancelReply}
+            />
+          </Motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Ticket 02: chat restriction reason — visible to the restricted user. */}
       {!isAiInput && isChatRestricted === true && (
@@ -664,7 +680,8 @@ const ChatInput = ({
                       onClick={() => {
                         if (!isHost && !isMemberPrivateAiAllowed) {
                           toast.error(
-                            t.rooms?.videoCall?.general?.privateAiDisabledByHost ||
+                            t.rooms?.videoCall?.general
+                              ?.privateAiDisabledByHost ||
                               "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
                           )
                           return

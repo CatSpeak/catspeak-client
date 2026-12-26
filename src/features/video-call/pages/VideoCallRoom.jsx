@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from "react"
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -20,9 +20,10 @@ import {
   RoomHeader,
 } from "@/features/video-call"
 import BackgroundsAndEffectsPanel from "@/features/video-call/components/BackgroundsAndEffectsPanel"
-import TroubleshootPanel from "@/features/video-call/components/TroubleshootPanel"
+import TroubleshootModal from "@/features/video-call/components/TroubleshootModal"
 import VirtualBackgroundPicker from "@/features/video-call/components/VirtualBackgroundPicker"
 import AvatarUrlPicker from "@/features/video-call/components/AvatarUrlPicker"
+import ChooseLayoutPanel from "@/features/video-call/components/ChooseLayoutPanel"
 import SubtitleOverlay from "@/features/video-call/components/SubtitleOverlay"
 import SubtitleOverlayNonAI from "@/features/video-call/components/SubtitleOverlayNonAI"
 import SyncedYouTubePlayer from "@/features/video-call/components/SyncedYouTubePlayer"
@@ -34,6 +35,18 @@ import BreakoutSidebarPanel from "@/features/video-call/components/breakout-room
 import SpeakingTimeBalancePanel from "@/features/video-call/components/SpeakingTimeBalancePanel"
 
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { GlobalVideoCallContext } from "@/features/video-call/context/videoCallContext"
+import RoomMockPreviewBar from "@/features/video-call/components/RoomMockPreviewBar"
+import {
+  DEFAULT_ROOM_MOCK_STATE,
+  MOCK_CHAT_MESSAGES,
+  MOCK_RESTRICTIONS_BY_ACCOUNT,
+  MOCK_SCREEN_SHARE_TRACKS,
+  getMockExternalAgents,
+  getMockParticipants,
+  getMockRoomOverrides,
+  hasActiveRoomMock,
+} from "@/features/video-call/utils/roomMockData"
 
 import { VideoCallProvider } from "@/features/video-call/context/VideoCallProvider"
 import { GameProvider } from "@/features/games/context/GameContext"
@@ -54,6 +67,7 @@ const VideoCallRoomContent = () => {
   const {
     showChat,
     showParticipants,
+    showLayout,
     showSpeakingTimeBalance,
     showVirtualBackground,
     showAvatarPicker,
@@ -61,6 +75,7 @@ const VideoCallRoomContent = () => {
     activeSidePanel,
     setActiveSidePanel,
     showTroubleshoot,
+    setShowTroubleshoot,
     isAISession,
     showCC,
     // Auth guard
@@ -204,9 +219,10 @@ const VideoCallRoomContent = () => {
   // One side-panel DOM tree per viewport (RC-11/RC-13). Previously the desktop,
   // tablet and mobile trees were all mounted (only CSS-hidden), duplicating
   // ChatInput / [data-placeholder] nodes and their subscriptions.
-  const isDesktop = useMediaQuery("(min-width: 1024px)")
-  const isMobile = useMediaQuery("(max-width: 767px)")
-  const isTablet = !isDesktop && !isMobile
+  // Desktop (≥ 1024px) uses one inline 360px panel so the video grid always
+  // keeps ≥ ~630px; smaller viewports (< 1024px) use the overlay/fullscreen
+  // panel instead of squishing the grid into ~360px.
+  const isMobile = useMediaQuery("(max-width: 1023px)")
 
   // ISS-82: Escape closes the active side panel, unless a modal (invite,
   // confirmation, …) is stacked above it and owns the key.
@@ -226,16 +242,16 @@ const VideoCallRoomContent = () => {
 
   const sidePanelTitle = showParticipants
     ? (t?.rooms?.videoCall?.participantList?.title ?? "Participants")
-    : showSpeakingTimeBalance
-      ? t.rooms?.videoCall?.speakingTimeBalance?.title ||
-        "Speaking Time Balance"
-      : showVirtualBackground
-        ? t?.rooms?.videoCall?.backgroundsAndEffects ||
-          "Backgrounds and effects"
-        : showAvatarPicker
-          ? t?.rooms?.avatarPicker?.title || "Meeting Avatar"
-          : showTroubleshoot
-            ? t?.rooms?.videoCall?.reconnect || "Troubleshoot connection"
+    : showLayout
+      ? (t?.rooms?.videoCall?.changeLayout?.title ?? "Điều chỉnh chế độ xem")
+      : showSpeakingTimeBalance
+        ? t.rooms?.videoCall?.speakingTimeBalance?.title ||
+          "Speaking Time Balance"
+        : showVirtualBackground
+          ? t?.rooms?.videoCall?.backgroundsAndEffects ||
+            "Backgrounds and effects"
+          : showAvatarPicker
+            ? t?.rooms?.avatarPicker?.title || "Meeting Avatar"
             : showBreakout
               ? isBreakoutActive
                 ? (t?.rooms?.breakoutRooms?.panelTitleActive ??
@@ -249,6 +265,9 @@ const VideoCallRoomContent = () => {
     <>
       {showParticipants && (
         <ParticipantList onClose={() => setActiveSidePanel(null)} />
+      )}
+      {showLayout && (
+        <ChooseLayoutPanel onClose={() => setActiveSidePanel(null)} />
       )}
       {showSpeakingTimeBalance &&
         canViewSpeakingTimeBalance(user, isHost) &&
@@ -264,9 +283,6 @@ const VideoCallRoomContent = () => {
       )}
       {showAvatarPicker && (
         <AvatarUrlPicker onClose={() => setActiveSidePanel(null)} />
-      )}
-      {showTroubleshoot && (
-        <TroubleshootPanel onClose={() => setActiveSidePanel(null)} />
       )}
       {showBreakout && isBreakoutSupported(room?.roomType) && (
         <BreakoutSidebarPanel
@@ -295,12 +311,20 @@ const VideoCallRoomContent = () => {
         currentUser={user}
         onSendMessage={handleSendMessage}
         isConnected={isConnected}
-        className="flex-1 min-h-0 w-full rounded-t-3xl"
+        className="flex-1 min-h-0 w-full"
         hideTitle
       />
     ) : showParticipants ? (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-[#1A1A1A]">
         <ParticipantList hideTitle onClose={() => setActiveSidePanel(null)} />
+      </div>
+    ) : showLayout ? (
+      <div className="min-h-0 flex flex-col overflow-y-auto bg-white dark:bg-[#1A1A1A] pb-4">
+        <ChooseLayoutPanel
+          hideTitle
+          onClose={() => setActiveSidePanel(null)}
+          className="h-auto"
+        />
       </div>
     ) : (
       <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1A1A1A] min-h-0">
@@ -323,7 +347,6 @@ const VideoCallRoomContent = () => {
             hideTitle
           />
         )}
-        {showTroubleshoot && <TroubleshootPanel hideTitle />}
         {showBreakout && isBreakoutSupported(room?.roomType) && (
           <BreakoutSidebarPanel
             sessionId={parentSessionId}
@@ -529,29 +552,24 @@ const VideoCallRoomContent = () => {
           )}
         </div>
 
-        {/* Inline side panel — one tree for desktop (360px) or tablet (300px).
-            Tablet reflows the video grid instead of overlaying participant B's
-            tile (RC-11), matching the desktop behaviour. */}
+        {/* Inline side panel — shared across desktop and tablet (≥ 768px).
+            Explicitly kept at 360px (not narrowed on tablet) so panel content
+            has enough space to render cleanly without looking cramped.
+            Reflows the video grid instead of overlaying participant B's tile (RC-11). */}
         <AnimatePresence initial={false}>
-          {isSidePanelOpen && (isDesktop || isTablet) && (
+          {isSidePanelOpen && !isMobile && (
             <Motion.div
-              key={isDesktop ? "side-panel-desktop" : "side-panel-tablet"}
+              key="side-panel-inline"
               initial={{ width: 0, marginLeft: 0 }}
               animate={{
-                width: isDesktop ? 360 : 300,
-                marginLeft: isDesktop ? 16 : 12,
+                width: 360,
+                marginLeft: 16,
               }}
               exit={{ width: 0, marginLeft: 0 }}
               transition={{ duration: 0.15, ease: [0.32, 0.72, 0, 1] }}
               className="flex flex-col overflow-hidden relative shrink-0"
             >
-              <div
-                className={`${
-                  isDesktop
-                    ? "w-[360px] min-w-[360px]"
-                    : "w-[300px] min-w-[300px]"
-                } h-full flex flex-col shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-xl shadow-sm border border-border dark:border-darkBorder overflow-hidden`}
-              >
+              <div className="w-[360px] min-w-[360px] h-full flex flex-col shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-xl shadow-sm overflow-hidden">
                 {renderInlinePanelContent()}
               </div>
             </Motion.div>
@@ -564,7 +582,7 @@ const VideoCallRoomContent = () => {
           occluded (RC-11). */}
       <AnimatePresence initial={false}>
         {isSidePanelOpen && isMobile && (
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -572,7 +590,11 @@ const VideoCallRoomContent = () => {
               transition={{ duration: 0.2 }}
               className={`fixed inset-0 ${
                 showAvatarPicker ? "z-[70]" : "z-[30]"
-              } flex flex-col justify-end bg-black/50`}
+              } flex flex-col justify-end bg-black/50 ${
+                showParticipants
+                  ? ""
+                  : "items-center pt-[72px] min-[641px]:pt-[56px] min-[641px]:px-[56px]"
+              }`}
               onClick={() => setActiveSidePanel(null)}
             >
               <Motion.div
@@ -580,17 +602,25 @@ const VideoCallRoomContent = () => {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ type: "tween", duration: 0.2, ease: "easeOut" }}
-                className="flex h-[75vh] w-full flex-col bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white shadow-xl rounded-t-3xl overflow-hidden"
+                className={`flex flex-col bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white shadow-xl overflow-hidden ${
+                  showParticipants
+                    ? "w-full h-[100dvh] rounded-none"
+                    : showLayout
+                      ? "w-full max-w-[640px] max-h-full rounded-t-3xl"
+                      : "w-full max-w-[640px] h-[75vh] max-h-full rounded-t-3xl"
+                }`}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div
-                  className="w-full flex justify-center pt-3 pb-1 shrink-0 cursor-pointer"
-                  onClick={() => setActiveSidePanel(null)}
-                >
-                  <div className="w-10 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full" />
-                </div>
+                {!showParticipants && (
+                  <div
+                    className="w-full flex justify-center py-4 shrink-0 cursor-pointer"
+                    onClick={() => setActiveSidePanel(null)}
+                  >
+                    <div className="w-10 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full" />
+                  </div>
+                )}
 
-                {!showChat && (
+                {!showChat && !showParticipants && !showLayout && (
                   <button
                     type="button"
                     className="text-foreground dark:text-white flex w-full items-center gap-2 border-b border-border dark:border-[#3F3F3F] px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-[#272727] shrink-0"
@@ -612,6 +642,11 @@ const VideoCallRoomContent = () => {
         )}
       </AnimatePresence>
 
+      <TroubleshootModal
+        open={showTroubleshoot}
+        onClose={() => setShowTroubleshoot?.(false)}
+      />
+
       <VideoCallControlBar />
     </div>
   )
@@ -621,6 +656,62 @@ const ROOM_LANGUAGE_BY_TYPE = {
   chinese: "zh",
   vietnamese: "vi",
   english: "en",
+}
+
+const DevRoomMockProvider = ({ children }) => {
+  const realContext = useVideoCallContext()
+  const [mockState, setMockState] = useState(DEFAULT_ROOM_MOCK_STATE)
+
+  const value = useMemo(() => {
+    if (!hasActiveRoomMock(mockState)) return realContext
+
+    const next = { ...realContext }
+
+    if (mockState.participants !== "off") {
+      const mocks = getMockParticipants(mockState.participants)
+      next.participants = [...(realContext.participants || []), ...mocks]
+    }
+
+    if (mockState.screenShare) {
+      next.screenShareTracks = [
+        ...(realContext.screenShareTracks || []),
+        ...MOCK_SCREEN_SHARE_TRACKS,
+      ]
+      next.screenShareOn = true
+    }
+
+    const roomOverride = getMockRoomOverrides(realContext.room, mockState.header)
+    if (roomOverride) {
+      next.room = roomOverride.room
+      next.closingRemainingSeconds = roomOverride.closingRemainingSeconds
+    }
+
+    if (mockState.aiAgents > 0) {
+      next.isAISession = false
+      next.isExternalAgentSupported = true
+      next.connectedExternalAgents = getMockExternalAgents(mockState.aiAgents)
+    }
+
+    if (mockState.chat) {
+      next.messages = [...(realContext.messages || []), ...MOCK_CHAT_MESSAGES]
+    }
+
+    if (mockState.restrictions) {
+      next.restrictionByAccountId = {
+        ...(realContext.restrictionByAccountId || {}),
+        ...MOCK_RESTRICTIONS_BY_ACCOUNT,
+      }
+    }
+
+    return next
+  }, [realContext, mockState])
+
+  return (
+    <GlobalVideoCallContext.Provider value={value}>
+      {children}
+      <RoomMockPreviewBar mockState={mockState} onChange={setMockState} />
+    </GlobalVideoCallContext.Provider>
+  )
 }
 
 const VideoCallRoomWrapper = () => {
@@ -635,7 +726,13 @@ const VideoCallRoomWrapper = () => {
   return (
     <VideoCallProvider>
       <GameProvider roomLanguage={gameLanguage}>
-        <VideoCallRoomContent />
+        {import.meta.env.DEV ? (
+          <DevRoomMockProvider>
+            <VideoCallRoomContent />
+          </DevRoomMockProvider>
+        ) : (
+          <VideoCallRoomContent />
+        )}
       </GameProvider>
     </VideoCallProvider>
   )

@@ -1,7 +1,7 @@
 export const ja = {
   bugReport: {
     buttonTooltip: "不具合を報告",
-    modalTitle: "不具合・エラーの報告 / ご意見",
+    modalTitle: "不具合を報告",
     modalSubtitle: "エラーや表示の崩れが発生しましたか？迅速に調査・修正できるようフィードバックをお送りください。",
     titleLabel: "不具合の概要",
     titlePlaceholder: "例：課題リストが読み込めない、ビデオ通話が突然切断される...",
@@ -52,6 +52,7 @@ export const ja = {
     resolutionLabel: "画面解像度",
     timezoneLabel: "タイムゾーン",
     urlLabel: "発生ページのURL",
+    roomLabel: "ルーム",
     cancel: "キャンセル",
     submit: "報告を送信",
     submitting: "送信中...",

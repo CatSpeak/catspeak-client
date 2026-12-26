@@ -105,23 +105,23 @@ const ModalContent = ({
   }, [])
 
   return (
-    <div
+    <motion.div
       {...{ [CAPTURE_IGNORE_ATTR]: "true" }}
       className={`fixed inset-0 z-[1300] flex items-center justify-center ${fullScreenOnMobile ? "p-0 md:p-4" : "p-4"}`}
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0 }
+          : M3_MOTION.standard.effects.fast
+      }
     >
       {/* Backdrop */}
-      <motion.div
+      <div
         role="presentation"
         aria-hidden="true"
         className="fixed inset-0 bg-black/50"
-        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-        transition={
-          prefersReducedMotion
-            ? { duration: 0 }
-            : M3_MOTION.standard.effects.default
-        }
         onClick={onClose}
       />
 
@@ -129,16 +129,24 @@ const ModalContent = ({
       <motion.div
         ref={dialogRef}
         initial={
-          prefersReducedMotion ? { scale: 1, y: 0 } : { scale: 0.98, y: 8 }
+          prefersReducedMotion
+            ? { opacity: 1, scale: 1, y: 0 }
+            : { opacity: 0, scale: 0.96, y: 8 }
         }
-        animate={{ scale: 1, y: 0 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={
-          prefersReducedMotion ? { scale: 1, y: 0 } : { scale: 0.98, y: 8 }
+          prefersReducedMotion
+            ? { opacity: 1, scale: 1, y: 0 }
+            : { opacity: 0, scale: 0.96, y: 8 }
         }
         transition={
           prefersReducedMotion
             ? { duration: 0 }
-            : M3_MOTION.expressive.spatial.fast
+            : {
+                opacity: M3_MOTION.standard.effects.fast,
+                scale: M3_MOTION.standard.effects.default,
+                y: M3_MOTION.standard.effects.default,
+              }
         }
         className={`relative flex flex-col w-full shadow-xl overflow-hidden ${
           /(^|\s)(md:|lg:|xl:|2xl:)?h-/.test(className)
@@ -197,7 +205,7 @@ const ModalContent = ({
                 aria-label={closeLabel || t.common?.closeDialog || "Close dialog"}
                 onClick={onClose}
                 variant="ghost"
-                className="shrink-0 -mr-1.5 -mt-1"
+                className="shrink-0"
               >
                 <X />
               </IconButton>
@@ -215,7 +223,7 @@ const ModalContent = ({
 
         {footer && <div className={footerClassName}>{footer}</div>}
       </motion.div>
-    </div>
+    </motion.div>
   )
 }
 

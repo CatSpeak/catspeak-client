@@ -1,8 +1,14 @@
 import React, { useMemo } from "react"
+import {
+  AnimatePresence,
+  motion as Motion,
+  useReducedMotion,
+} from "framer-motion"
 import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import OverflowTile from "../OverflowTile"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
+import { M3_MOTION } from "@/shared/constants/motion"
 
 const NormalVideoLayout = ({
   screenShareTracks,
@@ -11,6 +17,16 @@ const NormalVideoLayout = ({
   totalItems,
   maxTiles,
 }) => {
+  const prefersReducedMotion = useReducedMotion()
+
+  const tileTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : {
+        layout: M3_MOTION.standard.spatial.fast,
+        scale: M3_MOTION.standard.effects.default,
+        opacity: M3_MOTION.standard.effects.fast,
+      }
+
   const allItems = useMemo(
     () => [
       ...(screenShareTracks || []).map((t) => ({
@@ -36,8 +52,13 @@ const NormalVideoLayout = ({
     const isClickable = totalItems >= 2
     if (item.type === "screen") {
       return (
-        <div
+        <Motion.div
           key={item.key}
+          layout
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+          transition={tileTransition}
           className={`relative overflow-hidden rounded-xl ${extraClass}`}
         >
           <ScreenShareTile
@@ -59,13 +80,18 @@ const NormalVideoLayout = ({
                 : undefined
             }
           />
-        </div>
+        </Motion.div>
       )
     }
 
     return (
-      <div
+      <Motion.div
         key={item.key}
+        layout
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+        transition={tileTransition}
         className={`relative overflow-hidden rounded-xl ${extraClass}`}
       >
         <VideoTile
@@ -80,7 +106,7 @@ const NormalVideoLayout = ({
               : undefined
           }
         />
-      </div>
+      </Motion.div>
     )
   }
 
@@ -104,17 +130,31 @@ const NormalVideoLayout = ({
   return (
     <div className="relative h-full w-full overflow-hidden p-0">
       <div className={`h-full w-full gap-2 ${getGridClass()}`}>
-        {visibleItems.map((item) =>
-          renderTile(item, "w-full h-full min-h-0 min-w-0"),
-        )}
-        {overflowCount > 0 && (
-          <div className="relative overflow-hidden rounded-xl w-full h-full min-h-0 min-w-0">
-            <OverflowTile
-              overflowItems={overflowItems}
-              overflowCount={overflowCount}
-            />
-          </div>
-        )}
+        <AnimatePresence initial={false} mode="popLayout">
+          {visibleItems.map((item) =>
+            renderTile(item, "w-full h-full min-h-0 min-w-0"),
+          )}
+          {overflowCount > 0 && (
+            <Motion.div
+              key="overflow-tile"
+              layout
+              initial={
+                prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              exit={
+                prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }
+              }
+              transition={tileTransition}
+              className="relative overflow-hidden rounded-xl w-full h-full min-h-0 min-w-0"
+            >
+              <OverflowTile
+                overflowItems={overflowItems}
+                overflowCount={overflowCount}
+              />
+            </Motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   )
