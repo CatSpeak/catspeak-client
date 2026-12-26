@@ -65,7 +65,12 @@ const EditClassSessionModal = ({ open, onClose, classId, session }) => {
     setError("")
     setConflict(null)
     try {
-      const utcPayload = localSessionToUtcPayload(date, startTime, endTime)
+      const utcPayload = localSessionToUtcPayload(
+        date,
+        startTime,
+        endTime,
+        normalized.timeZone,
+      )
       await updateSession({
         classId,
         sessionId: normalized.id,

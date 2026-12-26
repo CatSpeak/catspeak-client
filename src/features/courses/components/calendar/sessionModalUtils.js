@@ -1,3 +1,12 @@
+import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+import timezone from "dayjs/plugin/timezone"
+import { DEFAULT_TIMEZONE } from "@/shared/constants/timezones"
+import { ensureDate } from "@/shared/utils/dateUtils"
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
+
 // Shared helpers for the custom-calendar session modals (BA-TASK-03).
 
 export const SESSION_SCOPE = Object.freeze({
@@ -6,67 +15,146 @@ export const SESSION_SCOPE = Object.freeze({
   ALL_FUTURE: "AllUpcoming",
 })
 
-const pad = (value) => String(value).padStart(2, "0")
-
-export const toLocalDateInput = (value) => {
-  if (!value) return ""
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+const resolveTimeZone = (timeZone) => {
+  const candidate =
+    typeof timeZone === "string" && timeZone.trim()
+      ? timeZone.trim()
+      : DEFAULT_TIMEZONE
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: candidate })
+    return candidate
+  } catch {
+    return DEFAULT_TIMEZONE
+  }
 }
 
-export const toLocalTimeInput = (value) => {
+const isIsoTimestamp = (value) =>
+  value instanceof Date ||
+  (typeof value === "string" &&
+    (value.includes("T") || /\d{4}-\d{2}-\d{2}.*\d{2}:\d{2}/.test(value)))
+
+export const toLocalDateInput = (value, timeZone) => {
   if (!value) return ""
-  if (/^\d{2}:\d{2}$/.test(value)) return value
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return value.trim()
+  }
+  const date = ensureDate(value)
+  if (!date) return ""
+  return dayjs(date).tz(resolveTimeZone(timeZone)).format("YYYY-MM-DD")
+}
+
+export const toLocalTimeInput = (value, timeZone) => {
+  if (!value) return ""
+  if (typeof value === "string" && /^\d{2}:\d{2}$/.test(value.trim())) {
+    return value.trim()
+  }
+  const date = ensureDate(value)
+  if (!date) return ""
+  return dayjs(date).tz(resolveTimeZone(timeZone)).format("HH:mm")
 }
 
 // Backend ClassSession stores Date/StartTime/EndTime in UTC; convert the
-// teacher's local date/time inputs before sending PUT /sessions/{id}.
-export const localSessionToUtcPayload = (date, startTime, endTime) => {
-  const startLocal = new Date(`${date}T${startTime}:00`)
-  const endLocal = new Date(`${date}T${endTime}:00`)
-  if (Number.isNaN(startLocal.getTime()) || Number.isNaN(endLocal.getTime())) {
+// teacher's date/time inputs in their configured timeZone before sending PUT /sessions/{id}.
+export const localSessionToUtcPayload = (date, startTime, endTime, timeZone) => {
+  if (
+    typeof date !== "string" ||
+    typeof startTime !== "string" ||
+    typeof endTime !== "string"
+  ) {
     return { newDate: date, newStartTime: startTime, newEndTime: endTime }
   }
-  const toUtcDate = (d) =>
-    `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-  const toUtcTime = (d) =>
-    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+  const cleanDate = date.trim()
+  const startMatch = startTime.trim().match(/^(\d{1,2}):(\d{2})$/)
+  const endMatch = endTime.trim().match(/^(\d{1,2}):(\d{2})$/)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate) || !startMatch || !endMatch) {
+    return { newDate: date, newStartTime: startTime, newEndTime: endTime }
+  }
+  const cleanStart = `${startMatch[1].padStart(2, "0")}:${startMatch[2]}`
+  const cleanEnd = `${endMatch[1].padStart(2, "0")}:${endMatch[2]}`
+  const tz = resolveTimeZone(timeZone)
+  const startInZone = dayjs.tz(`${cleanDate}T${cleanStart}:00`, tz)
+  const endInZone = dayjs.tz(`${cleanDate}T${cleanEnd}:00`, tz)
+
+  if (
+    !startInZone.isValid() ||
+    !endInZone.isValid() ||
+    startInZone.format("YYYY-MM-DD") !== cleanDate ||
+    endInZone.format("YYYY-MM-DD") !== cleanDate
+  ) {
+    return { newDate: date, newStartTime: startTime, newEndTime: endTime }
+  }
+
+  const startUtc = startInZone.utc()
+  const endUtc = endInZone.utc()
   return {
-    newDate: toUtcDate(startLocal),
-    newStartTime: toUtcTime(startLocal),
-    newEndTime: toUtcTime(endLocal),
+    newDate: startUtc.format("YYYY-MM-DD"),
+    newStartTime: startUtc.format("HH:mm"),
+    newEndTime: endUtc.format("HH:mm"),
   }
 }
 
-export const normalizeSession = (session) => {
+export const normalizeSession = (session, timeZone) => {
   const source = session && typeof session === "object" ? session : {}
+  const tz = resolveTimeZone(timeZone || source.timeZone)
+  const rawStartTime =
+    source.rawStartTime ||
+    (isIsoTimestamp(source.startTime) ? source.startTime : null) ||
+    null
+  const rawEndTime =
+    source.rawEndTime ||
+    (isIsoTimestamp(source.endTime) ? source.endTime : null) ||
+    null
+  const id = source.sessionId ?? source.id ?? null
+
   return {
-    id: source.id ?? source.sessionId ?? null,
+    id,
+    sessionId: id,
+    classId: source.classId ?? source.class?.id ?? null,
     className:
       source.className ||
       source.class?.name ||
       source.class?.title ||
+      source.title ||
       source.name ||
       "",
     date: toLocalDateInput(
-      source.date || source.rawStartTime || source.startTime,
+      rawStartTime || source.date || source.startTime,
+      tz,
     ),
-    startTime: toLocalTimeInput(source.startTime || source.rawStartTime),
-    endTime: toLocalTimeInput(source.endTime || source.rawEndTime),
-    isCancelled: source.isCancelled === true || source.status === "CANCELLED",
+    startTime: toLocalTimeInput(rawStartTime || source.startTime, tz),
+    endTime: toLocalTimeInput(rawEndTime || source.endTime, tz),
+    rawStartTime:
+      rawStartTime instanceof Date ? rawStartTime.toISOString() : rawStartTime,
+    rawEndTime:
+      rawEndTime instanceof Date ? rawEndTime.toISOString() : rawEndTime,
+    timeZone: tz,
+    isCancelled:
+      source.isCancelled === true ||
+      String(source.status || "").toUpperCase() === "CANCELLED",
   }
 }
 
-export const isPastSession = (session = {}) => {
-  if (!session?.date) return false
-  const start = new Date(`${session.date}T${session.startTime || "00:00"}:00`)
-  if (Number.isNaN(start.getTime())) return false
-  return start.getTime() < Date.now()
+export const isPastSession = (session = {}, timeZone) => {
+  if (!session || typeof session !== "object") return false
+  const rawStart =
+    session.rawStartTime ||
+    (isIsoTimestamp(session.startTime) ? session.startTime : null)
+  if (rawStart) {
+    const startInstant = ensureDate(rawStart)
+    if (startInstant) {
+      return startInstant.getTime() <= Date.now()
+    }
+  }
+  if (!session.date) return false
+  const tz = resolveTimeZone(timeZone || session.timeZone)
+  const timePart =
+    typeof session.startTime === "string" &&
+    /^\d{1,2}:\d{2}/.test(session.startTime.trim())
+      ? session.startTime.trim().slice(0, 5).padStart(5, "0")
+      : "00:00"
+  const startInZone = dayjs.tz(`${session.date}T${timePart}:00`, tz)
+  if (!startInZone.isValid()) return false
+  return startInZone.valueOf() <= Date.now()
 }
 
 // RTK Query 409 bodies vary between deployments; collect the useful details

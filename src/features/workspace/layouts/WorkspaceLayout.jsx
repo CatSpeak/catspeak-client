@@ -12,11 +12,12 @@ const TEACHER_ONLY_PREFIXES = [
   "/workspace/analytics",
   "/workspace/trust-score",
   "/workspace/teaching-tasks",
-  "/workspace/schedule",
   "/workspace/vouchers",
   "/workspace/materials",
   "/workspace/events/create",
 ]
+
+const PUBLIC_WORKSPACE_REDIRECT_PATHS = new Set(["/workspace/courses/schedule"])
 
 const WorkspaceLayout = () => {
   const { isTeacher, isRoleResolved, isLoading, error, retry } =
@@ -27,9 +28,13 @@ const WorkspaceLayout = () => {
   const { t } = useLanguage()
   const ui = t?.courses?.workspaceUi || {}
 
-  const isTeacherOnlyPath = TEACHER_ONLY_PREFIXES.some((prefix) =>
-    location.pathname.startsWith(prefix),
-  )
+  const normalizedPath = location.pathname.replace(/\/+$/, "") || "/"
+  const isTeacherOnlyPath =
+    !PUBLIC_WORKSPACE_REDIRECT_PATHS.has(normalizedPath) &&
+    TEACHER_ONLY_PREFIXES.some(
+      (prefix) =>
+        normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`),
+    )
 
   if (isTeacherOnlyPath) {
     if (isLoading) {

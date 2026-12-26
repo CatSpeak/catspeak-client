@@ -37,8 +37,12 @@ const applyUpdates = (searchParams, updates) => {
   for (const [key, rawValue] of Object.entries(updates)) {
     if (key === "view") {
       const nextView = normalizeView(rawValue)
-      if (nextView === "list") searchParams.delete("view")
-      else searchParams.set("view", nextView)
+      if (nextView === "list") {
+        searchParams.delete("view")
+        searchParams.delete("preset")
+      } else {
+        searchParams.set("view", nextView)
+      }
       continue
     }
 
@@ -56,7 +60,15 @@ const applyUpdates = (searchParams, updates) => {
       continue
     }
 
-    if (key === "filter" || key === "q") {
+    if (key === "filter") {
+      const nextText = normalizeText(rawValue)
+      if (!nextText) searchParams.delete(key)
+      else searchParams.set(key, nextText)
+      searchParams.delete("preset")
+      continue
+    }
+
+    if (key === "q") {
       const nextText = normalizeText(rawValue)
       if (!nextText) searchParams.delete(key)
       else searchParams.set(key, nextText)
@@ -69,13 +81,19 @@ const applyUpdates = (searchParams, updates) => {
   }
 }
 
-const useEventsHubUrlState = () => {
+const useEventsHubUrlState = ({ isTeacher } = {}) => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const view = normalizeView(searchParams.get("view"))
   const calMode = normalizeCalMode(searchParams.get("calMode"))
   const date = normalizeDate(searchParams.get("date"))
-  const filter = normalizeText(searchParams.get("filter"))
+  const explicitFilter = normalizeText(searchParams.get("filter"))
+  const preset = normalizeText(searchParams.get("preset"))
+  const filter =
+    explicitFilter ||
+    (view === "calendar" && preset === "teaching" && isTeacher === true
+      ? "types:teaching-schedule"
+      : "")
   const q = normalizeText(searchParams.get("q"))
 
   const updateParams = useCallback(

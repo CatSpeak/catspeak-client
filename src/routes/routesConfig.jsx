@@ -297,8 +297,8 @@ const PointsAndOffersPage = lazy(
 const OfferVoucherDetailPage = lazy(
   () => import("@/features/points-and-offers/pages/VoucherDetailPage"),
 )
-const WorkspaceCalendarPage = lazy(
-  () => import("@/features/calendar/pages/WorkspaceCalendarPage"),
+const TeachingTasksPage = lazy(
+  () => import("@/features/calendar/pages/TeachingTasksPage"),
 )
 const AllTeachingTasksPage = lazy(
   () => import("@/features/courses/pages/AllTeachingTasksPage"),
@@ -324,7 +324,6 @@ const StudentCourseDetailPage = lazy(
 const PublicClassDetailPage = lazy(
   () => import("@/features/courses/pages/PublicClassDetailPage"),
 )
-const SchedulePage = lazy(() => import("@/features/courses/pages/SchedulePage"))
 const CreateAssignmentPage = lazy(
   () => import("@/features/courses/pages/CreateAssignmentPage"),
 )
@@ -1234,6 +1233,24 @@ const routesConfig = [
                   <Navigate to="/workspace/events?view=calendar" replace />
                 ),
               },
+              {
+                path: "schedule",
+                element: (
+                  <Navigate
+                    to="/workspace/events?view=calendar&preset=teaching"
+                    replace
+                  />
+                ),
+              },
+              {
+                path: "courses/schedule",
+                element: (
+                  <Navigate
+                    to="/workspace/events?view=calendar&preset=teaching"
+                    replace
+                  />
+                ),
+              },
               // ── My Events hub: personal events for Students and Teachers ──
               {
                 path: "events",
@@ -1388,7 +1405,7 @@ const routesConfig = [
                     element: (
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
-                          <WorkspaceCalendarPage />
+                          <TeachingTasksPage />
                         </LazyRoute>
                       </RoleGuard>
                     ),
@@ -1409,16 +1426,6 @@ const routesConfig = [
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
                           <TeachingMaterialPage />
-                        </LazyRoute>
-                      </RoleGuard>
-                    ),
-                  },
-                  {
-                    path: "schedule",
-                    element: (
-                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
-                        <LazyRoute>
-                          <SchedulePage />
                         </LazyRoute>
                       </RoleGuard>
                     ),
@@ -1595,16 +1602,6 @@ const routesConfig = [
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
                           <CreateClassPage />
-                        </LazyRoute>
-                      </RoleGuard>
-                    ),
-                  },
-                  {
-                    path: "courses/schedule",
-                    element: (
-                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
-                        <LazyRoute>
-                          <SchedulePage />
                         </LazyRoute>
                       </RoleGuard>
                     ),

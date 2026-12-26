@@ -239,7 +239,7 @@ const ProfileDropdown = () => {
         /^(?:\/(?:vi|en|ja|zh))?\/cat-speak\/calendar\/create(?:\/|$)/.test(
           currentPath,
         ) ||
-        /^\/workspace\/(?:courses|classes|teaching-tasks|materials|schedule|analytics|vouchers|events\/create)(?:\/|$)/.test(
+        /^\/workspace\/(?:courses|classes|teaching-tasks|materials|analytics|vouchers|events\/create)(?:\/|$)/.test(
           currentPath,
         )
       if (roleKey === "Student" && isTeacherOnlyNotFoundRoute) {

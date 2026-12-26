@@ -29,6 +29,7 @@ const useCalendarPanelActions = ({
   const [shareTarget, setShareTarget] = useState(null)
   const [cancelRegTarget, setCancelRegTarget] = useState(null)
   const [confirmTarget, setConfirmTarget] = useState(null)
+  const [activeSessionItem, setActiveSessionItem] = useState(null)
   const pendingConfirmRef = useRef(null)
 
   const bookmarkableEvents = useMemo(
@@ -236,6 +237,15 @@ const useCalendarPanelActions = ({
     }
   }, [confirmTarget, handleCloseConfirm, handleConfirmDeleteOrCancel, isDeleting, cal])
 
+  const openSessionModal = useCallback((item) => {
+    if (!item || item.eventType !== EVENT_TYPE_KEYS.TEACHING_SCHEDULE) return
+    setActiveSessionItem(item)
+  }, [])
+
+  const closeSessionModal = useCallback(() => {
+    setActiveSessionItem(null)
+  }, [])
+
   const panelActions = useMemo(
     () => ({
       onEdit: handleEdit,
@@ -245,6 +255,7 @@ const useCalendarPanelActions = ({
       onShare: handleShare,
       onCancelRegistration: handleCancelRegistration,
       onDeleteOrCancel: handleDeleteOrCancel,
+      onManageSession: openSessionModal,
     }),
     [
       handleEdit,
@@ -253,6 +264,7 @@ const useCalendarPanelActions = ({
       handleShare,
       handleCancelRegistration,
       handleDeleteOrCancel,
+      openSessionModal,
     ],
   )
 
@@ -273,6 +285,9 @@ const useCalendarPanelActions = ({
     closeCancelRegTarget: useCallback(() => setCancelRegTarget(null), []),
     handleCancelledRegistration,
     confirmDialogProps,
+    activeSessionItem,
+    openSessionModal,
+    closeSessionModal,
   }
 }
 

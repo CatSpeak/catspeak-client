@@ -122,12 +122,11 @@ export const workspaceGroups = [
       },
       { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
       {
-        key: "classSchedule",
-        path: "/workspace/schedule",
-        icon: Calendar,
+        key: "myEvents",
+        path: "/workspace/events",
+        icon: Ticket,
         indicator: "hasUpcomingCalendar",
       },
-      { key: "myEvents", path: "/workspace/events", icon: Ticket },
       {
         key: "manageMaterials",
         path: "/workspace/materials",
@@ -339,7 +338,6 @@ export const TEACHER_ONLY_TABS = [
   "myClass",
   "analytics",
   "trustScore",
-  "schedule",
   "teachingTasks",
   "manageMaterials",
   "vouchers",

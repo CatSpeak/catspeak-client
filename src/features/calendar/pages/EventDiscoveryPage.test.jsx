@@ -128,10 +128,6 @@ vi.mock("../components/EventDetailModal/index", () => ({
     </div>
   ),
 }))
-vi.mock("../components/CreateEventPermissionModal", () => ({
-  default: ({ open, onClose }) =>
-    open ? <div data-testid="permission-modal"><button type="button" onClick={onClose}>Close</button></div> : null,
-}))
 vi.mock("../components/EventDetailModal/SharePopover", () => ({
   default: () => null,
 }))

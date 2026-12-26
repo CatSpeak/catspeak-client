@@ -5,10 +5,15 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import dayjs from "dayjs"
 import { toast } from "react-hot-toast"
+import {
+  isPastSession,
+  localSessionToUtcPayload,
+} from "@/features/courses/components/calendar/sessionModalUtils"
 
 const state = vi.hoisted(() => ({
   isTeacher: true,
   isLoading: false,
+  userTimeZone: "Asia/Ho_Chi_Minh",
   eventByIdError: null,
   teacherScheduleSessions: { data: [] },
   studentScheduleSessions: { data: [] },
@@ -21,6 +26,8 @@ const state = vi.hoisted(() => ({
   deleteEvent: vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
   cancelOccurrence: vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
   cancelRegistration: vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
+  updateClassSession: vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
+  cancelClassSession: vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
   createSharedLink: vi.fn(() => ({ unwrap: () => Promise.resolve({ shareLink: "https://catspeak.vn/s/abc" }) })),
   navigate: vi.fn(),
 }))
@@ -83,7 +90,7 @@ vi.mock("@/shared/hooks/useTimezone", () => {
   }
   return {
     useTimezone: () => ({
-      userTimeZone: "Asia/Ho_Chi_Minh",
+      userTimeZone: state.userTimeZone,
       formatScheduleDays: (days) => dayNames[days?.[0]] || "T2",
       parseIsoToZoneDate: parseUtcAsLocal,
       getZoneDateStr: (val) => {
@@ -109,6 +116,8 @@ vi.mock("@/store/api/coursesApi", () => ({
     data: state.studentScheduleSessions,
     isLoading: state.isLoading,
   }),
+  useUpdateClassSessionMutation: () => [state.updateClassSession, { isLoading: false }],
+  useCancelClassSessionMutation: () => [state.cancelClassSession, { isLoading: false }],
 }))
 
 vi.mock("@/store/api/eventsApi", () => ({
@@ -253,6 +262,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.isTeacher = true
   state.isLoading = false
+  state.userTimeZone = "Asia/Ho_Chi_Minh"
   state.eventByIdError = null
   state.teacherScheduleSessions = { data: [] }
   state.studentScheduleSessions = { data: [] }
@@ -782,5 +792,139 @@ describe("MyCalendarView", () => {
     renderView({ viewType: "month" })
     expect(container.querySelector("aside")).toBeTruthy()
     expect(container.querySelector('aside button[aria-label="Quay lại"]')).toBeNull()
+  })
+
+  it("renders 'Xem lớp học' for both teaching and student schedules, and opens ClassSessionDetailModal strictly for teaching schedules with raw ISO converted in userTimeZone", () => {
+    state.userTimeZone = "Asia/Tokyo"
+    state.teacherScheduleSessions = {
+      data: [
+        {
+          id: 501,
+          sessionNumber: 3,
+          totalSessions: 12,
+          rawStartTime: "2030-05-06T08:00:00Z",
+          rawEndTime: "2030-05-06T09:30:00Z",
+          startTime: "08:00",
+          endTime: "09:30",
+          date: "2030-05-06",
+          class: { id: 10, name: "Teaching Future Class", language: "en" },
+        },
+      ],
+    }
+    state.studentScheduleSessions = {
+      data: [
+        {
+          id: 601,
+          sessionNumber: 4,
+          totalSessions: 12,
+          rawStartTime: "2030-05-06T10:00:00Z",
+          rawEndTime: "2030-05-06T11:30:00Z",
+          startTime: "10:00",
+          endTime: "11:30",
+          date: "2030-05-06",
+          class: { id: 20, name: "Student Future Class", language: "ja" },
+        },
+      ],
+    }
+
+    renderView({ date: "2030-05-06", viewType: "week" })
+
+    // Student schedule: shows "Xem lớp học" (/workspace/learning/class/20), NEVER "Quản lý buổi học"
+    act(() => container.querySelector('button[aria-label*="Student Future Class"]').click())
+    const studentAside = container.querySelector("aside")
+    expect(studentAside).toBeTruthy()
+    expect(studentAside.querySelector('a[href="/workspace/learning/class/20"]')).toBeTruthy()
+    expect(
+      [...studentAside.querySelectorAll("button")].find(
+        (b) => b.textContent.trim() === "Quản lý buổi học",
+      ),
+    ).toBeUndefined()
+    expect(container.querySelector('[data-testid="class-session-detail"]')).toBeNull()
+
+    // Teaching schedule: shows "Xem lớp học" (/workspace/courses/class/10) + opens ClassSessionDetailModal in Asia/Tokyo (UTC+9 -> 17:00 - 18:30)
+    act(() => container.querySelector('button[aria-label*="Teaching Future Class"]').click())
+    const teacherAside = container.querySelector("aside")
+    expect(teacherAside.querySelector('a[href="/workspace/courses/class/10"]')).toBeTruthy()
+    const manageBtn = [...teacherAside.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === "Quản lý buổi học",
+    )
+    expect(manageBtn).toBeTruthy()
+    expect(manageBtn.disabled).toBe(false)
+
+    act(() => manageBtn.click())
+    const modal = container.querySelector('[data-testid="class-session-detail"]')
+    expect(modal).toBeTruthy()
+    expect(modal.textContent).toContain("Teaching Future Class")
+    expect(modal.textContent).toContain("2030-05-06")
+    expect(modal.textContent).toContain("17:00 - 18:30")
+
+    // Edit & Cancel actions are unlocked for future session
+    const dialog = modal.closest('[role="dialog"]')
+    expect(
+      [...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Chỉnh sửa"),
+    ).toBeTruthy()
+    expect(
+      [...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Hủy buổi"),
+    ).toBeTruthy()
+  })
+
+  it("locks 'Quản lý buổi học' when teaching session has already started or is in the past (start <= now)", () => {
+    const startedAt = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+    const endsAt = new Date(Date.now() + 50 * 60 * 1000).toISOString()
+    const todayStr = startedAt.slice(0, 10)
+
+    state.teacherScheduleSessions = {
+      data: [
+        {
+          id: 701,
+          sessionNumber: 1,
+          totalSessions: 8,
+          rawStartTime: startedAt,
+          rawEndTime: endsAt,
+          startTime: startedAt,
+          endTime: endsAt,
+          class: { id: 30, name: "In Progress Class", language: "en" },
+        },
+      ],
+    }
+
+    renderView({ date: todayStr, viewType: "week" })
+    act(() => container.querySelector('button[aria-label*="In Progress Class"]').click())
+
+    const aside = container.querySelector("aside")
+    const manageBtn = [...aside.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === "Quản lý buổi học",
+    )
+    expect(manageBtn).toBeTruthy()
+    expect(manageBtn.disabled).toBe(true)
+    expect(container.querySelector('[data-testid="class-session-detail"]')).toBeNull()
+
+    // Timezone-aware UTC conversion & start <= now boundary check
+    expect(
+      localSessionToUtcPayload("2030-05-06", "17:00", "18:30", "Asia/Tokyo"),
+    ).toEqual({
+      newDate: "2030-05-06",
+      newStartTime: "08:00",
+      newEndTime: "09:30",
+    })
+    expect(
+      localSessionToUtcPayload("2030-05-06", "01:00", "02:30", "Asia/Ho_Chi_Minh"),
+    ).toEqual({
+      newDate: "2030-05-05",
+      newStartTime: "18:00",
+      newEndTime: "19:30",
+    })
+
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2030-05-06T08:00:00Z"))
+    try {
+      expect(
+        isPastSession({ rawStartTime: "2030-05-06T08:00:00Z" }, "Asia/Tokyo"),
+      ).toBe(true)
+      expect(
+        isPastSession({ rawStartTime: "2030-05-06T08:00:01Z" }, "Asia/Tokyo"),
+      ).toBe(false)
+    } finally {
+      nowSpy.mockRestore()
+    }
   })
 })

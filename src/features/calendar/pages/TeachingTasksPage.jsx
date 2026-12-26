@@ -17,7 +17,7 @@ import {
 } from "@/features/courses/utils/courseTransforms"
 import { Breadcrumb } from "@/shared/components/ui/navigation"
 
-const WorkspaceCalendarPage = () => {
+const TeachingTasksPage = () => {
   const { language, t } = useLanguage()
   const { formatDateMonth, formatScheduleTime } = useTimezone()
   const navigate = useNavigate()
@@ -86,19 +86,6 @@ const WorkspaceCalendarPage = () => {
 
   return (
     <div className="flex flex-col gap-6 text-[#2e2e2e] dark:text-neutral-200">
-      {/* <div className="flex justify-between items-center flex-wrap gap-2">
-        <div className="text-xs text-gray-400 font-medium flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            className="cursor-pointer hover:underline"
-            onClick={() => navigate("/workspace")}
-          >
-            {t.nav?.home || "Home"}
-          </button>
-          <span>/</span>
-          <span className="text-[#990011] font-semibold">{t.nav?.calendar || "Calendar"}</span>
-        </div>
-      </div> */}
       <Breadcrumb
         items={[
           { label: t.nav.home || "Home", onClick: () => navigate("/workspace") },
@@ -121,9 +108,11 @@ const WorkspaceCalendarPage = () => {
             sessions={upcomingClasses}
             viewScheduleLabel={c.viewSchedule || "View schedule"}
             emptyLabel={c.noUpcomingClasses || "No upcoming classes yet"}
-            viewClassLabel={c.viewClass || "View class"}
+            viewClassLabel={c.viewClass || "Xem lớp học"}
             joinRoomLabel={c.joinRoom || "Join room"}
-            onViewSchedule={() => navigate("/workspace/schedule")}
+            onViewSchedule={() =>
+              navigate("/workspace/events?view=calendar&preset=teaching")
+            }
             onOpenSession={(item) => {
               const targetId = item.classId
               if (targetId) {
@@ -149,4 +138,4 @@ const WorkspaceCalendarPage = () => {
   )
 }
 
-export default WorkspaceCalendarPage
+export default TeachingTasksPage

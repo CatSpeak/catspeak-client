@@ -69,12 +69,14 @@ const clickByText = (container, text) => {
 }
 
 describe("ISS-65: TeacherClassOverviewTab 'view all' targets", () => {
-  it("sends upcoming sessions to /workspace/schedule", () => {
+  it("sends upcoming sessions to /workspace/events?view=calendar&preset=teaching", () => {
     const container = render()
 
     clickByText(container, "upcoming-view-all")
 
-    expect(mocks.navigate).toHaveBeenCalledWith("/workspace/schedule")
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      "/workspace/events?view=calendar&preset=teaching",
+    )
   })
 
   it("sends teaching tasks to /workspace/teaching-tasks", () => {

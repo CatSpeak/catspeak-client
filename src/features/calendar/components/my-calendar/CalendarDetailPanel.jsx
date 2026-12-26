@@ -2,9 +2,12 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft, Bookmark, Calendar, Clock, ExternalLink,
-  MapPin, Share2, Ticket, Users, Video, X,
+  Lock, MapPin, Pencil, Share2, Ticket, Users, Video, X,
 } from "lucide-react";
+import { isPastSession } from "@/features/courses/components/calendar/sessionModalUtils";
 import { getSafeMediaUrl } from "@/shared/utils/imageUtils";
+import { hasControlCharacter } from "@/shared/utils/safeUrl";
+import { EVENT_TYPE_KEYS } from "../../data/calendarConstants";
 import EventVenueMiniMap from "./EventVenueMiniMap";
 import {
   formatDetailCapacity, formatDetailDate, formatDetailPrice,
@@ -12,6 +15,21 @@ import {
   getDetailTheme, getSafeClassMeetPath, getSafeDetailMeetingUrl,
   getValidVenueCoordinates, isRecurringSingleOccurrence,
 } from "../../utils/calendarDetailUtils";
+
+const getSafeClassDetailPath = (event) => {
+  if (!event || event.classId == null) return null;
+  const raw = String(event.classId).trim();
+  if (!raw || hasControlCharacter(raw) || raw.includes("/") || raw.includes("\\")) {
+    return null;
+  }
+  if (event.eventType === EVENT_TYPE_KEYS.TEACHING_SCHEDULE) {
+    return `/workspace/courses/class/${encodeURIComponent(raw)}`;
+  }
+  if (event.eventType === EVENT_TYPE_KEYS.STUDENT_SCHEDULE) {
+    return `/workspace/learning/class/${encodeURIComponent(raw)}`;
+  }
+  return null;
+};
 
 const ACTION_BTN_BASE =
   "inline-flex w-full min-h-[44px] lg:min-h-[38px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary)] focus-visible:ring-offset-1";
@@ -57,6 +75,7 @@ const CalendarDetailPanel = ({
   event,
   isDark = false,
   locale = "vi",
+  timeZone,
   showBack = false,
   onBack,
   onClose,
@@ -78,6 +97,8 @@ const CalendarDetailPanel = ({
 
   const safeMeetingUrl = getSafeDetailMeetingUrl(event);
   const classMeetPath = getSafeClassMeetPath(event, locale);
+  const classDetailPath = getSafeClassDetailPath(event);
+  const isTeachingSchedule = event.eventType === EVENT_TYPE_KEYS.TEACHING_SCHEDULE;
   const venueCoords = getValidVenueCoordinates(event);
   const addressHref = getDetailAddressHref(event);
   const timeRange = formatDetailTimeRange(event, locale);
@@ -98,6 +119,26 @@ const CalendarDetailPanel = ({
   const FallbackIcon = event.isOnline ? Video : event.location ? MapPin : Calendar;
 
   const showPrimaryRoom = Boolean(actionFlags.canEnterRoom && classMeetPath);
+  const showViewClass = Boolean(actionFlags.isClassSession && classDetailPath);
+  const showManageSession = Boolean(isTeachingSchedule && actions.onManageSession);
+  const isSessionPastOrStarted = isTeachingSchedule
+    ? isPastSession(event, timeZone)
+    : false;
+  const isSessionCancelled = Boolean(
+    event.isCancelled || String(event.status || "").toUpperCase() === "CANCELLED",
+  );
+  const isManageSessionLocked = isSessionPastOrStarted || isSessionCancelled;
+  const manageSessionLockReason = isSessionCancelled
+    ? t.viewOnlyCancelled ||
+      (locale === "en"
+        ? "This session was cancelled and is view-only."
+        : "Buổi học đã hủy nên chỉ có thể xem.")
+    : isSessionPastOrStarted
+      ? t.viewOnlyPast ||
+        (locale === "en"
+          ? "This session has already started or ended and cannot be edited."
+          : "Buổi học đã bắt đầu hoặc đã qua nên không thể chỉnh sửa.")
+      : "";
   const showJoinOnline = Boolean(actionFlags.canJoinOnline && safeMeetingUrl);
   const isCancelOccurrence = isRecurringSingleOccurrence(event) && !actionFlags.isDraft;
   const deleteOrCancelLabel = isCancelOccurrence
@@ -115,7 +156,11 @@ const CalendarDetailPanel = ({
   ].filter(Boolean);
 
   const hasAnyAction =
-    showPrimaryRoom || showJoinOnline || buttonActions.length > 0;
+    showPrimaryRoom ||
+    showViewClass ||
+    showManageSession ||
+    showJoinOnline ||
+    buttonActions.length > 0;
 
   return (
     <div
@@ -360,6 +405,43 @@ const CalendarDetailPanel = ({
               >
                 {t.enterRoom || "Vào phòng"}
               </Link>
+            )}
+
+            {showViewClass && (
+              <Link
+                to={classDetailPath}
+                className={SECONDARY_ACTION_CLS}
+              >
+                {t.viewClass || (locale === "en" ? "View class" : "Xem lớp học")}
+              </Link>
+            )}
+
+            {showManageSession && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => actions.onManageSession(event)}
+                  disabled={isManageSessionLocked}
+                  aria-disabled={isManageSessionLocked || undefined}
+                  title={manageSessionLockReason || undefined}
+                  className={`${SECONDARY_ACTION_CLS} disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  {isManageSessionLocked ? (
+                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {t.manageSession ||
+                      (locale === "en" ? "Manage session" : "Quản lý buổi học")}
+                  </span>
+                </button>
+                {isManageSessionLocked && manageSessionLockReason ? (
+                  <p className="text-xs text-gray-500 dark:text-zinc-400">
+                    {manageSessionLockReason}
+                  </p>
+                ) : null}
+              </div>
             )}
 
             {showJoinOnline && (

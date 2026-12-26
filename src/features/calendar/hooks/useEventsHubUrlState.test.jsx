@@ -37,8 +37,8 @@ let api
 let container
 let root
 
-const Harness = () => {
-  const value = useEventsHubUrlState()
+const Harness = ({ options }) => {
+  const value = useEventsHubUrlState(options)
   useEffect(() => {
     api = value
   })
@@ -50,11 +50,11 @@ const LocationProbe = () => {
   return <div data-testid="location-search">{location.search}</div>
 }
 
-const render = (path = "/workspace/events") => {
+const render = (path = "/workspace/events", options) => {
   act(() => {
     root.render(
       <MemoryRouter initialEntries={[path]}>
-        <Harness />
+        <Harness options={options} />
         <LocationProbe />
       </MemoryRouter>,
     )
@@ -225,5 +225,48 @@ describe("useEventsHubUrlState", () => {
     expect(searchParams().has("filter")).toBe(false)
     expect(searchParams().has("q")).toBe(false)
     expect(search()).toBe("?keep=1")
+  })
+
+  it("initializes filter to types:teaching-schedule for Teachers when view=calendar and preset=teaching", () => {
+    render("/workspace/events?view=calendar&preset=teaching", { isTeacher: true })
+
+    expect(api.view).toBe("calendar")
+    expect(api.filter).toBe("types:teaching-schedule")
+  })
+
+  it("falls back to empty default filter for Students when preset=teaching", () => {
+    render("/workspace/events?view=calendar&preset=teaching", { isTeacher: false })
+    expect(api.view).toBe("calendar")
+    expect(api.filter).toBe("")
+  })
+
+  it("falls back to empty default filter when role is unresolved", () => {
+    render("/workspace/events?view=calendar&preset=teaching", { isTeacher: null })
+    expect(api.view).toBe("calendar")
+    expect(api.filter).toBe("")
+  })
+
+  it("prefers an explicit filter param over preset=teaching", () => {
+    render(
+      "/workspace/events?view=calendar&preset=teaching&filter=types:my-event",
+      { isTeacher: true },
+    )
+    expect(api.filter).toBe("types:my-event")
+  })
+
+  it("ignores preset=teaching outside calendar view", () => {
+    render("/workspace/events?preset=teaching", { isTeacher: true })
+    expect(api.view).toBe("list")
+    expect(api.filter).toBe("")
+  })
+
+  it("clears preset=teaching when filter is updated or cleared so all-types reset sticks", () => {
+    render("/workspace/events?view=calendar&preset=teaching", { isTeacher: true })
+    expect(api.filter).toBe("types:teaching-schedule")
+
+    invoke(() => api.setFilter(""))
+    expect(api.filter).toBe("")
+    expect(searchParams().has("preset")).toBe(false)
+    expect(searchParams().has("filter")).toBe(false)
   })
 })

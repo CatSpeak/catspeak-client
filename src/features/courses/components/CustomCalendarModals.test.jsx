@@ -125,6 +125,36 @@ describe("Custom calendar session modals", () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it("converts submitted timestamps using a non-VN session timeZone", async () => {
+    const onClose = vi.fn()
+    await render(
+      <EditClassSessionModal
+        open
+        onClose={onClose}
+        classId={1}
+        session={{
+          ...futureSession,
+          date: "2030-01-01",
+          startTime: "09:00",
+          endTime: "10:30",
+          timeZone: "America/New_York",
+        }}
+      />,
+    )
+
+    await clickByText("Lưu thay đổi")
+
+    expect(state.updateSession).toHaveBeenCalledWith({
+      classId: 1,
+      sessionId: 5,
+      newDate: "2030-01-01",
+      newStartTime: "14:00",
+      newEndTime: "15:30",
+      scope: "OnlyThis",
+    })
+    expect(onClose).toHaveBeenCalled()
+  })
+
   it("renders structured 409 conflict details without throwing away the modal", async () => {
     state.updateSession = vi.fn(() => ({
       unwrap: () =>

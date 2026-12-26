@@ -12,8 +12,10 @@ import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import useCalendarEvents from "@/features/calendar/hooks/useCalendarEvents"
 import useCalendarPanelActions from "@/features/calendar/hooks/useCalendarPanelActions"
+import { EVENT_TYPE_KEYS } from "@/features/calendar/data/calendarConstants"
 import { buildDayListDateLabel, filterEventsForDate } from "@/features/calendar/utils/calendarDetailUtils"
 import { parseCalendarFilter, serializeCalendarFilter } from "@/features/calendar/utils/calendarFilterUtils"
+import ClassSessionDetailModal from "@/features/courses/components/calendar/ClassSessionDetailModal"
 import EventDetailModal from "../EventDetailModal/index"
 import CancelRegistrationModal from "../workspace-events/CancelRegistrationModal"
 import EventFetcher from "../workspace-events/EventFetcher"
@@ -92,7 +94,7 @@ const ConfirmActionDialog = ({
 
 /** Side-panel body + fullscreen map modal, mounted only when the side panel is open. */
 const CalendarPanelHost = ({
-  panelState, dayListEvents, activeDetailEvent, actions, isDark, language, t,
+  panelState, dayListEvents, activeDetailEvent, actions, isDark, language, timeZone, t,
   onClose, onBack, onSelectFromDayList,
 }) => {
   const expandButtonRef = useRef(null)
@@ -119,6 +121,7 @@ const CalendarPanelHost = ({
           event={activeDetailEvent}
           isDark={isDark}
           locale={language}
+          timeZone={timeZone}
           showBack={panelState.fromDayList}
           onBack={onBack}
           onClose={onClose}
@@ -149,7 +152,7 @@ const MyCalendarView = ({
 }) => {
   const { t, language } = useLanguage()
   const { isTeacher } = useRoleOverride()
-  const { getZoneDateStr } = useTimezone()
+  const { getZoneDateStr, userTimeZone } = useTimezone()
   const isDark = useDocumentDarkMode()
   const isTeacherRole = Boolean(isTeacher)
 
@@ -366,6 +369,7 @@ const MyCalendarView = ({
           actions={actions}
           isDark={isDark}
           language={language}
+          timeZone={userTimeZone}
           t={t}
           onClose={handleClosePanel}
           onBack={handleBackToDayList}
@@ -400,6 +404,30 @@ const MyCalendarView = ({
         />
       )}
       {actions.confirmDialogProps && <ConfirmActionDialog {...actions.confirmDialogProps} />}
+      {actions.activeSessionItem?.eventType === EVENT_TYPE_KEYS.TEACHING_SCHEDULE && (
+        <ClassSessionDetailModal
+          open
+          onClose={actions.closeSessionModal}
+          classId={actions.activeSessionItem.classId}
+          session={{
+            ...actions.activeSessionItem,
+            id: actions.activeSessionItem.sessionId ?? null,
+            sessionId: actions.activeSessionItem.sessionId ?? null,
+            className:
+              actions.activeSessionItem.className ||
+              actions.activeSessionItem.title ||
+              "",
+            rawStartTime:
+              actions.activeSessionItem.rawStartTime ||
+              actions.activeSessionItem.startTime,
+            rawEndTime:
+              actions.activeSessionItem.rawEndTime ||
+              actions.activeSessionItem.endTime,
+          }}
+          canManage={isTeacherRole}
+          timeZone={userTimeZone}
+        />
+      )}
     </div>
   )
 }

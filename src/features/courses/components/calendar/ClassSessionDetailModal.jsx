@@ -12,12 +12,15 @@ const ClassSessionDetailModal = ({
   classId,
   session,
   canManage = true,
+  timeZone,
 }) => {
   const { t } = useLanguage()
   const labels = t?.courses?.classSession || {}
   const [mode, setMode] = useState(null)
-  const normalized = normalizeSession(session)
-  const detailKey = open ? String(normalized.id ?? "session") : "closed"
+  const normalized = normalizeSession(session, timeZone)
+  const detailKey = open
+    ? `${normalized.id ?? "session"}:${normalized.timeZone}`
+    : "closed"
   const [detailFormKey, setDetailFormKey] = useState(detailKey)
 
   if (detailKey !== detailFormKey) {
@@ -25,7 +28,7 @@ const ClassSessionDetailModal = ({
     if (open) setMode(null)
   }
 
-  const past = isPastSession(normalized)
+  const past = isPastSession(normalized, timeZone)
   const canEdit = Boolean(
     canManage && normalized.id && !normalized.isCancelled && !past,
   )

@@ -30,7 +30,7 @@ const WorkspaceEventsPage = () => {
   const { t } = useLanguage()
   const userId = user?.accountId
   const { view, calMode, date, filter, q, setView, setCalMode, setDate, setFilter, setQuery, updateParams } =
-    useEventsHubUrlState()
+    useEventsHubUrlState({ isTeacher })
 
   const cal = t?.calendar || {}
   const nav = t?.nav || {}
