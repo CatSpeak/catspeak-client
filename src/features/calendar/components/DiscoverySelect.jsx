@@ -74,7 +74,7 @@ const DiscoverySelect = ({
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white text-neutral-900 transition-colors hover:border-neutral-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:border-neutral-600 dark:focus-visible:ring-red-400 ${
+        className={`flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white text-neutral-900 transition-colors hover:border-neutral-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:hover:border-neutral-600 dark:focus-visible:ring-neutral-500 ${
           compact
             ? "min-h-[40px] px-3 py-1.5"
             : "min-h-[42px] w-full px-3 py-2"
@@ -122,7 +122,7 @@ const DiscoverySelect = ({
                   onChange?.(option.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:focus-visible:ring-red-400 ${
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:focus-visible:ring-neutral-500 ${
                   isSelected
                     ? "bg-rose-50 font-semibold text-[var(--cath-primary,#990011)] dark:bg-rose-950/40 dark:text-rose-300"
                     : "font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"

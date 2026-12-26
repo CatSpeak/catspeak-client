@@ -405,7 +405,7 @@ const DiscoveryTopicChips = ({
   return (
     <div className="flex flex-col gap-3">
       {/* Row 1: Single Unified Search Bar */}
-      <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cath-primary,#990011)] dark:border-neutral-800 dark:bg-[#1a1a1a] dark:focus-within:ring-red-400">
+      <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm transition-colors focus-within:border-neutral-400 dark:border-neutral-800 dark:bg-[#1a1a1a] dark:focus-within:border-neutral-600">
         <form
           id={searchFormId}
           onSubmit={(event) => {

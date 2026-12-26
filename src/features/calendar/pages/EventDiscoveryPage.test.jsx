@@ -1539,14 +1539,17 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     expect(mounted.container.textContent).toContain(enCalendar.discovery.emptyFilteredTitle)
   })
 
-  it("applies focus-within:ring-2 to unified search bar container and focus-visible rings on DiscoverySelect triggers", () => {
+  it("applies subtle neutral focus border to unified search bar container and neutral focus-visible rings on DiscoverySelect triggers", () => {
     mounted = mountRoute(<CalendarPage />)
     const { container } = mounted
 
     const searchForm = container.querySelector("form")
     const searchInput = searchForm.querySelector('input[type="search"]')
-    expect(searchForm.parentElement.className).toContain("focus-within:ring-2")
-    expect(searchForm.parentElement.className).toContain("focus-within:ring-inset")
+    expect(searchForm.parentElement.className).toContain("focus-within:border-neutral-400")
+    expect(searchForm.parentElement.className).toContain("dark:focus-within:border-neutral-600")
+    expect(searchForm.parentElement.className).not.toContain("focus-within:ring-2")
+    expect(searchForm.parentElement.className).not.toContain("focus-within:ring-[var(--cath-primary,#990011)]")
+    expect(searchForm.parentElement.className).not.toContain("dark:focus-within:ring-red-400")
     expect(searchInput.className).toContain("focus:outline-none")
     expect(searchInput.className).toContain("focus-visible:outline-none")
 
@@ -1557,6 +1560,9 @@ describe("Ticket 4 Map View, Promo Card & See on map", () => {
     ;[cityCombo, dateCombo, sortCombo].forEach((triggerEl) => {
       expect(triggerEl).not.toBeNull()
       expect(triggerEl.className).toContain("focus-visible:ring-2")
+      expect(triggerEl.className).toContain("focus-visible:ring-neutral-400")
+      expect(triggerEl.className).toContain("dark:focus-visible:ring-neutral-500")
+      expect(triggerEl.className).not.toContain("focus-visible:ring-[var(--cath-primary,#990011)]")
     })
   })
 
