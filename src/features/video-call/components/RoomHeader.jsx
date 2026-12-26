@@ -1,11 +1,15 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
+import { AnimatePresence, motion as Motion } from "framer-motion"
 import { useParams, Link } from "react-router-dom"
-import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
+import { MainLogo, MainLogoDark, IconLogo } from "@/shared/assets/icons/logo"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useSessionTimer } from "@/features/video-call"
 import { IconButton } from "@/shared/components/ui/buttons"
-import { Copy, HelpCircle, RefreshCcw, Bot } from "lucide-react"
+import Badge from "@/shared/components/ui/indicators/Badge"
+import ListItem from "@/shared/components/ui/ListItem"
+import { Copy, HelpCircle, RefreshCcw, Bot, MoreVertical } from "lucide-react"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
 import {
   isCustomRoom,
@@ -14,6 +18,11 @@ import {
 import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi"
 import BugReportModal from "@/features/bug-report/components/BugReportModal"
 import { RoomBadges } from "@/features/rooms"
+import {
+  formatLevel,
+  formatTopic,
+  getValidRoomTopics,
+} from "@/features/rooms/utils/formatters"
 
 const RoomHeader = () => {
   const { t } = useLanguage()
@@ -37,12 +46,32 @@ const RoomHeader = () => {
       : isCustomRoom(room?.roomType)
   const [createInviteLink] = useCreateRoomInviteLinkMutation()
   const [isReportOpen, setIsReportOpen] = useState(false)
-  const { formattedRemaining, formattedMax, hasDuration, remainingSeconds } =
-    useSessionTimer(room?.createDate, room?.duration, closingRemainingSeconds)
-
-  const effectiveRemaining = closingRemainingSeconds ?? remainingSeconds
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const { formattedRemaining, formattedMax, hasDuration } = useSessionTimer(
+    room?.createDate,
+    room?.duration,
+    closingRemainingSeconds,
+  )
 
   const rawRoomName = room?.name || "General"
+  const roomMetaItems = [
+    room?.requiredLevel ? formatLevel(room.requiredLevel, t) : null,
+    ...getValidRoomTopics(room).map((topic) => formatTopic(topic, t)),
+  ].filter(Boolean)
+  const copyLinkLabel = t?.rooms?.videoCall?.copyLink || "Copy meeting link"
+  const reportBugLabel =
+    t?.bugReport?.buttonTooltip || t?.helpBox?.helpTooltip || "Báo cáo sự cố"
+  const troubleshootLabel =
+    t?.rooms?.videoCall?.reconnect || "Khắc phục sự cố kết nối"
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setIsMobileMenuOpen(false)
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [isMobileMenuOpen])
 
   const handleCopyLink = () => {
     copyRoomLink({
@@ -55,9 +84,11 @@ const RoomHeader = () => {
   }
 
   return (
-    <div className="flex items-center justify-between bg-white dark:bg-[#1A1A1A] px-4 min-h-14 py-1.5 shrink-0 border-b border-border dark:border-[#3F3F3F]">
-      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 overflow-hidden">
-        <div className="hidden w-40 shrink-0 items-center md:flex">
+    <div className="flex items-center justify-between bg-white dark:bg-[#1A1A1A] pl-4 pr-1 gap-1 h-16 shrink-0">
+      {/* Left: Logo + room title & metadata */}
+      <div className="flex items-center gap-4 min-w-0 flex-1 overflow-hidden">
+        {/* Logo: compact icon on mobile, full wordmark on md+ */}
+        <div className="flex shrink-0 items-center">
           <div className="flex items-center gap-4 p-0">
             <Link
               to={`/${lang || "en"}/community`}
@@ -65,124 +96,237 @@ const RoomHeader = () => {
               rel="noopener noreferrer"
             >
               <img
+                src={IconLogo}
+                alt="Cat Speak logo"
+                className="h-10 w-10 shrink-0 md:hidden"
+              />
+              <img
                 src={MainLogo}
                 alt="Cat Speak logo"
-                className="h-10 w-auto dark:hidden"
+                className="hidden h-10 w-auto md:block dark:hidden"
               />
               <img
                 src={MainLogoDark}
                 alt="Cat Speak logo"
-                className="h-10 w-auto hidden dark:block"
+                className="hidden h-10 w-auto md:dark:block"
               />
             </Link>
           </div>
         </div>
 
-        <div className="flex gap-1.5 sm:gap-2 items-center min-w-0 flex-1">
+        {/* Room title (line 1) + timer & desktop badges (line 2) */}
+        <div className="flex flex-col min-w-0 flex-1">
           <div
-            className="font-bold text-foreground dark:text-white min-w-0 flex-1 truncate leading-snug"
+            className="text-xl font-bold text-foreground dark:text-white truncate"
             title={rawRoomName}
           >
             {rawRoomName}
           </div>
-          <IconButton
-            variant="ghost"
-            title={t?.rooms?.videoCall?.copyLink || "Copy meeting link"}
-            aria-label={t?.rooms?.videoCall?.copyLink || "Copy meeting link"}
-            onClick={handleCopyLink}
-            className="shrink-0"
-          >
-            <Copy />
-          </IconButton>
-          <div className="hidden sm:flex shrink-0 max-w-full overflow-hidden">
-            <RoomBadges room={room} />
-          </div>
-          {!isAISession &&
-            isExternalAgentSupported &&
-            connectedExternalAgents.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowExternalAgentModal?.(true)}
-                title={
-                  t?.rooms?.videoCall?.externalAiAgent?.listeningTooltip ||
-                  "AI Agent của thành viên chỉ nhận âm thanh, video camera và chia sẻ màn hình cuộc họp — Bấm để xem hoặc gỡ"
-                }
-                aria-label={
-                  t?.rooms?.videoCall?.externalAiAgent?.ariaOpenAgentSettings ||
-                  "Open external AI agent settings"
-                }
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
-              >
-                <Bot
-                  size={13}
-                  className="shrink-0 animate-pulse motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                <span className="hidden lg:inline-block max-w-[160px] truncate align-bottom">
-                  {connectedExternalAgents.length === 1
-                    ? (
-                        t?.rooms?.videoCall?.externalAiAgent?.listeningBadgeSingle ||
-                        "{{name}} đang nghe"
-                      ).replace("{{name}}", connectedExternalAgents[0].agentName)
-                    : (
-                        t?.rooms?.videoCall?.externalAiAgent?.listeningBadgeMulti ||
-                        "{{count}} AI Agents đang nghe"
-                      ).replace("{{count}}", String(connectedExternalAgents.length))}
-                </span>
-                <span className="lg:hidden whitespace-nowrap">
-                  {connectedExternalAgents.length} AI
-                </span>
-              </button>
+          <div className="flex items-center gap-2 min-w-0 overflow-hidden text-xs text-secondary dark:text-[#AAAAAA]">
+            {hasDuration && (
+              <span className="tabular-nums shrink-0">
+                {formattedRemaining} / {formattedMax}
+              </span>
             )}
+            {/* Level & topics as quiet muted text on md+ (badges stay in the mobile sheet) */}
+            {roomMetaItems.length > 0 && (
+              <div className="hidden md:flex items-center gap-2 min-w-0 overflow-hidden">
+                {roomMetaItems.map((item, idx) => (
+                  <React.Fragment key={`${item}-${idx}`}>
+                    {(hasDuration || idx > 0) && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1 w-1 rounded-full bg-current opacity-60 shrink-0"
+                      />
+                    )}
+                    <span className="truncate">{item}</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        {hasDuration && (
-          <div
-            className={`hidden md:flex items-center justify-center text-xs md:text-sm font-semibold rounded-full py-1.5 px-3.5 h-9 transition-all select-none ${
-              effectiveRemaining !== null && effectiveRemaining <= 60
-                ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 shadow-sm animate-pulse"
-                : effectiveRemaining !== null && effectiveRemaining <= 300
-                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/90 dark:border-amber-900/40 shadow-sm"
-                  : "bg-neutral-100/80 dark:bg-[#272727] text-neutral-600 dark:text-[#AAAAAA] border border-neutral-200/60 dark:border-[#3F3F3F]"
-            }`}
+      {/* Right: live AI agent indicator + header actions */}
+      <div className="flex items-center shrink-0">
+        {/* External AI agent badge (kept visible on mobile for privacy) */}
+        {!isAISession &&
+          isExternalAgentSupported &&
+          connectedExternalAgents.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowExternalAgentModal?.(true)}
+              title={
+                t?.rooms?.videoCall?.externalAiAgent?.listeningTooltip ||
+                "AI Agent của thành viên chỉ nhận âm thanh, video camera và chia sẻ màn hình cuộc họp — Bấm để xem hoặc gỡ"
+              }
+              aria-label={
+                t?.rooms?.videoCall?.externalAiAgent?.ariaOpenAgentSettings ||
+                "Open external AI agent settings"
+              }
+              className="mr-1 inline-flex shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
+            >
+              <Badge
+                color="emerald"
+                size="sm"
+                className="cursor-pointer hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors"
+              >
+                <Bot
+                  size={12}
+                  className="shrink-0 animate-pulse motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                <span className="hidden xl:inline-block max-w-[160px] truncate">
+                  {connectedExternalAgents.length === 1
+                    ? (
+                        t?.rooms?.videoCall?.externalAiAgent
+                          ?.listeningBadgeSingle || "{{name}} đang nghe"
+                      ).replace(
+                        "{{name}}",
+                        connectedExternalAgents[0].agentName,
+                      )
+                    : (
+                        t?.rooms?.videoCall?.externalAiAgent
+                          ?.listeningBadgeMulti ||
+                        "{{count}} AI Agents đang nghe"
+                      ).replace(
+                        "{{count}}",
+                        String(connectedExternalAgents.length),
+                      )}
+                </span>
+                <span className="xl:hidden whitespace-nowrap">
+                  {connectedExternalAgents.length} AI
+                </span>
+              </Badge>
+            </button>
+          )}
+        {/* Desktop action group */}
+        <div className="hidden md:flex items-center">
+          <IconButton
+            variant="ghost"
+            title={copyLinkLabel}
+            aria-label={copyLinkLabel}
+            onClick={handleCopyLink}
           >
-            <span>
-              {formattedRemaining}{" "}
-              <span className="opacity-40 font-normal">/ {formattedMax}</span>
-            </span>
-          </div>
-        )}
-        {/* Q2/Q9: [counter] [?] [troubleshoot] — cụm phải header, luôn hiện cả mobile */}
+            <Copy />
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            onClick={() => setIsReportOpen(true)}
+            title={reportBugLabel}
+            aria-label={reportBugLabel}
+          >
+            <HelpCircle />
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            onClick={() => setShowTroubleshoot?.(!showTroubleshoot)}
+            title={troubleshootLabel}
+            aria-label={troubleshootLabel}
+            aria-pressed={Boolean(showTroubleshoot)}
+          >
+            <RefreshCcw />
+          </IconButton>
+        </div>
+
+        {/* Mobile overflow trigger */}
         <IconButton
           variant="ghost"
-          onClick={() => setIsReportOpen(true)}
-          title={
-            t?.bugReport?.buttonTooltip ||
-            t?.helpBox?.helpTooltip ||
-            "Báo cáo sự cố"
-          }
-          aria-label={
-            t?.bugReport?.buttonTooltip ||
-            t?.helpBox?.helpTooltip ||
-            "Báo cáo sự cố"
-          }
+          className="md:hidden"
+          onClick={() => setIsMobileMenuOpen(true)}
+          title={t?.common?.more || "More options"}
+          aria-label={t?.common?.more || "More options"}
+          aria-expanded={isMobileMenuOpen}
+          aria-haspopup="dialog"
         >
-          <HelpCircle />
-        </IconButton>
-        <IconButton
-          variant="ghost"
-          onClick={() => setShowTroubleshoot?.(!showTroubleshoot)}
-          title={t?.rooms?.videoCall?.reconnect || "Khắc phục sự cố kết nối"}
-          aria-label={
-            t?.rooms?.videoCall?.reconnect || "Khắc phục sự cố kết nối"
-          }
-          aria-pressed={Boolean(showTroubleshoot)}
-        >
-          <RefreshCcw />
+          <MoreVertical />
         </IconButton>
       </div>
+
+      {/* Mobile bottom sheet: full room info + grouped actions */}
+      {createPortal(
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <Motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-[1200] flex flex-col justify-end bg-black/50 md:hidden"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              <Motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={t?.common?.more || "More options"}
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{ type: "tween", duration: 0.2, ease: "easeOut" }}
+                className="flex w-full flex-col bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white shadow-xl rounded-t-3xl overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Drag handle */}
+                <div
+                  className="w-full flex justify-center pt-3 pb-2 shrink-0 cursor-pointer"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  <div className="w-10 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full" />
+                </div>
+
+                {/* Full room name + badges */}
+                <div className="p-4 border-b border-border dark:border-[#3F3F3F]">
+                  <div className="text-xl font-bold text-foreground dark:text-white break-words">
+                    {rawRoomName}
+                  </div>
+
+                  <RoomBadges
+                    room={room}
+                    className="flex flex-wrap items-center gap-1 mt-2"
+                  />
+                </div>
+
+                {/* Grouped actions */}
+                <div className="flex flex-col">
+                  <ListItem
+                    hoverEffect
+                    leftContent={<Copy />}
+                    onClick={() => {
+                      setIsMobileMenuOpen(false)
+                      handleCopyLink()
+                    }}
+                  >
+                    {copyLinkLabel}
+                  </ListItem>
+                  <ListItem
+                    hoverEffect
+                    leftContent={<HelpCircle />}
+                    onClick={() => {
+                      setIsMobileMenuOpen(false)
+                      setIsReportOpen(true)
+                    }}
+                  >
+                    {reportBugLabel}
+                  </ListItem>
+                  <ListItem
+                    hoverEffect
+                    leftContent={<RefreshCcw />}
+                    selected={Boolean(showTroubleshoot)}
+                    onClick={() => {
+                      setIsMobileMenuOpen(false)
+                      setShowTroubleshoot?.(!showTroubleshoot)
+                    }}
+                  >
+                    {troubleshootLabel}
+                  </ListItem>
+                </div>
+              </Motion.div>
+            </Motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       <BugReportModal
         open={isReportOpen}

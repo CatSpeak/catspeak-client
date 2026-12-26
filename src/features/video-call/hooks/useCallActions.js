@@ -159,7 +159,7 @@ export const useCallActions = ({
         navigate(getCommunityPath(language), { replace: true });
       }
     }
-    // On call page, stay on URL so VideoCallProvider re-opens WaitingScreen (allows rejoin or exit)
+    // On call page, stay on URL so VideoCallProvider re-opens RoomLobbyScreen (allows rejoin or exit)
   }, [isPiP, language, leaveMeetingFn, dispatch, callInfo?.isLearningPath]);
 
   // ── Copy link ──

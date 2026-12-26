@@ -193,7 +193,7 @@ const VideoCallControlBar = () => {
   }
 
   return (
-    <div className="relative w-full shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 py-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] border-t border-border dark:border-darkBorder">
+    <div className="relative flex h-16 w-full shrink-0 items-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 pb-[env(safe-area-inset-bottom,0px)]">
       <div className="relative flex min-h-[48px] w-full items-center justify-center">
         {/* Centered call controls across the entire bar width */}
         <div className="flex items-center justify-center gap-1.5 sm:gap-2">

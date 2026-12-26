@@ -14,25 +14,6 @@ export const parseMetadata = (metadata) => {
   }
 }
 
-// Set to false (or set MOCK_PARTICIPANTS to []) when done testing to disable completely
-const ENABLE_MOCK_PARTICIPANTS = false
-
-export const MOCK_PARTICIPANTS = ENABLE_MOCK_PARTICIPANTS
-  ? Array.from({ length: 100 }, (_, i) => ({
-      identity: `mock-user-${i + 1}`,
-      name: `Mock Participant ${i + 1}`,
-      isLocal: false,
-      isMicrophoneEnabled: i % 2 === 0,
-      isCameraEnabled: i < 10,
-      isMockCamera: i < 10,
-      isScreenShareEnabled: false,
-      metadata: "{}",
-      getTrackPublication: () => null,
-      on: () => {},
-      off: () => {},
-    }))
-  : []
-
 /**
  * Deduplicates and sorts the participant list.
  *
@@ -74,11 +55,6 @@ export const useParticipantList = (allParticipants, localParticipant) => {
     allParticipants.forEach((p) => {
       if (p.identity === localParticipant?.identity) return
       processParticipant(p)
-    })
-
-    // Append mock participants for layout testing
-    MOCK_PARTICIPANTS.forEach((mockP) => {
-      processParticipant(mockP)
     })
 
     // Clean up identities of left participants from lastSpokeRef map

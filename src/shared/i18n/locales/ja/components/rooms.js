@@ -179,7 +179,7 @@ export default {
       other: "なんでも＆すべて",
     },
     seeMore: "もっと見る",
-    noRoomsFound: "これらのカテゴリーのルームは見つかりません",
+    noRoomsFound: "一致するルームが見つかりません",
     noRoomsFoundCategory:
       "ここにはまだルームがありません！他のカテゴリーもぜひご覧ください。",
     clear: "クリア",
@@ -535,7 +535,7 @@ export default {
     updateNameError: "ニックネームの更新に失敗しました",
     editName: "名前を編集",
     namePlaceholder: "ニックネームを入力",
-    noOneHere: "まだ誰もいません。",
+    noOneHere: "まだ誰もいません",
     isHere: "参加中",
     loading: "読み込み中...",
     loadingRoom: "ルームを読み込み中...",

@@ -1,18 +1,19 @@
 import React, { useState, useMemo, useRef } from "react"
-import { motion as Motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import {
-  MicOff,
-  VideoOff,
-  Hand,
-  ShieldAlert,
-  ChevronDown,
-  SlidersHorizontal,
-} from "lucide-react"
+  motion as Motion,
+  AnimatePresence,
+  useReducedMotion,
+} from "framer-motion"
+import { MicOff, VideoOff, Hand, ShieldAlert, ChevronDown } from "lucide-react"
 import { toast } from "react-hot-toast"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
+import ListItem from "@/shared/components/ui/ListItem"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
-import { isRoomHost, isCustomRoom } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  isRoomHost,
+  isCustomRoom,
+} from "@/features/video-call/utils/roomTypeHelpers"
 import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetadataUtils"
 import {
   useMuteAllParticipantsMutation,
@@ -33,52 +34,6 @@ const parseMetadata = (metadata) => {
   } catch {
     return {}
   }
-}
-
-/**
- * Advanced moderation action tile.
- */
-const ADVANCED_ACTION_TONES = {
-  danger: {
-    tile: "enabled:hover:border-red-200 dark:enabled:hover:border-red-900/50 enabled:hover:bg-red-50/40 dark:enabled:hover:bg-red-950/30",
-    icon: "bg-red-50 dark:bg-red-950/50 text-cath-red-700 dark:text-red-400",
-  },
-  warning: {
-    tile: "enabled:hover:border-amber-200 dark:enabled:hover:border-amber-900/50 enabled:hover:bg-amber-50/40 dark:enabled:hover:bg-amber-950/30",
-    icon: "bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400",
-  },
-}
-
-const AdvancedAction = ({
-  icon,
-  label,
-  title,
-  onClick,
-  disabled,
-  tone = "danger",
-  badge,
-}) => {
-  const toneStyles = ADVANCED_ACTION_TONES[tone] || ADVANCED_ACTION_TONES.danger
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title || label}
-      aria-label={label}
-      className={`inline-flex min-h-[36px] min-w-0 items-center gap-2 rounded-xl border border-neutral-200/90 dark:border-[#3F3F3F] bg-white dark:bg-[#272727] pl-1.5 pr-2 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${toneStyles.tile}`}
-    >
-      <span
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors [&_svg]:!h-3.5 [&_svg]:!w-3.5 ${toneStyles.icon}`}
-      >
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-neutral-700 dark:text-neutral-200">
-        {label}
-      </span>
-      {badge}
-    </button>
-  )
 }
 
 /**
@@ -106,7 +61,7 @@ const AdvancedModerationActions = ({ coHost }) => {
   const isCustom = isCustomRoom(room?.roomType)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
 
-  const [advancedOpen, setAdvancedOpen] = useState(true)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   // Permissions
   const canMuteAll =
@@ -114,13 +69,25 @@ const AdvancedModerationActions = ({ coHost }) => {
     hasCoHostPermission(coHost, user?.accountId, CO_HOST_PERMISSIONS.MUTE_ALL)
   const canCameraOffAll =
     isHost ||
-    hasCoHostPermission(coHost, user?.accountId, CO_HOST_PERMISSIONS.CAMERA_OFF_ALL)
+    hasCoHostPermission(
+      coHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.CAMERA_OFF_ALL,
+    )
   const canLowerAllHands =
     isHost ||
-    hasCoHostPermission(coHost, user?.accountId, CO_HOST_PERMISSIONS.LOWER_ALL_HANDS)
+    hasCoHostPermission(
+      coHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.LOWER_ALL_HANDS,
+    )
   const canBlockAllMics =
     isHost ||
-    hasCoHostPermission(coHost, user?.accountId, CO_HOST_PERMISSIONS.BLOCK_ALL_MICS)
+    hasCoHostPermission(
+      coHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.BLOCK_ALL_MICS,
+    )
 
   // Modals state
   const [muteAllConfirmOpen, setMuteAllConfirmOpen] = useState(false)
@@ -129,10 +96,14 @@ const AdvancedModerationActions = ({ coHost }) => {
   const [blockAllMicsConfirmOpen, setBlockAllMicsConfirmOpen] = useState(false)
 
   // Mutations
-  const [muteAllApi, { isLoading: isMutingAll }] = useMuteAllParticipantsMutation()
-  const [cameraOffAllApi, { isLoading: isCameraOffAll }] = useCameraOffAllMutation()
-  const [lowerAllHandsApi, { isLoading: isLoweringHands }] = useLowerAllHandsMutation()
-  const [blockAllMicsApi, { isLoading: isBlockingAllMics }] = useRestrictVoiceAllMutation()
+  const [muteAllApi, { isLoading: isMutingAll }] =
+    useMuteAllParticipantsMutation()
+  const [cameraOffAllApi, { isLoading: isCameraOffAll }] =
+    useCameraOffAllMutation()
+  const [lowerAllHandsApi, { isLoading: isLoweringHands }] =
+    useLowerAllHandsMutation()
+  const [blockAllMicsApi, { isLoading: isBlockingAllMics }] =
+    useRestrictVoiceAllMutation()
 
   // RC-11: one synchronous in-flight lock shared by every bulk moderation
   // action so a double-click (or a double-tapped confirm) can never fire the
@@ -154,7 +125,9 @@ const AdvancedModerationActions = ({ coHost }) => {
       if (accountId == null || accountId === "") return false
       if (String(accountId) === String(user?.accountId)) return false
       if (String(accountId) === String(room?.creatorId)) return false
-      return restrictionByAccountId?.[String(accountId)]?.isVoiceRestricted !== true
+      return (
+        restrictionByAccountId?.[String(accountId)]?.isVoiceRestricted !== true
+      )
     }).length
   }, [participants, user?.accountId, room?.creatorId, restrictionByAccountId])
 
@@ -183,7 +156,7 @@ const AdvancedModerationActions = ({ coHost }) => {
             action: "MUTE_ALL",
             senderId: String(user?.accountId ?? ""),
             senderIdentity: String(lkRoom.localParticipant.identity ?? ""),
-          })
+          }),
         )
         lkRoom.localParticipant.publishData(payload, {
           topic: "moderation",
@@ -207,8 +180,8 @@ const AdvancedModerationActions = ({ coHost }) => {
         resolveCoHostErrorMessage(
           err,
           t,
-          pl.forbiddenCameraOffAll || pl.forbiddenMedia
-        )
+          pl.forbiddenCameraOffAll || pl.forbiddenMedia,
+        ),
       )
       return
     } finally {
@@ -221,7 +194,7 @@ const AdvancedModerationActions = ({ coHost }) => {
             action: "CAMERA_OFF_ALL",
             senderId: String(user?.accountId ?? ""),
             senderIdentity: String(lkRoom.localParticipant.identity ?? ""),
-          })
+          }),
         )
         lkRoom.localParticipant.publishData(payload, {
           topic: "moderation",
@@ -232,7 +205,7 @@ const AdvancedModerationActions = ({ coHost }) => {
       }
     }
     toast.success(
-      pl.successCameraOffAll || "Đã tắt camera tất cả mọi người (trừ bạn)."
+      pl.successCameraOffAll || "Đã tắt camera tất cả mọi người (trừ bạn).",
     )
   }
 
@@ -257,7 +230,7 @@ const AdvancedModerationActions = ({ coHost }) => {
         })
         try {
           const payload = new TextEncoder().encode(
-            JSON.stringify({ action: "LOWER_ALL_HANDS" })
+            JSON.stringify({ action: "LOWER_ALL_HANDS" }),
           )
           lkRoom.localParticipant.publishData(payload, {
             topic: "moderation",
@@ -270,7 +243,7 @@ const AdvancedModerationActions = ({ coHost }) => {
       const loweredCount =
         res?.data?.loweredCount ?? res?.loweredCount ?? totalRaisedHands
       toast.success(
-        pl.successLowerAllHands.replace("{count}", String(loweredCount))
+        pl.successLowerAllHands.replace("{count}", String(loweredCount)),
       )
     } catch (err) {
       toast.error(resolveCoHostErrorMessage(err, t, pl.forbiddenLowerHands))
@@ -297,7 +270,7 @@ const AdvancedModerationActions = ({ coHost }) => {
         (isCustom
           ? pl.successRestrictVoiceAllRoom || pl.successRestrictVoiceAll
           : pl.successRestrictVoiceAll
-        ).replace("{count}", String(restrictedCount))
+        ).replace("{count}", String(restrictedCount)),
       )
     } catch (err) {
       const msg = err?.data?.message || err?.error || ""
@@ -307,7 +280,7 @@ const AdvancedModerationActions = ({ coHost }) => {
         toast.error(msg || pl.alreadyVoiceRestricted)
       } else {
         toast.error(
-          resolveCoHostErrorMessage(err, t, pl.forbiddenRestrictVoice)
+          resolveCoHostErrorMessage(err, t, pl.forbiddenRestrictVoice),
         )
       }
     } finally {
@@ -316,108 +289,137 @@ const AdvancedModerationActions = ({ coHost }) => {
   }
 
   const canShowActions =
-    isHost || canMuteAll || canCameraOffAll || canBlockAllMics || canLowerAllHands
+    isHost ||
+    canMuteAll ||
+    canCameraOffAll ||
+    canBlockAllMics ||
+    canLowerAllHands
 
   if (!canShowActions) return null
 
   return (
     <>
-      <div className="px-2.5 pt-2 shrink-0">
-        <div className="overflow-hidden rounded-2xl border border-neutral-200/80 dark:border-[#3F3F3F] bg-neutral-50/60 dark:bg-[#222222]">
-          <button
-            type="button"
-            onClick={() => setAdvancedOpen((v) => !v)}
-            aria-expanded={advancedOpen}
-            className="flex min-h-[36px] w-full items-center justify-between px-2.5 py-1.5 text-left transition-colors hover:bg-neutral-100/70 dark:hover:bg-[#2a2a2a]"
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
-              <SlidersHorizontal
-                size={12}
-                className="text-neutral-400 dark:text-[#AAAAAA]"
-                aria-hidden="true"
-              />
-              <span>{pl.advancedActions || "Thao tác nâng cao"}</span>
-            </span>
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className={`shrink-0 text-neutral-400 dark:text-[#AAAAAA] transition-transform duration-200 ${
-                advancedOpen ? "" : "-rotate-90"
-              }`}
-            />
-          </button>
+      <div className="shrink-0 border-b border-border dark:border-[#3F3F3F]">
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((v) => !v)}
+          aria-expanded={advancedOpen}
+          className="flex h-14 w-full items-center justify-between px-4 text-left text-gray-900 dark:text-gray-100 transition-colors hover:bg-neutral-100 dark:hover:bg-[#272727] cursor-pointer"
+        >
+          <span className="text-base font-medium">
+            {pl.advancedActions || "Thao tác nâng cao"}
+          </span>
+          <ChevronDown
+            size={24}
+            aria-hidden="true"
+            className={`shrink-0 text-neutral-500 dark:text-[#AAAAAA] transition-transform duration-200 ${
+              advancedOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
 
-          <AnimatePresence initial={false}>
-            {advancedOpen && (
-              <Motion.div
-                key="advanced-actions"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : { duration: 0.18, ease: "easeInOut" }
-                }
-                className="overflow-hidden"
-              >
-                <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
-                  {(isHost || canMuteAll) && (
-                    <AdvancedAction
-                      icon={<MicOff aria-hidden="true" />}
-                      label={pl.muteAll}
-                      onClick={handleMuteAll}
-                      disabled={isMutingAll}
-                      tone="danger"
-                    />
-                  )}
+        <AnimatePresence initial={false}>
+          {advancedOpen && (
+            <Motion.div
+              key="advanced-actions"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.18, ease: "easeInOut" }
+              }
+              className="overflow-hidden"
+            >
+              <div className="flex flex-col">
+                {(isHost || canMuteAll) && (
+                  <ListItem
+                    hoverEffect
+                    onClick={isMutingAll ? undefined : handleMuteAll}
+                    aria-disabled={isMutingAll}
+                    className={
+                      isMutingAll
+                        ? "opacity-45 pointer-events-none"
+                        : "cursor-pointer"
+                    }
+                    leftContent={<MicOff aria-hidden="true" />}
+                  >
+                    <span className="truncate">{pl.muteAll}</span>
+                  </ListItem>
+                )}
 
-                  {canCameraOffAll && (
-                    <AdvancedAction
-                      icon={<VideoOff aria-hidden="true" />}
-                      label={pl.cameraOffAll}
-                      onClick={() => setCameraOffAllConfirmOpen(true)}
-                      disabled={isCameraOffAll}
-                      tone="danger"
-                    />
-                  )}
+                {canCameraOffAll && (
+                  <ListItem
+                    hoverEffect
+                    onClick={
+                      isCameraOffAll
+                        ? undefined
+                        : () => setCameraOffAllConfirmOpen(true)
+                    }
+                    aria-disabled={isCameraOffAll}
+                    className={
+                      isCameraOffAll
+                        ? "opacity-45 pointer-events-none"
+                        : "cursor-pointer"
+                    }
+                    leftContent={<VideoOff aria-hidden="true" />}
+                  >
+                    <span className="truncate">{pl.cameraOffAll}</span>
+                  </ListItem>
+                )}
 
-                  {(isHost || canLowerAllHands) && (
-                    <AdvancedAction
-                      icon={<Hand aria-hidden="true" />}
-                      label={pl.lowerAllHands}
-                      title={
-                        totalRaisedHands === 0
-                          ? pl.noHandsRaised
-                          : pl.lowerAllHands
-                      }
-                      onClick={handleLowerAllHands}
-                      disabled={totalRaisedHands === 0 || isLoweringHands}
-                      tone="warning"
-                      badge={
-                        totalRaisedHands > 0 ? (
-                          <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950/60 px-1 text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                            {totalRaisedHands}
-                          </span>
-                        ) : null
-                      }
-                    />
-                  )}
+                {(isHost || canLowerAllHands) && (
+                  <ListItem
+                    hoverEffect
+                    onClick={
+                      totalRaisedHands === 0 || isLoweringHands
+                        ? undefined
+                        : handleLowerAllHands
+                    }
+                    title={
+                      totalRaisedHands === 0
+                        ? pl.noHandsRaised
+                        : pl.lowerAllHands
+                    }
+                    aria-disabled={totalRaisedHands === 0 || isLoweringHands}
+                    className={
+                      totalRaisedHands === 0 || isLoweringHands
+                        ? "opacity-45 pointer-events-none"
+                        : "cursor-pointer"
+                    }
+                    leftContent={<Hand aria-hidden="true" />}
+                    rightText={
+                      totalRaisedHands > 0 ? (
+                        <span className="text-secondary">
+                          {totalRaisedHands}
+                        </span>
+                      ) : undefined
+                    }
+                  >
+                    <span className="truncate">{pl.lowerAllHands}</span>
+                  </ListItem>
+                )}
 
-                  {(isHost || canBlockAllMics) && (
-                    <AdvancedAction
-                      icon={<ShieldAlert aria-hidden="true" />}
-                      label={pl.restrictVoiceAll}
-                      onClick={handleBlockAllMics}
-                      disabled={isBlockingAllMics}
-                      tone="danger"
-                    />
-                  )}
-                </div>
-              </Motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                {(isHost || canBlockAllMics) && (
+                  <ListItem
+                    hoverEffect
+                    onClick={isBlockingAllMics ? undefined : handleBlockAllMics}
+                    aria-disabled={isBlockingAllMics}
+                    className={
+                      isBlockingAllMics
+                        ? "opacity-45 pointer-events-none"
+                        : "cursor-pointer"
+                    }
+                    leftContent={<ShieldAlert aria-hidden="true" />}
+                  >
+                    <span className="truncate">{pl.restrictVoiceAll}</span>
+                  </ListItem>
+                )}
+              </div>
+            </Motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Confirmation Modals for Bulk Moderation */}
@@ -435,7 +437,9 @@ const AdvancedModerationActions = ({ coHost }) => {
         open={cameraOffAllConfirmOpen}
         onClose={() => setCameraOffAllConfirmOpen(false)}
         onConfirm={confirmCameraOffAll}
-        title={pl.confirmCameraOffAllTitle || pl.cameraOffAll || "Tắt camera tất cả"}
+        title={
+          pl.confirmCameraOffAllTitle || pl.cameraOffAll || "Tắt camera tất cả"
+        }
         message={
           pl.confirmCameraOffAll ||
           "Bạn có chắc muốn tắt camera của tất cả mọi người trong phòng?"
@@ -450,7 +454,10 @@ const AdvancedModerationActions = ({ coHost }) => {
         onClose={() => setLowerHandsConfirmOpen(false)}
         onConfirm={confirmLowerAllHands}
         title={pl.confirmLowerHandsTitle || pl.lowerAllHands}
-        message={pl.confirmLowerHands.replace("{count}", String(totalRaisedHands))}
+        message={pl.confirmLowerHands.replace(
+          "{count}",
+          String(totalRaisedHands),
+        )}
         confirmText={pl.lowerAllHands}
         confirmVariant="default"
         isPending={isLoweringHands}
@@ -470,13 +477,12 @@ const AdvancedModerationActions = ({ coHost }) => {
         }
         message={
           isCustom
-            ? (pl.confirmRestrictVoiceAllRoom || pl.confirmRestrictVoiceAll).replace(
-                "{count}",
-                String(voiceBlockAllMicsCount),
-              )
+            ? (
+                pl.confirmRestrictVoiceAllRoom || pl.confirmRestrictVoiceAll
+              ).replace("{count}", String(voiceBlockAllMicsCount))
             : pl.confirmRestrictVoiceAll.replace(
                 "{count}",
-                String(voiceBlockAllMicsCount)
+                String(voiceBlockAllMicsCount),
               )
         }
         confirmText={

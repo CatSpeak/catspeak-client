@@ -16,18 +16,23 @@ import {
   Clapperboard,
   Lock,
   Gamepad2,
+  History,
   Sparkles,
+  UserCircle,
   Sun,
   Moon,
   SunMoon,
   Bot,
+  ChevronRight,
 } from "lucide-react"
 import { useTheme } from "@/shared/context/ThemeContext"
+import ListItem from "@/shared/components/ui/ListItem"
 import GameSetupModal from "@/features/games/components/shared/GameSetupModal"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSessionTimer } from "../hooks/useSessionTimer"
 import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
+import { getCommunityPath } from "@/shared/utils/navigation"
 import {
   canViewSpeakingTimeBalance,
   isBreakoutSupported,
@@ -35,13 +40,37 @@ import {
 } from "@/features/video-call/utils/roomTypeHelpers"
 import { useGameControlStatus } from "@/features/games/hooks/useGameControlStatus"
 
+const ACTIVE_ROW_CLASS = "text-red-600 dark:text-red-400"
+const ACTIVE_HOVER_CLASS = "hover:bg-red-50 dark:hover:bg-red-950/30"
+
 const MoreMenuMobileGeneralView = ({
   setShowMoreMenu,
-  setShowMobileSettings,
+  setShowGameHistory,
   setShowSubtitlePicker,
+  setShowThemePicker,
 }) => {
-  const { t } = useLanguage()
-  const { theme, setTheme } = useTheme()
+  const { t, language } = useLanguage()
+  const { theme } = useTheme()
+  const themeOptions = [
+    {
+      key: "light",
+      icon: Sun,
+      label: t?.nav?.themeLight || "Sáng",
+    },
+    {
+      key: "dark",
+      icon: Moon,
+      label: t?.nav?.themeDark || "Tối",
+    },
+    {
+      key: "system",
+      icon: SunMoon,
+      label: t?.nav?.themeSystem || "Hệ thống",
+    },
+  ]
+  const activeThemeOption =
+    themeOptions.find((opt) => opt.key === theme) || themeOptions[2]
+  const ActiveThemeIcon = activeThemeOption.icon
   const { isBreakoutActive } = useSelector((s) => s.videoCall)
   const {
     showParticipants,
@@ -52,6 +81,14 @@ const MoreMenuMobileGeneralView = ({
     setShowSpeakingTimeBalance,
     showVirtualBackground,
     setShowVirtualBackground,
+    showAvatarPicker,
+    setShowAvatarPicker,
+    enterPiP,
+    isPiPSupported,
+    isPiP,
+    exitPiP,
+    setActiveSettingsTab,
+    setShowRoomSettings,
     showBreakout,
     setShowBreakout,
     participants,
@@ -94,6 +131,8 @@ const MoreMenuMobileGeneralView = ({
   )
 
   const unreadMessages = (unreadRoomChat || 0) + (unreadAiChat || 0)
+  const isSubtitleOn = isAISession ? showCC : isSubtitleActive
+  const isSubtitleBusy = !isAISession && (isStartingSubtitles || isStoppingSubtitles)
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(getShareUrlWithVersion(window.location.href))
@@ -104,260 +143,142 @@ const MoreMenuMobileGeneralView = ({
   return (
     <>
       {hasDuration && (
-        <div
-          className={`flex items-center justify-center text-base font-medium rounded-xl py-2 px-5 h-12 w-full transition-all ${
-            closingRemainingSeconds !== null && closingRemainingSeconds <= 60
-              ? "bg-red-100 text-red-700 border border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60 font-bold animate-pulse shadow-sm"
-              : closingRemainingSeconds !== null && closingRemainingSeconds <= 300
-              ? "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900/60 font-bold animate-pulse shadow-sm"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
-          }`}
-        >
-          {t?.rooms?.videoCall?.remainingTime || "Thời gian còn lại"}:{" "}
-          {formattedRemaining} / {formattedMax}
+        <div className="px-4 pb-2">
+          <div
+            className={`flex items-center justify-center text-sm font-medium rounded-xl py-2.5 px-4 w-full ${
+              closingRemainingSeconds !== null && closingRemainingSeconds <= 60
+                ? "bg-red-100 text-red-700 border border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60 font-bold animate-pulse"
+                : closingRemainingSeconds !== null &&
+                    closingRemainingSeconds <= 300
+                  ? "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900/60 font-bold animate-pulse"
+                  : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
+            }`}
+          >
+            {t?.rooms?.videoCall?.remainingTime || "Thời gian còn lại"}:{" "}
+            {formattedRemaining} / {formattedMax}
+          </div>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <button
+      {/* Primary navigation rows */}
+      <div className="flex flex-col">
+        <ListItem
           onClick={() => {
             setShowParticipants(!showParticipants)
             setShowMoreMenu(false)
           }}
-          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
-            showParticipants
-              ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
-          }`}
+          hoverEffect={true}
+          hoverBgColor={showParticipants ? ACTIVE_HOVER_CLASS : undefined}
+          className={showParticipants ? ACTIVE_ROW_CLASS : undefined}
+          leftContent={
+            <Users
+              size={22}
+              className={showParticipants ? ACTIVE_ROW_CLASS : undefined}
+            />
+          }
+          rightText={participants?.length > 0 ? participants.length : undefined}
         >
-          <Users size={20} />
-          <span>
-            {t.rooms?.videoCall?.controls?.participants || "Participants"}
-            {participants?.length > 0 ? ` (${participants.length})` : ""}
-          </span>
-        </button>
+          {t.rooms?.videoCall?.controls?.participants || "Participants"}
+        </ListItem>
 
-        <button
+        <ListItem
           onClick={() => {
             setShowChat(!showChat)
             setShowMoreMenu(false)
           }}
-          className={`relative h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
-            showChat ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400" : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
-          }`}
-        >
-          <MessageSquare size={20} />
-          <span>{t.rooms?.videoCall?.controls?.chat || "Chat"}</span>
-          {unreadMessages > 0 && (
-            <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow-sm">
-              {unreadMessages > 9 ? "9+" : unreadMessages}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* RC-11: Games and Backgrounds & Effects are surfaced at the top level
-          of the mobile More menu instead of being buried in Settings. */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            if (!canStartGame) return
-            setShowGameSetup(true)
-          }}
-          disabled={!canStartGame}
-          title={gameDisabledReason || undefined}
-          aria-label={t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
-          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
-            !canStartGame
-              ? "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-400 dark:text-neutral-500 opacity-60 cursor-not-allowed"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          }`}
-        >
-          <Gamepad2 size={20} className="shrink-0" />
-          <span className="truncate">
-            {t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setShowVirtualBackground(!showVirtualBackground)
-            setShowMoreMenu(false)
-          }}
-          aria-label={
-            t?.rooms?.videoCall?.backgroundsAndEffects ||
-            "Nền và hiệu ứng"
+          hoverEffect={true}
+          hoverBgColor={showChat ? ACTIVE_HOVER_CLASS : undefined}
+          className={showChat ? ACTIVE_ROW_CLASS : undefined}
+          leftContent={
+            <MessageSquare
+              size={22}
+              className={showChat ? ACTIVE_ROW_CLASS : undefined}
+            />
           }
-          className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors ${
-            showVirtualBackground
-              ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          }`}
+          rightContent={
+            unreadMessages > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
+                {unreadMessages > 9 ? "9+" : unreadMessages}
+              </span>
+            ) : undefined
+          }
         >
-          <Sparkles size={20} className="shrink-0" />
-          <span className="truncate">
-            {t?.rooms?.videoCall?.backgroundsAndEffects ||
-              "Nền và hiệu ứng"}
-          </span>
-        </button>
+          {t.rooms?.videoCall?.controls?.chat || "Chat"}
+        </ListItem>
       </div>
 
-      {(!isAISession &&
-        ((isSpeakingTimeBalanceSupported(room) &&
-          canViewSpeakingTimeBalance(user, isHost)) ||
-          (isBreakoutSupported(room?.roomType) &&
-            (isHost || isBreakoutActive)))) && (
-        <div
-          className={`grid ${
-            isSpeakingTimeBalanceSupported(room) &&
-            isBreakoutSupported(room?.roomType) &&
-            (isHost || isBreakoutActive)
-              ? "grid-cols-2"
-              : "grid-cols-1"
-          } gap-3`}
-        >
-          {isSpeakingTimeBalanceSupported(room) &&
-            canViewSpeakingTimeBalance(user, isHost) && (
-            <button
-              onClick={() => {
-                setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
-                setShowMoreMenu(false)
-              }}
-              className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
-                showSpeakingTimeBalance
-                  ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-                  : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
-              }`}
-            >
-              <BarChart2 size={20} className="shrink-0" />
-              <span className="truncate">
-                {t.rooms?.videoCall?.controls?.speakingTimeBalance ||
-                  "Speaking Time Balance"}
-              </span>
-            </button>
-          )}
+      <div className="border-t border-border dark:border-[#2E2E2E]" />
 
-          {isBreakoutSupported(room?.roomType) &&
-            (isHost || isBreakoutActive) && (
-              <button
-                onClick={() => {
-                  setShowBreakout(!showBreakout)
-                  setShowMoreMenu(false)
-                }}
-                className={`h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
-                  showBreakout
-                    ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-                    : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white"
-                }`}
-              >
-                <Split size={20} className="shrink-0" />
-                <span className="truncate">
-                  {t?.rooms?.breakoutRooms?.breakoutRoomOption || "Breakout Rooms"}
-                </span>
-              </button>
-            )}
-        </div>
-      )}
-
-      <div className={`grid gap-2 ${!isAISession && isBreakoutSupported(room?.roomType) && isHost ? 'grid-cols-4' : 'grid-cols-3'}`}>
-        <button
-          type="button"
+      {/* Call actions */}
+      <div className="flex flex-col">
+        <ListItem
           onClick={() => {
+            if (isTogglingScreenShare || !canShareScreen) return
             handleToggleScreenShare()
             setShowMoreMenu(false)
           }}
-          disabled={isTogglingScreenShare || !canShareScreen}
+          hoverEffect={canShareScreen && !isTogglingScreenShare}
+          hoverBgColor={isLocalScreenShare ? ACTIVE_HOVER_CLASS : undefined}
+          className={`${isLocalScreenShare ? ACTIVE_ROW_CLASS : ""} ${
+            !canShareScreen || isTogglingScreenShare
+              ? "opacity-50 cursor-not-allowed"
+              : ""
+          }`}
           title={
             !canShareScreen
               ? t.rooms?.videoCall?.participantList?.shareDeniedNoPerm ||
                 "Bạn không có quyền chia sẻ màn hình."
-              : isLocalScreenShare
-                ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
-                : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"
+              : undefined
           }
-          aria-label={
-            isLocalScreenShare
-              ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
-              : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"
+          leftContent={
+            isLocalScreenShare ? (
+              <MonitorOff size={22} className={ACTIVE_ROW_CLASS} />
+            ) : (
+              <MonitorUp size={22} />
+            )
           }
-          className={`min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
-            isLocalScreenShare ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400" : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          } ${!canShareScreen ? "opacity-50 cursor-not-allowed" : ""}`}
         >
-          {isLocalScreenShare ? (
-            <MonitorOff size={24} />
-          ) : (
-            <MonitorUp size={24} />
-          )}
-          <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
-            {isLocalScreenShare
-              ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
-              : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"}
-          </span>
-        </button>
+          {isLocalScreenShare
+            ? t?.rooms?.videoCall?.controls?.shareOff || "Dừng chia sẻ"
+            : t?.rooms?.videoCall?.controls?.shareOn || "Chia sẻ màn hình"}
+        </ListItem>
 
-        {!isAISession && isHost && (
-          <button
-            type="button"
-            onClick={() => {
-              setShowWatchTogether(!showWatchTogether)
-              setShowMoreMenu(false)
-            }}
-            title={
-              t?.rooms?.videoCall?.watchTogether?.toggleButton ||
-              "Watch together"
-            }
-            aria-label={
-              t?.rooms?.videoCall?.watchTogether?.toggleButton ||
-              "Watch together"
-            }
-            className={`min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
-              showWatchTogether ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400" : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-            }`}
-          >
-            <Clapperboard size={24} />
-            <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
-              {t?.rooms?.videoCall?.watchTogether?.toggleButton ||
-                "Watch together"}
-            </span>
-          </button>
-        )}
-
-        <button
-          type="button"
+        <ListItem
           onClick={() => {
+            if (isSubtitleBusy) return
             if (isAISession) {
               setShowCC(!showCC)
               setShowMoreMenu(false)
+            } else if (isSubtitleActive) {
+              stopSubtitles()
+              setShowMoreMenu(false)
             } else {
-              if (isSubtitleActive) {
-                stopSubtitles()
-                setShowMoreMenu(false)
-              } else {
-                setShowSubtitlePicker(true)
-              }
+              setShowSubtitlePicker(true)
             }
           }}
-          disabled={!isAISession && (isStartingSubtitles || isStoppingSubtitles)}
-          title={t?.rooms?.videoCall?.subtitles || "Phụ đề"}
-          aria-label={t?.rooms?.videoCall?.subtitles || "Phụ đề"}
-          className={`min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
-            (isAISession ? showCC : isSubtitleActive)
-              ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          } ${!isAISession && (isStartingSubtitles || isStoppingSubtitles) ? "opacity-70 cursor-not-allowed" : ""}`}
+          hoverEffect={!isSubtitleBusy}
+          hoverBgColor={isSubtitleOn ? ACTIVE_HOVER_CLASS : undefined}
+          className={`${isSubtitleOn ? ACTIVE_ROW_CLASS : ""} ${
+            isSubtitleBusy ? "opacity-60 cursor-not-allowed" : ""
+          }`}
+          leftContent={
+            <Captions
+              size={22}
+              className={isSubtitleOn ? ACTIVE_ROW_CLASS : undefined}
+            />
+          }
+          rightContent={
+            !isAISession && !isSubtitleActive ? (
+              <ChevronRight size={18} className="text-neutral-400" />
+            ) : undefined
+          }
         >
-          <Captions size={24} />
-          <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
-            {t?.rooms?.videoCall?.subtitles || "Phụ đề"}
-          </span>
-        </button>
+          {t?.rooms?.videoCall?.subtitles || "Phụ đề"}
+        </ListItem>
 
-        <button
-          type="button"
+        <ListItem
           onClick={() => {
+            if (isTogglingRecording) return
             if (isRecording) {
               confirmStopRecording()
             } else {
@@ -365,145 +286,242 @@ const MoreMenuMobileGeneralView = ({
             }
             setShowMoreMenu(false)
           }}
-          disabled={isTogglingRecording}
-          title={
-            isRecording
-              ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
-              : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"
+          hoverEffect={!isTogglingRecording}
+          hoverBgColor={isRecording ? ACTIVE_HOVER_CLASS : undefined}
+          className={isRecording ? ACTIVE_ROW_CLASS : undefined}
+          leftContent={
+            isTogglingRecording ? (
+              <Loader2 size={22} className="animate-spin" />
+            ) : (
+              <Circle
+                size={22}
+                className={isRecording ? "fill-red-600 text-red-600" : ""}
+              />
+            )
           }
-          aria-label={
-            isRecording
-              ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
-              : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"
+          rightContent={
+            !isRecording && !hasPersonalRecordPrivilege ? (
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#990011] text-white">
+                <Lock size={11} aria-hidden="true" />
+              </span>
+            ) : undefined
           }
-          className={`relative min-h-[68px] py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 text-center transition-colors ${
-            isRecording
-              ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 animate-pulse"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          }`}
         >
-          {isTogglingRecording ? (
-            <Loader2 size={24} className="animate-spin" />
-          ) : (
-            <Circle
-              size={24}
-              className={isRecording ? "fill-red-600 text-red-600" : ""}
-            />
-          )}
-          <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words">
-            {isRecording
-              ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
-              : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"}
-          </span>
-          {!isRecording && !hasPersonalRecordPrivilege && (
-            <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#990011] text-white">
-              <Lock size={11} aria-hidden="true" />
-            </span>
-          )}
-        </button>
-      </div>
+          {isRecording
+            ? t?.rooms?.videoCall?.controls?.recordOff || "Stop recording"
+            : t?.rooms?.videoCall?.controls?.recordOn || "Start recording"}
+        </ListItem>
 
-      {!isAISession && isExternalAgentSupported && (
-        <button
-          type="button"
+        {!isAISession && isHost && (
+          <ListItem
+            onClick={() => {
+              setShowWatchTogether(!showWatchTogether)
+              setShowMoreMenu(false)
+            }}
+            hoverEffect={true}
+            hoverBgColor={showWatchTogether ? ACTIVE_HOVER_CLASS : undefined}
+            className={showWatchTogether ? ACTIVE_ROW_CLASS : undefined}
+            leftContent={
+              <Clapperboard
+                size={22}
+                className={showWatchTogether ? ACTIVE_ROW_CLASS : undefined}
+              />
+            }
+          >
+            {t?.rooms?.videoCall?.watchTogether?.toggleButton ||
+              "Watch together"}
+          </ListItem>
+        )}
+
+        <ListItem
           onClick={() => {
-            setShowExternalAgentModal?.(true)
+            if (!canStartGame) return
+            setShowGameSetup(true)
+          }}
+          hoverEffect={canStartGame}
+          className={!canStartGame ? "opacity-50 cursor-not-allowed" : ""}
+          title={gameDisabledReason || undefined}
+          leftContent={<Gamepad2 size={22} />}
+        >
+          {t?.rooms?.videoCall?.controls?.playGames || "Trò chơi"}
+        </ListItem>
+
+        <ListItem
+          onClick={() => {
+            setShowMoreMenu(false)
+            setShowGameHistory?.(true)
+          }}
+          hoverEffect={true}
+          leftContent={<History size={22} />}
+        >
+          {t.rooms?.game?.crackIt?.gameHistory || "Game History"}
+        </ListItem>
+
+        <ListItem
+          onClick={() => {
+            setShowVirtualBackground(!showVirtualBackground)
             setShowMoreMenu(false)
           }}
-          className={`w-full h-14 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors px-3 ${
-            connectedExternalAgents.length > 0
-              ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800/60"
-              : "bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D]"
-          }`}
+          hoverEffect={true}
+          hoverBgColor={showVirtualBackground ? ACTIVE_HOVER_CLASS : undefined}
+          className={showVirtualBackground ? ACTIVE_ROW_CLASS : undefined}
+          leftContent={
+            <Sparkles
+              size={22}
+              className={showVirtualBackground ? ACTIVE_ROW_CLASS : undefined}
+            />
+          }
         >
-          <Bot size={20} className="shrink-0" />
-          <span className="truncate">
+          {t?.rooms?.videoCall?.backgroundsAndEffects || "Nền và hiệu ứng"}
+        </ListItem>
+
+        <ListItem
+          onClick={() => {
+            setShowAvatarPicker?.(!showAvatarPicker)
+            setShowMoreMenu(false)
+          }}
+          hoverEffect={true}
+          leftContent={<UserCircle size={22} />}
+        >
+          {t?.rooms?.videoCall?.changeAvatar || "Change meeting avatar"}
+        </ListItem>
+
+        {(isPiPSupported ??
+          (typeof window !== "undefined" &&
+            "documentPictureInPicture" in window)) && (
+          <ListItem
+            onClick={() => {
+              if (isPiP) {
+                exitPiP?.()
+              } else {
+                enterPiP?.(getCommunityPath(language))
+              }
+              setShowMoreMenu(false)
+            }}
+            hoverEffect={true}
+            leftContent={<MonitorUp size={22} />}
+          >
+            {t?.rooms?.videoCall?.pictureInPicture || "Picture-in-Picture"}
+          </ListItem>
+        )}
+
+        {!isAISession &&
+          isSpeakingTimeBalanceSupported(room) &&
+          canViewSpeakingTimeBalance(user, isHost) && (
+            <ListItem
+              onClick={() => {
+                setShowSpeakingTimeBalance(!showSpeakingTimeBalance)
+                setShowMoreMenu(false)
+              }}
+              hoverEffect={true}
+              hoverBgColor={
+                showSpeakingTimeBalance ? ACTIVE_HOVER_CLASS : undefined
+              }
+              className={showSpeakingTimeBalance ? ACTIVE_ROW_CLASS : undefined}
+              leftContent={
+                <BarChart2
+                  size={22}
+                  className={
+                    showSpeakingTimeBalance ? ACTIVE_ROW_CLASS : undefined
+                  }
+                />
+              }
+            >
+              {t.rooms?.videoCall?.controls?.speakingTimeBalance ||
+                "Speaking Time Balance"}
+            </ListItem>
+          )}
+
+        {!isAISession &&
+          isBreakoutSupported(room?.roomType) &&
+          (isHost || isBreakoutActive) && (
+            <ListItem
+              onClick={() => {
+                setShowBreakout(!showBreakout)
+                setShowMoreMenu(false)
+              }}
+              hoverEffect={true}
+              hoverBgColor={showBreakout ? ACTIVE_HOVER_CLASS : undefined}
+              className={showBreakout ? ACTIVE_ROW_CLASS : undefined}
+              leftContent={
+                <Split
+                  size={22}
+                  className={showBreakout ? ACTIVE_ROW_CLASS : undefined}
+                />
+              }
+            >
+              {t?.rooms?.breakoutRooms?.breakoutRoomOption || "Breakout Rooms"}
+            </ListItem>
+          )}
+
+        {!isAISession && isExternalAgentSupported && (
+          <ListItem
+            onClick={() => {
+              setShowExternalAgentModal?.(true)
+              setShowMoreMenu(false)
+            }}
+            hoverEffect={true}
+            className={
+              connectedExternalAgents.length > 0
+                ? "text-emerald-700 dark:text-emerald-300"
+                : undefined
+            }
+            leftContent={
+              <Bot
+                size={22}
+                className={
+                  connectedExternalAgents.length > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : undefined
+                }
+              />
+            }
+            rightText={
+              connectedExternalAgents.length > 0
+                ? connectedExternalAgents.length
+                : undefined
+            }
+          >
             {t?.rooms?.videoCall?.externalAiAgent?.menuButton ||
               "AI Agent của bạn"}
-            {connectedExternalAgents.length > 0
-              ? ` (${connectedExternalAgents.length})`
-              : ""}
-          </span>
-        </button>
-      )}
-
-      <button
-        type="button"
-        onClick={handleCopyLink}
-        className="w-full h-16 bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D] rounded-xl flex items-center justify-center gap-2 font-medium transition-colors"
-      >
-        <Copy size={20} />
-        {t?.rooms?.videoCall?.copyLink || "Sao chép liên kết"}
-      </button>
-
-      {/* RC-11: Dark / Light / System theme toggle directly in the mobile menu. */}
-      <div
-        className="rounded-xl bg-[#F5F5F5] dark:bg-[#272727] p-2"
-        role="group"
-        aria-label={t?.nav?.themeTitle || "Giao diện"}
-      >
-        <div className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
-          {t?.nav?.themeTitle || "Giao diện"}
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {[
-            {
-              key: "light",
-              icon: Sun,
-              label: t?.nav?.themeLight || "Sáng",
-              iconClass: "text-amber-500",
-            },
-            {
-              key: "dark",
-              icon: Moon,
-              label: t?.nav?.themeDark || "Tối",
-              iconClass: "text-amber-400",
-            },
-            {
-              key: "system",
-              icon: SunMoon,
-              label: t?.nav?.themeSystem || "Hệ thống",
-              iconClass: "text-slate-500 dark:text-neutral-400",
-            },
-          ].map((option) => {
-            const OptionIcon = option.icon
-            const isActive = theme === option.key
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => setTheme(option.key)}
-                aria-pressed={isActive}
-                className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold transition-colors ${
-                  isActive
-                    ? "bg-white text-neutral-900 shadow-sm dark:bg-[#3D3D3D] dark:text-white"
-                    : "text-neutral-600 hover:text-neutral-900 dark:text-[#AAAAAA] dark:hover:text-white"
-                }`}
-              >
-                <OptionIcon
-                  size={14}
-                  className={`shrink-0 ${option.iconClass}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{option.label}</span>
-              </button>
-            )
-          })}
-        </div>
+          </ListItem>
+        )}
       </div>
 
-      {/* Q10: troubleshoot đã move ra RoomHeader, xóa khỏi More menu */}
-      <div className="grid grid-cols-1 gap-3">
-        <button
-          type="button"
-          onClick={() => setShowMobileSettings(true)}
-          title={t?.header?.settings || "Settings"}
-          aria-label={t?.header?.settings || "Settings"}
-          className="h-16 bg-[#F5F5F5] dark:bg-[#272727] text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-[#3D3D3D] rounded-xl flex items-center justify-center gap-2 font-medium transition-colors"
+      <div className="border-t border-border dark:border-[#2E2E2E]" />
+
+      {/* Utilities & settings */}
+      <div className="flex flex-col">
+        <ListItem
+          onClick={() => setShowThemePicker?.(true)}
+          hoverEffect={true}
+          leftContent={<ActiveThemeIcon size={22} />}
+          rightContent={<ChevronRight size={18} className="text-neutral-400" />}
         >
-          <Settings size={24} />
-          <span>{t?.header?.settings || "Settings"}</span>
-        </button>
+          {`${t?.nav?.themeTitle || "Giao diện"}: ${activeThemeOption.label}`}
+        </ListItem>
+
+        <ListItem
+          onClick={handleCopyLink}
+          hoverEffect={true}
+          leftContent={<Copy size={22} />}
+        >
+          {t?.rooms?.videoCall?.copyLink || "Sao chép liên kết"}
+        </ListItem>
+
+        <ListItem
+          onClick={() => {
+            setActiveSettingsTab?.("audio-video")
+            setShowRoomSettings?.(true)
+            setShowMoreMenu(false)
+          }}
+          hoverEffect={true}
+          leftContent={<Settings size={22} />}
+        >
+          {t?.rooms?.waitingScreen?.deviceSettings ||
+            t?.header?.settings ||
+            "Settings"}
+        </ListItem>
       </div>
 
       {/* Host game setup stays available from the top-level mobile menu. */}

@@ -178,7 +178,7 @@ export default {
       other: "Anything & Everything",
     },
     seeMore: "See more",
-    noRoomsFound: "No rooms found for these categories",
+    noRoomsFound: "No matching rooms found",
     noRoomsFoundCategory:
       "No rooms here yet! Feel free to explore other categories.",
     clear: "Clear",
@@ -559,7 +559,7 @@ export default {
     updateNameError: "Failed to update nickname",
     editName: "Edit Name",
     namePlaceholder: "Enter nickname",
-    noOneHere: "No one else is here yet.",
+    noOneHere: "No one else is here yet",
     isHere: "is here",
     loading: "Loading...",
     loadingRoom: "Loading room...",

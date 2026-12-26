@@ -107,7 +107,7 @@ const SubtitleLanguagePicker = ({
     <div ref={ref} className={className}>
       <div className="flex flex-col w-full">
         {/* Mobile Top Navigation Header */}
-        <div className="flex md:hidden items-center gap-1 border-b border-[#F0F0F0] dark:border-[#3F3F3F] h-[56px] px-1 text-gray-800 dark:text-white">
+        <div className="flex md:hidden items-center gap-1 border-b border-[#F0F0F0] dark:border-[#3F3F3F] h-16 px-1 text-gray-800 dark:text-white">
           {onBack && (
             <IconButton
               variant="ghost"
@@ -146,7 +146,7 @@ const SubtitleLanguagePicker = ({
         ) : null}
 
         {/* Language Options List */}
-        <div className="flex flex-col w-full py-[2px]">
+        <div className="flex flex-col w-full md:py-[2px]">
           {languages?.map((lang, index) => {
             const isSelected = selectedLanguage === lang
             const flag = getLanguageFlag(lang)

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react"
-import { Mic, Settings } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import Tabs, { TabContent } from "@/shared/components/ui/navigation/Tabs"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { M3_MOTION, tabSlideVariants } from "@/shared/constants/motion"
 import AudioVideoTab from "./AudioVideoTab"
 import PersonalSettingsTab from "./PersonalSettingsTab"
 
@@ -35,12 +35,10 @@ const RoomSettingsModal = ({
     {
       id: "audio-video",
       label: waitingT.deviceSettingsTab || "Cài đặt thiết bị",
-      icon: Mic,
     },
     {
       id: "personal",
       label: waitingT.myPreferences || "Tùy chọn của tôi",
-      icon: Settings,
     },
   ]
 
@@ -53,6 +51,7 @@ const RoomSettingsModal = ({
       open={open}
       onClose={onClose}
       title={waitingT.deviceSettings || "Cài đặt"}
+      headerClassName="flex shrink-0 items-center justify-between gap-1 p-4"
       className="md:max-w-[720px] w-full flex flex-col h-full md:!h-[560px] max-h-none md:max-h-[80vh]"
       bodyClassName="!p-0 !px-0 !mb-0 flex-1 overflow-hidden flex flex-col min-h-0"
       fullScreenOnMobile={true}
@@ -63,7 +62,7 @@ const RoomSettingsModal = ({
           tabs={tabs}
           activeTab={activeTab}
           onChange={handleTabChange}
-          fullWidth={false}
+          fullWidth="responsive"
         />
       </div>
 
@@ -74,7 +73,13 @@ const RoomSettingsModal = ({
         aria-labelledby={`room-settings-tab-${activeTab}`}
         className="bg-white dark:bg-[#1A1A1A] flex-1 overflow-y-auto overflow-x-hidden min-h-0 h-full"
       >
-        <TabContent activeTab={activeTab} tabs={tabs} className="w-full">
+        <TabContent
+          activeTab={activeTab}
+          tabs={tabs}
+          variants={tabSlideVariants}
+          transition={{ x: M3_MOTION.standard.spatial.fast }}
+          className="w-full"
+        >
           {activeTab === "audio-video" && (
             <AudioVideoTab
               waitingT={waitingT}

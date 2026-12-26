@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react"
-import { X } from "lucide-react"
+import { Bot, MessageSquare, X } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { M3_MOTION, tabSlideVariants } from "@/shared/constants/motion"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useAiSend } from "@/features/video-call/hooks/useAiSend"
 import MessageList from "./MessageList"
@@ -215,6 +216,25 @@ const ChatBox = ({
 
   return (
     <div className={`relative flex h-full flex-col overflow-hidden bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white ${className}`}>
+      {/* Desktop Header */}
+      {!hideTitle && (
+        <div className="shrink-0 flex items-center justify-between h-16 gap-1 pl-4 pr-1 bg-white dark:bg-[#1A1A1A]">
+          <h2 className="text-xl font-bold truncate flex-1 min-w-0">
+            {t.rooms?.videoCall?.controls?.chat || "Trò chuyện"}
+          </h2>
+          {onClose && (
+            <IconButton
+              variant="ghost"
+              onClick={onClose}
+              title={t?.close || "Close"}
+              aria-label={t?.close || "Close"}
+            >
+              <X />
+            </IconButton>
+          )}
+        </div>
+      )}
+
       {/* Tab Bar */}
       <div className="shrink-0 flex items-center border-b border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1A1A1A]">
         <Tabs
@@ -224,22 +244,14 @@ const ChatBox = ({
           fullWidth={true}
           className="flex-1 min-w-0 border-b-0"
         />
-        {onClose && !hideTitle && (
-          <IconButton
-            variant="ghost"
-            onClick={onClose}
-            title={t?.close || "Close"}
-            aria-label={t?.close || "Close"}
-          >
-            <X />
-          </IconButton>
-        )}
       </div>
 
       {/* Tab Content */}
       <TabContent
         activeTab={activeChatTab}
         tabs={chatTabs}
+        variants={tabSlideVariants}
+        transition={{ x: M3_MOTION.standard.spatial.fast }}
         className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white dark:bg-[#1A1A1A]"
         containerClassName="flex-1 flex flex-col min-h-0 overflow-hidden"
       >
@@ -253,6 +265,7 @@ const ChatBox = ({
                 t.rooms?.chatBox?.aiEmptyText ||
                 "Ask the AI by typing @public-ai or @private-ai in the chat."
               }
+              emptyIcon={Bot}
               onReplyTo={(msg) => setAiReplyTarget(msg)}
               onSendSuggestedSentence={handleSendSuggestedSentence}
               onLoadMoreSuggestions={handleLoadMoreSuggestions}
@@ -294,6 +307,7 @@ const ChatBox = ({
               messages={messages}
               t={t}
               emptyText={t.rooms?.chatBox?.empty || "No messages yet"}
+              emptyIcon={MessageSquare}
               onReplyTo={(msg) => setRoomReplyTarget(msg)}
             />
             <ChatInput

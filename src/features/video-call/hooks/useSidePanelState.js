@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from "react"
  * Only one panel can be active at a time. Opening a new panel
  * automatically closes the previous one.
  *
- * Panel keys: "chat" | "participants" | "virtualBackground" | "avatarPicker" | "troubleshoot"
+ * Panel keys: "chat" | "participants" | "virtualBackground" | "avatarPicker" | "breakout" | "speakingTimeBalance" | "layout"
  *
  * To add a new panel in the future:
  *   1. Add a derived boolean (e.g. `const showFoo = activeSidePanel === "foo"`)
@@ -21,9 +21,10 @@ export const useSidePanelState = () => {
   const showParticipants = activeSidePanel === "participants"
   const showVirtualBackground = activeSidePanel === "virtualBackground"
   const showAvatarPicker = activeSidePanel === "avatarPicker"
-  const showTroubleshoot = activeSidePanel === "troubleshoot"
+  const [showTroubleshoot, setShowTroubleshoot] = useState(false)
   const showBreakout = activeSidePanel === "breakout"
   const showSpeakingTimeBalance = activeSidePanel === "speakingTimeBalance"
+  const showLayout = activeSidePanel === "layout"
 
   // Convenience setters (accept boolean toggle style). Stable identity keeps
   // panelState memoized for GlobalCallContent's context value.
@@ -43,16 +44,16 @@ export const useSidePanelState = () => {
     (show) => setActiveSidePanel(show ? "avatarPicker" : null),
     [],
   )
-  const setShowTroubleshoot = useCallback(
-    (show) => setActiveSidePanel(show ? "troubleshoot" : null),
-    [],
-  )
   const setShowBreakout = useCallback(
     (show) => setActiveSidePanel(show ? "breakout" : null),
     [],
   )
   const setShowSpeakingTimeBalance = useCallback(
     (show) => setActiveSidePanel(show ? "speakingTimeBalance" : null),
+    [],
+  )
+  const setShowLayout = useCallback(
+    (show) => setActiveSidePanel(show ? "layout" : null),
     [],
   )
 
@@ -81,6 +82,8 @@ export const useSidePanelState = () => {
       setShowBreakout,
       showSpeakingTimeBalance,
       setShowSpeakingTimeBalance,
+      showLayout,
+      setShowLayout,
       isChatCollapsed,
       setIsChatCollapsed,
       isAiCollapsed,
@@ -97,6 +100,7 @@ export const useSidePanelState = () => {
       showTroubleshoot,
       showBreakout,
       showSpeakingTimeBalance,
+      showLayout,
       setShowChat,
       setShowParticipants,
       setShowVirtualBackground,
@@ -104,6 +108,7 @@ export const useSidePanelState = () => {
       setShowTroubleshoot,
       setShowBreakout,
       setShowSpeakingTimeBalance,
+      setShowLayout,
       isChatCollapsed,
       isAiCollapsed,
       activeChatTab,

@@ -25,7 +25,7 @@ import DeviceSettingsModal from "./DeviceSettingsModal"
 import { detectWebView } from "@/shared/utils/isWebView"
 import { AlertTriangle } from "lucide-react"
 
-const WaitingScreen = ({
+const RoomLobbyScreen = ({
   session,
   room,
   participantCount,
@@ -70,8 +70,7 @@ const WaitingScreen = ({
   const effectiveParticipantCount =
     liveParticipantCount ?? participantCount ?? participants.length
   const roomFullText = (
-    t.rooms.waitingScreen.roomFull ||
-    "Phòng đã đủ người (tối đa {{max}})."
+    t.rooms.waitingScreen.roomFull || "Phòng đã đủ người (tối đa {{max}})."
   ).replaceAll("{{max}}", String(maxParticipants))
   const [isBgModalOpen, setIsBgModalOpen] = useState(false)
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
@@ -140,9 +139,9 @@ const WaitingScreen = ({
       onBack={() => navigate(-1)}
       backLabel={t.rooms.waitingScreen.backToCommunity}
       maxWidthClass="max-w-[520px] lg:max-w-6xl"
-      contentClassName="max-md:min-h-0"
-      cardClassName="h-full md:h-auto"
-      rounded="rounded-3xl"
+      contentClassName="max-md:min-h-0 max-md:px-0"
+      cardClassName="h-auto"
+      rounded="rounded-none md:rounded-3xl"
     >
       {webview.isWebView && (
         <div className="mb-4 w-full rounded-lg bg-amber-500/15 border border-amber-500/30 p-3 text-amber-900 dark:text-amber-200 text-sm flex items-start gap-2.5 shadow-sm">
@@ -165,11 +164,9 @@ const WaitingScreen = ({
         className="block lg:hidden mb-4 shrink-0"
       />
 
-      {/* Mobile: flex-1 + min-h-0 lets this row shrink so the card fits the
-          viewport; from md up it goes back to its natural height. */}
-      <div className="flex flex-col lg:grid lg:grid-cols-12 gap-4 w-full items-center flex-1 min-h-0 md:flex-none">
+      <div className="flex flex-col lg:grid lg:grid-cols-12 gap-4 w-full items-center">
         {/* Left Column: Video Preview & Nickname */}
-        <div className="flex flex-col items-center w-full lg:col-span-7 flex-1 min-h-0 md:flex-none">
+        <div className="flex flex-col items-center w-full lg:col-span-7">
           <VideoPreview
             user={user}
             localStream={localStream}
@@ -203,14 +200,15 @@ const WaitingScreen = ({
 
           {/* Copy Link, Join Buttons */}
           <div className="flex flex-col items-center w-full max-w-[360px]">
-            <div className="flex w-full flex-col sm:flex-row gap-2">
+            <div className="flex w-full flex gap-2">
               <PillButton
                 onClick={onJoin}
                 disabled={isFull || isJoining}
                 loading={showButtonSpinner}
                 loadingText={
                   isLongJoining
-                    ? (t?.rooms?.videoCall?.provider?.connecting ?? "Đang kết nối...")
+                    ? (t?.rooms?.videoCall?.provider?.connecting ??
+                      "Đang kết nối...")
                     : t.rooms.waitingScreen.joinNow
                 }
                 aria-disabled={isFull || isJoining}
@@ -247,8 +245,7 @@ const WaitingScreen = ({
 
             {isFull && (
               <p className="text-sm text-red-600 dark:text-red-400">
-                {roomFullText} ({effectiveParticipantCount}/
-                {maxParticipants})
+                {roomFullText} ({effectiveParticipantCount}/{maxParticipants})
               </p>
             )}
 
@@ -293,4 +290,4 @@ const WaitingScreen = ({
   )
 }
 
-export default WaitingScreen
+export default RoomLobbyScreen

@@ -17,8 +17,6 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({ t: { rooms: { videoCall: { controls: {} } } } }),
 }))
 
-vi.mock("./ChooseLayoutModal", () => ({ default: () => null }))
-
 import RightSideControls from "./RightSideControls"
 
 let mounted = null
@@ -29,6 +27,8 @@ const renderControls = async (state) => {
     setShowParticipants: vi.fn(),
     showChat: false,
     setShowChat: vi.fn(),
+    showLayout: false,
+    setShowLayout: vi.fn(),
     participants: [],
     unreadRoomChat: 0,
     unreadAiChat: 0,

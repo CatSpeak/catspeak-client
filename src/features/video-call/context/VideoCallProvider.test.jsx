@@ -62,7 +62,7 @@ vi.mock("@/store/api/livekitApi", () => ({
 
 vi.mock("@/features/rooms", () => ({
   useGetRoomByIdQuery: () => ({ data: state.roomData, isLoading: false }),
-  WaitingScreen: ({ onJoin }) => (
+  RoomLobbyScreen: ({ onJoin }) => (
     <button type="button" data-testid="join" onClick={() => onJoin?.()}>
       join
     </button>
@@ -143,7 +143,7 @@ vi.mock("../components/PasswordScreen", () => ({
 vi.mock("../components/CallEndedScreen", () => ({
   default: () => <div>ended</div>,
 }))
-vi.mock("../components/waiting/WaitingScreen", () => ({
+vi.mock("../components/waiting/PreJoinWaitingGate", () => ({
   PreJoinWaitingGate: () => <div>pre-join</div>,
 }))
 

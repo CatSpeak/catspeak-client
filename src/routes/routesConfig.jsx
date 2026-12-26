@@ -3,6 +3,7 @@ import { MainLayout, VideoCallLayout } from "@layouts"
 import ExploreCoursesPageSkeleton from "@/features/courses/components/ExploreCoursesPageSkeleton"
 import StudentCourseDetailSkeleton from "@/features/courses/components/StudentCourseDetailSkeleton"
 import CheckoutClassSkeleton from "@/features/billing/checkout-class/components/CheckoutClassSkeleton"
+import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 
 // Guest Pages
 const PolicyPage = lazy(() => import("@/features/auth/pages/PolicyPage"))
@@ -124,6 +125,7 @@ import LanguageLayout from "./LanguageLayout"
 import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
 import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
 import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
+import RoomsPageSkeleton from "@/features/rooms/components/RoomsPageSkeleton"
 import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
@@ -611,7 +613,7 @@ const routesConfig = [
               {
                 index: true,
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<RoomsPageSkeleton />}>
                     <RoomsPage />
                   </LazyRoute>
                 ),
@@ -1008,7 +1010,10 @@ const routesConfig = [
                 path: ":id",
                 element: (
                   <AuthGuard>
-                    <LazyRoute>
+                    <LazyRoute
+                      fallback={<VideoCallLoading />}
+                      showProgress={false}
+                    >
                       <RoomLauncherGate>
                         <VideoCallRoom />
                       </RoomLauncherGate>

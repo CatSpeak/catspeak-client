@@ -24,6 +24,8 @@ const PersonalSettingsTab = ({
     <div className="flex flex-col divide-y divide-border dark:divide-[#3F3F3F]">
       <ListItem
         lines="auto"
+        className="!py-0 !min-h-0"
+        contentClassName="!py-3 !px-4 !min-h-0"
         rightContent={
           <Switch
             checked={receiveSystemMsgs}
@@ -43,6 +45,8 @@ const PersonalSettingsTab = ({
 
       <ListItem
         lines="auto"
+        className="!py-0 !min-h-0"
+        contentClassName="!py-3 !px-4 !min-h-0"
         rightContent={
           <Switch
             checked={joinLeaveSound === true}

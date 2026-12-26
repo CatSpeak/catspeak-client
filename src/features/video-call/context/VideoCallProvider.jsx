@@ -9,7 +9,7 @@ import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useGetLivekitTokenMutation } from "@/store/api/livekitApi"
 import {
   useGetRoomByIdQuery,
-  WaitingScreen,
+  RoomLobbyScreen,
   useMediaPreview,
   useDeviceSelection,
 } from "@/features/rooms"
@@ -43,7 +43,7 @@ import VideoCallLoading from "../components/VideoCallLoading"
 import RoomNotFoundScreen from "../components/RoomNotFoundScreen"
 import PasswordScreen from "../components/PasswordScreen"
 import CallEndedScreen from "../components/CallEndedScreen"
-import { PreJoinWaitingGate } from "../components/waiting/WaitingScreen"
+import { PreJoinWaitingGate } from "../components/waiting/PreJoinWaitingGate"
 import VideoCallErrorBoundary from "@/shared/components/VideoCallErrorBoundary"
 import { isRoomExpired } from "@/shared/utils/dateUtils"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
@@ -56,7 +56,7 @@ const formatRoomFull = (template, max) =>
  * Phases:
  *  - "verifying"         : Checking if user has access to a private room
  *  - "password-required" : Private room, no grant — user must enter password
- *  - "waiting"           : Room loaded, showing WaitingScreen with media preview
+ *  - "waiting"           : Room loaded, showing RoomLobbyScreen with media preview
  *  - "joining"           : User clicked "Join Now", fetching LiveKit token
  *  - "in-call"           : Token acquired, delegated to GlobalVideoCallProvider
  */
@@ -907,7 +907,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     }
   }
 
-  // --- Auto-join for queue-matched users or learning-path users (skip WaitingScreen) ---
+  // --- Auto-join for queue-matched users or learning-path users (skip RoomLobbyScreen) ---
   const autoJoinTriggered = useRef(false)
   const shouldAutoJoin =
     fromQueue ||
@@ -1049,7 +1049,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     return (
       <>
         {switchModal}
-        <WaitingScreen
+        <RoomLobbyScreen
           session={displaySession}
           room={room}
           participantCount={currentParticipantCount}
@@ -1093,7 +1093,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
   }
 
   // ---- PHASE: IN-CALL ----
-  // If Redux indicates the call has ended or was torn down, render WaitingScreen
+  // If Redux indicates the call has ended or was torn down, render RoomLobbyScreen
   // so user can choose to rejoin or exit cleanly.
   if (!isInCall) {
     const displaySession = {
@@ -1107,7 +1107,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     return (
       <>
         {switchModal}
-        <WaitingScreen
+        <RoomLobbyScreen
           session={displaySession}
           room={room}
           participantCount={currentParticipantCount}

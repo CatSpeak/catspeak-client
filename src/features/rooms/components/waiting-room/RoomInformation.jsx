@@ -11,6 +11,13 @@ const RoomInformation = ({
   className = "",
 }) => {
   const { t } = useLanguage()
+  const isRestrictedRoom =
+    room?.privacy === "Private" ||
+    Boolean(room?.isPrivate) ||
+    Boolean(room?.hasPassword) ||
+    Boolean(room?.isPasswordProtected) ||
+    Boolean(room?.requireApproval) ||
+    Boolean(room?.waitingRoomEnabled)
 
   return (
     <div className={`text-center ${className}`}>
@@ -26,6 +33,7 @@ const RoomInformation = ({
       <ParticipantsPreview
         participants={participants}
         participantCount={participantCount}
+        canViewList={!isRestrictedRoom}
       />
     </div>
   )

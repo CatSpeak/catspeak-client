@@ -47,7 +47,7 @@ const WaitingElapsed = ({ label }) => {
  * a live elapsed timer while pending (so the wait never feels frozen), and a
  * recovery action on rejection (guideline: never a dead-end error).
  */
-export const WaitingScreen = ({
+export const WaitingApprovalCard = ({
   entry,
   roomName,
   isKnocking,
@@ -343,7 +343,7 @@ export const PreJoinWaitingGate = ({
   }
 
   return (
-    <WaitingScreen
+    <WaitingApprovalCard
       entry={effectiveEntry}
       roomName={roomName}
       isKnocking={isKnocking}
@@ -353,4 +353,4 @@ export const PreJoinWaitingGate = ({
   )
 }
 
-export default WaitingScreen
+export default PreJoinWaitingGate

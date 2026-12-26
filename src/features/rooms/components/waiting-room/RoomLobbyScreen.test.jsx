@@ -75,14 +75,14 @@ vi.mock("@/features/video-call/utils/participantIdentity", () => ({
   filterHumanParticipants: (list) => list ?? [],
 }))
 
-import WaitingScreen from "./WaitingScreen"
+import RoomLobbyScreen from "./RoomLobbyScreen"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const renderScreen = (maxParticipants) =>
   renderToStaticMarkup(
-    <WaitingScreen
+    <RoomLobbyScreen
       session={{ participants: [] }}
       room={{ name: "Room", languageType: "English" }}
       participantCount={maxParticipants}
@@ -95,7 +95,7 @@ const renderScreen = (maxParticipants) =>
     />,
   )
 
-describe("ISS-79: WaitingScreen room-full copy uses maxParticipants", () => {
+describe("ISS-79: RoomLobbyScreen room-full copy uses maxParticipants", () => {
   it("renders the dynamic max for a 2-person room", () => {
     const html = renderScreen(2)
 
@@ -133,7 +133,7 @@ describe("RC-05/RC-08: fresh room snapshot and signed invite link", () => {
     root = createRoot(container)
     await act(async () => {
       root.render(
-        <WaitingScreen
+        <RoomLobbyScreen
           session={{ participants: [] }}
           room={{
             id: 42,
@@ -209,7 +209,7 @@ describe("RC-05/RC-08: fresh participant count and signed invite link", () => {
     root = createRoot(container)
     await act(async () => {
       root.render(
-        <WaitingScreen
+        <RoomLobbyScreen
           session={{ participants: [] }}
           room={room}
           participantCount={participantCount}

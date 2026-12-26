@@ -1,5 +1,4 @@
 import { createContext, useContext } from "react"
-import { MOCK_PARTICIPANTS } from "@/features/video-call/hooks/useParticipantList"
 
 export const IDLE_VALUE = {
   isInCall: false,
@@ -13,7 +12,7 @@ export const IDLE_VALUE = {
   promptLeaveCall: () => {},
   cancelLeaveCall: () => {},
 
-  participants: MOCK_PARTICIPANTS,
+  participants: [],
   messages: [],
   aiMessages: [],
   addOptimisticAiMessage: () => {},
@@ -40,6 +39,8 @@ export const IDLE_VALUE = {
   setShowChat: () => {},
   showParticipants: false,
   setShowParticipants: () => {},
+  showLayout: false,
+  setShowLayout: () => {},
   showVirtualBackground: false,
   setShowVirtualBackground: () => {},
   showAvatarPicker: false,
