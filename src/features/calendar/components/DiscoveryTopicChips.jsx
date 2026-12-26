@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   Calendar,
+  ChevronUp,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -509,7 +510,7 @@ const DiscoveryTopicChips = ({
             layout="grid"
           />
 
-          <div className="mt-4 flex items-center justify-end gap-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+          <div className="mt-4 flex items-center justify-end gap-3 border-t border-neutral-200/80 pt-3 dark:border-neutral-800">
             {advancedFilterCount > 0 && (
               <button
                 type="button"
@@ -522,9 +523,10 @@ const DiscoveryTopicChips = ({
             <button
               type="button"
               onClick={() => setIsAdvancedOpen(false)}
-              className="rounded-lg px-2 py-1 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold text-neutral-800 transition-colors hover:border-neutral-400 hover:bg-neutral-200/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:border-neutral-500 dark:hover:bg-neutral-700 dark:focus-visible:ring-red-400"
             >
-              {collapseLabel}
+              <ChevronUp size={14} aria-hidden="true" />
+              <span>{collapseLabel}</span>
             </button>
           </div>
         </div>
