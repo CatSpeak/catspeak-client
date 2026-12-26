@@ -267,7 +267,7 @@ const SchedulePage = () => {
             : null);
         return {
           id: session.class?.id,
-          sessionId: session.id,
+          sessionId: session.sessionId ?? session.id,
           isCancelled: session.isCancelled === true,
           name: session.class?.name || matchedClass?.name || "",
           language: session.class?.language || matchedClass?.language || "",

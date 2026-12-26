@@ -118,8 +118,14 @@ const ClassSessionDetailModal = ({
             {normalized.isCancelled
               ? labels.viewOnlyCancelled ||
                 "Buổi học đã hủy nên chỉ có thể xem."
-              : labels.viewOnlyPast ||
-                "Buổi học đã diễn ra nên chỉ có thể xem."}
+              : past
+                ? labels.viewOnlyPast ||
+                  "Buổi học đã diễn ra nên chỉ có thể xem."
+                : !normalized.id
+                  ? labels.viewOnlyMissingId ||
+                    "Không tìm thấy mã buổi học để chỉnh sửa."
+                  : labels.viewOnly ||
+                    "Bạn chỉ có quyền xem buổi học này."}
           </p>
         ) : null}
       </div>

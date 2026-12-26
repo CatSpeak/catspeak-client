@@ -3,7 +3,7 @@
 export const SESSION_SCOPE = Object.freeze({
   ONLY_THIS: "OnlyThis",
   THIS_AND_FOLLOWING: "ThisAndFollowing",
-  ALL_FUTURE: "AllFuture",
+  ALL_FUTURE: "AllUpcoming",
 })
 
 const pad = (value) => String(value).padStart(2, "0")
@@ -22,6 +22,25 @@ export const toLocalTimeInput = (value) => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ""
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+// Backend ClassSession stores Date/StartTime/EndTime in UTC; convert the
+// teacher's local date/time inputs before sending PUT /sessions/{id}.
+export const localSessionToUtcPayload = (date, startTime, endTime) => {
+  const startLocal = new Date(`${date}T${startTime}:00`)
+  const endLocal = new Date(`${date}T${endTime}:00`)
+  if (Number.isNaN(startLocal.getTime()) || Number.isNaN(endLocal.getTime())) {
+    return { newDate: date, newStartTime: startTime, newEndTime: endTime }
+  }
+  const toUtcDate = (d) =>
+    `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+  const toUtcTime = (d) =>
+    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+  return {
+    newDate: toUtcDate(startLocal),
+    newStartTime: toUtcTime(startLocal),
+    newEndTime: toUtcTime(endLocal),
+  }
 }
 
 export const normalizeSession = (session) => {

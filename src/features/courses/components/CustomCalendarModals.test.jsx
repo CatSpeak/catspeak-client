@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import EditClassSessionModal from "./calendar/EditClassSessionModal"
 import CancelClassSessionModal from "./calendar/CancelClassSessionModal"
 import ClassSessionDetailModal from "./calendar/ClassSessionDetailModal"
+import { localSessionToUtcPayload } from "./calendar/sessionModalUtils"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -118,9 +119,7 @@ describe("Custom calendar session modals", () => {
     expect(state.updateSession).toHaveBeenCalledWith({
       classId: 1,
       sessionId: 5,
-      date: "2030-01-01",
-      startTime: "18:00",
-      endTime: "19:30",
+      ...localSessionToUtcPayload("2030-01-01", "18:00", "19:30"),
       scope: "OnlyThis",
     })
     expect(onClose).toHaveBeenCalled()
@@ -243,5 +242,39 @@ describe("Custom calendar session modals", () => {
         (node) => node.textContent.trim() === "Chỉnh sửa",
       ),
     ).toBe(false)
+  })
+
+  it("uses AllUpcoming as the third edit scope value", async () => {
+    await render(
+      <EditClassSessionModal
+        open
+        onClose={vi.fn()}
+        classId={1}
+        session={futureSession}
+      />,
+    )
+
+    const allFutureRadio = container.querySelector(
+      'input[name="class-session-scope"][value="AllUpcoming"]',
+    )
+    expect(allFutureRadio).toBeTruthy()
+  })
+
+  it("shows missing session id message instead of past message when id is absent", async () => {
+    await render(
+      <ClassSessionDetailModal
+        open
+        onClose={vi.fn()}
+        classId={1}
+        session={{ ...futureSession, id: null }}
+      />,
+    )
+
+    expect(container.textContent).toContain(
+      "Không tìm thấy mã buổi học để chỉnh sửa.",
+    )
+    expect(container.textContent).not.toContain(
+      "Buổi học đã diễn ra nên chỉ có thể xem.",
+    )
   })
 })
