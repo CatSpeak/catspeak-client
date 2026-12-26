@@ -1,8 +1,7 @@
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Loader2, Move } from "lucide-react"
 import { keyLabel } from "./settings"
-import ThemeContext from "@/shared/context/ThemeContext"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { dockRooms } from "./directory"
 import { scenes } from "./registry"
@@ -23,7 +22,6 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   const controls = useRef(null)
   const [loaded, setLoaded] = useState(null)
   const ready = loaded === scene
-  const dark = useContext(ThemeContext)?.isDark
   const { isStudent } = useRoleOverride()
   const activate = useEffectEvent(open)
 
@@ -35,13 +33,13 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
       const assets = await loadAssets?.(rooms)
       if (cancelled) return assets?.shadows?.dispose()
       controls.current ??= explore(canvas.current, name => activate(name), fail, label, visit, setAvailable)
-      controls.current.show(scene, build, { copy, dark, nav, rooms, ...assets })
+      controls.current.show(scene, build, { copy, nav, rooms, ...assets })
       setLoaded(scene)
     }).catch(() => {
       if (!cancelled) fail()
     })
     return () => { cancelled = true }
-  }, [canvas, copy, dark, fail, isStudent, lang, nav, scene, visit])
+  }, [canvas, copy, fail, isStudent, lang, nav, scene, visit])
 
   useEffect(() => () => {
     controls.current?.dispose()
@@ -66,8 +64,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   return (
     <div className={styles.world}>
       <canvas ref={canvas} aria-label={copy.look} tabIndex={blocked ? -1 : 0}
-        onClick={event => {
-          if (!blocked && paused && controls.current?.clickClock(event)) return
+        onClick={() => {
           // A returning click can restore window focus after pointerdown.
           if (!blocked && (paused || mode === "drag")) enter()
         }}

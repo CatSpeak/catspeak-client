@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/features/auth"
 import { useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, Menu, Moon, Sun, Play, Maximize, Minimize, Settings, Smartphone, X } from "lucide-react"
+import { ArrowLeft, Menu, Play, Maximize, Minimize, Settings, Smartphone, X } from "lucide-react"
 import { getCommunityLang } from "@/shared/utils/navigation"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useTheme } from "@/shared/context/ThemeContext"
 import CardDeck from "./CardDeck"
 import Destinations from "./Destinations"
 import { actions, resolveDestination, scenes } from "./registry"
@@ -26,7 +25,6 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
   const navigate = useNavigate()
   const [visit] = useState(() => activeVisit ?? createVisit())
   const [scene, setScene] = useState(visit.scene)
-  const { isDark, setTheme } = useTheme()
   const { language, t } = useLanguage()
   const copy = lobbyCopy[language] ?? lobbyCopy.en
   const [panel, setPanel] = useState(null)
@@ -72,7 +70,6 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
   }
 
   function select(id) {
-    if (id === "lightMode" || id === "darkMode") return setTheme(id === "lightMode" ? "light" : "dark")
     if (Object.hasOwn(scenes, id)) {
       setScene(id)
       resume()
@@ -149,10 +146,6 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
               <>
                 {!failed && <div className={styles.quick}>
                   <button type="button" onClick={() => open("settings")}><Settings size={17}/>{copy.settings}</button>
-                  <button type="button" onClick={() => setTheme(isDark ? "light" : "dark")}>
-                    {isDark ? <Sun size={17}/> : <Moon size={17}/>}
-                    {isDark ? copy.lightMode : copy.darkMode}
-                  </button>
                   {document.fullscreenEnabled && (
                     <button type="button" onClick={toggleFullscreen}>
                       {fullscreen ? <Minimize size={17}/> : <Maximize size={17}/>}

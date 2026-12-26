@@ -29,6 +29,8 @@ export function explore(canvas, open, fail, label, visit, status) {
   const keys = new Set()
   const sprintKeys = new Set()
   let jumpStart = null
+  let entryLift = 0
+  let descending = false
   const events = new AbortController()
   const { signal } = events
   let settings = defaults
@@ -100,11 +102,17 @@ export function explore(canvas, open, fail, label, visit, status) {
     }
     body.position.set(x, height, z)
     body.rotation.y = seat ? seat.facing + seat.turn * (1 - sit) : camera.rotation.y
-    camera.position.set(x, height + 1.68 - sit * .15 + lift, z)
+    // An elevated first look ends on movement. Keep avatar and network poses grounded.
+    if (entryLift && (moved || jumpStart !== null || seat || descending)) {
+      descending = true
+      entryLift = reduced.matches ? 0 : Math.max(0, entryLift - dt * 2.4)
+      if (entryLift) request()
+    }
+    camera.position.set(x, height + 1.68 + entryLift - sit * .15 + lift, z)
     camera.updateMatrixWorld()
     world.updateVisibility?.(camera)
     world.clock?.update(request)
-    const next = paused ? null : seat ? stand : world.clock?.hit(camera) ? world.clock : nearby(world, camera)
+    const next = paused ? null : seat ? stand : nearby(world, camera)
     if (next !== target) {
       target = next
       world.highlight(target)
@@ -156,18 +164,7 @@ export function explore(canvas, open, fail, label, visit, status) {
     open(name)
   }
 
-  function clickClock(event) {
-    if (!world?.clock) return false
-    const rect = canvas.getBoundingClientRect()
-    const x = locked() ? 0 : (event.clientX - rect.left) * 2 / rect.width - 1
-    const y = locked() ? 0 : 1 - (event.clientY - rect.top) * 2 / rect.height
-    if (!world.clock.hit(camera, x, y)) return false
-    open(world.clock.name)
-    return true
-  }
-
-  function handleClick(event) {
-    if (clickClock(event)) return
+  function handleClick() {
     if (gesture()) presence?.gesture()
     request()
   }
@@ -261,6 +258,8 @@ export function explore(canvas, open, fail, label, visit, status) {
       const [x, z] = world.plan.spawn
       const pose = visit.poses[id]
       const saved = pose && canStand(world.plan, pose.x, pose.z) ? pose : null
+      entryLift = saved ? 0 : (world.plan.entryLift ?? 0)
+      descending = false
       if (saved) seat = seated
       Object.assign(feet, { x: saved?.x ?? x, z: saved?.z ?? z })
       camera.position.set(feet.x, 1.68, feet.z)
@@ -275,7 +274,7 @@ export function explore(canvas, open, fail, label, visit, status) {
       if (paused) stop()
       resize()
     },
-    interact, clickClock,
+    interact,
     steer(x, y) {
       if (!world || paused || seat) return
       stick = [x, y]

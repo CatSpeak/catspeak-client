@@ -27,7 +27,7 @@ vi.mock("three", async original => ({
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    fillText: vi.fn(), createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    clearRect: vi.fn(), fillRect: vi.fn(), fillText: vi.fn(), createLinearGradient: () => ({ addColorStop: vi.fn() }),
     beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), fill: vi.fn(), stroke: vi.fn(), roundRect: vi.fn(),
   })
 })
@@ -40,41 +40,41 @@ afterEach(() => {
 
 const copy = lobbyCopy.en
 const rooms = dockRooms({ currentLang: "zh" })
-it.each(Object.keys(scenes))("keeps %s walkable and within the mobile geometry budget in light and dark mode", async id => {
+it.each(Object.keys(scenes))("keeps %s walkable and within the mobile geometry budget", async id => {
   const { build } = await scenes[id]()
-  const worlds = [false, true].map(dark => build({ copy, rooms, dark }))
-  expect(worlds[0].plan.obstacles).toEqual(worlds[1].plan.obstacles)
-  expect(worlds[0].plan.spawn).toEqual(worlds[1].plan.spawn)
-  for (const world of worlds) {
-    const { plan, stations, scene } = world
-    expect(canStand(plan, ...plan.spawn)).toBe(true)
-    for (const [x, z] of plan.obstacles) expect(canStand(plan, x, z)).toBe(false)
-    expect(stations.filter(group => group.seat)).toHaveLength({ lobby: 38, classroom: 24, studio: 36 }[id])
-    for (const group of stations) {
-      expect(group.bounds.isEmpty()).toBe(false)
-      expect(group.name === "sit" || Object.hasOwn(actions, group.name) || Object.hasOwn(scenes, group.name)).toBe(true)
-    }
-    const meshes = scene.children.filter(child => child.isMesh)
-    if (id === "lobby") {
-      expect(scene.children.some(object => object.isLight || object.castShadow || object.receiveShadow)).toBe(false)
-      expect(meshes.every(mesh => mesh.material.isMeshBasicMaterial)).toBe(true)
-      expect(meshes.every(mesh => mesh.geometry.attributes.color?.array.every(Number.isFinite) ?? true)).toBe(true)
-    }
-    const triangles = meshes.reduce((sum, mesh) =>
-      sum + (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3 * (mesh.count ?? 1), 0)
-    expect(meshes.length + 1).toBeLessThanOrEqual(40)
-    const body = createBody()
-    for (const avatar of ["blue", "pink"]) {
-      body.select(avatar)
-      body.pose(.1, .05)
-      expect(triangles + body.mesh.geometry.index.count / 3).toBeLessThanOrEqual(50000)
-    }
-    body.mesh.geometry.dispose()
-    body.mesh.material.dispose()
-    const dispose = vi.spyOn(meshes.at(-1).geometry, "dispose")
-    world.dispose()
-    expect(dispose).toHaveBeenCalledOnce()
+  const world = build({ copy, rooms })
+  const { plan, stations, scene } = world
+  expect(canStand(plan, ...plan.spawn)).toBe(true)
+  for (const [x, z] of plan.obstacles) expect(canStand(plan, x, z)).toBe(false)
+  expect(stations.filter(group => group.seat)).toHaveLength({ lobby: 32, classroom: 24, studio: 36, catSpeakRoom: 8 }[id])
+  for (const group of stations) {
+    expect(group.bounds.isEmpty()).toBe(false)
+    expect(group.name === "sit" || Object.hasOwn(actions, group.name) || Object.hasOwn(scenes, group.name)).toBe(true)
   }
+  const meshes = scene.children.filter(child => child.isMesh)
+  if (id === "lobby") {
+    expect(scene.children.some(object => object.isLight || object.castShadow || object.receiveShadow)).toBe(false)
+    expect(meshes.every(mesh => mesh.material.isMeshBasicMaterial)).toBe(true)
+    expect(meshes.every(mesh => mesh.geometry.attributes.color?.array.every(Number.isFinite) ?? true)).toBe(true)
+    expect(meshes.some(mesh => mesh.material.transparent && mesh.renderOrder === 1)).toBe(true)
+  }
+  const triangles = meshes.reduce((sum, mesh) =>
+    sum + (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3 * (mesh.count ?? 1), 0)
+  expect(meshes.length + 1).toBeLessThanOrEqual(40)
+  const body = createBody()
+  for (const avatar of ["blue", "pink"]) {
+    body.select(avatar)
+    body.pose(.1, .05)
+    expect(triangles + body.mesh.geometry.index.count / 3).toBeLessThanOrEqual(50000)
+  }
+  body.mesh.geometry.dispose()
+  body.mesh.material.dispose()
+  const stars = scene.children.find(child => child.isPoints)
+  const disposeStars = stars ? vi.spyOn(stars, "dispose") : null
+  const dispose = vi.spyOn(meshes.at(-1).geometry, "dispose")
+  world.dispose()
+  expect(dispose).toHaveBeenCalledOnce()
+  if (disposeStars) expect(disposeStars).toHaveBeenCalledOnce()
 })
 
 it.each([true, false])("preserves limb thickness while sitting and raising hands (remote %s)", remote => {
@@ -132,8 +132,9 @@ it.each(["zh", "en"])("walks every %s path from spawn, through the arch and back
   }
   const names = world.stations.map(group => group.name)
   expect(names).toEqual(expect.arrayContaining([
-    "catSpeak", "courses", "resources", "events", "messages", "workspace", "cards", "sit", "globalNews", "community",
+    "catSpeak", "catSpeakRoom", "courses", "resources", "workspace", "cards", "sit", "community",
   ]))
+  expect(names.includes("globalNews")).toBe(false)
   expect(names.includes("practice")).toBe(currentLang === "zh")
   world.dispose()
 })
@@ -144,7 +145,7 @@ it("offers each dock action only beside its furniture and uses the dock translat
   const world = build({ copy, rooms, nav })
   const targets = {
     community: [0, -2.8, "community", 0, -4.06, 1.25],
-    catSpeak: [-.65, -2.55, "globalNews", -.65, -4.3, 1.2],
+    catSpeak: [0, -3.65, "catSpeakRoom", 0, -3.65, .03],
     aiTutor: [0, -1.96, "practice", 0, -3.93, 1.25],
     exploreCourses: [.5, -3.3, "courses", 2.34, -3.7, .86],
     learningResources: [0, -3.4, "resources", 0, -4.8, .82],
@@ -162,9 +163,98 @@ it("offers each dock action only beside its furniture and uses the dock translat
     expect(nearby(world, camera)?.name, room.key).toBe(expected)
     camera.lookAt(x, 4, z)
     expect(nearby(world, camera), room.key).toBeNull()
+    if (room.key === "catSpeak") {
+      // Only the teleporter is interactable inside the Cat Speak pod; globe and wall panels are decorative.
+      const [gx, gz] = room.at(0, -4.85)
+      expect(canStand(world.plan, gx, gz)).toBe(true)
+      camera.position.set(gx, 1.68, gz)
+      const [tx, tz] = room.at(0, -6.78)
+      camera.lookAt(tx, 1.62, tz)
+      expect(nearby(world, camera)).toBeNull()
+    }
     if (room.key === "community") {
       for (const side of [-1, 1]) expect(canStand(world.plan, ...room.at(side * 1.41, -3.53))).toBe(true)
     }
+  }
+  world.dispose()
+})
+
+it("spawns at normal eye height inside the bay facing east with the teleporter centered underfoot", async () => {
+  const canvas = document.createElement("canvas")
+  Object.defineProperties(canvas, { clientWidth: { value: 1344 }, clientHeight: { value: 756 } })
+  let frame
+  vi.stubGlobal("requestAnimationFrame", callback => { frame = callback; return 1 })
+  vi.stubGlobal("cancelAnimationFrame", () => { frame = null })
+  const controls = explore(canvas, vi.fn(), vi.fn(), vi.fn(), createVisit())
+  const { build } = await scenes.catSpeakRoom()
+  controls.show("catSpeakRoom", build, { copy })
+  frame(100)
+  const camera = render.mock.calls.at(-1)[1]
+  // Normal eye height immediately on spawn (no elevated entryLift drop on move).
+  expect(camera.position.y).toBeCloseTo(1.68)
+  expect(camera.position.x).toBeLessThan(-14)
+  expect(camera.getWorldDirection(new Vector3()).x).toBeGreaterThan(.98)
+  const pad = new Vector3(-14, .04, 0).project(camera)
+  expect(pad.x).toBeCloseTo(0, 1)
+  expect(pad.y).toBeLessThan(0)
+  const reels = new Vector3(11, 1.85, 0).project(camera)
+  expect(Math.max(Math.abs(reels.x), Math.abs(reels.y), Math.abs(reels.z))).toBeLessThan(1)
+  controls.steer(0, 1)
+  for (let i = 1; i <= 220; i++) frame(100 + 16 * i)
+  expect(camera.position.y).toBeCloseTo(1.68)
+  expect(camera.position.x).toBeGreaterThan(-3)
+  controls.dispose()
+})
+
+it("opens the circular west spawn bay only through its mouth and keeps the four diagonal paths clear", async () => {
+  const { build } = await scenes.catSpeakRoom()
+  const world = build({ copy })
+  const { plan } = world
+  expect(canStand(plan, -16, 0)).toBe(true)
+  expect(canStand(plan, -14, 0)).toBe(true)
+  for (const side of [-1, 1]) {
+    expect(canStand(plan, -14, side * 2.8)).toBe(false)
+    expect(canStand(plan, -11, side * 2)).toBe(true)
+    expect(canStand(plan, side * 11, 6.6)).toBe(false)
+  }
+  for (const [x, z] of [[-4.65, -3.1], [5.35, -4.33], [-4.65, 4.33], [5.4, 4.33], [7.8, 0]]) {
+    for (let i = 0; i <= 40; i++) expect(canStand(plan, x * i / 40, z * i / 40)).toBe(true)
+  }
+  world.dispose()
+})
+
+it("lets players sit on each curved cinema cushion facing the east screen", async () => {
+  const { build } = await scenes.catSpeakRoom()
+  const world = build({ copy })
+  const camera = new PerspectiveCamera()
+  for (const z of [-.92, 0, .92]) {
+    expect(canStand(world.plan, 9.8, z)).toBe(true)
+    camera.position.set(9.8, 1.68, z)
+    camera.lookAt(8.8, .52, z + .16)
+    const target = nearby(world, camera)
+    expect(target?.seat?.z).toBeCloseTo(z)
+    expect(-Math.sin(target.seat.yaw)).toBeGreaterThan(.95)
+  }
+  world.dispose()
+})
+
+it("exposes all five Cat Speak routes and a return teleporter in the dedicated Cat Speak room", async () => {
+  const { build } = await scenes.catSpeakRoom()
+  const world = build({ copy, nav: {} })
+  const targets = [
+    ["globalNews", -4.65, -3.15, -4.65, 1.15, -4.96],
+    ["catSpeak", 5.35, -4, 5.35, 1.5, -5.86],
+    ["reels", 9.81, 0, 11.02, 1.85, 0],
+    ["letters", 5.4, 4.15, 5.4, 1.35, 5.91],
+    ["events", -4.65, 5, -4.65, 1.08, 6.14],
+    ["lobby", -14, 0, -14, .03, 0],
+  ]
+  for (const [expected, x, z, tx, ty, tz] of targets) {
+    expect(canStand(world.plan, x, z), expected).toBe(true)
+    const camera = new PerspectiveCamera()
+    camera.position.set(x, 1.68, z)
+    camera.lookAt(tx, ty, tz)
+    expect(nearby(world, camera)?.name, expected).toBe(expected)
   }
   world.dispose()
 })
@@ -223,17 +313,16 @@ it("updates the local clock on the minute and cancels its timer on exit", async 
   const { build } = await scenes.lobby()
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 25, 9, 59, 59))
-  const world = build({ copy, rooms, dark: true })
+  const world = build({ copy, rooms })
   try {
     const request = vi.fn()
     const { fillText } = HTMLCanvasElement.prototype.getContext()
     world.clock.update(request)
-    expect(fillText.mock.calls.at(-2)[0]).toBe("09:59")
-    expect(fillText.mock.lastCall[0]).toBe(copy.lightMode)
+    expect(fillText.mock.lastCall[0]).toBe("09:59")
     vi.advanceTimersByTime(1000)
     expect(request).toHaveBeenCalledOnce()
     world.clock.update(request)
-    expect(fillText.mock.calls.at(-2)[0]).toBe("10:00")
+    expect(fillText.mock.lastCall[0]).toBe("10:00")
   } finally {
     world.dispose()
     const timers = vi.getTimerCount()
@@ -272,11 +361,6 @@ it("gestures on click, leaves browser shortcuts alone, uses F only nearby and re
     }
   }
   const key = (code, type = "keydown") => canvas.dispatchEvent(new KeyboardEvent(type, { code }))
-  const clock = new Vector3(0, 2.74, 0).project(camera)
-  click("touch", 500 * (1 + clock.x), 300 * (1 - clock.y))
-  expect(open).toHaveBeenCalledExactlyOnceWith("darkMode")
-  expect(render.mock.lastCall[0].children.at(-1).morphTargetInfluences[3]).toBe(0)
-  open.mockClear()
   key("KeyF")
   for (const pointer of ["mouse", "touch"]) {
     click(pointer, 500, 300)
@@ -301,13 +385,6 @@ it("gestures on click, leaves browser shortcuts alone, uses F only nearby and re
   Object.defineProperty(document, "pointerLockElement", { configurable: true, value: canvas })
   try {
     const pitch = camera.rotation.x
-    camera.lookAt(0, 2.74, 0)
-    camera.updateMatrixWorld()
-    click("mouse", 10, 10)
-    expect(open).toHaveBeenCalledExactlyOnceWith("darkMode")
-    open.mockClear()
-    camera.rotation.x = pitch
-    camera.updateMatrixWorld()
     const look = new MouseEvent("mousemove")
     Object.defineProperties(look, { movementX: { value: 0 }, movementY: { value: 400 } })
     canvas.dispatchEvent(look)
@@ -336,7 +413,7 @@ it("gestures on click, leaves browser shortcuts alone, uses F only nearby and re
   expect(open).toHaveBeenCalledWith("catSpeak")
   const moved = camera.position.clone()
   expect(moved.z).toBeLessThan(start.z)
-  controls.show("lobby", build, { copy, rooms, dark: true })
+  controls.show("lobby", build, { copy, rooms })
   draw()
   expect(camera.position.equals(moved)).toBe(true)
   controls.show("classroom", (await scenes.classroom()).build, { copy, rooms })
@@ -345,7 +422,7 @@ it("gestures on click, leaves browser shortcuts alone, uses F only nearby and re
   controls.steer(1, 0)
   draw()
   expect(camera.position.x).toBeGreaterThan(0)
-  controls.show("lobby", build, { copy, rooms, dark: true })
+  controls.show("lobby", build, { copy, rooms })
   draw()
   expect(camera.position.equals(moved)).toBe(true)
   const [x, z, , , yaw] = createPlan(rooms).stools[0]

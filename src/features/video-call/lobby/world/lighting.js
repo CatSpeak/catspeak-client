@@ -27,12 +27,12 @@ export function floorUV(geometry, start = 0, end = geometry.attributes.position.
   geometry.setAttribute("uv", uv)
 }
 
-// Evaluate the reference hemisphere and overhead Lambert terms once for
-// each world-space normal. Only positions and baked RGB reach the GPU.
-export function lighting(dark, lamp) {
-  const sky = new Color(dark ? 0xb4caff : 0xfff9f0)
-  const ground = new Color(dark ? 0xb09bdf : 0xffd2bf)
-  const sun = new Color(dark ? 0xffddf5 : 0xffefca).multiplyScalar(dark ? 1.25 : 1.74)
+// Evaluate the hemisphere and overhead Lambert terms once for each
+// world-space normal. Only positions and baked RGB reach the GPU.
+export function lighting(lamp) {
+  const sky = new Color(0xaec6ff)
+  const ground = new Color(0x9a88c8)
+  const sun = new Color(0xffddf5).multiplyScalar(1.25)
   const source = new Vector3(...lamp)
   const direction = new Vector3()
   const n = new Vector3()

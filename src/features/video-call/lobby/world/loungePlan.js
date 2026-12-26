@@ -5,40 +5,13 @@ export const radius = 4.55
 export const depth = Math.sqrt(radius ** 2 - halfOpening ** 2)
 export const sweep = Math.acos(-depth / radius)
 
-// Each profile runs from the left jamb to the right, looking into the room.
-// These same convex edges form the walls and the inset walking boundary.
-function profile(key) {
-  const w = halfOpening
+// Every room shares the same circular pod profile, cut along the hub opening
+// chord from the left jamb to the right, looking into the room.
+function profile() {
   const p = new Path()
-  p.moveTo(-w, 0)
-  switch (key) {
-    case "learningResources":
-      p.absarc(0, -depth, radius, -Math.PI / 2 - sweep, -Math.PI / 2 + sweep)
-      return p.getPoints(40)
-    case "exploreCourses":
-      p.lineTo(-4.6, -3.3).lineTo(-4.6, -7.4)
-      p.quadraticCurveTo(-4.6, -9.4, -2.6, -9.4).lineTo(2.6, -9.4)
-      p.quadraticCurveTo(4.6, -9.4, 4.6, -7.4).lineTo(4.6, -3.3)
-      break
-    case "catSpeak":
-      p.lineTo(-4.45, -2.6).quadraticCurveTo(-5, -7.7, -2.5, -7.7)
-      p.lineTo(2.5, -7.7).quadraticCurveTo(5, -7.7, 4.45, -2.6)
-      break
-    case "aiTutor":
-      p.lineTo(-3.62, -3.6).absarc(0, -3.6, 3.62, Math.PI, 2 * Math.PI)
-      break
-    case "workspace":
-      p.quadraticCurveTo(-4.8, -2.2, -4.25, -5.4).lineTo(-3.2, -8)
-      p.lineTo(2.8, -8).quadraticCurveTo(4.3, -8, 4.3, -6).lineTo(4.3, -3.4)
-      break
-    case "community":
-      p.lineTo(-3.82, -2.18).lineTo(-3.82, -5.8)
-      p.quadraticCurveTo(-3.82, -6.8, -2.82, -6.8).lineTo(2.82, -6.8)
-      p.quadraticCurveTo(3.82, -6.8, 3.82, -5.8).lineTo(3.82, -2.18)
-  }
-  p.lineTo(w, 0)
-  // Arc endpoints can differ by a few ulps. Never normalize a zero-length wall.
-  return p.getPoints(10).filter((p, i, points) => !i || p.distanceToSquared(points[i - 1]) > 1e-10)
+  p.moveTo(-halfOpening, 0)
+  p.absarc(0, -depth, radius, -Math.PI / 2 - sweep, -Math.PI / 2 + sweep)
+  return p.getPoints(24)
 }
 
 function doorway(key, yaw, distance) {
@@ -46,7 +19,7 @@ function doorway(key, yaw, distance) {
   const cos = Math.cos(yaw)
   const at = (u, v, w = 0, d = 0, rotation = 0) =>
     [u * cos + (v - distance) * sin, (v - distance) * cos - u * sin, w, d, yaw + rotation]
-  const outline = profile(key)
+  const outline = profile()
   const edges = outline.slice(1).map((end, i) => {
     const start = outline[i]
     const normal = end.clone().sub(start).normalize()
@@ -62,7 +35,7 @@ function doorway(key, yaw, distance) {
     }
     return edges.every(edge => edge(u, v))
   }
-  const center = key === "learningResources" ? -depth : Math.min(...outline.map(p => p.y)) / 2
+  const center = -depth
   const [x, z] = at(0, center)
   return { key, yaw, sin, cos, at, outline, width, halfDepth, contains, center, lamp: [x, 4.5, z] }
 }

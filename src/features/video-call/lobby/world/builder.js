@@ -4,13 +4,13 @@ import {
   DirectionalLight, Scene, CanvasTexture, PlaneGeometry, Mesh, SRGBColorSpace, Fog,
 } from "three"
 
-export function createBuilder({ sky, night, haze, compact = false, baked = false }) {
+export function createBuilder({ sky, haze, compact = false, baked = false }) {
   const scene = new Scene()
   scene.background = new Color(sky)
   if (haze) scene.fog = new Fog(haze, 19, 199)
   if (!baked) {
-    scene.add(new HemisphereLight(night ? 0xb4caff : 0xfff9f0, night ? 0xb09bdf : 0xffd2bf, 2.12))
-    const sun = new DirectionalLight(night ? 0xffddf5 : 0xffefca, night ? 1.25 : 1.74)
+    scene.add(new HemisphereLight(0xb4caff, 0x9b89c8, 1.95))
+    const sun = new DirectionalLight(0xdceaff, 1.3)
     sun.position.set(-6, 9, 3)
     scene.add(sun)
   }
@@ -105,6 +105,11 @@ export function createBuilder({ sky, night, haze, compact = false, baked = false
     scene.add(mesh)
     return mesh
   }
+  function object(node) {
+    node.userData.room = zone
+    scene.add(node)
+    return node
+  }
   function sign(text, x, y, z, width, height, ink = "#fff8db") {
     const canvas = document.createElement("canvas")
     canvas.width = 512
@@ -113,11 +118,13 @@ export function createBuilder({ sky, night, haze, compact = false, baked = false
     ctx.fillStyle = ink
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
-    ctx.font = `bold ${Math.round(canvas.height * .75)}px system-ui`
+    ctx.font = `bold ${Math.round(canvas.height * .72)}px system-ui`
     ctx.fillText(text, 256, canvas.height / 2, 490)
     const map = new CanvasTexture(canvas)
     map.colorSpace = SRGBColorSpace
-    const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, alphaTest: .4 }))
+    const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({
+      map, alphaTest: .4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }))
     position(mesh, x, y, z)
     mesh.rotation.y = yaw
     mesh.updateMatrixWorld()
@@ -189,5 +196,5 @@ export function createBuilder({ sky, night, haze, compact = false, baked = false
     }
   }
 
-  return { box, tabletop, ball, disk, cone, glow, sign, scenery, seat, origin, room, finish }
+  return { box, tabletop, ball, disk, cone, glow, sign, scenery, object, seat, origin, room, finish }
 }

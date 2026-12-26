@@ -7,7 +7,10 @@ import { BookOpen, GraduationCap, Layers, Newspaper, Sofa, Trees } from "lucide-
 import { scenes } from "./registry"
 import styles from "./lobby.module.css"
 
-const icons = { lobby: Trees, classroom: GraduationCap, studio: Sofa, desk: BookOpen, cards: Layers, catSpeak: Newspaper }
+const icons = {
+  lobby: Trees, classroom: GraduationCap, studio: Sofa, catSpeakRoom: Newspaper,
+  desk: BookOpen, cards: Layers, catSpeak: Newspaper,
+}
 
 export default function Destinations({ copy, scene, select, failed, lang, group, openPage }) {
   const { t } = useLanguage()

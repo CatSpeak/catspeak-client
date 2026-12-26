@@ -6,6 +6,7 @@ export const scenes = {
   lobby: () => import("./world/lobby"),
   classroom: () => import("./world/classroom"),
   studio: () => import("./world/studio"),
+  catSpeakRoom: () => import("./world/catSpeakRoom"),
 }
 
 export function resolveDestination(path, lang) {
@@ -21,6 +22,8 @@ export const actions = {
   practice: { path: "/ai-tutor/vocabulary-notebook" },
   courses: { path: "/explore-courses" },
   events: { path: "/cat-speak/calendar" },
+  reels: { path: "/cat-speak/reels" },
+  letters: { path: "/cat-speak/letters" },
   messages: { path: "/chat" },
   resources: { path: "/resources" },
   social: { group: "catSpeak" },

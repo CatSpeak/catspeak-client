@@ -5,8 +5,8 @@ import { lighting } from "./lighting"
 
 // One non-indexed draw per room. Keep vertex ranges to update
 // only the selected object's colors, without splitting the mesh by material.
-export function furnitureBatch(b, dark, lamp) {
-  const shade = lighting(dark, lamp)
+export function furnitureBatch(b, lamp, customShade) {
+  const shade = customShade ?? lighting(lamp)
   const highlight = new Color("#473016")
   const parts = []
   let ranges = []

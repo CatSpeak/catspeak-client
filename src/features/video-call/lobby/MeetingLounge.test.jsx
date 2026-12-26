@@ -4,7 +4,6 @@ import { createRoot } from "react-dom/client"
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom"
 import { Provider } from "react-redux"
 import { afterEach, expect, it, vi } from "vitest"
-import { ThemeProvider } from "@/shared/context/ThemeContext"
 import { store } from "@/store"
 import { GlobalVideoCallContext, IDLE_VALUE } from "../context/videoCallContext"
 import VideoCallRoom from "../pages/VideoCallRoom"
@@ -114,28 +113,12 @@ it("releases the native pointer on Escape and opens the menu until Resume", asyn
   }
 })
 
-it("switches the app appearance from the menu without closing it or losing the canvas", async () => {
-  const previous = localStorage.getItem("theme")
-  const wasDark = document.documentElement.classList.contains("dark")
-  const scheme = document.documentElement.style.colorScheme
-  try {
-    localStorage.setItem("theme", "light")
-    await mount()(<ThemeProvider><MeetingLounge onExit={vi.fn()} /></ThemeProvider>)
-    const canvas = document.querySelector("canvas")
-    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))
-    await act(async () => button("Chế độ tối").click())
-    expect(localStorage.getItem("theme")).toBe("dark")
-    expect(document.documentElement.classList.contains("dark")).toBe(true)
-    expect(document.querySelector("canvas")).toBe(canvas)
-    await act(async () => button("Chế độ sáng").click())
-    expect(localStorage.getItem("theme")).toBe("light")
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy()
-  } finally {
-    if (previous === null) localStorage.removeItem("theme")
-    else localStorage.setItem("theme", previous)
-    document.documentElement.classList.toggle("dark", wasDark)
-    document.documentElement.style.colorScheme = scheme
-  }
+it("keeps the 3D menu free of light/dark mode toggles", async () => {
+  await mount()(<MeetingLounge onExit={vi.fn()} />)
+  act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))
+  expect(document.querySelector('[role="dialog"]')).toBeTruthy()
+  expect(button("Chế độ tối")).toBeUndefined()
+  expect(button("Chế độ sáng")).toBeUndefined()
 })
 
 it("requests capture on the first completed refocus click and waits for confirmation", async () => {

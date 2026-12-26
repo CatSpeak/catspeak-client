@@ -1,5 +1,5 @@
 import {
-  Box3, Frustum, Matrix4, Vector3, CylinderGeometry, ExtrudeGeometry,
+  Box3, DoubleSide, Frustum, Matrix4, Vector3, CylinderGeometry, ExtrudeGeometry,
   Shape,
 } from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
@@ -7,12 +7,13 @@ import { furnitureBatch } from "./furniture"
 import { loadShadows } from "./lighting"
 import { createBuilder } from "./builder"
 import { readingRoom } from "./readingRoom"
-import { createPlan, depth } from "./loungePlan"
+import { createPlan, depth, radius } from "./loungePlan"
 import { entrance, roomShell, surface } from "./architecture"
 import { furnishRoom } from "./interiors"
 import { hologram, loadIcon } from "./hologram"
 import { lobbyClock } from "./clock"
 import { loungeShell } from "./loungeShell"
+import { spaceBackdrop } from "./horizon"
 
 const ivory = "#fff1d2"
 const amber = "#ffb626"
@@ -86,8 +87,8 @@ function welcome({ furnish }, { table, stools }) {
   }))
 }
 
-function library(b, room, dark, place) {
-  readingRoom(b, dark, room)
+function library(b, room, place, glass) {
+  readingRoom(b, room, glass)
   for (const a of [-1.68, 1.38]) {
     place("resources", [3.76 * Math.sin(a), -depth - 3.76 * Math.cos(a), 1.34, .4, -a],
       tools => reading(tools, a < 0))
@@ -101,18 +102,18 @@ function library(b, room, dark, place) {
   place("resources", [0, -depth - 1.12, .78, .78], bookTable)
 }
 
-// Keep the shell and door faces visible. Interior batches can only be seen
-// through their openings, except from within the room itself.
+// Keep the shell and door faces visible. Cull each room against its full
+// circular pod bounds so side walls never pop in through the glass dome.
 function visibility(scene, rooms, logo, clock) {
   const frustum = new Frustum()
   const matrix = new Matrix4()
   const portals = rooms.map(room => {
     const bounds = new Box3()
-    for (const x of [-room.width, room.width]) {
-      for (const z of [-room.halfDepth, room.halfDepth]) {
+    for (const x of [-radius, radius]) {
+      for (const z of [-depth - radius, room.halfDepth]) {
         const [u, v] = room.at(x, z)
         bounds.expandByPoint(new Vector3(u, 0, v))
-        bounds.expandByPoint(new Vector3(u, 3.8, v))
+        bounds.expandByPoint(new Vector3(u, 5.2, v))
       }
     }
     const meshes = scene.children.filter(mesh => mesh.userData.room === room.key)
@@ -136,16 +137,17 @@ export async function loadAssets(rooms) {
   return { shadows, icon }
 }
 
-export function build({ copy, nav, dark, rooms, shadows = null, icon }) {
+export function build({ copy, nav, rooms, shadows = null, icon }) {
   const plan = createPlan(rooms)
-  const b = createBuilder({ sky: dark ? "#202655" : "#53dbe4", compact: true, baked: true })
+  const b = createBuilder({ sky: "#0b1128", compact: true, baked: true })
   b.shadows = shadows
-  const hub = furnitureBatch(b, dark, plan.lamp)
-  loungeShell(b, plan, dark)
+  spaceBackdrop(b)
+  const hub = furnitureBatch(b, plan.lamp)
+  const glass = loungeShell(b, plan)
   welcome(hub, plan)
   hub.flush()
   const logo = hologram(b, icon)
-  const clock = lobbyClock(b, dark, copy, plan.distance)
+  const clock = lobbyClock(b)
   for (const room of plan.rooms) {
     const [x, z] = room.at(0, 0)
     const gold = room.key === "exploreCourses"
@@ -154,14 +156,14 @@ export function build({ copy, nav, dark, rooms, shadows = null, icon }) {
     if (gold) {
       door.footprints = [-1, 1].map(side => room.at(side * (room.width + .26), 0, .26, room.halfDepth))
       const frame = surface()
-      entrance(frame, room, dark)
+      entrance(frame, room)
       frame.install(b)
     }
-    b.sign(nav?.[room.key] || room.key, 0, room.key === "learningResources" ? 4.12 : 3.96,
-      room.halfDepth + .013, 3.74, .63, gold ? "#533019" : ivory)
+    b.sign(nav?.[room.key] || room.key, 0, room.key === "learningResources" ? 4.03 : 3.9,
+      room.halfDepth + .045, 3.74, .58, gold ? "#533019" : ivory)
     b.origin(0, 0)
     b.room(room.key)
-    const batch = furnitureBatch(b, dark, room.lamp)
+    const batch = furnitureBatch(b, room.lamp)
     const furniture = []
     function place(action, footprint, draw) {
       const at = room.at(...footprint)
@@ -169,16 +171,23 @@ export function build({ copy, nav, dark, rooms, shadows = null, icon }) {
       furniture.push(footprint)
       batch.furnish(action, at, draw)
     }
-    if (room.key === "learningResources") library({ ...b, furnish: batch.furnish }, room, dark, place)
+    if (room.key === "learningResources") library({ ...b, furnish: batch.furnish }, room, place, glass)
     else {
-      const decorate = (x, z, draw) => batch.furnish(null, room.at(x, z), draw)
+      const decorate = (x, z, draw, action = null, footprint) => {
+        const at = footprint ? room.at(...footprint) : room.at(x, z)
+        batch.furnish(action, at, draw)
+      }
       furnishRoom(room.key, place, b, copy, decorate)
       b.origin(0, 0)
-      roomShell(b, room, dark, furniture)
+      roomShell(b, room, furniture, glass)
     }
     batch.flush()
     b.room(null)
   }
+  const glassMesh = glass.install(b, null, {
+    transparent: true, opacity: .16, depthWrite: false, side: DoubleSide,
+  })
+  glassMesh.renderOrder = 1
   const world = b.finish()
   return {
     ...world, plan, clock, updateVisibility: visibility(world.scene, plan.rooms, logo, clock),

@@ -6,20 +6,22 @@ The current frontend supports in-call movement and a local two-browser LiveKit t
 
 ## Rooms and destinations
 
-Follow any gold line from the [central ring](hub/zh-overview.png) to a doorway. The [original plan](community-floor-plan.png) shows the Chinese layout. The southwest room now opens Community, and a round table with eight stools and a floating Cat Speak logo fills the center. The following images predate the table. Compare the six-room entrance in [daylight](hub/zh-start.png) and [dark mode](hub/zh-dark-start.png) with the [five-room entrance](hub/en-start.png) and the [view back toward Workspace and Community](hub/zh-back.png).
+Follow a gold line from the central ring to a doorway. The round table with eight stools and the Cat Speak hologram sit in the center.
+
+The separate Cat Speak atrium follows the [west-entry plan](../../output/atrium-layout/model-plan.png). The [lounge JPG](cat_speak_atrium_lounge_1798285116873.jpg) guides furniture design. From spawn, walk east to the return pad and continue toward Reels. Global News and Cat Speak News are on the left. Events and Letters are on the right. See the [room views](../../output/atrium-layout/index.html).
 
 | Dock destination | What to try |
 | --- | --- |
-| [Home](hub/zh-pair.png) | Walk up to the table or sofa to open Community. |
-| [Learning Resources](hub/zh-learningResources.png) | The shelves and open book take you to Resources. |
-| [Explore Courses](hub/zh-arch.png) | The frame, tables and board open Courses. The lectern opens Flashcards. |
-| [Cat Speak](hub/zh-news.png) | The globe opens Global News. The calendar and benches offer Events, News and Messages. |
-| [AI Tutor](hub/zh-aiTutor.png) | The microphone opens the vocabulary notebook in the Chinese community. |
-| [My Workspace](hub/zh-workspace.png) | The writing desk opens your own profile. The shelf opens Flashcards. |
+| Home | Walk up to the table or sofa to open Community. |
+| Learning Resources | The shelves and open book take you to Resources. |
+| Explore Courses | The frame, tables and board open Courses. The lectern opens Flashcards. |
+| Cat Speak | The globe opens Global News. The pad leads to the atrium with News, Reels, Letters, Events and a return pad. |
+| AI Tutor | The microphone opens the vocabulary notebook in the Chinese community. |
+| My Workspace | The writing desk opens your own profile. The shelf opens Flashcards. |
 
-Choose **3D settings → Avatar** to switch between the blue and pink players. Only the local player uses this model. The camera occupies the head position while walking. The [Community room in dark mode](hub/zh-dark-pair.png) has a table and sofa.
+Choose **3D settings → Avatar** to switch between the blue and pink players. Only the local player uses this model. The camera occupies the head position while walking.
 
-Press **Esc** or tap the room button in [landscape mode](hub/landscape.png) to open the [menu](hub/menu.png). The original 32 × 28 m Classroom and Classic Studio remain optional scenes in this menu. The connected classroom is always accessible on foot. Search pages, filter by section, open shortcuts, change controls, toggle fullscreen or leave. The page directory also works from the portrait prompt and WebGL error screen. Use the flag beside Resume to change the interface language. Room names follow the website dock. For example, the English dock calls the Community destination **Home**. Changing the interface language or theme preserves your position, view direction and selected community.
+Press **Esc** or tap the room button in landscape mode to open the menu. The original 32 × 28 m Classroom and Classic Studio remain optional scenes in this menu. The connected classroom is always accessible on foot. Search pages, filter by section, open shortcuts, change controls, toggle fullscreen or leave. The page directory also works from the portrait prompt and WebGL error screen. Use the flag beside Resume to change the interface language. Room names follow the website dock. For example, the English dock calls the Community destination **Home**. Changing the interface language or theme preserves your position, view direction and selected community.
 
 ### Layout and rendering
 
@@ -27,9 +29,9 @@ The local test and in-call views share the [same scene](../../src/features/video
 
 Each room batches its furniture in a single mesh. Furniture footprints limit the reach of [crosshair targeting](../../src/features/video-call/lobby/world/nearby.js). Vertex ranges let the renderer highlight a single item. The renderer skips interiors outside the view through their doorways. Scene tests enforce the triangle and mesh budgets below.
 
-The [central skylight](hub/zh-skylight.png) shares the floor ring’s center and radius. The library uses the same ceiling lamp as the other rooms in [daylight](hub/zh-library-lamp.png) and [dark mode](hub/zh-dark-library-lamp.png). [Lighting](../../src/features/video-call/lobby/world/lighting.js) shades each furniture vertex once from its own room’s lamp position. The floor and rug share one grayscale shadow texture per layout. The hub uses no live lights or shadow passes.
+The central skylight shares the floor ring’s center and radius. [Lighting](../../src/features/video-call/lobby/world/lighting.js) shades each furniture vertex once from its own room’s lamp position. The floor and rug share one grayscale shadow texture per layout. The hub uses no live lights or shadow passes.
 
-The [classroom](hub/zh-exploreCourses.png) shows soft shadows spreading away from the lamp. To rebake after moving furniture, render each room’s black, double-sided furniture mesh against white from 25 points across its overhead light. Project each view onto the floor and average the masks. Use a sampling radius of 0.87 m per lamp and 1.42 m for the central skylight. Clip each mask to its room outline and composite at 37% opacity with a 1 px blur. Save each layout as a 1280 × 1280 grayscale PNG spanning ±23 m with negative Z up.
+The classroom shows soft shadows spreading away from the lamp. To rebake after moving furniture, render each room’s black, double-sided furniture mesh against white from 25 points across its overhead light. Project each view onto the floor and average the masks. Use a sampling radius of 0.87 m per lamp and 1.42 m for the central skylight. Clip each mask to its room outline and composite at 37% opacity with a 1 px blur. Save each layout as a 1280 × 1280 grayscale PNG spanning ±23 m with negative Z up.
 
 The center table routes to `/:lang/cat-speak/news`. [CampusShell](../../src/features/video-call/lobby/CampusShell.jsx) holds the same canvas at the root of the router. A page opens above the paused scene. The regular route outlet handles nested links, loaders and access checks. The global call provider stays connected and supplies microphone and camera controls above the page. **Back to 3D** returns to the starting route, room, position and view direction. Entering another meeting uses the normal admission flow. External sites and full document reloads are outside this experience.
 
@@ -47,7 +49,7 @@ The lounge fills the viewport on desktop, tablet and phone. Entry from a button 
 
 | Action | Default |
 | --- | --- |
-| Walk and look | WASD by default, mouse to look. Base speed is 4 m/s. On touch, turn to landscape, use the bottom-left stick and drag to look. Fullscreen requests landscape where supported. Click or tap without dragging to [raise both hands](hub/zh-hands.png). |
+| Walk and look | WASD by default, mouse to look. Base speed is 4 m/s. On touch, turn to landscape, use the bottom-left stick and drag to look. Fullscreen requests landscape where supported. Click or tap without dragging to raise both hands. |
 | Use a station | Look at an item within 1.5 m of its edge. Press F or tap the single prompt on touchscreens. |
 | Menu | Esc releases mouse capture and opens the menu. Press Esc again or choose Resume to return. Browsers may require another click for capture. |
 | Sit or stand | Aim at the seat of a nearby stool, bench or sofa and press F. Press F again to return to your previous spot. Touch users can tap the same actions. |
@@ -58,8 +60,6 @@ The lounge fills the viewport on desktop, tablet and phone. Entry from a button 
 [Settings](../../src/features/video-call/lobby/settings.js) are stored locally. Mouse yaw uses movementX × sensitivity × 0.022 × π / 180 radians per event. Sensitivity defaults to 5. Use the 1–10 slider or enter the exact value in steps of 0.01. DPI stays on the mouse. The expected distance is 914.4 / (DPI × sensitivity × 0.022) cm per turn. At 400 DPI and sensitivity 5 that gives 20.78 cm. [Capture](../../src/features/video-call/lobby/useImmersiveView.js) requests unadjusted movement, then tries regular pointer lock if raw input is unsupported. Verify physical travel on target hardware. Touch uses a separate swipe scale.
 
 [Studio](../../src/features/video-call/lobby/world/studio.js) builds the 26 × 22 hall. Keep furniture colliders in [plan.js](../../src/features/video-call/lobby/world/plan.js) aligned with visible props. [Explore](../../src/features/video-call/lobby/world/explore.js) owns movement, camera, interaction and rendering. A local [body](../../src/features/video-call/lobby/world/body.js) follows yaw in one draw. Walking animates the continuous silhouette based on distance traveled. Reduced motion disables stride and hand gestures. Players in the same scene share movement and gestures. [MeetingLounge](../../src/features/video-call/lobby/MeetingLounge.jsx) manages panels and input focus.
-
-Earlier Classic Studio references — [Fullscreen](first-person.png) · [Mobile](mobile.png) · [Body](body.png)
 
 | Feature | Current preview | Path to live use |
 | --- | --- | --- |

@@ -30,7 +30,7 @@ export function surface() {
     strip(points, section, true)
     floorEnd = positions.length / 3
   }
-  function install(b, room) {
+  function install(b, room, materialProps, mapUV = floorUV) {
     const geometry = new BufferGeometry()
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3))
@@ -40,26 +40,28 @@ export function surface() {
       geometry.rotateY(room.yaw).translate(x, 0, z)
     }
     const map = floorStart === undefined ? null : b.shadows
-    if (map) floorUV(geometry, floorStart, floorEnd)
-    b.scenery(geometry, new MeshBasicMaterial({ map, side: DoubleSide, vertexColors: true }), true)
+    if (map) mapUV(geometry, floorStart, floorEnd)
+    return b.scenery(geometry, new MeshBasicMaterial({
+      map, side: DoubleSide, vertexColors: true, ...materialProps,
+    }), !materialProps?.transparent)
   }
   return { strip, floor, install }
 }
 
 const palettes = {
-  // Door, walls, floor, night walls, night floor
+  // Door, walls, floor
   learningResources: ["#ef775e"],
-  exploreCourses: ["#ffad19", "#ad9be3", "#ffdb91", "#55467d", "#886049"],
-  aiTutor: ["#8962ce", "#b5a0dc", "#bfa9ec", "#493968", "#584184"],
-  catSpeak: ["#339bc4", "#91cfe0", "#a1d6de", "#305675", "#31536c"],
-  workspace: ["#21a397", "#80c8ae", "#a5daca", "#28535b", "#325967"],
-  community: ["#e25d80", "#f6a4a6", "#ffc6b5", "#763f60", "#73455b"],
+  exploreCourses: ["#ffad19", "#5a4a82", "#7d5b49"],
+  aiTutor: ["#8962ce", "#4b3b6b", "#574180"],
+  catSpeak: ["#339bc4", "#2f5675", "#32526b"],
+  workspace: ["#21a397", "#2a545d", "#345966"],
+  community: ["#e25d80", "#6f3e5f", "#6b435a"],
 }
 
-export function entrance(mesh, room, dark) {
+export function entrance(mesh, room) {
   const { width: w, halfDepth, key } = room
   const paint = new Color(palettes[key][0])
-  const shade = k => paint.clone().multiplyScalar(k * (dark ? .65 : 1))
+  const shade = k => paint.clone().multiplyScalar(k * .78)
   const gold = key === "exploreCourses"
   const round = key === "learningResources" ? w : gold ? .78 : 1.22
   const spring = round === w ? 2.08 : 2.45
@@ -76,17 +78,23 @@ export function entrance(mesh, room, dark) {
     const [x, z] = room.at(u, v)
     return [x, y, z, color]
   }
-  // Face, rounded lip, shaded soffit, warm reflected edge, inner wall.
+  // Seat the arch header flush under the dome ring beam (headerY - .05).
+  const top = 4.37
+  // Smooth height-based gradient avoids any vertical seam between pillars and arch header.
+  const faceShade = y => shade(.76 + .16 * (y / top))
+  const backShade = y => shade(.52 + .18 * (y / top))
+  // Face, rounded lip, shaded soffit, dark hull collar, inner wall.
+  const hull = new Color("#2b2540")
   mesh.strip(arch, ([u, y]) => [
-    vertex(u, 4.6, halfDepth, shade(.85)),
-    vertex(u, y, halfDepth, shade(y ? 1 : .74)),
+    vertex(u, top, halfDepth, faceShade(top)),
+    vertex(u, y, halfDepth, faceShade(y)),
     vertex(u, y, halfDepth - .06, shade(.55)),
-    vertex(u, y, -halfDepth + .1, shade(.32)),
-    vertex(u, y, -halfDepth, shade(.73)),
-    vertex(u, 4.6, -halfDepth, shade(.52)),
+    vertex(u, y, -halfDepth + .1, y ? hull : shade(.32)),
+    vertex(u, y, -halfDepth, backShade(y)),
+    vertex(u, top, -halfDepth, backShade(top)),
   ])
   for (const x of [-halfOpening, halfOpening]) {
-    mesh.strip([halfDepth, -halfDepth], v => [vertex(x, 0, v, shade(.48)), vertex(x, 4.6, v, shade(.68))])
+    mesh.strip([halfDepth, -halfDepth], v => [vertex(x, 0, v, shade(.48)), vertex(x, top, v, shade(.68))])
   }
 }
 
@@ -109,13 +117,13 @@ export function floorColor(footprints, base) {
   }
 }
 
-export function roomShell(b, room, dark, furniture) {
+export function roomShell(b, room, furniture, glass) {
   const mesh = surface()
   const { outline, key } = room
   const palette = palettes[key]
-  const wall = new Color(palette[dark ? 3 : 1])
-  const floor = floorColor(furniture, palette[dark ? 4 : 2])
-  const accent = lampColor(dark)
+  const wall = new Color(palette[1])
+  const floor = floorColor(furniture, palette[2])
+  const accent = lampColor
   const { center } = room
   const paint = k => wall.clone().multiplyScalar(k)
   mesh.strip(outline, ({ x, y: z }) => [
@@ -125,36 +133,84 @@ export function roomShell(b, room, dark, furniture) {
     [x, 4.19, z, paint(.7)], [x, 4.6, z, paint(.43)],
   ])
   const ring = subdivide(outline)
-  mesh.floor(ring, ({ x, y: z }) => Array.from({ length: 10 }, (_, i) => {
-    const u = x * i / 9
-    const v = center + (z - center) * i / 9
-    const edge = 1 - .28 * (i / 9) ** 12
+  mesh.floor(ring, ({ x, y: z }) => Array.from({ length: 8 }, (_, i) => {
+    const u = x * i / 7
+    const v = center + (z - center) * i / 7
+    const edge = 1 - .28 * (i / 7) ** 12
     const threshold = .6 + .4 * Math.min(1, Math.abs(v) / 1.35)
     return [u, 0, v, floor(u, v).multiplyScalar(edge * threshold)]
   }))
-  ceiling(mesh, room, dark, wall, ring)
+  ceiling(mesh, room, wall, ring, glass)
   mesh.install(b, room)
 }
 
-const lampColor = dark => dark ? "#ffc184" : "#fff0c3"
+const lampColor = "#ffcb90"
 
 // The extra samples keep the light circular even along a long straight wall.
 function subdivide(outline) {
   return outline.flatMap((p, i) => {
     const next = outline[(i + 1) % outline.length]
-    const count = Math.max(1, Math.ceil(p.distanceTo(next) / .86))
+    const count = Math.max(1, Math.ceil(p.distanceTo(next) / 1))
     return Array.from({ length: count }, (_, j) => p.clone().lerp(next, j / count))
   })
 }
 
-export function ceiling(mesh, { center, outline }, dark, wall, ring = subdivide(outline)) {
+export function ceiling(mesh, room, wall, ring = subdivide(room.outline), glass) {
+  const { center } = room
   const paint = k => wall.clone().multiplyScalar(k)
-  const accent = lampColor(dark)
+  const hullDark = "#2a2540"
+  const hullLit = "#544b78"
+  // Open circular skylight bezel in the room ceiling, matching the main hub dome.
   mesh.strip(ring, ({ x, y: z }) => {
     const r = Math.hypot(x, z - center)
     const point = (size, y, color) => [x * size / r, y, center + (z - center) * size / r, color]
-    return [[x, 4.6, z, paint(.74)], point(1.71, 4.6, dark ? "#95799b" : "#fff2da"),
-      point(1.71, 4.49, paint(.62)), point(1.58, 4.49, paint(.62)),
-      point(1.58, 4.5, accent), point(0, 4.5, dark ? "#ffe2b7" : "#ffffed")]
+    return [[x, 4.6, z, paint(.74)], point(1.74, 4.6, hullLit),
+      point(1.74, 4.49, hullDark), point(1.58, 4.49, hullDark),
+      point(1.58, 4.5, lampColor)]
   }, true)
+
+  // Slender mini-dome ribs arching over the skylight opening.
+  const ribRadius = 1.58
+  const ribRise = .62
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3
+    const sin = Math.sin(angle)
+    const cos = Math.cos(angle)
+    const tx = cos
+    const tz = -sin
+    const hw = .042
+    mesh.strip([0, .5, 1], t => {
+      const a = t * Math.PI / 2
+      const r = ribRadius * Math.cos(a)
+      const y = 4.5 + ribRise * Math.sin(a)
+      const cx = r * sin
+      const cz = center + r * cos
+      return [
+        [cx - tx * hw, y + .04, cz - tz * hw, hullDark],
+        [cx, y - .03, cz, hullLit],
+        [cx + tx * hw, y + .04, cz + tz * hw, hullDark],
+      ]
+    })
+  }
+
+  // Transform skylight glass into world coordinates so all rooms share one glass draw call.
+  if (glass) {
+    const low = new Color("#5b9fd9")
+    const high = new Color("#a6e2ff")
+    const circle = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8)
+    const worldPt = (u, y, v, c) => {
+      const [x, z] = room.at(u, v)
+      return [x, y, z, c]
+    }
+    glass.strip(circle, angle => {
+      const sin = Math.sin(angle)
+      const cos = Math.cos(angle)
+      return [0, .5, 1].map(t => {
+        const a = t * Math.PI / 2
+        const r = ribRadius * Math.cos(a)
+        const y = 4.52 + ribRise * Math.sin(a)
+        return worldPt(r * sin, y, center + r * cos, low.clone().lerp(high, t))
+      })
+    }, true)
+  }
 }

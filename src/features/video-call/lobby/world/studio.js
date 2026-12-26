@@ -3,8 +3,8 @@ import { hall, bookshelves, desks, planters, seats, studyTables, studioPlan } fr
 import { createBuilder } from "./builder"
 import { skyColors } from "./sky"
 
-export function build({ dark }) {
-  const builder = createBuilder({ ...skyColors(dark), compact: true })
+export function build() {
+  const builder = createBuilder({ ...skyColors(), compact: true })
   const { box, ball, disk, cone, glow, origin } = builder
   const walnut = "#734434"
   const oak = "#bd7247"

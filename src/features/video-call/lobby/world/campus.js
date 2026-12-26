@@ -1,21 +1,18 @@
 import { createBuilder } from "./builder"
 import { skyColors, sky } from "./sky"
 
-function palette(dark) {
-  return {
-    floor: dark ? "#896253" : "#f7d9ac", edge: dark ? "#634f51" : "#dfba8a",
-    wall: "#fff1d2", wood: "#be7445", teal: "#13756f", accent: "#de5233",
-    light: "#ffdf91", shadow: dark ? "#544451" : "#d7aa7a",
-  }
+const colors = {
+  floor: "#685870", edge: "#4a3f5c",
+  wall: "#eee6ff", wood: "#9c634a", teal: "#167070", accent: "#de5233",
+  light: "#ffdf91", shadow: "#3b324a",
 }
 
 // Each landmark supplies its footprint and draws relative to that same anchor.
-export function campus({ dark, copy }, { spawn, landmarks, decorate, halfWidth: w, halfDepth: d }) {
-  const builder = createBuilder(skyColors(dark))
+export function campus({ copy }, { spawn, landmarks, decorate, halfWidth: w, halfDepth: d }) {
+  const builder = createBuilder(skyColors())
   const { box, glow, origin } = builder
-  const colors = palette(dark)
   const { floor, edge, light } = colors
-  sky(builder, dark)
+  sky(builder)
   box(floor, 0, -.2, 0, w * 2, .4, d * 2)
   // A flush inlay marks the walking limit without putting a wall in the view.
   for (const side of [-1, 1]) {
