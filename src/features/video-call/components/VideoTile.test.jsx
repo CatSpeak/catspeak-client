@@ -1,19 +1,22 @@
 // @vitest-environment happy-dom
 import React, { act, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { ParticipantEvent } from "livekit-client"
+import { ParticipantEvent, RoomEvent } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
+import { NETWORK_QUALITY_TOPIC } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const harness = vi.hoisted(() => ({
   setPinnedParticipantId: vi.fn(),
   pinnedParticipantId: null,
+  lkRoom: null,
 }))
 
 vi.mock("@livekit/components-react", () => ({
   useIsSpeaking: () => false,
+  useMaybeRoomContext: () => harness.lkRoom,
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -86,6 +89,7 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   harness.pinnedParticipantId = null
+  harness.lkRoom = null
   harness.setPinnedParticipantId.mockClear()
 })
 
@@ -218,5 +222,62 @@ describe("VideoTile pin control, network badge & React.memo", () => {
       participant.emit(ParticipantEvent.ConnectionQualityChanged, "excellent")
     })
     expect(container.querySelector('[data-quality="excellent"]')).not.toBeNull()
+  })
+
+  it("updates muted remote VideoTile via catspeak.net.q DataReceived without re-rendering sibling tiles", () => {
+    const roomListeners = new Map()
+    const room = {
+      on: vi.fn((evt, fn) => {
+        if (!roomListeners.has(evt)) roomListeners.set(evt, new Set())
+        roomListeners.get(evt).add(fn)
+      }),
+      off: vi.fn((evt, fn) => {
+        roomListeners.get(evt)?.delete(fn)
+      }),
+      emit(evt, ...args) {
+        for (const fn of Array.from(roomListeners.get(evt) || [])) fn(...args)
+      },
+    }
+    harness.lkRoom = room
+
+    const mutedRemoteA = makeParticipant({
+      identity: "remote-muted-a",
+      name: "Muted A",
+      connectionQuality: "unknown",
+    })
+    const mutedRemoteB = makeParticipant({
+      identity: "remote-muted-b",
+      name: "Muted B",
+      connectionQuality: "unknown",
+    })
+
+    act(() => {
+      renderWithPinContext(
+        <>
+          <VideoTile participant={mutedRemoteA} />
+          <VideoTile participant={mutedRemoteB} />
+        </>,
+      )
+    })
+
+    const spyB = vi.spyOn(mutedRemoteB, "getTrackPublication")
+    spyB.mockClear()
+
+    act(() => {
+      const bytes = new TextEncoder().encode(JSON.stringify({ q: "poor" }))
+      room.emit(
+        RoomEvent.DataReceived,
+        bytes,
+        mutedRemoteA,
+        undefined,
+        NETWORK_QUALITY_TOPIC,
+      )
+    })
+
+    const poorBadge = container.querySelector('[data-quality="poor"]')
+    expect(poorBadge).not.toBeNull()
+    expect(poorBadge.getAttribute("aria-label")).toBe("Muted A: Weak connection")
+    // Sibling tile B stayed memoized and did not re-render
+    expect(spyB).not.toHaveBeenCalled()
   })
 })

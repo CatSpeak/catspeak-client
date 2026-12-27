@@ -91,6 +91,7 @@ import {
   useUplinkGuard,
   applyLiveSenderEncodings,
 } from "@/features/video-call/hooks/useUplinkGuard"
+import { useBroadcastLocalNetworkQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { applyRoomSettingsChanged } from "@/features/video-call/utils/annotationPolicy"
 import {
   moderationNoticeSeverity,
@@ -826,6 +827,8 @@ const GlobalCallContent = ({
     screenShareVideoMode,
     disableVideoEffects: videoCallState.disableAllEffects,
   })
+
+  useBroadcastLocalNetworkQuality(lkRoom)
 
   useEffect(() => {
     setProcessorConstraints((prev) =>
