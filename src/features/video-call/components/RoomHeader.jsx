@@ -18,6 +18,7 @@ import {
 import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi"
 import BugReportModal from "@/features/bug-report/components/BugReportModal"
 import { RoomBadges } from "@/features/rooms"
+import NetworkStatusPopover from "./NetworkStatusPopover"
 import {
   formatLevel,
   formatTopic,
@@ -201,6 +202,7 @@ const RoomHeader = () => {
               </Badge>
             </button>
           )}
+        <NetworkStatusPopover placement="bottom" />
         {/* Desktop action group */}
         <div className="hidden md:flex items-center">
           <IconButton

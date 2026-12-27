@@ -211,6 +211,8 @@ describe("required CatSpeak keys", () => {
       "videoCall.screenShareMode.videoLabel",
       "videoCall.screenShareMode.slidesTooltip",
       "videoCall.screenShareMode.videoTooltip",
+      "videoCall.screenShareMode.settingTitle",
+      "videoCall.screenShareMode.settingDesc",
     ]
     for (const [locale, rooms] of Object.entries({ vi: viRooms, en: enRooms, ja: jaRooms, zh: zhRooms })) {
       for (const key of keys) {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act, useState } from "react"
 import { createRoot } from "react-dom/client"
+import { ParticipantEvent } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 
@@ -38,20 +39,32 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 
 import VideoTile from "./VideoTile"
 
-const makeParticipant = (overrides = {}) => ({
-  identity: "remote-2",
-  name: "Remote Two",
-  isLocal: false,
-  isMicrophoneEnabled: true,
-  isCameraEnabled: false,
-  isScreenShareEnabled: false,
-  metadata: "{}",
-  getTrackPublication: () => undefined,
-  trackPublications: new Map(),
-  on: vi.fn(),
-  off: vi.fn(),
-  ...overrides,
-})
+const makeParticipant = (overrides = {}) => {
+  const listeners = new Map()
+  return {
+    identity: "remote-2",
+    name: "Remote Two",
+    isLocal: false,
+    isMicrophoneEnabled: true,
+    isCameraEnabled: false,
+    isScreenShareEnabled: false,
+    connectionQuality: "unknown",
+    metadata: "{}",
+    getTrackPublication: () => undefined,
+    trackPublications: new Map(),
+    on: vi.fn((evt, fn) => {
+      if (!listeners.has(evt)) listeners.set(evt, new Set())
+      listeners.get(evt).add(fn)
+    }),
+    off: vi.fn((evt, fn) => {
+      listeners.get(evt)?.delete(fn)
+    }),
+    emit(evt, ...args) {
+      for (const fn of Array.from(listeners.get(evt) || [])) fn(...args)
+    },
+    ...overrides,
+  }
+}
 
 const renderWithPinContext = (node) =>
   root.render(
@@ -177,5 +190,33 @@ describe("VideoTile pin control, network badge & React.memo", () => {
 
     expect(container.querySelector('[data-tick="1"]')).not.toBeNull()
     expect(spy).not.toHaveBeenCalled()
+  })
+
+  it("updates NetworkQualityBadge live on ParticipantEvent.ConnectionQualityChanged even without quality prop or after unknown", () => {
+    const participant = makeParticipant({ connectionQuality: "unknown" })
+    act(() => {
+      renderWithPinContext(
+        <VideoTile participant={participant} quality="unknown" />,
+      )
+    })
+
+    expect(container.querySelector('[data-quality="unknown"]')).not.toBeNull()
+
+    act(() => {
+      participant.connectionQuality = "poor"
+      participant.emit(ParticipantEvent.ConnectionQualityChanged, "poor")
+    })
+
+    const poorBadge = container.querySelector('[data-quality="poor"]')
+    expect(poorBadge).not.toBeNull()
+    expect(poorBadge.getAttribute("aria-label")).toBe(
+      "Remote Two: Weak connection",
+    )
+
+    act(() => {
+      participant.connectionQuality = "excellent"
+      participant.emit(ParticipantEvent.ConnectionQualityChanged, "excellent")
+    })
+    expect(container.querySelector('[data-quality="excellent"]')).not.toBeNull()
   })
 })

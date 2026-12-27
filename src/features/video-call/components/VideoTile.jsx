@@ -18,6 +18,7 @@ import {
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
+import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import NetworkQualityBadge from "./NetworkQualityBadge"
 
 /**
@@ -40,6 +41,7 @@ const VideoTileInner = ({
 }) => {
   const { t } = useLanguage()
   const isSpeaking = useIsSpeaking(participant)
+  const effectiveQuality = useParticipantConnectionQuality(participant, quality)
   const pinContext = useContext(VideoTilePinContext)
   const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
   const setPinnedParticipantId = pinContext?.setPinnedParticipantId
@@ -379,7 +381,7 @@ const VideoTileInner = ({
           </div>
 
           <NetworkQualityBadge
-            quality={quality ?? participant.connectionQuality ?? "unknown"}
+            quality={effectiveQuality}
             participantName={displayName}
             className="ml-0.5"
           />

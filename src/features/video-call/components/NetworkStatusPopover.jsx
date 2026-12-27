@@ -18,8 +18,10 @@ const statusPillClass = (status) => {
  * Clickable local network indicator button (>= 44px touch target) that opens
  * a compact Light/Dark popover showing RTT, uplink tier, downlink status,
  * CPU effect throttle notice, and 1-click recovery actions.
+ *
+ * Defaults to `placement="bottom"` (for RoomHeader top bar, opening downward).
  */
-const NetworkStatusPopover = ({ className = "" }) => {
+const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
   const { t } = useLanguage()
   const net = t?.rooms?.videoCall?.network || {}
   const banners = t?.rooms?.videoCall?.banners || {}
@@ -84,6 +86,11 @@ const NetworkStatusPopover = ({ className = "" }) => {
       ? `${Math.round(rttMs)} ms`
       : "—"
 
+  const popoverPositionClass =
+    placement === "top"
+      ? "fixed inset-x-2 bottom-20 mx-auto md:inset-x-auto md:mx-0 md:absolute md:bottom-full md:right-0 md:mb-2"
+      : "fixed inset-x-2 top-14 mx-auto md:inset-x-auto md:mx-0 md:absolute md:top-full md:right-0 md:mt-2"
+
   return (
     <div ref={containerRef} className={`relative shrink-0 ${className}`}>
       <button
@@ -94,13 +101,19 @@ const NetworkStatusPopover = ({ className = "" }) => {
         aria-label={net.buttonLabel || "Network status"}
         title={net.buttonLabel || "Network status"}
         data-testid="network-status-trigger"
-        className={`inline-flex min-h-[44px] min-w-[44px] h-11 w-11 md:h-12 md:w-12 items-center justify-center rounded-full transition-colors cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-600 ${
+        data-placement={placement}
+        className={`inline-flex min-h-[44px] min-w-[44px] h-11 items-center justify-center gap-1.5 rounded-full px-2 transition-colors cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-600 ${
           open
-            ? "bg-cath-red-600 text-white shadow-sm"
-            : "bg-primaryBg hover:bg-[#E6E6E6] text-black dark:bg-[#272727] dark:hover:bg-[#3D3D3D] dark:text-white shadow-sm"
+            ? "bg-neutral-200 dark:bg-[#3D3D3D] text-neutral-900 dark:text-white"
+            : "bg-transparent hover:bg-neutral-200/80 dark:hover:bg-[#3D3D3D] text-gray-700 dark:text-[#AAAAAA]"
         }`}
       >
         <NetworkQualityBadge quality={overallQuality} />
+        {typeof rttMs === "number" && Number.isFinite(rttMs) && (
+          <span className="hidden sm:inline text-[11px] font-medium tabular-nums">
+            {Math.round(rttMs)}ms
+          </span>
+        )}
       </button>
 
       {open && (
@@ -108,7 +121,8 @@ const NetworkStatusPopover = ({ className = "" }) => {
           role="dialog"
           aria-label={net.popoverTitle || "Connection & Media Status"}
           data-testid="network-status-popover"
-          className="fixed inset-x-3 bottom-20 md:inset-x-auto md:absolute md:bottom-full md:right-0 md:mb-2 md:w-80 z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3"
+          data-placement={placement}
+          className={`${popoverPositionClass} md:w-80 max-w-[calc(100vw-1rem)] z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">

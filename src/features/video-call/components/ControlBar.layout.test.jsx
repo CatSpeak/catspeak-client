@@ -64,7 +64,7 @@ vi.mock("./LeaveCallModal", () => ({
   default: () => null,
 }))
 
-describe("ControlBar layout & ADR-0022 controls", () => {
+describe("ControlBar layout", () => {
   let container
   let root
 
@@ -75,7 +75,7 @@ describe("ControlBar layout & ADR-0022 controls", () => {
     contextState.value = {
       micOn: false,
       cameraOn: false,
-      isLocalScreenShare: false,
+      isLocalScreenShare: true,
       isTogglingMic: false,
       isTogglingCam: false,
       isTogglingScreenShare: false,
@@ -109,20 +109,6 @@ describe("ControlBar layout & ADR-0022 controls", () => {
       setShowChat: vi.fn(),
       unreadRoomChat: 0,
       unreadAiChat: 0,
-      screenShareVideoMode: false,
-      setScreenShareVideoMode: vi.fn(),
-      isDownlinkConstrained: false,
-      tabHiddenPaused: false,
-      disableVideoEffects: vi.fn(),
-      uplinkGuard: {
-        tier: 2,
-        rttMs: 145,
-        uplinkStatus: "poor",
-        downlinkStatus: "good",
-        cpuConstrained: true,
-        cameraAutoPaused: true,
-        reEnableCamera: vi.fn(),
-      },
     }
     container = document.createElement("div")
     document.body.appendChild(container)
@@ -182,72 +168,16 @@ describe("ControlBar layout & ADR-0022 controls", () => {
     expect(contextState.roomStateArgs.at(-1)).toEqual({ arg: null, opts: { skip: true } })
   })
 
-  it("opens NetworkStatusPopover with RTT, status, recovery actions, and >=44px touch targets", () => {
+  it("keeps bottom ControlBar clean without screen-share-video-mode-toggle or network-status-trigger", () => {
     act(() => {
       root.render(<ControlBar />)
     })
 
-    const trigger = container.querySelector('[data-testid="network-status-trigger"]')
-    expect(trigger).not.toBeNull()
-    expect(trigger.className).toContain("min-h-[44px]")
-    expect(trigger.className).toContain("min-w-[44px]")
-    expect(trigger.getAttribute("aria-expanded")).toBe("false")
-
-    act(() => {
-      trigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    })
-
-    const popover = container.querySelector('[data-testid="network-status-popover"]')
-    expect(popover).not.toBeNull()
-    expect(trigger.getAttribute("aria-expanded")).toBe("true")
     expect(
-      popover.querySelector('[data-testid="network-rtt-value"]').textContent,
-    ).toBe("145 ms")
-    expect(popover.textContent).toContain("Tier 2")
-
-    const buttons = Array.from(popover.querySelectorAll("button"))
-    const disableBtn = buttons.find((b) =>
-      b.textContent.includes("Disable effects"),
-    )
-    const reEnableBtn = buttons.find((b) =>
-      b.textContent.includes("Re-enable camera"),
-    )
-    expect(disableBtn).toBeTruthy()
-    expect(disableBtn.className).toContain("min-h-[44px]")
-    expect(reEnableBtn).toBeTruthy()
-    expect(reEnableBtn.className).toContain("min-h-[44px]")
-
-    act(() => {
-      disableBtn.click()
-      reEnableBtn.click()
-    })
-    expect(contextState.value.disableVideoEffects).toHaveBeenCalled()
-    expect(contextState.value.uplinkGuard.reEnableCamera).toHaveBeenCalled()
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
-    })
-    expect(
-      container.querySelector('[data-testid="network-status-popover"]'),
+      container.querySelector('[data-testid="screen-share-video-mode-toggle"]'),
     ).toBeNull()
-  })
-
-  it("renders >=44px screen-share video-mode toggle and calls setScreenShareVideoMode", () => {
-    contextState.value.isLocalScreenShare = true
-    act(() => {
-      root.render(<ControlBar />)
-    })
-
-    const toggle = container.querySelector(
-      '[data-testid="screen-share-video-mode-toggle"]',
-    )
-    expect(toggle).not.toBeNull()
-    expect(toggle.className).toContain("min-h-[44px]")
-    expect(toggle.getAttribute("aria-pressed")).toBe("false")
-
-    act(() => {
-      toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    })
-    expect(contextState.value.setScreenShareVideoMode).toHaveBeenCalledWith(true)
+    expect(
+      container.querySelector('[data-testid="network-status-trigger"]'),
+    ).toBeNull()
   })
 })

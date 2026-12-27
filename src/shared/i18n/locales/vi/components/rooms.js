@@ -618,6 +618,9 @@ export default {
       videoLabel: "Video (15 fps)",
       slidesTooltip: "Chế độ Slide (8 fps chữ sắc nét)",
       videoTooltip: "Chế độ Video (15 fps chuyển động mượt)",
+      settingTitle: "Tối ưu chia sẻ màn hình cho video (15 fps)",
+      settingDesc:
+        "Ưu tiên chuyển động mượt 15 fps thay vì 8 fps chữ sắc nét khi chia sẻ video hoặc hoạt ảnh.",
     },
     pipFallback:
       "Trình duyệt đã chặn Hình trong Hình — đang hiển thị trình phát mini trong ứng dụng.",

@@ -639,6 +639,9 @@ export default {
       videoLabel: "Video (15 fps)",
       slidesTooltip: "Slides mode (8 fps crisp text)",
       videoTooltip: "Video mode (15 fps smooth motion)",
+      settingTitle: "Optimize screen sharing for video (15 fps)",
+      settingDesc:
+        "Use 15 fps smooth motion instead of 8 fps crisp slides when sharing video or animations.",
     },
     pipFallback:
       "Picture-in-Picture is blocked by your browser — showing the in-app mini player instead.",

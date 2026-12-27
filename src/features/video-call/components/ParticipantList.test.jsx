@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
+import { ParticipantEvent } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -145,6 +146,38 @@ describe("ParticipantList ADR-0022", () => {
     const poorBadge = container.querySelector('[data-quality="poor"]')
     expect(poorBadge).not.toBeNull()
     expect(poorBadge.getAttribute("aria-label")).toBe("Student: Weak")
+  })
+
+  it("updates participant row badge live when ParticipantEvent.ConnectionQualityChanged fires after unknown", () => {
+    const listeners = new Map()
+    const remote = harness.context.participants[1]
+    remote.connectionQuality = "unknown"
+    remote.on = vi.fn((evt, fn) => {
+      if (!listeners.has(evt)) listeners.set(evt, new Set())
+      listeners.get(evt).add(fn)
+    })
+    remote.off = vi.fn((evt, fn) => {
+      listeners.get(evt)?.delete(fn)
+    })
+
+    act(() => {
+      root.render(<ParticipantList />)
+    })
+
+    expect(container.querySelector('[data-quality="unknown"]')).not.toBeNull()
+
+    act(() => {
+      remote.connectionQuality = "lost"
+      for (const fn of Array.from(
+        listeners.get(ParticipantEvent.ConnectionQualityChanged) || [],
+      )) {
+        fn("lost")
+      }
+    })
+
+    const lostBadge = container.querySelector('[data-quality="lost"]')
+    expect(lostBadge).not.toBeNull()
+    expect(lostBadge.getAttribute("aria-label")).toBe("Student: Lost")
   })
 
   it("skips queries when apiRoomId is missing on a class-<id> route", () => {

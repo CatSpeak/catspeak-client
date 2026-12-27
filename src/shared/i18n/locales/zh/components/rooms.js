@@ -597,6 +597,9 @@ export default {
       videoLabel: "视频 (15 fps)",
       slidesTooltip: "幻灯片模式 (8 fps 清晰文字)",
       videoTooltip: "视频模式 (15 fps 流畅动态)",
+      settingTitle: "针对视频优化屏幕共享 (15 fps)",
+      settingDesc:
+        "共享视频或动画时使用 15 fps 流畅动态，而非 8 fps 清晰文字模式。",
     },
     pipFallback: "浏览器已阻止画中画 —— 正在显示应用内迷你播放器。",
     pipNotAvailable: "当前环境不支持画中画。",

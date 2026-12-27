@@ -6,6 +6,8 @@ import {
   Volume2,
   VolumeX,
   Pencil,
+  Film,
+  Presentation,
 } from "lucide-react"
 import Slider from "@/shared/components/ui/Slider"
 
@@ -16,7 +18,7 @@ import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCal
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
-import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
+import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import NetworkQualityBadge from "./NetworkQualityBadge"
 import {
   useGetRoomCoHostQuery,
@@ -117,13 +119,12 @@ const ScreenShareTile = ({
     apiRoomId: contextApiRoomId,
     id: roomId,
     screenShareSelection,
+    screenShareVideoMode = false,
+    setScreenShareVideoMode,
   } = useGlobalVideoCall()
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
-  const qualities = useParticipantConnectionQualities(lkRoom)
-  const presenterQuality = participant?.identity
-    ? qualities[participant.identity]
-    : undefined
+  const presenterQuality = useParticipantConnectionQuality(participant)
   const isPresenterDegraded =
     presenterQuality === "poor" || presenterQuality === "lost"
 
@@ -552,6 +553,54 @@ const ScreenShareTile = ({
               </div>
             )}
           </div>
+
+          {isLocal &&
+            !isPiP &&
+            typeof setScreenShareVideoMode === "function" && (
+              <button
+                type="button"
+                data-testid="screen-share-video-mode-toggle"
+                aria-pressed={Boolean(screenShareVideoMode)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setScreenShareVideoMode(!screenShareVideoMode)
+                }}
+                title={
+                  screenShareVideoMode
+                    ? t.rooms?.videoCall?.screenShareMode?.videoTooltip ||
+                      "Video mode (15 fps smooth motion)"
+                    : t.rooms?.videoCall?.screenShareMode?.slidesTooltip ||
+                      "Slides mode (8 fps crisp text)"
+                }
+                aria-label={
+                  screenShareVideoMode
+                    ? t.rooms?.videoCall?.screenShareMode?.videoLabel ||
+                      "Video (15 fps)"
+                    : t.rooms?.videoCall?.screenShareMode?.slidesLabel ||
+                      "Slides (8 fps)"
+                }
+                className={`inline-flex h-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium text-white backdrop-blur-sm transition-colors cursor-pointer ${
+                  screenShareVideoMode
+                    ? "bg-cath-red-600/90 hover:bg-cath-red-700"
+                    : "bg-black/40 hover:bg-black/60"
+                }`}
+              >
+                {screenShareVideoMode ? (
+                  <Film size={15} aria-hidden="true" />
+                ) : (
+                  <Presentation size={15} aria-hidden="true" />
+                )}
+                {hasRoomForLabelText && (
+                  <span>
+                    {screenShareVideoMode
+                      ? t.rooms?.videoCall?.screenShareMode?.videoLabel ||
+                        "Video (15 fps)"
+                      : t.rooms?.videoCall?.screenShareMode?.slidesLabel ||
+                        "Slides (8 fps)"}
+                  </span>
+                )}
+              </button>
+            )}
 
           {!isLocal && (
             <div ref={volumeControlRef} className="relative shrink-0">

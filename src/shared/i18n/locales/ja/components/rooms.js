@@ -616,6 +616,9 @@ export default {
       videoLabel: "動画 (15 fps)",
       slidesTooltip: "スライドモード (8 fps 文字くっきり)",
       videoTooltip: "動画モード (15 fps 滑らか)",
+      settingTitle: "画面共有を動画向けに最適化 (15 fps)",
+      settingDesc:
+        "動画やアニメーションを共有する際、8 fps の鮮明表示ではなく 15 fps の滑らかな動きを優先します。",
     },
     pipFallback:
       "ブラウザがピクチャーインピクチャーをブロックしました — アプリ内ミニプレーヤーを表示します。",

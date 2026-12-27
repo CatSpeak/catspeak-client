@@ -14,6 +14,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import Avatar from "@/shared/components/ui/Avatar"
 import { ParticipantActionPopover } from "./ParticipantActionPopover"
 import NetworkQualityBadge from "./NetworkQualityBadge"
+import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
@@ -37,6 +38,10 @@ const ParticipantItem = ({
     restrictionByAccountId,
   } = useVideoCallContext()
   const isSpeaking = useIsSpeaking(participant)
+  const effectiveQuality = useParticipantConnectionQuality(
+    participant,
+    networkQuality,
+  )
   const prefersReducedMotion = useReducedMotion()
   const pl = t.rooms.videoCall.participantList
 
@@ -195,7 +200,7 @@ const ParticipantItem = ({
         <VideoOff size={18} />,
       )}
       <NetworkQualityBadge
-        quality={networkQuality ?? participant.connectionQuality ?? "unknown"}
+        quality={effectiveQuality}
         participantName={name}
         className="ml-0.5"
       />
