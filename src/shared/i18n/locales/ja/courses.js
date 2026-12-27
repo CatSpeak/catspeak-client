@@ -665,6 +665,9 @@ export default {
   },
   classDetail: {
     activeCourse: "アクティブコース",
+    openInSeparateWindow: "別ウィンドウで開く",
+    popOutClassroomTooltip: "CatSpeak Desktop の別ウィンドウでクラスルームを開きます",
+    returnToActiveClassroom: "開いているクラスルームに戻る",
     overview: "概要",
     members: "メンバー",
     feed: "フィード",
@@ -1157,6 +1160,7 @@ export default {
     noResults: "クラスが見つかりません。",
   },
   student: {
+    openInSeparateWindow: "別ウィンドウで開く",
     verifiedTeacher: "本人確認済み",
     noClassesBadge: "クラス未定 / 近日開講",
     teacherPreviewNotice: "講師としてこのクラスをプレビューしています。一部の受講者向け操作は制限される場合があります。",

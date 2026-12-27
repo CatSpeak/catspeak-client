@@ -20,6 +20,7 @@ const ModalContent = ({
   onClose,
   children,
   className = "",
+  overlayClassName = "",
   headerClassName = "flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-5 py-4 dark:border-[#2E2E2E] sm:px-6",
   title,
   description,
@@ -107,7 +108,7 @@ const ModalContent = ({
   return (
     <motion.div
       {...{ [CAPTURE_IGNORE_ATTR]: "true" }}
-      className={`fixed inset-0 z-[1300] flex items-center justify-center ${fullScreenOnMobile ? "p-0 md:p-4" : "p-4"}`}
+      className={`fixed inset-0 ${/(^|\s)z-/.test(overlayClassName) ? "" : "z-[1300]"} flex items-center justify-center ${fullScreenOnMobile ? "p-0 md:p-4" : "p-4"} ${overlayClassName}`}
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}

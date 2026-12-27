@@ -138,6 +138,35 @@ export default {
   googleLoginFailed: "Google sign-in failed. Please try again.",
   googleTokenInvalid: "Google authentication failed.",
   googleAccountLocked: "This Google account has been locked.",
+  googleContinueInBrowser: "Continue with Google in browser",
+  googleBrowserHint:
+    "Opens your default browser for secure Google sign-in, then returns to CatSpeak Desktop.",
+  googleBrowserUnavailable:
+    "Please update CatSpeak Desktop to the latest version to sign in with Google.",
+  desktopLogin: {
+    badge: "DESKTOP",
+    title: "Sign in to CatSpeak Desktop",
+    subtitle:
+      "Complete Google sign-in in your browser to continue in CatSpeak Desktop.",
+    signedInAs: "Signed in as {{name}}",
+    roleTeacher: "Teacher",
+    roleStudent: "Student",
+    continueToDesktop: "Continue to CatSpeak Desktop",
+    generatingCode: "Preparing secure desktop handoff...",
+    useAnotherAccount: "Use another account",
+    handedOffTitle: "Opening CatSpeak Desktop...",
+    handedOffSubtitle:
+      "Your browser has handed your session to CatSpeak Desktop. You can return to the app now.",
+    openAgain: "Open CatSpeak Desktop again",
+    codeFailed:
+      "Could not generate a handoff code for CatSpeak Desktop. Please try again.",
+    rateLimited:
+      "Too many sign-in attempts. Please wait a minute and try again.",
+    disabled:
+      "CatSpeak Desktop sign-in is temporarily disabled. Please try again later.",
+    releaseUnavailable:
+      "Could not determine which CatSpeak Desktop app to open. Please refresh and try again.",
+  },
   serverConnectionRestored: "Server connection restored!",
   emailOptIn: "I want to receive email notifications & news updates from CatSpeak",
   ageRequirementNotMet: "You do not meet the minimum age requirement.",

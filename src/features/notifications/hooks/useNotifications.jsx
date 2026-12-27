@@ -25,23 +25,86 @@ import toast from "react-hot-toast";
 import { resolveNotification } from "../config/notificationTypeConfig";
 import { sanitizeSafeRelativePath } from "@/store/api/teacherTrustApi";
 
+const syncDesktopUnreadBadge = (count) => {
+  if (typeof window === "undefined") return;
+  const bridge = window.catspeakDesktop;
+  if (!bridge) return;
+  const clamped = Number.isFinite(count) ? Math.max(0, Math.min(999, Math.floor(count))) : 0;
+  try {
+    if (typeof bridge.notifications?.setUnreadCount === "function") {
+      Promise.resolve(bridge.notifications.setUnreadCount(clamped)).catch(() => {});
+    } else if (typeof bridge.app?.setBadgeCount === "function") {
+      Promise.resolve(bridge.app.setBadgeCount(clamped)).catch(() => {});
+    }
+  } catch {
+    // Ignore desktop IPC badge errors.
+  }
+};
+
+const showDesktopNotificationIfInactive = ({ title, body, routePath, tag }) => {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const showFn = window.catspeakDesktop?.notifications?.show;
+  if (typeof showFn !== "function") return;
+  const isInactive =
+    document.hidden === true ||
+    (typeof document.hasFocus === "function" && !document.hasFocus());
+  if (!isInactive) return;
+
+  const payload = {
+    title: String(title || ""),
+    body: String(body || ""),
+    ...(routePath ? { routePath } : {}),
+    ...(tag ? { tag: String(tag) } : {}),
+  };
+
+  try {
+    Promise.resolve(showFn(payload))
+      .then((res) => {
+        if (
+          payload.routePath &&
+          res &&
+          res.ok === false &&
+          res.error === "INVALID_ROUTE_PATH"
+        ) {
+          const { routePath: _ignored, ...fallbackPayload } = payload;
+          return Promise.resolve(showFn(fallbackPayload)).catch(() => {});
+        }
+        return undefined;
+      })
+      .catch(() => {});
+  } catch {
+    // Best-effort OS notification.
+  }
+};
+
 export function useNotifications() {
   const dispatch = useDispatch();
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifState, setNotifState] = useState({
+    token: null,
+    notifications: [],
+    unreadCount: 0,
+  });
   const { token } = useAuth();
   const { t } = useLanguage();
   const subscribeTime = useRef(null);
+
+  const notifications =
+    token && notifState.token === token ? notifState.notifications : [];
+  const unreadCount =
+    token && notifState.token === token ? notifState.unreadCount : 0;
 
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
 
+  // Sync unread count to Catspeak Desktop Dock/Taskbar badge (resets to 0 on logout).
+  useEffect(() => {
+    syncDesktopUnreadBadge(unreadCount);
+  }, [unreadCount]);
+
   useEffect(() => {
     if (!token) {
-      setNotifications([]);
-      setUnreadCount(0);
       return;
     }
 
@@ -54,8 +117,6 @@ export function useNotifications() {
     let sessionReady = false;
     let expectedUid = null;
 
-    setNotifications([]);
-    setUnreadCount(0);
     subscribeTime.current = null;
 
     const cleanupSnapshots = () => {
@@ -95,7 +156,11 @@ export function useNotifications() {
             return resolveNotification(raw, tRef.current);
           });
 
-          setNotifications(items);
+          setNotifState((prev) => ({
+            token,
+            notifications: items,
+            unreadCount: prev.token === token ? prev.unreadCount : 0,
+          }));
 
           const cutoff = subscribeTime.current;
 
@@ -144,6 +209,26 @@ export function useNotifications() {
               );
             }
 
+            const resolvedTitle =
+              resolved.resolvedTitle ||
+              tRef.current.header?.newNotificationTitle ||
+              "Thông báo mới";
+            const resolvedBody =
+              resolved.resolvedBody ||
+              tRef.current.header?.newNotificationBody ||
+              "Bạn có một thông báo mới cần xem.";
+            const safeActionUrl = sanitizeSafeRelativePath(
+              resolved.resolvedUrl,
+              null,
+            );
+
+            showDesktopNotificationIfInactive({
+              title: resolvedTitle,
+              body: resolvedBody,
+              routePath: safeActionUrl,
+              tag: change.doc.id,
+            });
+
             toast.custom(
               (toastObj) => (
                 <div
@@ -154,12 +239,8 @@ export function useNotifications() {
                       updateDoc(change.doc.ref, { isRead: true });
                     }
 
-                    const safeUrl = sanitizeSafeRelativePath(
-                      resolved.resolvedUrl,
-                      null,
-                    );
-                    if (safeUrl) {
-                      window.location.href = safeUrl;
+                    if (safeActionUrl) {
+                      window.location.href = safeActionUrl;
                     }
                   }}
                   className="flex cursor-pointer items-start gap-3 rounded-lg bg-white dark:bg-[#1A1A1A] p-4 shadow-lg ring-1 ring-black/5 dark:ring-white/10 border border-transparent dark:border-[#3F3F3F]"
@@ -172,15 +253,11 @@ export function useNotifications() {
 
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-gray-900 dark:text-white">
-                      {resolved.resolvedTitle ||
-                        tRef.current.header?.newNotificationTitle ||
-                        "Thông báo mới"}
+                      {resolvedTitle}
                     </p>
 
                     <p className="mt-0.5 text-xs text-gray-500 dark:text-neutral-400">
-                      {resolved.resolvedBody ||
-                        tRef.current.header?.newNotificationBody ||
-                        "Bạn có một thông báo mới cần xem."}
+                      {resolvedBody}
                     </p>
                   </div>
                 </div>
@@ -195,7 +272,11 @@ export function useNotifications() {
         query(notifRef, where("isRead", "==", false)),
         (snapshot) => {
           if (cancelled) return;
-          setUnreadCount(snapshot.size);
+          setNotifState((prev) => ({
+            token,
+            notifications: prev.token === token ? prev.notifications : [],
+            unreadCount: snapshot.size,
+          }));
         },
       );
     };

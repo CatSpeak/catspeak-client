@@ -504,6 +504,7 @@ export default {
     title: "Signing you in to Catspeak Desktop",
     exchanging: "Validating your one-time launch code...",
     redirecting: "Verified. Taking you to the room...",
+    redirectingApp: "Verified. Opening CatSpeak Desktop...",
     invalidTitle: "This link can't be used",
     invalidMessage:
       "The launch code is missing or malformed. Go back to the room and choose “Open Catspeak Desktop” to create a new one.",
@@ -528,6 +529,8 @@ export default {
       "The room owner hasn't been enabled for Catspeak Desktop yet. You can still join the room in your web browser.",
     openWebRoom: "Open the room in a web browser",
     retry: "Try again",
+    trySignInAgain: "Try signing in again",
+    backToLogin: "Back to login",
     backToRoom: "Back to the room on web",
     backToHome: "Back to the community",
     newCodeHint:
@@ -542,6 +545,10 @@ export default {
     joinOnWeb: "Join on browser",
     goBack: "Go back",
     slowCheckMessage: "This is taking longer than usual. You can keep waiting or choose an option below.",
+    classroomWindowActiveTitle: "Classroom is open in a separate window",
+    classroomWindowActiveMessage:
+      "Your live classroom is already running in the CatSpeak Desktop classroom window.",
+    returnToActiveClassroom: "Return to active classroom",
   },
   waitingScreen: {
     backToCommunity: "Back",

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react"
+import React, { useMemo, useRef, useState } from "react"
 import ClassInfoSection from "../checkout-class/components/ClassInfoSection"
 import LearnerSection from "../checkout-class/components/LearnerSection"
 import CheckoutVouchers from "../checkout-class/components/CheckoutVouchers"
@@ -45,6 +45,13 @@ import {
   VOUCHER_CODE_PREFIX,
 } from "../utils/billingErrorCodes"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge"
+import {
+  buildDesktopPaymentReturnUrls,
+  extractOrderCode,
+  launchPayOsCheckout,
+} from "../utils/desktopPayment"
+import DesktopPaymentWaitingModal from "../components/DesktopPaymentWaitingModal"
 
 const EMPTY_VOUCHER_DATA = {
   availableVouchers: [],
@@ -76,11 +83,15 @@ const CheckoutClassPage = () => {
   } = useGetFriendsQuery(currentAccountId, {
     skip: !currentAccountId,
   })
-  const friendsList = Array.isArray(friendsData)
-    ? friendsData
-    : Array.isArray(friendsData?.data)
-      ? friendsData.data
-      : []
+  const friendsList = useMemo(
+    () =>
+      Array.isArray(friendsData)
+        ? friendsData
+        : Array.isArray(friendsData?.data)
+          ? friendsData.data
+          : [],
+    [friendsData],
+  )
 
   const showNoFriends =
     isFriendsSuccess &&
@@ -168,6 +179,7 @@ const CheckoutClassPage = () => {
   const [selectedVouchers, setSelectedVouchers] = useState([])
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false)
   const [conflictClasses, setConflictClasses] = useState(null)
+  const [desktopPaymentState, setDesktopPaymentState] = useState(null)
 
   // Fetch Class Detail
   const {
@@ -453,7 +465,14 @@ const CheckoutClassPage = () => {
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
         const isAppClient = new URLSearchParams(location.search).get("client") === "app"
+        const isDesktopPayment = isCatspeakDesktop() && !isAppClient
         const appResultBase = `${window.location.origin}/billing/result?client=app`
+        const desktopReturnUrls = isDesktopPayment
+          ? buildDesktopPaymentReturnUrls({
+              origin: window.location.origin,
+              returnTo: `/workspace/learning/class/${classId}`,
+            })
+          : null
         const result = await checkout({
           idempotencyKey,
           paymentType: "ClassEnrollment",
@@ -465,8 +484,16 @@ const CheckoutClassPage = () => {
           expectedTotalDiscountVnd,
           confirmScheduleConflict,
           pendingClassData: "",
-          returnUrl: isAppClient ? appResultBase : `${window.location.origin}/workspace/learning/class/${classId}`,
-          cancelUrl: isAppClient ? `${appResultBase}&cancel=true` : window.location.origin + window.location.pathname,
+          returnUrl: isAppClient
+            ? appResultBase
+            : desktopReturnUrls
+              ? desktopReturnUrls.returnUrl
+              : `${window.location.origin}/workspace/learning/class/${classId}`,
+          cancelUrl: isAppClient
+            ? `${appResultBase}&cancel=true`
+            : desktopReturnUrls
+              ? desktopReturnUrls.cancelUrl
+              : window.location.origin + window.location.pathname,
           planId: 0,
         }).unwrap()
 
@@ -484,9 +511,14 @@ const CheckoutClassPage = () => {
           toast.success(
             tc.redirecting || "Đang chuyển hướng đến trang thanh toán...",
           )
-          window.location.assign(checkoutUrl)
+          await launchPayOsCheckout({
+            checkoutUrl,
+            orderCode: extractOrderCode(resultPayload),
+            isAppClient,
+            onDesktopPending: setDesktopPaymentState,
+          })
         } else if (isAppClient) {
-          navigate("/billing/result?client=app&free=1")  
+          navigate("/billing/result?client=app&free=1")
         } else {
           toast.success(tc.paymentSuccess)
           navigate(`/workspace/learning/class/${classId}`)
@@ -623,6 +655,24 @@ const CheckoutClassPage = () => {
           handleCheckout(true)
         }}
       />
+
+      {desktopPaymentState && (
+        <DesktopPaymentWaitingModal
+          open
+          checkoutUrl={desktopPaymentState.checkoutUrl}
+          orderCode={desktopPaymentState.orderCode}
+          onClose={() => setDesktopPaymentState(null)}
+          onPaid={() => {
+            setDesktopPaymentState(null)
+            toast.success(tc.paymentSuccess)
+            navigate(`/workspace/learning/class/${classId}`)
+          }}
+          onManualVerify={() => {
+            setDesktopPaymentState(null)
+            navigate(`/workspace/learning/class/${classId}`)
+          }}
+        />
+      )}
     </>
   )
 }

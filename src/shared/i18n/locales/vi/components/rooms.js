@@ -481,6 +481,7 @@ export default {
     title: "Đang đăng nhập vào Catspeak Desktop",
     exchanging: "Đang xác thực mã bàn giao một lần...",
     redirecting: "Đã xác thực. Đang chuyển bạn vào phòng...",
+    redirectingApp: "Đã xác thực. Đang mở CatSpeak Desktop...",
     invalidTitle: "Liên kết không hợp lệ",
     invalidMessage:
       "Mã bàn giao bị thiếu hoặc không đúng định dạng. Hãy quay lại phòng và bấm “Mở Catspeak Desktop” để tạo mã mới.",
@@ -505,6 +506,8 @@ export default {
       "Chủ phòng chưa được mở tính năng Catspeak Desktop. Bạn vẫn có thể tham gia phòng bằng trình duyệt web.",
     openWebRoom: "Mở phòng trên trình duyệt web",
     retry: "Thử lại",
+    trySignInAgain: "Thử đăng nhập lại",
+    backToLogin: "Quay lại đăng nhập",
     backToRoom: "Quay về phòng trên web",
     backToHome: "Về trang cộng đồng",
     newCodeHint:
@@ -519,6 +522,10 @@ export default {
     joinOnWeb: "Tham gia trên trình duyệt",
     goBack: "Quay lại",
     slowCheckMessage: "Quá trình kiểm tra mất nhiều thời gian hơn bình thường. Bạn có thể tiếp tục chờ hoặc chọn một tùy chọn bên dưới.",
+    classroomWindowActiveTitle: "Lớp học đang mở ở cửa sổ riêng",
+    classroomWindowActiveMessage:
+      "Phòng học trực tuyến của bạn đang chạy trong cửa sổ lớp học của CatSpeak Desktop.",
+    returnToActiveClassroom: "Quay lại lớp học đang mở",
   },
   waitingScreen: {
     backToCommunity: "Quay lại",

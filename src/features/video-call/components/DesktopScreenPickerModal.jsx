@@ -28,6 +28,7 @@ const DesktopScreenPickerModal = ({
   isPending = false,
   onRefresh,
   onOpenPermissionSettings,
+  overlayClassName = "",
   t,
 }) => {
   const pickerT = t?.rooms?.videoCall?.screenShare?.picker || {}
@@ -90,6 +91,7 @@ const DesktopScreenPickerModal = ({
       showCloseButton={!isPending}
       title={pickerT.title || "Choose what to share"}
       description={pickerT.description || "Pick a screen or a single window."}
+      overlayClassName={overlayClassName}
       className="w-full md:max-w-[720px]"
       bodyClassName="px-4 pb-1"
       footerClassName="p-4"

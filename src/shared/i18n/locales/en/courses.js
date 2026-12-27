@@ -666,6 +666,9 @@ export default {
   },
   classDetail: {
     activeCourse: "ACTIVE COURSE",
+    openInSeparateWindow: "Open in separate window",
+    popOutClassroomTooltip: "Opens classroom in a separate CatSpeak Desktop window",
+    returnToActiveClassroom: "Return to active classroom",
     overview: "Overview",
     members: "Members",
     feed: "Feed",
@@ -1158,6 +1161,7 @@ export default {
     noResults: "No classes found.",
   },
   student: {
+    openInSeparateWindow: "Open in separate window",
     verifiedTeacher: "Identity verified",
     noClassesBadge: "No classes yet / Coming soon",
     teacherPreviewNotice:

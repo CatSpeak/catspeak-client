@@ -1,14 +1,21 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   HANDOFF_ERROR_KINDS,
+  HANDOFF_PURPOSES,
+  buildAuthHandoffDeepLink,
   buildHandoffDeepLink,
   classifyHandoffError,
   getHandoffErrorMeta,
   isRetryableHandoffError,
   parseHandoffSearch,
+  resolveHandoffRedirectPath,
   runHandoffExchangeOnce,
 } from "./desktopHandoff.js"
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe("buildHandoffDeepLink", () => {
   it("uses the production scheme from the release payload", () => {
@@ -54,9 +61,11 @@ describe("parseHandoffSearch", () => {
     expect(
       parseHandoffSearch("?code=abc123&roomId=room_1&lang=en"),
     ).toEqual({
+      purpose: HANDOFF_PURPOSES.room,
       code: "abc123",
       roomId: "room_1",
       lang: "en",
+      nextPath: null,
       valid: true,
       error: null,
     })
@@ -111,12 +120,117 @@ describe("parseHandoffSearch", () => {
 
   it("handles an empty query string", () => {
     expect(parseHandoffSearch("")).toMatchObject({
+      purpose: HANDOFF_PURPOSES.room,
       code: "",
       roomId: "",
       lang: "vi",
+      nextPath: null,
       valid: false,
       error: "missingCode",
     })
+  })
+
+  it("parses purpose=auth with and without a valid next path", () => {
+    expect(
+      parseHandoffSearch(
+        "?purpose=auth&code=auth-code-1&lang=vi&next=%2Fworkspace%2Fdashboard%2F",
+      ),
+    ).toEqual({
+      purpose: HANDOFF_PURPOSES.auth,
+      code: "auth-code-1",
+      roomId: "",
+      lang: "vi",
+      nextPath: "/workspace/dashboard",
+      valid: true,
+      error: null,
+    })
+
+    expect(parseHandoffSearch("?purpose=auth&code=auth-code-2&lang=en")).toEqual(
+      {
+        purpose: HANDOFF_PURPOSES.auth,
+        code: "auth-code-2",
+        roomId: "",
+        lang: "en",
+        nextPath: null,
+        valid: true,
+        error: null,
+      },
+    )
+  })
+
+  it("fails closed on invalid next path, unexpected roomId, or unknown purpose", () => {
+    expect(
+      parseHandoffSearch("?purpose=auth&code=abc&lang=vi&next=//evil.com"),
+    ).toMatchObject({
+      valid: false,
+      error: "invalidNextPath",
+    })
+    expect(
+      parseHandoffSearch("?purpose=auth&code=abc&lang=vi&roomId=room_1"),
+    ).toMatchObject({
+      valid: false,
+      error: "unexpectedRoomId",
+    })
+    expect(
+      parseHandoffSearch("?purpose=weird&code=abc&lang=vi"),
+    ).toMatchObject({
+      valid: false,
+      error: "invalidPurpose",
+    })
+  })
+})
+
+describe("buildAuthHandoffDeepLink & resolveHandoffRedirectPath", () => {
+  it("builds auth deep link when scheme is valid and fails closed when absent", () => {
+    vi.stubEnv("VITE_DESKTOP_PROTOCOL", "")
+    expect(
+      buildAuthHandoffDeepLink({
+        release: { protocolScheme: "catspeak-staging" },
+        lang: "vi",
+        code: "c-1",
+        nextPath: "/workspace/dashboard",
+      }),
+    ).toBe(
+      "catspeak-staging://auth?code=c-1&lang=vi&next=%2Fworkspace%2Fdashboard",
+    )
+
+    expect(
+      buildAuthHandoffDeepLink({
+        release: null,
+        lang: "vi",
+        code: "c-1",
+      }),
+    ).toBeNull()
+  })
+
+  it("resolves redirect path for room, explicit auth nextPath, Teacher, and Student", () => {
+    expect(
+      resolveHandoffRedirectPath(
+        { purpose: "room", roomId: "class-42", lang: "en" },
+        {},
+      ),
+    ).toBe("/en/meet/class-42")
+
+    expect(
+      resolveHandoffRedirectPath(
+        { purpose: "auth", lang: "vi", nextPath: "/chat/10" },
+        { accountType: "Student" },
+      ),
+    ).toBe("/chat/10")
+
+    expect(
+      resolveHandoffRedirectPath(
+        { purpose: "auth", lang: "vi", nextPath: null },
+        { user: { accountType: "Teacher" } },
+      ),
+    ).toBe("/workspace/dashboard")
+
+    expect(
+      resolveHandoffRedirectPath(
+        { purpose: "auth", lang: "ja", nextPath: null },
+        { user: { accountType: "Student" } },
+      ),
+    ).toBe("/ja/community")
   })
 })
 

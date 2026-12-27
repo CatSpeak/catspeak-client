@@ -22,6 +22,8 @@ import {
   getMemberId,
 } from "../utils/courseUtils"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
+import { openDesktopClassroom } from "@/features/video-call/utils/desktopBridge"
+import { useDesktopClassroomState } from "@/features/video-call/hooks/useDesktopClassroomState"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 
@@ -147,6 +149,25 @@ const ClassDetailPage = () => {
       startTime: ns.rawStartTime || ns.startTime,
       endTime: ns.rawEndTime || ns.endTime,
       isCancelled: ns.isCancelled === true,
+    })
+  }
+
+  const {
+    canPopOutClassroom,
+    isClassroomOpenForRoom,
+    focusClassroom,
+    refreshState: refreshClassroomState,
+  } = useDesktopClassroomState(id ? `class-${id}` : "")
+
+  const handleJoinClassRoom = () => {
+    if (!id) return
+    const langCode = getClassLanguageCode(classData?.language) || "en"
+    void openDesktopClassroom({
+      roomId: `class-${id}`,
+      langCode,
+      navigate,
+    }).then(() => {
+      if (canPopOutClassroom) void refreshClassroomState()
     })
   }
 
@@ -326,7 +347,39 @@ const ClassDetailPage = () => {
               {classData.name || "Chi tiết lớp học"}
             </h1>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {isClassroomOpenForRoom ? (
+                <button
+                  type="button"
+                  onClick={focusClassroom}
+                  title={
+                    cd.popOutClassroomTooltip ||
+                    "Opens classroom in a separate window"
+                  }
+                  className="h-10 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
+                >
+                  <Video size={14} className="text-white" />
+                  <span>
+                    {cd.returnToActiveClassroom || "Return to active classroom"}
+                  </span>
+                </button>
+              ) : canPopOutClassroom ? (
+                <button
+                  type="button"
+                  onClick={handleJoinClassRoom}
+                  title={
+                    cd.popOutClassroomTooltip ||
+                    "Opens classroom in a separate window"
+                  }
+                  className="h-10 px-5 bg-white dark:bg-[#1A1A1A] border border-border dark:border-[#3F3F3F] text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-[#272727] font-bold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
+                >
+                  <Video size={14} className="text-[#990011] dark:text-[#FF6B6B]" />
+                  <span>
+                    {cd.openInSeparateWindow || "Open in separate window"}
+                  </span>
+                </button>
+              ) : null}
+
               {/* Trò chuyện button */}
               <button
                 type="button"
@@ -402,11 +455,7 @@ const ClassDetailPage = () => {
             gradeAssignmentLabel={c.gradeAssignment || "Grade homework"}
             giveFeedbackLabel={c.giveFeedback || "Give feedback"}
             prepareLessonLabel={c.prepareLesson || "Prepare lesson plan"}
-            onJoinRoom={() =>
-              navigate(
-                `/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`,
-              )
-            }
+            onJoinRoom={handleJoinClassRoom}
             onTaskAction={() => navigate("/workspace/teaching-tasks")}
             onViewTasks={() => navigate("/workspace/teaching-tasks")}
             onManageSession={isTeacher ? openNextSession : undefined}

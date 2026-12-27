@@ -141,6 +141,35 @@ export default {
   googleLoginFailed: "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
   googleTokenInvalid: "Xác thực Google thất bại.",
   googleAccountLocked: "Tài khoản Google này đã bị khóa.",
+  googleContinueInBrowser: "Tiếp tục với Google trên trình duyệt",
+  googleBrowserHint:
+    "Mở trình duyệt mặc định để xác thực Google an toàn rồi tự quay lại CatSpeak Desktop.",
+  googleBrowserUnavailable:
+    "Vui lòng cập nhật CatSpeak Desktop lên phiên bản mới nhất để đăng nhập bằng Google.",
+  desktopLogin: {
+    badge: "DESKTOP",
+    title: "Đăng nhập vào CatSpeak Desktop",
+    subtitle:
+      "Hoàn tất đăng nhập Google trên trình duyệt để tiếp tục trong CatSpeak Desktop.",
+    signedInAs: "Đã đăng nhập với tài khoản {{name}}",
+    roleTeacher: "Giảng viên",
+    roleStudent: "Học viên",
+    continueToDesktop: "Tiếp tục vào CatSpeak Desktop",
+    generatingCode: "Đang tạo mã bàn giao an toàn...",
+    useAnotherAccount: "Dùng tài khoản khác",
+    handedOffTitle: "Đang mở CatSpeak Desktop...",
+    handedOffSubtitle:
+      "Trình duyệt đã chuyển phiên đăng nhập sang CatSpeak Desktop. Bạn có thể quay lại ứng dụng ngay bây giờ.",
+    openAgain: "Mở lại CatSpeak Desktop",
+    codeFailed:
+      "Không thể tạo mã bàn giao cho CatSpeak Desktop. Vui lòng thử lại.",
+    rateLimited:
+      "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi một phút rồi thử lại.",
+    disabled:
+      "Đăng nhập CatSpeak Desktop hiện đang tạm khóa. Vui lòng thử lại sau.",
+    releaseUnavailable:
+      "Chưa xác định được ứng dụng CatSpeak Desktop để mở. Vui lòng tải lại trang và thử lại.",
+  },
   serverConnectionRestored: "Đã khôi phục kết nối máy chủ!",
   emailOptIn: "Tôi muốn nhận email thông báo & tin tức cập nhật từ CatSpeak",
   ageRequirementNotMet: "Bạn chưa đủ độ tuổi tối thiểu theo quy định.",

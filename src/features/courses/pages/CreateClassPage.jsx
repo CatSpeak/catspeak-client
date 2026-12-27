@@ -58,6 +58,13 @@ import { resolveClassErrorMessage } from "../utils/classErrorMessages"
 import { computeEditClassLocks, normalizeRecurrenceForApi } from "../utils/classEditLocks"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import ClassScheduleCalendarPreview from "../components/ClassScheduleCalendarPreview"
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge"
+import {
+  buildDesktopPaymentReturnUrls,
+  extractOrderCode,
+  launchPayOsCheckout,
+} from "@/features/billing/utils/desktopPayment"
+import DesktopPaymentWaitingModal from "@/features/billing/components/DesktopPaymentWaitingModal"
 import ClassCreationOptions from "../components/ClassCreationOptions"
 import { normalizeClassCreationParticipants } from "../utils/classCreationParticipants"
 import { classTimeToIso, normalizeClassInvitees, assertExistingScheduleSupport, parseCalendarDate, RECURRENCE_DAYS } from "../utils/classRecurrence"
@@ -173,6 +180,7 @@ const CreateClassPage = () => {
   const submitGuardRef = useRef(false)
   const deleteGuardRef = useRef(false)
   const startDateSectionRef = useRef(null)
+  const [desktopPaymentState, setDesktopPaymentState] = useState(null)
 
   activeFormInstanceKeyRef.current = formInstanceKey
 
@@ -759,6 +767,16 @@ const CreateClassPage = () => {
           ? Number(editingClassData.tuitionFee)
           : (parseFloat(fee) || 0)
 
+      const isAppClient =
+        new URLSearchParams(location.search).get("client") === "app"
+      const isDesktopPayment = isCatspeakDesktop() && !isAppClient
+      const desktopReturnUrls = isDesktopPayment
+        ? buildDesktopPaymentReturnUrls({
+            origin: window.location.origin,
+            returnTo: "/workspace/classes/all-classes",
+          })
+        : null
+
       const payload = {
         courseId,
         voucherId: state.voucherId || null,
@@ -785,19 +803,22 @@ const CreateClassPage = () => {
         thumbnailUrl: thumbnailFile || thumbnailPreview || "",
         timezone: activeTz,
         ...normalizedRecurrence,
-        cancelUrl: (
-          window.location.origin
-          + window.location.pathname
-          + (
-            isRecoverMode
-              ? `?recoverClassId=${encodeURIComponent(String(recoverClassId))}`
-              : (
-                courseId
-                  ? `?courseId=${encodeURIComponent(String(courseId))}`
-                  : ""
-              )
-          )
-        ),
+        ...(desktopReturnUrls ? { returnUrl: desktopReturnUrls.returnUrl } : {}),
+        cancelUrl: desktopReturnUrls
+          ? desktopReturnUrls.cancelUrl
+          : (
+            window.location.origin
+            + window.location.pathname
+            + (
+              isRecoverMode
+                ? `?recoverClassId=${encodeURIComponent(String(recoverClassId))}`
+                : (
+                  courseId
+                    ? `?courseId=${encodeURIComponent(String(courseId))}`
+                    : ""
+                )
+            )
+          ),
       }
 
       if (isEditMode) {
@@ -841,7 +862,12 @@ const CreateClassPage = () => {
 
         if (checkoutUrl) {
           toast.success(cc.toastRedirectPayment || "Redirecting to payment...")
-          window.location.assign(checkoutUrl)
+          await launchPayOsCheckout({
+            checkoutUrl,
+            orderCode: extractOrderCode(resultPayload),
+            isAppClient,
+            onDesktopPending: setDesktopPaymentState,
+          })
         } else {
           // Class created (free flow or direct creation)
           toast.success(cc.toastCreateSuccess || "Class created successfully!")
@@ -1928,6 +1954,24 @@ const CreateClassPage = () => {
         confirmText={cc.deleteConfirmButton || "Delete"}
         cancelText={cc.cancel || "Cancel"}
       />
+
+      {desktopPaymentState && (
+        <DesktopPaymentWaitingModal
+          open
+          checkoutUrl={desktopPaymentState.checkoutUrl}
+          orderCode={desktopPaymentState.orderCode}
+          onClose={() => setDesktopPaymentState(null)}
+          onPaid={() => {
+            setDesktopPaymentState(null)
+            toast.success(cc.toastCreateSuccess || "Class created successfully!")
+            navigate("/workspace/classes/all-classes")
+          }}
+          onManualVerify={() => {
+            setDesktopPaymentState(null)
+            navigate("/workspace/classes/all-classes")
+          }}
+        />
+      )}
 
     </div>
   )

@@ -510,6 +510,37 @@ const GlobalCallContent = ({
   const [egressId, setEgressId] = useState(null)
   const [startedByAccountId, setStartedByAccountId] = useState(null)
 
+  // Notify Catspeak Desktop Main Process of active call & recording state
+  // (drives powerSaveBlocker, close guard, tray status, and update deferral).
+  const activeCallRoomId = urlRoomId != null ? String(urlRoomId) : null
+  const activeCallSessionId = sessionId != null ? String(sessionId) : null
+  const isRecordingActive = Boolean(isRecording)
+
+  useEffect(() => {
+    const callBridge =
+      typeof window !== "undefined" ? window.catspeakDesktop?.call : undefined
+    if (!callBridge || typeof callBridge.setActive !== "function") return
+    Promise.resolve(
+      callBridge.setActive({
+        active: true,
+        roomId: activeCallRoomId,
+        sessionId: activeCallSessionId,
+        isRecording: isRecordingActive,
+      }),
+    ).catch(() => {})
+  }, [activeCallRoomId, activeCallSessionId, isRecordingActive])
+
+  useEffect(() => {
+    return () => {
+      const callBridge =
+        typeof window !== "undefined"
+          ? window.catspeakDesktop?.call
+          : undefined
+      if (!callBridge || typeof callBridge.setActive !== "function") return
+      Promise.resolve(callBridge.setActive({ active: false })).catch(() => {})
+    }
+  }, [])
+
   const { data: sessionRecordings } = useGetRecordingsBySessionQuery(
     sessionId,
     {

@@ -728,11 +728,80 @@ describe("Teacher profile & personal bio i18n parity", () => {
       ...Object.values(courseDicts),
       ...Object.values(dicts.rooms),
       ...Object.values(dicts.common),
+      ...Object.values(dicts.auth),
       ...Object.values(dicts.pointsAndOffers),
       ...["vi", "en", "zh", "ja"].map((l) => billingTranslations[l]),
     ]
     for (const bundle of allBundles) {
       expect(JSON.stringify(bundle)).not.toContain("\uFFFD")
     }
+  })
+
+  it("ensures full 4-locale parity and exact placeholders for desktop full-class-parity keys", () => {
+    const placeholders = (text) => (String(text).match(/\{\{[^}]+\}\}/g) || []).sort()
+    const checkSection = (sectionName, getSection) => {
+      const ref = getSection("vi")
+      expect(ref, `vi.${sectionName}`).toBeDefined()
+      const refKeys = flattenKeys(ref)
+      expect(refKeys.length).toBeGreaterThan(0)
+      const getByPath = (obj, path) =>
+        path.split(".").reduce((cur, key) => cur?.[key], obj)
+      for (const lang of ["en", "zh", "ja"]) {
+        const target = getSection(lang)
+        expect(target, `${lang}.${sectionName}`).toBeDefined()
+        expect(missingKeys(ref, target), `${lang}.${sectionName}`).toEqual([])
+        expect(missingKeys(target, ref), `${lang}.${sectionName} extra`).toEqual([])
+        for (const keyPath of refKeys) {
+          const refVal = getByPath(ref, keyPath)
+          const targetVal = getByPath(target, keyPath)
+          expect(typeof targetVal, `${lang}.${sectionName}.${keyPath}`).toBe("string")
+          expect(targetVal.trim().length, `${lang}.${sectionName}.${keyPath}`).toBeGreaterThan(0)
+          expect(
+            placeholders(targetVal),
+            `${lang}.${sectionName}.${keyPath} placeholders`,
+          ).toEqual(placeholders(refVal))
+          expect(JSON.stringify(targetVal)).not.toContain("\uFFFD")
+        }
+      }
+    }
+
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      for (const key of [
+        "googleContinueInBrowser",
+        "googleBrowserHint",
+        "googleBrowserUnavailable",
+      ]) {
+        expect(dicts.auth[lang][key], `${lang}.auth.${key}`).toBeTruthy()
+      }
+      expect(
+        dicts.courses[lang].classDetail.openInSeparateWindow,
+        `${lang}.courses.classDetail.openInSeparateWindow`,
+      ).toBeTruthy()
+      expect(
+        dicts.courses[lang].classDetail.popOutClassroomTooltip,
+        `${lang}.courses.classDetail.popOutClassroomTooltip`,
+      ).toBeTruthy()
+      expect(
+        dicts.courses[lang].classDetail.returnToActiveClassroom,
+        `${lang}.courses.classDetail.returnToActiveClassroom`,
+      ).toBeTruthy()
+      expect(
+        dicts.courses[lang].student.openInSeparateWindow,
+        `${lang}.courses.student.openInSeparateWindow`,
+      ).toBeTruthy()
+      expect(
+        billingTranslations[lang].billing.result.reopenDesktop,
+        `${lang}.billing.result.reopenDesktop`,
+      ).toBeTruthy()
+    }
+
+    checkSection("auth.desktopLogin", (lang) => dicts.auth[lang].desktopLogin)
+    checkSection("rooms.desktopHandoff", (lang) => dicts.rooms[lang].desktopHandoff)
+    checkSection("rooms.desktopRoomGate", (lang) => dicts.rooms[lang].desktopRoomGate)
+    checkSection(
+      "billing.desktopPayment",
+      (lang) => billingTranslations[lang].billing.desktopPayment,
+    )
+    checkSection("common.desktop", (lang) => dicts.common[lang].desktop)
   })
 })

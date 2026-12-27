@@ -272,6 +272,7 @@ export const authApi = baseApi.injectEndpoints({
         url: "/desktop/latest",
         method: "GET",
       }),
+      extraOptions: { skipAuthHeader: true },
     }),
 
     // Authenticated: whether Catspeak Desktop is enabled for this room. The

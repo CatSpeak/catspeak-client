@@ -431,4 +431,44 @@ describe("GlobalCallContent module & ADR-0022", () => {
     expect(camSender.setParameters).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
+
+  it("reports call.setActive on mount and resets active:false on unmount for Catspeak Desktop", async () => {
+    const setActive = vi.fn().mockResolvedValue({ ok: true })
+    window.catspeakDesktop = {
+      isDesktop: true,
+      call: { setActive },
+    }
+    try {
+      await act(async () => {
+        root.render(
+          <GlobalCallContent
+            receiveSystemMsgs={true}
+            setReceiveSystemMsgs={vi.fn()}
+            joinLeaveSound={false}
+            setJoinLeaveSound={vi.fn()}
+            panelState={{ activeSidePanel: null, setActiveSidePanel: vi.fn() }}
+            speakingAssistantEnabled={false}
+            setSpeakingAssistantEnabled={vi.fn()}
+            onSync={vi.fn()}
+            onClear={vi.fn()}
+          />,
+        )
+      })
+
+      expect(setActive).toHaveBeenCalledWith({
+        active: true,
+        roomId: "42",
+        sessionId: "s-1",
+        isRecording: false,
+      })
+
+      await act(async () => {
+        root.unmount()
+      })
+      root = createRoot(container)
+      expect(setActive).toHaveBeenLastCalledWith({ active: false })
+    } finally {
+      delete window.catspeakDesktop
+    }
+  })
 })

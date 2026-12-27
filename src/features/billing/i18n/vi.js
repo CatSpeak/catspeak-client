@@ -181,6 +181,21 @@ export default {
       missingOrderCode:
         "Thiếu mã đơn hàng nên không thể xác minh thanh toán.",
       returnToBilling: "Quay lại lịch sử thanh toán",
+      reopenDesktop: "Mở lại CatSpeak Desktop",
+    },
+    desktopPayment: {
+      title: "Hoàn tất thanh toán trên trình duyệt",
+      subtitle:
+        "Chúng tôi đã mở cổng thanh toán PayOS trên trình duyệt mặc định. Ứng dụng sẽ tự động cập nhật ngay khi thanh toán hoàn tất.",
+      orderCodeLabel: "Mã đơn hàng: #{{orderCode}}",
+      waitingStatus: "Đang chờ xác nhận thanh toán...",
+      checkStatusNow: "Kiểm tra trạng thái ngay",
+      reopenPaymentPage: "Mở lại trang thanh toán",
+      completedTitle: "Thanh toán đã được xác nhận!",
+      cancelledTitle: "Thanh toán đã bị hủy",
+      timeoutHint:
+        "Tạm dừng kiểm tra tự động sau 15 phút. Nhấn “Kiểm tra trạng thái ngay” nếu bạn đã thanh toán xong.",
+      close: "Đóng",
     },
     checkoutModal: {
       title: "Thanh toán gói đăng ký",

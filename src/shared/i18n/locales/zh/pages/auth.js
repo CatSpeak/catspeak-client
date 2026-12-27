@@ -136,6 +136,31 @@ export default {
   googleLoginFailed: "Google 登录失败，请重试。",
   googleTokenInvalid: "Google 身份验证失败。",
   googleAccountLocked: "此 Google 账户已被锁定。",
+  googleContinueInBrowser: "在浏览器中使用 Google 继续",
+  googleBrowserHint:
+    "将在系统默认浏览器中安全完成 Google 登录，随后自动返回 CatSpeak Desktop。",
+  googleBrowserUnavailable:
+    "请将 CatSpeak Desktop 更新至最新版本以使用 Google 登录。",
+  desktopLogin: {
+    badge: "DESKTOP",
+    title: "登录 CatSpeak Desktop",
+    subtitle: "请在浏览器中完成 Google 登录，以继续使用 CatSpeak Desktop。",
+    signedInAs: "已登录账号：{{name}}",
+    roleTeacher: "教师",
+    roleStudent: "学员",
+    continueToDesktop: "继续前往 CatSpeak Desktop",
+    generatingCode: "正在生成安全登录交接码...",
+    useAnotherAccount: "使用其他账号",
+    handedOffTitle: "正在打开 CatSpeak Desktop...",
+    handedOffSubtitle:
+      "浏览器已将登录会话移交至 CatSpeak Desktop，您现在可以返回桌面应用。",
+    openAgain: "重新打开 CatSpeak Desktop",
+    codeFailed: "无法为 CatSpeak Desktop 生成交接码，请重试。",
+    rateLimited: "登录尝试过于频繁，请等待一分钟后再试。",
+    disabled: "CatSpeak Desktop 登录当前已暂停，请稍后再试。",
+    releaseUnavailable:
+      "无法确定要打开的 CatSpeak Desktop 应用，请刷新页面后重试。",
+  },
   serverConnectionRestored: "服务器连接已恢复！",
   emailOptIn: "我想接收来自 CatSpeak 的电子邮件通知和最新消息",
   ageRequirementNotMet: "您尚未达到规定的最低年龄要求。",

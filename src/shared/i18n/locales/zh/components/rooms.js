@@ -472,6 +472,7 @@ export default {
     title: "正在登录 Catspeak Desktop",
     exchanging: "正在验证一次性启动码...",
     redirecting: "验证成功，正在进入房间...",
+    redirectingApp: "验证成功，正在打开 CatSpeak Desktop...",
     invalidTitle: "此链接无法使用",
     invalidMessage:
       "启动码缺失或格式不正确。请返回房间，点击“打开 Catspeak Desktop”获取新的启动码。",
@@ -492,6 +493,8 @@ export default {
       "房主尚未开通 Catspeak Desktop。你仍可以在网页浏览器中加入房间。",
     openWebRoom: "在网页浏览器中打开房间",
     retry: "重试",
+    trySignInAgain: "重新尝试登录",
+    backToLogin: "返回登录",
     backToRoom: "返回网页房间",
     backToHome: "返回社区",
     newCodeHint:
@@ -506,6 +509,10 @@ export default {
     joinOnWeb: "在浏览器中参加",
     goBack: "返回",
     slowCheckMessage: "耗时比平时更长。您可以继续等待或选择下面的选项。",
+    classroomWindowActiveTitle: "课堂已在独立窗口中打开",
+    classroomWindowActiveMessage:
+      "您的直播课堂正在 CatSpeak Desktop 独立课堂窗口中运行。",
+    returnToActiveClassroom: "返回进行中的课堂",
   },
   waitingScreen: {
     backToCommunity: "返回",

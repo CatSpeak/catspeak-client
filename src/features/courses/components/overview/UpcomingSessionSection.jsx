@@ -9,6 +9,10 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getEnrolledClassCount, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
+import {
+  isDesktopWorkspaceWindow,
+  openDesktopClassroom,
+} from "@/features/video-call/utils/desktopBridge"
 
 const UpcomingSessionSection = ({
   classData = {},
@@ -104,15 +108,19 @@ const UpcomingSessionSection = ({
     }))
   }, [classData])
 
+  const canPopOut = isDesktopWorkspaceWindow()
+
   const handleJoinRoom = () => {
     if (propOnJoinRoom) {
       propOnJoinRoom()
       return
     }
     const langCode = getClassLanguageCode(classData?.language) || "en"
-    navigate(
-      `/${encodeURIComponent(langCode)}/meet/${encodeURIComponent(`class-${classData?.id}`)}`,
-    )
+    void openDesktopClassroom({
+      roomId: `class-${classData?.id}`,
+      langCode,
+      navigate,
+    })
   }
 
   return (
@@ -200,6 +208,7 @@ const UpcomingSessionSection = ({
               <button
                 type="button"
                 onClick={handleJoinRoom}
+                title={canPopOut ? cd.popOutClassroomTooltip : undefined}
                 className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
               >
                 <span>{cd.joinRoom || "Join room"}</span>
@@ -216,6 +225,7 @@ const UpcomingSessionSection = ({
           <button
             type="button"
             onClick={handleJoinRoom}
+            title={canPopOut ? cd.popOutClassroomTooltip : undefined}
             className="h-8 px-4 bg-[#b20a1c] hover:bg-[#990011] text-white text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
           >
             <span>{cd.joinRoom || "Join room"}</span>

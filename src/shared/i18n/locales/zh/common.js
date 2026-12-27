@@ -417,4 +417,27 @@ export default {
       body: "您的信任评分申诉已处理。请前往信任评分页面查看结果。",
     },
   },
+  desktop: {
+    downloads: {
+      title: "下载管理",
+      downloading: "正在下载 {{percent}}% ({{size}})",
+      downloadingUnknown: "正在下载 ({{size}})",
+      completed: "下载完成",
+      cancelled: "已取消下载",
+      failed: "下载失败",
+      openFile: "打开文件",
+      showInFolder: "在文件夹中显示",
+      cancel: "取消",
+      dismiss: "关闭",
+    },
+    update: {
+      available: "CatSpeak Desktop {{version}} 新版本可用",
+      downloading: "正在下载更新 {{percent}}%...",
+      ready: "版本 {{version}} 已准备就绪",
+      downloadAction: "下载更新",
+      restartAction: "立即重启",
+      dismiss: "稍后",
+      failed: "无法检查更新。",
+    },
+  },
 };

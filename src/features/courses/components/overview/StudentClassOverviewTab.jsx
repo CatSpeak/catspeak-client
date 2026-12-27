@@ -21,6 +21,7 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getLocalizedLanguageName } from "../../data/courseFormOptions"
 import { defaultCourseThumbnail, getEnrolledClassCount, getSafeMediaUrl, resolveSessionPillStatus } from "../../utils/courseUtils"
 import { copyShareLink } from "@/shared/utils/shareUtils"
+import { isDesktopWorkspaceWindow } from "@/features/video-call/utils/desktopBridge"
 
 const StudentClassOverviewTab = ({
   classData = {},
@@ -169,6 +170,7 @@ const StudentClassOverviewTab = ({
   const studentCount = getEnrolledClassCount(classData)
 
   const showRightColumn = isEnrolled
+  const canPopOut = isDesktopWorkspaceWindow()
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -455,6 +457,7 @@ const StudentClassOverviewTab = ({
                     <button
                       type="button"
                       onClick={onJoinRoom}
+                      title={canPopOut ? cd.popOutClassroomTooltip : undefined}
                       className="h-10 px-5 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap ml-auto cursor-pointer"
                     >
                       <span>{joinRoomLabel}</span>
@@ -472,6 +475,7 @@ const StudentClassOverviewTab = ({
                   <button
                     type="button"
                     onClick={onJoinRoom}
+                    title={canPopOut ? cd.popOutClassroomTooltip : undefined}
                     className="w-full h-10 bg-[#b20a1c] hover:bg-[#990011] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white text-xs font-black rounded-full flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
                   >
                     <span>{joinRoomLabel}</span>

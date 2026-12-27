@@ -22,6 +22,9 @@ const VideoCallRoom = lazy(
 const DesktopAuthHandoffPage = lazy(
   () => import("@/features/video-call/pages/DesktopAuthHandoffPage"),
 )
+const DesktopExternalLoginPage = lazy(
+  () => import("@/features/auth/pages/DesktopExternalLoginPage"),
+)
 const RoomLauncherGate = lazy(
   () => import("@/features/video-call/components/RoomLauncherGate"),
 )
@@ -123,15 +126,22 @@ import UserPagesLayout from "@/features/user/layouts/UserPagesLayout"
 // Language routing components
 import LanguageLayout from "./LanguageLayout"
 import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
-import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
+import {
+  LazyRoute,
+  RootLayout,
+  RootRoute,
+  AiLevelAssessmentRoute,
+  AuthRedirectRoute,
+  CommunityExploreRedirect,
+  PaymentResultRouteGuard,
+} from "./RouteShells"
 import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
 import RoomsPageSkeleton from "@/features/rooms/components/RoomsPageSkeleton"
 import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
 import VoucherDetailRedirect from "./VoucherDetailRedirect"
-import { Navigate, redirect, useLocation } from "react-router-dom"
-import { getCommunityLang } from "@/shared/utils/navigation"
+import { Navigate, redirect } from "react-router-dom"
 import { AuthGuard, CommunityGuard, RoleGuard } from "@/shared/components"
 import RouteErrorBoundary from "@/shared/components/RouteErrorBoundary"
 import WorkspaceGuestGate from "@/features/navigation/components/WorkspaceGuestGate"
@@ -364,26 +374,28 @@ export const workspaceRoomsLangLoader = ({ params } = {}) => {
   return redirect("/workspace/rooms")
 }
 
-const CommunityExploreRedirect = () => {
-  const { pathname, search, hash } = useLocation()
-  const lang = getCommunityLang()
-  return <Navigate to={`/${lang}${pathname}${search}${hash}`} replace />
-}
-
 const routesConfig = [
   {
     // Root wrapper — registers navigate for global PiP provider
     element: <RootLayout />,
     errorElement: <RouteErrorBoundary />,
     children: [
-      // Public desktop auth handoff. Kept outside the language-prefixed
-      // routes so `/:lang/*` can never swallow it and no AuthGuard runs
-      // before the one-time code is exchanged.
+      // Public desktop auth handoff & RFC 8252 external login landing pages.
+      // Kept outside the language-prefixed routes so `/:lang/*` can never
+      // swallow them and no AuthGuard runs before exchange/confirmation.
       {
         path: "/desktop/handoff",
         element: (
           <LazyRoute>
             <DesktopAuthHandoffPage />
+          </LazyRoute>
+        ),
+      },
+      {
+        path: "/desktop/login",
+        element: (
+          <LazyRoute>
+            <DesktopExternalLoginPage />
           </LazyRoute>
         ),
       },
@@ -1893,11 +1905,11 @@ const routesConfig = [
               {
                 path: "billing/result",
                 element: (
-                  <AuthGuard>
+                  <PaymentResultRouteGuard>
                     <LazyRoute>
                       <PaymentResultPage />
                     </LazyRoute>
-                  </AuthGuard>
+                  </PaymentResultRouteGuard>
                 ),
               },
               {

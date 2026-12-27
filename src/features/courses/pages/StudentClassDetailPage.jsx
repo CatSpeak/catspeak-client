@@ -22,6 +22,17 @@ import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import { getClassLanguageCode } from "@/shared/utils/navigation"
 import { useRoleOverride } from "../components/RoleSwitcher"
 import useOpenClassChat from "@/features/chat/hooks/useOpenClassChat"
+import {
+  isCatspeakDesktop,
+  openDesktopClassroom,
+} from "@/features/video-call/utils/desktopBridge"
+import { useDesktopClassroomState } from "@/features/video-call/hooks/useDesktopClassroomState"
+import {
+  buildDesktopPaymentReturnUrls,
+  extractOrderCode,
+  launchPayOsCheckout,
+} from "@/features/billing/utils/desktopPayment"
+import DesktopPaymentWaitingModal from "@/features/billing/components/DesktopPaymentWaitingModal"
 
 import ClassDetailTabs from "../components/ClassDetailTabs"
 import StudentClassOverviewTab from "../components/overview/StudentClassOverviewTab"
@@ -149,7 +160,27 @@ const StudentClassDetailPage = () => {
 
   // State Management for UI Actions
   const [showEnrollConfirm, setShowEnrollConfirm] = useState(false)
+  const [desktopPaymentState, setDesktopPaymentState] = useState(null)
   const enrollmentGuardRef = useRef(false)
+
+  const {
+    canPopOutClassroom,
+    isClassroomOpenForRoom,
+    focusClassroom,
+    refreshState: refreshClassroomState,
+  } = useDesktopClassroomState(id ? `class-${id}` : "")
+
+  const handleJoinClassRoom = () => {
+    if (!id) return
+    const langCode = getClassLanguageCode(classData?.language) || "en"
+    void openDesktopClassroom({
+      roomId: `class-${id}`,
+      langCode,
+      navigate,
+    }).then(() => {
+      if (canPopOutClassroom) void refreshClassroomState()
+    })
+  }
 
   // Enroll in class handler
   const handleEnroll = async () => {
@@ -164,9 +195,24 @@ const StudentClassDetailPage = () => {
     }
     enrollmentGuardRef.current = true
     try {
+      const isAppClient = searchParams.get("client") === "app"
+      const isDesktopPayment = isCatspeakDesktop() && !isAppClient
+      const desktopReturnUrls = isDesktopPayment
+        ? buildDesktopPaymentReturnUrls({
+            origin: window.location.origin,
+            returnTo: `/workspace/learning/class/${id}`,
+          })
+        : null
+
       const result = await enrollInCourse({
         classId: id,
         courseId: classData.courseId,
+        ...(desktopReturnUrls
+          ? {
+              returnUrl: desktopReturnUrls.returnUrl,
+              cancelUrl: desktopReturnUrls.cancelUrl,
+            }
+          : {}),
       }).unwrap()
       const resultPayload = (
         result
@@ -185,11 +231,16 @@ const StudentClassDetailPage = () => {
         toast.success(
           cd.toastRedirectingToPayment || "Redirecting to payment..."
         )
-        window.location.assign(checkoutUrl)
+        await launchPayOsCheckout({
+          checkoutUrl,
+          orderCode: extractOrderCode(resultPayload),
+          isAppClient,
+          onDesktopPending: setDesktopPaymentState,
+        })
       } else if (resultPayload.classId || resultPayload.enrollmentId) {
         toast.success(
           cd.toastEnrollSuccess
-            ? cd.toastEnrollSuccess.replace("{{title}}", classData.title || "")
+            ? cd.toastEnrollSuccess.replaceAll("{{title}}", () => classData.title || "")
             : `Successfully enrolled in ${classData.title || ""}!`
         )
         refetchDetail()
@@ -279,7 +330,9 @@ const StudentClassDetailPage = () => {
       {isStudent ? (
         <StudentClassOverview
           classData={classData}
-          onJoinRoom={() => navigate(`/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`)}
+          onJoinRoom={handleJoinClassRoom}
+          isClassroomOpenForRoom={isClassroomOpenForRoom}
+          onFocusClassroom={focusClassroom}
           onChat={() =>
             openClassChat({
               classId: id,
@@ -331,15 +384,35 @@ const StudentClassDetailPage = () => {
                 </span>
               </button>
             ) : (
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`)}
-                  className="h-10 px-5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
-                >
-                  <Video size={14} className="fill-white" />
-                  <span>{c.student?.joinRoom || c.joinRoom || "Vào phòng học"}</span>
-                </button>
+              <div className="flex flex-wrap items-center gap-3">
+                {isClassroomOpenForRoom ? (
+                  <button
+                    type="button"
+                    onClick={focusClassroom}
+                    title={
+                      cd.popOutClassroomTooltip ||
+                      "Opens classroom in a separate window"
+                    }
+                    className="h-10 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
+                  >
+                    <Video size={14} className="fill-white" />
+                    <span>
+                      {cd.returnToActiveClassroom || "Return to active classroom"}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleJoinClassRoom}
+                    title={
+                      canPopOutClassroom ? cd.popOutClassroomTooltip : undefined
+                    }
+                    className="h-10 px-5 bg-[#990011] hover:bg-[#80000e] dark:bg-[#B20514] dark:hover:bg-[#990011] text-white font-extrabold text-xs rounded-full flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
+                  >
+                    <Video size={14} className="fill-white" />
+                    <span>{c.student?.joinRoom || c.joinRoom || "Vào phòng học"}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -416,9 +489,7 @@ const StudentClassDetailPage = () => {
             upcomingSessionLabel={scd.upcomingSession || "Upcoming Session"}
             joinRoomLabel={c.joinRoom || "Join Room"}
             noUpcomingLabel={c.student?.noUpcomingSessions || "No upcoming sessions"}
-            onJoinRoom={() => navigate(
-              `/${encodeURIComponent(getClassLanguageCode(classData?.language) || "en")}/meet/${encodeURIComponent(`class-${id}`)}`
-            )}
+            onJoinRoom={handleJoinClassRoom}
           />
         )}
 
@@ -461,12 +532,34 @@ const StudentClassDetailPage = () => {
         title={c.student?.confirmEnrollment || "Confirm Class Enrollment"}
         message={
           c.student?.enrollmentConfirmRedirectMsg
-            ? c.student.enrollmentConfirmRedirectMsg.replace("{{className}}", classData.title || "")
+            ? c.student.enrollmentConfirmRedirectMsg.replaceAll("{{className}}", () => classData.title || "")
             : `Are you sure you want to enroll in ${classData.title || ""}? You will be redirected to the tuition payment gateway.`
         }
         confirmText={c.student?.payAndEnroll || "Pay & Enroll"}
         cancelText={c.student?.cancel || "Cancel"}
       />
+
+      {desktopPaymentState && (
+        <DesktopPaymentWaitingModal
+          open
+          checkoutUrl={desktopPaymentState.checkoutUrl}
+          orderCode={desktopPaymentState.orderCode}
+          onClose={() => setDesktopPaymentState(null)}
+          onPaid={() => {
+            setDesktopPaymentState(null)
+            toast.success(
+              cd.toastEnrollSuccess
+                ? cd.toastEnrollSuccess.replaceAll("{{title}}", () => classData.title || "")
+                : `Successfully enrolled in ${classData.title || ""}!`,
+            )
+            refetchDetail()
+          }}
+          onManualVerify={() => {
+            setDesktopPaymentState(null)
+            refetchDetail()
+          }}
+        />
+      )}
     </div>
   )
 }

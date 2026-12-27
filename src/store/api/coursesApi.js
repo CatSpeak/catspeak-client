@@ -1163,7 +1163,12 @@ export const coursesApi = baseApi.injectEndpoints({
     }),
 
     enrollInCourse: builder.mutation({
-      async queryFn({ classId, confirmScheduleConflict }, _queryApi, _extraOptions, baseQuery) {
+      async queryFn(
+        { classId, confirmScheduleConflict, returnUrl: customReturnUrl, cancelUrl: customCancelUrl },
+        _queryApi,
+        _extraOptions,
+        baseQuery,
+      ) {
         const numericClassId = Number(classId)
 
         if (!Number.isSafeInteger(numericClassId) || numericClassId <= 0) {
@@ -1175,6 +1180,21 @@ export const coursesApi = baseApi.injectEndpoints({
           }
         }
 
+        const resolveSameOriginUrl = (candidate, fallback) => {
+          if (typeof candidate !== "string" || !candidate.trim()) return fallback
+          try {
+            const parsed = new URL(candidate, window.location.origin)
+            return parsed.origin === window.location.origin ? parsed.href : fallback
+          } catch {
+            return fallback
+          }
+        }
+
+        const defaultReturnUrl =
+          window.location.origin +
+          `/workspace/learning/class/${encodePathSegment(numericClassId)}`
+        const defaultCancelUrl = window.location.origin + window.location.pathname
+
         return baseQuery({
           url: "/v1/Payments/checkout",
           method: "POST",
@@ -1183,10 +1203,8 @@ export const coursesApi = baseApi.injectEndpoints({
             classId: numericClassId,
             pendingClassData: "",
             confirmScheduleConflict: confirmScheduleConflict === true,
-            returnUrl:
-              window.location.origin +
-              `/workspace/learning/class/${encodePathSegment(numericClassId)}`,
-            cancelUrl: window.location.origin + window.location.pathname,
+            returnUrl: resolveSameOriginUrl(customReturnUrl, defaultReturnUrl),
+            cancelUrl: resolveSameOriginUrl(customCancelUrl, defaultCancelUrl),
             planId: 0,
           },
         })
@@ -1422,14 +1440,29 @@ export const coursesApi = baseApi.injectEndpoints({
           recurrenceEndType: data.recurrenceEndType || null,
           recurrenceEndDate: data.recurrenceEndDate || null,
         }
+        const fallbackReturnUrl =
+          window.location.origin + "/workspace/classes/all-classes"
+        let returnUrl = fallbackReturnUrl
+        if (typeof data.returnUrl === "string" && data.returnUrl.trim()) {
+          try {
+            const parsedReturnUrl = new URL(
+              data.returnUrl,
+              window.location.origin,
+            )
+            if (parsedReturnUrl.origin === window.location.origin) {
+              returnUrl = parsedReturnUrl.href
+            }
+          } catch {
+            // Fall back to the default same-origin return URL.
+          }
+        }
         return {
           url: "/v1/Payments/checkout",
           method: "POST",
           body: {
             paymentType: "ClassOpeningFee",
             pendingClassData: JSON.stringify(pendingClassData),
-            returnUrl:
-              window.location.origin + "/workspace/classes/all-classes",
+            returnUrl,
             cancelUrl,
             planId: 0,
             classId: 0,

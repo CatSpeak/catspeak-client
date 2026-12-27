@@ -6,6 +6,13 @@ import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useCheckoutMutation } from "@/store/api/paymentsApi"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import { Loader2 } from "lucide-react"
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge"
+import {
+  buildDesktopPaymentReturnUrls,
+  extractOrderCode,
+  launchPayOsCheckout,
+} from "../utils/desktopPayment"
+import DesktopPaymentWaitingModal from "../components/DesktopPaymentWaitingModal"
 
 import CheckoutBreadcrumbs from "../checkout/components/CheckoutBreadcrumbs"
 import RecipientInfoBox from "../checkout/components/RecipientInfoBox"
@@ -62,6 +69,7 @@ const CheckoutPage = () => {
       : "",
   )
   const [selectedMethod, setSelectedMethod] = useState("payos")
+  const [desktopPaymentState, setDesktopPaymentState] = useState(null)
 
   // Redirect if no plan selected
   useEffect(() => {
@@ -107,15 +115,38 @@ const CheckoutPage = () => {
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+        const isAppClient =
+          new URLSearchParams(location.search).get("client") === "app"
+        const isDesktopPayment = isCatspeakDesktop() && !isAppClient
+        const desktopReturnUrls = isDesktopPayment
+          ? buildDesktopPaymentReturnUrls({
+              origin: window.location.origin,
+              returnTo: "/billing",
+            })
+          : null
         const response = await checkout({
           idempotencyKey,
           planId: plan.id,
-          returnUrl: `${window.location.origin}/billing/result`,
-          cancelUrl: `${window.location.origin}/billing/result`,
+          returnUrl: desktopReturnUrls
+            ? desktopReturnUrls.returnUrl
+            : `${window.location.origin}/billing/result`,
+          cancelUrl: desktopReturnUrls
+            ? desktopReturnUrls.cancelUrl
+            : `${window.location.origin}/billing/result`,
         }).unwrap()
 
-        if (response.checkoutUrl) {
-          window.location.href = response.checkoutUrl
+        const checkoutUrl = response?.checkoutUrl || response?.data?.checkoutUrl
+        if (checkoutUrl) {
+          if (isDesktopPayment) {
+            await launchPayOsCheckout({
+              checkoutUrl,
+              orderCode: extractOrderCode(response),
+              isAppClient,
+              onDesktopPending: setDesktopPaymentState,
+            })
+          } else {
+            window.location.href = checkoutUrl
+          }
         }
       } catch (error) {
         console.error("Failed to checkout", error)
@@ -193,6 +224,27 @@ const CheckoutPage = () => {
           />
         </div>
       </div>
+
+      {desktopPaymentState && (
+        <DesktopPaymentWaitingModal
+          open
+          checkoutUrl={desktopPaymentState.checkoutUrl}
+          orderCode={desktopPaymentState.orderCode}
+          onClose={() => setDesktopPaymentState(null)}
+          onPaid={({ orderCode }) => {
+            setDesktopPaymentState(null)
+            navigate(
+              orderCode
+                ? `/billing/result?orderCode=${encodeURIComponent(String(orderCode))}`
+                : "/billing",
+            )
+          }}
+          onManualVerify={() => {
+            setDesktopPaymentState(null)
+            navigate("/billing")
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -12,13 +12,14 @@ import {
 import { selectIsAuthenticated } from "@/store/slices/authSlice"
 import { MainLogo, MainLogoDark } from "@/shared/assets/icons/logo"
 import VideoCallLoading from "./VideoCallLoading"
-import { buildHandoffDeepLink } from "../utils/desktopHandoff"
+import { buildHandoffDeepLink, HANDOFF_PURPOSES } from "../utils/desktopHandoff"
 import {
   detectDesktopPlatform,
   getDesktopReleaseState,
   getJoinPreference,
   isAiOrLearningPathRoom,
   isCatspeakDesktop,
+  isDesktopWorkspaceWindow,
   isMobileDevice,
   isSafeHttpsUrl,
   setJoinPreference,
@@ -77,6 +78,8 @@ const RoomLauncherGate = ({ children }) => {
   const isSignedIn = useSelector(selectIsAuthenticated)
   const { isInCall, callInfo } = useSelector((state) => state.videoCall)
   const isDesktop = isCatspeakDesktop()
+  const isWorkspaceWindow = isDesktopWorkspaceWindow()
+  const fromDesktopRoomHandoff = Boolean(location.state?.fromDesktopRoomHandoff)
 
   const [preference] = useState(() => getJoinPreference())
   const [rememberChoice, setRememberChoice] = useState(false)
@@ -85,6 +88,10 @@ const RoomLauncherGate = ({ children }) => {
   const [showAccessEscape, setShowAccessEscape] = useState(false)
   const [isOpeningDesktop, setIsOpeningDesktop] = useState(false)
   const [openError, setOpenError] = useState(null)
+  const [classroomGuard, setClassroomGuard] = useState(() => ({
+    checkedRoomId: null,
+    status: "allow",
+  }))
   const autoAttemptedRef = useRef(false)
   const openingRef = useRef(false)
   const [createLaunchCode] = useCreateDesktopLaunchCodeMutation()
@@ -116,14 +123,94 @@ const RoomLauncherGate = ({ children }) => {
   const webFlag = searchParams.get("web")
   const webFlagged = webFlag === "1" || webFlag === "true"
 
+  const shouldCheckClassroomWindow = Boolean(
+    isWorkspaceWindow &&
+      roomId &&
+      !isReturningToCall &&
+      !callEnded &&
+      !isAiRoom &&
+      typeof window !== "undefined" &&
+      typeof window.catspeakDesktop?.windows?.getState === "function",
+  )
+
+  useEffect(() => {
+    if (!shouldCheckClassroomWindow) return undefined
+    let cancelled = false
+    const safeRoomId = String(roomId)
+
+    const verifyClassroomWindow = async () => {
+      const windowsBridge = window.catspeakDesktop?.windows
+      if (typeof windowsBridge?.getState !== "function") {
+        if (!cancelled) {
+          setClassroomGuard({ checkedRoomId: safeRoomId, status: "allow" })
+        }
+        return
+      }
+      try {
+        const state = await windowsBridge.getState()
+        if (cancelled) return
+
+        const liveClassroomRoomId = String(
+          state?.activeCallRoomId || state?.classroomRoomId || "",
+        )
+        const hasLiveClassroom =
+          Boolean(state?.hasClassroom) &&
+          (state?.activeCallWindowRole === "classroom" ||
+            Boolean(state?.classroomRoomId)) &&
+          Boolean(liveClassroomRoomId)
+
+        if (hasLiveClassroom && liveClassroomRoomId === safeRoomId) {
+          if (typeof windowsBridge.focusClassroom === "function") {
+            void Promise.resolve(windowsBridge.focusClassroom()).catch(() => {})
+          }
+          setClassroomGuard({
+            checkedRoomId: safeRoomId,
+            status: "sameRoomActive",
+          })
+          return
+        }
+
+        if (
+          hasLiveClassroom &&
+          liveClassroomRoomId !== safeRoomId &&
+          typeof windowsBridge.openClassroom === "function"
+        ) {
+          void Promise.resolve(
+            windowsBridge.openClassroom({
+              roomId: safeRoomId,
+              lang: lang || "en",
+            }),
+          ).catch(() => {})
+          setClassroomGuard({
+            checkedRoomId: safeRoomId,
+            status: "delegated",
+          })
+          return
+        }
+
+        setClassroomGuard({ checkedRoomId: safeRoomId, status: "allow" })
+      } catch {
+        if (!cancelled) {
+          setClassroomGuard({ checkedRoomId: safeRoomId, status: "allow" })
+        }
+      }
+    }
+
+    void verifyClassroomWindow()
+    return () => {
+      cancelled = true
+    }
+  }, [lang, roomId, shouldCheckClassroomWindow])
+
   const shouldCheckRoomAccess = Boolean(
     isSignedIn &&
       roomId &&
       !isReturningToCall &&
       !callEnded &&
       !webChosenThisSession &&
-      (isDesktop ||
-        (!isAiRoom && !isMobileDevice() && !webFlagged && preference !== "web")),
+      (isDesktop
+        ? !isAiRoom && !fromDesktopRoomHandoff
+        : !isAiRoom && !isMobileDevice() && !webFlagged && preference !== "web"),
   )
 
   const {
@@ -155,6 +242,9 @@ const RoomLauncherGate = ({ children }) => {
   }, [isCheckingRoomAccess])
 
   const roomDesktopEnabled = roomAccess?.enabled === true
+  const desktopAccessAllowed =
+    roomDesktopEnabled ||
+    String(roomAccess?.rolloutMode || "").toLowerCase() === "all"
 
   const showLauncher = useMemo(
     () =>
@@ -212,7 +302,11 @@ const RoomLauncherGate = ({ children }) => {
       }
 
       try {
-        const result = await createLaunchCode({ roomId, lang }).unwrap()
+        const result = await createLaunchCode({
+          purpose: HANDOFF_PURPOSES.room,
+          roomId,
+          lang,
+        }).unwrap()
         if (!result?.code) throw new Error("Desktop launch code missing")
         const url = buildHandoffDeepLink({
           release,
@@ -330,8 +424,73 @@ const RoomLauncherGate = ({ children }) => {
     </div>
   )
 
-  // Catspeak Desktop is allowlist-only: never render the meeting before the
-  // room owner check succeeds.
+  const handleFocusClassroom = useCallback(() => {
+    const focusFn =
+      typeof window !== "undefined"
+        ? window.catspeakDesktop?.windows?.focusClassroom
+        : undefined
+    if (typeof focusFn === "function") {
+      void Promise.resolve(focusFn()).catch(() => {})
+    }
+  }, [])
+
+  // F4 Duplicate LiveKit Guard: never mount a second <VideoCallRoom> inside
+  // `workspaceWindow` while `classroomWindow` is already hosting a live call.
+  if (shouldCheckClassroomWindow) {
+    const isGuardPending = classroomGuard.checkedRoomId !== String(roomId)
+    if (isGuardPending) {
+      return (
+        <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
+      )
+    }
+    if (
+      classroomGuard.status === "sameRoomActive" ||
+      classroomGuard.status === "delegated"
+    ) {
+      return (
+        <div className="flex min-h-[100dvh] w-full items-center justify-center bg-primaryBg px-4 py-8 text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
+          <div className="w-full max-w-[460px] rounded-3xl border border-border bg-white p-6 text-center shadow-xl dark:border-darkBorder dark:bg-[#1A1A1A]">
+            <div className="mb-4 flex items-center justify-center gap-3">
+              <img src={MainLogo} alt="Catspeak" className="h-8 w-auto dark:hidden" />
+              <img
+                src={MainLogoDark}
+                alt="Catspeak"
+                className="hidden h-8 w-auto dark:block"
+              />
+            </div>
+            <h1 className="text-lg font-bold leading-tight">
+              {gateCopy.classroomWindowActiveTitle ||
+                "Classroom is open in a separate window"}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-secondary dark:text-[#AAAAAA]">
+              {gateCopy.classroomWindowActiveMessage ||
+                "Your live classroom is already running in the Catspeak Desktop classroom window."}
+            </p>
+            <div className="mt-5 flex flex-col gap-3">
+              <PillButton
+                variant="primary"
+                className="w-full"
+                startIcon={<Monitor size={18} />}
+                onClick={handleFocusClassroom}
+              >
+                {gateCopy.returnToActiveClassroom || "Return to active classroom"}
+              </PillButton>
+              <PillButton
+                variant="outline"
+                className="w-full"
+                onClick={handleGoBack}
+              >
+                {gateCopy.goBack || "Back"}
+              </PillButton>
+            </div>
+          </div>
+        </div>
+      )
+    }
+  }
+
+  // Catspeak Desktop: verify room access unless bypassed by AI room, verified
+  // room handoff, or Mode=All (`rolloutMode === "all"`).
   if (isDesktop && shouldCheckRoomAccess) {
     if (isCheckingRoomAccess) {
       return showAccessEscape ? (
@@ -340,7 +499,7 @@ const RoomLauncherGate = ({ children }) => {
         <Spinner label={gateCopy.checkingAccess || "Checking room access..."} />
       )
     }
-    if (isRoomAccessError || !roomDesktopEnabled) {
+    if (isRoomAccessError || !desktopAccessAllowed) {
       return (
         <div className="flex min-h-[100dvh] w-full items-center justify-center bg-primaryBg px-4 py-8 text-foreground transition-colors dark:bg-[#0F0F0F] dark:text-white">
           <div className="w-full max-w-[460px] rounded-3xl border border-border bg-white p-6 text-center shadow-xl dark:border-darkBorder dark:bg-[#1A1A1A]">
@@ -492,7 +651,9 @@ const RoomLauncherGate = ({ children }) => {
             </p>
             {release?.version && (
               <p className="text-sm font-medium text-foreground dark:text-neutral-200">
-                {(copy.version || "").replace("{{version}}", release.version)}
+                {(copy.version || "").replaceAll("{{version}}", () =>
+                  String(release.version),
+                )}
               </p>
             )}
           </div>

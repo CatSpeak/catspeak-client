@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { createPortal } from "react-dom"
 import {
   LiveKitRoom,
@@ -8,6 +8,13 @@ import {
 } from "@livekit/components-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import toast from "react-hot-toast"
+import DesktopScreenPickerModal from "@/features/video-call/components/DesktopScreenPickerModal"
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge"
+import {
+  loadDesktopScreenSources,
+  shouldRequestDesktopShareAudio,
+  toSelectSourcePayload,
+} from "@/features/video-call/utils/desktopScreenShare"
 
 import ParticipantVideoTile from "./ParticipantVideoTile"
 import RingingPlaceholderTile from "./RingingPlaceholderTile"
@@ -40,6 +47,73 @@ const CallControlsInner = ({
 
   const [callDuration, setCallDuration] = useState(0)
 
+  // Desktop (Electron) screen picker state for in-chat calls.
+  const desktopBridge =
+    typeof window !== "undefined" ? window.catspeakDesktop : undefined
+  const hasDesktopScreenPicker = Boolean(
+    isCatspeakDesktop({ bridge: desktopBridge }) &&
+      desktopBridge &&
+      typeof desktopBridge.getScreenSources === "function",
+  )
+  const [showScreenPicker, setShowScreenPicker] = useState(false)
+  const [screenSources, setScreenSources] = useState([])
+  const [screenPermission, setScreenPermission] = useState(null)
+  const [isLoadingScreenSources, setIsLoadingScreenSources] = useState(false)
+  const [screenPickerError, setScreenPickerError] = useState(null)
+  const [isStartingScreenShare, setIsStartingScreenShare] = useState(false)
+  const startingShareRef = useRef(false)
+
+  // Extract React Compiler-safe scalars for Desktop call.setActive reporting.
+  const activeCallRoomId =
+    callSession?.roomName ??
+    callSession?.roomId ??
+    callSession?.conversationId ??
+    conversation?.id ??
+    null
+  const activeCallSessionId =
+    callSession?.callId ?? callSession?.sessionId ?? null
+  const normalizedCallRoomId =
+    activeCallRoomId != null ? String(activeCallRoomId) : null
+  const normalizedCallSessionId =
+    activeCallSessionId != null ? String(activeCallSessionId) : null
+
+  useEffect(() => {
+    const callBridge =
+      typeof window !== "undefined" ? window.catspeakDesktop?.call : undefined
+    if (!callBridge || typeof callBridge.setActive !== "function") return
+    Promise.resolve(
+      callBridge.setActive({
+        active: true,
+        roomId: normalizedCallRoomId,
+        sessionId: normalizedCallSessionId,
+        isRecording: false,
+      }),
+    ).catch(() => {})
+  }, [normalizedCallRoomId, normalizedCallSessionId])
+
+  useEffect(() => {
+    return () => {
+      const bridge =
+        typeof window !== "undefined" ? window.catspeakDesktop : undefined
+      if (typeof bridge?.clearScreenSource === "function") {
+        Promise.resolve(bridge.clearScreenSource()).catch(() => {})
+      }
+      if (typeof bridge?.call?.setActive === "function") {
+        Promise.resolve(bridge.call.setActive({ active: false })).catch(
+          () => {},
+        )
+      }
+    }
+  }, [])
+
+  // Clear pending/active desktop screen source whenever screen share stops.
+  useEffect(() => {
+    if (isScreenShareEnabled) return
+    if (desktopBridge && typeof desktopBridge.clearScreenSource === "function") {
+      Promise.resolve(desktopBridge.clearScreenSource()).catch(() => {})
+    }
+  }, [desktopBridge, isScreenShareEnabled])
+
   useEffect(() => {
     const timer = setInterval(() => {
       setCallDuration((d) => d + 1)
@@ -69,14 +143,137 @@ const CallControlsInner = ({
     }
   }
 
-  const toggleScreenShare = async () => {
+  const loadScreenSources = useCallback(async () => {
+    setIsLoadingScreenSources(true)
+    setScreenPickerError(null)
+    const result = await loadDesktopScreenSources(desktopBridge)
+    if (result.ok) {
+      setScreenSources(result.sources)
+      setScreenPermission(result.permission)
+    } else {
+      setScreenSources([])
+      setScreenPermission(null)
+      setScreenPickerError(result.error)
+    }
+    setIsLoadingScreenSources(false)
+  }, [desktopBridge])
+
+  const closeScreenPicker = useCallback(() => {
+    setShowScreenPicker(false)
+    setScreenSources([])
+    setScreenPermission(null)
+    setScreenPickerError(null)
+    setIsLoadingScreenSources(false)
+    if (desktopBridge && typeof desktopBridge.clearScreenSource === "function") {
+      Promise.resolve(desktopBridge.clearScreenSource()).catch(() => {})
+    }
+  }, [desktopBridge])
+
+  const openScreenPermissionSettings = useCallback(async () => {
+    if (
+      !desktopBridge ||
+      typeof desktopBridge.openScreenPermissionSettings !== "function"
+    ) {
+      return
+    }
     try {
-      if (localParticipant) {
-        await localParticipant.setScreenShareEnabled(!isScreenShareEnabled)
+      await desktopBridge.openScreenPermissionSettings()
+    } catch {
+      // Keep manual permission guidance visible.
+    }
+  }, [desktopBridge])
+
+  const confirmScreenPicker = useCallback(
+    async (source) => {
+      if (startingShareRef.current || !localParticipant) return
+      const requestAudio = shouldRequestDesktopShareAudio(
+        desktopBridge?.platform,
+      )
+      const payload = toSelectSourcePayload(source, { audio: requestAudio })
+      if (!payload) {
+        setScreenPickerError("INVALID_SOURCE")
+        return
       }
+
+      startingShareRef.current = true
+      setIsStartingScreenShare(true)
+      setScreenPickerError(null)
+
+      try {
+        if (
+          !desktopBridge ||
+          typeof desktopBridge.selectScreenSource !== "function"
+        ) {
+          setScreenPickerError("BRIDGE_UNAVAILABLE")
+          return
+        }
+
+        const selection = await desktopBridge.selectScreenSource(payload)
+        if (!selection || selection.ok !== true) {
+          setScreenPickerError(selection?.error || "SELECT_FAILED")
+          return
+        }
+
+        await localParticipant.setScreenShareEnabled(true, {
+          audio: requestAudio,
+          contentHint: "detail",
+        })
+
+        setShowScreenPicker(false)
+        setScreenSources([])
+        setScreenPermission(null)
+      } catch (err) {
+        console.error("Failed to start desktop in-chat screen share:", err)
+        setScreenPickerError("SCREEN_SHARE_FAILED")
+        try {
+          await desktopBridge?.clearScreenSource?.()
+        } catch {
+          // Best-effort cleanup.
+        }
+      } finally {
+        startingShareRef.current = false
+        setIsStartingScreenShare(false)
+      }
+    },
+    [desktopBridge, localParticipant],
+  )
+
+  const toggleScreenShare = async () => {
+    if (!localParticipant) return
+    if (isScreenShareEnabled) {
+      try {
+        await localParticipant.setScreenShareEnabled(false)
+      } catch (err) {
+        console.error("Failed to stop screen share:", err)
+        toast.error(
+          t?.rooms?.videoCall?.screenShare?.error ||
+            "Failed to toggle screen share",
+        )
+      } finally {
+        if (
+          desktopBridge &&
+          typeof desktopBridge.clearScreenSource === "function"
+        ) {
+          Promise.resolve(desktopBridge.clearScreenSource()).catch(() => {})
+        }
+      }
+      return
+    }
+
+    if (hasDesktopScreenPicker) {
+      setShowScreenPicker(true)
+      void loadScreenSources()
+      return
+    }
+
+    try {
+      await localParticipant.setScreenShareEnabled(true)
     } catch (err) {
       console.error("Failed to toggle screen share:", err)
-      toast.error("Failed to toggle screen share")
+      toast.error(
+        t?.rooms?.videoCall?.screenShare?.error ||
+          "Failed to toggle screen share",
+      )
     }
   }
 
@@ -214,6 +411,23 @@ const CallControlsInner = ({
         isMinimized={isMinimized}
         onEndCall={onEndCall}
       />
+
+      {hasDesktopScreenPicker && (
+        <DesktopScreenPickerModal
+          open={showScreenPicker}
+          onClose={closeScreenPicker}
+          onConfirm={confirmScreenPicker}
+          onRefresh={loadScreenSources}
+          onOpenPermissionSettings={openScreenPermissionSettings}
+          sources={screenSources}
+          permission={screenPermission}
+          loading={isLoadingScreenSources}
+          error={screenPickerError}
+          isPending={isStartingScreenShare}
+          overlayClassName="z-[1350]"
+          t={t}
+        />
+      )}
     </div>
   )
 }

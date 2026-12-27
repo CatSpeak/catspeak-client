@@ -13,6 +13,13 @@ import RequestRefundModal from "@/features/refunds/components/RequestRefundModal
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import PaymentHistorySkeleton from "./PaymentHistorySkeleton"
 import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge"
+import {
+  buildDesktopPaymentReturnUrls,
+  extractOrderCode,
+  launchPayOsCheckout,
+} from "../utils/desktopPayment"
+import DesktopPaymentWaitingModal from "./DesktopPaymentWaitingModal"
 
 const ITEMS_PER_PAGE = 5
 
@@ -44,13 +51,15 @@ export default function PaymentHistoryTab() {
     },
   }
 
-  const { data: invoices = [], isLoading } = useGetPaymentHistoryQuery()
+  const { data: invoices = [], isLoading, refetch: refetchHistory } =
+    useGetPaymentHistoryQuery()
   const [repay] = useRepayMutation()
 
   // State for modals & actions
   const [reportTargetPaymentId, setReportTargetPaymentId] = useState(null)
   const [refundTargetInvoice, setRefundTargetInvoice] = useState(null)
   const [repayingId, setRepayingId] = useState(null)
+  const [desktopPaymentState, setDesktopPaymentState] = useState(null)
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("")
@@ -122,15 +131,39 @@ export default function PaymentHistoryTab() {
     await runLocked(async () => {
       try {
         setRepayingId(invoice.paymentId)
+        const isAppClient =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("client") === "app"
+        const isDesktopPayment = isCatspeakDesktop() && !isAppClient
+        const desktopReturnUrls = isDesktopPayment
+          ? buildDesktopPaymentReturnUrls({
+              origin: window.location.origin,
+              returnTo: "/billing",
+            })
+          : null
+
         const res = await repay({
           paymentId: invoice.paymentId,
-          returnUrl: `${window.location.origin}/billing/result`,
-          cancelUrl: `${window.location.origin}/billing/result`,
+          returnUrl: desktopReturnUrls
+            ? desktopReturnUrls.returnUrl
+            : `${window.location.origin}/billing/result`,
+          cancelUrl: desktopReturnUrls
+            ? desktopReturnUrls.cancelUrl
+            : `${window.location.origin}/billing/result`,
         }).unwrap()
 
         const checkoutUrl = res?.checkoutUrl || res?.data?.checkoutUrl
         if (checkoutUrl) {
-          window.location.href = checkoutUrl
+          if (isDesktopPayment) {
+            await launchPayOsCheckout({
+              checkoutUrl,
+              orderCode: extractOrderCode(res) ?? invoice.orderCode ?? null,
+              isAppClient,
+              onDesktopPending: setDesktopPaymentState,
+            })
+          } else {
+            window.location.href = checkoutUrl
+          }
         }
       } catch (err) {
         console.error("Failed to repay order:", err)
@@ -193,6 +226,23 @@ export default function PaymentHistoryTab() {
           paymentId={refundTargetInvoice?.paymentId}
           orderCode={refundTargetInvoice?.orderCode}
           onClose={() => setRefundTargetInvoice(null)}
+        />
+      )}
+
+      {desktopPaymentState && (
+        <DesktopPaymentWaitingModal
+          open
+          checkoutUrl={desktopPaymentState.checkoutUrl}
+          orderCode={desktopPaymentState.orderCode}
+          onClose={() => setDesktopPaymentState(null)}
+          onPaid={() => {
+            setDesktopPaymentState(null)
+            refetchHistory()
+          }}
+          onManualVerify={() => {
+            setDesktopPaymentState(null)
+            refetchHistory()
+          }}
         />
       )}
     </div>

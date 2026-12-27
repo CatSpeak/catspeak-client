@@ -423,4 +423,27 @@ export default {
       body: "Your Trust Score appeal has been resolved. View the outcome on the Trust Score page.",
     },
   },
+  desktop: {
+    downloads: {
+      title: "Downloads",
+      downloading: "Downloading {{percent}}% ({{size}})",
+      downloadingUnknown: "Downloading ({{size}})",
+      completed: "Download complete",
+      cancelled: "Download cancelled",
+      failed: "Download failed",
+      openFile: "Open file",
+      showInFolder: "Show in folder",
+      cancel: "Cancel",
+      dismiss: "Dismiss",
+    },
+    update: {
+      available: "CatSpeak Desktop {{version}} is available",
+      downloading: "Downloading update {{percent}}%...",
+      ready: "Update {{version}} is ready",
+      downloadAction: "Download update",
+      restartAction: "Restart now",
+      dismiss: "Later",
+      failed: "Could not check for updates.",
+    },
+  },
 }

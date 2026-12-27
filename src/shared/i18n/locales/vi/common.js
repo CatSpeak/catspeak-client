@@ -424,4 +424,27 @@ export default {
       body: "Khiếu nại của bạn về điểm uy tín đã được xử lý. Vui lòng xem kết quả trong trang Điểm uy tín.",
     },
   },
+  desktop: {
+    downloads: {
+      title: "Tải xuống",
+      downloading: "Đang tải xuống {{percent}}% ({{size}})",
+      downloadingUnknown: "Đang tải xuống ({{size}})",
+      completed: "Tải xuống hoàn tất",
+      cancelled: "Đã hủy tải xuống",
+      failed: "Tải xuống thất bại",
+      openFile: "Mở tệp",
+      showInFolder: "Hiện trong thư mục",
+      cancel: "Hủy",
+      dismiss: "Đóng",
+    },
+    update: {
+      available: "Đã có bản cập nhật CatSpeak Desktop {{version}}",
+      downloading: "Đang tải bản cập nhật {{percent}}%...",
+      ready: "Bản cập nhật {{version}} đã sẵn sàng",
+      downloadAction: "Tải bản mới",
+      restartAction: "Khởi động lại",
+      dismiss: "Để sau",
+      failed: "Không thể kiểm tra bản cập nhật.",
+    },
+  },
 }

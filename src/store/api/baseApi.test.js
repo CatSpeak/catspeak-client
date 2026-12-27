@@ -8,10 +8,15 @@ import {
   createFetchWithTimeout,
   createReauthBaseQuery,
   ensureRefresh,
+  fetchUploadWithTimeout,
   fetchWithTimeout,
+  isFormDataArgs,
+  isMultipartRequest,
   REQUEST_TIMEOUT_MS,
   REQUEST_TIMEOUT_SENTINEL,
+  UPLOAD_TIMEOUT_MS,
 } from "./baseApi"
+import { authApi } from "./authApi"
 
 vi.mock("@/shared/utils/healthCheck", () => ({
   checkIsServerHealthy: vi.fn(async () => true),
@@ -524,5 +529,116 @@ describe("Bug 2 session persistence & cross-tab refresh hardening", () => {
     expect(ok).toBe(false)
     expect(dispatch).not.toHaveBeenCalledWith(logout())
     expect(localStorage.getItem("refreshToken")).toBe("rt-still-valid")
+  })
+})
+
+describe("FormData upload 300s timeout & skipAuthHeader 401 guard", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it("detects FormData args and multipart Request objects cleanly", () => {
+    const fd = new FormData()
+    fd.append("file", new Blob(["hello"]), "lesson.pdf")
+
+    expect(isFormDataArgs({ url: "/teacher/materials", body: fd })).toBe(true)
+    expect(isFormDataArgs({ url: "/rooms", body: { a: 1 } })).toBe(false)
+    expect(isMultipartRequest("http://api.test/upload", { body: fd })).toBe(true)
+
+    const req = new Request("http://api.test/upload", {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=---test" },
+    })
+    expect(isMultipartRequest(req)).toBe(true)
+    expect(isMultipartRequest("http://api.test/json")).toBe(false)
+  })
+
+  it("allows 300s UPLOAD_TIMEOUT_MS for multipart Requests even via default 15s fetch wrapper", async () => {
+    vi.useFakeTimers()
+    expect(UPLOAD_TIMEOUT_MS).toBe(300000)
+
+    const response = new Response(JSON.stringify({ ok: true }), { status: 200 })
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(response), 25000)
+        }),
+    )
+
+    // RTK Query passes a single Request argument (init is undefined)
+    const multipartReq = new Request("http://api.test/upload", {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=---abc" },
+    })
+    const promise = fetchWithTimeout(multipartReq)
+
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1000)
+    await vi.advanceTimersByTimeAsync(10000)
+    await expect(promise).resolves.toBe(response)
+
+    const uploadPromise = fetchUploadWithTimeout("http://api.test/upload")
+    await vi.advanceTimersByTimeAsync(25000)
+    await expect(uploadPromise).resolves.toBe(response)
+  })
+
+  it("skips 401 refresh and logout when extraOptions.skipAuthHeader is true", async () => {
+    const dispatch = vi.fn()
+    const queryResolver = vi.fn(async () => ({
+      error: { status: 401, data: { message: "Unauthorized" } },
+    }))
+    const wrapped = createReauthBaseQuery(queryResolver)
+
+    const result = await wrapped(
+      { url: "/desktop/latest", method: "GET" },
+      {
+        dispatch,
+        getState: () => ({
+          auth: { token: "header.eyJleHAiOjF9.sig", refreshToken: "rt" },
+          serverStatus: { isServerDown: false },
+        }),
+        signal: new AbortController().signal,
+      },
+      { skipAuthHeader: true },
+    )
+
+    expect(result.error.status).toBe(401)
+    expect(queryResolver).toHaveBeenCalledTimes(1)
+    expect(dispatch).not.toHaveBeenCalledWith(logout())
+  })
+
+  it("omits Authorization header on getDesktopLatestRelease via skipAuthHeader: true", async () => {
+    store.dispatch(
+      setCredentials({
+        user: { accountId: 42 },
+        token: "header.eyJleHAiOjk5OTk5OTk5OTl9.sig",
+        refreshToken: "rt-1",
+      }),
+    )
+
+    let capturedAuthHeader = "unset"
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const headers =
+        input instanceof Request ? input.headers : new Headers(init?.headers)
+      capturedAuthHeader = headers.get("authorization")
+      return new Response(
+        JSON.stringify({ version: "0.2.0", protocolScheme: "catspeak" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )
+    })
+
+    const action = store.dispatch(
+      authApi.endpoints.getDesktopLatestRelease.initiate(undefined, {
+        forceRefetch: true,
+      }),
+    )
+    const result = await action
+
+    expect(result.data).toEqual({
+      version: "0.2.0",
+      protocolScheme: "catspeak",
+    })
+    expect(capturedAuthHeader).toBeNull()
+    store.dispatch(logout())
   })
 })

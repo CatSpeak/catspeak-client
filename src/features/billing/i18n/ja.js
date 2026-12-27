@@ -181,6 +181,21 @@ export default {
       missingOrderCode:
         "注文コードがないため、支払いを確認できません。",
       returnToBilling: "支払い履歴に戻る",
+      reopenDesktop: "CatSpeak Desktop に戻る",
+    },
+    desktopPayment: {
+      title: "ブラウザでお支払いを完了してください",
+      subtitle:
+        "既定のブラウザで PayOS 決済ページを開きました。お支払いが確認されると、この画面は自動的に更新されます。",
+      orderCodeLabel: "注文コード: #{{orderCode}}",
+      waitingStatus: "お支払いの確認を待っています...",
+      checkStatusNow: "今すぐ状態を確認",
+      reopenPaymentPage: "決済ページをもう一度開く",
+      completedTitle: "お支払いが確認されました！",
+      cancelledTitle: "お支払いがキャンセルされました",
+      timeoutHint:
+        "15 分経過したため自動確認を一時停止しました。お支払いが完了している場合は「今すぐ状態を確認」を押してください。",
+      close: "閉じる",
     },
     checkoutModal: {
       title: "サブスクリプション決済",

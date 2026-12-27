@@ -186,6 +186,35 @@ export default {
   googleLoginFailed: "Google ログインに失敗しました。もう一度お試しください。",
   googleTokenInvalid: "Google 認証に失敗しました。",
   googleAccountLocked: "この Google アカウントはロックされています。",
+  googleContinueInBrowser: "ブラウザで Google に続行",
+  googleBrowserHint:
+    "既定のブラウザで安全に Google サインインを完了し、CatSpeak Desktop に戻ります。",
+  googleBrowserUnavailable:
+    "Google でログインするには CatSpeak Desktop を最新バージョンに更新してください。",
+  desktopLogin: {
+    badge: "DESKTOP",
+    title: "CatSpeak Desktop にサインイン",
+    subtitle:
+      "ブラウザで Google サインインを完了して CatSpeak Desktop を続行してください。",
+    signedInAs: "{{name}} としてサインイン済み",
+    roleTeacher: "講師",
+    roleStudent: "受講生",
+    continueToDesktop: "CatSpeak Desktop に続行",
+    generatingCode: "安全な引き継ぎコードを作成しています...",
+    useAnotherAccount: "別のアカウントを使用",
+    handedOffTitle: "CatSpeak Desktop を開いています...",
+    handedOffSubtitle:
+      "ブラウザから CatSpeak Desktop にセッションを引き継ぎました。アプリに戻って続行できます。",
+    openAgain: "CatSpeak Desktop をもう一度開く",
+    codeFailed:
+      "CatSpeak Desktop 用の引き継ぎコードを作成できませんでした。もう一度お試しください。",
+    rateLimited:
+      "試行回数が多すぎます。1 分ほど待ってからもう一度お試しください。",
+    disabled:
+      "CatSpeak Desktop のサインインは現在停止されています。しばらくしてからお試しください。",
+    releaseUnavailable:
+      "起動する CatSpeak Desktop アプリを特定できませんでした。ページを再読み込みして再試行してください。",
+  },
   serverConnectionRestored: "サーバー接続が復旧しました！",
   emailOptIn:
     "CatSpeakからメール通知＆最新情報を受け取りたい",

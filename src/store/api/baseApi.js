@@ -41,15 +41,53 @@ export const REQUEST_TIMEOUT_MS = 15000
 // (up to 4 sequential LLM calls + Core API context lookup), so give them a
 // dedicated ceiling without loosening standard REST endpoints.
 export const AI_REQUEST_TIMEOUT_MS = 45000
+// FormData file uploads (Lecture Hall materials, assignments, payment proofs)
+// up to 50MB+ need a 5-minute ceiling so slow connections never hit the 15s
+// standard REST timeout.
+export const UPLOAD_TIMEOUT_MS = 300000
 export const REQUEST_TIMEOUT_SENTINEL = "CATSPEAK_REQUEST_TIMEOUT"
+
+export function isFormDataArgs(args) {
+  return (
+    typeof FormData !== "undefined" &&
+    Boolean(args && typeof args === "object" && args.body instanceof FormData)
+  )
+}
+
+export function isMultipartRequest(input, init) {
+  if (typeof FormData !== "undefined" && init?.body instanceof FormData) {
+    return true
+  }
+  if (typeof Request !== "undefined" && input instanceof Request) {
+    const contentType = input.headers?.get?.("content-type") || ""
+    if (/^multipart\/form-data\b/i.test(contentType)) {
+      return true
+    }
+  }
+  if (init?.headers) {
+    try {
+      const headers = new Headers(init.headers)
+      const contentType = headers.get("content-type") || ""
+      if (/^multipart\/form-data\b/i.test(contentType)) {
+        return true
+      }
+    } catch {
+      // Ignore malformed header bags.
+    }
+  }
+  return false
+}
 
 export function createFetchWithTimeout(timeoutMs = REQUEST_TIMEOUT_MS) {
   return function fetchWithConfiguredTimeout(input, init) {
+    const effectiveTimeoutMs = isMultipartRequest(input, init)
+      ? Math.max(timeoutMs, UPLOAD_TIMEOUT_MS)
+      : timeoutMs
     let timeoutId
     const timeoutPromise = new Promise((_, reject) => {
       timeoutId = setTimeout(() => {
-        reject(new Error(`${REQUEST_TIMEOUT_SENTINEL}:${timeoutMs}`))
-      }, timeoutMs)
+        reject(new Error(`${REQUEST_TIMEOUT_SENTINEL}:${effectiveTimeoutMs}`))
+      }, effectiveTimeoutMs)
     })
 
     // `Promise.resolve().then` turns a synchronous fetch() throw (invalid URL)
@@ -65,65 +103,86 @@ export function createFetchWithTimeout(timeoutMs = REQUEST_TIMEOUT_MS) {
 
 export const fetchWithTimeout = createFetchWithTimeout(REQUEST_TIMEOUT_MS)
 export const fetchAiWithTimeout = createFetchWithTimeout(AI_REQUEST_TIMEOUT_MS)
+export const fetchUploadWithTimeout = createFetchWithTimeout(UPLOAD_TIMEOUT_MS)
 
 // ─── Base Query ─────────────────────────────────────────────────────
+const prepareCoreHeaders = (headers, { getState, extraOptions }) => {
+  if (!extraOptions?.skipAuthHeader) {
+    const token = getState().auth.token
+    if (token) {
+      headers.set("authorization", `Bearer ${token}`)
+    }
+  }
+
+  // Extract community language from URL (e.g., /zh/cat-speak/...)
+  const match = window.location.pathname.match(/^\/([a-z]{2})(?:\/|$)/i)
+  if (match) {
+    headers.set("X-Community-Lang", match[1])
+  }
+
+  // Attach user timezone (e.g. "Asia/Ho_Chi_Minh")
+  const userTz = getState()?.auth?.user?.timeZone || getBrowserTimeZone()
+  headers.set("X-Time-Zone", userTz)
+
+  // Attach local timezone offset in minutes (JS returns negative for UTC+X, e.g. -420 for UTC+7)
+  headers.set(
+    "X-Timezone-Offset",
+    (-new Date().getTimezoneOffset()).toString(),
+  )
+
+  return headers
+}
+
+const prepareInstructorHeaders = (headers, { getState, extraOptions }) => {
+  if (!extraOptions?.skipAuthHeader) {
+    const token = getState().auth.token
+    if (token) {
+      headers.set("authorization", `Bearer ${token}`)
+    }
+  }
+
+  const match = window.location.pathname.match(/^\/([a-z]{2})(?:\/|$)/i)
+  if (match) {
+    headers.set("X-Community-Lang", match[1])
+  }
+
+  const userTz = getState()?.auth?.user?.timeZone || getBrowserTimeZone()
+  headers.set("X-Time-Zone", userTz)
+
+  headers.set(
+    "X-Timezone-Offset",
+    (-new Date().getTimezoneOffset()).toString(),
+  )
+
+  return headers
+}
+
 const baseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_API_BASE_URL || "/api",
   fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
-  prepareHeaders: (headers, { getState, extraOptions }) => {
-    if (!extraOptions?.skipAuthHeader) {
-      const token = getState().auth.token
-      if (token) {
-        headers.set("authorization", `Bearer ${token}`)
-      }
-    }
+  prepareHeaders: prepareCoreHeaders,
+})
 
-    // Extract community language from URL (e.g., /zh/cat-speak/...)
-    const match = window.location.pathname.match(/^\/([a-z]{2})(?:\/|$)/i)
-    if (match) {
-      headers.set("X-Community-Lang", match[1])
-    }
-
-    // Attach user timezone (e.g. "Asia/Ho_Chi_Minh")
-    const userTz = getState()?.auth?.user?.timeZone || getBrowserTimeZone()
-    headers.set("X-Time-Zone", userTz)
-
-    // Attach local timezone offset in minutes (JS returns negative for UTC+X, e.g. -420 for UTC+7)
-    headers.set(
-      "X-Timezone-Offset",
-      (-new Date().getTimezoneOffset()).toString(),
-    )
-
-    return headers
-  },
+export const baseUploadQuery = fetchBaseQuery({
+  baseUrl: import.meta.env.VITE_API_BASE_URL || "/api",
+  fetchFn: fetchUploadWithTimeout,
+  paramsSerializer: defaultParamsSerializer,
+  prepareHeaders: prepareCoreHeaders,
 })
 
 const instructorBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_INSTRUCTOR_API_BASE_URL || "/api",
   fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
-  prepareHeaders: (headers, { getState }) => {
-    const token = getState().auth.token
-    if (token) {
-      headers.set("authorization", `Bearer ${token}`)
-    }
+  prepareHeaders: prepareInstructorHeaders,
+})
 
-    const match = window.location.pathname.match(/^\/([a-z]{2})(?:\/|$)/i)
-    if (match) {
-      headers.set("X-Community-Lang", match[1])
-    }
-
-    const userTz = getState()?.auth?.user?.timeZone || getBrowserTimeZone()
-    headers.set("X-Time-Zone", userTz)
-
-    headers.set(
-      "X-Timezone-Offset",
-      (-new Date().getTimezoneOffset()).toString(),
-    )
-
-    return headers
-  },
+export const instructorUploadBaseQuery = fetchBaseQuery({
+  baseUrl: import.meta.env.VITE_INSTRUCTOR_API_BASE_URL || "/api",
+  fetchFn: fetchUploadWithTimeout,
+  paramsSerializer: defaultParamsSerializer,
+  prepareHeaders: prepareInstructorHeaders,
 })
 
 const aiBaseQuery = fetchBaseQuery({
@@ -531,8 +590,13 @@ export function createReauthBaseQuery(queryResolver) {
         return result
       }
 
-      // Never retry auth endpoints to avoid infinite loops
-      if (isAuthEndpoint || isDesktopLaunchExchange) {
+      // Never retry auth or anonymous (skipAuthHeader) endpoints to avoid
+      // infinite loops or spurious logouts during rolling deploys.
+      if (
+        isAuthEndpoint ||
+        isDesktopLaunchExchange ||
+        extraOptions?.skipAuthHeader
+      ) {
         return result
       }
 
@@ -693,11 +757,16 @@ const baseQueryWithReauth = createReauthBaseQuery(
         lowerUrl.startsWith("/vouchers") ||
         lowerUrl.startsWith("vouchers"))
 
+    const isUpload = isFormDataArgs(args)
     const activeQuery = isAiRoute
       ? aiBaseQuery
       : isCoursesRoute
-        ? instructorBaseQuery
-        : baseQuery
+        ? isUpload
+          ? instructorUploadBaseQuery
+          : instructorBaseQuery
+        : isUpload
+          ? baseUploadQuery
+          : baseQuery
 
     return activeQuery(args, api, extraOptions)
   },

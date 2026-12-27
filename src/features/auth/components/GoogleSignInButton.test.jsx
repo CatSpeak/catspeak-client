@@ -64,10 +64,14 @@ vi.mock("@/shared/context/ThemeContext", () => ({
 
 vi.mock("@/shared/context/LanguageContext.jsx", () => ({
   useLanguage: () => ({
+    language: "vi",
     t: {
       auth: {
         googleDivider: "Hoặc",
         googleLoginFailed: "Đăng nhập bằng Google thất bại.",
+        googleContinueInBrowser: "Tiếp tục với Google trên trình duyệt",
+        googleBrowserHint: "Mở trình duyệt mặc định",
+        googleBrowserUnavailable: "Vui lòng cập nhật CatSpeak Desktop.",
         errorCodes: {
           AUTH_GOOGLE_TOKEN_INVALID: "Token Google không hợp lệ.",
           AUTH_GOOGLE_ACCOUNT_LOCKED: "Tài khoản Google đã bị khóa.",
@@ -111,6 +115,7 @@ describe("TASK-185 GoogleSignInButton", () => {
 
   afterEach(() => {
     document.body.innerHTML = ""
+    delete window.catspeakDesktop
   })
 
   it("renders nothing when Google auth is not configured", () => {
@@ -192,5 +197,30 @@ describe("TASK-185 GoogleSignInButton", () => {
     expect(darkButton?.getAttribute("data-theme")).toBe("filled_black")
     expect(darkButton?.getAttribute("data-shape")).toBe("pill")
     expect(darkButton?.getAttribute("data-color-scheme")).toBe("light")
+  })
+
+  it("renders external-browser Google button in Catspeak Desktop and calls auth.openExternalLogin", async () => {
+    const openExternalLogin = vi.fn().mockResolvedValue({ ok: true })
+    window.catspeakDesktop = {
+      isDesktop: true,
+      auth: { openExternalLogin },
+    }
+    const container = render()
+
+    expect(container.querySelector('[data-testid="google-login"]')).toBeNull()
+    const btn = container.querySelector('[data-testid="desktop-google-browser-btn"]')
+    expect(btn).toBeTruthy()
+
+    await click("desktop-google-browser-btn")
+    expect(openExternalLogin).toHaveBeenCalledWith({ lang: "vi" })
+  })
+
+  it("shows update hint on legacy desktop without auth.openExternalLogin", async () => {
+    window.catspeakDesktop = { isDesktop: true }
+    render()
+
+    await click("desktop-google-browser-btn")
+    expect(document.body.textContent).toContain("Vui lòng cập nhật CatSpeak Desktop.")
+    expect(onErrorMock).toHaveBeenCalledWith("Vui lòng cập nhật CatSpeak Desktop.")
   })
 })

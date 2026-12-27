@@ -669,6 +669,9 @@ export default {
   },
   classDetail: {
     activeCourse: "KHÓA HỌC ĐANG HOẠT ĐỘNG",
+    openInSeparateWindow: "Mở lớp ở cửa sổ riêng",
+    popOutClassroomTooltip: "Mở phòng học ở cửa sổ riêng trên CatSpeak Desktop",
+    returnToActiveClassroom: "Quay lại lớp học đang mở",
     overview: "Tổng quan",
     members: "Thành viên",
     feed: "Bảng tin",
@@ -1164,6 +1167,7 @@ export default {
     noResults: "Không tìm thấy lớp học.",
   },
   student: {
+    openInSeparateWindow: "Mở lớp ở cửa sổ riêng",
     verifiedTeacher: "Đã xác minh danh tính",
     noClassesBadge: "Chưa có lớp / Sắp mở",
     teacherPreviewNotice:

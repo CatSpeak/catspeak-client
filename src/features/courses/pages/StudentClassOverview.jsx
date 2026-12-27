@@ -16,7 +16,13 @@ const CountdownCard = ({ rawNs }) => {
   )
 }
 
-const StudentClassOverview = ({ classData = {}, onJoinRoom, onChat }) => {
+const StudentClassOverview = ({
+  classData = {},
+  onJoinRoom,
+  onChat,
+  isClassroomOpenForRoom = false,
+  onFocusClassroom,
+}) => {
   const { formatDate, formatScheduleTime, formatWeeklySchedule } = useTimezone();
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -114,9 +120,16 @@ const StudentClassOverview = ({ classData = {}, onJoinRoom, onChat }) => {
           <div className="flex flex-wrap gap-3 mt-1">
             <PillButton
               startIcon={<ArrowRightFromLine />}
-              onClick={onJoinRoom}
+              onClick={
+                isClassroomOpenForRoom && onFocusClassroom
+                  ? onFocusClassroom
+                  : onJoinRoom
+              }
             >
-              {t.courses?.joinRoom || "Vào phòng"}
+              {isClassroomOpenForRoom
+                ? c.classDetail?.returnToActiveClassroom ||
+                  "Return to active classroom"
+                : t.courses?.joinRoom || "Vào phòng"}
             </PillButton>
 
             <PillButton

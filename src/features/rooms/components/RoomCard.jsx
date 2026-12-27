@@ -13,6 +13,7 @@ import { useToggleBookmarkRoomMutation } from "@/store/api/roomsApi";
 import RoomFullModal from "./RoomFullModal";
 import { getRoomFallbackThumbnail } from "@/features/rooms/utils/roomFallbackThumbnail";
 import { getTopicIcon, getTopicMeta } from "../utils/getTopicIcon";
+import { openDesktopClassroom } from "@/features/video-call/utils/desktopBridge";
 
 const RoomCard = ({ room }) => {
   const { t } = useLanguage()
@@ -45,6 +46,8 @@ const RoomCard = ({ room }) => {
     room.languageType || currentLang,
   )
   const [imageError, setImageError] = useState(false)
+  const [showFullModal, setShowFullModal] = useState(false)
+  const [showCopied, setShowCopied] = useState(false)
   const displayThumbnail =
     imageError || !room.thumbnailUrl ? fallbackThumbnail : room.thumbnailUrl
 
@@ -88,9 +91,13 @@ const RoomCard = ({ room }) => {
       return
     }
 
-    // If authenticated, navigate to the unified meet page
+    // If authenticated, open classroom window on Desktop workspace or navigate on Web
     const communityLang = localStorage.getItem("communityLanguage") || "en"
-    navigate(`/${communityLang}/meet/${roomId}`)
+    void openDesktopClassroom({
+      roomId,
+      langCode: communityLang,
+      navigate,
+    })
   }
 
   // Badge helpers (Ticket 02) — derive from server DTO when available
@@ -126,9 +133,6 @@ const RoomCard = ({ room }) => {
     timeStr = `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
   } else if (isInfiniteDuration) timeStr = t.rooms.noLimit
   else timeStr = `${formatTime(createDate)} - ${formatTime(endDate)}`
-
-  const [showFullModal, setShowFullModal] = useState(false)
-  const [showCopied, setShowCopied] = useState(false)
 
   const handleRoomClick = (e) => {
     if (isExpired) {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  buildDesktopAuthDeepLink,
   buildDesktopDeepLink,
   detectDesktopPlatform,
   getDesktopReleaseState,
@@ -8,8 +9,12 @@ import {
   getProtocolScheme,
   isAiOrLearningPathRoom,
   isCatspeakDesktop,
+  isDesktopWorkspaceWindow,
   isMobileDevice,
   isSafeHttpsUrl,
+  normalizeDesktopNextPath,
+  openDesktopClassroom,
+  resolveDesktopProtocolScheme,
   setJoinPreference,
   shouldShowDesktopLauncher,
 } from "./desktopBridge.js"
@@ -311,5 +316,256 @@ describe("getDesktopReleaseState", () => {
       ready: false,
       unavailable: true,
     })
+  })
+})
+
+describe("resolveDesktopProtocolScheme (fail-closed)", () => {
+  it("resolves allowlisted schemes from release payload or env and fails closed otherwise", () => {
+    vi.stubEnv("VITE_DESKTOP_PROTOCOL", "catspeak-staging")
+    expect(resolveDesktopProtocolScheme({ protocolScheme: "catspeak" })).toBe(
+      "catspeak",
+    )
+    expect(resolveDesktopProtocolScheme({ protocolScheme: "invalid" })).toBe(
+      "catspeak-staging",
+    )
+    expect(resolveDesktopProtocolScheme(null)).toBe("catspeak-staging")
+
+    vi.stubEnv("VITE_DESKTOP_PROTOCOL", "evil-proto")
+    expect(resolveDesktopProtocolScheme(null)).toBeNull()
+    vi.stubEnv("VITE_DESKTOP_PROTOCOL", "")
+    expect(resolveDesktopProtocolScheme(null)).toBeNull()
+  })
+})
+
+describe("normalizeDesktopNextPath", () => {
+  it("accepts empty values as null and canonicalizes valid allowlisted paths", () => {
+    expect(normalizeDesktopNextPath(null)).toEqual({ valid: true, value: null })
+    expect(normalizeDesktopNextPath("")).toEqual({ valid: true, value: null })
+    expect(normalizeDesktopNextPath("/workspace/dashboard/")).toEqual({
+      valid: true,
+      value: "/workspace/dashboard",
+    })
+    expect(normalizeDesktopNextPath("/workspace/courses/class/42")).toEqual({
+      valid: true,
+      value: "/workspace/courses/class/42",
+    })
+    expect(normalizeDesktopNextPath("/vi/community")).toEqual({
+      valid: true,
+      value: "/vi/community",
+    })
+    expect(normalizeDesktopNextPath("/en/meet/class-42")).toEqual({
+      valid: true,
+      value: "/en/meet/class-42",
+    })
+    expect(normalizeDesktopNextPath("/chat/10")).toEqual({
+      valid: true,
+      value: "/chat/10",
+    })
+    expect(normalizeDesktopNextPath("/billing/result")).toEqual({
+      valid: true,
+      value: "/billing/result",
+    })
+    expect(normalizeDesktopNextPath("/pricing")).toEqual({
+      valid: true,
+      value: "/pricing",
+    })
+    expect(normalizeDesktopNextPath("/setting/instructor")).toEqual({
+      valid: true,
+      value: "/setting/instructor",
+    })
+  })
+
+  it.each([
+    "//evil.com",
+    "https://evil.com/workspace",
+    "/",
+    "/workspace/..",
+    "/workspace/a/../b",
+    "/workspace/.",
+    "/workspace\\a",
+    "/workspace?x=1",
+    "/workspace#x",
+    "/workspace%2f..",
+    "/workspace\n",
+    "/workspace/a b",
+    "/desktop/handoff",
+    "/desktop/login",
+    "/login",
+    "/register",
+    "/logout",
+    "/api/auth/login",
+    `/workspace/${"a".repeat(250)}`,
+  ])("rejects unsafe or disallowed path: %s", (badPath) => {
+    expect(normalizeDesktopNextPath(badPath)).toEqual({
+      valid: false,
+      value: null,
+    })
+  })
+})
+
+describe("buildDesktopAuthDeepLink", () => {
+  it("builds a valid auth deep link with optional next path", () => {
+    expect(
+      buildDesktopAuthDeepLink({
+        scheme: "catspeak-staging",
+        lang: "vi",
+        code: "code-123",
+        nextPath: "/workspace/dashboard/",
+      }),
+    ).toBe(
+      "catspeak-staging://auth?code=code-123&lang=vi&next=%2Fworkspace%2Fdashboard",
+    )
+    expect(
+      buildDesktopAuthDeepLink({
+        scheme: "catspeak",
+        lang: "en",
+        code: "code-456",
+      }),
+    ).toBe("catspeak://auth?code=code-456&lang=en")
+  })
+
+  it("fails closed on disallowed scheme, missing code, or unsafe nextPath", () => {
+    vi.stubEnv("VITE_DESKTOP_PROTOCOL", "")
+    expect(
+      buildDesktopAuthDeepLink({
+        scheme: "evil",
+        lang: "vi",
+        code: "code-1",
+      }),
+    ).toBeNull()
+    expect(
+      buildDesktopAuthDeepLink({
+        scheme: "catspeak",
+        lang: "vi",
+        code: "",
+      }),
+    ).toBeNull()
+    expect(
+      buildDesktopAuthDeepLink({
+        scheme: "catspeak",
+        lang: "vi",
+        code: "code-1",
+        nextPath: "//evil.com",
+      }),
+    ).toBeNull()
+  })
+})
+
+describe("openDesktopClassroom & isDesktopWorkspaceWindow", () => {
+  it("opens standalone classroom window from Desktop workspace", async () => {
+    const openClassroom = vi.fn().mockResolvedValue({ ok: true })
+    const getState = vi.fn().mockResolvedValue({
+      ok: true,
+      hasClassroom: false,
+      classroomRoomId: null,
+    })
+    const navigate = vi.fn()
+    const bridge = {
+      windowRole: "workspace",
+      windows: { openClassroom, getState, focusClassroom: vi.fn() },
+    }
+
+    expect(isDesktopWorkspaceWindow({ bridge })).toBe(true)
+    const res = await openDesktopClassroom({
+      roomId: "class-42",
+      langCode: "vi",
+      navigate,
+      bridge,
+    })
+
+    expect(res.mode).toBe("classroom")
+    expect(openClassroom).toHaveBeenCalledWith({
+      roomId: "class-42",
+      lang: "vi",
+    })
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("focuses existing classroom window instead of re-opening the same room", async () => {
+    const openClassroom = vi.fn()
+    const focusClassroom = vi.fn().mockResolvedValue({ ok: true })
+    const getState = vi.fn().mockResolvedValue({
+      ok: true,
+      hasClassroom: true,
+      classroomRoomId: "class-42",
+      activeCallRoomId: "class-42",
+      activeCallWindowRole: "classroom",
+    })
+    const navigate = vi.fn()
+    const bridge = {
+      windowRole: "workspace",
+      windows: { openClassroom, getState, focusClassroom },
+    }
+
+    const res = await openDesktopClassroom({
+      roomId: "class-42",
+      langCode: "vi",
+      navigate,
+      bridge,
+    })
+
+    expect(res.mode).toBe("focused")
+    expect(focusClassroom).toHaveBeenCalledTimes(1)
+    expect(openClassroom).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("does NOT fall back to navigate when Live-Call Switch Guard is cancelled (stayed/USER_CANCELLED)", async () => {
+    const openClassroom = vi.fn().mockResolvedValue({
+      ok: false,
+      error: "USER_CANCELLED",
+      stayed: true,
+    })
+    const navigate = vi.fn()
+    const bridge = {
+      windowRole: "workspace",
+      windows: {
+        getState: vi.fn().mockResolvedValue({
+          ok: true,
+          hasClassroom: true,
+          classroomRoomId: "class-1",
+          activeCallRoomId: "class-1",
+          activeCallWindowRole: "classroom",
+        }),
+        openClassroom,
+        focusClassroom: vi.fn(),
+      },
+    }
+
+    const res = await openDesktopClassroom({
+      roomId: "class-2",
+      langCode: "vi",
+      navigate,
+      bridge,
+    })
+
+    expect(res.mode).toBe("cancelled")
+    expect(openClassroom).toHaveBeenCalledWith({
+      roomId: "class-2",
+      lang: "vi",
+    })
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("falls back to react-router navigation on web or legacy v0.1 desktop", async () => {
+    const navigate = vi.fn()
+    const webRes = await openDesktopClassroom({
+      roomId: "class-42",
+      langCode: "en",
+      navigate,
+      bridge: null,
+    })
+    expect(webRes.mode).toBe("navigate")
+    expect(navigate).toHaveBeenCalledWith("/en/meet/class-42")
+
+    navigate.mockReset()
+    const legacyRes = await openDesktopClassroom({
+      roomId: "class-42",
+      langCode: "ja",
+      navigate,
+      bridge: { isDesktop: true },
+    })
+    expect(legacyRes.mode).toBe("navigate")
+    expect(navigate).toHaveBeenCalledWith("/ja/meet/class-42")
   })
 })

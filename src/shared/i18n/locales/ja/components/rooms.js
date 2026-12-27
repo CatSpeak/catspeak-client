@@ -480,6 +480,7 @@ export default {
     title: "Catspeak Desktop にサインインしています",
     exchanging: "ワンタイム起動コードを確認しています...",
     redirecting: "確認できました。ルームへ移動しています...",
+    redirectingApp: "確認できました。CatSpeak Desktop を開いています...",
     invalidTitle: "このリンクは使用できません",
     invalidMessage:
       "起動コードが見つからないか形式が正しくありません。ルームに戻り、「Catspeak Desktop を開く」から新しいコードを発行してください。",
@@ -505,6 +506,8 @@ export default {
       "ルームの所有者はまだ Catspeak Desktop の対象になっていません。Web ブラウザからルームに参加できます。",
     openWebRoom: "Web ブラウザでルームを開く",
     retry: "再試行",
+    trySignInAgain: "もう一度サインインする",
+    backToLogin: "ログインに戻る",
     backToRoom: "Web でルームに戻る",
     backToHome: "コミュニティに戻る",
     newCodeHint:
@@ -519,6 +522,10 @@ export default {
     joinOnWeb: "ブラウザで参加",
     goBack: "戻る",
     slowCheckMessage: "通常より時間がかかっています。待機するか、以下のオプションを選択してください。",
+    classroomWindowActiveTitle: "クラスルームは別ウィンドウで開いています",
+    classroomWindowActiveMessage:
+      "ライブクラスルームは CatSpeak Desktop のクラスルームウィンドウで進行中です。",
+    returnToActiveClassroom: "開いているクラスルームに戻る",
   },
   waitingScreen: {
     backToCommunity: "戻る",

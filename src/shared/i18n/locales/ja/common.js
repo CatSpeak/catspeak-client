@@ -425,4 +425,27 @@ export default {
       body: "信頼スコアの異議申し立てが解決されました。結果は信頼スコアページでご確認ください。",
     },
   },
+  desktop: {
+    downloads: {
+      title: "ダウンロード",
+      downloading: "ダウンロード中 {{percent}}% ({{size}})",
+      downloadingUnknown: "ダウンロード中 ({{size}})",
+      completed: "ダウンロード完了",
+      cancelled: "ダウンロードをキャンセルしました",
+      failed: "ダウンロードに失敗しました",
+      openFile: "ファイルを開く",
+      showInFolder: "フォルダで表示",
+      cancel: "キャンセル",
+      dismiss: "閉じる",
+    },
+    update: {
+      available: "CatSpeak Desktop {{version}} が利用可能です",
+      downloading: "アップデートをダウンロード中 {{percent}}%...",
+      ready: "アップデート {{version}} の準備ができました",
+      downloadAction: "アップデートを入手",
+      restartAction: "今すぐ再起動",
+      dismiss: "後で",
+      failed: "アップデートを確認できませんでした。",
+    },
+  },
 }

@@ -175,6 +175,21 @@ export default {
       failedSubtitle: "未找到交易或付款状态无效。请查看账单历史。",
       missingOrderCode: "缺少订单号，无法验证付款。",
       returnToBilling: "返回账单",
+      reopenDesktop: "返回 CatSpeak Desktop",
+    },
+    desktopPayment: {
+      title: "请在浏览器中完成支付",
+      subtitle:
+        "我们已在系统默认浏览器中打开 PayOS 支付页面。支付确认后，桌面应用将自动更新状态。",
+      orderCodeLabel: "订单号：#{{orderCode}}",
+      waitingStatus: "正在等待支付确认...",
+      checkStatusNow: "立即检查状态",
+      reopenPaymentPage: "重新打开支付页面",
+      completedTitle: "支付已确认！",
+      cancelledTitle: "支付已取消",
+      timeoutHint:
+        "15 分钟后已暂停自动检查。如果您已完成支付，请点击“立即检查状态”。",
+      close: "关闭",
     },
     checkoutModal: {
       title: "订阅结账",

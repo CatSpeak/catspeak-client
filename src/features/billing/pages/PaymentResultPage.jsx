@@ -1,22 +1,27 @@
-import React, { useEffect } from "react"
+import React, { useEffect, useRef } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import {
   AlertTriangle,
   CheckCircle2,
   Clock3,
+  ExternalLink,
   Loader2,
   RotateCcw,
   XCircle,
 } from "lucide-react"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
-import { useDispatch } from "react-redux"
+import { useDispatch, useSelector } from "react-redux"
+import { selectIsAuthenticated } from "@/store/slices/authSlice"
 import { plansApi } from "@/store/api/plansApi"
+import { useGetDesktopLatestReleaseQuery } from "@/store/api/authApi"
 import {
   useGetPaymentHistoryQuery,
   useGetPaymentResultQuery,
   useCancelPaymentMutation,
 } from "@/store/api/paymentsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { normalizeDesktopNextPath } from "@/features/video-call/utils/desktopBridge"
+import { buildDesktopPaymentDeepLink } from "../utils/desktopPayment"
 
 const PaymentResultPage = () => {
   const { t } = useLanguage()
@@ -38,10 +43,22 @@ const PaymentResultPage = () => {
   const hasOrderCode = orderCode !== null
   const isFree = searchParams.get("free") === "1"
   const isAppClient = searchParams.get("client") === "app"
+  const isDesktopClient = searchParams.get("client") === "desktop"
+  const normalizedReturnTo = normalizeDesktopNextPath(
+    searchParams.get("returnTo"),
+  )
+  const safeReturnTo = normalizedReturnTo.valid ? normalizedReturnTo.value : null
   const dispatch = useDispatch()
+  const isAuthenticated = useSelector(selectIsAuthenticated)
+  const canQueryServer = isAuthenticated !== false
+  const desktopRedirectedRef = useRef(false)
+  const { data: desktopRelease, isLoading: isDesktopReleaseLoading } =
+    useGetDesktopLatestReleaseQuery(undefined, {
+      skip: !isDesktopClient,
+    })
   const { data: invoices = [], isLoading: isHistoryLoading } =
     useGetPaymentHistoryQuery(undefined, {
-      skip: !isCancelled || !hasOrderCode,
+      skip: !canQueryServer || !isCancelled || !hasOrderCode,
     })
   const [cancelPayment, { isLoading: isCancelling }] =
     useCancelPaymentMutation()
@@ -50,7 +67,7 @@ const PaymentResultPage = () => {
     isLoading: isResultLoading,
     isError: isResultError,
   } = useGetPaymentResultQuery(orderCode, {
-    skip: !hasOrderCode || isCancelled,
+    skip: !canQueryServer || !hasOrderCode || isCancelled,
   })
   const result = resultResponse?.data ?? resultResponse
   const serverStatus =
@@ -63,6 +80,12 @@ const PaymentResultPage = () => {
     view = "paid"
   } else if (!hasOrderCode) {
     view = "invalid"
+  } else if (!canQueryServer && (isDesktopClient || isAppClient)) {
+    // External browser is not signed into CatSpeak Web. Never trust PayOS
+    // query parameters as authoritative "paid" confirmation; pass `pending`
+    // back via deep link so the authenticated Desktop/Mobile app verifies
+    // directly with GET /api/v1/Payments/result.
+    view = "pending"
   } else if (isResultLoading) {
     view = "loading"
   } else if (isResultError) {
@@ -80,13 +103,13 @@ const PaymentResultPage = () => {
   }
 
   useEffect(() => {
-    if (view === "paid" || view === "pending") {
+    if (canQueryServer && (view === "paid" || view === "pending")) {
       dispatch(plansApi.util.invalidateTags(["PlanUsage", "Plans"]))
     }
-  }, [view, dispatch])
+  }, [canQueryServer, view, dispatch])
 
   useEffect(() => {
-    if (!isCancelled || isHistoryLoading || !hasOrderCode) return
+    if (!canQueryServer || !isCancelled || isHistoryLoading || !hasOrderCode) return
     const payment = invoices.find(
       (inv) => String(inv.orderCode) === String(orderCode),
     )
@@ -96,6 +119,7 @@ const PaymentResultPage = () => {
         .catch((error) => console.error("Failed to cancel payment", error))
     }
   }, [
+    canQueryServer,
     isCancelled,
     isHistoryLoading,
     hasOrderCode,
@@ -108,6 +132,7 @@ const PaymentResultPage = () => {
     isCancelled ||
     isFree ||
     !hasOrderCode ||
+    (!canQueryServer && (isDesktopClient || isAppClient)) ||
     Boolean(resultResponse) ||
     isResultError
 
@@ -118,6 +143,45 @@ const PaymentResultPage = () => {
     if (isFree) qs.set("free", "1")
     window.location.href = `catspeak://payment-result?${qs.toString()}`
   }, [view, isAppClient, resultSettled, hasOrderCode, orderCode, isFree])
+
+  const desktopDeepLink =
+    isDesktopClient && resultSettled && view !== "loading"
+      ? buildDesktopPaymentDeepLink({
+          release: desktopRelease,
+          status: view,
+          orderCode: hasOrderCode ? orderCode : null,
+          isFree,
+          returnTo: safeReturnTo,
+        })
+      : null
+
+  useEffect(() => {
+    if (
+      !isDesktopClient ||
+      !resultSettled ||
+      view === "loading" ||
+      !desktopDeepLink ||
+      desktopRedirectedRef.current
+    ) {
+      return
+    }
+    if (isDesktopReleaseLoading && !desktopRelease) return
+    desktopRedirectedRef.current = true
+    window.location.href = desktopDeepLink
+  }, [
+    isDesktopClient,
+    resultSettled,
+    view,
+    desktopDeepLink,
+    isDesktopReleaseLoading,
+    desktopRelease,
+  ])
+
+  const handleReturnToDesktop = () => {
+    if (desktopDeepLink && typeof window !== "undefined") {
+      window.location.href = desktopDeepLink
+    }
+  }
 
   const handleReturn = () => {
     navigate("/billing")
@@ -198,9 +262,25 @@ const PaymentResultPage = () => {
         {subtitle}
         {(view === "paid" || view === "pending" || view === "refunded") && orderCodeLine}
       </p>
-      <PillButton onClick={handleReturn} className="w-64">
-        {resultT.returnToBilling || "Quay lại lịch sử thanh toán"}
-      </PillButton>
+      <div className="flex flex-col items-center gap-3">
+        {isDesktopClient && desktopDeepLink && (
+          <PillButton
+            variant="primary"
+            startIcon={<ExternalLink size={16} />}
+            onClick={handleReturnToDesktop}
+            className="w-64"
+          >
+            {resultT.reopenDesktop || "Mở lại CatSpeak Desktop"}
+          </PillButton>
+        )}
+        <PillButton
+          variant={isDesktopClient && desktopDeepLink ? "outline" : "primary"}
+          onClick={handleReturn}
+          className="w-64"
+        >
+          {resultT.returnToBilling || "Quay lại lịch sử thanh toán"}
+        </PillButton>
+      </div>
     </div>
   )
 }

@@ -643,6 +643,9 @@ export default {
   },
   classDetail: {
     activeCourse: "活跃课程",
+    openInSeparateWindow: "在独立窗口中打开",
+    popOutClassroomTooltip: "在 CatSpeak Desktop 的独立窗口中打开课堂",
+    returnToActiveClassroom: "返回进行中的课堂",
     overview: "概览",
     members: "成员",
     feed: "动态",
@@ -1088,6 +1091,7 @@ export default {
     noResults: "未找到班级。"
   },
   student: {
+    openInSeparateWindow: "在独立窗口中打开",
     verifiedTeacher: "已实名认证",
     noClassesBadge: "暂无课程 / 即将开放",
     teacherPreviewNotice: "您正在以教师身份预览此班级，部分学生操作可能受到限制。",

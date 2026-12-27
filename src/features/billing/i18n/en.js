@@ -181,6 +181,21 @@ export default {
       missingOrderCode:
         "The order code is missing, so the payment cannot be verified.",
       returnToBilling: "Return to billing history",
+      reopenDesktop: "Return to CatSpeak Desktop",
+    },
+    desktopPayment: {
+      title: "Complete payment in your browser",
+      subtitle:
+        "We opened PayOS in your default browser. This window will update automatically once payment is confirmed.",
+      orderCodeLabel: "Order code: #{{orderCode}}",
+      waitingStatus: "Waiting for payment confirmation...",
+      checkStatusNow: "Check status now",
+      reopenPaymentPage: "Reopen payment page",
+      completedTitle: "Payment confirmed!",
+      cancelledTitle: "Payment was cancelled",
+      timeoutHint:
+        "Automatic checking paused after 15 minutes. Click “Check status now” if you have finished paying.",
+      close: "Close",
     },
     checkoutModal: {
       title: "Subscription checkout",

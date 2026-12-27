@@ -73,6 +73,9 @@ const copy = {
       joinOnWeb: "Join in browser",
       goBack: "Back",
       slowCheckMessage: "Still checking",
+      classroomWindowActiveTitle: "Classroom open separately",
+      classroomWindowActiveMessage: "Already running",
+      returnToActiveClassroom: "Return to active classroom",
     },
     videoCall: { annotation: {} },
   },
@@ -84,13 +87,13 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 
 import RoomLauncherGate from "./RoomLauncherGate"
 
-const renderGate = async (path = "/vi/meet/room_1") => {
+const renderGate = async (pathOrEntry = "/vi/meet/room_1") => {
   const container = document.createElement("div")
   document.body.appendChild(container)
   const root = createRoot(container)
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[pathOrEntry]}>
         <Routes>
           <Route
             path="/:lang/meet/:id"
@@ -104,6 +107,7 @@ const renderGate = async (path = "/vi/meet/room_1") => {
       </MemoryRouter>,
     )
   })
+  await act(async () => {})
   return { container, root }
 }
 
@@ -177,20 +181,124 @@ describe("RoomLauncherGate desktop allowlist", () => {
     expect(harness.createLaunchCode).not.toHaveBeenCalled()
   })
 
-  it("checks AI room ids on Desktop even though web skips them", async () => {
+  it("bypasses the beta gate on Desktop for AI rooms, verified room handoffs, and rolloutMode=all", async () => {
     window.catspeakDesktop = { openWebRoom: vi.fn() }
     harness.roomAccess = {
-      data: { enabled: false },
+      data: { enabled: false, rolloutMode: "allowlist" },
       isLoading: false,
       isError: false,
     }
 
+    // 1. AI room bypasses room-access gate on Desktop
     mounted = await renderGate("/vi/meet/ai_room_1?ai=1")
-
     expect(
       harness.roomAccessCalls[harness.roomAccessCalls.length - 1],
-    ).toEqual({ roomId: "ai_room_1", skip: false })
+    ).toEqual({ roomId: "ai_room_1", skip: true })
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+    mounted = null
+
+    // 2. Verified room handoff (`fromDesktopRoomHandoff: true`) skips double-gate
+    mounted = await renderGate({
+      pathname: "/vi/meet/room_77",
+      state: { fromDesktopRoomHandoff: true },
+    })
+    expect(
+      harness.roomAccessCalls[harness.roomAccessCalls.length - 1],
+    ).toEqual({ roomId: "room_77", skip: true })
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+    mounted = null
+
+    // 3. `rolloutMode: "all"` allows entry even when `enabled: false` (e.g. system matchmaking room)
+    harness.roomAccess = {
+      data: { enabled: false, rolloutMode: "all", reason: "not_in_allowlist" },
+      isLoading: false,
+      isError: false,
+    }
+    mounted = await renderGate("/vi/meet/room_match")
+    expect(mounted.container.textContent).toContain("VideoCallRoom")
+  })
+
+  it("still enforces room-access under Allowlist when arriving without fromDesktopRoomHandoff (F2 regression)", async () => {
+    window.catspeakDesktop = { openWebRoom: vi.fn() }
+    harness.roomAccess = {
+      data: { enabled: false, rolloutMode: "allowlist", reason: "not_in_allowlist" },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate({ pathname: "/vi/meet/999", state: null })
+    expect(
+      harness.roomAccessCalls[harness.roomAccessCalls.length - 1],
+    ).toEqual({ roomId: "999", skip: false })
     expect(mounted.container.textContent).toContain("Room blocked")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+  })
+
+  it("prevents duplicate LiveKit join in workspaceWindow when classroomWindow already hosts the room (F4)", async () => {
+    const focusClassroom = vi.fn().mockResolvedValue({ ok: true })
+    const openClassroom = vi.fn().mockResolvedValue({ ok: true })
+    window.catspeakDesktop = {
+      windowRole: "workspace",
+      openWebRoom: vi.fn(),
+      windows: {
+        getState: vi.fn().mockResolvedValue({
+          ok: true,
+          hasClassroom: true,
+          classroomRoomId: "class-42",
+          activeCallRoomId: "class-42",
+          activeCallWindowRole: "classroom",
+        }),
+        focusClassroom,
+        openClassroom,
+      },
+    }
+    harness.roomAccess = {
+      data: { enabled: true, rolloutMode: "all" },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate("/vi/meet/class-42")
+
+    expect(focusClassroom).toHaveBeenCalledTimes(1)
+    expect(openClassroom).not.toHaveBeenCalled()
+    expect(mounted.container.textContent).toContain("Classroom open separately")
+    expect(mounted.container.textContent).not.toContain("VideoCallRoom")
+  })
+
+  it("delegates to windows.openClassroom when workspaceWindow navigates to a different room while classroomWindow is live (F4)", async () => {
+    const openClassroom = vi.fn().mockResolvedValue({ ok: true })
+    window.catspeakDesktop = {
+      windowRole: "workspace",
+      openWebRoom: vi.fn(),
+      windows: {
+        getState: vi.fn().mockResolvedValue({
+          ok: true,
+          hasClassroom: true,
+          classroomRoomId: "class-42",
+          activeCallRoomId: "class-42",
+          activeCallWindowRole: "classroom",
+        }),
+        focusClassroom: vi.fn(),
+        openClassroom,
+      },
+    }
+    harness.roomAccess = {
+      data: { enabled: true, rolloutMode: "all" },
+      isLoading: false,
+      isError: false,
+    }
+
+    mounted = await renderGate("/vi/meet/class-99")
+
+    expect(openClassroom).toHaveBeenCalledWith({
+      roomId: "class-99",
+      lang: "vi",
+    })
     expect(mounted.container.textContent).not.toContain("VideoCallRoom")
   })
 
@@ -379,6 +487,7 @@ describe("RoomLauncherGate web fallback", () => {
     await act(async () => {})
 
     expect(harness.createLaunchCode).toHaveBeenCalledWith({
+      purpose: "room",
       roomId: "room_1",
       lang: "vi",
     })
