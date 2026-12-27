@@ -3,12 +3,14 @@ import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useAuth } from "@/features/auth"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { directory } from "./directory"
-import { BookOpen, GraduationCap, Layers, Newspaper, Sofa, Trees } from "lucide-react"
+import { BookOpen, Bot, Briefcase, Compass, GraduationCap, Home, Layers, Newspaper, Sofa, Trees } from "lucide-react"
 import { scenes } from "./registry"
 import styles from "./lobby.module.css"
 
 const icons = {
   lobby: Trees, classroom: GraduationCap, studio: Sofa, catSpeakRoom: Newspaper,
+  resourcesRoom: BookOpen, coursesRoom: Compass, aiTutorRoom: Bot,
+  workspaceRoom: Briefcase, communityRoom: Home,
   desk: BookOpen, cards: Layers, catSpeak: Newspaper,
 }
 

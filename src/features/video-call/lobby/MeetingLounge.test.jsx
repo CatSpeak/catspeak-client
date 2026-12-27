@@ -11,7 +11,7 @@ import MeetingLounge from "./MeetingLounge"
 import CampusShell from "./CampusShell"
 import { readSettings, saveSettings, defaults } from "./settings"
 
-vi.mock("./world/explore", () => ({
+vi.mock("./world/core/explore", () => ({
   explore: () => ({ show: vi.fn(), configure: vi.fn(), dispose: vi.fn() }),
 }))
 

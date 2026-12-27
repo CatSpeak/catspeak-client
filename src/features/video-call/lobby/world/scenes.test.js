@@ -5,13 +5,13 @@ import { actions, scenes } from "../registry"
 import { defaults } from "../settings"
 import { createVisit } from "../visit"
 import { dockRooms } from "../directory"
-import { ringRadius, routeTo } from "./loungeShell"
-import { createBody } from "./body"
-import { createPlan } from "./loungePlan"
-import { nearby } from "./nearby"
+import { ringRadius, routeTo } from "./lobby/loungeShell"
+import { createBody } from "./avatar/body"
+import { createPlan } from "./lobby/loungePlan"
+import { nearby } from "./core/nearby"
 import { PerspectiveCamera, Vector3 } from "three"
-import { advance, canStand } from "./walk"
-import { explore } from "./explore"
+import { advance, canStand } from "./core/walk"
+import { explore } from "./core/explore"
 
 const render = vi.hoisted(() => vi.fn())
 vi.mock("three", async original => ({
@@ -46,7 +46,10 @@ it.each(Object.keys(scenes))("keeps %s walkable and within the mobile geometry b
   const { plan, stations, scene } = world
   expect(canStand(plan, ...plan.spawn)).toBe(true)
   for (const [x, z] of plan.obstacles) expect(canStand(plan, x, z)).toBe(false)
-  expect(stations.filter(group => group.seat)).toHaveLength({ lobby: 32, classroom: 24, studio: 36, catSpeakRoom: 8 }[id])
+  expect(stations.filter(group => group.seat)).toHaveLength({
+    lobby: 12, classroom: 24, studio: 36, catSpeakRoom: 8,
+    resourcesRoom: 8, coursesRoom: 8, aiTutorRoom: 3, workspaceRoom: 14, communityRoom: 9,
+  }[id])
   for (const group of stations) {
     expect(group.bounds.isEmpty()).toBe(false)
     expect(group.name === "sit" || Object.hasOwn(actions, group.name) || Object.hasOwn(scenes, group.name)).toBe(true)
@@ -132,10 +135,11 @@ it.each(["zh", "en"])("walks every %s path from spawn, through the arch and back
   }
   const names = world.stations.map(group => group.name)
   expect(names).toEqual(expect.arrayContaining([
-    "catSpeak", "catSpeakRoom", "courses", "resources", "workspace", "cards", "sit", "community",
+    "catSpeak", "catSpeakRoom", "resourcesRoom", "coursesRoom", "workspaceRoom", "communityRoom",
+    "courses", "sit",
   ]))
   expect(names.includes("globalNews")).toBe(false)
-  expect(names.includes("practice")).toBe(currentLang === "zh")
+  expect(names.includes("aiTutorRoom")).toBe(currentLang === "zh")
   world.dispose()
 })
 
@@ -144,39 +148,93 @@ it("offers each dock action only beside its furniture and uses the dock translat
   const nav = Object.fromEntries(rooms.map(key => [key, `dock-${key}`]))
   const world = build({ copy, rooms, nav })
   const targets = {
-    community: [0, -2.8, "community", 0, -4.06, 1.25],
-    catSpeak: [0, -3.65, "catSpeakRoom", 0, -3.65, .03],
-    aiTutor: [0, -1.96, "practice", 0, -3.93, 1.25],
-    exploreCourses: [.5, -3.3, "courses", 2.34, -3.7, .86],
-    learningResources: [0, -3.4, "resources", 0, -4.8, .82],
-    workspace: [.4, -2.95, "workspace", 0, -4.96, .9],
+    community: ["communityRoom", .03],
+    catSpeak: ["catSpeakRoom", .03],
+    aiTutor: ["aiTutorRoom", .03],
+    exploreCourses: ["coursesRoom", .03],
+    learningResources: ["resourcesRoom", .03],
+    workspace: ["workspaceRoom", .03],
   }
   for (const room of world.plan.rooms) {
     expect(HTMLCanvasElement.prototype.getContext().fillText).toHaveBeenCalledWith(nav[room.key], 256, expect.any(Number), 490)
-    const [u, v, expected, tx, tz, y] = targets[room.key]
-    const [x, z] = room.at(u, v)
+    const [expected, y] = targets[room.key]
+    const v = room.center
+    const [x, z] = room.at(0, v)
     expect(canStand(world.plan, x, z), room.key).toBe(true)
     const camera = new PerspectiveCamera()
     camera.position.set(x, 1.68, z)
-    const [ax, az] = room.at(tx, tz)
+    const [ax, az] = room.at(0, v)
     camera.lookAt(ax, y, az)
     expect(nearby(world, camera)?.name, room.key).toBe(expected)
     camera.lookAt(x, 4, z)
     expect(nearby(world, camera), room.key).toBeNull()
     if (room.key === "catSpeak") {
       // Only the teleporter is interactable inside the Cat Speak pod; globe and wall panels are decorative.
-      const [gx, gz] = room.at(0, -4.85)
+      const [gx, gz] = room.at(0, v - 1.2)
       expect(canStand(world.plan, gx, gz)).toBe(true)
       camera.position.set(gx, 1.68, gz)
-      const [tx, tz] = room.at(0, -6.78)
+      const [tx, tz] = room.at(0, v - 3.13)
       camera.lookAt(tx, 1.62, tz)
       expect(nearby(world, camera)).toBeNull()
     }
     if (room.key === "community") {
-      for (const side of [-1, 1]) expect(canStand(world.plan, ...room.at(side * 1.41, -3.53))).toBe(true)
+      for (const side of [-1, 1]) expect(canStand(world.plan, ...room.at(side * 1.41, v + .12))).toBe(true)
     }
   }
   world.dispose()
+})
+
+it("exposes return teleporters and key routes across the five new dedicated rooms", async () => {
+  const checks = [
+    ["resourcesRoom", [
+      ["lobby", -16.5, 0, -16.5, .03, 0],
+      ["resources", 9.1, 0, 10.65, .6, 0],
+      ["desk", -7.5, -5.2, -7.5, 1.4, -6.85],
+      ["cards", 7.5, -5.2, 7.5, 1.4, -6.85],
+    ]],
+    ["coursesRoom", [
+      ["lobby", -13.5, 0, -13.5, .03, 0],
+      ["courses", 8.2, 0, 10.45, 1.8, 0],
+      ["cards", 1.2, 0, 2.6, .8, 0],
+      ["classes", 2.4, -6.3, 2.4, 1.6, -8.0],
+      ["teachers", 2.4, 6.3, 2.4, 1.6, 8.0],
+    ]],
+    ["aiTutorRoom", [
+      ["lobby", -10.65, 0, -10.65, .03, 0],
+      ["cards", -1.9, 0, 0, 1.3, 0],
+      ["levelAssessment", -4.0, -6.4, -4.8, 1.6, -7.9],
+      ["learningPath", 3.8, -6.6, 4.6, 1.6, -8.0],
+      ["speakingRoom", 4.5, 6.6, 4.6, 1.4, 8.0],
+      ["vocabularyNotebook", -4.3, 6.7, -4.8, .85, 7.9],
+    ]],
+    ["workspaceRoom", [
+      ["lobby", -18.5, 0, -18.5, .03, 0],
+      ["dashboard", 13.4, 0, 15.4, 1.8, 0],
+      ["myRooms", -11.4, -4.75, -11.4, 1.2, -6.52],
+      ["vocabularyGalaxy", -7.6, 4.75, -7.6, 1.2, 6.52],
+      ["trustScore", 11.4, 4.75, 11.4, 1.2, 6.52],
+    ]],
+    ["communityRoom", [
+      ["lobby", -10.5, 0, -10.5, .03, 0],
+      ["community", -1.9, 0, 0, .9, 0],
+      ["messages", -2.7, -7.3, -2.7, 1.5, -9.15],
+      ["pricing", 2.7, -7.3, 2.7, 1.5, -9.15],
+      ["help", -2.7, 7.3, -2.7, 1.5, 9.15],
+      ["workspace", 2.7, 7.3, 2.7, 1.5, 9.15],
+    ]],
+  ]
+  for (const [sceneId, targets] of checks) {
+    const { build } = await scenes[sceneId]()
+    const world = build({ copy, nav: {} })
+    for (const [expected, x, z, tx, ty, tz] of targets) {
+      expect(canStand(world.plan, x, z), `${sceneId}:${expected}`).toBe(true)
+      const camera = new PerspectiveCamera()
+      camera.position.set(x, 1.68, z)
+      camera.lookAt(tx, ty, tz)
+      expect(nearby(world, camera)?.name, `${sceneId}:${expected}`).toBe(expected)
+    }
+    world.dispose()
+  }
 })
 
 it("spawns at normal eye height inside the bay facing east with the teleporter centered underfoot", async () => {
@@ -264,14 +322,14 @@ it("targets a stool, the tabletop or nothing from the same position", async () =
   const world = build({ copy, rooms })
   const [x, z, , , yaw] = world.plan.stools[0]
   const camera = new PerspectiveCamera()
-  camera.position.set(3 * Math.sin(yaw), 1.68, 3 * Math.cos(yaw))
+  camera.position.set(3.85 * Math.sin(yaw), 1.68, 3.85 * Math.cos(yaw))
   camera.lookAt(x, .58, z)
   expect(nearby(world, camera)?.name).toBe("sit")
   camera.lookAt(0, .9, 0)
   expect(nearby(world, camera)?.name).toBe("catSpeak")
   camera.lookAt(2 * x, 1.68, 2 * z)
   expect(nearby(world, camera)).toBeNull()
-  camera.position.set(4.2 * Math.sin(yaw), 1.68, 4.2 * Math.cos(yaw))
+  camera.position.set(5.2 * Math.sin(yaw), 1.68, 5.2 * Math.cos(yaw))
   camera.lookAt(x, .58, z)
   expect(nearby(world, camera)).toBeNull()
   world.dispose()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { advance, canStand, jumpHeight, movementScale } from "./walk"
-import { createPlan, depth, halfOpening } from "./loungePlan"
-import { obstacles, studioPlan } from "./plan"
+import { advance, canStand, jumpHeight, movementScale } from "./core/walk"
+import { createPlan, halfOpening } from "./lobby/loungePlan"
+import { obstacles, studioPlan } from "./rooms/plan"
 
 describe("First-person lounge", () => {
   it("lands on the floor and increases speed only for sprint", () => {
@@ -56,7 +56,7 @@ it.each([2, 3, 5, 6])("spaces %i openings uniformly and closes the wall between 
     expect(canStand(plan, ...room.at(0, 0))).toBe(true)
     expect(plan.step * 180 / Math.PI).toBeCloseTo(360 / count)
   }
-  expect(canStand(plan, ...plan.rooms[0].at(0, -depth - 3.8))).toBe(false)
+  expect(canStand(plan, ...plan.rooms[0].at(0, plan.rooms[0].center - 4.4))).toBe(false)
 })
 
 it("keeps diagonal strides smooth along a rotated desk", () => {

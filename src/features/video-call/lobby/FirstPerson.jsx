@@ -28,7 +28,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   useEffect(() => {
     let cancelled = false
     const rooms = dockRooms({ currentLang: lang, isStudent })
-    Promise.all([import("./world/explore"), scenes[scene]()]).then(async ([{ explore }, { build, loadAssets }]) => {
+    Promise.all([import("./world/core/explore"), scenes[scene]()]).then(async ([{ explore }, { build, loadAssets }]) => {
       if (cancelled) return
       const assets = await loadAssets?.(rooms)
       if (cancelled) return assets?.shadows?.dispose()
