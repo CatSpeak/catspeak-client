@@ -38,7 +38,11 @@ const ServerDrillList = () => {
         <span className="min-w-0 flex-1">
           <span className="block font-bold text-[var(--g-ink)]">{drill.titleVi}</span>
           <span className="block text-sm text-[var(--g-muted)]">
-            {fmt(d.sub, { skill: c.skills[drill.skill] || drill.skill, focus: c.focus[drill.focus] || drill.focus })}
+            {/* Server có thể trả focus rỗng hoặc mã chưa có nhãn (vd. exam_drill): khi đó bỏ hẳn phần focus. */}
+            {fmt(c.focus[drill.focus] ? d.sub : d.subNoFocus, {
+              skill: c.skills[drill.skill] || drill.skill,
+              focus: c.focus[drill.focus],
+            })}
           </span>
         </span>
         <span className="g-tag shrink-0 tabular-nums">{drill.stars ? fmt(d.stars, { n: drill.stars }) : d.fresh}</span>

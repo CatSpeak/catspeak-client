@@ -252,6 +252,7 @@ export default {
       title: "练习",
       drills: {
         sub: "{skill} · {focus} · 保存到账户",
+        subNoFocus: "{skill} · 保存到账户",
         stars: "{n}/3 星",
         fresh: "未练习",
         session: "技能练习",

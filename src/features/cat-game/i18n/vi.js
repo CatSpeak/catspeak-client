@@ -252,6 +252,7 @@ export default {
       title: "Luyện tập",
       drills: {
         sub: "{skill} · {focus} · bài của server",
+        subNoFocus: "{skill} · bài của server",
         stars: "{n}/3 sao",
         fresh: "Chưa làm",
         session: "Luyện kỹ năng",
