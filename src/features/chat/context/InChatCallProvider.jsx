@@ -20,6 +20,29 @@ import IncomingCallModal from "../components/call/IncomingCallModal"
 import InChatCallModal from "../components/call/InChatCallModal"
 import toast from "react-hot-toast"
 import { InChatCallContext } from "./InChatCallContext.js"
+import { resolveInChatLiveKitUrl } from "../utils/inChatCallUrl"
+
+const CALL_SESSION_STORAGE_KEY = "catspeak_active_inchat_call_session"
+
+const readStoredCallSession = () => {
+  try {
+    const saved = sessionStorage.getItem(CALL_SESSION_STORAGE_KEY)
+    if (!saved) return null
+    const parsed = JSON.parse(saved)
+    if (!parsed?.token || !resolveInChatLiveKitUrl(parsed)) {
+      sessionStorage.removeItem(CALL_SESSION_STORAGE_KEY)
+      return null
+    }
+    return parsed
+  } catch {
+    try {
+      sessionStorage.removeItem(CALL_SESSION_STORAGE_KEY)
+    } catch {
+      /* ignore storage errors */
+    }
+    return null
+  }
+}
 
 /**
  * InChatCallProvider — Global provider managing in-chat LiveKit calls,
@@ -60,24 +83,14 @@ export const InChatCallProvider = ({ children }) => {
   const [endCallMutation] = useEndCallMutation()
   const [rejectCallMutation] = useRejectCallMutation()
 
-  const CALL_SESSION_STORAGE_KEY = "catspeak_active_inchat_call_session"
-
-  const [activeCallSession, setActiveCallSession] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem("catspeak_active_inchat_call_session")
-      return saved ? JSON.parse(saved) : null
-    } catch {
-      return null
-    }
-  })
+  const [initialStoredSession] = useState(readStoredCallSession)
+  const [activeCallSession, setActiveCallSession] = useState(
+    initialStoredSession,
+  )
   const [incomingCallData, setIncomingCallData] = useState(null)
-  const [isCallModalOpen, setIsCallModalOpen] = useState(() => {
-    try {
-      return Boolean(sessionStorage.getItem("catspeak_active_inchat_call_session"))
-    } catch {
-      return false
-    }
-  })
+  const [isCallModalOpen, setIsCallModalOpen] = useState(
+    () => initialStoredSession !== null,
+  )
   const incomingTimerRef = useRef(null)
   const declinedCallsRef = useRef(new Set())
   const declinedCallIdsRef = useRef(new Set())
@@ -434,14 +447,15 @@ export const InChatCallProvider = ({ children }) => {
 
         const session = res?.data || res
         const token = session?.token || session?.livekitToken
-        const serverUrl =
-          session?.serverUrl ||
-          session?.liveKitServerUrl ||
-          import.meta.env.VITE_LIVEKIT_URL ||
-          "wss://livekit.catspeak.com.vn"
+        const serverUrl = resolveInChatLiveKitUrl(session)
 
         if (!token) {
           toast.error("Failed to acquire call token")
+          return
+        }
+
+        if (!serverUrl) {
+          toast.error("Failed to acquire call server URL")
           return
         }
 
@@ -481,14 +495,15 @@ export const InChatCallProvider = ({ children }) => {
         const res = await joinCallMutation(convId).unwrap()
         const session = res?.data || res
         const token = session?.token || session?.livekitToken
-        const serverUrl =
-          session?.serverUrl ||
-          session?.liveKitServerUrl ||
-          import.meta.env.VITE_LIVEKIT_URL ||
-          "wss://livekit.catspeak.com.vn"
+        const serverUrl = resolveInChatLiveKitUrl(session)
 
         if (!token) {
           toast.error("Failed to acquire join token")
+          return
+        }
+
+        if (!serverUrl) {
+          toast.error("Failed to acquire call server URL")
           return
         }
 
