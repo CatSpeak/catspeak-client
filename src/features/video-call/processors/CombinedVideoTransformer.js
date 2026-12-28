@@ -6,10 +6,23 @@ import {
   LEFT_EYE,
   RIGHT_EYE,
   LIPS_INNER,
+  MEDIAPIPE_ASSET_PATHS,
   supportsCanvasFilter,
   makeCanvas,
   createFeatheredMask,
 } from "./FaceMeshProcessor"
+import {
+  MOBILE_BG_MAX_DIM,
+  CPU_CONSTRAINED_MAX_DIM,
+  ADAPTIVE_FPS_MIN_INTERVAL_MS,
+  detectLowCoreDesktop,
+  detectMobileDevice,
+  capMaxDimension,
+  resolveAdaptiveEffectsConfig,
+  createEffectsTimingTracker,
+  installCanvasResizeGuard,
+  restoreCanvasResizeGuard,
+} from "./effectsMetrics"
 import { computeOrientedDraw, resolveOrientedSize } from "./orientationMath"
 
 export const DEFAULT_BEAUTY_OPTIONS = {
@@ -60,48 +73,10 @@ const withIsolatedModule = async (fn) => {
   }
 }
 
-export const MOBILE_BG_MAX_DIM = 640
-export const CPU_CONSTRAINED_MAX_DIM = 480
-export const MOBILE_BG_MIN_FRAME_INTERVAL_MS = 66 // ~15 fps cap on mobile / CPU-constrained devices
-
-const detectLowCoreDesktop = () => {
-  try {
-    if (typeof navigator === "undefined") return false
-    return (
-      typeof navigator.hardwareConcurrency === "number" &&
-      navigator.hardwareConcurrency > 0 &&
-      navigator.hardwareConcurrency <= 4
-    )
-  } catch {
-    return false
-  }
-}
-
-const detectMobileDevice = () => {
-  try {
-    if (typeof navigator === "undefined") return false
-    const ua = navigator.userAgent || ""
-    if (/iPhone|iPad|iPod|Android|Mobile/i.test(ua)) return true
-    // iPadOS 13+ reports Macintosh with touch points
-    if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true
-    return false
-  } catch {
-    return false
-  }
-}
-
-/**
- * Downscales (w, h) preserving aspect ratio so the longest side <= maxDim.
- */
-export const capMaxDimension = (w, h, maxDim) => {
-  const longest = Math.max(w, h)
-  if (!maxDim || longest <= maxDim) return { w, h }
-  const scale = maxDim / longest
-  return {
-    w: Math.max(2, Math.round((w * scale) / 2) * 2),
-    h: Math.max(2, Math.round((h * scale) / 2) * 2),
-  }
-}
+// Re-exported for existing imports (tests/UI) — canonical definitions live in
+// effectsMetrics.js.
+export { MOBILE_BG_MAX_DIM, CPU_CONSTRAINED_MAX_DIM, capMaxDimension }
+export const MOBILE_BG_MIN_FRAME_INTERVAL_MS = ADAPTIVE_FPS_MIN_INTERVAL_MS // ~15 fps cap on mobile / CPU-constrained devices
 
 /**
  * A single VideoTransformer that handles beauty effects (Canvas 2D filters +
@@ -157,6 +132,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
   _scratchCtx = null
   _maskCanvas = null
   _maskCtx = null
+  _maskTempCanvas = null
+  _maskTempCtx = null
 
   // ── Temporal smoothing for FaceMesh landmarks ─────────────────────────────
   // EMA of landmark positions across frames. Reduces per-frame jitter that
@@ -170,8 +147,17 @@ export class CombinedVideoTransformer extends VideoTransformer {
   _cpuConstrained = false
   _lastBgFrameTimeMs = 0
   _outputCanvasNodes = null
+  _outputCanvasQueried = false
   _lastSyncedW = 0
   _lastSyncedH = 0
+
+  // ── Adaptive effects config & timing metrics ──────────────────────────────
+  _egressProfile = null
+  _isScreenSharing = false
+  _adaptiveEffectsCaps = true
+  _onTimingUpdate = null
+  _lastTimingEmitMs = 0
+  _timingTracker = createEffectsTimingTracker({ windowSize: 30 })
 
   setTargetMaxDimension(maxDim) {
     this._targetMaxDimension =
@@ -184,22 +170,83 @@ export class CombinedVideoTransformer extends VideoTransformer {
     this._cpuConstrained = Boolean(constrained)
   }
 
-  _resolveEffectiveMaxDimension(hasBeauty, hasBg) {
-    if (!hasBeauty && !hasBg) return null
-    let maxDim = this._targetMaxDimension
-    if (this._cpuConstrained || this._isLowCoreDesktop) {
-      maxDim = maxDim
-        ? Math.min(maxDim, CPU_CONSTRAINED_MAX_DIM)
-        : CPU_CONSTRAINED_MAX_DIM
-    } else if (this._isMobile) {
-      maxDim = maxDim ? Math.min(maxDim, MOBILE_BG_MAX_DIM) : MOBILE_BG_MAX_DIM
+  setEgressProfile(profile) {
+    this._egressProfile = typeof profile === "string" ? profile : null
+  }
+
+  setScreenSharing(sharing) {
+    this._isScreenSharing = Boolean(sharing)
+  }
+
+  setAdaptiveEffectsCaps(enabled = true) {
+    this._adaptiveEffectsCaps = Boolean(enabled)
+  }
+
+  setOnTimingUpdate(cb) {
+    this._onTimingUpdate = typeof cb === "function" ? cb : null
+  }
+
+  getTimingStats() {
+    return this._timingTracker.getStats()
+  }
+
+  /**
+   * Builds options for BackgroundTransformer with self-hosted asset paths and
+   * timing hook always injected so external callers can never overwrite them.
+   */
+  _buildBgOptions() {
+    return {
+      ...this._bgOptions,
+      assetPaths: {
+        ...(this._bgOptions?.assetPaths || {}),
+        ...MEDIAPIPE_ASSET_PATHS,
+      },
+      onFrameProcessed: (stats) => {
+        this._timingTracker.recordBg(stats)
+        this._emitTimingStats()
+      },
     }
-    return maxDim
+  }
+
+  _emitTimingStats(force = false) {
+    const cb = this._onTimingUpdate
+    if (typeof cb !== "function") return
+    const now =
+      typeof performance !== "undefined" ? performance.now() : Date.now()
+    if (!force && this._lastTimingEmitMs > 0 && now - this._lastTimingEmitMs < 500) {
+      return
+    }
+    this._lastTimingEmitMs = now
+    try {
+      cb(this._timingTracker.getStats())
+    } catch { /* ignore listener errors */ }
   }
 
   async init(opts) {
-    await super.init(opts)
+    // Deliberately bypass VideoTransformer.init(): upstream unconditionally
+    // calls setupWebGL(outputCanvas), which is unnecessary when only Canvas 2D
+    // beauty or passthrough is active and burns the WebGL context budget.
+    const inputElement = opts?.inputElement || null
+    if (
+      inputElement &&
+      typeof HTMLVideoElement !== "undefined" &&
+      !(inputElement instanceof HTMLVideoElement) &&
+      !inputElement.nodeType
+    ) {
+      throw new TypeError("Video transformer needs a HTMLVideoElement as input")
+    }
+    this.transformer = new TransformStream({
+      transform: (frame, controller) => this.transform(frame, controller),
+    })
+    this.canvas = opts?.outputCanvas || null
+    this.inputVideo = inputElement
+    this.isDisabled = false
+    this.gl = undefined
     this._initOpts = opts
+    installCanvasResizeGuard(this.canvas)
+    this._outputCanvasQueried = false
+    this._lastSyncedW = 0
+    this._lastSyncedH = 0
     // [DIAG-v4 TEMP] gate window mirror to explicit debug flag only.
     try {
       this._diagEnabled =
@@ -212,12 +259,38 @@ export class CombinedVideoTransformer extends VideoTransformer {
   }
 
   async restart(opts) {
-    await super.restart(opts)
+    const prevCanvas = this.canvas
+    const prevBgCanvas = this._bgTransformer?.canvas || null
+    // Clean up any stale WebGL from a previous base init.
+    if (this.gl) {
+      try { this.gl.getExtension("WEBGL_lose_context")?.loseContext() } catch { /* ignore */ }
+      try { this.gl.cleanup?.() } catch { /* ignore */ }
+      this.gl = undefined
+    }
+    this.canvas = opts?.outputCanvas || null
+    this.inputVideo = opts?.inputElement || null
+    this.isDisabled = false
     this._initOpts = opts
+    installCanvasResizeGuard(this.canvas)
+    if (prevCanvas && prevCanvas !== this.canvas) {
+      restoreCanvasResizeGuard(prevCanvas)
+    }
+    this._outputCanvasQueried = false
+    this._lastSyncedW = 0
+    this._lastSyncedH = 0
     this._bgTransformerReady = false
     this._faceMeshReady = false
     if (this._bgTransformer) {
+      this._closeBgImageBitmap()
       await this._bgTransformer.restart(opts)
+      await this._bgTransformer.update(this._buildBgOptions())
+      const nextBgCanvas = this._bgTransformer.canvas || null
+      if (nextBgCanvas && nextBgCanvas !== this.canvas) {
+        installCanvasResizeGuard(nextBgCanvas)
+      }
+      if (prevBgCanvas && prevBgCanvas !== nextBgCanvas && prevBgCanvas !== this.canvas) {
+        restoreCanvasResizeGuard(prevBgCanvas)
+      }
       this._bgTransformerReady = true
     }
     if (this._faceMesh) {
@@ -230,12 +303,20 @@ export class CombinedVideoTransformer extends VideoTransformer {
   _initBeautyCanvas() {
     const w = this.canvas?.width || 1280
     const h = this.canvas?.height || 720
-    this._beautyCanvas = makeCanvas(w, h)
-    this._beautyCtx = this._beautyCanvas.getContext("2d")
-    this._scratchCanvas = makeCanvas(w, h)
+    const ensureCanvas = (canvas) => {
+      const c = canvas || makeCanvas(w, h)
+      if (c.width !== w) c.width = w
+      if (c.height !== h) c.height = h
+      return c
+    }
+    this._beautyCanvas = ensureCanvas(this._beautyCanvas)
+    this._beautyCtx = this._beautyCanvas.getContext("2d", { willReadFrequently: true })
+    this._scratchCanvas = ensureCanvas(this._scratchCanvas)
     this._scratchCtx = this._scratchCanvas.getContext("2d")
-    this._maskCanvas = makeCanvas(w, h)
-    this._maskCtx = this._maskCanvas.getContext("2d")
+    this._maskCanvas = ensureCanvas(this._maskCanvas)
+    this._maskCtx = this._maskCanvas.getContext("2d", { willReadFrequently: true })
+    this._maskTempCanvas = ensureCanvas(this._maskTempCanvas)
+    this._maskTempCtx = this._maskTempCanvas.getContext("2d", { willReadFrequently: true })
   }
 
   // ── Lazy initializers ────────────────────────────────────────────────────
@@ -256,8 +337,9 @@ export class CombinedVideoTransformer extends VideoTransformer {
         if (this._bgInitializing) return
         this._bgInitializing = true
         try {
-          this._bgTransformer = new BackgroundTransformer({ ...this._bgOptions })
+          this._bgTransformer = new BackgroundTransformer(this._buildBgOptions())
           await this._bgTransformer.init(this._initOpts)
+          installCanvasResizeGuard(this._bgTransformer.canvas)
           this._bgTransformerReady = true
         } catch (err) {
           const msg = String(err?.message || err || "")
@@ -275,6 +357,7 @@ export class CombinedVideoTransformer extends VideoTransformer {
               this.gl?.getExtension("WEBGL_lose_context")?.loseContext()
             } catch {}
           }
+          try { restoreCanvasResizeGuard(this._bgTransformer?.canvas) } catch { /* ignore */ }
           this._bgTransformer = null
           if (!isTransient) {
             this._bgUnsupported = true
@@ -420,7 +503,14 @@ export class CombinedVideoTransformer extends VideoTransformer {
       x: landmarks[i].x * width,
       y: landmarks[i].y * height,
     }))
-    const maskCtx = createFeatheredMask(ovalPx, width, height, featherPx)
+    const maskCtx = createFeatheredMask(
+      ovalPx,
+      width,
+      height,
+      featherPx,
+      this._maskCanvas,
+      this._maskTempCanvas,
+    )
 
     // 2. Create blurred copy of current canvas
     this._scratchCtx.clearRect(0, 0, width, height)
@@ -434,14 +524,12 @@ export class CombinedVideoTransformer extends VideoTransformer {
     this._scratchCtx.drawImage(maskCtx.canvas, 0, 0)
     this._scratchCtx.globalCompositeOperation = "source-over"
 
-    // 4. Save original pixels
-    const original = ctx.getImageData(0, 0, width, height)
-
-    // 5. Draw the masked-blurred version at partial opacity on top of the
+    // 4. Draw the masked-blurred version at partial opacity on top of the
     //    original — frequency-separation style: blurred low-frequencies are
     //    blended in while some original skin texture (high-freq) is preserved.
     //    At factor=100 this gives 80% blurred + 20% original = natural result.
-    ctx.putImageData(original, 0, 0)
+    //    No getImageData/putImageData round-trip: the canvas already holds the
+    //    original frame untouched.
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = (factor / 100) * 0.8
     ctx.drawImage(this._scratchCanvas, 0, 0)
@@ -894,34 +982,42 @@ export class CombinedVideoTransformer extends VideoTransformer {
         this.canvas.height = h
       }
     } catch { /* ignore */ }
-    if (this._lastSyncedW === w && this._lastSyncedH === h && this._outputCanvasNodes?.length) {
-      return
-    }
-    try {
-      if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
-        const needsQuery =
-          !this._outputCanvasNodes ||
-          this._outputCanvasNodes.length === 0 ||
-          this._outputCanvasNodes.some((c) => !c?.isConnected)
-        if (needsQuery) {
+
+    const cached = this._outputCanvasNodes
+    const needsQuery =
+      !this._outputCanvasQueried ||
+      (Array.isArray(cached) && cached.length > 0 && cached.some((c) => !c?.isConnected))
+    if (needsQuery) {
+      try {
+        if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
           this._outputCanvasNodes = Array.from(
             document.querySelectorAll("canvas[data-livekit-processor]"),
           )
+        } else if (!cached) {
+          this._outputCanvasNodes = []
         }
-        this._outputCanvasNodes.forEach((c) => {
-          try {
-            if (c.width !== w || c.height !== h) {
-              c.width = w
-              c.height = h
-            }
-          } catch { /* ignore per-canvas */ }
-        })
-        if (this._outputCanvasNodes.length > 0) {
-          this._lastSyncedW = w
-          this._lastSyncedH = h
-        }
+      } catch {
+        if (!cached) this._outputCanvasNodes = []
       }
-    } catch { /* ignore */ }
+      // Mark queried even when 0 nodes were found so the modern stream path
+      // only runs querySelectorAll once per init/restart, not every frame.
+      this._outputCanvasQueried = true
+    }
+
+    if (this._lastSyncedW === w && this._lastSyncedH === h) return
+    const nodes = this._outputCanvasNodes
+    if (Array.isArray(nodes) && nodes.length > 0) {
+      for (const c of nodes) {
+        try {
+          if (c && (c.width !== w || c.height !== h)) {
+            c.width = w
+            c.height = h
+          }
+        } catch { /* ignore per-canvas */ }
+      }
+      this._lastSyncedW = w
+      this._lastSyncedH = h
+    }
   }
 
   /** Builds a fresh VideoFrame from the beauty canvas with a safe fallback. */
@@ -995,20 +1091,29 @@ export class CombinedVideoTransformer extends VideoTransformer {
     // displayCanvas (iOS Safari) must follow the same size or it stretches
     // the portrait frame back into landscape (wide faces).
     const oriented = resolveOrientedSize(fw, fh, effectiveRotation)
-    const hasEffect = hasBeauty || hasBg
-    const isCpuThrottled =
-      hasEffect &&
-      (this._isMobile || this._isLowCoreDesktop || this._cpuConstrained)
-    const effectiveMaxDim = this._resolveEffectiveMaxDimension(hasBeauty, hasBg)
+    const {
+      maxDim: effectiveMaxDim,
+      throttle15Fps,
+    } = resolveAdaptiveEffectsConfig({
+      hasBeauty,
+      hasBg,
+      adaptiveEffectsCaps: this._adaptiveEffectsCaps,
+      egressProfile: this._egressProfile,
+      isScreenSharing: this._isScreenSharing,
+      isMobile: this._isMobile,
+      isLowCoreDesktop: this._isLowCoreDesktop,
+      cpuConstrained: this._cpuConstrained,
+      targetMaxDimension: this._targetMaxDimension,
+    })
 
-    // Throttle segmentation/beauty work to ~15 fps on mobile, low-core
-    // desktops (<= 4 cores), and CPU-constrained desktops so audio and WebRTC
-    // pacing never starve the main thread.
-    if (isCpuThrottled) {
+    // Throttle segmentation/beauty work to ~15 fps on mobile and
+    // CPU-constrained desktops so audio and WebRTC pacing never starve the
+    // main thread.
+    if (throttle15Fps) {
       const now = typeof performance !== "undefined" ? performance.now() : Date.now()
       if (
         this._lastBgFrameTimeMs > 0 &&
-        now - this._lastBgFrameTimeMs < MOBILE_BG_MIN_FRAME_INTERVAL_MS
+        now - this._lastBgFrameTimeMs < ADAPTIVE_FPS_MIN_INTERVAL_MS
       ) {
         try { frame.close() } catch { /* ignore */ }
         return
@@ -1023,7 +1128,7 @@ export class CombinedVideoTransformer extends VideoTransformer {
       !hasBeauty &&
       effectiveRotation === 0 &&
       hasBg &&
-      !isCpuThrottled &&
+      !throttle15Fps &&
       !effectiveMaxDim
     ) {
       await this._ensureBgTransformer()
@@ -1054,6 +1159,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
     frame.close()
 
     if (hasBeauty) {
+      const beautyStartMs =
+        typeof performance !== "undefined" ? performance.now() : Date.now()
       // ── Step 2: Face-aware effects (if mesh available) ────────────────────
       let faceMeshUsed = false
       const needsMesh = this._needsFaceMesh()
@@ -1136,6 +1243,11 @@ export class CombinedVideoTransformer extends VideoTransformer {
         // Safari < 18: use pixel-level fallback for brightness / warmth / colorFilter
         this._applyPixelFilters(this._beautyCtx, w, h)
       }
+
+      const beautyEndMs =
+        typeof performance !== "undefined" ? performance.now() : Date.now()
+      this._timingTracker.recordBeauty(Math.max(0, beautyEndMs - beautyStartMs))
+      this._emitTimingStats()
     }
 
     // ── Step 4: Background (if requested & supported) ──────────────────────
@@ -1173,6 +1285,18 @@ export class CombinedVideoTransformer extends VideoTransformer {
     if (opts.cpuConstrained !== undefined) {
       this.setCpuConstrained(opts.cpuConstrained)
     }
+    if (opts.egressProfile !== undefined) {
+      this.setEgressProfile(opts.egressProfile)
+    }
+    if (opts.isScreenSharing !== undefined) {
+      this.setScreenSharing(opts.isScreenSharing)
+    }
+    if (opts.adaptiveEffectsCaps !== undefined) {
+      this.setAdaptiveEffectsCaps(opts.adaptiveEffectsCaps)
+    }
+    if (opts.onTimingUpdate !== undefined) {
+      this.setOnTimingUpdate(opts.onTimingUpdate)
+    }
     if (opts.forcePortrait !== undefined) {
       this._forcePortrait = !!opts.forcePortrait
     }
@@ -1184,8 +1308,15 @@ export class CombinedVideoTransformer extends VideoTransformer {
     }
     if (opts.bgOptions !== undefined) {
       this._bgOptions = { ...this._bgOptions, ...opts.bgOptions }
+      const nextImagePath = this._bgOptions.imagePath
+      const currentImagePath = this._bgTransformer?.backgroundImageAndPath?.path
       if (this._bgTransformerReady) {
-        this._bgTransformer.update(this._bgOptions).catch((err) => {
+        if (nextImagePath !== currentImagePath) {
+          this._closeBgImageBitmap()
+        }
+        // Always pass sanitized options so assetPaths/onFrameProcessed are
+        // never overwritten by callers.
+        this._bgTransformer.update(this._buildBgOptions()).catch((err) => {
           console.error("[CombinedVideoTransformer] BackgroundTransformer update failed:", err)
         })
       } else if (this._hasBg() && this._initOpts && !this._bgInitializing && !this._bgUnsupported) {
@@ -1197,6 +1328,24 @@ export class CombinedVideoTransformer extends VideoTransformer {
         this._ensureBgTransformer().catch(() => {})
       }
     }
+  }
+
+  // ── Cleanup helpers ───────────────────────────────────────────────────────
+
+  _closeBgImageBitmap() {
+    const bg = this._bgTransformer
+    if (!bg) return
+    try { bg.backgroundImageAndPath?.imageData?.close?.() } catch { /* ignore */ }
+    try { bg.backgroundImageAndPath = null } catch { /* ignore */ }
+  }
+
+  _disposeCanvas(canvas) {
+    try {
+      if (canvas) {
+        canvas.width = 0
+        canvas.height = 0
+      }
+    } catch { /* ignore */ }
   }
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
@@ -1224,11 +1373,12 @@ export class CombinedVideoTransformer extends VideoTransformer {
               gl.getExtension("WEBGL_lose_context")?.loseContext()
             } catch {}
           }
+          this._closeBgImageBitmap()
+          restoreCanvasResizeGuard(this._bgTransformer.canvas)
           await this._bgTransformer.destroy().catch(() => {})
         } catch {}
       } else if (this.gl) {
-        // No bg transformer but base VideoTransformer still has a gl from
-        // super.init — lose it explicitly.
+        // No bg transformer but base VideoTransformer still has a gl — lose it explicitly.
         try {
           this.gl.getExtension("WEBGL_lose_context")?.loseContext()
         } catch {}
@@ -1243,9 +1393,26 @@ export class CombinedVideoTransformer extends VideoTransformer {
       this._initOpts = null
       this._smoothedLandmarks = null
       this._outputCanvasNodes = null
+      this._outputCanvasQueried = false
       this._lastSyncedW = 0
       this._lastSyncedH = 0
       this._lastBgFrameTimeMs = 0
+      this._lastTimingEmitMs = 0
+      this._onTimingUpdate = null
+      restoreCanvasResizeGuard(this.canvas)
+      this._disposeCanvas(this._beautyCanvas)
+      this._disposeCanvas(this._scratchCanvas)
+      this._disposeCanvas(this._maskCanvas)
+      this._disposeCanvas(this._maskTempCanvas)
+      this._beautyCanvas = null
+      this._beautyCtx = null
+      this._scratchCanvas = null
+      this._scratchCtx = null
+      this._maskCanvas = null
+      this._maskCtx = null
+      this._maskTempCanvas = null
+      this._maskTempCtx = null
+      this._timingTracker.reset()
       await super.destroy()
       // Double-lose after super.destroy in case it recreated gl
       try {

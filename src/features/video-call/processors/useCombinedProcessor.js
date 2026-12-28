@@ -80,6 +80,10 @@ const isMobilePortraitView = () => {
 export const useCombinedProcessor = ({
   targetMaxDimension = null,
   cpuConstrained = false,
+  egressProfile = null,
+  isScreenSharing = false,
+  adaptiveEffectsCaps = true,
+  onTimingUpdate = null,
 } = {}) => {
   const { t } = useLanguage()
   const room = useRoomContext()
@@ -116,10 +120,25 @@ export const useCombinedProcessor = ({
 
   const targetMaxDimensionRef = useRef(targetMaxDimension)
   const cpuConstrainedRef = useRef(cpuConstrained)
+  const egressProfileRef = useRef(egressProfile)
+  const isScreenSharingRef = useRef(isScreenSharing)
+  const adaptiveEffectsCapsRef = useRef(adaptiveEffectsCaps)
+  const onTimingUpdateRef = useRef(onTimingUpdate)
   useEffect(() => {
     targetMaxDimensionRef.current = targetMaxDimension
     cpuConstrainedRef.current = cpuConstrained
-  }, [targetMaxDimension, cpuConstrained])
+    egressProfileRef.current = egressProfile
+    isScreenSharingRef.current = isScreenSharing
+    adaptiveEffectsCapsRef.current = adaptiveEffectsCaps
+    onTimingUpdateRef.current = onTimingUpdate
+  }, [
+    targetMaxDimension,
+    cpuConstrained,
+    egressProfile,
+    isScreenSharing,
+    adaptiveEffectsCaps,
+    onTimingUpdate,
+  ])
 
   // Latest bg url ref avoids stale closure when tryAttach runs before a
   // re-render that brings the fresh bg url.
@@ -177,6 +196,14 @@ export const useCombinedProcessor = ({
       // Edge case: wrapper was already destroyed but track still thinks it has one
       processorRef.current = null
     }
+    // Clear stale effect timing metrics so uplink guard never reads old segP95Ms
+    // after effects stop / processor is cleaned up.
+    onTimingUpdateRef.current?.({
+      segP95Ms: null,
+      beautyAvgMs: null,
+      lastSegMs: null,
+      sampleCount: 0,
+    })
   }, [room])
 
   // Cleanup on unmount
@@ -297,6 +324,10 @@ export const useCombinedProcessor = ({
             facingMode: "user",
             targetMaxDimension: targetMaxDimensionRef.current,
             cpuConstrained: cpuConstrainedRef.current,
+            egressProfile: egressProfileRef.current,
+            isScreenSharing: isScreenSharingRef.current,
+            adaptiveEffectsCaps: adaptiveEffectsCapsRef.current,
+            onTimingUpdate: (...args) => onTimingUpdateRef.current?.(...args),
           })
           .catch(() => {})
 
@@ -427,16 +458,27 @@ export const useCombinedProcessor = ({
     }
   }, [processorStatus])
 
-  // ── Push runtime dimension & CPU constraints without recreating the track ─
+  // ── Push runtime dimension, CPU & adaptive constraints without recreating the track ─
   useEffect(() => {
     if (!processorRef.current) return
     processorRef.current
       .updateTransformerOptions({
         targetMaxDimension,
         cpuConstrained,
+        egressProfile,
+        isScreenSharing,
+        adaptiveEffectsCaps,
+        onTimingUpdate: (...args) => onTimingUpdateRef.current?.(...args),
       })
       .catch(() => {})
-  }, [targetMaxDimension, cpuConstrained, processorStatus])
+  }, [
+    targetMaxDimension,
+    cpuConstrained,
+    egressProfile,
+    isScreenSharing,
+    adaptiveEffectsCaps,
+    processorStatus,
+  ])
 
   // ── switchBeauty — called from in-call BeautyPicker, persists to localStorage ──
   const switchBeauty = useCallback((nextBeautyOptions) => {
@@ -481,6 +523,7 @@ export const useCombinedProcessor = ({
     switchBeauty,
     processorStatus,
     hasVideoEffects: needsProcessor,
+    hasVirtualBg: Boolean(activeBackgroundUrl),
     disableAllEffects,
   }
 }

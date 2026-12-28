@@ -359,11 +359,15 @@ describe("ADR-0022: GlobalVideoCallProvider roomOptions & staggered camera join"
   })
 
   it("configures AudioPresets.speech with dtx/red and mobile 2-layer / VP9 SVC roomOptions", async () => {
-    const { AudioPresets, VideoPresets } = await import("livekit-client")
+    const { AudioPresets } = await import("livekit-client")
     Object.defineProperty(navigator, "userAgent", {
       configurable: true,
       get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
     })
+    store.callInfo = {
+      ...store.callInfo,
+      mediaFlags: { cameraCodec: "vp9" },
+    }
 
     await act(async () => {
       root.render(
@@ -382,10 +386,17 @@ describe("ADR-0022: GlobalVideoCallProvider roomOptions & staggered camera join"
     expect(opts.publishDefaults.red).toBe(true)
     expect(opts.publishDefaults.simulcast).toBe(true)
     expect(opts.publishDefaults.scalabilityMode).toBe("L2T2_KEY")
-    expect(opts.publishDefaults.videoSimulcastLayers).toEqual([
-      VideoPresets.h180,
-      VideoPresets.h360,
-    ])
+    expect(opts.publishDefaults.videoSimulcastLayers).toHaveLength(2)
+    expect(opts.publishDefaults.videoSimulcastLayers[0]).toMatchObject({
+      width: 320,
+      height: 180,
+      encoding: { maxBitrate: 140_000, maxFramerate: 15 },
+    })
+    expect(opts.publishDefaults.videoSimulcastLayers[1]).toMatchObject({
+      width: 640,
+      height: 360,
+      encoding: { maxBitrate: 450_000, maxFramerate: 20 },
+    })
     expect(opts.publishDefaults.screenShareSimulcastLayers).toHaveLength(1)
     expect(opts.publishDefaults.screenShareSimulcastLayers[0]).toMatchObject({
       width: 960,
@@ -444,5 +455,63 @@ describe("ADR-0022: GlobalVideoCallProvider roomOptions & staggered camera join"
       vi.advanceTimersByTime(500)
     })
     expect(fakeRoom2.localParticipant.setCameraEnabled).not.toHaveBeenCalled()
+  })
+
+  it("passes subscriberAllowPause=true by default and false when mediaFlags disables it", async () => {
+    const render = async () => {
+      await act(async () => {
+        root.render(
+          <GlobalVideoCallProvider>
+            <Child />
+          </GlobalVideoCallProvider>,
+        )
+      })
+    }
+
+    await render()
+    expect(store.lastLiveKitProps.connectOptions).toEqual({
+      subscriberAllowPause: true,
+    })
+
+    store.callInfo = {
+      ...store.callInfo,
+      mediaFlags: { subscriberAllowPause: false },
+    }
+    await render()
+    expect(store.lastLiveKitProps.connectOptions).toEqual({
+      subscriberAllowPause: false,
+    })
+
+    store.callInfo = {
+      ...store.callInfo,
+      mediaFlags: { subscriber_allow_pause: true },
+    }
+    await render()
+    expect(store.lastLiveKitProps.connectOptions).toEqual({
+      subscriberAllowPause: true,
+    })
+  })
+
+  it("maps mediaFlags.cameraCodec h264/vp8/vp9 to roomOptions.publishDefaults.videoCodec", async () => {
+    const render = async () => {
+      await act(async () => {
+        root.render(
+          <GlobalVideoCallProvider>
+            <Child />
+          </GlobalVideoCallProvider>,
+        )
+      })
+    }
+
+    for (const codec of ["h264", "vp8", "vp9"]) {
+      store.callInfo = {
+        ...store.callInfo,
+        mediaFlags: { cameraCodec: codec },
+      }
+      await render()
+      expect(store.lastLiveKitProps.options.publishDefaults.videoCodec).toBe(
+        codec,
+      )
+    }
   })
 })

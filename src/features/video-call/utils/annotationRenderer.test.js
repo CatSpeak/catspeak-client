@@ -5,6 +5,8 @@ import {
   HIGHLIGHTER_ALPHA,
   LASER_TTL_MS,
   renderAnnotationFrame,
+  renderDynamicAnnotationLayer,
+  renderStaticAnnotationLayer,
 } from "./annotationRenderer.js"
 
 const createFakeContext = () => {
@@ -170,6 +172,80 @@ describe("renderAnnotationFrame", () => {
     const stale = createFakeContext()
     render(stale, {
       items: [{ ...strokeItem(), createdAt: 1000 }],
+      now: 1000 + AUTHOR_PILL_MS + 1,
+    })
+    expect(stale.calls.filter((call) => call.op === "fillText")).toHaveLength(0)
+  })
+})
+
+describe("renderStaticAnnotationLayer", () => {
+  test("clears the canvas and draws only committed items", () => {
+    const ctx = createFakeContext()
+    renderStaticAnnotationLayer(ctx, {
+      items: [strokeItem()],
+      width: 1280,
+      height: 720,
+    })
+
+    expect(ctx.calls[0]).toEqual({ op: "clearRect", args: [0, 0, 1280, 720] })
+    expect(ctx.calls.some((call) => call.op === "stroke")).toBe(true)
+    // Pills, live strokes, and lasers belong to the dynamic layer.
+    expect(ctx.calls.some((call) => call.op === "fillText")).toBe(false)
+    expect(ctx.calls.some((call) => call.op === "fill")).toBe(false)
+  })
+
+  test("returns early for missing context or invalid dimensions", () => {
+    const ctx = createFakeContext()
+    renderStaticAnnotationLayer(ctx, { items: [strokeItem()], width: 0, height: 720 })
+    renderStaticAnnotationLayer(null, { items: [strokeItem()], width: 1280, height: 720 })
+    expect(ctx.calls).toHaveLength(0)
+  })
+})
+
+describe("renderDynamicAnnotationLayer", () => {
+  test("does not clear and draws live strokes, lasers, and fading pills", () => {
+    const ctx = createFakeContext()
+    const live = { ...strokeItem(), id: "live-1" }
+    const laser = {
+      authorName: "An",
+      color: "#ef4444",
+      trail: [{ x: 0.5, y: 0.5, ts: 1000 }],
+    }
+
+    renderDynamicAnnotationLayer(ctx, {
+      items: [{ ...strokeItem(), id: "committed", createdAt: 1000 }],
+      liveStrokes: [live],
+      lasers: [laser],
+      width: 1280,
+      height: 720,
+      now: 1000,
+    })
+
+    expect(ctx.calls.some((call) => call.op === "clearRect")).toBe(false)
+    // One stroke for the live item, one laser head/trail dot fill, one pill label.
+    expect(ctx.calls.some((call) => call.op === "stroke")).toBe(true)
+    expect(ctx.calls.some((call) => call.op === "fill")).toBe(true)
+    expect(ctx.calls.filter((call) => call.op === "fillText").map((c) => c.text)).toContain(
+      "An",
+    )
+  })
+
+  test("does not draw pills when disabled or expired", () => {
+    const ctx = createFakeContext()
+    renderDynamicAnnotationLayer(ctx, {
+      items: [{ ...strokeItem(), createdAt: 1000 }],
+      width: 1280,
+      height: 720,
+      now: 1000,
+      showAuthorPills: false,
+    })
+    expect(ctx.calls.filter((call) => call.op === "fillText")).toHaveLength(0)
+
+    const stale = createFakeContext()
+    renderDynamicAnnotationLayer(stale, {
+      items: [{ ...strokeItem(), createdAt: 1000 }],
+      width: 1280,
+      height: 720,
       now: 1000 + AUTHOR_PILL_MS + 1,
     })
     expect(stale.calls.filter((call) => call.op === "fillText")).toHaveLength(0)

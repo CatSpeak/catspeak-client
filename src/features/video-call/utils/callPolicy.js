@@ -1,3 +1,5 @@
+import { resolveRoomSizeTierCaps } from "./layoutConfig.js"
+
 export const EGRESS_PROFILE_STANDARD = "standard"
 export const EGRESS_PROFILE_FULL = "full"
 
@@ -11,6 +13,19 @@ export const VIDEO_QUALITY_HIGH = "high"
 
 export const CONNECTION_QUALITY_POOR = "poor"
 export const CONNECTION_QUALITY_LOST = "lost"
+
+export const LARGE_ROOM_PARTICIPANT_THRESHOLD = 25
+
+export const CAMERA_CODEC_H264 = "h264"
+export const CAMERA_CODEC_VP8 = "vp8"
+export const CAMERA_CODEC_VP9 = "vp9"
+
+export const DEFAULT_MEDIA_FLAGS = Object.freeze({
+  cameraCodec: "h264",
+  subscriberAllowPause: true,
+  layoutAutoDefault: true,
+  adaptiveEffectsCaps: true,
+})
 
 export function normalizeEgressProfile(egressProfile) {
   if (typeof egressProfile !== "string") return EGRESS_PROFILE_FULL
@@ -83,24 +98,99 @@ export function extractEgressProfileFromJwt(token) {
   }
 }
 
+export function normalizeCameraCodec(codec) {
+  if (typeof codec !== "string") return CAMERA_CODEC_H264
+  const normalized = codec.trim().toLowerCase()
+  if (
+    normalized === CAMERA_CODEC_H264 ||
+    normalized === CAMERA_CODEC_VP8 ||
+    normalized === CAMERA_CODEC_VP9
+  ) {
+    return normalized
+  }
+  return CAMERA_CODEC_H264
+}
+
+const normalizeMediaFlagBoolean = (value) =>
+  typeof value === "boolean" ? value : true
+
+export function normalizeMediaFlags(raw) {
+  const source = raw && typeof raw === "object" ? raw : {}
+  return {
+    cameraCodec: normalizeCameraCodec(
+      source.cameraCodec ?? source.camera_codec,
+    ),
+    subscriberAllowPause: normalizeMediaFlagBoolean(
+      source.subscriberAllowPause ?? source.subscriber_allow_pause,
+    ),
+    layoutAutoDefault: normalizeMediaFlagBoolean(
+      source.layoutAutoDefault ?? source.layout_auto_default,
+    ),
+    adaptiveEffectsCaps: normalizeMediaFlagBoolean(
+      source.adaptiveEffectsCaps ?? source.adaptive_effects_caps,
+    ),
+  }
+}
+
 /**
- * Checks whether VP9 video encoding is advertised by RTCRtpSender.getCapabilities.
- * Defaults to `true` when capability probing is unavailable so modern browsers
- * select VP9 SVC unless explicitly unsupported.
+ * Resolves the 2-layer VP8 screen-share budgets (1080p primary + 540p lower).
+ * Slides use contentHint "detail" at a lower frame rate; video mode uses
+ * contentHint "motion" with a higher frame rate and bitrate budget. Large
+ * rooms (> 25 participants) tighten the top layer while keeping the 540p
+ * fallback identical so weak viewers still receive a readable stream.
  */
-export function supportsVp9Encoding(senderApi = globalThis.RTCRtpSender) {
-  try {
-    const getCaps = senderApi?.getCapabilities
-    if (typeof getCaps !== "function") return true
-    const caps = getCaps.call(senderApi, "video")
-    if (!Array.isArray(caps?.codecs)) return true
-    return caps.codecs.some(
-      (codec) =>
-        typeof codec?.mimeType === "string" &&
-        codec.mimeType.toLowerCase() === "video/vp9",
-    )
-  } catch {
-    return true
+export function resolveScreenShareProfile({
+  screenShareVideoMode = false,
+  participantCount = 0,
+} = {}) {
+  const isLargeRoom =
+    Number(participantCount) > LARGE_ROOM_PARTICIPANT_THRESHOLD
+  const contentHint = screenShareVideoMode ? "motion" : "detail"
+
+  let frameRate
+  let maxBitrate
+  let lowerMaxBitrate
+  let lowerMaxFramerate
+
+  if (isLargeRoom) {
+    if (screenShareVideoMode) {
+      frameRate = 15
+      maxBitrate = 1_600_000
+      lowerMaxBitrate = 500_000
+      lowerMaxFramerate = 8
+    } else {
+      frameRate = 8
+      maxBitrate = 1_100_000
+      lowerMaxBitrate = 350_000
+      lowerMaxFramerate = 5
+    }
+  } else if (screenShareVideoMode) {
+    frameRate = 20
+    maxBitrate = 2_200_000
+    lowerMaxBitrate = 500_000
+    lowerMaxFramerate = 8
+  } else {
+    frameRate = 10
+    maxBitrate = 1_500_000
+    lowerMaxBitrate = 350_000
+    lowerMaxFramerate = 5
+  }
+
+  return {
+    videoCodec: CAMERA_CODEC_VP8,
+    backupCodec: false,
+    isLargeRoom,
+    contentHint,
+    resolution: { width: 1920, height: 1080, frameRate },
+    maxBitrate,
+    maxFramerate: frameRate,
+    encoding: { maxBitrate, maxFramerate: frameRate },
+    lowerLayer: {
+      width: 960,
+      height: 540,
+      maxBitrate: lowerMaxBitrate,
+      maxFramerate: lowerMaxFramerate,
+    },
   }
 }
 
@@ -112,54 +202,101 @@ export function resolveCallPolicy(
   {
     isScreenSharing = false,
     isMobile = false,
-    vp9Supported = true,
     screenShareVideoMode = false,
+    participantCount = 0,
+    isPresenter = false,
+    mediaFlags = null,
   } = {},
 ) {
   const profile = normalizeEgressProfile(egressProfile)
   const isStandard = profile === EGRESS_PROFILE_STANDARD
   const hq = Boolean(highQuality)
-  const vp9 = Boolean(vp9Supported)
+  const flags = normalizeMediaFlags(mediaFlags)
+  const videoCodec = flags.cameraCodec
+  const backupCodec = videoCodec !== CAMERA_CODEC_VP8
+  const isLargeRoom =
+    Number(participantCount) > LARGE_ROOM_PARTICIPANT_THRESHOLD
+  const isCappedNonPresenter =
+    isLargeRoom && !isPresenter && !isScreenSharing
+  const scalabilityMode =
+    videoCodec === CAMERA_CODEC_VP9
+      ? isScreenSharing || isMobile || isCappedNonPresenter
+        ? "L2T2_KEY"
+        : "L3T3_KEY"
+      : undefined
 
-  let cameraPreset = "h720"
-  let simulcastPresets = ["h180", "h360", "h720"]
+  const layer = (rid, width, height, maxBitrate, maxFramerate) => ({
+    rid,
+    width,
+    height,
+    maxBitrate,
+    maxFramerate,
+  })
+
+  let cameraPreset
+  let simulcastPresets
+  let simulcastLayers
   let videoEncoding
-  let scalabilityMode = vp9 ? "L3T3_KEY" : undefined
 
   if (isScreenSharing) {
     // Universal co-publish budget when sharing screen: 360p, max 2 layers.
     cameraPreset = "h360"
     simulcastPresets = ["h180", "h360"]
-    videoEncoding = { maxBitrate: 280_000, maxFramerate: 15 }
-    scalabilityMode = vp9 ? "L2T2_KEY" : undefined
+    simulcastLayers = [
+      layer("q", 320, 180, 120_000, 12),
+      layer("h", 640, 360, 350_000, 15),
+    ]
+    videoEncoding = { maxBitrate: 350_000, maxFramerate: 15 }
   } else if (isMobile) {
     cameraPreset = "h360"
     simulcastPresets = ["h180", "h360"]
-    videoEncoding = { maxBitrate: 350_000, maxFramerate: 20 }
-    scalabilityMode = vp9 ? "L2T2_KEY" : undefined
+    simulcastLayers = [
+      layer("q", 320, 180, 140_000, 15),
+      layer("h", 640, 360, 450_000, 20),
+    ]
+    videoEncoding = { maxBitrate: 450_000, maxFramerate: 20 }
+  } else if (isCappedNonPresenter) {
+    // Large-room non-presenters publish at most 360p.
+    const topBitrate = isStandard ? 400_000 : 450_000
+    cameraPreset = "h360"
+    simulcastPresets = ["h180", "h360"]
+    simulcastLayers = [
+      layer("q", 320, 180, 150_000, 15),
+      layer("h", 640, 360, topBitrate, 20),
+    ]
+    videoEncoding = { maxBitrate: topBitrate, maxFramerate: 20 }
   } else {
     // Both standard and full publish up to 720p when not screen-sharing.
-    const maxBitrate = hq
-      ? 1_700_000
-      : isStandard
-        ? 700_000
-        : 1_200_000
-    videoEncoding = { maxBitrate, maxFramerate: hq ? 30 : 24 }
+    cameraPreset = "h720"
+    simulcastPresets = ["h180", "h360", "h720"]
+    if (hq) {
+      simulcastLayers = [
+        layer("q", 320, 180, 160_000, 20),
+        layer("h", 640, 360, 450_000, 20),
+        layer("f", 1280, 720, 1_800_000, 30),
+      ]
+      videoEncoding = { maxBitrate: 1_800_000, maxFramerate: 30 }
+    } else if (isStandard) {
+      simulcastLayers = [
+        layer("q", 320, 180, 150_000, 15),
+        layer("h", 640, 360, 400_000, 20),
+        layer("f", 1280, 720, 850_000, 24),
+      ]
+      videoEncoding = { maxBitrate: 850_000, maxFramerate: 24 }
+    } else {
+      simulcastLayers = [
+        layer("q", 320, 180, 150_000, 15),
+        layer("h", 640, 360, 450_000, 20),
+        layer("f", 1280, 720, 1_350_000, 24),
+      ]
+      videoEncoding = { maxBitrate: 1_350_000, maxFramerate: 24 }
+    }
   }
 
-  const screenShareFrameRate = screenShareVideoMode ? 15 : 8
-  const screenShareMaxBitrate = screenShareVideoMode ? 1_500_000 : 900_000
-  const screenShareContentHint = screenShareVideoMode ? "motion" : "detail"
-  const screenShareEncoding = {
-    maxBitrate: screenShareMaxBitrate,
-    maxFramerate: screenShareFrameRate,
-  }
-  const screenShareLowerLayer = {
-    width: 960,
-    height: 540,
-    maxBitrate: screenShareVideoMode ? 450_000 : 300_000,
-    maxFramerate: screenShareVideoMode ? 8 : 5,
-  }
+  const screenShareProfile = resolveScreenShareProfile({
+    screenShareVideoMode,
+    participantCount,
+  })
 
   return {
     egressProfile: profile,
@@ -167,29 +304,31 @@ export function resolveCallPolicy(
     highQuality: hq,
     isScreenSharing: Boolean(isScreenSharing),
     isMobile: Boolean(isMobile),
-    vp9Supported: vp9,
+    isLargeRoom,
+    isPresenter: Boolean(isPresenter),
+    mediaFlags: flags,
     adaptiveStream: true,
     dynacast: true,
     publish: {
-      videoCodec: vp9 ? "vp9" : "vp8",
+      videoCodec,
+      backupCodec,
+      backupCodecPolicy: "prefer_regression",
       scalabilityMode,
       cameraPreset,
       simulcastPresets,
+      simulcastLayers,
       videoEncoding,
-      screenShareEncoding,
-      screenShareSimulcastLayers: [screenShareLowerLayer],
+      screenShareEncoding: screenShareProfile.encoding,
+      screenShareSimulcastLayers: [screenShareProfile.lowerLayer],
       screenShare: {
-        videoCodec: "vp8",
+        videoCodec: screenShareProfile.videoCodec,
         scalabilityMode: undefined,
-        resolution: {
-          width: 1920,
-          height: 1080,
-          frameRate: screenShareFrameRate,
-        },
-        maxBitrate: screenShareMaxBitrate,
-        maxFramerate: screenShareFrameRate,
-        contentHint: screenShareContentHint,
-        simulcastLayers: [screenShareLowerLayer],
+        backupCodec: screenShareProfile.backupCodec,
+        resolution: screenShareProfile.resolution,
+        maxBitrate: screenShareProfile.maxBitrate,
+        maxFramerate: screenShareProfile.maxFramerate,
+        contentHint: screenShareProfile.contentHint,
+        simulcastLayers: [screenShareProfile.lowerLayer],
       },
     },
     subscribe: {
@@ -197,6 +336,25 @@ export function resolveCallPolicy(
       videoQuality: isStandard ? VIDEO_QUALITY_LOW : null,
     },
   }
+}
+
+export function resolveRoomSizeTierCameraCap(participantCount, profile) {
+  return resolveRoomSizeTierCaps(
+    participantCount,
+    normalizeEgressProfile(profile),
+  )
+}
+
+const toParticipantIdList = (ids) => {
+  if (!ids) return []
+  const iterable = ids instanceof Set || Array.isArray(ids) ? ids : []
+  const result = []
+  for (const id of iterable) {
+    if (typeof id === "string" && id && !result.includes(id)) {
+      result.push(id)
+    }
+  }
+  return result
 }
 
 export function resolveSubscriptionPlan(
@@ -210,16 +368,57 @@ export function resolveSubscriptionPlan(
   const list = Array.isArray(publications) ? publications : []
   const isStandard = normalizeEgressProfile(profile) === EGRESS_PROFILE_STANDARD
 
-  const cap =
-    Number.isInteger(maxTiles) && maxTiles > 0
-      ? maxTiles
-      : MAX_FOREIGN_VIDEO_TILES
+  const hasVisibleIds = options?.visibleParticipantIds != null
+  const visibleIds = hasVisibleIds
+    ? toParticipantIdList(options.visibleParticipantIds)
+    : null
+  const visibleIdSet = visibleIds ? new Set(visibleIds) : null
+
+  const spotlightParticipantId =
+    typeof options?.spotlightParticipantId === "string" &&
+    options.spotlightParticipantId
+      ? options.spotlightParticipantId
+      : null
+  const hostParticipantId =
+    typeof options?.hostParticipantId === "string" && options.hostParticipantId
+      ? options.hostParticipantId
+      : null
+  const presenterParticipantId =
+    typeof options?.presenterParticipantId === "string" &&
+    options.presenterParticipantId
+      ? options.presenterParticipantId
+      : null
+  const raisedHandIds = toParticipantIdList(options?.raisedHandIds)
+  const heldSpeakerIds = toParticipantIdList(options?.heldSpeakerIds)
+
+  const hasRoomCount =
+    typeof options?.roomParticipantCount === "number" &&
+    Number.isFinite(options.roomParticipantCount) &&
+    options.roomParticipantCount > 0
+  const isStripCollapsed = options?.isStripCollapsed === true
+  const isDataSaver = options?.isDataSaver === true
+  const isInAppPiP = options?.isInAppPiP === true
+
+  const hasGatingOption =
+    hasVisibleIds ||
+    spotlightParticipantId !== null ||
+    isStripCollapsed ||
+    hasRoomCount ||
+    hostParticipantId !== null ||
+    presenterParticipantId !== null ||
+    options?.raisedHandIds != null ||
+    isDataSaver ||
+    isInAppPiP ||
+    options?.heldSpeakerIds != null
 
   const remoteCameras = list.filter(
     (pub) => pub && !pub.isLocal && pub.source === TRACK_SOURCE_CAMERA,
   )
-  const remoteCameraIds = new Set(
-    remoteCameras.map((pub) => pub.participantId).filter(Boolean),
+  const eligibleCameras = visibleIdSet
+    ? remoteCameras.filter((pub) => visibleIdSet.has(pub.participantId))
+    : remoteCameras
+  const eligibleCameraIds = new Set(
+    eligibleCameras.map((pub) => pub.participantId).filter(Boolean),
   )
 
   const screenShareActive =
@@ -230,26 +429,75 @@ export function resolveSubscriptionPlan(
             pub && !pub.isLocal && pub.source === TRACK_SOURCE_SCREEN_SHARE,
         )
 
-  // Priority: pinnedId > primaryParticipantId > activeSpeakerId > first camera
-  const candidates = [
-    pinnedId,
-    options?.primaryParticipantId,
-    activeSpeakerId,
-  ]
+  const positiveMaxTiles =
+    Number.isInteger(maxTiles) && maxTiles > 0 ? maxTiles : null
+
+  let cap
+  if (hasRoomCount) {
+    const tierCap = resolveRoomSizeTierCameraCap(
+      options.roomParticipantCount,
+      profile,
+    )
+    cap =
+      positiveMaxTiles !== null ? Math.min(tierCap, positiveMaxTiles) : tierCap
+  } else if (hasGatingOption) {
+    if (positiveMaxTiles !== null) {
+      cap = positiveMaxTiles
+    } else if (isStandard) {
+      cap = MAX_FOREIGN_VIDEO_TILES
+    } else {
+      cap = eligibleCameras.length
+    }
+  } else {
+    cap = positiveMaxTiles !== null ? positiveMaxTiles : MAX_FOREIGN_VIDEO_TILES
+  }
+
+  if (isDataSaver || isStripCollapsed) {
+    cap = 0
+  } else if (isInAppPiP) {
+    cap = screenShareActive ? 0 : Math.min(cap, 1)
+  }
 
   const essentialParticipantIds = []
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string" || !candidate) continue
-    if (!remoteCameraIds.has(candidate)) continue
-    if (essentialParticipantIds.includes(candidate)) continue
-    if (essentialParticipantIds.length >= cap) break
+  const tryAddEssential = (candidate) => {
+    if (essentialParticipantIds.length >= cap) return
+    if (typeof candidate !== "string" || !candidate) return
+    if (!eligibleCameraIds.has(candidate)) return
+    if (essentialParticipantIds.includes(candidate)) return
     essentialParticipantIds.push(candidate)
   }
 
-  if (essentialParticipantIds.length === 0 && remoteCameras.length > 0 && cap > 0) {
-    const firstId = remoteCameras[0].participantId
-    if (typeof firstId === "string" && firstId) {
-      essentialParticipantIds.push(firstId)
+  if (hasGatingOption) {
+    // 1. pinnedId, spotlightParticipantId
+    tryAddEssential(pinnedId)
+    tryAddEssential(spotlightParticipantId)
+    // 2. primaryParticipantId, presenterParticipantId, hostParticipantId
+    tryAddEssential(options?.primaryParticipantId)
+    tryAddEssential(presenterParticipantId)
+    tryAddEssential(hostParticipantId)
+    // 3. raisedHandIds, activeSpeakerId, heldSpeakerIds
+    for (const id of raisedHandIds) tryAddEssential(id)
+    tryAddEssential(activeSpeakerId)
+    for (const id of heldSpeakerIds) tryAddEssential(id)
+    // 4. Remaining eligible cameras in visibleParticipantIds order, else remoteCameras order
+    const fallbackOrder =
+      visibleIds ?? remoteCameras.map((pub) => pub.participantId)
+    for (const id of fallbackOrder) tryAddEssential(id)
+  } else {
+    // Legacy priority: pinnedId > primaryParticipantId > activeSpeakerId > first camera
+    for (const candidate of [
+      pinnedId,
+      options?.primaryParticipantId,
+      activeSpeakerId,
+    ]) {
+      tryAddEssential(candidate)
+    }
+    if (
+      essentialParticipantIds.length === 0 &&
+      remoteCameras.length > 0 &&
+      cap > 0
+    ) {
+      tryAddEssential(remoteCameras[0].participantId)
     }
   }
 
@@ -268,7 +516,11 @@ export function resolveSubscriptionPlan(
     if (publication.isLocal) return decision
 
     if (publication.source === TRACK_SOURCE_SCREEN_SHARE) {
-      // Keep screen share sharp across profiles so text/slides stay readable.
+      // Pin the 2-layer VP8 screen share (1080p primary + 540p lower) to HIGH
+      // so adaptiveStream CSS-px clamping on HiDPI / scaled displays cannot
+      // drag it down to 540p. On healthy links the SFU serves the crisp 1080p
+      // layer; POOR falls back to LOW (540p).
+      decision.quality = VIDEO_QUALITY_HIGH
       return decision
     }
 
@@ -278,9 +530,9 @@ export function resolveSubscriptionPlan(
       publication.participantId,
     )
 
-    if (isStandard) {
+    if (hasGatingOption || isStandard) {
       decision.subscribed = decision.essential
-      if (decision.subscribed) {
+      if (decision.subscribed && isStandard) {
         // When no screen share is active, let the primary tile adapt freely
         // (undefined -> AdaptiveStream selects MEDIUM/HIGH up to tile size).
         decision.quality =

@@ -7,6 +7,12 @@ import ListItem from "@/shared/components/ui/ListItem"
 import { IconButton } from "@/shared/components/ui/buttons"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  MIN_MAX_TILES,
+  MAX_MAX_TILES,
+  DEFAULT_MAX_TILES,
+  clampMaxTiles,
+} from "@/features/video-call/utils/layoutConfig"
 
 const LayoutIconAuto = () => (
   <div className="flex gap-[2px] w-12 h-8">
@@ -68,6 +74,8 @@ const ChooseLayoutPanel = ({ onClose, hideTitle = false, className = "" }) => {
     hideEmptyTiles,
     setHideEmptyTiles,
   } = useGlobalVideoCall()
+
+  const displayMaxTiles = clampMaxTiles(maxTiles ?? DEFAULT_MAX_TILES)
 
   const layoutOptions = [
     {
@@ -171,15 +179,17 @@ const ChooseLayoutPanel = ({ onClose, hideTitle = false, className = "" }) => {
             />
             <div className="flex-1 px-2">
               <Slider
-                value={maxTiles}
-                min={4}
-                max={49}
+                value={displayMaxTiles}
+                min={MIN_MAX_TILES}
+                max={MAX_MAX_TILES}
                 step={1}
-                onChange={(e) => setMaxTiles(Number(e.target.value))}
+                onChange={(e) =>
+                  setMaxTiles(clampMaxTiles(Number(e.target.value)))
+                }
               />
             </div>
             <span className="text-base font-medium min-w-[28px] text-right shrink-0">
-              {maxTiles}
+              {displayMaxTiles}
             </span>
           </div>
         </div>

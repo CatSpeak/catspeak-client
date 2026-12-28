@@ -29,6 +29,7 @@ import { useTheme } from "@/shared/context/ThemeContext"
 import ListItem from "@/shared/components/ui/ListItem"
 import GameSetupModal from "@/features/games/components/shared/GameSetupModal"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useSessionCountdown } from "../context/videoCallHotContexts"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useSessionTimer } from "../hooks/useSessionTimer"
 import { getShareUrlWithVersion } from "@/shared/utils/shareUtils"
@@ -108,7 +109,7 @@ const MoreMenuMobileGeneralView = ({
     confirmStopRecording,
     room,
     user,
-    closingRemainingSeconds,
+    closingRemainingSeconds: fallbackClosingRemainingSeconds,
     isSubtitleActive,
     isStartingSubtitles,
     isStoppingSubtitles,
@@ -119,6 +120,10 @@ const MoreMenuMobileGeneralView = ({
     setShowExternalAgentModal,
     isExternalAgentSupported = false,
   } = useGlobalVideoCall()
+
+  const closingRemainingSeconds = useSessionCountdown({
+    closingRemainingSeconds: fallbackClosingRemainingSeconds ?? null,
+  })?.closingRemainingSeconds
 
   const { isHost, canStartGame, gameDisabledReason } = useGameControlStatus()
 

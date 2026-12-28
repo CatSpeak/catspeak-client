@@ -1,18 +1,17 @@
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useContext } from "react"
 import {
   UserPlus,
   Search,
   X,
-  Hand,
   Users,
   ChevronLeft,
 } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { canViewBannedList } from "@/features/video-call/utils/roomAccess"
 import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
-import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import {
   useGetRoomCoHostQuery,
   useGetRoomStateQuery,
@@ -72,12 +71,11 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     apiRoomId: contextApiRoomId,
     id: roomId,
     room,
-    lkRoom,
     user,
     isHost: isHostFromContext,
   } = useVideoCallContext()
+  const { pinnedParticipantId } = useContext(VideoTilePinContext) || {}
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
-  const qualities = useParticipantConnectionQualities(lkRoom)
 
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -268,6 +266,23 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     })
   }, [filteredParticipants])
 
+  const raisedHandIdSet = useMemo(
+    () => new Set(raisedHandParticipants.map((p) => p.identity)),
+    [raisedHandParticipants],
+  )
+  const regularParticipants = useMemo(
+    () =>
+      filteredParticipants.filter((p) => !raisedHandIdSet.has(p.identity)),
+    [filteredParticipants, raisedHandIdSet],
+  )
+
+  const isParticipantPinned = (p) => {
+    if (pinnedParticipantId == null || !p) return false
+    const meta = parseMetadata(p.metadata)
+    const key = p.identity ?? meta.accountId ?? null
+    return key != null && String(pinnedParticipantId) === String(key)
+  }
+
   return (
     <div className="flex flex-col h-full w-full bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white overflow-hidden">
       {/* Header — row 1: title + actions. On mobile (hideTitle), render a
@@ -430,8 +445,8 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                     </EmptyState>
                   )}
 
-                  {/* Section: Đang giơ tay (Google Meet style: separate queue at top;
-                everyone also stays listed in the full Members section below) */}
+                  {/* Section: Đang giơ tay (Google Meet style: separate queue at
+                top; raised-hand members are deduplicated from Members below) */}
                   {raisedHandParticipants.length > 0 && (
                     <div>
                       <Label as="div" className="px-4 pt-4 mb-1">
@@ -451,7 +466,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               participant={participant}
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
-                              networkQuality={qualities[participant.identity]}
+                              isPinned={isParticipantPinned(participant)}
                               showOnlyHand
                             />
                           </li>
@@ -461,22 +476,22 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                   )}
 
                   {/* Section: Tất cả thành viên */}
-                  {filteredParticipants.length > 0 && (
+                  {regularParticipants.length > 0 && (
                     <div>
                       <Label as="div" className="px-4 pt-4 mb-1">
                         <span>
                           {pl.membersTab || pl.title} (
-                          {filteredParticipants.length})
+                          {regularParticipants.length})
                         </span>
                       </Label>
                       <ul className="flex flex-col">
-                        {filteredParticipants.map((participant) => (
+                        {regularParticipants.map((participant) => (
                           <li key={participant.identity} className="w-full">
                             <ParticipantItem
                               participant={participant}
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
-                              networkQuality={qualities[participant.identity]}
+                              isPinned={isParticipantPinned(participant)}
                             />
                           </li>
                         ))}

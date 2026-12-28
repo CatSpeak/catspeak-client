@@ -3,7 +3,7 @@ import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { Provider } from "react-redux"
 import { configureStore } from "@reduxjs/toolkit"
-import { RoomEvent, DisconnectReason } from "livekit-client"
+import { ConnectionState, RoomEvent, DisconnectReason } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import authReducer, { setCredentials } from "@/store/slices/authSlice"
 import videoCallReducer, {
@@ -117,13 +117,14 @@ function createStoreWithActiveCall() {
   return store
 }
 
-function Harness({ lkRoom, activeSessionId }) {
-  useRoomLifecycle({
+function Harness({ lkRoom, activeSessionId, onState }) {
+  const lifecycle = useRoomLifecycle({
     lkRoom,
     activeSessionId,
     language: "vi",
     t: {},
   })
+  if (onState) onState(lifecycle)
   return null
 }
 
@@ -326,10 +327,11 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     expect(store.getState().videoCall.callInfo.sessionId).toBe(2055)
   })
 
-  it("retries and cleanly finalizes disconnect instead of leaving a zombie call when connect never reaches Connected (RC-1C)", async () => {
+  it("retries recoverable connect timeouts then surfaces the inline rejoin-exhausted state instead of leaving a zombie call (RC-1C)", async () => {
     vi.useFakeTimers()
     const store = createStoreWithActiveCall()
     const lkRoom = createMockRoom()
+    const lifecycleRef = { current: null }
 
     let callCount = 0
     mocks.getLivekitTokenResult.mockImplementation(async () => {
@@ -344,7 +346,13 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     await act(async () => {
       root.render(
         <Provider store={store}>
-          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+          <Harness
+            lkRoom={lkRoom}
+            activeSessionId={1001}
+            onState={(state) => {
+              lifecycleRef.current = state
+            }}
+          />
         </Provider>,
       )
     })
@@ -357,7 +365,9 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     })
 
     expect(mocks.getLivekitTokenResult).toHaveBeenCalledTimes(3)
-    expect(store.getState().videoCall.isInCall).toBe(false)
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(lifecycleRef.current.rejoinExhausted).toBe(true)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it("ignores persisted pagehide (iOS Safari app switch / bfcache) so session is not closed prematurely (RC-2B)", async () => {
@@ -402,6 +412,161 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     expect(store.getState().videoCall.isInCall).toBe(true)
     expect(store.getState().videoCall.livekitToken).toBe(
       "lk-foreground-rejoin-token",
+    )
+  })
+
+  it("calls lkRoom.disconnect() before fetching a refreshed token on signal_stalled", async () => {
+    vi.useFakeTimers()
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+    const callOrder = []
+
+    lkRoom.disconnect.mockImplementation(async () => {
+      callOrder.push("disconnect")
+      lkRoom.state = ConnectionState.Disconnected
+      lkRoom.emit(RoomEvent.Disconnected, DisconnectReason.CLIENT_INITIATED)
+    })
+    mocks.getLivekitTokenResult.mockImplementation(async () => {
+      callOrder.push("token")
+      return {
+        participantToken: "lk-refreshed-after-stall",
+        serverUrl: "wss://livekit.test",
+        sessionId: 1001,
+      }
+    })
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      lkRoom.state = ConnectionState.SignalReconnecting
+      lkRoom.emit(
+        RoomEvent.ConnectionStateChanged,
+        ConnectionState.SignalReconnecting,
+      )
+      await vi.advanceTimersByTimeAsync(15000)
+    })
+
+    expect(lkRoom.disconnect).toHaveBeenCalledTimes(1)
+    expect(callOrder).toEqual(["disconnect"])
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200)
+    })
+
+    expect(callOrder).toEqual(["disconnect", "token"])
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(store.getState().videoCall.livekitToken).toBe(
+      "lk-refreshed-after-stall",
+    )
+    expect(mocks.getLivekitTokenResult).toHaveBeenCalledTimes(1)
+  })
+
+  it("preserves live initMicOn/initCamOn across a sessionId remount on auto-rejoin", async () => {
+    vi.useFakeTimers()
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+    lkRoom.localParticipant = {
+      identity: "5",
+      isLocal: true,
+      trackPublications: new Map(),
+    }
+
+    mocks.getLivekitTokenResult.mockResolvedValue({
+      participantToken: "lk-new-session-token",
+      serverUrl: "wss://livekit.test",
+      sessionId: 2055,
+    })
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      lkRoom.emit(
+        RoomEvent.LocalTrackPublished,
+        { kind: "audio", source: "microphone", isMuted: false, trackSid: "mic-1" },
+        lkRoom.localParticipant,
+      )
+      lkRoom.emit(
+        RoomEvent.TrackUnmuted,
+        { kind: "video", source: "camera", isMuted: true, trackSid: "cam-1" },
+        lkRoom.localParticipant,
+      )
+    })
+
+    await act(async () => {
+      lkRoom.state = "disconnected"
+      lkRoom.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE)
+      await vi.advanceTimersByTimeAsync(1200)
+    })
+
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(store.getState().videoCall.callInfo.sessionId).toBe(2055)
+    expect(store.getState().videoCall.callInfo.initMicOn).toBe(true)
+    expect(store.getState().videoCall.callInfo.initCamOn).toBe(true)
+  })
+
+  it("sets rejoinExhausted on recoverable retry exhaustion and manualRejoin clears it and retries", async () => {
+    vi.useFakeTimers()
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+    const lifecycleRef = { current: null }
+
+    mocks.getLivekitTokenResult.mockRejectedValue({ status: 503 })
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness
+            lkRoom={lkRoom}
+            activeSessionId={1001}
+            onState={(state) => {
+              lifecycleRef.current = state
+            }}
+          />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      lkRoom.state = "disconnected"
+      lkRoom.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE)
+      await vi.advanceTimersByTimeAsync(10000)
+    })
+
+    expect(mocks.getLivekitTokenResult).toHaveBeenCalledTimes(3)
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(lifecycleRef.current.rejoinExhausted).toBe(true)
+
+    mocks.getLivekitTokenResult.mockReset()
+    mocks.getLivekitTokenResult.mockResolvedValue({
+      participantToken: "lk-manual-rejoin-token",
+      serverUrl: "wss://livekit.test",
+      sessionId: 1001,
+    })
+
+    await act(async () => {
+      lifecycleRef.current.manualRejoin()
+    })
+    expect(lifecycleRef.current.rejoinExhausted).toBe(false)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200)
+    })
+
+    expect(mocks.getLivekitTokenResult).toHaveBeenCalledTimes(1)
+    expect(store.getState().videoCall.livekitToken).toBe(
+      "lk-manual-rejoin-token",
     )
   })
 })

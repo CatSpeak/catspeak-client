@@ -1,11 +1,10 @@
-import React, { useState } from "react"
+import React, { memo, useState } from "react"
 import { Reply, Globe, RotateCw, Copy, Check, Share2, Bot } from "lucide-react"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
 import YouTubeEmbed from "@/features/chat/components/messages/YouTubeEmbed"
 import LinkPreviewCard from "@/features/chat/components/messages/LinkPreviewCard"
-import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -138,7 +137,7 @@ const StarterGreetingBubble = ({
 /**
  * Message Bubble component rendering chat messages, follow-up buttons, and exception warning labels
  */
-const MessageBubble = ({
+const MessageBubbleInner = ({
   msg,
   t,
   onReplyTo,
@@ -147,23 +146,16 @@ const MessageBubble = ({
   onSelectFollowUp,
   onRetryAi,
   onShareSummary,
-  canManageExternalAgent,
+  user = null,
+  canManageExternalAgent = false,
   isRetrying = false,
   isAnyRetrying = false,
   isUserTyping = false,
   isGroupedWithPrev = false,
 }) => {
   const { formatTime } = useTimezone()
-  const {
-    user,
-    canManageExternalAgent: contextCanManageExternalAgent = false,
-  } = useGlobalVideoCall()
-  // Fail closed when neither the prop nor context explicitly grants permission.
-  const canShareExternalSummary = Boolean(
-    canManageExternalAgent !== undefined
-      ? canManageExternalAgent
-      : contextCanManageExternalAgent,
-  )
+  // Fail closed unless the prop explicitly grants permission.
+  const canShareExternalSummary = Boolean(canManageExternalAgent)
   const [copiedSummary, setCopiedSummary] = useState(false)
   const [isSharingSummary, setIsSharingSummary] = useState(false)
 
@@ -572,5 +564,7 @@ const MessageBubble = ({
     </div>
   )
 }
+
+const MessageBubble = memo(MessageBubbleInner)
 
 export default MessageBubble

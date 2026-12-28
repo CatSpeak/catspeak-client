@@ -8,6 +8,7 @@ import {
 } from "@livekit/components-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import toast from "react-hot-toast"
+import { resolveInChatLiveKitUrl } from "../../utils/inChatCallUrl"
 
 import ParticipantVideoTile from "./ParticipantVideoTile"
 import RingingPlaceholderTile from "./RingingPlaceholderTile"
@@ -235,11 +236,8 @@ const InChatCallModal = ({
 
   if (!open || !callSession?.token) return null
 
-  const livekitServerUrl =
-    callSession.serverUrl ||
-    callSession.liveKitServerUrl ||
-    import.meta.env.VITE_LIVEKIT_URL ||
-    "wss://livekit.catspeak.com.vn"
+  const livekitServerUrl = resolveInChatLiveKitUrl(callSession)
+  if (!livekitServerUrl) return null
 
   const callType = callSession.callType || "video"
 

@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from "react"
 import { Users } from "lucide-react"
 import VideoTile from "@/features/video-call/components/VideoTile"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
@@ -10,24 +11,39 @@ const STRIP_MAX_CELLS = 4
  * spotlight, so participants remain visible while everyone watches.
  * Fixed cell count per row (no scroll) + "+N" cell — never overlays video.
  */
-/**
- * Compact strip of camera tiles shown below the watch-together media
- * spotlight, so participants remain visible while everyone watches.
- * Fixed cell count per row (no scroll) + "+N" cell — never overlays video.
- */
 const MediaParticipantStrip = ({ participants }) => {
-  let openParticipantList = null
+  let globalCall = null
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    openParticipantList = useGlobalVideoCall()?.setActiveSidePanel
+    globalCall = useGlobalVideoCall()
   } catch {
-    openParticipantList = null
+    globalCall = null
   }
+  const openParticipantList = globalCall?.setActiveSidePanel ?? null
+  const reportLayoutSubscriptionState =
+    globalCall?.reportLayoutSubscriptionState ?? null
 
   const total = (participants || []).length
   // Room for the +N cell when crowded: 3 videos + 1 overflow = 4 cells.
   const visibleCount = total > STRIP_MAX_CELLS ? STRIP_MAX_CELLS - 1 : total
   const visible = getVisibleStripParticipants(participants, visibleCount)
+
+  const visibleIdsJson = useMemo(() => {
+    const ids = visible
+      .filter((p) => p && !p.isLocal && p.identity)
+      .map((p) => p.identity)
+    ids.sort()
+    return JSON.stringify(ids)
+  }, [visible])
+
+  useEffect(() => {
+    if (typeof reportLayoutSubscriptionState !== "function") return
+    reportLayoutSubscriptionState({
+      visibleParticipantIds: JSON.parse(visibleIdsJson),
+      spotlightParticipantId: null,
+      isStripCollapsed: false,
+    })
+  }, [reportLayoutSubscriptionState, visibleIdsJson])
 
   if (visible.length === 0) return null
 

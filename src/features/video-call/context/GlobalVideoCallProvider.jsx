@@ -13,8 +13,8 @@ import { ConnectionState, RoomEvent, Track } from "livekit-client"
 import { useSidePanelState } from "@/features/video-call/hooks/useSidePanelState"
 import { leaveCall } from "@/store/slices/videoCallSlice"
 import {
+  normalizeMediaFlags,
   resolveCallPolicy,
-  supportsVp9Encoding,
 } from "@/features/video-call/utils/callPolicy"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
 import {
@@ -32,10 +32,31 @@ import {
   IDLE_VALUE,
   VideoTilePinContext,
 } from "./videoCallContext"
+import {
+  CallUplinkStatsContext,
+  CallActivityContext,
+  SessionCountdownContext,
+  EMPTY_UPLINK_STATS,
+  EMPTY_CALL_ACTIVITY,
+  EMPTY_SESSION_COUNTDOWN,
+  shallowEqualObjects,
+  areCallActivityEqual,
+} from "./videoCallHotContexts"
 
 // Preserve existing import path for legacy consumers outside video-call index
-// eslint-disable-next-line react-refresh/only-export-components
+/* eslint-disable react-refresh/only-export-components */
 export { GlobalVideoCallContext as VideoCallContext, useGlobalVideoCall } from "./videoCallContext"
+
+export {
+  CallUplinkStatsContext,
+  useCallUplinkStats,
+  CallActivityContext,
+  useCallActivity,
+  useActiveSpeakerIds,
+  SessionCountdownContext,
+  useSessionCountdown,
+} from "./videoCallHotContexts"
+/* eslint-enable react-refresh/only-export-components */
 
 const GlobalCallContent = lazy(() => import("./GlobalCallContent"))
 
@@ -52,6 +73,36 @@ const EMPTY_CALL_SNAPSHOT = { room: null, value: null, sessionId: null }
  * never re-render GlobalVideoCallProvider / LiveKitRoom / itself through this
  * channel — the loop that caused minified React error #185.
  */
+const createHotChannel = (initialSnapshot, equals) => {
+  let snapshot = initialSnapshot
+  const listeners = new Set()
+
+  const notify = () => {
+    listeners.forEach((listener) => listener())
+  }
+
+  return {
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    getSnapshot() {
+      return snapshot
+    },
+    sync(next) {
+      if (next == null || typeof next !== "object") return
+      if (equals(snapshot, next)) return
+      snapshot = next
+      notify()
+    },
+    clear() {
+      if (snapshot === initialSnapshot) return
+      snapshot = initialSnapshot
+      notify()
+    },
+  }
+}
+
 const createCallBridge = () => {
   let snapshot = EMPTY_CALL_SNAPSHOT
   const listeners = new Set()
@@ -59,6 +110,13 @@ const createCallBridge = () => {
   const notify = () => {
     listeners.forEach((listener) => listener())
   }
+
+  const uplinkStats = createHotChannel(EMPTY_UPLINK_STATS, shallowEqualObjects)
+  const activity = createHotChannel(EMPTY_CALL_ACTIVITY, areCallActivityEqual)
+  const sessionCountdown = createHotChannel(
+    EMPTY_SESSION_COUNTDOWN,
+    shallowEqualObjects,
+  )
 
   return {
     publish(room, value) {
@@ -78,9 +136,12 @@ const createCallBridge = () => {
       notify()
     },
     clear() {
-      if (snapshot === EMPTY_CALL_SNAPSHOT) return
+      const mainChanged = snapshot !== EMPTY_CALL_SNAPSHOT
       snapshot = EMPTY_CALL_SNAPSHOT
-      notify()
+      uplinkStats.clear()
+      activity.clear()
+      sessionCountdown.clear()
+      if (mainChanged) notify()
     },
     subscribe(listener) {
       listeners.add(listener)
@@ -89,6 +150,9 @@ const createCallBridge = () => {
     getSnapshot() {
       return snapshot
     },
+    uplinkStats,
+    activity,
+    sessionCountdown,
   }
 }
 
@@ -103,6 +167,51 @@ const readPrefs = (accountId) => ({
     defaultValue: false,
   }),
 })
+
+const BridgedUplinkStatsProvider = React.memo(
+  function BridgedUplinkStatsProvider({ bridge, children }) {
+    const snap = useSyncExternalStore(
+      bridge.uplinkStats.subscribe,
+      bridge.uplinkStats.getSnapshot,
+      bridge.uplinkStats.getSnapshot,
+    )
+    return (
+      <CallUplinkStatsContext.Provider value={snap}>
+        {children}
+      </CallUplinkStatsContext.Provider>
+    )
+  },
+)
+
+const BridgedCallActivityProvider = React.memo(
+  function BridgedCallActivityProvider({ bridge, children }) {
+    const snap = useSyncExternalStore(
+      bridge.activity.subscribe,
+      bridge.activity.getSnapshot,
+      bridge.activity.getSnapshot,
+    )
+    return (
+      <CallActivityContext.Provider value={snap}>
+        {children}
+      </CallActivityContext.Provider>
+    )
+  },
+)
+
+const BridgedSessionCountdownProvider = React.memo(
+  function BridgedSessionCountdownProvider({ bridge, children }) {
+    const snap = useSyncExternalStore(
+      bridge.sessionCountdown.subscribe,
+      bridge.sessionCountdown.getSnapshot,
+      bridge.sessionCountdown.getSnapshot,
+    )
+    return (
+      <SessionCountdownContext.Provider value={snap}>
+        {children}
+      </SessionCountdownContext.Provider>
+    )
+  },
+)
 
 /**
  * Isolated subscriber that mounts the fixed app tree. Only this component
@@ -129,7 +238,16 @@ const BridgedVideoCallTree = ({
   const effectiveValue = useMemo(() => {
     if (!callActive) return idleValue
     if (isSyncedForCurrentCall) {
-      return { ...activeCall.value, isCallReady: true }
+      // Preserve property descriptors (e.g. getters like closingRemainingSeconds)
+      // instead of flattening them into static values.
+      const descriptors = Object.getOwnPropertyDescriptors(activeCall.value)
+      descriptors.isCallReady = {
+        value: true,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      }
+      return Object.defineProperties({}, descriptors)
     }
     // Tokens are already in Redux but the lazy call chunk has not synced yet.
     // Keep the app tree mounted with a usable identity so no consumer redirects
@@ -161,7 +279,13 @@ const BridgedVideoCallTree = ({
     <RoomContext.Provider value={roomContextValue}>
       <VideoTilePinContext.Provider value={pinContextValue}>
         <GlobalVideoCallContext.Provider value={effectiveValue}>
-          {children}
+          <BridgedUplinkStatsProvider bridge={bridge}>
+            <BridgedCallActivityProvider bridge={bridge}>
+              <BridgedSessionCountdownProvider bridge={bridge}>
+                {children}
+              </BridgedSessionCountdownProvider>
+            </BridgedCallActivityProvider>
+          </BridgedUplinkStatsProvider>
         </GlobalVideoCallContext.Provider>
       </VideoTilePinContext.Provider>
     </RoomContext.Provider>
@@ -328,6 +452,11 @@ export const GlobalVideoCallProvider = ({ children }) => {
       setSpeakingAssistantEnabled,
       joinLeaveSound,
       setJoinLeaveSound,
+      isDataSaver: false,
+      setIsDataSaver: () => {},
+      toggleDataSaver: () => {},
+      rejoinExhausted: false,
+      manualRejoin: () => {},
     }),
     [receiveSystemMsgs, speakingAssistantEnabled, joinLeaveSound],
   )
@@ -346,6 +475,37 @@ export const GlobalVideoCallProvider = ({ children }) => {
   const handleCallClear = useCallback(() => {
     bridge.clear()
   }, [bridge])
+
+  const handleSyncUplinkStats = useCallback(
+    (next) => {
+      bridge.uplinkStats.sync(next)
+    },
+    [bridge],
+  )
+
+  const handleSyncActivity = useCallback(
+    (next) => {
+      bridge.activity.sync(next)
+    },
+    [bridge],
+  )
+
+  const handleSyncSessionCountdown = useCallback(
+    (next) => {
+      bridge.sessionCountdown.sync(next)
+    },
+    [bridge],
+  )
+
+  const handleSubscribeSessionCountdown = useCallback(
+    (listener) => bridge.sessionCountdown.subscribe(listener),
+    [bridge],
+  )
+
+  const handleGetSessionCountdown = useCallback(
+    () => bridge.sessionCountdown.getSnapshot(),
+    [bridge],
+  )
 
   // Stable LiveKitRoom callbacks: re-rendering the provider must not hand the
   // room new handler identities on every render (RC-03).
@@ -371,7 +531,10 @@ export const GlobalVideoCallProvider = ({ children }) => {
     typeof window !== "undefined" &&
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
-  const vp9Supported = useMemo(() => supportsVp9Encoding(), [])
+  const mediaFlags = useMemo(
+    () => normalizeMediaFlags(callInfo?.mediaFlags),
+    [callInfo?.mediaFlags],
+  )
 
   const callPolicy = useMemo(
     () =>
@@ -380,14 +543,14 @@ export const GlobalVideoCallProvider = ({ children }) => {
         callInfo?.highQuality ?? false,
         {
           isMobile: isMobileDevice,
-          vp9Supported,
+          mediaFlags,
         },
       ),
     [
       callInfo?.egressProfile,
       callInfo?.highQuality,
       isMobileDevice,
-      vp9Supported,
+      mediaFlags,
     ],
   )
 
@@ -395,9 +558,13 @@ export const GlobalVideoCallProvider = ({ children }) => {
     () =>
       buildRoomOptions(callPolicy, {
         isMobile: isMobileDevice,
-        vp9Supported,
       }),
-    [callPolicy, isMobileDevice, vp9Supported],
+    [callPolicy, isMobileDevice],
+  )
+
+  const connectOptions = useMemo(
+    () => ({ subscriberAllowPause: mediaFlags.subscriberAllowPause !== false }),
+    [mediaFlags.subscriberAllowPause],
   )
 
   return (
@@ -423,6 +590,7 @@ export const GlobalVideoCallProvider = ({ children }) => {
           video={false}
           className="contents"
           options={roomOptions}
+          connectOptions={connectOptions}
           onDisconnected={handleRoomDisconnected}
           onError={handleRoomError}
         >
@@ -438,6 +606,11 @@ export const GlobalVideoCallProvider = ({ children }) => {
               setSpeakingAssistantEnabled={setSpeakingAssistantEnabled}
               onSync={handleCallSync}
               onClear={handleCallClear}
+              onSyncUplinkStats={handleSyncUplinkStats}
+              onSyncActivity={handleSyncActivity}
+              onSyncSessionCountdown={handleSyncSessionCountdown}
+              subscribeSessionCountdown={handleSubscribeSessionCountdown}
+              getSessionCountdown={handleGetSessionCountdown}
             />
           </Suspense>
         </LiveKitRoom>

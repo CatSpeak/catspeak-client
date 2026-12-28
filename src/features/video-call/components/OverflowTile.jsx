@@ -1,11 +1,9 @@
 import React from "react"
-import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-motion"
 import Avatar from "@/shared/components/ui/Avatar"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
-import { M3_MOTION } from "@/shared/constants/motion"
 
 const parseMetadata = (metadata) => {
   if (!metadata) return {}
@@ -28,7 +26,6 @@ const parseMetadata = (metadata) => {
  */
 const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
   const { t } = useLanguage()
-  const shouldReduceMotion = useReducedMotion()
   let globalCtx = null
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -39,6 +36,11 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
 
   const count = overflowCount || overflowItems.length
   if (count <= 0) return null
+
+  const overflowLabel = (
+    t?.rooms?.videoCall?.changeLayout?.overflowParticipants ||
+    "+{{count}} người tham gia"
+  ).replace("{{count}}", String(count))
 
   const handleClick = () => {
     if (onClick) {
@@ -57,7 +59,7 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
   return (
     <div
       onClick={handleClick}
-      className="group relative h-full w-full min-h-[100px] overflow-hidden rounded-xl bg-neutral-900/90 hover:bg-neutral-800/90 cursor-pointer shadow-lg backdrop-blur-md flex flex-col items-center justify-center gap-2 p-3 select-none [container-type:inline-size]"
+      className="group relative h-full w-full min-h-[100px] overflow-hidden rounded-xl border border-white/10 bg-neutral-900/95 hover:bg-neutral-800/95 cursor-pointer shadow-lg flex flex-col items-center justify-center gap-2 p-3 select-none [container-type:inline-size]"
       title={t.rooms?.videoCall?.participantList?.title || "Participants"}
     >
       {/* Subtle radial glow background */}
@@ -92,38 +94,9 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
       )}
 
       {/* Count & Text */}
-      <div className="z-10 flex flex-col items-center text-center">
-        <span className="inline-flex items-baseline text-white text-base tracking-tight tabular-nums">
-          <span>+</span>
-          <span className="relative inline-grid overflow-hidden">
-            <AnimatePresence initial={false} mode="popLayout">
-              <Motion.span
-                key={count}
-                initial={
-                  shouldReduceMotion
-                    ? false
-                    : { y: "100%", opacity: 0 }
-                }
-                animate={{ y: "0%", opacity: 1 }}
-                exit={
-                  shouldReduceMotion
-                    ? undefined
-                    : { y: "-100%", opacity: 0 }
-                }
-                transition={
-                  shouldReduceMotion
-                    ? { duration: 0 }
-                    : M3_MOTION.standard.spatial.fast
-                }
-                className="col-start-1 row-start-1"
-              >
-                {count}
-              </Motion.span>
-            </AnimatePresence>
-          </span>
-        </span>
-        <span className="text-sm text-neutral-300 group-hover:text-white truncate max-w-full px-2">
-          {t.rooms?.videoCall?.showMore || "Xem thêm"}
+      <div className="z-10 flex flex-col items-center text-center max-w-full">
+        <span className="text-sm font-medium text-white tabular-nums truncate max-w-full px-2">
+          {overflowLabel}
         </span>
       </div>
     </div>

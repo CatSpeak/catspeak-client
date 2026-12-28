@@ -8,7 +8,8 @@ import {
 import {
   AUTHOR_PILL_MS,
   LASER_TTL_MS,
-  renderAnnotationFrame,
+  renderDynamicAnnotationLayer,
+  renderStaticAnnotationLayer,
 } from "@/features/video-call/utils/annotationRenderer"
 import {
   ANNOTATION_TEXT_FONT_SIZE,
@@ -116,16 +117,76 @@ const AnnotationCanvas = ({
   className = "",
 }) => {
   const canvasRef = useRef(null)
+  const staticCanvasRef = useRef(null)
+  const staticCacheKeyRef = useRef(null)
   const drawingModeRef = useRef(null)
   const textEditorRef = useRef(null)
   const cancelledTextRef = useRef(false)
   const [textEditor, setTextEditor] = useState(null)
   const rect = useContainedMediaRect(containerRef, videoRef)
   const dpr =
-    typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 3) : 1
+    typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1
 
   const interactive =
     !readOnly && canAnnotate && tool !== "mouse"
+
+  // Cache the committed items on an offscreen canvas so rAF animation ticks
+  // only redraw the transient live/laser/pill layer.
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined
+    const canvas = staticCanvasRef.current ?? document.createElement("canvas")
+    if (rect.width <= 0 || rect.height <= 0) return undefined
+
+    const pixelWidth = Math.max(1, Math.round(rect.width * dpr))
+    const pixelHeight = Math.max(1, Math.round(rect.height * dpr))
+    const previous = staticCacheKeyRef.current
+    const unchanged =
+      previous &&
+      previous.items === items &&
+      previous.width === rect.width &&
+      previous.height === rect.height &&
+      previous.dpr === dpr &&
+      canvas.width === pixelWidth &&
+      canvas.height === pixelHeight
+    if (unchanged) return undefined
+
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight
+    const staticCtx = canvas.getContext("2d")
+    if (!staticCtx) {
+      staticCanvasRef.current = null
+      staticCacheKeyRef.current = null
+      return undefined
+    }
+    staticCanvasRef.current = canvas
+    staticCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    renderStaticAnnotationLayer(staticCtx, {
+      items,
+      width: rect.width,
+      height: rect.height,
+    })
+    staticCacheKeyRef.current = {
+      items,
+      width: rect.width,
+      height: rect.height,
+      dpr,
+    }
+    return undefined
+  }, [items, rect.width, rect.height, dpr])
+
+  // Release the offscreen backing store when the canvas unmounts.
+  useEffect(
+    () => () => {
+      const staticCanvas = staticCanvasRef.current
+      if (staticCanvas) {
+        staticCanvas.width = 0
+        staticCanvas.height = 0
+      }
+      staticCanvasRef.current = null
+      staticCacheKeyRef.current = null
+    },
+    [],
+  )
 
   // Redraw on state changes, then keep a short animation loop alive only while
   // an author pill or a laser trail is still fading.
@@ -142,8 +203,18 @@ const AnnotationCanvas = ({
     const draw = () => {
       if (cancelled) return
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, rect.width, rect.height)
+      if (staticCanvasRef.current && staticCacheKeyRef.current) {
+        ctx.drawImage(staticCanvasRef.current, 0, 0, rect.width, rect.height)
+      } else {
+        renderStaticAnnotationLayer(ctx, {
+          items,
+          width: rect.width,
+          height: rect.height,
+        })
+      }
       const now = Date.now()
-      renderAnnotationFrame(ctx, {
+      renderDynamicAnnotationLayer(ctx, {
         items,
         liveStrokes: live,
         lasers,

@@ -75,6 +75,8 @@ describe("RoomHeader & NetworkStatusPopover", () => {
       setShowExternalAgentModal: vi.fn(),
       isDownlinkConstrained: false,
       tabHiddenPaused: false,
+      isDataSaver: false,
+      toggleDataSaver: vi.fn(),
       disableVideoEffects: vi.fn(),
       uplinkGuard: {
         tier: 2,
@@ -119,12 +121,19 @@ describe("RoomHeader & NetworkStatusPopover", () => {
     )
     expect(popover).not.toBeNull()
     expect(popover.getAttribute("data-placement")).toBe("bottom")
-    expect(popover.className).toContain("md:absolute")
-    expect(popover.className).toContain("md:top-full")
+    expect(popover.className).toContain("sm:absolute")
+    expect(popover.className).toContain("sm:top-full")
+    expect(popover.className).toContain("sm:w-80")
     expect(popover.className).toContain("max-w-[calc(100vw-1rem)]")
     expect(
       popover.querySelector('[data-testid="network-rtt-value"]').textContent,
     ).toBe("145 ms")
+    expect(
+      popover.querySelector('[data-testid="network-vpn-warp-hint"]'),
+    ).not.toBeNull()
+    expect(popover.textContent).toContain(
+      "If you are using a VPN or WARP, try turning it off to reduce lag.",
+    )
 
     const buttons = Array.from(popover.querySelectorAll("button"))
     const disableBtn = buttons.find((b) =>
@@ -151,5 +160,32 @@ describe("RoomHeader & NetworkStatusPopover", () => {
     expect(
       container.querySelector('[data-testid="network-status-popover"]'),
     ).toBeNull()
+  })
+
+  it("shows the data saver pill only when active and toggles it on click", () => {
+    act(() => {
+      root.render(<RoomHeader />)
+    })
+    expect(
+      container.querySelector('[data-testid="data-saver-pill"]'),
+    ).toBeNull()
+
+    harness.context.isDataSaver = true
+    act(() => {
+      root.render(<RoomHeader />)
+    })
+
+    const pill = container.querySelector('[data-testid="data-saver-pill"]')
+    expect(pill).not.toBeNull()
+    expect(pill.getAttribute("type")).toBe("button")
+    expect(pill.getAttribute("aria-pressed")).toBe("true")
+    expect(pill.className).toContain("min-h-[44px]")
+    expect(pill.className).toContain("min-w-[44px]")
+    expect(pill.textContent).toContain("Data saver")
+
+    act(() => {
+      pill.click()
+    })
+    expect(harness.context.toggleDataSaver).toHaveBeenCalledTimes(1)
   })
 })

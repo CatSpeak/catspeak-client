@@ -260,11 +260,35 @@ const itemAnchor = (item) => {
   return null
 }
 
+const drawAnnotationItem = (ctx, item, width, height) => {
+  if (!item) return
+  if (item.kind === "stroke") {
+    drawStroke(ctx, item, { width, height })
+  } else if (item.kind === "shape") {
+    drawShape(ctx, item, { width, height })
+  } else if (item.kind === "text") {
+    drawTextAnnotation(ctx, item, { width, height })
+  }
+}
+
 /**
- * Draw one frame. Dimensions are CSS pixels (the caller scales the context by
- * devicePixelRatio); author pills fade out after ~3 s.
+ * Draw the static (committed) annotation layer onto a cleared canvas. Callers
+ * can cache this on an offscreen canvas and blit it during animation ticks.
  */
-export const renderAnnotationFrame = (
+export const renderStaticAnnotationLayer = (
+  ctx,
+  { items = [], width = 0, height = 0 } = {},
+) => {
+  if (!ctx || width <= 0 || height <= 0) return
+  ctx.clearRect(0, 0, width, height)
+  items.forEach((item) => drawAnnotationItem(ctx, item, width, height))
+}
+
+/**
+ * Draw the transient layer (live strokes, lasers, fading author pills) without
+ * clearing; callers clear and blit the static layer first.
+ */
+export const renderDynamicAnnotationLayer = (
   ctx,
   {
     items = [],
@@ -278,21 +302,7 @@ export const renderAnnotationFrame = (
 ) => {
   if (!ctx || width <= 0 || height <= 0) return
 
-  ctx.clearRect(0, 0, width, height)
-
-  const drawOne = (item) => {
-    if (!item) return
-    if (item.kind === "stroke") {
-      drawStroke(ctx, item, { width, height })
-    } else if (item.kind === "shape") {
-      drawShape(ctx, item, { width, height })
-    } else if (item.kind === "text") {
-      drawTextAnnotation(ctx, item, { width, height })
-    }
-  }
-
-  items.forEach(drawOne)
-  liveStrokes.forEach(drawOne)
+  liveStrokes.forEach((item) => drawAnnotationItem(ctx, item, width, height))
   lasers.forEach((laser) => drawLaser(ctx, laser, { width, height }, now))
 
   if (!showAuthorPills) return
@@ -316,4 +326,34 @@ export const renderAnnotationFrame = (
       alpha,
     })
   }
+}
+
+/**
+ * Draw one frame. Dimensions are CSS pixels (the caller scales the context by
+ * devicePixelRatio); author pills fade out after ~3 s.
+ */
+export const renderAnnotationFrame = (
+  ctx,
+  {
+    items = [],
+    liveStrokes = [],
+    lasers = [],
+    width = 0,
+    height = 0,
+    now = Date.now(),
+    showAuthorPills = true,
+  } = {},
+) => {
+  if (!ctx || width <= 0 || height <= 0) return
+
+  renderStaticAnnotationLayer(ctx, { items, width, height })
+  renderDynamicAnnotationLayer(ctx, {
+    items,
+    liveStrokes,
+    lasers,
+    width,
+    height,
+    now,
+    showAuthorPills,
+  })
 }

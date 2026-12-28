@@ -58,6 +58,7 @@ export default defineConfig({
       "src/features/chat/components/messages/**/*.test.{js,jsx}",
       "src/features/chat/components/ChatSidebar.test.jsx",
       "src/features/chat/components/ChatInput.test.jsx",
+      "src/features/chat/context/InChatCallProvider.test.jsx",
       "src/features/websites/**/*.test.{js,jsx}",
       "src/features/courses/components/*.test.jsx",
       "src/features/courses/components/overview/**/*.test.{js,jsx}",

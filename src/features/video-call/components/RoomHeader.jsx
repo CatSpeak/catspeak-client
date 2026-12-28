@@ -5,11 +5,12 @@ import { useParams, Link } from "react-router-dom"
 import { MainLogo, MainLogoDark, IconLogo } from "@/shared/assets/icons/logo"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useSessionCountdown } from "../context/videoCallHotContexts"
 import { useSessionTimer } from "@/features/video-call"
 import { IconButton } from "@/shared/components/ui/buttons"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import ListItem from "@/shared/components/ui/ListItem"
-import { Copy, HelpCircle, RefreshCcw, Bot, MoreVertical } from "lucide-react"
+import { Copy, HelpCircle, RefreshCcw, Bot, MoreVertical, Leaf } from "lucide-react"
 import { copyRoomLink } from "@/shared/utils/shareUtils"
 import {
   isCustomRoom,
@@ -31,14 +32,19 @@ const RoomHeader = () => {
   const {
     room,
     user,
-    closingRemainingSeconds,
+    closingRemainingSeconds: fallbackClosingRemainingSeconds,
     showTroubleshoot,
     setShowTroubleshoot,
     isAISession,
     isExternalAgentSupported: contextExternalAgentSupported,
     connectedExternalAgents = [],
     setShowExternalAgentModal,
+    isDataSaver = false,
+    toggleDataSaver,
   } = useVideoCallContext()
+  const closingRemainingSeconds = useSessionCountdown({
+    closingRemainingSeconds: fallbackClosingRemainingSeconds ?? null,
+  })?.closingRemainingSeconds
   // Fail closed: fall back to the custom-room check only when the context
   // does not provide an explicit support flag.
   const isExternalAgentSupported =
@@ -202,6 +208,28 @@ const RoomHeader = () => {
               </Badge>
             </button>
           )}
+        {isDataSaver && (
+          <button
+            type="button"
+            data-testid="data-saver-pill"
+            onClick={() => toggleDataSaver?.()}
+            aria-pressed={true}
+            aria-label={
+              t?.rooms?.videoCall?.network?.dataSaverPillAria ||
+              "Data saver is active. Click to turn off"
+            }
+            title={
+              t?.rooms?.videoCall?.network?.dataSaverPillAria ||
+              "Data saver is active. Click to turn off"
+            }
+            className="mr-1 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/60 transition-colors cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-600"
+          >
+            <Leaf size={14} className="shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {t?.rooms?.videoCall?.network?.dataSaverPill || "Data saver"}
+            </span>
+          </button>
+        )}
         <NetworkStatusPopover placement="bottom" />
         {/* Desktop action group */}
         <div className="hidden md:flex items-center">

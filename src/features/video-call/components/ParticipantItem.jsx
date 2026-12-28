@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { useMemo, useContext } from "react"
 import { motion as Motion, useReducedMotion } from "framer-motion"
 import {
   Mic,
@@ -8,6 +8,7 @@ import {
   Hand,
   MessageSquareOff,
   ShieldAlert,
+  Pin,
 } from "lucide-react"
 import { useIsSpeaking } from "@livekit/components-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -16,6 +17,7 @@ import { ParticipantActionPopover } from "./ParticipantActionPopover"
 import NetworkQualityBadge from "./NetworkQualityBadge"
 import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
 
@@ -23,13 +25,14 @@ import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUt
  * A single row in the participant list.
  * Uses LiveKit Participant object properties directly.
  */
-const ParticipantItem = ({
+const ParticipantItem = React.memo(function ParticipantItem({
   participant,
   hostAccountId,
   coHostAccountId,
   networkQuality,
+  isPinned: isPinnedProp,
   showOnlyHand = false,
-}) => {
+}) {
   const { t } = useLanguage()
   const {
     micOn: localMicOn,
@@ -37,6 +40,7 @@ const ParticipantItem = ({
     user,
     restrictionByAccountId,
   } = useVideoCallContext()
+  const pinContext = useContext(VideoTilePinContext)
   const isSpeaking = useIsSpeaking(participant)
   const effectiveQuality = useParticipantConnectionQuality(
     participant,
@@ -65,6 +69,15 @@ const ParticipantItem = ({
   const accountId = meta.accountId || (isLocal ? user?.accountId : null)
   const isHandRaised = meta.handRaised === true
   const avatarUrl = sanitizeAvatarUrl(meta.avatarImageUrl)
+  const pinKey = participant.identity ?? accountId ?? null
+  const isPinned =
+    isPinnedProp !== undefined
+      ? Boolean(isPinnedProp)
+      : Boolean(
+          pinContext?.pinnedParticipantId != null &&
+            pinKey != null &&
+            String(pinContext.pinnedParticipantId) === String(pinKey),
+        )
 
   // Ticket 02: live chat/voice restriction badges.
   const restriction =
@@ -224,9 +237,23 @@ const ParticipantItem = ({
           {hasRole && (
             <span className="truncate text-xs text-secondary">{roleLabel}</span>
           )}
-          <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100 font-medium">
-            {name} {isLocal && pl.youSuffix}
-          </span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100 font-medium">
+              {name} {isLocal && pl.youSuffix}
+            </span>
+            {isPinned && (
+              <span
+                data-testid="participant-pinned-badge"
+                title={t?.rooms?.videoCall?.videoTile?.pinned || "Đã ghim"}
+                className="inline-flex shrink-0 items-center justify-center rounded-full bg-cath-red-700/10 px-1.5 py-0.5 text-cath-red-700 dark:bg-red-500/20 dark:text-red-400"
+              >
+                <Pin size={12} className="fill-current" aria-hidden="true" />
+                <span className="sr-only">
+                  {t?.rooms?.videoCall?.videoTile?.pinned || "Đã ghim"}
+                </span>
+              </span>
+            )}
+          </div>
           {statusIconsRow}
         </div>
 
@@ -234,6 +261,8 @@ const ParticipantItem = ({
       </div>
     </ParticipantActionPopover>
   )
-}
+})
+
+ParticipantItem.displayName = "ParticipantItem"
 
 export default ParticipantItem

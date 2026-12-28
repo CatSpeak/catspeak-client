@@ -207,6 +207,7 @@ describe("required CatSpeak keys", () => {
       "videoCall.banners.reEnableCamera",
       "videoCall.banners.uplinkNotice",
       "videoCall.banners.downlinkNotice",
+      "videoCall.banners.vpnWarpHint",
       "videoCall.screenShareMode.slidesLabel",
       "videoCall.screenShareMode.videoLabel",
       "videoCall.screenShareMode.slidesTooltip",

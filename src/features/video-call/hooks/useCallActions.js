@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useDispatch } from "react-redux";
 import { toast } from "react-hot-toast";
 
@@ -182,29 +182,16 @@ export const useCallActions = ({
 
   // ── PiP transitions ──
 
-  const checkIsPiPSupported = useCallback(() => {
-    if (typeof window === "undefined") return false
-    if ("documentPictureInPicture" in window) return true
-    if ("pictureInPictureEnabled" in document && document.pictureInPictureEnabled)
-      return true
-
-    const videos = Array.from(document.querySelectorAll("video"))
-    for (const v of videos) {
-      if (
-        v.webkitSupportsPresentationMode &&
-        typeof v.webkitSetPresentationMode === "function" &&
-        v.webkitSupportsPresentationMode("picture-in-picture")
-      ) {
-        return true
-      }
+  // Static browser capability — no DOM query during render. The live <video>
+  // lookup stays inside the enterPiP click handler.
+  const isPiPSupported = useMemo(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") {
+      return false
     }
-    if (
-      typeof HTMLVideoElement !== "undefined" &&
-      "webkitSetPresentationMode" in HTMLVideoElement.prototype
-    ) {
-      return true
-    }
-    return false
+    return Boolean(
+      document.pictureInPictureEnabled ||
+        "documentPictureInPicture" in window,
+    )
   }, [])
 
   const enterPiP = useCallback(
@@ -328,16 +315,30 @@ export const useCallActions = ({
     }
   }, [dispatch, callInfo]);
 
-  return {
-    handleToggleMic,
-    handleToggleCam,
-    handleToggleScreenShare,
-    handleSendMessage,
-    handleLeaveSession,
-    handleCopyLink,
-    enterPiP,
-    exitPiP,
-    returnToCall,
-    isPiPSupported: checkIsPiPSupported(),
-  };
+  return useMemo(
+    () => ({
+      handleToggleMic,
+      handleToggleCam,
+      handleToggleScreenShare,
+      handleSendMessage,
+      handleLeaveSession,
+      handleCopyLink,
+      enterPiP,
+      exitPiP,
+      returnToCall,
+      isPiPSupported,
+    }),
+    [
+      handleToggleMic,
+      handleToggleCam,
+      handleToggleScreenShare,
+      handleSendMessage,
+      handleLeaveSession,
+      handleCopyLink,
+      enterPiP,
+      exitPiP,
+      returnToCall,
+      isPiPSupported,
+    ],
+  );
 };

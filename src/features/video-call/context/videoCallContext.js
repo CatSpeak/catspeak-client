@@ -111,12 +111,13 @@ export const IDLE_VALUE = {
   setSpeakingAssistantEnabled: () => {},
   activeChatTab: "room",
   setActiveChatTab: () => {},
-  layoutMode: "grid",
+  layoutMode: "auto",
   setLayoutMode: () => {},
   maxTiles: 9,
   setMaxTiles: () => {},
   hideEmptyTiles: false,
   setHideEmptyTiles: () => {},
+  reportLayoutSubscriptionState: () => {},
   apiRoomId: null,
   uplinkGuard: {
     tier: 0,
@@ -134,6 +135,11 @@ export const IDLE_VALUE = {
   },
   isDownlinkConstrained: false,
   tabHiddenPaused: false,
+  isDataSaver: false,
+  setIsDataSaver: () => {},
+  toggleDataSaver: () => {},
+  rejoinExhausted: false,
+  manualRejoin: () => {},
   screenShareVideoMode: false,
   setScreenShareVideoMode: () => {},
   disableVideoEffects: async () => {},
@@ -198,6 +204,9 @@ export const GlobalVideoCallContext = createContext(IDLE_VALUE)
 export const VideoTilePinContext = createContext({
   pinnedParticipantId: null,
   setPinnedParticipantId: null,
+  togglePinParticipant: null,
+  pausedCameraIds: null,
+  pauseReason: null,
 })
 
 export const useGlobalVideoCall = () => {
@@ -206,3 +215,13 @@ export const useGlobalVideoCall = () => {
 }
 
 export { GlobalVideoCallContext as VideoCallContext }
+
+export {
+  CallUplinkStatsContext,
+  useCallUplinkStats,
+  CallActivityContext,
+  useCallActivity,
+  useActiveSpeakerIds,
+  SessionCountdownContext,
+  useSessionCountdown,
+} from "./videoCallHotContexts"
