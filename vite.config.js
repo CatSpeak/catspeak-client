@@ -92,6 +92,11 @@ export default defineConfig(({ mode }) => {
   const socialSecure = socialOrigin.startsWith("https://")
   const coreSecure = coreOrigin.startsWith("https://")
 
+  // Dev-only LiveKit WebSocket proxy for `cloudflared` HTTPS/`wss://` local
+  // mobile testing. `server.proxy` never applies to preview or production builds.
+  const localLiveKitProxyTarget =
+    env.VITE_LOCAL_LIVEKIT_PROXY_TARGET || "http://localhost:7880"
+
   // `npm run dev:mock` (or VITE_MOCK_API=true): answer /api and /hubs from the
   // local mock server before they reach the proxy rules below.
   const useMockApi = mode === "mock" || env.VITE_MOCK_API === "true"
@@ -236,6 +241,14 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: R2_TARGET.startsWith("https://"),
           rewrite: (path) => path.replace(/^\/r2/, ""),
+        },
+        // Dev-only LiveKit WebSocket proxy (see localLiveKitProxyTarget above).
+        "/lk": {
+          target: localLiveKitProxyTarget,
+          changeOrigin: true,
+          ws: true,
+          secure: localLiveKitProxyTarget.startsWith("https://"),
+          rewrite: (path) => path.replace(/^\/lk/, ""),
         },
       },
     },
