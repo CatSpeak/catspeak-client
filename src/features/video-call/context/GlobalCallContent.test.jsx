@@ -421,8 +421,8 @@ describe("GlobalCallContent module & ADR-0022", () => {
       )
     })
 
-    // 2 congested polls -> uplinkGuard enters Tier 1
-    for (let i = 0; i < 2; i += 1) {
+    // 3 congested polls -> uplinkGuard enters Tier 1
+    for (let i = 0; i < 3; i += 1) {
       await act(async () => {
         vi.advanceTimersByTime(2000)
         await Promise.resolve()
@@ -496,7 +496,7 @@ describe("GlobalCallContent module & ADR-0022", () => {
     )
 
     await renderContent()
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       await act(async () => {
         vi.advanceTimersByTime(2000)
         await Promise.resolve()

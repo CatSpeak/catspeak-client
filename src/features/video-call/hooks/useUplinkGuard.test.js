@@ -186,12 +186,12 @@ describe("useUplinkGuard", () => {
       root.render(React.createElement(Harness, { isScreenSharing: false }))
     })
 
-    // 1 poll is not enough (hysteresis >= 2)
-    await flushPolls(1)
+    // 2 polls are not enough (hysteresis >= 3)
+    await flushPolls(2)
     expect(guardRef.current.tier).toBe(0)
     expect(guardRef.current.rttMs).toBe(420)
 
-    // 2nd poll -> Tier 1: upper layers disabled, lowest active, screen share FPS 8 -> 5
+    // 3rd poll -> Tier 1: upper layers disabled, lowest active, screen share FPS 8 -> 5
     await flushPolls(1)
     expect(guardRef.current.tier).toBe(1)
     expect(guardRef.current.uplinkStatus).toBe("poor")
@@ -199,8 +199,8 @@ describe("useUplinkGuard", () => {
     expect(camSender.getCurrentEncodings().map((e) => e.active)).toEqual([true, false, false])
     expect(ssSender.getCurrentEncodings()[0].maxFramerate).toBe(5)
 
-    // Polls 3, 4 -> stay Tier 1; poll 5 -> Tier 2 (q capped 120kbps @ 12fps, notice)
-    await flushPolls(3)
+    // Polls 4, 5, 6 -> stay Tier 1; poll 7 -> Tier 2 (q capped 120kbps @ 12fps, notice)
+    await flushPolls(4)
     expect(guardRef.current.tier).toBe(2)
     expect(guardRef.current.uplinkNotice).toBe(true)
     expect(guardRef.current.targetEffectMaxDim).toBe(320)
@@ -211,7 +211,7 @@ describe("useUplinkGuard", () => {
       scaleResolutionDownBy: 4,
     })
 
-    // Polls 6, 7, 8 -> Tier 3 camera-only: hold q at 100kbps @ 8fps, NEVER turn off camera
+    // Polls 8, 9, 10 -> Tier 3 camera-only: hold q at 100kbps @ 8fps, NEVER turn off camera
     await flushPolls(3)
     expect(guardRef.current.tier).toBe(3)
     expect(guardRef.current.cameraAutoPaused).toBe(false)
@@ -272,8 +272,8 @@ describe("useUplinkGuard", () => {
       root.render(React.createElement(Harness))
     })
 
-    // 2 congested polls -> Tier 1 steps L3T3_KEY -> L2T2_KEY and caps maxBitrate <= 350kbps
-    await flushPolls(2)
+    // 3 congested polls -> Tier 1 steps L3T3_KEY -> L2T2_KEY and caps maxBitrate <= 350kbps
+    await flushPolls(3)
     expect(guardRef.current.tier).toBe(1)
     expect(camSender.getCurrentEncodings()[0]).toMatchObject({
       active: true,
@@ -317,7 +317,7 @@ describe("useUplinkGuard", () => {
     await act(async () => {
       root.render(React.createElement(StrictHarness))
     })
-    await flushPolls(2)
+    await flushPolls(3)
     expect(strictGuardRef.current.tier).toBe(1)
     expect(strictSender.getCurrentEncodings()[0]).toMatchObject({
       scalabilityMode: "L3T3_KEY",
@@ -325,7 +325,7 @@ describe("useUplinkGuard", () => {
     })
   })
 
-  it("co-publish Tier 3 auto-pauses local camera and reEnableCamera enforces 15s cooldown", async () => {
+  it("co-publish Tier 3 caps camera lowest layer to 100k/8fps without auto-pausing and reEnableCamera enforces 15s cooldown", async () => {
     const camSender = createFakeSender(
       [{ active: true, maxBitrate: 280_000, maxFramerate: 15 }],
       [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "bandwidth" }],
@@ -355,18 +355,26 @@ describe("useUplinkGuard", () => {
       root.render(React.createElement(Harness))
     })
 
-    // Poll 2 -> Tier 1 steps video-mode screen share 20 -> 10
-    await flushPolls(2)
+    // Poll 3 -> Tier 1 steps video-mode screen share 20 -> 10
+    await flushPolls(3)
     expect(guardRef.current.tier).toBe(1)
     expect(ssSender.getCurrentEncodings()[0].maxFramerate).toBe(10)
 
-    // Poll 8 -> Tier 3 auto-pauses local camera
-    await flushPolls(6)
+    // Poll 10 -> Tier 3 caps camera lowest layer to 100k/8fps without auto-pausing camera
+    await flushPolls(7)
     expect(guardRef.current.tier).toBe(3)
-    expect(guardRef.current.cameraAutoPaused).toBe(true)
-    expect(room.localParticipant.setCameraEnabled).toHaveBeenCalledWith(false)
+    expect(guardRef.current.cameraAutoPaused).toBe(false)
+    expect(room.localParticipant.setCameraEnabled).not.toHaveBeenCalledWith(false)
+    expect(camSender.getCurrentEncodings()[0]).toMatchObject({
+      maxBitrate: 100_000,
+      maxFramerate: 8,
+    })
+    expect(ssSender.getCurrentEncodings()[0]).toMatchObject({
+      maxBitrate: 1_200_000,
+      maxFramerate: 10,
+    })
 
-    // 1-click re-enable drops back to Tier 2 and blocks Tier 3 for 15s cooldown
+    // 1-click re-enable drops back to Tier 2, calls setCameraEnabled(true), and blocks Tier 3 for 15s cooldown
     await act(async () => {
       await guardRef.current.reEnableCamera()
     })
@@ -499,7 +507,7 @@ describe("useUplinkGuard", () => {
       pollIntervalMs: 2000,
     })
 
-    await flushPolls(2)
+    await flushPolls(3)
     expect(guardRef.current.tier).toBe(1)
     expect(camSender.getCurrentEncodings().map((e) => e.active)).toEqual([true, false, false])
     expect(camSender.getCurrentEncodings()[0]).toMatchObject({
@@ -526,7 +534,7 @@ describe("useUplinkGuard", () => {
       maxFramerate: 5,
     })
 
-    await flushPolls(3)
+    await flushPolls(4)
     expect(guardRef.current.tier).toBe(2)
     expect(camSender.getCurrentEncodings()[0]).toMatchObject({
       active: true,
@@ -598,7 +606,7 @@ describe("useUplinkGuard", () => {
       pollIntervalMs: 2000,
     })
 
-    await flushPolls(2)
+    await flushPolls(3)
     expect(guardRef.current.tier).toBe(1)
     expect(camSender.getCurrentEncodings().map((e) => e.active)).toEqual([true, false, false])
 
@@ -691,7 +699,7 @@ describe("useUplinkGuard", () => {
         pollIntervalMs: 2000,
       })
 
-      await flushPolls(2)
+      await flushPolls(3)
       expect(guardRef.current.tier).toBe(1)
       expect(ssSender.getCurrentEncodings()[0].maxFramerate).toBe(scenario.fullFps)
       expect(ssSender.getCurrentEncodings()[1].maxFramerate).toBe(scenario.tier1Fps)
@@ -726,7 +734,7 @@ describe("useUplinkGuard", () => {
         pollIntervalMs: 2000,
       })
 
-      await flushPolls(5)
+      await flushPolls(7)
       expect(guardRef.current.tier).toBe(2)
       const cam = camSender.getCurrentEncodings()
       expect(cam[0]).toMatchObject({
@@ -968,7 +976,7 @@ describe("useUplinkGuard", () => {
     })
 
     // Reach Tier 1 before any camera or screen-share sender exists.
-    await flushPolls(2)
+    await flushPolls(3)
     expect(guardRef.current.tier).toBe(1)
 
     // Camera and screen share start while already in Tier 1.
@@ -992,8 +1000,8 @@ describe("useUplinkGuard", () => {
       )
     })
 
-    // Poll 5 total -> Tier 2 applies caps to the late-starting senders.
-    await flushPolls(3)
+    // Poll 7 total -> Tier 2 applies caps to the late-starting senders.
+    await flushPolls(4)
     expect(guardRef.current.tier).toBe(2)
     expect(camSender.getCurrentEncodings()[0]).toMatchObject({
       active: true,
@@ -1148,8 +1156,8 @@ describe("useUplinkGuard", () => {
     expect(guardRef.current.cpuConstrained).toBe(true)
     expect(guardRef.current.targetEffectMaxDim).toBe(480)
 
-    // 5 congested polls -> Tier 2 -> tier cap wins (320).
-    await flushPolls(4)
+    // 7 congested polls -> Tier 2 -> tier cap wins (320).
+    await flushPolls(6)
     expect(guardRef.current.tier).toBe(2)
     expect(guardRef.current.cpuConstrained).toBe(true)
     expect(guardRef.current.targetEffectMaxDim).toBe(320)

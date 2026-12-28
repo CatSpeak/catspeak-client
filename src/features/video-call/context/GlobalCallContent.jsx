@@ -2482,27 +2482,31 @@ const GlobalCallContent = ({
   const showDownlinkBanner = Boolean(
     subscriptionPolicyState.isDownlinkConstrained && !downlinkBannerDismissed,
   )
+  const activeBanner = showIosEffectsPausedBanner
+    ? "ios"
+    : showUplinkBanner
+      ? "uplink"
+      : showCpuBanner
+        ? "cpu"
+        : showDownlinkBanner
+          ? "downlink"
+          : null
 
   return (
     <VideoTilePinContext.Provider value={pinContextValue}>
       <GlobalVideoCallContext.Provider value={value}>
         <RoomAudioRenderer />
-        {isInCall &&
-          !isPiP &&
-          (showCpuBanner ||
-            showIosEffectsPausedBanner ||
-            showUplinkBanner ||
-            showDownlinkBanner) && (
+        {isInCall && !isPiP && activeBanner && (
             <div
               aria-live="polite"
               data-testid="call-status-banners"
               className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 flex w-full max-w-xl flex-col items-center gap-2 px-3"
             >
-              {showCpuBanner && (
+              {activeBanner === "cpu" && (
                 <div
                   role="status"
                   data-testid="banner-cpu-effects"
-                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white/95 dark:bg-[#1E1E1E]/95 px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg backdrop-blur-md"
+                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#1E1E1E] px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <Cpu
@@ -2536,11 +2540,11 @@ const GlobalCallContent = ({
                 </div>
               )}
 
-              {showIosEffectsPausedBanner && (
+              {activeBanner === "ios" && (
                 <div
                   role="status"
                   data-testid="banner-ios-effects-paused"
-                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white/95 dark:bg-[#1E1E1E]/95 px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg backdrop-blur-md"
+                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#1E1E1E] px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <Cpu
@@ -2564,14 +2568,14 @@ const GlobalCallContent = ({
                 </div>
               )}
 
-              {showUplinkBanner && (
+              {activeBanner === "uplink" && (
                 <div
                   role="status"
                   data-testid="banner-uplink"
-                  className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs shadow-lg backdrop-blur-md ${
+                  className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs shadow-lg ${
                     uplinkGuard.cameraAutoPaused
-                      ? "border-red-300/80 dark:border-red-800/60 bg-white/95 dark:bg-[#1E1E1E]/95 text-neutral-900 dark:text-neutral-100"
-                      : "border-amber-300/80 dark:border-amber-700/60 bg-white/95 dark:bg-[#1E1E1E]/95 text-neutral-900 dark:text-neutral-100"
+                      ? "border-red-300/80 dark:border-red-800/60 bg-white dark:bg-[#1E1E1E] text-neutral-900 dark:text-neutral-100"
+                      : "border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#1E1E1E] text-neutral-900 dark:text-neutral-100"
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2">
@@ -2630,11 +2634,11 @@ const GlobalCallContent = ({
                 </div>
               )}
 
-              {showDownlinkBanner && (
+              {activeBanner === "downlink" && (
                 <div
                   role="status"
                   data-testid="banner-downlink"
-                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-sky-300/80 dark:border-sky-700/60 bg-white/95 dark:bg-[#1E1E1E]/95 px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg backdrop-blur-md"
+                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-sky-300/80 dark:border-sky-700/60 bg-white dark:bg-[#1E1E1E] px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <Wifi

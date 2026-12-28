@@ -9,9 +9,9 @@ import { normalizeCodec } from "@/features/video-call/utils/callTelemetryUtils"
 
 const DEFAULT_POLL_INTERVAL_MS = 2000
 const DEFAULT_REENABLE_COOLDOWN_MS = 15_000
-const TIER1_CONGESTED_POLLS = 2
-const TIER2_CONGESTED_POLLS = 5
-const TIER3_CONGESTED_POLLS = 8
+const TIER1_CONGESTED_POLLS = 3
+const TIER2_CONGESTED_POLLS = 7
+const TIER3_CONGESTED_POLLS = 10
 const RECOVERY_HEALTHY_POLLS = 8
 const HIGH_RTT_MS = 350
 const PACKET_LOSS_THRESHOLD = 0.05
@@ -576,7 +576,6 @@ export const useUplinkGuard = ({
     async (nextTier, prevTier) => {
       const {
         isScreenSharing: sharing,
-        isCameraEnabled: camOn,
         screenShareVideoMode: videoMode,
         isLargeRoom: largeRoom,
       } = stateRef.current
@@ -620,24 +619,19 @@ export const useUplinkGuard = ({
         })
       } else if (nextTier === 3) {
         setUplinkNotice(true)
-        if (sharing && camOn) {
-          if (Date.now() >= cooldownUntilRef.current) {
-            setCameraAutoPaused(true)
-            try {
-              await room?.localParticipant?.setCameraEnabled?.(false)
-            } catch {
-              /* ignore setCameraEnabled errors */
-            }
-          }
-        } else {
-          // Camera-only: hold 180p @ 8fps and NEVER turn off camera.
-          await applyLiveSenderEncodings(room, {
-            disableUpperCameraLayers: true,
-            guardDisabledRids: guardDisabledRidsRef.current,
-            cameraEncoding: { maxBitrate: 100_000, maxFramerate: 8 },
-            cameraEncodingLayer: "lowest",
-          })
-        }
+        // Hold lowest camera layer at 180p @ 8fps and NEVER auto-disable camera.
+        await applyLiveSenderEncodings(room, {
+          disableUpperCameraLayers: true,
+          guardDisabledRids: guardDisabledRidsRef.current,
+          cameraEncoding: { maxBitrate: 100_000, maxFramerate: 8 },
+          cameraEncodingLayer: "lowest",
+          ...(sharing
+            ? {
+                screenShareEncoding: { maxBitrate: screenShareTier2Cap },
+                screenShareMaxFramerate: tier1ScreenFps,
+              }
+            : {}),
+        })
       } else if (nextTier === 0) {
         setUplinkNotice(false)
         setCameraAutoPaused(false)
