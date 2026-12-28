@@ -64,6 +64,9 @@ export const useSubscriptionPolicy = ({
 }) => {
   const [tabHiddenPaused, setTabHiddenPaused] = useState(false)
   const hiddenTimerRef = useRef(null)
+  // Count of remote video publications currently paused (hidden-tab or policy).
+  // Stored in a ref so telemetry reads it without re-rendering.
+  const subscriberPausedCountRef = useRef(0)
   const lastSignatureRef = useRef({ room: null, signature: null })
   const paramsRef = useRef({
     room,
@@ -103,6 +106,7 @@ export const useSubscriptionPolicy = ({
 
     if (!activeRoom) {
       lastSignatureRef.current = { room: null, signature: null }
+      subscriberPausedCountRef.current = 0
       return
     }
 
@@ -163,6 +167,7 @@ export const useSubscriptionPolicy = ({
     lastSignatureRef.current = { room: activeRoom, signature }
 
     if (activeTabHiddenPaused) {
+      let pausedCount = 0
       publicationBySid.forEach((publication) => {
         if (!publication?.setSubscribed) return
         const isUnsubscribed =
@@ -171,7 +176,11 @@ export const useSubscriptionPolicy = ({
         if (!isUnsubscribed) {
           publication.setSubscribed(false)
         }
+        if (!isUnsubscribed || publication.isSubscribed !== true) {
+          pausedCount += 1
+        }
       })
+      subscriberPausedCountRef.current = pausedCount
       return
     }
 
@@ -198,9 +207,11 @@ export const useSubscriptionPolicy = ({
       basePlan,
     )
 
+    let policyPausedCount = 0
     plan.forEach((decision) => {
       const publication = publicationBySid.get(decision.trackSid)
       if (!publication?.setSubscribed) return
+      if (!decision.subscribed) policyPausedCount += 1
 
       const isUnsubscribed =
         publication.subscriptionStatus ===
@@ -224,6 +235,7 @@ export const useSubscriptionPolicy = ({
         publication.setVideoQuality(undefined)
       }
     })
+    subscriberPausedCountRef.current = policyPausedCount
   }, [])
 
   const subscribeDownlink = useCallback(
@@ -342,6 +354,7 @@ export const useSubscriptionPolicy = ({
     () => ({
       isDownlinkConstrained,
       tabHiddenPaused,
+      subscriberPausedCountRef,
     }),
     [isDownlinkConstrained, tabHiddenPaused],
   )

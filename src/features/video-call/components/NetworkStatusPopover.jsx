@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react"
-import { Activity, AlertTriangle, Cpu, PauseCircle, RefreshCw, Sparkles, X } from "lucide-react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Activity, AlertTriangle, ChevronDown, Cpu, PauseCircle, RefreshCw, Sparkles, X } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useCallUplinkStats } from "../context/videoCallHotContexts"
 import NetworkQualityBadge from "./NetworkQualityBadge"
+import StatsForNerdsPanel from "./StatsForNerdsPanel"
 
 const statusPillClass = (status) => {
   if (status === "lost") {
@@ -28,6 +29,7 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
   const banners = t?.rooms?.videoCall?.banners || {}
 
   const {
+    lkRoom,
     uplinkGuard,
     isDownlinkConstrained: contextDownlinkConstrained = false,
     tabHiddenPaused: contextTabHiddenPaused = false,
@@ -48,6 +50,8 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
       cpuNotice: Boolean(uplinkGuard?.cpuNotice),
       dismissCpuNotice: uplinkGuard?.dismissCpuNotice ?? (() => {}),
       reEnableCamera: uplinkGuard?.reEnableCamera ?? (async () => {}),
+      segP95Ms: uplinkGuard?.segP95Ms ?? null,
+      beautyAvgMs: uplinkGuard?.beautyAvgMs ?? null,
       isDownlinkConstrained: Boolean(contextDownlinkConstrained),
       tabHiddenPaused: Boolean(contextTabHiddenPaused),
     }),
@@ -63,10 +67,18 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
     cameraAutoPaused,
     reEnableCamera,
     tabHiddenPaused,
+    segP95Ms,
+    beautyAvgMs,
   } = useCallUplinkStats(fallbackUplinkStats)
 
   const [open, setOpen] = useState(false)
+  const [showStats, setShowStats] = useState(false)
   const containerRef = useRef(null)
+
+  const closePopover = useCallback(() => {
+    setOpen(false)
+    setShowStats(false)
+  }, [])
   const showVpnWarpHint = Boolean(
     tier >= 2 ||
       cameraAutoPaused ||
@@ -86,13 +98,13 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
 
     const handlePointerDown = (event) => {
       if (!containerRef.current?.contains(event.target)) {
-        setOpen(false)
+        closePopover()
       }
     }
 
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
-        setOpen(false)
+        closePopover()
       }
     }
 
@@ -102,7 +114,7 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
       document.removeEventListener("pointerdown", handlePointerDown)
       window.removeEventListener("keydown", handleKeyDown)
     }
-  }, [open])
+  }, [open, closePopover])
 
   const formatStatusLabel = (status) => {
     if (status === "lost") return net.statusLost || "Lost"
@@ -124,7 +136,12 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
     <div ref={containerRef} className={`relative shrink-0 ${className}`}>
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setOpen((prev) => {
+            if (prev) setShowStats(false)
+            return !prev
+          })
+        }}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={net.buttonLabel || "Network status"}
@@ -151,7 +168,7 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
           aria-label={net.popoverTitle || "Connection & Media Status"}
           data-testid="network-status-popover"
           data-placement={placement}
-          className={`${popoverPositionClass} md:w-80 max-w-[calc(100vw-1rem)] z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
+          className={`${popoverPositionClass} md:w-80 ${showStats ? "max-w-[calc(100vw-24px)] max-h-[75vh] overflow-y-auto" : "max-w-[calc(100vw-1rem)]"} z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -162,7 +179,7 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={closePopover}
               aria-label={t?.common?.close || t?.close || "Close"}
               className="inline-flex min-h-[44px] min-w-[44px] -my-2 -mr-2 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-[#2F2F2F]"
             >
@@ -272,6 +289,37 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
                 </button>
               )}
             </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowStats((prev) => !prev)}
+            aria-expanded={showStats}
+            aria-controls="stats-for-nerds-panel"
+            data-testid="stats-for-nerds-toggle"
+            className="inline-flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-neutral-200 dark:border-[#3F3F3F] bg-neutral-100 hover:bg-neutral-200 dark:bg-[#272727] dark:hover:bg-[#323232] text-neutral-900 dark:text-neutral-100 text-xs font-semibold px-3 transition-colors cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-600"
+          >
+            <span>{net.statsToggle || "Stats for Nerds"}</span>
+            <ChevronDown
+              size={15}
+              className={`shrink-0 transition-transform ${showStats ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          {open && showStats && (
+            <StatsForNerdsPanel
+              id="stats-for-nerds-panel"
+              room={lkRoom}
+              uplinkStats={{
+                segP95Ms,
+                beautyAvgMs,
+                tier,
+                rttMs,
+                uplinkStatus,
+                downlinkStatus,
+              }}
+              labels={net}
+            />
           )}
         </div>
       )}

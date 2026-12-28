@@ -50,6 +50,8 @@ export const useRoomLifecycle = ({
   isSignalingConnected = false,
   syncCountdownToState = true,
   onCountdownChange = null,
+  onAutoRejoin = null,
+  onBeforeLeave = null,
 }) => {
   const dispatch = useDispatch()
   const store = useStore()
@@ -66,6 +68,12 @@ export const useRoomLifecycle = ({
   const [closingRemainingSeconds, setClosingRemainingSeconds] = useState(null)
   const closingRemainingSecondsRef = useRef(null)
   const countdownSyncRef = useRef({ syncCountdownToState, onCountdownChange })
+  const onAutoRejoinRef = useRef(onAutoRejoin)
+  const onBeforeLeaveRef = useRef(onBeforeLeave)
+  useEffect(() => {
+    onAutoRejoinRef.current = onAutoRejoin
+    onBeforeLeaveRef.current = onBeforeLeave
+  }, [onAutoRejoin, onBeforeLeave])
   useEffect(() => {
     countdownSyncRef.current = { syncCountdownToState, onCountdownChange }
   }, [syncCountdownToState, onCountdownChange])
@@ -114,6 +122,11 @@ export const useRoomLifecycle = ({
     if (!Number.isInteger(sessionId) || sessionId <= 0) return
 
     leaveSentRef.current = true
+    try {
+      onBeforeLeaveRef.current?.()
+    } catch {
+      /* telemetry flush is best-effort and must never block leave */
+    }
     const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
       /\/+$/,
       "",
@@ -700,6 +713,11 @@ export const useRoomLifecycle = ({
       }
 
       isRejoiningRef.current = true
+      try {
+        onAutoRejoinRef.current?.()
+      } catch {
+        /* telemetry callback must never block auto-rejoin */
+      }
       toast.loading(
         t?.rooms?.videoCall?.reconnecting ??
           "Mất kết nối tạm thời. Đang tự động kết nối lại...",

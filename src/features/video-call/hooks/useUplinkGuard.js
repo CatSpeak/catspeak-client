@@ -5,6 +5,7 @@ import {
   CONNECTION_QUALITY_POOR,
   normalizeConnectionQuality,
 } from "@/features/video-call/utils/callPolicy"
+import { normalizeCodec } from "@/features/video-call/utils/callTelemetryUtils"
 
 const DEFAULT_POLL_INTERVAL_MS = 2000
 const DEFAULT_REENABLE_COOLDOWN_MS = 15_000
@@ -438,6 +439,7 @@ export const useUplinkGuard = ({
   reEnableCooldownMs = DEFAULT_REENABLE_COOLDOWN_MS,
   syncRttToState = true,
   onRttChange = null,
+  onStatsSample = null,
 } = {}) => {
   const [tier, setTier] = useState(0)
   const [rttMs, setRttMs] = useState(null)
@@ -462,6 +464,8 @@ export const useUplinkGuard = ({
   const guardDisabledRidsRef = useRef(new Set())
   const rttMsRef = useRef(null)
   const rttSyncRef = useRef({ syncRttToState, onRttChange })
+  const onStatsSampleRef = useRef(onStatsSample)
+  onStatsSampleRef.current = onStatsSample
   const iosHighSegSinceRef = useRef(null)
 
   const stateRef = useRef({
@@ -688,24 +692,40 @@ export const useUplinkGuard = ({
               : "good"
         setDownlinkStatus(nextDownlink)
 
-        const senders = [
-          getSenderForSource(room, Track.Source.Camera),
-          getSenderForSource(room, Track.Source.ScreenShare),
-        ].filter((s) => s && typeof s.getStats === "function")
+        const senderEntries = [
+          { kind: "camera", sender: getSenderForSource(room, Track.Source.Camera) },
+          { kind: "screen", sender: getSenderForSource(room, Track.Source.ScreenShare) },
+        ].filter((entry) => entry.sender && typeof entry.sender.getStats === "function")
 
         let measuredRttMs = null
+        let measuredLossPct = null
         let bandwidthLimited = false
         let cpuLimited = false
         let highPacketLoss = false
         let nackSpike = false
+        let sampleNackDelta = 0
+        let sampleQLimitBwMs = 0
+        let sampleQLimitCpuMs = 0
+        const sampleVideo = {
+          camera: { kbps: null, fps: null, codec: null, seen: false },
+          screen: { kbps: null, fps: null, codec: null, seen: false },
+        }
 
         const statsList = await Promise.all(
-          senders.map((sender) => sender.getStats().catch(() => null)),
+          senderEntries.map((entry) => entry.sender.getStats().catch(() => null)),
         )
         if (cancelled) return
 
-        for (const stats of statsList) {
+        for (let senderIdx = 0; senderIdx < statsList.length; senderIdx += 1) {
+          const stats = statsList[senderIdx]
+          const senderKind = senderEntries[senderIdx]?.kind === "screen" ? "screen" : "camera"
           const reports = iterateStatsReports(stats)
+          const codecMimeById = new Map()
+          for (const report of reports) {
+            if (report && report.type === "codec" && report.id != null) {
+              codecMimeById.set(String(report.id), report.mimeType)
+            }
+          }
           for (const report of reports) {
             if (!report || typeof report !== "object") continue
 
@@ -727,11 +747,85 @@ export const useUplinkGuard = ({
               if (prev) {
                 const nackDelta = Math.max(0, nackCount - prev.nackCount)
                 const sentDelta = Math.max(0, packetsSent - prev.packetsSent)
+                sampleNackDelta += nackDelta
                 if (isNackCongested({ nackDelta, sentDelta })) {
                   nackSpike = true
                 }
               }
-              prevOutboundRef.current.set(key, { nackCount, packetsSent })
+              const bytesSent = Number(report.bytesSent)
+              const framesSent = Number(report.framesSent)
+              const timestamp = Number(report.timestamp)
+              const hasTiming =
+                Boolean(prev) &&
+                Number.isFinite(bytesSent) &&
+                Number.isFinite(prev.bytesSent) &&
+                Number.isFinite(timestamp) &&
+                Number.isFinite(prev.timestamp) &&
+                timestamp > prev.timestamp
+              const kbps = hasTiming
+                ? Math.max(0, ((bytesSent - prev.bytesSent) * 8) / (timestamp - prev.timestamp))
+                : null
+              const reportedFps = Number(report.framesPerSecond)
+              let fps = Number.isFinite(reportedFps) ? Math.max(0, reportedFps) : null
+              if (fps === null) {
+                fps =
+                  hasTiming && Number.isFinite(framesSent) && Number.isFinite(prev.framesSent)
+                    ? Math.max(0, ((framesSent - prev.framesSent) * 1000) / (timestamp - prev.timestamp))
+                    : null
+              }
+              const qLimitDurations = report.qualityLimitationDurations
+              let nextPrevOutbound
+              if (qLimitDurations && typeof qLimitDurations === "object") {
+                const bwSec = Number(qLimitDurations.bandwidth ?? 0)
+                const cpuSec = Number(qLimitDurations.cpu ?? 0)
+                if (prev) {
+                  sampleQLimitBwMs += Math.max(
+                    0,
+                    Math.round((bwSec - (Number(prev.qLimitBwSec) || 0)) * 1000),
+                  )
+                  sampleQLimitCpuMs += Math.max(
+                    0,
+                    Math.round((cpuSec - (Number(prev.qLimitCpuSec) || 0)) * 1000),
+                  )
+                }
+                nextPrevOutbound = {
+                  nackCount,
+                  packetsSent,
+                  bytesSent,
+                  framesSent,
+                  timestamp,
+                  qLimitBwSec: bwSec,
+                  qLimitCpuSec: cpuSec,
+                }
+              } else {
+                if (report.qualityLimitationReason === "bandwidth") {
+                  sampleQLimitBwMs += pollIntervalMs
+                } else if (report.qualityLimitationReason === "cpu") {
+                  sampleQLimitCpuMs += pollIntervalMs
+                }
+                nextPrevOutbound = {
+                  nackCount,
+                  packetsSent,
+                  bytesSent,
+                  framesSent,
+                  timestamp,
+                  qLimitBwSec: Number(prev?.qLimitBwSec) || 0,
+                  qLimitCpuSec: Number(prev?.qLimitCpuSec) || 0,
+                }
+              }
+              prevOutboundRef.current.set(key, nextPrevOutbound)
+              const videoSample = sampleVideo[senderKind]
+              videoSample.seen = true
+              if (Number.isFinite(kbps)) {
+                videoSample.kbps = (videoSample.kbps ?? 0) + kbps
+              }
+              if (Number.isFinite(fps)) {
+                videoSample.fps = videoSample.fps === null ? fps : Math.max(videoSample.fps, fps)
+              }
+              const codecMime =
+                report.codecId != null ? codecMimeById.get(String(report.codecId)) : null
+              const normalizedCodec = normalizeCodec(codecMime)
+              if (normalizedCodec) videoSample.codec = normalizedCodec
             } else if (report.type === "remote-inbound-rtp") {
               if (typeof report.roundTripTime === "number") {
                 const candidateRtt = Math.round(report.roundTripTime * 1000)
@@ -740,6 +834,15 @@ export const useUplinkGuard = ({
                 }
               }
 
+              if (
+                typeof report.fractionLost === "number" &&
+                Number.isFinite(report.fractionLost)
+              ) {
+                const candidateLoss = Math.min(100, Math.max(0, report.fractionLost * 100))
+                if (measuredLossPct === null || candidateLoss > measuredLossPct) {
+                  measuredLossPct = candidateLoss
+                }
+              }
               if (
                 typeof report.fractionLost === "number" &&
                 report.fractionLost > PACKET_LOSS_THRESHOLD
@@ -761,11 +864,15 @@ export const useUplinkGuard = ({
                     report.packetsReceived - prev.packetsReceived,
                   )
                   const totalDelta = lostDelta + recvDelta
-                  if (
-                    totalDelta > 0 &&
-                    lostDelta / totalDelta > PACKET_LOSS_THRESHOLD
-                  ) {
-                    highPacketLoss = true
+                  if (totalDelta > 0) {
+                    const ratio = lostDelta / totalDelta
+                    if (ratio > PACKET_LOSS_THRESHOLD) {
+                      highPacketLoss = true
+                    }
+                    const candidateLoss = Math.min(100, Math.max(0, ratio * 100))
+                    if (measuredLossPct === null || candidateLoss > measuredLossPct) {
+                      measuredLossPct = candidateLoss
+                    }
                   }
                 }
                 prevRemoteInboundRef.current.set(key, {
@@ -885,6 +992,33 @@ export const useUplinkGuard = ({
               healthyCountRef.current = 0
             }
           }
+        }
+
+        try {
+          const camSample = sampleVideo.camera
+          const screenSample = sampleVideo.screen
+          onStatsSampleRef.current?.({
+            ts: Date.now(),
+            rttMs: measuredRttMs,
+            lossPct: measuredLossPct,
+            nackDelta: sampleNackDelta,
+            qLimitBwMs: sampleQLimitBwMs,
+            qLimitCpuMs: sampleQLimitCpuMs,
+            uplinkTier: nextTier,
+            camOutKbps: camSample.seen ? camSample.kbps : null,
+            camOutFps: camSample.seen ? camSample.fps : null,
+            screenOutKbps: screenSample.seen ? screenSample.kbps : null,
+            screenOutFps: screenSample.seen ? screenSample.fps : null,
+            cameraCodec: camSample.codec,
+            screenCodec: screenSample.codec,
+            trackKind: screenSample.seen
+              ? "screen_out"
+              : camSample.seen
+                ? "cam_out"
+                : null,
+          })
+        } catch {
+          /* telemetry callback errors must never affect uplink guard */
         }
 
         if (connQuality === CONNECTION_QUALITY_LOST) {

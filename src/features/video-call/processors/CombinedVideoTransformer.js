@@ -259,6 +259,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
   }
 
   async restart(opts) {
+    const prevCanvas = this.canvas
+    const prevBgCanvas = this._bgTransformer?.canvas || null
     // Clean up any stale WebGL from a previous base init.
     if (this.gl) {
       try { this.gl.getExtension("WEBGL_lose_context")?.loseContext() } catch { /* ignore */ }
@@ -270,6 +272,9 @@ export class CombinedVideoTransformer extends VideoTransformer {
     this.isDisabled = false
     this._initOpts = opts
     installCanvasResizeGuard(this.canvas)
+    if (prevCanvas && prevCanvas !== this.canvas) {
+      restoreCanvasResizeGuard(prevCanvas)
+    }
     this._outputCanvasQueried = false
     this._lastSyncedW = 0
     this._lastSyncedH = 0
@@ -279,8 +284,12 @@ export class CombinedVideoTransformer extends VideoTransformer {
       this._closeBgImageBitmap()
       await this._bgTransformer.restart(opts)
       await this._bgTransformer.update(this._buildBgOptions())
-      if (this._bgTransformer.canvas && this._bgTransformer.canvas !== this.canvas) {
-        installCanvasResizeGuard(this._bgTransformer.canvas)
+      const nextBgCanvas = this._bgTransformer.canvas || null
+      if (nextBgCanvas && nextBgCanvas !== this.canvas) {
+        installCanvasResizeGuard(nextBgCanvas)
+      }
+      if (prevBgCanvas && prevBgCanvas !== nextBgCanvas && prevBgCanvas !== this.canvas) {
+        restoreCanvasResizeGuard(prevBgCanvas)
       }
       this._bgTransformerReady = true
     }

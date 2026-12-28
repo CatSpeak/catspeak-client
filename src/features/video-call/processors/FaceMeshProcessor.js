@@ -264,6 +264,13 @@ export class FaceMeshProcessor {
         this._resultTimer = null
       }
 
+      // Resolve any prior in-flight detect() with null before replacing it.
+      if (this._resolveNextResult) {
+        const resolvePrevious = this._resolveNextResult
+        this._resolveNextResult = null
+        resolvePrevious(null)
+      }
+
       // Create a promise that resolves when onResults fires
       const resultPromise = new Promise((resolve) => {
         this._resolveNextResult = resolve
@@ -286,6 +293,15 @@ export class FaceMeshProcessor {
       return landmarks
     } catch (err) {
       console.error("[FaceMeshProcessor] Detection error:", err)
+      if (this._resultTimer) {
+        clearTimeout(this._resultTimer)
+        this._resultTimer = null
+      }
+      if (this._resolveNextResult) {
+        const resolveFailed = this._resolveNextResult
+        this._resolveNextResult = null
+        resolveFailed(null)
+      }
       this._lastLandmarks = null
       this._cacheTTL = 0
       return null

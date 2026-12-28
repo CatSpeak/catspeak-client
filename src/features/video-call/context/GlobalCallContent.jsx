@@ -48,6 +48,7 @@ import { useGetRecordingsBySessionQuery } from "@/store/api/recordingsApi"
 import { useParticipantAudioEffect } from "@/features/video-call/hooks/useParticipantAudioEffect"
 import { useSavedParticipantVolumes } from "@/features/video-call/hooks/useSavedParticipantVolumes"
 import { useSubscriptionPolicy } from "@/features/video-call/hooks/useSubscriptionPolicy"
+import { useCallTelemetry } from "@/features/video-call/hooks/useCallTelemetry"
 import {
   getNavigate,
   getLocation,
@@ -905,12 +906,47 @@ const GlobalCallContent = ({
         String(presenterId) === String(localParticipant.identity)),
   )
 
+  const localMetadata = useMemo(() => {
+    if (!localParticipant?.metadata) return {}
+    try {
+      return JSON.parse(localParticipant.metadata)
+    } catch {
+      return {}
+    }
+  }, [localParticipant?.metadata])
+
+  // Identify host/teacher remote participant identity as primary fallback when
+  // no tile is pinned or presenting screen share.
+  const hostParticipantIdentity = useMemo(() => {
+    const hostId =
+      roomData?.creatorId ?? roomData?.teacherId ?? roomData?.instructorId
+    if (hostId == null || !Array.isArray(allParticipants)) return null
+    const match = allParticipants.find((p) => {
+      if (!p || p.isLocal) return false
+      const accId = parseMetadata(p.metadata)?.accountId ?? p.identity
+      return accId != null && String(accId) === String(hostId)
+    })
+    return match?.identity ?? null
+  }, [allParticipants, roomData?.creatorId, roomData?.teacherId, roomData?.instructorId])
+
+  // Ticket 02: cap remote video subscriptions for standard (foreign) profiles
+  const subscriptionPolicyState = useSubscriptionPolicy({
+    room: lkRoom,
+    egressProfile: callInfo?.egressProfile,
+    highQuality: roomHighQuality,
+    pinnedParticipantId,
+    primaryParticipantId:
+      screenShareState.presenterId ?? hostParticipantIdentity ?? null,
+  })
+
   const uplinkMetricsRef = useRef(EMPTY_UPLINK_STATS)
   const uplinkRttRef = useRef(null)
   const pushUplinkStats = useCallback(
     (rttMs) => {
       onSyncUplinkStats?.({
         ...uplinkMetricsRef.current,
+        segP95Ms: effectsTimingRef.current?.segP95Ms ?? null,
+        beautyAvgMs: effectsTimingRef.current?.beautyAvgMs ?? null,
         rttMs: rttMs ?? null,
       })
     },
@@ -923,6 +959,55 @@ const GlobalCallContent = ({
     },
     [pushUplinkStats],
   )
+
+  // Ticket 15: zero-render client telemetry. All telemetry state stays in
+  // refs; nothing is written to React state or the context value.
+  const telemetryConfig = callInfo?.telemetryConfig ?? null
+  const joinMetricsRef = useRef({
+    joinStartedAt: null,
+    joinMs: null,
+    firstRemoteVideoMs: null,
+    autoRejoinCount: 0,
+  })
+  useEffect(() => {
+    if (!lkRoom) return
+    joinMetricsRef.current = {
+      joinStartedAt: Date.now(),
+      joinMs: null,
+      firstRemoteVideoMs: null,
+      autoRejoinCount: 0,
+    }
+  }, [lkRoom])
+  useEffect(() => {
+    if (!lkRoom || !isConnected) return
+    const metrics = joinMetricsRef.current
+    if (metrics.joinMs == null && metrics.joinStartedAt != null) {
+      metrics.joinMs = Math.max(0, Math.round(Date.now() - metrics.joinStartedAt))
+    }
+  }, [lkRoom, isConnected])
+  const hasBeauty = Object.values(beautyOptions).some(
+    (value) => typeof value === "number" && value > 0,
+  )
+  const hasVirtualBg = Boolean(videoCallState?.hasVideoEffects && !hasBeauty)
+  const callTelemetry = useCallTelemetry({
+    room: lkRoom,
+    sessionId: callInfo?.sessionId || localMetadata?.sessionId,
+    authToken: token,
+    telemetryConfig,
+    participantCount,
+    uplinkMetricsRef,
+    effectsTimingRef,
+    hasBeauty,
+    hasVirtualBg,
+    subscriberPausedCountRef: subscriptionPolicyState.subscriberPausedCountRef,
+    joinMetricsRef,
+  })
+  const handleAutoRejoinTelemetry = useCallback(() => {
+    joinMetricsRef.current.autoRejoinCount += 1
+  }, [])
+  const handleBeforeLeaveTelemetry = useCallback(() => {
+    callTelemetry.flushNow({ keepalive: true })
+  }, [callTelemetry])
 
   const uplinkGuard = useUplinkGuard({
     room: lkRoom,
@@ -937,6 +1022,7 @@ const GlobalCallContent = ({
     adaptiveEffectsCaps: mediaFlags.adaptiveEffectsCaps,
     syncRttToState: false,
     onRttChange: handleRttChange,
+    onStatsSample: callTelemetry.ingestUplinkSample,
   })
 
   const legacyUplinkGuard = useMemo(() => {
@@ -1004,30 +1090,6 @@ const GlobalCallContent = ({
       mediaFlags,
     ],
   )
-
-  // Identify host/teacher remote participant identity as primary fallback when
-  // no tile is pinned or presenting screen share.
-  const hostParticipantIdentity = useMemo(() => {
-    const hostId =
-      roomData?.creatorId ?? roomData?.teacherId ?? roomData?.instructorId
-    if (hostId == null || !Array.isArray(allParticipants)) return null
-    const match = allParticipants.find((p) => {
-      if (!p || p.isLocal) return false
-      const accId = parseMetadata(p.metadata)?.accountId ?? p.identity
-      return accId != null && String(accId) === String(hostId)
-    })
-    return match?.identity ?? null
-  }, [allParticipants, roomData?.creatorId, roomData?.teacherId, roomData?.instructorId])
-
-  // Ticket 02: cap remote video subscriptions for standard (foreign) profiles
-  const subscriptionPolicyState = useSubscriptionPolicy({
-    room: lkRoom,
-    egressProfile: callInfo?.egressProfile,
-    highQuality: roomHighQuality,
-    pinnedParticipantId,
-    primaryParticipantId:
-      screenShareState.presenterId ?? hostParticipantIdentity ?? null,
-  })
 
   useEffect(() => {
     const downlinkConstrained = Boolean(
@@ -1433,15 +1495,6 @@ const GlobalCallContent = ({
 
   // ── Auto-apply saved participant volume levels ──
   useSavedParticipantVolumes(allParticipants, user?.accountId)
-
-  const localMetadata = useMemo(() => {
-    if (!localParticipant?.metadata) return {}
-    try {
-      return JSON.parse(localParticipant.metadata)
-    } catch {
-      return {}
-    }
-  }, [localParticipant?.metadata])
 
   const currentUserId = user?.accountId
 
@@ -1863,6 +1916,8 @@ const GlobalCallContent = ({
     isSignalingConnected: isSignalRConnected,
     syncCountdownToState: false,
     onCountdownChange: handleCountdownChange,
+    onAutoRejoin: handleAutoRejoinTelemetry,
+    onBeforeLeave: handleBeforeLeaveTelemetry,
   })
 
   useLayoutEffect(() => {
