@@ -1,89 +1,120 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useMemo, useCallback } from "react"
 import { useGame } from "@/features/games/context/GameContext"
 
 export const GAME_SPOTLIGHT_TYPE = "game"
 
-export const useSpotlight = (screenShareTracks, participants) => {
-  const [spotlightItem, setSpotlightItem] = useState(null)
-  const autoSpottedRef = useRef(new Set())
+const GAME_SPOTLIGHT_ITEM = Object.freeze({ type: GAME_SPOTLIGHT_TYPE })
+
+const getScreenTrackKey = (trackRef) =>
+  trackRef?.publication?.trackSid ?? trackRef?.participant?.identity ?? null
+
+export const useSpotlight = (screenShareTracks, participants, options = {}) => {
+  const { layoutMode = "auto" } = options ?? {}
+  const isGridMode = layoutMode === "grid"
+
+  const [spotlightState, setSpotlightState] = useState({
+    item: null,
+    prior: null,
+  })
+  const [autoSpottedKeys, setAutoSpottedKeys] = useState([])
   const { gameState, gameType } = useGame()
   const isGameActive = gameState !== "idle" && !!gameType
 
-  // Khi game đang chạy: auto-promote game lên main spotlight.
-  // Khi game idle: clear spotlight (để VideoGrid giữ default).
-  useEffect(() => {
-    if (isGameActive) {
-      setSpotlightItem((prev) =>
-        prev?.type === GAME_SPOTLIGHT_TYPE ? prev : { type: GAME_SPOTLIGHT_TYPE },
-      )
-    } else {
-      setSpotlightItem((prev) =>
-        prev?.type === GAME_SPOTLIGHT_TYPE ? null : prev,
-      )
-    }
-  }, [isGameActive])
+  // Synchronously reconcile screen-share auto-spotlight and departed tracks/participants
+  if (!isGameActive) {
+    const hasTracks = Boolean(screenShareTracks && screenShareTracks.length > 0)
 
-  // Auto-spotlight new screen shares (chỉ khi game không active)
-  useEffect(() => {
-    if (isGameActive) return
-    if (screenShareTracks?.length > 0) {
-      const firstTrack = screenShareTracks[0]
-      const trackSid = firstTrack.publication?.trackSid
-      if (trackSid && !autoSpottedRef.current.has(trackSid)) {
-        autoSpottedRef.current.add(trackSid)
-        setSpotlightItem({ type: "screen", trackRef: firstTrack })
-      }
-    } else {
-      autoSpottedRef.current.clear()
+    if (!hasTracks && autoSpottedKeys.length > 0) {
+      setAutoSpottedKeys([])
     }
-  }, [screenShareTracks, isGameActive])
 
-  // Clear spotlight if the track/participant leaves
-  useEffect(() => {
-    if (spotlightItem?.type === "screen") {
+    const firstTrack = hasTracks ? screenShareTracks[0] : null
+    const firstTrackKey = firstTrack ? getScreenTrackKey(firstTrack) : null
+
+    if (
+      !isGridMode &&
+      firstTrackKey &&
+      !autoSpottedKeys.includes(firstTrackKey)
+    ) {
+      setAutoSpottedKeys((prev) =>
+        prev.includes(firstTrackKey) ? prev : [...prev, firstTrackKey],
+      )
+      setSpotlightState((prev) => ({
+        item: { type: "screen", trackRef: firstTrack },
+        prior: prev.item?.type !== "screen" ? prev.item : prev.prior,
+      }))
+    } else if (spotlightState.item?.type === GAME_SPOTLIGHT_TYPE) {
+      setSpotlightState({ item: null, prior: null })
+    } else if (spotlightState.item?.type === "screen") {
+      const currentKey = getScreenTrackKey(spotlightState.item.trackRef)
       const stillExists = screenShareTracks?.some(
-        (t) =>
-          t.publication?.trackSid ===
-          spotlightItem.trackRef.publication?.trackSid,
+        (t) => getScreenTrackKey(t) === currentKey,
       )
-      if (!stillExists) setSpotlightItem(null)
-    } else if (spotlightItem?.type === "video") {
+      if (!stillExists) {
+        const prior = spotlightState.prior
+        const restored =
+          prior?.type === "video" &&
+          participants?.some(
+            (p) => p.identity === prior.participant?.identity,
+          )
+            ? prior
+            : null
+        setSpotlightState({ item: restored, prior: null })
+      }
+    } else if (spotlightState.item?.type === "video") {
       const stillExists = participants?.some(
-        (p) => p.identity === spotlightItem.participant.identity,
+        (p) => p.identity === spotlightState.item.participant?.identity,
       )
-      if (!stillExists) setSpotlightItem(null)
+      if (!stillExists) {
+        setSpotlightState({ item: null, prior: null })
+      }
     }
-  }, [screenShareTracks, participants, spotlightItem])
-
-  const handleTileClick = (item) => {
-    if (!item) return
-    // When a game is active, keep the Game pinned as the primary spotlight item
-    if (isGameActive) return
-
-    // Game tile: luôn spotlight game (toggle cũng giữ nguyên vì game là spot chính khi active)
-    if (item.type === GAME_SPOTLIGHT_TYPE) {
-      setSpotlightItem({ type: GAME_SPOTLIGHT_TYPE })
-      return
-    }
-    if (
-      spotlightItem?.type === item.type &&
-      spotlightItem?.type === "screen" &&
-      spotlightItem.trackRef.publication?.trackSid ===
-        item.trackRef.publication?.trackSid
-    ) {
-      setSpotlightItem(null) // toggle off
-      return
-    }
-    if (
-      spotlightItem?.type === item.type &&
-      spotlightItem?.type === "video" &&
-      spotlightItem.participant.identity === item.participant.identity
-    ) {
-      setSpotlightItem(null) // toggle off
-      return
-    }
-    setSpotlightItem(item)
   }
+
+  const spotlightItem = useMemo(() => {
+    if (isGameActive) return GAME_SPOTLIGHT_ITEM
+    if (spotlightState.item?.type === GAME_SPOTLIGHT_TYPE) return null
+    return spotlightState.item
+  }, [isGameActive, spotlightState.item])
+
+  const setSpotlightItem = useCallback((next) => {
+    setSpotlightState((prev) => ({
+      item: typeof next === "function" ? next(prev.item) : next,
+      prior: null,
+    }))
+  }, [])
+
+  const handleTileClick = useCallback(
+    (item) => {
+      if (!item) return
+      // When a game is active, keep the Game pinned as the primary spotlight item
+      if (isGameActive) return
+
+      if (item.type === GAME_SPOTLIGHT_TYPE) {
+        setSpotlightState({ item: GAME_SPOTLIGHT_ITEM, prior: null })
+        return
+      }
+      if (
+        spotlightItem?.type === item.type &&
+        spotlightItem?.type === "screen" &&
+        getScreenTrackKey(spotlightItem.trackRef) ===
+          getScreenTrackKey(item.trackRef)
+      ) {
+        setSpotlightState({ item: null, prior: null })
+        return
+      }
+      if (
+        spotlightItem?.type === item.type &&
+        spotlightItem?.type === "video" &&
+        spotlightItem.participant?.identity === item.participant?.identity
+      ) {
+        setSpotlightState({ item: null, prior: null })
+        return
+      }
+      setSpotlightState({ item, prior: null })
+    },
+    [isGameActive, spotlightItem],
+  )
 
   return {
     spotlightItem,

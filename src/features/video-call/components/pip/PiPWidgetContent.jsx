@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useSessionCountdown } from "../../context/videoCallHotContexts"
 import { useDominantSpeaker } from "@/features/video-call/hooks/useDominantSpeaker"
@@ -42,6 +42,8 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
     handleSendMessage,
     isConnected,
     lkRoom,
+    isPiP,
+    reportLayoutSubscriptionState,
   } = useGlobalVideoCall()
 
   const closingRemainingSeconds = useSessionCountdown({
@@ -99,6 +101,25 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
   // Screen share takes priority
   const activeScreenShare =
     screenShareTracks?.length > 0 ? screenShareTracks[0] : null
+
+  const visibleRemoteId =
+    !activeScreenShare && dominant && !dominant.isLocal && dominant.identity
+      ? dominant.identity
+      : null
+
+  useEffect(() => {
+    if (!isPiP || typeof reportLayoutSubscriptionState !== "function") return
+    const visibleParticipantIds = visibleRemoteId ? [visibleRemoteId] : []
+    reportLayoutSubscriptionState({
+      source: "pip",
+      visibleParticipantIds,
+      spotlightParticipantId: visibleRemoteId,
+      isStripCollapsed: false,
+    })
+    return () => {
+      reportLayoutSubscriptionState({ source: "pip", clear: true })
+    }
+  }, [isPiP, reportLayoutSubscriptionState, visibleRemoteId])
 
   return (
     <div className="flex flex-col w-full h-full bg-black relative group">

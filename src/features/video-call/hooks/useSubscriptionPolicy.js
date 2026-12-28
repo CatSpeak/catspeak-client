@@ -12,6 +12,8 @@ import { RoomEvent, Track, TrackPublication, VideoQuality } from "livekit-client
 import {
   CONNECTION_QUALITY_LOST,
   CONNECTION_QUALITY_POOR,
+  EGRESS_PROFILE_STANDARD,
+  TRACK_SOURCE_CAMERA,
   TRACK_SOURCE_SCREEN_SHARE,
   VIDEO_QUALITY_HIGH,
   VIDEO_QUALITY_LOW,
@@ -21,6 +23,19 @@ import {
   resolveEffectiveSubscriptionPlan,
   resolveSubscriptionPlan,
 } from "@/features/video-call/utils/callPolicy"
+import { AUTO_SPEAKER_DWELL_MS } from "@/features/video-call/utils/layoutConfig"
+
+const normalizeIdList = (ids) => {
+  if (ids == null) return null
+  const iterable = ids instanceof Set || Array.isArray(ids) ? ids : []
+  const result = []
+  for (const id of iterable) {
+    if (typeof id === "string" && id && !result.includes(id)) {
+      result.push(id)
+    }
+  }
+  return result
+}
 
 const VIDEO_QUALITY_VALUES = {
   [VIDEO_QUALITY_LOW]: VideoQuality.LOW,
@@ -61,13 +76,51 @@ export const useSubscriptionPolicy = ({
   pinnedParticipantId,
   primaryParticipantId = null,
   hiddenTabPauseMs = 7000,
+  visibleParticipantIds = null,
+  spotlightParticipantId = null,
+  isStripCollapsed = false,
+  hostParticipantId = null,
+  presenterParticipantId = null,
+  raisedHandIds = null,
+  isDataSaver = false,
+  isInAppPiP = false,
+  autoSpeakerDwellMs = AUTO_SPEAKER_DWELL_MS,
+  enforceRoomSizeGuard = false,
 }) => {
   const [tabHiddenPaused, setTabHiddenPaused] = useState(false)
+  const [pausedState, setPausedState] = useState({
+    ids: [],
+    pauseReason: null,
+  })
   const hiddenTimerRef = useRef(null)
   // Count of remote video publications currently paused (hidden-tab or policy).
   // Stored in a ref so telemetry reads it without re-rendering.
   const subscriberPausedCountRef = useRef(0)
   const lastSignatureRef = useRef({ room: null, signature: null })
+  const speakerDwellRef = useRef(new Map())
+  const dwellTimerRef = useRef(null)
+  const dwellBypassSignatureRef = useRef(false)
+  const reconcileSubscriptionsRef = useRef(null)
+
+  const updatePausedState = useCallback((nextIds, nextReason) => {
+    const uniqueSorted = Array.from(new Set(nextIds.filter(Boolean))).sort()
+    queueMicrotask(() => {
+      setPausedState((prev) => {
+        const sameReason = prev.pauseReason === nextReason
+        const sameIds =
+          prev.ids.length === uniqueSorted.length &&
+          prev.ids.every((id, index) => id === uniqueSorted[index])
+        if (sameReason && sameIds) return prev
+        return { ids: uniqueSorted, pauseReason: nextReason }
+      })
+    })
+  }, [])
+
+  const pausedCameraIdSet = useMemo(
+    () => new Set(pausedState.ids),
+    [pausedState.ids],
+  )
+
   const paramsRef = useRef({
     room,
     egressProfile,
@@ -75,6 +128,16 @@ export const useSubscriptionPolicy = ({
     pinnedParticipantId,
     primaryParticipantId,
     tabHiddenPaused,
+    visibleParticipantIds,
+    spotlightParticipantId,
+    isStripCollapsed,
+    hostParticipantId,
+    presenterParticipantId,
+    raisedHandIds,
+    isDataSaver,
+    isInAppPiP,
+    autoSpeakerDwellMs,
+    enforceRoomSizeGuard,
   })
   useLayoutEffect(() => {
     paramsRef.current = {
@@ -84,6 +147,16 @@ export const useSubscriptionPolicy = ({
       pinnedParticipantId,
       primaryParticipantId,
       tabHiddenPaused,
+      visibleParticipantIds,
+      spotlightParticipantId,
+      isStripCollapsed,
+      hostParticipantId,
+      presenterParticipantId,
+      raisedHandIds,
+      isDataSaver,
+      isInAppPiP,
+      autoSpeakerDwellMs,
+      enforceRoomSizeGuard,
     }
   }, [
     room,
@@ -92,7 +165,42 @@ export const useSubscriptionPolicy = ({
     pinnedParticipantId,
     primaryParticipantId,
     tabHiddenPaused,
+    visibleParticipantIds,
+    spotlightParticipantId,
+    isStripCollapsed,
+    hostParticipantId,
+    presenterParticipantId,
+    raisedHandIds,
+    isDataSaver,
+    isInAppPiP,
+    autoSpeakerDwellMs,
+    enforceRoomSizeGuard,
   ])
+
+  useLayoutEffect(() => {
+    speakerDwellRef.current.clear()
+    if (dwellTimerRef.current !== null) {
+      clearTimeout(dwellTimerRef.current)
+      dwellTimerRef.current = null
+    }
+  }, [
+    room,
+    pinnedParticipantId,
+    spotlightParticipantId,
+    isStripCollapsed,
+    isDataSaver,
+    isInAppPiP,
+    tabHiddenPaused,
+  ])
+
+  useEffect(() => {
+    return () => {
+      if (dwellTimerRef.current !== null) {
+        clearTimeout(dwellTimerRef.current)
+        dwellTimerRef.current = null
+      }
+    }
+  }, [])
 
   const reconcileSubscriptions = useCallback(() => {
     const {
@@ -102,11 +210,27 @@ export const useSubscriptionPolicy = ({
       pinnedParticipantId: activePinnedParticipantId,
       primaryParticipantId: activePrimaryParticipantId,
       tabHiddenPaused: activeTabHiddenPaused,
+      visibleParticipantIds: activeVisibleParticipantIds,
+      spotlightParticipantId: activeSpotlightParticipantId,
+      isStripCollapsed: activeIsStripCollapsed,
+      hostParticipantId: activeHostParticipantId,
+      presenterParticipantId: activePresenterParticipantId,
+      raisedHandIds: activeRaisedHandIds,
+      isDataSaver: activeIsDataSaver,
+      isInAppPiP: activeIsInAppPiP,
+      autoSpeakerDwellMs: activeAutoSpeakerDwellMs,
+      enforceRoomSizeGuard: activeEnforceRoomSizeGuard,
     } = paramsRef.current
 
     if (!activeRoom) {
       lastSignatureRef.current = { room: null, signature: null }
       subscriberPausedCountRef.current = 0
+      speakerDwellRef.current.clear()
+      if (dwellTimerRef.current !== null) {
+        clearTimeout(dwellTimerRef.current)
+        dwellTimerRef.current = null
+      }
+      updatePausedState([], null)
       return
     }
 
@@ -116,6 +240,7 @@ export const useSubscriptionPolicy = ({
 
     const publications = []
     const publicationBySid = new Map()
+    const publicationParticipantBySid = new Map()
     const publicationStates = []
 
     activeRoom.remoteParticipants?.forEach?.((participant) => {
@@ -136,6 +261,10 @@ export const useSubscriptionPolicy = ({
           isLocal: false,
         })
         publicationBySid.set(publication.trackSid, publication)
+        publicationParticipantBySid.set(
+          publication.trackSid,
+          participant.identity,
+        )
       })
     })
 
@@ -148,27 +277,73 @@ export const useSubscriptionPolicy = ({
     const activeSpeaker = activeRoom.activeSpeakers?.find(
       (participant) => !participant.isLocal,
     )
+    const activeSpeakerId = activeSpeaker?.identity ?? null
+
+    const visibleList = normalizeIdList(activeVisibleParticipantIds)
+    const visibleSet = visibleList ? new Set(visibleList) : null
+    const raisedList = normalizeIdList(activeRaisedHandIds)
+
+    const now = Date.now()
+    speakerDwellRef.current.forEach((expireAt, participantId) => {
+      if (expireAt <= now || (visibleSet && !visibleSet.has(participantId))) {
+        speakerDwellRef.current.delete(participantId)
+      }
+    })
+    const heldSpeakerIds = Array.from(speakerDwellRef.current.keys()).sort()
+
+    const hasGatingParams =
+      activeVisibleParticipantIds != null ||
+      activeEnforceRoomSizeGuard === true ||
+      Boolean(activeIsStripCollapsed) ||
+      Boolean(activeIsDataSaver) ||
+      Boolean(activeIsInAppPiP) ||
+      activeSpotlightParticipantId != null ||
+      activeHostParticipantId != null ||
+      activePresenterParticipantId != null ||
+      activeRaisedHandIds != null
+
+    const roomParticipantCount = hasGatingParams
+      ? (activeRoom.remoteParticipants?.size ?? 0) + 1
+      : null
 
     const signature = JSON.stringify([
       publicationStates,
-      activeSpeaker?.identity ?? null,
+      activeSpeakerId,
       normalizedQuality,
       activeEgressProfile ?? null,
       Boolean(activeHighQuality),
       activePinnedParticipantId ?? null,
       activePrimaryParticipantId ?? null,
       Boolean(activeTabHiddenPaused),
+      visibleList,
+      activeSpotlightParticipantId ?? null,
+      Boolean(activeIsStripCollapsed),
+      activeHostParticipantId ?? null,
+      activePresenterParticipantId ?? null,
+      raisedList,
+      Boolean(activeIsDataSaver),
+      Boolean(activeIsInAppPiP),
+      Boolean(activeEnforceRoomSizeGuard),
+      roomParticipantCount,
+      heldSpeakerIds,
     ])
 
+    const bypassSignature = dwellBypassSignatureRef.current
+    dwellBypassSignatureRef.current = false
     const last = lastSignatureRef.current
-    if (last.room === activeRoom && last.signature === signature) {
+    if (
+      !bypassSignature &&
+      last.room === activeRoom &&
+      last.signature === signature
+    ) {
       return
     }
     lastSignatureRef.current = { room: activeRoom, signature }
 
     if (activeTabHiddenPaused) {
       let pausedCount = 0
-      publicationBySid.forEach((publication) => {
+      const nextPausedCameraIds = []
+      publicationBySid.forEach((publication, trackSid) => {
         if (!publication?.setSubscribed) return
         const isUnsubscribed =
           publication.subscriptionStatus ===
@@ -176,11 +351,19 @@ export const useSubscriptionPolicy = ({
         if (!isUnsubscribed) {
           publication.setSubscribed(false)
         }
-        if (!isUnsubscribed || publication.isSubscribed !== true) {
-          pausedCount += 1
+        pausedCount += 1
+        if (
+          publication.source === Track.Source.Camera ||
+          publication.source === TRACK_SOURCE_CAMERA
+        ) {
+          const participantId = publicationParticipantBySid.get(trackSid)
+          if (participantId) {
+            nextPausedCameraIds.push(participantId)
+          }
         }
       })
       subscriberPausedCountRef.current = pausedCount
+      updatePausedState(nextPausedCameraIds, "hidden-tab")
       return
     }
 
@@ -190,16 +373,52 @@ export const useSubscriptionPolicy = ({
       (pub) => pub.source === TRACK_SOURCE_SCREEN_SHARE,
     )
 
+    const planOptions = {
+      primaryParticipantId: activePrimaryParticipantId,
+      hasActiveScreenShare,
+    }
+    if (visibleList !== null) planOptions.visibleParticipantIds = visibleList
+    if (activeSpotlightParticipantId != null) {
+      planOptions.spotlightParticipantId = activeSpotlightParticipantId
+    }
+    if (activeIsStripCollapsed) planOptions.isStripCollapsed = true
+    if (roomParticipantCount !== null) {
+      planOptions.roomParticipantCount = roomParticipantCount
+    }
+    if (activeHostParticipantId != null) {
+      planOptions.hostParticipantId = activeHostParticipantId
+    }
+    if (activePresenterParticipantId != null) {
+      planOptions.presenterParticipantId = activePresenterParticipantId
+    }
+    if (raisedList !== null) planOptions.raisedHandIds = raisedList
+    if (activeIsDataSaver) planOptions.isDataSaver = true
+    if (activeIsInAppPiP) planOptions.isInAppPiP = true
+    if (
+      heldSpeakerIds.length > 0 &&
+      (hasGatingParams || policy.egressProfile === EGRESS_PROFILE_STANDARD)
+    ) {
+      planOptions.heldSpeakerIds = heldSpeakerIds
+    }
+
     const basePlan = resolveSubscriptionPlan(
       publications,
-      activeSpeaker?.identity ?? null,
+      activeSpeakerId,
       activePinnedParticipantId,
       policy.subscribe.maxVideoTiles,
       policy.egressProfile,
-      {
-        primaryParticipantId: activePrimaryParticipantId,
-        hasActiveScreenShare,
-      },
+      planOptions,
+    )
+
+    const baseSubscribedCameraSids = new Set(
+      basePlan
+        .filter(
+          (d) =>
+            d.source === TRACK_SOURCE_CAMERA &&
+            !d.isLocal &&
+            d.subscribed === true,
+        )
+        .map((d) => d.trackSid),
     )
 
     const plan = resolveEffectiveSubscriptionPlan(
@@ -208,10 +427,20 @@ export const useSubscriptionPolicy = ({
     )
 
     let policyPausedCount = 0
+    const nextPausedCameraIds = []
+    let networkPausedAnyCamera = false
     plan.forEach((decision) => {
       const publication = publicationBySid.get(decision.trackSid)
       if (!publication?.setSubscribed) return
-      if (!decision.subscribed) policyPausedCount += 1
+      if (!decision.subscribed) {
+        policyPausedCount += 1
+        if (decision.source === TRACK_SOURCE_CAMERA && decision.participantId) {
+          nextPausedCameraIds.push(decision.participantId)
+          if (baseSubscribedCameraSids.has(decision.trackSid)) {
+            networkPausedAnyCamera = true
+          }
+        }
+      }
 
       const isUnsubscribed =
         publication.subscriptionStatus ===
@@ -236,7 +465,80 @@ export const useSubscriptionPolicy = ({
       }
     })
     subscriberPausedCountRef.current = policyPausedCount
-  }, [])
+
+    let nextPauseReason = null
+    if (normalizedQuality === CONNECTION_QUALITY_LOST) {
+      nextPauseReason = "network"
+    } else if (activeIsDataSaver) {
+      nextPauseReason = "data-saver"
+    } else if (
+      normalizedQuality === CONNECTION_QUALITY_POOR &&
+      (hasActiveScreenShare || networkPausedAnyCamera)
+    ) {
+      nextPauseReason = "network"
+    } else if (activeIsStripCollapsed) {
+      nextPauseReason = "strip-collapsed"
+    } else if (nextPausedCameraIds.length > 0) {
+      nextPauseReason = "cap"
+    }
+    updatePausedState(nextPausedCameraIds, nextPauseReason)
+
+    const dwellMs =
+      typeof activeAutoSpeakerDwellMs === "number" &&
+      Number.isFinite(activeAutoSpeakerDwellMs) &&
+      activeAutoSpeakerDwellMs > 0
+        ? activeAutoSpeakerDwellMs
+        : 0
+    const isProtectedRole =
+      activeSpeakerId !== null &&
+      (activeSpeakerId === activePinnedParticipantId ||
+        activeSpeakerId === activeSpotlightParticipantId ||
+        activeSpeakerId === activePresenterParticipantId ||
+        activeSpeakerId === activeHostParticipantId)
+    const isActiveSpeakerSubscribed =
+      activeSpeakerId !== null &&
+      plan.some(
+        (d) =>
+          d.source === TRACK_SOURCE_CAMERA &&
+          !d.isLocal &&
+          d.participantId === activeSpeakerId &&
+          d.subscribed === true,
+      )
+    if (
+      dwellMs > 0 &&
+      (hasGatingParams || policy.egressProfile === EGRESS_PROFILE_STANDARD) &&
+      isActiveSpeakerSubscribed &&
+      !isProtectedRole
+    ) {
+      const existingExpireAt = speakerDwellRef.current.get(activeSpeakerId)
+      if (!(existingExpireAt > now)) {
+        speakerDwellRef.current.set(activeSpeakerId, now + dwellMs)
+      }
+    }
+
+    if (dwellTimerRef.current !== null) {
+      clearTimeout(dwellTimerRef.current)
+      dwellTimerRef.current = null
+    }
+    let earliestExpireAt = Infinity
+    speakerDwellRef.current.forEach((expireAt) => {
+      if (expireAt > now && expireAt < earliestExpireAt) {
+        earliestExpireAt = expireAt
+      }
+    })
+    if (Number.isFinite(earliestExpireAt)) {
+      const delay = Math.max(0, earliestExpireAt - now)
+      dwellTimerRef.current = setTimeout(() => {
+        dwellTimerRef.current = null
+        dwellBypassSignatureRef.current = true
+        reconcileSubscriptionsRef.current?.()
+      }, delay)
+    }
+  }, [updatePausedState])
+
+  useLayoutEffect(() => {
+    reconcileSubscriptionsRef.current = reconcileSubscriptions
+  }, [reconcileSubscriptions])
 
   const subscribeDownlink = useCallback(
     (onStoreChange) => {
@@ -271,6 +573,16 @@ export const useSubscriptionPolicy = ({
     pinnedParticipantId,
     primaryParticipantId,
     tabHiddenPaused,
+    visibleParticipantIds,
+    spotlightParticipantId,
+    isStripCollapsed,
+    hostParticipantId,
+    presenterParticipantId,
+    raisedHandIds,
+    isDataSaver,
+    isInAppPiP,
+    autoSpeakerDwellMs,
+    enforceRoomSizeGuard,
     reconcileSubscriptions,
   ])
 
@@ -355,7 +667,14 @@ export const useSubscriptionPolicy = ({
       isDownlinkConstrained,
       tabHiddenPaused,
       subscriberPausedCountRef,
+      pausedCameraIds: pausedCameraIdSet,
+      pauseReason: pausedState.pauseReason,
     }),
-    [isDownlinkConstrained, tabHiddenPaused],
+    [
+      isDownlinkConstrained,
+      tabHiddenPaused,
+      pausedCameraIdSet,
+      pausedState.pauseReason,
+    ],
   )
 }

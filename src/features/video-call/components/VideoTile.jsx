@@ -38,6 +38,7 @@ const VideoTileInner = ({
   quality,
   isPinned: isPinnedProp,
   onTogglePin,
+  isPausedForBandwidth,
 }) => {
   const { t } = useLanguage()
   const isSpeaking = useIsSpeaking(participant)
@@ -45,6 +46,9 @@ const VideoTileInner = ({
   const pinContext = useContext(VideoTilePinContext)
   const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
   const setPinnedParticipantId = pinContext?.setPinnedParticipantId
+  const togglePinParticipant = pinContext?.togglePinParticipant
+  const pausedCameraIds = pinContext?.pausedCameraIds
+  const pauseReason = pinContext?.pauseReason ?? null
 
   // Force re-render whenever tracks change on this participant so that
   // getTrackPublication() returns the latest track references.
@@ -157,10 +161,17 @@ const VideoTileInner = ({
       : pinnedParticipantId != null &&
         pinKey != null &&
         String(pinnedParticipantId) === String(pinKey)
+  const hasPinHandler = Boolean(
+    typeof onTogglePin === "function" ||
+      typeof togglePinParticipant === "function" ||
+      typeof setPinnedParticipantId === "function",
+  )
   const handleTogglePin = (event) => {
-    event.stopPropagation()
+    event?.stopPropagation?.()
     if (typeof onTogglePin === "function") {
       onTogglePin(pinKey, isPinned)
+    } else if (typeof togglePinParticipant === "function") {
+      togglePinParticipant(pinKey)
     } else {
       setPinnedParticipantId?.(isPinned ? null : pinKey)
     }
@@ -168,6 +179,37 @@ const VideoTileInner = ({
   const pinLabel = isPinned
     ? t?.rooms?.videoCall?.videoTile?.unpin || "Unpin"
     : t?.rooms?.videoCall?.videoTile?.pin || "Pin"
+
+  // 3 clear states: camera-off | bandwidth-paused | camera-live
+  const hasCameraEnabled = Boolean(webcamOn)
+  const isBandwidthPaused =
+    typeof isPausedForBandwidth === "boolean"
+      ? isPausedForBandwidth
+      : Boolean(
+          !isLocal &&
+            hasCameraEnabled &&
+            pausedCameraIds?.has?.(participant?.identity),
+        )
+  const tileState = !hasCameraEnabled
+    ? "camera-off"
+    : isBandwidthPaused
+      ? "bandwidth-paused"
+      : "camera-live"
+
+  const bandwidthPausedLabel =
+    t?.rooms?.videoCall?.videoTile?.bandwidthPaused ||
+    "Tạm dừng video để tối ưu mạng"
+  const audioOnlyLabel =
+    t?.rooms?.videoCall?.videoTile?.audioOnly || "Chỉ âm thanh"
+  const pinToWatchLabel =
+    t?.rooms?.videoCall?.videoTile?.pinToWatch || "Ghim để xem video"
+  const canPinToWatch =
+    tileState === "bandwidth-paused" &&
+    !isLocal &&
+    hasPinHandler &&
+    pauseReason !== "data-saver" &&
+    pauseReason !== "network" &&
+    pauseReason !== "hidden-tab"
 
   // Get the camera track publication
   const cameraPub = participant.getTrackPublication(Track.Source.Camera)
@@ -192,7 +234,10 @@ const VideoTileInner = ({
     }
   })()
   const isVideoVisible =
-    webcamOn && !!cameraTrack && (isLocal ? isTrackLive : true)
+    !isBandwidthPaused &&
+    hasCameraEnabled &&
+    !!cameraTrack &&
+    (isLocal ? isTrackLive : true)
 
   const videoRef = useRef(null)
 
@@ -276,6 +321,7 @@ const VideoTileInner = ({
   return (
     <div
       onClick={onClick}
+      data-tile-state={tileState}
       className={getVideoTileRootClass({
         compact,
         isVideoVisible,
@@ -340,7 +386,7 @@ const VideoTileInner = ({
         />
       ) : null}
 
-      {/* Avatar fallback when no video */}
+      {/* Avatar fallback when no video or bandwidth-paused */}
       {!isVideoVisible && (
         <div
           className={`flex h-full w-full items-center justify-center ${avatarUrl ? "relative overflow-hidden" : ""}`}
@@ -352,8 +398,32 @@ const VideoTileInner = ({
               aria-hidden="true"
             />
           )}
+          {compact && tileState === "bandwidth-paused" && (
+            <>
+              <span
+                data-testid="video-tile-bandwidth-paused"
+                title={bandwidthPausedLabel}
+                className="absolute left-1 top-1 z-20 inline-flex max-w-[calc(100%-2rem)] items-center gap-1 truncate rounded-full border border-white/15 bg-neutral-900/90 px-2 py-0.5 text-[10px] font-medium text-neutral-100 shadow-sm"
+              >
+                <span className="truncate">{audioOnlyLabel}</span>
+              </span>
+              {canPinToWatch && (
+                <button
+                  type="button"
+                  onClick={handleTogglePin}
+                  title={pinToWatchLabel}
+                  aria-label={pinToWatchLabel}
+                  className="absolute right-1 top-1 z-30 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-neutral-900/95 text-white shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                >
+                  <Pin size={10} aria-hidden="true" />
+                </button>
+              )}
+            </>
+          )}
           <div
-            className={`${avatarUrl ? "relative z-10" : ""} flex items-center justify-center`}
+            className={`${avatarUrl ? "relative z-10" : "z-10"} flex flex-col items-center justify-center gap-2 ${
+              !compact && tileState === "bandwidth-paused" ? "px-3 pb-8" : ""
+            }`}
           >
             <Avatar
               size={getVideoTileAvatarSize({ compact })}
@@ -365,6 +435,33 @@ const VideoTileInner = ({
                 avatarUrl ? "shadow-xl" : ""
               } ${theme.avatarClass}`}
             />
+            {!compact && tileState === "bandwidth-paused" && (
+              <div className="flex max-w-full flex-col items-center gap-1.5">
+                <span
+                  data-testid="video-tile-bandwidth-paused"
+                  title={bandwidthPausedLabel}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 bg-neutral-900/90 px-3 py-1 text-xs font-medium text-neutral-100 shadow-sm"
+                >
+                  <VideoOff
+                    size={13}
+                    className="shrink-0 text-neutral-300"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{bandwidthPausedLabel}</span>
+                </span>
+                {canPinToWatch && (
+                  <button
+                    type="button"
+                    onClick={handleTogglePin}
+                    title={pinToWatchLabel}
+                    className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-neutral-900/95 px-3 py-1 text-xs font-medium text-white shadow-sm transition-opacity hover:bg-neutral-800 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                  >
+                    <Pin size={12} aria-hidden="true" />
+                    <span>{pinToWatchLabel}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

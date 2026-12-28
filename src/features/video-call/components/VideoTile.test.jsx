@@ -10,7 +10,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const harness = vi.hoisted(() => ({
   setPinnedParticipantId: vi.fn(),
+  togglePinParticipant: undefined,
   pinnedParticipantId: null,
+  pausedCameraIds: null,
+  pauseReason: null,
   lkRoom: null,
 }))
 
@@ -75,6 +78,9 @@ const renderWithPinContext = (node) =>
       value={{
         pinnedParticipantId: harness.pinnedParticipantId,
         setPinnedParticipantId: harness.setPinnedParticipantId,
+        togglePinParticipant: harness.togglePinParticipant,
+        pausedCameraIds: harness.pausedCameraIds,
+        pauseReason: harness.pauseReason,
       }}
     >
       {node}
@@ -89,6 +95,9 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   harness.pinnedParticipantId = null
+  harness.pausedCameraIds = null
+  harness.pauseReason = null
+  harness.togglePinParticipant = undefined
   harness.lkRoom = null
   harness.setPinnedParticipantId.mockClear()
 })
@@ -428,5 +437,163 @@ describe("VideoTile local dead-track guard, unmount timer cleanup & zero blur", 
     const html = container.innerHTML
     expect(html).not.toContain("backdrop-blur")
     expect(html).not.toContain("blur-[40px]")
+  })
+})
+
+describe("VideoTile 3-state rendering (camera-off, bandwidth-paused, camera-live)", () => {
+  it("renders camera-off state with avatar + video-off indicator and NO video-tile-bandwidth-paused", () => {
+    const participant = makeParticipant({
+      identity: "remote-cam-off",
+      name: "Cam Off User",
+      isCameraEnabled: false,
+    })
+
+    act(() => {
+      renderWithPinContext(<VideoTile participant={participant} />)
+    })
+
+    const rootTile = container.querySelector("[data-tile-state]")
+    expect(rootTile?.getAttribute("data-tile-state")).toBe("camera-off")
+    expect(container.querySelector("video")).toBeNull()
+    expect(
+      container.querySelector('[data-testid="video-tile-bandwidth-paused"]'),
+    ).toBeNull()
+
+    // Avatar fallback renders initial letter "C"
+    const avatarFallback = Array.from(container.querySelectorAll("div")).find(
+      (el) => el.textContent === "C" && el.className.includes("rounded-full"),
+    )
+    expect(avatarFallback).toBeTruthy()
+    // VideoOff icon rendered inside the bottom overlay pill
+    expect(container.querySelector(".lucide-video-off")).not.toBeNull()
+  })
+
+  it('renders bandwidth-paused state with pauseReason="cap", shows "Tạm dừng video để tối ưu mạng" (and "Chỉ âm thanh" on compact), and triggers pin via "Ghim để xem video"', () => {
+    const togglePinSpy = vi.fn()
+    harness.togglePinParticipant = togglePinSpy
+    harness.pausedCameraIds = new Set(["remote-2"])
+    harness.pauseReason = "cap"
+
+    const participant = makeParticipant({
+      identity: "remote-2",
+      name: "Remote Two",
+      isCameraEnabled: true,
+      getTrackPublication: (source) =>
+        source === Track.Source.Camera
+          ? {
+              track: {
+                kind: "video",
+                mediaStreamTrack: { readyState: "live" },
+                attach: vi.fn(),
+                detach: vi.fn(),
+              },
+            }
+          : undefined,
+    })
+
+    act(() => {
+      renderWithPinContext(<VideoTile participant={participant} />)
+    })
+
+    const rootTile = container.querySelector("[data-tile-state]")
+    expect(rootTile?.getAttribute("data-tile-state")).toBe("bandwidth-paused")
+    expect(container.querySelector("video")).toBeNull()
+
+    const pausedBadge = container.querySelector(
+      '[data-testid="video-tile-bandwidth-paused"]',
+    )
+    expect(pausedBadge).not.toBeNull()
+    expect(pausedBadge.textContent).toContain("Tạm dừng video để tối ưu mạng")
+
+    const pinToWatchBtn = Array.from(container.querySelectorAll("button")).find(
+      (btn) => btn.textContent.includes("Ghim để xem video"),
+    )
+    expect(pinToWatchBtn).toBeTruthy()
+
+    act(() => {
+      pinToWatchBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(togglePinSpy).toHaveBeenCalledWith("remote-2")
+
+    // Compact mode shows "Chỉ âm thanh" and still renders the pin button
+    act(() => {
+      renderWithPinContext(<VideoTile participant={participant} compact />)
+    })
+    const compactPausedBadge = container.querySelector(
+      '[data-testid="video-tile-bandwidth-paused"]',
+    )
+    expect(compactPausedBadge).not.toBeNull()
+    expect(compactPausedBadge.textContent).toContain("Chỉ âm thanh")
+    expect(
+      container.querySelector('button[aria-label="Ghim để xem video"]'),
+    ).not.toBeNull()
+  })
+
+  it.each(["data-saver", "network", "hidden-tab"])(
+    'omits "Ghim để xem video" button in bandwidth-paused state when pauseReason="%s"',
+    (reason) => {
+      harness.pausedCameraIds = new Set(["remote-2"])
+      harness.pauseReason = reason
+
+      const participant = makeParticipant({
+        identity: "remote-2",
+        name: "Remote Two",
+        isCameraEnabled: true,
+      })
+
+      act(() => {
+        renderWithPinContext(<VideoTile participant={participant} />)
+      })
+
+      expect(
+        container
+          .querySelector("[data-tile-state]")
+          ?.getAttribute("data-tile-state"),
+      ).toBe("bandwidth-paused")
+      expect(
+        container.querySelector('[data-testid="video-tile-bandwidth-paused"]'),
+      ).not.toBeNull()
+      expect(
+        container.querySelector('button[title="Ghim để xem video"]'),
+      ).toBeNull()
+
+      // Also omitted in compact mode
+      act(() => {
+        renderWithPinContext(<VideoTile participant={participant} compact />)
+      })
+      expect(
+        container.querySelector('button[aria-label="Ghim để xem video"]'),
+      ).toBeNull()
+    },
+  )
+
+  it("renders camera-live state with <video> element when camera is enabled and track is live", () => {
+    const attach = vi.fn()
+    const detach = vi.fn()
+    const participant = makeParticipant({
+      identity: "remote-live",
+      name: "Live User",
+      isCameraEnabled: true,
+      getTrackPublication: (source) =>
+        source === Track.Source.Camera
+          ? {
+              track: {
+                kind: "video",
+                mediaStreamTrack: { readyState: "live" },
+                attach,
+                detach,
+              },
+            }
+          : undefined,
+    })
+
+    act(() => {
+      renderWithPinContext(<VideoTile participant={participant} />)
+    })
+
+    const rootTile = container.querySelector("[data-tile-state]")
+    expect(rootTile?.getAttribute("data-tile-state")).toBe("camera-live")
+    expect(container.querySelector("video")).not.toBeNull()
+    expect(attach).toHaveBeenCalledTimes(1)
   })
 })

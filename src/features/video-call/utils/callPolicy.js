@@ -1,3 +1,5 @@
+import { resolveRoomSizeTierCaps } from "./layoutConfig.js"
+
 export const EGRESS_PROFILE_STANDARD = "standard"
 export const EGRESS_PROFILE_FULL = "full"
 
@@ -336,6 +338,25 @@ export function resolveCallPolicy(
   }
 }
 
+export function resolveRoomSizeTierCameraCap(participantCount, profile) {
+  return resolveRoomSizeTierCaps(
+    participantCount,
+    normalizeEgressProfile(profile),
+  )
+}
+
+const toParticipantIdList = (ids) => {
+  if (!ids) return []
+  const iterable = ids instanceof Set || Array.isArray(ids) ? ids : []
+  const result = []
+  for (const id of iterable) {
+    if (typeof id === "string" && id && !result.includes(id)) {
+      result.push(id)
+    }
+  }
+  return result
+}
+
 export function resolveSubscriptionPlan(
   publications,
   activeSpeakerId,
@@ -347,16 +368,57 @@ export function resolveSubscriptionPlan(
   const list = Array.isArray(publications) ? publications : []
   const isStandard = normalizeEgressProfile(profile) === EGRESS_PROFILE_STANDARD
 
-  const cap =
-    Number.isInteger(maxTiles) && maxTiles > 0
-      ? maxTiles
-      : MAX_FOREIGN_VIDEO_TILES
+  const hasVisibleIds = options?.visibleParticipantIds != null
+  const visibleIds = hasVisibleIds
+    ? toParticipantIdList(options.visibleParticipantIds)
+    : null
+  const visibleIdSet = visibleIds ? new Set(visibleIds) : null
+
+  const spotlightParticipantId =
+    typeof options?.spotlightParticipantId === "string" &&
+    options.spotlightParticipantId
+      ? options.spotlightParticipantId
+      : null
+  const hostParticipantId =
+    typeof options?.hostParticipantId === "string" && options.hostParticipantId
+      ? options.hostParticipantId
+      : null
+  const presenterParticipantId =
+    typeof options?.presenterParticipantId === "string" &&
+    options.presenterParticipantId
+      ? options.presenterParticipantId
+      : null
+  const raisedHandIds = toParticipantIdList(options?.raisedHandIds)
+  const heldSpeakerIds = toParticipantIdList(options?.heldSpeakerIds)
+
+  const hasRoomCount =
+    typeof options?.roomParticipantCount === "number" &&
+    Number.isFinite(options.roomParticipantCount) &&
+    options.roomParticipantCount > 0
+  const isStripCollapsed = options?.isStripCollapsed === true
+  const isDataSaver = options?.isDataSaver === true
+  const isInAppPiP = options?.isInAppPiP === true
+
+  const hasGatingOption =
+    hasVisibleIds ||
+    spotlightParticipantId !== null ||
+    isStripCollapsed ||
+    hasRoomCount ||
+    hostParticipantId !== null ||
+    presenterParticipantId !== null ||
+    options?.raisedHandIds != null ||
+    isDataSaver ||
+    isInAppPiP ||
+    options?.heldSpeakerIds != null
 
   const remoteCameras = list.filter(
     (pub) => pub && !pub.isLocal && pub.source === TRACK_SOURCE_CAMERA,
   )
-  const remoteCameraIds = new Set(
-    remoteCameras.map((pub) => pub.participantId).filter(Boolean),
+  const eligibleCameras = visibleIdSet
+    ? remoteCameras.filter((pub) => visibleIdSet.has(pub.participantId))
+    : remoteCameras
+  const eligibleCameraIds = new Set(
+    eligibleCameras.map((pub) => pub.participantId).filter(Boolean),
   )
 
   const screenShareActive =
@@ -367,26 +429,75 @@ export function resolveSubscriptionPlan(
             pub && !pub.isLocal && pub.source === TRACK_SOURCE_SCREEN_SHARE,
         )
 
-  // Priority: pinnedId > primaryParticipantId > activeSpeakerId > first camera
-  const candidates = [
-    pinnedId,
-    options?.primaryParticipantId,
-    activeSpeakerId,
-  ]
+  const positiveMaxTiles =
+    Number.isInteger(maxTiles) && maxTiles > 0 ? maxTiles : null
+
+  let cap
+  if (hasRoomCount) {
+    const tierCap = resolveRoomSizeTierCameraCap(
+      options.roomParticipantCount,
+      profile,
+    )
+    cap =
+      positiveMaxTiles !== null ? Math.min(tierCap, positiveMaxTiles) : tierCap
+  } else if (hasGatingOption) {
+    if (positiveMaxTiles !== null) {
+      cap = positiveMaxTiles
+    } else if (isStandard) {
+      cap = MAX_FOREIGN_VIDEO_TILES
+    } else {
+      cap = eligibleCameras.length
+    }
+  } else {
+    cap = positiveMaxTiles !== null ? positiveMaxTiles : MAX_FOREIGN_VIDEO_TILES
+  }
+
+  if (isDataSaver || isStripCollapsed) {
+    cap = 0
+  } else if (isInAppPiP) {
+    cap = screenShareActive ? 0 : Math.min(cap, 1)
+  }
 
   const essentialParticipantIds = []
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string" || !candidate) continue
-    if (!remoteCameraIds.has(candidate)) continue
-    if (essentialParticipantIds.includes(candidate)) continue
-    if (essentialParticipantIds.length >= cap) break
+  const tryAddEssential = (candidate) => {
+    if (essentialParticipantIds.length >= cap) return
+    if (typeof candidate !== "string" || !candidate) return
+    if (!eligibleCameraIds.has(candidate)) return
+    if (essentialParticipantIds.includes(candidate)) return
     essentialParticipantIds.push(candidate)
   }
 
-  if (essentialParticipantIds.length === 0 && remoteCameras.length > 0 && cap > 0) {
-    const firstId = remoteCameras[0].participantId
-    if (typeof firstId === "string" && firstId) {
-      essentialParticipantIds.push(firstId)
+  if (hasGatingOption) {
+    // 1. pinnedId, spotlightParticipantId
+    tryAddEssential(pinnedId)
+    tryAddEssential(spotlightParticipantId)
+    // 2. primaryParticipantId, presenterParticipantId, hostParticipantId
+    tryAddEssential(options?.primaryParticipantId)
+    tryAddEssential(presenterParticipantId)
+    tryAddEssential(hostParticipantId)
+    // 3. raisedHandIds, activeSpeakerId, heldSpeakerIds
+    for (const id of raisedHandIds) tryAddEssential(id)
+    tryAddEssential(activeSpeakerId)
+    for (const id of heldSpeakerIds) tryAddEssential(id)
+    // 4. Remaining eligible cameras in visibleParticipantIds order, else remoteCameras order
+    const fallbackOrder =
+      visibleIds ?? remoteCameras.map((pub) => pub.participantId)
+    for (const id of fallbackOrder) tryAddEssential(id)
+  } else {
+    // Legacy priority: pinnedId > primaryParticipantId > activeSpeakerId > first camera
+    for (const candidate of [
+      pinnedId,
+      options?.primaryParticipantId,
+      activeSpeakerId,
+    ]) {
+      tryAddEssential(candidate)
+    }
+    if (
+      essentialParticipantIds.length === 0 &&
+      remoteCameras.length > 0 &&
+      cap > 0
+    ) {
+      tryAddEssential(remoteCameras[0].participantId)
     }
   }
 
@@ -419,9 +530,9 @@ export function resolveSubscriptionPlan(
       publication.participantId,
     )
 
-    if (isStandard) {
+    if (hasGatingOption || isStandard) {
       decision.subscribed = decision.essential
-      if (decision.subscribed) {
+      if (decision.subscribed && isStandard) {
         // When no screen share is active, let the primary tile adapt freely
         // (undefined -> AdaptiveStream selects MEDIUM/HIGH up to tile size).
         decision.quality =

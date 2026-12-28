@@ -272,5 +272,422 @@ describe("useSubscriptionPolicy", () => {
     })
     expect(camPub.setSubscribed).toHaveBeenCalledWith(false)
     expect(ssPub.setSubscribed).toHaveBeenCalledWith(false)
+    expect(stateRef.current.pauseReason).toBe("network")
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["presenter"])
+  })
+
+  it("enforces 3-tier room-size caps (<=12: 6/2, 13..25: 4/2, >25: 2/1) and reports pausedCameraIds + cap reason", async () => {
+    const buildRoomWithRemoteCount = (count) => {
+      const room = createFakeRoom()
+      const pubs = new Map()
+      for (let i = 1; i <= count; i += 1) {
+        const id = `u${String(i).padStart(2, "0")}`
+        const pub = createVideoPub(`TR_${id}`, Track.Source.Camera)
+        pubs.set(id, pub)
+        room.remoteParticipants.set(id, {
+          identity: id,
+          trackPublications: new Map([[`TR_${id}`, pub]]),
+        })
+      }
+      return { room, pubs }
+    }
+
+    // <= 12 total participants (8 remote + 1 local = 9) -> full caps at 6, 2 paused
+    const small = buildRoomWithRemoteCount(8)
+    const stateRef = { current: null }
+    function Harness(props) {
+      const state = useSubscriptionPolicy({
+        pinnedParticipantId: null,
+        highQuality: false,
+        enforceRoomSizeGuard: true,
+        ...props,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness room={small.room} egressProfile="full" />)
+    })
+    const subscribedSmallFull = Array.from(small.pubs.values()).filter(
+      (p) => p.subscriptionStatus === TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(subscribedSmallFull).toHaveLength(6)
+    expect(stateRef.current.pauseReason).toBe("cap")
+    expect(stateRef.current.pausedCameraIds.size).toBe(2)
+
+    // 13..25 total participants (14 remote + 1 local = 15) -> full caps at 4, standard caps at 2
+    const medium = buildRoomWithRemoteCount(14)
+    await act(async () => {
+      root.render(<Harness room={medium.room} egressProfile="full" />)
+    })
+    expect(
+      Array.from(medium.pubs.values()).filter(
+        (p) => p.subscriptionStatus === TrackPublication.SubscriptionStatus.Subscribed,
+      ),
+    ).toHaveLength(4)
+
+    await act(async () => {
+      root.render(<Harness room={medium.room} egressProfile="standard" />)
+    })
+    expect(
+      Array.from(medium.pubs.values()).filter(
+        (p) => p.subscriptionStatus === TrackPublication.SubscriptionStatus.Subscribed,
+      ),
+    ).toHaveLength(2)
+
+    // > 25 total participants (26 remote + 1 local = 27) -> full caps at 2, standard caps at 1
+    const large = buildRoomWithRemoteCount(26)
+    await act(async () => {
+      root.render(<Harness room={large.room} egressProfile="full" />)
+    })
+    expect(
+      Array.from(large.pubs.values()).filter(
+        (p) => p.subscriptionStatus === TrackPublication.SubscriptionStatus.Subscribed,
+      ),
+    ).toHaveLength(2)
+
+    await act(async () => {
+      root.render(<Harness room={large.room} egressProfile="standard" />)
+    })
+    expect(
+      Array.from(large.pubs.values()).filter(
+        (p) => p.subscriptionStatus === TrackPublication.SubscriptionStatus.Subscribed,
+      ),
+    ).toHaveLength(1)
+  })
+
+  it("filters remote cameras strictly by visibleParticipantIds while keeping screen share subscribed", async () => {
+    const room = createFakeRoom()
+    const pubA = createVideoPub("TR_a", Track.Source.Camera)
+    const pubB = createVideoPub("TR_b", Track.Source.Camera)
+    const pubC = createVideoPub("TR_c", Track.Source.Camera)
+    const ssC = createVideoPub("TR_ss_c", Track.Source.ScreenShare)
+    room.remoteParticipants.set("a", {
+      identity: "a",
+      trackPublications: new Map([["TR_a", pubA]]),
+    })
+    room.remoteParticipants.set("b", {
+      identity: "b",
+      trackPublications: new Map([["TR_b", pubB]]),
+    })
+    room.remoteParticipants.set("c", {
+      identity: "c",
+      trackPublications: new Map([
+        ["TR_c", pubC],
+        ["TR_ss_c", ssC],
+      ]),
+    })
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: "c", // off-page pinned ID must not bypass visibleParticipantIds
+        visibleParticipantIds: ["a", "b"],
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubC.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(ssC.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["c"])
+    expect(stateRef.current.pauseReason).toBe("cap")
+  })
+
+  it("pauses all remote cameras on isStripCollapsed and isDataSaver while keeping screen share live", async () => {
+    const room = createFakeRoom()
+    const pubA = createVideoPub("TR_a", Track.Source.Camera)
+    const pubB = createVideoPub("TR_b", Track.Source.Camera)
+    const ssB = createVideoPub("TR_ss_b", Track.Source.ScreenShare)
+    room.remoteParticipants.set("a", {
+      identity: "a",
+      trackPublications: new Map([["TR_a", pubA]]),
+    })
+    room.remoteParticipants.set("b", {
+      identity: "b",
+      trackPublications: new Map([
+        ["TR_b", pubB],
+        ["TR_ss_b", ssB],
+      ]),
+    })
+
+    const stateRef = { current: null }
+    function Harness({ isStripCollapsed = false, isDataSaver = false }) {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        isStripCollapsed,
+        isDataSaver,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness isStripCollapsed />)
+    })
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(ssB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(stateRef.current.pauseReason).toBe("strip-collapsed")
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["a", "b"])
+
+    await act(async () => {
+      root.render(<Harness isDataSaver />)
+    })
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(ssB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(stateRef.current.pauseReason).toBe("data-saver")
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["a", "b"])
+  })
+
+  it("applies strict subscription priority order across pinned, spotlight, primary, presenter, host, raisedHand, activeSpeaker", async () => {
+    const room = createFakeRoom()
+    const ids = [
+      "extra",
+      "speaker",
+      "hand",
+      "host",
+      "presenter",
+      "primary",
+      "spotlight",
+      "pinned",
+    ]
+    const pubs = {}
+    for (const id of ids) {
+      const pub = createVideoPub(`TR_${id}`, Track.Source.Camera)
+      pubs[id] = pub
+      room.remoteParticipants.set(id, {
+        identity: id,
+        trackPublications: new Map([[`TR_${id}`, pub]]),
+      })
+    }
+    room.activeSpeakers = [{ identity: "speaker", isLocal: false }]
+
+    // 8 remote + 1 local = 9 -> tier cap on full is 6
+    // Priority picks: pinned, spotlight, primary, presenter, host, hand (6 total), pausing speaker & extra
+    function Harness() {
+      useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: "pinned",
+        spotlightParticipantId: "spotlight",
+        primaryParticipantId: "primary",
+        presenterParticipantId: "presenter",
+        hostParticipantId: "host",
+        raisedHandIds: ["hand"],
+        visibleParticipantIds: ids,
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    for (const id of ["pinned", "spotlight", "primary", "presenter", "host", "hand"]) {
+      expect(pubs[id].subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    }
+    expect(pubs.speaker.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubs.extra.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+  })
+
+  it("isInAppPiP subscribes to at most 1 camera without screen share, and 0 cameras with screen share", async () => {
+    const room = createFakeRoom()
+    const pubA = createVideoPub("TR_a", Track.Source.Camera)
+    const pubB = createVideoPub("TR_b", Track.Source.Camera)
+    room.remoteParticipants.set("a", {
+      identity: "a",
+      trackPublications: new Map([["TR_a", pubA]]),
+    })
+    room.remoteParticipants.set("b", {
+      identity: "b",
+      trackPublications: new Map([["TR_b", pubB]]),
+    })
+    room.activeSpeakers = [{ identity: "b", isLocal: false }]
+
+    function Harness() {
+      useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        isInAppPiP: true,
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+
+    const ssPub = createVideoPub("TR_ss_a", Track.Source.ScreenShare)
+    room.remoteParticipants.get("a").trackPublications.set("TR_ss_a", ssPub)
+    await act(async () => {
+      room.emit(RoomEvent.TrackPublished)
+    })
+    expect(ssPub.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+  })
+
+  it("holds active speakers for 4s anti-thrash dwell and bypasses in 0ms on Pin or collapse", async () => {
+    vi.useFakeTimers()
+    const room = createFakeRoom()
+    const pubAlice = createVideoPub("TR_alice", Track.Source.Camera)
+    const pubBob = createVideoPub("TR_bob", Track.Source.Camera)
+    const pubCarol = createVideoPub("TR_carol", Track.Source.Camera)
+    room.remoteParticipants.set("carol", {
+      identity: "carol",
+      trackPublications: new Map([["TR_carol", pubCarol]]),
+    })
+    room.remoteParticipants.set("alice", {
+      identity: "alice",
+      trackPublications: new Map([["TR_alice", pubAlice]]),
+    })
+    room.remoteParticipants.set("bob", {
+      identity: "bob",
+      trackPublications: new Map([["TR_bob", pubBob]]),
+    })
+    room.activeSpeakers = [{ identity: "alice", isLocal: false }]
+
+    function Harness({ pinnedParticipantId = null, isStripCollapsed = false }) {
+      useSubscriptionPolicy({
+        room,
+        egressProfile: "standard", // cap = 2
+        highQuality: false,
+        pinnedParticipantId,
+        isStripCollapsed,
+        visibleParticipantIds: ["carol", "alice", "bob"],
+      })
+      return null
+    }
+
+    // t = 0: alice speaks -> subscribed (with carol as fallback). alice enters 4s dwell.
+    await act(async () => {
+      root.render(<Harness />)
+    })
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+
+    // t = 1000ms: bob speaks -> bob + held alice stay subscribed; carol is paused.
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+      room.activeSpeakers = [{ identity: "bob", isLocal: false }]
+      room.emit(RoomEvent.ActiveSpeakersChanged)
+    })
+    expect(pubBob.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubCarol.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+
+    // t = 3999ms: alice is STILL held before 4s expires.
+    await act(async () => {
+      vi.advanceTimersByTime(2999)
+    })
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+
+    // t = 4000ms: alice's 4s dwell expires -> carol (first in visibleParticipantIds) replaces alice.
+    await act(async () => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(pubBob.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubCarol.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+
+    // Now test 0ms bypass when pinning while bob is in dwell
+    await act(async () => {
+      room.activeSpeakers = [{ identity: "alice", isLocal: false }]
+      room.emit(RoomEvent.ActiveSpeakersChanged)
+    })
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+
+    // Pinning carol immediately clears bob's dwell at 0ms without waiting 4s
+    await act(async () => {
+      root.render(<Harness pinnedParticipantId="carol" />)
+    })
+    expect(pubCarol.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubBob.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+
+    // Collapsing strip also clears dwell at 0ms
+    await act(async () => {
+      root.render(<Harness isStripCollapsed />)
+    })
+    expect(pubCarol.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubAlice.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubBob.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+  })
+
+  it("unconditionally counts every managed remote video publication when tabHiddenPaused is active (Ticket 15 Minor #3)", async () => {
+    vi.useFakeTimers()
+    const room = createFakeRoom()
+    const pubSubscribed = createVideoPub("TR_sub", Track.Source.Camera)
+    const pubAlreadyUnsub = createVideoPub("TR_unsub", Track.Source.Camera)
+    pubAlreadyUnsub.subscriptionStatus = TrackPublication.SubscriptionStatus.Unsubscribed
+    pubAlreadyUnsub.isSubscribed = true // stale flag that previously skipped counting
+
+    room.remoteParticipants.set("u1", {
+      identity: "u1",
+      trackPublications: new Map([["TR_sub", pubSubscribed]]),
+    })
+    room.remoteParticipants.set("u2", {
+      identity: "u2",
+      trackPublications: new Map([["TR_unsub", pubAlreadyUnsub]]),
+    })
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(7000)
+    })
+
+    expect(stateRef.current.tabHiddenPaused).toBe(true)
+    expect(stateRef.current.pauseReason).toBe("hidden-tab")
+    expect(stateRef.current.subscriberPausedCountRef.current).toBe(2)
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["u1", "u2"])
   })
 })

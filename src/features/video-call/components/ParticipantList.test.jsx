@@ -3,6 +3,7 @@ import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { ParticipantEvent } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -11,6 +12,13 @@ const harness = vi.hoisted(() => ({
   coHostArgs: [],
   roomStateArgs: [],
   waitingQueueArgs: [],
+  pinnedParticipantId: null,
+  setPinnedParticipantId: vi.fn(),
+  togglePinParticipant: undefined,
+}))
+
+vi.mock("react-redux", () => ({
+  useSelector: () => ({ accountId: 7 }),
 }))
 
 vi.mock("@/features/video-call/context/GlobalVideoCallProvider", () => ({
@@ -30,6 +38,15 @@ vi.mock("@/store/api/roomsApi", () => ({
     harness.waitingQueueArgs.push({ arg, opts })
     return { data: { pending: [] } }
   },
+  useKickParticipantMutation: () => [vi.fn(), { isLoading: false }],
+  useMuteParticipantMutation: () => [vi.fn(), { isLoading: false }],
+  useAssignRoomCoHostMutation: () => [vi.fn(), { isLoading: false }],
+  useUpdateRoomCoHostMutation: () => [vi.fn(), { isLoading: false }],
+  useRevokeRoomCoHostMutation: () => [vi.fn(), { isLoading: false }],
+  useRestrictChatMutation: () => [vi.fn(), { isLoading: false }],
+  useUnrestrictChatMutation: () => [vi.fn(), { isLoading: false }],
+  useRestrictVoiceMutation: () => [vi.fn(), { isLoading: false }],
+  useUnrestrictVoiceMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
 vi.mock("@livekit/components-react", () => ({
@@ -40,8 +57,14 @@ vi.mock("@livekit/components-react", () => ({
 vi.mock("@/shared/context/LanguageContext", () => ({
   useLanguage: () => ({
     t: {
+      confirm: "Confirm",
       rooms: {
         videoCall: {
+          videoTile: {
+            pinned: "Đã ghim",
+            pinToScreen: "Ghim lên màn hình",
+            unpinFromScreen: "Bỏ ghim khỏi màn hình",
+          },
           participantList: {
             title: "Participants",
             membersTab: "Members",
@@ -51,6 +74,32 @@ vi.mock("@/shared/context/LanguageContext", () => ({
             micOff: "Mic off",
             camOn: "Cam on",
             camOff: "Cam off",
+            viewProfile: "Xem hồ sơ",
+            volume: "Volume",
+            adjustVolume: "Adjust volume",
+            mute: "Mute",
+            unmute: "Unmute",
+            muteCam: "Mute cam",
+            unmuteCam: "Unmute cam",
+            restrictChat: "Restrict chat",
+            unrestrictChat: "Unrestrict chat",
+            restrictVoice: "Restrict voice",
+            unrestrictVoice: "Unrestrict voice",
+            stopScreenShare: "Stop share",
+            kick: "Kick",
+            ban: "Ban",
+            confirmBan: "Ban {name}",
+            confirmKick: "Kick {name}",
+            confirmBanTitle: "Ban",
+            confirmKickTitle: "Kick",
+            confirmRestrictChat: "Restrict chat {name}",
+            confirmUnrestrictChat: "Unrestrict chat {name}",
+            confirmRestrictVoice: "Restrict voice {name}",
+            confirmUnrestrictVoice: "Unrestrict voice {name}",
+            confirmRestrictChatTitle: "Restrict chat",
+            confirmUnrestrictChatTitle: "Unrestrict chat",
+            confirmRestrictVoiceTitle: "Restrict voice",
+            confirmUnrestrictVoiceTitle: "Unrestrict voice",
           },
           network: {
             statusExcellent: "Excellent",
@@ -66,9 +115,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   }),
 }))
 
-vi.mock("./ParticipantActionPopover", () => ({
-  ParticipantActionPopover: ({ children }) => <div>{children}</div>,
-}))
+vi.mock("@/features/co-host/CoHostModal", () => ({ default: () => null }))
 vi.mock("./AdvancedModerationActions", () => ({ default: () => null }))
 vi.mock("./InviteParticipantModal", () => ({ default: () => null }))
 vi.mock("./waiting/WaitingQueueTab", () => ({ default: () => null }))
@@ -85,6 +132,9 @@ describe("ParticipantList ADR-0022", () => {
     harness.coHostArgs = []
     harness.roomStateArgs = []
     harness.waitingQueueArgs = []
+    harness.pinnedParticipantId = null
+    harness.setPinnedParticipantId = vi.fn()
+    harness.togglePinParticipant = undefined
     const pLocal = {
       identity: "7",
       name: "Teacher",
@@ -193,5 +243,149 @@ describe("ParticipantList ADR-0022", () => {
       arg: null,
       opts: { skip: true },
     })
+  })
+})
+
+describe("ParticipantList pinning badge & action popover", () => {
+  let container
+  let root
+
+  const renderWithPin = () => {
+    act(() => {
+      root.render(
+        <VideoTilePinContext.Provider
+          value={{
+            pinnedParticipantId: harness.pinnedParticipantId,
+            setPinnedParticipantId: harness.setPinnedParticipantId,
+            togglePinParticipant: harness.togglePinParticipant,
+          }}
+        >
+          <ParticipantList />
+        </VideoTilePinContext.Provider>,
+      )
+    })
+  }
+
+  beforeEach(() => {
+    harness.coHostArgs = []
+    harness.roomStateArgs = []
+    harness.waitingQueueArgs = []
+    harness.pinnedParticipantId = null
+    harness.setPinnedParticipantId = vi.fn()
+    harness.togglePinParticipant = vi.fn()
+    const pLocal = {
+      identity: "7",
+      name: "Teacher",
+      isLocal: true,
+      isMicrophoneEnabled: true,
+      isCameraEnabled: true,
+      connectionQuality: "excellent",
+      metadata: JSON.stringify({ accountId: 7 }),
+    }
+    const pRemote = {
+      identity: "8",
+      name: "Student",
+      isLocal: false,
+      isMicrophoneEnabled: true,
+      isCameraEnabled: false,
+      connectionQuality: "good",
+      metadata: JSON.stringify({ accountId: 8 }),
+    }
+    harness.context = {
+      apiRoomId: 42,
+      id: "class-42",
+      room: { id: "class-42", creatorId: 7 },
+      lkRoom: {
+        localParticipant: pLocal,
+        remoteParticipants: new Map([["8", pRemote]]),
+        on: vi.fn(),
+        off: vi.fn(),
+      },
+      user: { accountId: 7 },
+      isHost: true,
+      micOn: true,
+      cameraOn: true,
+      restrictionByAccountId: {},
+      participants: [pLocal, pRemote],
+    }
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it("renders participant-pinned-badge only on the pinned remote participant", () => {
+    harness.pinnedParticipantId = null
+    renderWithPin()
+    expect(
+      container.querySelector('[data-testid="participant-pinned-badge"]'),
+    ).toBeNull()
+
+    harness.pinnedParticipantId = "8"
+    renderWithPin()
+    const badges = container.querySelectorAll(
+      '[data-testid="participant-pinned-badge"]',
+    )
+    expect(badges).toHaveLength(1)
+    expect(badges[0].closest("li")?.textContent).toContain("Student")
+  })
+
+  it('opens action popover for a remote participant with "Ghim lên màn hình" and calls togglePinParticipant', () => {
+    harness.pinnedParticipantId = null
+    renderWithPin()
+
+    const remoteTrigger = Array.from(
+      container.querySelectorAll('[role="button"][aria-haspopup="true"]'),
+    ).find((el) => el.textContent.includes("Student"))
+    expect(remoteTrigger).toBeTruthy()
+
+    act(() => {
+      remoteTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    const portal = document.body.querySelector("[data-popover-portal]")
+    expect(portal).not.toBeNull()
+    const pinMenuItem = Array.from(portal.querySelectorAll("button, div")).find(
+      (el) => el.textContent.trim() === "Ghim lên màn hình",
+    )
+    expect(pinMenuItem).toBeTruthy()
+
+    act(() => {
+      pinMenuItem.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(harness.togglePinParticipant).toHaveBeenCalledWith("8")
+  })
+
+  it('shows "Bỏ ghim khỏi màn hình" when already pinned and calls setPinnedParticipantId(null) when togglePinParticipant is absent', () => {
+    harness.pinnedParticipantId = "8"
+    harness.togglePinParticipant = undefined
+    renderWithPin()
+
+    const remoteTrigger = Array.from(
+      container.querySelectorAll('[role="button"][aria-haspopup="true"]'),
+    ).find((el) => el.textContent.includes("Student"))
+    expect(remoteTrigger).toBeTruthy()
+
+    act(() => {
+      remoteTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    const portal = document.body.querySelector("[data-popover-portal]")
+    expect(portal).not.toBeNull()
+    const unpinMenuItem = Array.from(
+      portal.querySelectorAll("button, div"),
+    ).find((el) => el.textContent.trim() === "Bỏ ghim khỏi màn hình")
+    expect(unpinMenuItem).toBeTruthy()
+
+    act(() => {
+      unpinMenuItem.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(harness.setPinnedParticipantId).toHaveBeenCalledWith(null)
   })
 })

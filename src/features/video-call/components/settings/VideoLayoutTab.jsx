@@ -3,6 +3,12 @@ import { Sparkles, LayoutGrid } from "lucide-react"
 import Switch from "@/shared/components/ui/inputs/Switch"
 import Slider from "@/shared/components/ui/Slider"
 import {
+  MIN_MAX_TILES,
+  MAX_MAX_TILES,
+  DEFAULT_MAX_TILES,
+  clampMaxTiles,
+} from "@/features/video-call/utils/layoutConfig"
+import {
   LayoutIconAuto,
   LayoutIconGrid,
   LayoutIconSpotlight,
@@ -13,11 +19,12 @@ const VideoLayoutTab = ({
   changeLayoutT = {},
   layoutMode = "auto",
   setLayoutMode,
-  maxTiles = 16,
+  maxTiles = DEFAULT_MAX_TILES,
   setMaxTiles,
   hideEmptyTiles = false,
   setHideEmptyTiles,
 }) => {
+  const displayMaxTiles = clampMaxTiles(maxTiles)
   return (
     <div className="flex flex-col text-[#3C4043] dark:text-[#E5E5E5]">
       <div className="flex flex-col gap-3 mb-6">
@@ -142,18 +149,20 @@ const VideoLayoutTab = ({
             </span>
           </div>
           <span className="text-sm font-semibold text-[#1A73E8] dark:text-[#8AB4F8] bg-blue-50 dark:bg-[#8AB4F8]/15 px-2.5 py-0.5 rounded-md min-w-[32px] text-center">
-            {maxTiles}
+            {displayMaxTiles}
           </span>
         </div>
         <div className="flex items-center gap-4">
           <LayoutGrid size={20} className="text-gray-500 dark:text-[#AAAAAA] shrink-0" />
           <div className="flex-1 px-1">
             <Slider
-              value={maxTiles}
-              min={4}
-              max={49}
+              value={displayMaxTiles}
+              min={MIN_MAX_TILES}
+              max={MAX_MAX_TILES}
               step={1}
-              onChange={(e) => setMaxTiles?.(Number(e.target.value))}
+              onChange={(e) =>
+                setMaxTiles?.(clampMaxTiles(Number(e.target.value)))
+              }
             />
           </div>
         </div>

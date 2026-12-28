@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { useContext, useEffect, useMemo, useRef } from "react"
 import {
   AnimatePresence,
   motion as Motion,
@@ -8,6 +8,8 @@ import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import OverflowTile from "../OverflowTile"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
+import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { M3_MOTION } from "@/shared/constants/motion"
 
 const NormalVideoLayout = ({
@@ -16,7 +18,13 @@ const NormalVideoLayout = ({
   handleTileClick,
   totalItems,
   maxTiles,
+  onExpandScreenShare = null,
 }) => {
+  const pinContext = useContext(VideoTilePinContext)
+  const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
+  const pausedCameraIds = pinContext?.pausedCameraIds ?? null
+  const { reportLayoutSubscriptionState } = useGlobalVideoCall()
+
   const prefersReducedMotion = useReducedMotion()
   const isLowCore =
     typeof navigator !== "undefined" &&
@@ -53,7 +61,39 @@ const NormalVideoLayout = ({
   const { visibleItems, overflowItems, overflowCount } = useGridParticipants(
     allItems,
     maxTiles,
+    { pinnedParticipantId, pausedCameraIds },
   )
+
+  const visibleParticipantIds = useMemo(() => {
+    const seen = new Set()
+    const ids = []
+    for (const item of visibleItems) {
+      if (
+        item.type === "video" &&
+        item.data &&
+        !item.data.isLocal &&
+        item.data.identity &&
+        !seen.has(item.data.identity)
+      ) {
+        seen.add(item.data.identity)
+        ids.push(item.data.identity)
+      }
+    }
+    return ids
+  }, [visibleItems])
+
+  const visibleKey = visibleParticipantIds.join("\u0000")
+  const lastReportedKeyRef = useRef(null)
+
+  useEffect(() => {
+    if (lastReportedKeyRef.current === visibleKey) return
+    lastReportedKeyRef.current = visibleKey
+    reportLayoutSubscriptionState?.({
+      visibleParticipantIds,
+      spotlightParticipantId: null,
+      isStripCollapsed: false,
+    })
+  }, [reportLayoutSubscriptionState, visibleKey, visibleParticipantIds])
 
   const isClickable = totalItems >= 2
   const videoClickHandlers = useMemo(() => {
@@ -104,6 +144,7 @@ const NormalVideoLayout = ({
             isLocal={item.data.participant?.isLocal}
             readOnly
             onClick={screenClickHandlers.get(item.key)}
+            onExpandFocus={onExpandScreenShare}
           />
         </Motion.div>
       )
@@ -134,14 +175,15 @@ const NormalVideoLayout = ({
     if (displayCount === 2)
       return "grid grid-cols-1 sm:grid-cols-2 grid-rows-2 sm:grid-rows-1"
     if (displayCount === 3)
-      return "grid grid-cols-1 sm:grid-cols-3 grid-rows-3 sm:grid-rows-1"
+      return "grid grid-cols-2 sm:grid-cols-3 grid-rows-2 sm:grid-rows-1"
     if (displayCount === 4) return "grid grid-cols-2 grid-rows-2"
     if (displayCount <= 6)
       return "grid grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2"
-    if (displayCount <= 9) return "grid grid-cols-3 grid-rows-3"
+    if (displayCount <= 9)
+      return "grid grid-cols-2 sm:grid-cols-3 grid-rows-2 sm:grid-rows-3"
     if (displayCount <= 12)
-      return "grid grid-cols-3 sm:grid-cols-4 grid-rows-4 sm:grid-rows-3"
-    return "grid grid-cols-4 grid-rows-4"
+      return "grid grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-3"
+    return "grid grid-cols-2 sm:grid-cols-4 grid-rows-4"
   }
 
   return (

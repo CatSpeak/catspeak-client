@@ -109,6 +109,13 @@ import {
 import { isAuthorizedModerationSender } from "@/features/video-call/utils/moderationAuth"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
 import { formatScreenShareTakeoverMessage } from "@/features/video-call/utils/screenShareTakeover"
+import {
+  LAYOUT_MODES,
+  readLayoutSettingsFromStorage,
+  writeLayoutSettingsToStorage,
+  clampMaxTiles,
+  getDefaultLayoutMode,
+} from "@/features/video-call/utils/layoutConfig"
 
 const roomParticipantsList = (draft) =>
   Array.isArray(draft) ? draft : Array.isArray(draft?.data) ? draft.data : null
@@ -264,67 +271,85 @@ const GlobalCallContent = ({
     eyeBrighten: 0,
     teethWhiten: 0,
   })
-  const [layoutMode, setLayoutMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem("catspeak_video_layout_settings")
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        const validModes = ["auto", "grid", "spotlight", "sidebar"]
-        if (parsed.layoutMode && validModes.includes(parsed.layoutMode)) {
-          return parsed.layoutMode
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-    return "grid"
-  })
-  const [maxTiles, setMaxTiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem("catspeak_video_layout_settings")
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (parsed.maxTiles) {
-          const val = Number(parsed.maxTiles)
-          if (!isNaN(val) && val >= 4 && val <= 49) {
-            return val
-          }
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-    return 9
-  })
-  const [screenShareVideoMode, setScreenShareVideoMode] = useState(false)
-  const [hideEmptyTiles, setHideEmptyTiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem("catspeak_video_layout_settings")
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (typeof parsed.hideEmptyTiles === "boolean")
-          return parsed.hideEmptyTiles
-      }
-    } catch {
-      /* ignore */
-    }
-    return false
-  })
+  const [layoutSettings, setLayoutSettings] = useState(() =>
+    readLayoutSettingsFromStorage(mediaFlags),
+  )
+  const layoutSettingsRef = useRef(layoutSettings)
+  layoutSettingsRef.current = layoutSettings
+  const mediaFlagsRef = useRef(mediaFlags)
+  mediaFlagsRef.current = mediaFlags
+  const { layoutMode, maxTiles, hideEmptyTiles } = layoutSettings
 
-  useEffect(() => {
-    try {
-      const settings = { layoutMode, maxTiles, hideEmptyTiles }
-      localStorage.setItem(
-        "catspeak_video_layout_settings",
-        JSON.stringify(settings),
-      )
-    } catch (e) {
-      console.error("Failed to save layout settings", e)
+  const setLayoutMode = useCallback((nextOrUpdater) => {
+    const prev = layoutSettingsRef.current
+    const rawNext =
+      typeof nextOrUpdater === "function"
+        ? nextOrUpdater(prev.layoutMode)
+        : nextOrUpdater
+    const normalized =
+      typeof rawNext === "string" ? rawNext.trim().toLowerCase() : ""
+    const nextMode = LAYOUT_MODES.includes(normalized)
+      ? normalized
+      : getDefaultLayoutMode(mediaFlagsRef.current)
+    const next = {
+      ...prev,
+      layoutMode: nextMode,
     }
-  }, [layoutMode, maxTiles, hideEmptyTiles])
+    layoutSettingsRef.current = next
+    setLayoutSettings(next)
+    writeLayoutSettingsToStorage({
+      layoutMode: next.layoutMode,
+      maxTiles: next.maxTiles,
+      hideEmptyTiles: next.hideEmptyTiles,
+    })
+  }, [])
+
+  const setMaxTiles = useCallback((nextOrUpdater) => {
+    const prev = layoutSettingsRef.current
+    const rawNext =
+      typeof nextOrUpdater === "function"
+        ? nextOrUpdater(prev.maxTiles)
+        : nextOrUpdater
+    const next = {
+      ...prev,
+      maxTiles: clampMaxTiles(rawNext),
+    }
+    layoutSettingsRef.current = next
+    setLayoutSettings(next)
+    writeLayoutSettingsToStorage({
+      layoutMode: next.layoutMode,
+      maxTiles: next.maxTiles,
+      hideEmptyTiles: next.hideEmptyTiles,
+    })
+  }, [])
+
+  const setHideEmptyTiles = useCallback((nextOrUpdater) => {
+    const prev = layoutSettingsRef.current
+    const rawNext =
+      typeof nextOrUpdater === "function"
+        ? nextOrUpdater(prev.hideEmptyTiles)
+        : nextOrUpdater
+    const next = {
+      ...prev,
+      hideEmptyTiles: Boolean(rawNext),
+    }
+    layoutSettingsRef.current = next
+    setLayoutSettings(next)
+    writeLayoutSettingsToStorage({
+      layoutMode: next.layoutMode,
+      maxTiles: next.maxTiles,
+      hideEmptyTiles: next.hideEmptyTiles,
+    })
+  }, [])
+
+  const [screenShareVideoMode, setScreenShareVideoMode] = useState(false)
 
   // Ticket 02: participant the user pinned (spotlight) for the capped profile
   const [pinnedParticipantId, setPinnedParticipantId] = useState(null)
+  const togglePinParticipant = useCallback((identity) => {
+    if (!identity) return
+    setPinnedParticipantId((prev) => (prev === identity ? null : identity))
+  }, [])
 
   // ── LiveKit hooks & Device Selection ──
   const lkRoom = useMaybeRoomContext() ?? null
@@ -929,6 +954,65 @@ const GlobalCallContent = ({
     return match?.identity ?? null
   }, [allParticipants, roomData?.creatorId, roomData?.teacherId, roomData?.instructorId])
 
+  const [mainLayoutSubState, setMainLayoutSubState] = useState({
+    visibleParticipantIds: null,
+    spotlightParticipantId: null,
+    isStripCollapsed: false,
+  })
+  const mainLayoutSubKeyRef = useRef("")
+  const [pipLayoutSubState, setPipLayoutSubState] = useState(null)
+  const pipLayoutSubKeyRef = useRef("")
+  const reportLayoutSubscriptionState = useCallback((payload = {}) => {
+    const safePayload = payload && typeof payload === "object" ? payload : {}
+    const isPipSource = safePayload.source === "pip"
+    if (isPipSource && safePayload.clear === true) {
+      pipLayoutSubKeyRef.current = ""
+      setPipLayoutSubState((prev) => (prev === null ? prev : null))
+      return
+    }
+
+    const ids = Array.isArray(safePayload.visibleParticipantIds)
+      ? safePayload.visibleParticipantIds.filter(
+          (id) => typeof id === "string" && id.length > 0,
+        )
+      : null
+    const normalizedSpotlight = safePayload.spotlightParticipantId ?? null
+    const normalizedCollapsed = Boolean(safePayload.isStripCollapsed)
+    const key = JSON.stringify([ids, normalizedSpotlight, normalizedCollapsed])
+    const targetKeyRef = isPipSource ? pipLayoutSubKeyRef : mainLayoutSubKeyRef
+    if (targetKeyRef.current === key) return
+    targetKeyRef.current = key
+
+    const nextState = {
+      visibleParticipantIds: ids,
+      spotlightParticipantId: normalizedSpotlight,
+      isStripCollapsed: normalizedCollapsed,
+    }
+    if (isPipSource) {
+      setPipLayoutSubState(nextState)
+    } else {
+      setMainLayoutSubState(nextState)
+    }
+  }, [])
+
+  const activeLayoutSubState =
+    isPiP && pipLayoutSubState ? pipLayoutSubState : mainLayoutSubState
+
+  const raisedHandIds = useMemo(() => {
+    if (!Array.isArray(allParticipants) || allParticipants.length === 0) {
+      return []
+    }
+    const ids = []
+    for (const p of allParticipants) {
+      if (!p || typeof p.identity !== "string" || !p.identity) continue
+      const meta = parseMetadata(p.metadata)
+      if (meta?.handRaised === true) {
+        ids.push(p.identity)
+      }
+    }
+    return ids
+  }, [allParticipants])
+
   // Ticket 02: cap remote video subscriptions for standard (foreign) profiles
   const subscriptionPolicyState = useSubscriptionPolicy({
     room: lkRoom,
@@ -937,6 +1021,15 @@ const GlobalCallContent = ({
     pinnedParticipantId,
     primaryParticipantId:
       screenShareState.presenterId ?? hostParticipantIdentity ?? null,
+    visibleParticipantIds: activeLayoutSubState.visibleParticipantIds,
+    spotlightParticipantId: activeLayoutSubState.spotlightParticipantId,
+    isStripCollapsed: activeLayoutSubState.isStripCollapsed,
+    hostParticipantId: hostParticipantIdentity,
+    presenterParticipantId: screenShareState.presenterId ?? null,
+    raisedHandIds,
+    isDataSaver: false,
+    isInAppPiP: Boolean(isPiP),
+    enforceRoomSizeGuard: true,
   })
 
   const uplinkMetricsRef = useRef(EMPTY_UPLINK_STATS)
@@ -988,7 +1081,7 @@ const GlobalCallContent = ({
   const hasBeauty = Object.values(beautyOptions).some(
     (value) => typeof value === "number" && value > 0,
   )
-  const hasVirtualBg = Boolean(videoCallState?.hasVideoEffects && !hasBeauty)
+  const hasVirtualBg = Boolean(videoCallState?.hasVirtualBg)
   const callTelemetry = useCallTelemetry({
     room: lkRoom,
     sessionId: callInfo?.sessionId || localMetadata?.sessionId,
@@ -2176,6 +2269,7 @@ const GlobalCallContent = ({
       setMaxTiles,
       hideEmptyTiles,
       setHideEmptyTiles,
+      reportLayoutSubscriptionState,
 
       deviceSelection,
       showRoomSettings,
@@ -2267,6 +2361,7 @@ const GlobalCallContent = ({
       roomHighQuality,
       maxTiles,
       hideEmptyTiles,
+      reportLayoutSubscriptionState,
       deviceSelection,
       showRoomSettings,
       activeSettingsTab,
@@ -2285,8 +2380,19 @@ const GlobalCallContent = ({
   useEffect(() => () => onClear?.(), [onClear])
 
   const pinContextValue = useMemo(
-    () => ({ pinnedParticipantId, setPinnedParticipantId }),
-    [pinnedParticipantId],
+    () => ({
+      pinnedParticipantId,
+      setPinnedParticipantId,
+      togglePinParticipant,
+      pausedCameraIds: subscriptionPolicyState.pausedCameraIds,
+      pauseReason: subscriptionPolicyState.pauseReason,
+    }),
+    [
+      pinnedParticipantId,
+      togglePinParticipant,
+      subscriptionPolicyState.pausedCameraIds,
+      subscriptionPolicyState.pauseReason,
+    ],
   )
 
   const [uplinkBannerDismissed, setUplinkBannerDismissed] = useState(false)

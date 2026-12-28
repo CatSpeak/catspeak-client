@@ -523,6 +523,7 @@ export const useCombinedProcessor = ({
     switchBeauty,
     processorStatus,
     hasVideoEffects: needsProcessor,
+    hasVirtualBg: Boolean(activeBackgroundUrl),
     disableAllEffects,
   }
 }

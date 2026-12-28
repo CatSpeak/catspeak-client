@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useContext } from "react"
 import { useSelector } from "react-redux"
 import {
   MoreVertical,
@@ -13,6 +13,8 @@ import {
   MessageSquareOff,
   Mic,
   User,
+  Pin,
+  PinOff,
 } from "lucide-react"
 import MenuItem from "@/shared/components/ui/MenuItem"
 import { toast } from "react-hot-toast"
@@ -21,6 +23,7 @@ import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import Slider from "@/shared/components/ui/Slider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import {
   isRoomHost,
   isClassOrCustom,
@@ -215,6 +218,11 @@ export const ParticipantActionPopover = ({
     isHost: isCurrentHostFromContext,
     restrictionByAccountId,
   } = useVideoCallContext()
+  const {
+    pinnedParticipantId,
+    setPinnedParticipantId,
+    togglePinParticipant,
+  } = useContext(VideoTilePinContext) || {}
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isCurrentHost =
     isCurrentHostFromContext || isRoomHost(room, user?.accountId)
@@ -247,6 +255,25 @@ export const ParticipantActionPopover = ({
   )
   const participantName =
     participant?.name || participant?.identity || String(targetAccountId ?? "")
+
+  const pinIdentity = participant?.identity ?? targetAccountId ?? null
+  const isPinned =
+    pinnedParticipantId != null &&
+    pinIdentity != null &&
+    String(pinnedParticipantId) === String(pinIdentity)
+  const canPin =
+    !participant?.isLocal &&
+    pinIdentity != null &&
+    (typeof togglePinParticipant === "function" ||
+      typeof setPinnedParticipantId === "function")
+  const handleTogglePin = () => {
+    setPopoverOpen(false)
+    if (typeof togglePinParticipant === "function") {
+      togglePinParticipant(pinIdentity)
+    } else {
+      setPinnedParticipantId?.(isPinned ? null : pinIdentity)
+    }
+  }
 
   // Ticket 02: only offer the action that matches the target's current state,
   // so "restrict" does not sit next to "unrestrict" for the same channel.
@@ -517,7 +544,21 @@ export const ParticipantActionPopover = ({
         />
       )}
 
-      {targetAccountId && (
+      {canPin && (
+        <MenuItem
+          onClick={handleTogglePin}
+          icon={isPinned ? <PinOff size={20} /> : <Pin size={20} />}
+          label={
+            isPinned
+              ? t?.rooms?.videoCall?.videoTile?.unpinFromScreen ||
+                "Bỏ ghim khỏi màn hình"
+              : t?.rooms?.videoCall?.videoTile?.pinToScreen ||
+                "Ghim lên màn hình"
+          }
+        />
+      )}
+
+      {(targetAccountId || canPin) && (
         <div className="border-t border-border dark:border-[#3F3F3F] my-[2px]" />
       )}
 

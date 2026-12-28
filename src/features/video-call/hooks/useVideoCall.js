@@ -29,6 +29,7 @@ export const useVideoCall = (t, processorOptions = {}) => {
     switchBeauty,
     processorStatus,
     hasVideoEffects,
+    hasVirtualBg,
     disableAllEffects,
   } = useCombinedProcessor(processorOptions)
 
@@ -94,6 +95,7 @@ export const useVideoCall = (t, processorOptions = {}) => {
       switchBeauty,
       processorStatus,
       hasVideoEffects,
+      hasVirtualBg,
       disableAllEffects,
     }),
     [
@@ -108,6 +110,7 @@ export const useVideoCall = (t, processorOptions = {}) => {
       switchBeauty,
       processorStatus,
       hasVideoEffects,
+      hasVirtualBg,
       disableAllEffects,
     ],
   )

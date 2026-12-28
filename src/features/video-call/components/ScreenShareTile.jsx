@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react"
 import {
   MonitorUp,
   Maximize,
+  Maximize2,
   Minimize,
   Volume2,
   VolumeX,
@@ -46,7 +47,7 @@ import AnnotationToolbar from "./annotation/AnnotationToolbar"
  * `readOnly` is the default so grid/sidebar/PiP copies can show annotations
  * but never take pointer input; the spotlight pass sets it to false.
  *
- * @param {{ trackRef: import('@livekit/components-react').TrackReferenceOrPlaceholder, presenterDisplayName: string, isLocal: boolean, readOnly?: boolean }} props
+ * @param {{ trackRef: import('@livekit/components-react').TrackReferenceOrPlaceholder, presenterDisplayName: string, isLocal: boolean, readOnly?: boolean, onExpandFocus?: (() => void) | null }} props
  */
 const ScreenShareTile = ({
   trackRef,
@@ -54,6 +55,7 @@ const ScreenShareTile = ({
   isLocal,
   onClick,
   readOnly = true,
+  onExpandFocus = null,
 }) => {
   const containerRef = useRef(null)
   const videoRef = useRef(null)
@@ -379,6 +381,9 @@ const ScreenShareTile = ({
         () => presenterDisplayName,
       ) || `${presenterDisplayName}'s screen`
   const annotationCopy = t.rooms?.videoCall?.annotation ?? {}
+  const expandFocusLabel =
+    t?.rooms?.videoCall?.changeLayout?.expandScreenShare ||
+    "Phóng to màn hình chia sẻ"
 
   const isMuted = volume <= 0.001
 
@@ -503,6 +508,25 @@ const ScreenShareTile = ({
           {annotationCopy.overlayUnavailable ||
             "Could not open the full-screen overlay."}
         </div>
+      )}
+
+      {typeof onExpandFocus === "function" && !isPiP && !isFullscreen && (
+        <button
+          type="button"
+          data-testid="screenshare-expand-focus"
+          onClick={(e) => {
+            e.stopPropagation()
+            onExpandFocus()
+          }}
+          aria-label={expandFocusLabel}
+          title={expandFocusLabel}
+          className={`pointer-events-auto absolute right-2 top-2 z-20 inline-flex h-10 min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border border-white/15 bg-neutral-900/90 text-xs font-medium text-white shadow-sm transition-colors hover:bg-neutral-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+            hasRoomForLabelText ? "px-3" : "w-10 px-0"
+          }`}
+        >
+          <Maximize2 size={15} aria-hidden="true" />
+          {hasRoomForLabelText && <span>{expandFocusLabel}</span>}
+        </button>
       )}
 
       {desktopOverlay.suppressed &&
