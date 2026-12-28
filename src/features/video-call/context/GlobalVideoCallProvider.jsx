@@ -13,8 +13,8 @@ import { ConnectionState, RoomEvent, Track } from "livekit-client"
 import { useSidePanelState } from "@/features/video-call/hooks/useSidePanelState"
 import { leaveCall } from "@/store/slices/videoCallSlice"
 import {
+  normalizeMediaFlags,
   resolveCallPolicy,
-  supportsVp9Encoding,
 } from "@/features/video-call/utils/callPolicy"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
 import {
@@ -371,7 +371,10 @@ export const GlobalVideoCallProvider = ({ children }) => {
     typeof window !== "undefined" &&
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
-  const vp9Supported = useMemo(() => supportsVp9Encoding(), [])
+  const mediaFlags = useMemo(
+    () => normalizeMediaFlags(callInfo?.mediaFlags),
+    [callInfo?.mediaFlags],
+  )
 
   const callPolicy = useMemo(
     () =>
@@ -380,14 +383,14 @@ export const GlobalVideoCallProvider = ({ children }) => {
         callInfo?.highQuality ?? false,
         {
           isMobile: isMobileDevice,
-          vp9Supported,
+          mediaFlags,
         },
       ),
     [
       callInfo?.egressProfile,
       callInfo?.highQuality,
       isMobileDevice,
-      vp9Supported,
+      mediaFlags,
     ],
   )
 
@@ -395,9 +398,13 @@ export const GlobalVideoCallProvider = ({ children }) => {
     () =>
       buildRoomOptions(callPolicy, {
         isMobile: isMobileDevice,
-        vp9Supported,
       }),
-    [callPolicy, isMobileDevice, vp9Supported],
+    [callPolicy, isMobileDevice],
+  )
+
+  const connectOptions = useMemo(
+    () => ({ subscriberAllowPause: mediaFlags.subscriberAllowPause !== false }),
+    [mediaFlags.subscriberAllowPause],
   )
 
   return (
@@ -423,6 +430,7 @@ export const GlobalVideoCallProvider = ({ children }) => {
           video={false}
           className="contents"
           options={roomOptions}
+          connectOptions={connectOptions}
           onDisconnected={handleRoomDisconnected}
           onError={handleRoomError}
         >

@@ -633,6 +633,8 @@ export default {
         "Weak upload connection — your outgoing video quality was lowered.",
       downlinkNotice:
         "Weak download connection — incoming video quality was reduced to keep audio smooth.",
+      vpnWarpHint:
+        "If you are using a VPN or WARP, try turning it off to reduce lag.",
     },
     screenShareMode: {
       slidesLabel: "Slides (8 fps)",

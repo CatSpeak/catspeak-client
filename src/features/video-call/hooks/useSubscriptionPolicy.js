@@ -201,6 +201,9 @@ export const useSubscriptionPolicy = ({
 
       const quality = VIDEO_QUALITY_VALUES[decision.quality]
       if (quality !== undefined) {
+        // Explicitly pin resolved qualities (including HIGH for the healthy
+        // 2-layer VP8 screen share on HiDPI displays) instead of resetting to
+        // adaptive.
         if (publication.videoQuality !== quality) {
           publication.setVideoQuality(quality)
         }

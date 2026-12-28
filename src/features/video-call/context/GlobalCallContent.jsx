@@ -83,8 +83,9 @@ import {
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
 import {
+  LARGE_ROOM_PARTICIPANT_THRESHOLD,
+  normalizeMediaFlags,
   resolveCallPolicy,
-  supportsVp9Encoding,
 } from "@/features/video-call/utils/callPolicy"
 import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import {
@@ -161,6 +162,10 @@ const GlobalCallContent = ({
   )
   const currentRoomId = apiRoomId ?? urlRoomId
   const isAISession = callInfo?.isAISession ?? false
+  const mediaFlags = useMemo(
+    () => normalizeMediaFlags(callInfo?.mediaFlags),
+    [callInfo?.mediaFlags],
+  )
 
   // ── Ticket 02: chat/voice restriction state ──
   // Fetched on join (and refreshed when moderation changes) so late joiners see
@@ -280,6 +285,8 @@ const GlobalCallContent = ({
   const [activeSettingsTab, setActiveSettingsTab] = useState("audio-video")
 
   const allParticipants = useLiveKitParticipants(lkRoom)
+  const participantCount = allParticipants.length
+  const isLargeRoom = participantCount > LARGE_ROOM_PARTICIPANT_THRESHOLD
   const localPart = useLocalParticipant()
   const localParticipant = localPart?.localParticipant ?? null
 
@@ -810,14 +817,23 @@ const GlobalCallContent = ({
     coHost: liveCoHost,
     allowStudentShare,
     screenShareVideoMode,
+    participantCount,
     t,
   })
 
   const isMobileDevice =
     typeof window !== "undefined" &&
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-  const vp9Supported = useMemo(() => supportsVp9Encoding(), [])
   const isLocalScreenSharing = Boolean(screenShareState.isLocalScreenShare)
+  const presenterId = screenShareState.presenterId
+  const isPresenter = Boolean(
+    isHostUser ||
+      isLocalScreenSharing ||
+      (presenterId && String(presenterId) === String(user?.accountId)) ||
+      (presenterId &&
+        localParticipant?.identity != null &&
+        String(presenterId) === String(localParticipant.identity)),
+  )
 
   const uplinkGuard = useUplinkGuard({
     room: lkRoom,
@@ -826,6 +842,7 @@ const GlobalCallContent = ({
     hasVideoEffects: videoCallState.hasVideoEffects,
     screenShareVideoMode,
     disableVideoEffects: videoCallState.disableAllEffects,
+    isLargeRoom,
   })
 
   useBroadcastLocalNetworkQuality(lkRoom)
@@ -847,16 +864,20 @@ const GlobalCallContent = ({
       resolveCallPolicy(callInfo?.egressProfile, roomHighQuality, {
         isScreenSharing: isLocalScreenSharing,
         isMobile: isMobileDevice,
-        vp9Supported,
         screenShareVideoMode,
+        participantCount,
+        isPresenter,
+        mediaFlags,
       }),
     [
       callInfo?.egressProfile,
       roomHighQuality,
       isLocalScreenSharing,
       isMobileDevice,
-      vp9Supported,
       screenShareVideoMode,
+      participantCount,
+      isPresenter,
+      mediaFlags,
     ],
   )
 
@@ -889,16 +910,13 @@ const GlobalCallContent = ({
   useEffect(() => {
     if (!lkRoom || !localParticipant) return
 
-    const preset = VideoPresets[callPolicy.publish.cameraPreset]
-    if (!preset?.resolution) return
-
     const { videoCaptureDefaults, publishDefaults } = buildRoomOptions(
       callPolicy,
       {
         isMobile: isMobileDevice,
         isScreenSharing: isLocalScreenSharing,
         screenShareVideoMode,
-        vp9Supported,
+        participantCount,
       },
     )
 
@@ -936,21 +954,6 @@ const GlobalCallContent = ({
         /* ignore readonly contentHint */
       }
     }
-
-    const publication = localParticipant.getTrackPublication(
-      Track.Source.Camera,
-    )
-    const track = publication?.videoTrack
-    if (!track?.restartTrack || publication?.isMuted) return
-
-    const settings = track.mediaStreamTrack?.getSettings?.()
-    if (
-      settings?.width === preset.resolution.width &&
-      settings?.height === preset.resolution.height
-    ) {
-      return
-    }
-    track.restartTrack({ resolution: preset.resolution }).catch(() => {})
   }, [
     lkRoom,
     localParticipant,
@@ -958,9 +961,74 @@ const GlobalCallContent = ({
     isMobileDevice,
     isLocalScreenSharing,
     screenShareVideoMode,
-    vp9Supported,
+    participantCount,
     uplinkGuard.tier,
   ])
+
+  // Resize the local camera only on an actual capture-preset transition
+  // (e.g. h720 <-> h360). Never keyed on callPolicy identity, screen-share
+  // mode or uplink tier, and never retried for an already-attempted preset on
+  // the same physical track.
+  const cameraPreset = callPolicy.publish.cameraPreset
+  const lastCameraPresetRef = useRef(cameraPreset)
+  const attemptedPresetsByTrackRef = useRef(new Map())
+  useEffect(() => {
+    const previousPreset = lastCameraPresetRef.current
+    lastCameraPresetRef.current = cameraPreset
+    if (!lkRoom || !localParticipant) return
+    if (previousPreset === cameraPreset) return
+
+    const publication = localParticipant.getTrackPublication?.(
+      Track.Source.Camera,
+    )
+    const localVideoTrack = publication?.videoTrack
+    const mediaStreamTrack = localVideoTrack?.mediaStreamTrack
+    if (!localVideoTrack || !mediaStreamTrack) return
+
+    const trackKey =
+      mediaStreamTrack.id || localVideoTrack.sid || "camera"
+    let attempted = attemptedPresetsByTrackRef.current.get(trackKey)
+    if (!attempted) {
+      attempted = new Set()
+      attemptedPresetsByTrackRef.current.set(trackKey, attempted)
+    }
+    if (attempted.has(cameraPreset)) return
+    attempted.add(cameraPreset)
+
+    const targetResolution =
+      VideoPresets[cameraPreset]?.resolution ?? VideoPresets.h720.resolution
+
+    const resizeCamera = async () => {
+      if (typeof mediaStreamTrack.applyConstraints === "function") {
+        try {
+          await mediaStreamTrack.applyConstraints({
+            width: { ideal: targetResolution.width },
+            height: { ideal: targetResolution.height },
+          })
+          return
+        } catch {
+          /* fall through to restartTrack */
+        }
+      }
+      if (typeof localVideoTrack.restartTrack !== "function") return
+      const settings =
+        typeof mediaStreamTrack.getSettings === "function"
+          ? mediaStreamTrack.getSettings()
+          : {}
+      const restartOpts = {
+        resolution: targetResolution,
+        ...(settings?.deviceId ? { deviceId: settings.deviceId } : {}),
+        ...(settings?.facingMode ? { facingMode: settings.facingMode } : {}),
+      }
+      try {
+        await localVideoTrack.restartTrack(restartOpts)
+      } catch {
+        /* capped or non-16:9 webcam — attempted set prevents retries */
+      }
+    }
+
+    resizeCamera()
+  }, [lkRoom, localParticipant, cameraPreset])
   const watchTogether = useWatchTogether({
     sessionId,
     isHost: isHostUser,
@@ -1981,13 +2049,25 @@ const GlobalCallContent = ({
                       }`}
                       aria-hidden="true"
                     />
-                    <span className="font-medium leading-snug">
-                      {uplinkGuard.cameraAutoPaused
-                        ? banners.cameraAutoPaused ||
-                          "Camera was paused to keep your audio and screen share stable."
-                        : banners.uplinkNotice ||
-                          "Weak upload connection — your outgoing video quality was lowered."}
-                    </span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-medium leading-snug">
+                        {uplinkGuard.cameraAutoPaused
+                          ? banners.cameraAutoPaused ||
+                            "Camera was paused to keep your audio and screen share stable."
+                          : banners.uplinkNotice ||
+                            "Weak upload connection — your outgoing video quality was lowered."}
+                      </span>
+                      {(uplinkGuard.cameraAutoPaused ||
+                        (uplinkGuard.tier ?? 0) >= 2) && (
+                        <span
+                          data-testid="banner-vpn-warp-hint"
+                          className="mt-0.5 text-[11px] font-normal leading-snug opacity-80"
+                        >
+                          {banners.vpnWarpHint ||
+                            "If you are using a VPN or WARP, try turning it off to reduce lag."}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     {uplinkGuard.cameraAutoPaused ? (

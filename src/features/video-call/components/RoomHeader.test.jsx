@@ -125,6 +125,12 @@ describe("RoomHeader & NetworkStatusPopover", () => {
     expect(
       popover.querySelector('[data-testid="network-rtt-value"]').textContent,
     ).toBe("145 ms")
+    expect(
+      popover.querySelector('[data-testid="network-vpn-warp-hint"]'),
+    ).not.toBeNull()
+    expect(popover.textContent).toContain(
+      "If you are using a VPN or WARP, try turning it off to reduce lag.",
+    )
 
     const buttons = Array.from(popover.querySelectorAll("button"))
     const disableBtn = buttons.find((b) =>

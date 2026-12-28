@@ -4,7 +4,11 @@ import {
   VideoPreset,
   VideoPresets,
 } from "livekit-client"
-import { supportsVp9Encoding } from "./callPolicy"
+import {
+  LARGE_ROOM_PARTICIPANT_THRESHOLD,
+  normalizeCameraCodec,
+  resolveScreenShareProfile,
+} from "./callPolicy"
 
 /**
  * Maps an egress call policy to LiveKit RoomOptions.
@@ -20,33 +24,45 @@ export function buildRoomOptions(
     isMobile = false,
     isScreenSharing = false,
     screenShareVideoMode = false,
-    vp9Supported = supportsVp9Encoding(),
+    participantCount = 0,
   } = {},
 ) {
-  const effectiveSimulcast = Boolean(simulcast)
-  const scalabilityMode = vp9Supported
-    ? isScreenSharing || isMobile
-      ? "L2T2_KEY"
-      : "L3T3_KEY"
-    : undefined
+  const cameraCodec = normalizeCameraCodec(callPolicy?.publish?.videoCodec)
+  const backupCodec = cameraCodec === "vp8" ? false : true
+  const scalabilityMode =
+    cameraCodec === "vp9"
+      ? callPolicy?.publish?.scalabilityMode ||
+        (isScreenSharing || isMobile ? "L2T2_KEY" : "L3T3_KEY")
+      : undefined
 
   const publishDefaults = {
     audioPreset: { ...AudioPresets.speech, maxBitrate: 20_000 },
     dtx: true,
     red: true,
-    videoCodec: vp9Supported ? "vp9" : "vp8",
-    backupCodec: vp9Supported ? true : false,
+    videoCodec: cameraCodec,
+    backupCodec,
     backupCodecPolicy: BackupCodecPolicy.PREFER_REGRESSION,
-    simulcast: effectiveSimulcast,
+    simulcast: Boolean(simulcast),
     ...(scalabilityMode ? { scalabilityMode } : {}),
   }
 
-  if (isMobile || isScreenSharing) {
+  const policyLayers = callPolicy?.publish?.simulcastLayers
+  if (Array.isArray(policyLayers) && policyLayers.length > 0) {
+    publishDefaults.videoSimulcastLayers = policyLayers.map(
+      (layer) =>
+        new VideoPreset(
+          layer.width,
+          layer.height,
+          layer.maxBitrate,
+          layer.maxFramerate,
+        ),
+    )
+  } else if (isMobile || isScreenSharing) {
     publishDefaults.videoSimulcastLayers = [
       VideoPresets.h180,
       VideoPresets.h360,
     ]
-  } else if (callPolicy?.publish?.simulcastPresets) {
+  } else if (Array.isArray(callPolicy?.publish?.simulcastPresets)) {
     publishDefaults.videoSimulcastLayers =
       callPolicy.publish.simulcastPresets
         .map((preset) => VideoPresets[preset])
@@ -57,29 +73,53 @@ export function buildRoomOptions(
     publishDefaults.videoEncoding = callPolicy.publish.videoEncoding
   }
 
-  const screenShareFrameRate = screenShareVideoMode ? 15 : 8
-  const screenShareMaxBitrate = screenShareVideoMode ? 1_500_000 : 900_000
+  // Prefer the call policy's screen-share profile when it matches the current
+  // room mode/participant count; otherwise resolve from the explicit options so
+  // both paths share the exact same budgets.
+  const policyScreenShare = callPolicy?.publish?.screenShare
+  const expectedContentHint = screenShareVideoMode ? "motion" : "detail"
+  const expectedLargeRoom =
+    Number(participantCount) > LARGE_ROOM_PARTICIPANT_THRESHOLD
+  const policyScreenShareMatches =
+    Boolean(policyScreenShare?.resolution) &&
+    policyScreenShare?.contentHint === expectedContentHint &&
+    Boolean(callPolicy?.isLargeRoom) === expectedLargeRoom &&
+    Array.isArray(policyScreenShare?.simulcastLayers) &&
+    policyScreenShare.simulcastLayers.length > 0
+
+  const resolvedScreenShare = resolveScreenShareProfile({
+    screenShareVideoMode,
+    participantCount,
+  })
+  const screenShareProfile = policyScreenShareMatches
+    ? {
+        resolution: policyScreenShare.resolution,
+        contentHint: policyScreenShare.contentHint,
+        maxBitrate: policyScreenShare.maxBitrate,
+        maxFramerate: policyScreenShare.maxFramerate,
+        lowerLayer: policyScreenShare.simulcastLayers[0],
+      }
+    : resolvedScreenShare
 
   publishDefaults.screenShareEncoding = {
-    maxBitrate: screenShareMaxBitrate,
-    maxFramerate: screenShareFrameRate,
+    maxBitrate: screenShareProfile.maxBitrate,
+    maxFramerate: screenShareProfile.maxFramerate,
   }
   // livekit-client v2.18 LocalParticipant.ts:1089-1105 overrides VP9 screen
   // share scalabilityMode to 'L1T3' and forces contentHint='motion'. Screen
   // share explicitly uses 2-layer VP8 simulcast (1080p + 540p) in useScreenShare.
   publishDefaults.screenShareSimulcastLayers = [
     new VideoPreset(
-      960,
-      540,
-      screenShareVideoMode ? 450_000 : 300_000,
-      screenShareVideoMode ? 8 : 5,
+      screenShareProfile.lowerLayer.width,
+      screenShareProfile.lowerLayer.height,
+      screenShareProfile.lowerLayer.maxBitrate,
+      screenShareProfile.lowerLayer.maxFramerate,
     ),
   ]
 
   const cameraPreset =
-    isScreenSharing || isMobile
-      ? "h360"
-      : callPolicy?.publish?.cameraPreset || "h720"
+    callPolicy?.publish?.cameraPreset ||
+    (isScreenSharing || isMobile ? "h360" : "h720")
   const cameraResolution =
     VideoPresets[cameraPreset]?.resolution ?? VideoPresets.h720.resolution
 
@@ -90,12 +130,8 @@ export function buildRoomOptions(
       resolution: cameraResolution,
     },
     screenShareCaptureDefaults: {
-      resolution: {
-        width: 1920,
-        height: 1080,
-        frameRate: screenShareFrameRate,
-      },
-      contentHint: screenShareVideoMode ? "motion" : "detail",
+      resolution: screenShareProfile.resolution,
+      contentHint: screenShareProfile.contentHint,
     },
     publishDefaults,
   }

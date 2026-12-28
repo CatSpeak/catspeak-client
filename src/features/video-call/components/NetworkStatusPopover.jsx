@@ -44,6 +44,12 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
     (isDownlinkConstrained ? "poor" : "good")
   const cpuConstrained = Boolean(uplinkGuard?.cpuConstrained)
   const cameraAutoPaused = Boolean(uplinkGuard?.cameraAutoPaused)
+  const showVpnWarpHint = Boolean(
+    tier >= 2 ||
+      cameraAutoPaused ||
+      uplinkStatus === "poor" ||
+      uplinkStatus === "lost",
+  )
 
   const overallQuality =
     uplinkStatus === "lost" || downlinkStatus === "lost"
@@ -190,6 +196,16 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
               </div>
             </div>
           </div>
+
+          {showVpnWarpHint && (
+            <div
+              data-testid="network-vpn-warp-hint"
+              className="rounded-xl border border-neutral-200 dark:border-[#3F3F3F] bg-neutral-50/80 dark:bg-[#272727] px-3 py-2 text-[11px] leading-snug text-neutral-600 dark:text-neutral-300"
+            >
+              {banners.vpnWarpHint ||
+                "If you are using a VPN or WARP, try turning it off to reduce lag."}
+            </div>
+          )}
 
           {cpuConstrained && (
             <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 p-3 flex flex-col gap-2">

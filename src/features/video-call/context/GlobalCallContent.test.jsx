@@ -8,6 +8,7 @@ const harness = vi.hoisted(() => ({
   lkRoom: null,
   localParticipant: null,
   syncedValue: null,
+  participants: [],
   callInfo: {
     roomId: "42",
     apiRoomId: 42,
@@ -47,7 +48,7 @@ vi.mock("@livekit/components-react", () => ({
 
 vi.mock("@/features/video-call/hooks/useLiveKitRoomState", () => ({
   useLiveKitConnectionState: () => "connected",
-  useLiveKitParticipants: () => [],
+  useLiveKitParticipants: () => harness.participants,
   isLiveKitReconnectingState: () => false,
 }))
 
@@ -280,6 +281,16 @@ describe("GlobalCallContent module & ADR-0022", () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     localStorage.clear()
     harness.syncedValue = null
+    harness.participants = []
+    harness.callInfo = {
+      roomId: "42",
+      apiRoomId: 42,
+      sessionId: "s-1",
+      egressProfile: "full",
+      highQuality: false,
+      roomData: { id: 42, name: "Room 42", creatorId: 7 },
+      user: { accountId: 7 },
+    }
 
     const camSender = {
       getParameters: vi.fn(() => ({
@@ -294,7 +305,11 @@ describe("GlobalCallContent module & ADR-0022", () => {
       track: { sender: camSender },
       videoTrack: {
         sender: camSender,
-        mediaStreamTrack: { getSettings: () => ({ width: 1280, height: 720 }) },
+        mediaStreamTrack: {
+          id: "cam-track-1",
+          applyConstraints: vi.fn(async () => {}),
+          getSettings: () => ({ width: 1280, height: 720 }),
+        },
         restartTrack: vi.fn(async () => {}),
       },
     }
@@ -370,11 +385,11 @@ describe("GlobalCallContent module & ADR-0022", () => {
     expect(camSender.setParameters).toHaveBeenCalled()
     const lastCall = camSender.setParameters.mock.calls.at(-1)[0]
     expect(lastCall.encodings[0]).toMatchObject({
-      maxBitrate: 1_700_000,
+      maxBitrate: 1_800_000,
       maxFramerate: 30,
     })
     expect(harness.lkRoom.options.publishDefaults.videoEncoding).toEqual({
-      maxBitrate: 1_700_000,
+      maxBitrate: 1_800_000,
       maxFramerate: 30,
     })
   })
@@ -425,10 +440,157 @@ describe("GlobalCallContent module & ADR-0022", () => {
     })
 
     expect(harness.lkRoom.options.publishDefaults.videoEncoding).toEqual({
-      maxBitrate: 1_700_000,
+      maxBitrate: 1_800_000,
       maxFramerate: 30,
     })
     expect(camSender.setParameters).not.toHaveBeenCalled()
     vi.useRealTimers()
+  })
+
+  const renderContent = async () => {
+    await act(async () => {
+      root.render(
+        <GlobalCallContent
+          receiveSystemMsgs={true}
+          setReceiveSystemMsgs={vi.fn()}
+          joinLeaveSound={false}
+          setJoinLeaveSound={vi.fn()}
+          panelState={{ activeSidePanel: null, setActiveSidePanel: vi.fn() }}
+          speakingAssistantEnabled={false}
+          setSpeakingAssistantEnabled={vi.fn()}
+          onSync={(_room, value) => {
+            harness.syncedValue = value
+          }}
+          onClear={vi.fn()}
+        />,
+      )
+    })
+  }
+
+  const getCameraVideoTrack = () =>
+    harness.localParticipant.getTrackPublication(Track.Source.Camera).videoTrack
+
+  it("does not resize camera on initial mount or on screenShareVideoMode change", async () => {
+    const videoTrack = getCameraVideoTrack()
+    await renderContent()
+
+    expect(videoTrack.mediaStreamTrack.applyConstraints).not.toHaveBeenCalled()
+    expect(videoTrack.restartTrack).not.toHaveBeenCalled()
+
+    await act(async () => {
+      harness.syncedValue.setScreenShareVideoMode(true)
+    })
+
+    expect(videoTrack.mediaStreamTrack.applyConstraints).not.toHaveBeenCalled()
+    expect(videoTrack.restartTrack).not.toHaveBeenCalled()
+  })
+
+  it("does not resize camera when uplinkGuard.tier changes", async () => {
+    vi.useFakeTimers()
+    const videoTrack = getCameraVideoTrack()
+    const camSender = harness.localParticipant.getTrackPublication(
+      Track.Source.Camera,
+    ).track.sender
+    camSender.getStats = vi.fn(async () =>
+      new Map([["0", { type: "outbound-rtp", kind: "video", qualityLimitationReason: "bandwidth" }]]),
+    )
+
+    await renderContent()
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(2000)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+    }
+
+    expect(harness.syncedValue.uplinkGuard.tier).toBe(1)
+    expect(videoTrack.mediaStreamTrack.applyConstraints).not.toHaveBeenCalled()
+    expect(videoTrack.restartTrack).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
+  it("resizes camera with applyConstraints on h720 -> h360 and skips restartTrack on success", async () => {
+    const videoTrack = getCameraVideoTrack()
+    await renderContent()
+
+    // Enter a large room as a non-host/non-presenter -> cameraPreset becomes h360.
+    harness.callInfo = {
+      ...harness.callInfo,
+      user: { accountId: 9 },
+    }
+    harness.participants = Array.from({ length: 26 }, (_, i) => ({
+      identity: String(100 + i),
+      metadata: "{}",
+    }))
+    await renderContent()
+
+    expect(videoTrack.mediaStreamTrack.applyConstraints).toHaveBeenCalledTimes(1)
+    expect(videoTrack.mediaStreamTrack.applyConstraints).toHaveBeenCalledWith({
+      width: { ideal: 640 },
+      height: { ideal: 360 },
+    })
+    expect(videoTrack.restartTrack).not.toHaveBeenCalled()
+  })
+
+  it("falls back to restartTrack preserving deviceId/facingMode and never retries an attempted preset", async () => {
+    const videoTrack = getCameraVideoTrack()
+    const { VideoPresets } = await import("livekit-client")
+    videoTrack.mediaStreamTrack.applyConstraints = vi.fn(() =>
+      Promise.reject(new Error("OverconstrainedError")),
+    )
+    videoTrack.mediaStreamTrack.getSettings = () => ({
+      width: 1280,
+      height: 720,
+      deviceId: "cam-device-1",
+      facingMode: "user",
+    })
+
+    await renderContent()
+    expect(videoTrack.restartTrack).not.toHaveBeenCalled()
+
+    harness.callInfo = {
+      ...harness.callInfo,
+      user: { accountId: 9 },
+    }
+    const largeRoomParticipants = Array.from({ length: 26 }, (_, i) => ({
+      identity: String(100 + i),
+      metadata: "{}",
+    }))
+    harness.participants = largeRoomParticipants
+    await renderContent()
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(videoTrack.restartTrack).toHaveBeenCalledTimes(1)
+    expect(videoTrack.restartTrack).toHaveBeenLastCalledWith({
+      resolution: VideoPresets.h360.resolution,
+      deviceId: "cam-device-1",
+      facingMode: "user",
+    })
+
+    // Transition h360 -> h720 -> h360 -> h720; already-attempted presets must not
+    // trigger restartTrack again on the same track.id.
+    harness.participants = []
+    await renderContent()
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(videoTrack.restartTrack).toHaveBeenCalledTimes(2)
+    expect(videoTrack.restartTrack).toHaveBeenLastCalledWith({
+      resolution: VideoPresets.h720.resolution,
+      deviceId: "cam-device-1",
+      facingMode: "user",
+    })
+
+    harness.participants = largeRoomParticipants
+    await renderContent()
+    harness.participants = []
+    await renderContent()
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(videoTrack.restartTrack).toHaveBeenCalledTimes(2)
   })
 })

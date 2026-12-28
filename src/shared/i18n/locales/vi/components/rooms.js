@@ -612,6 +612,7 @@ export default {
         "Mạng tải lên yếu — chất lượng video phát đi của bạn đã được giảm nhẹ.",
       downlinkNotice:
         "Mạng tải xuống yếu — chất lượng video nhận về đã được giảm để giữ âm thanh mượt mà.",
+      vpnWarpHint: "Nếu đang bật VPN/WARP, hãy thử tắt để giảm giật lag.",
     },
     screenShareMode: {
       slidesLabel: "Slide (8 fps)",

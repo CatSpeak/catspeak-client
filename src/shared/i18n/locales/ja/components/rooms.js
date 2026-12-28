@@ -610,6 +610,8 @@ export default {
         "アップロード回線が不安定なため、送信映像の品質を下げました。",
       downlinkNotice:
         "ダウンロード回線が不安定なため、音声を優先して受信映像の品質を下げました。",
+      vpnWarpHint:
+        "VPN/WARP をご利用の場合は、オフにすると遅延が軽減されることがあります。",
     },
     screenShareMode: {
       slidesLabel: "スライド (8 fps)",

@@ -50,6 +50,7 @@ import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import {
   extractEgressProfileFromJwt,
   normalizeEgressProfile,
+  normalizeMediaFlags,
 } from "@/features/video-call/utils/callPolicy"
 import { useGlobalVideoCall } from "./videoCallContext"
 
@@ -288,6 +289,12 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
   )
   const learningPathHighQualityRef = useRef(
     location.state?.highQuality ?? location.state?.high_quality ?? null,
+  )
+  const learningPathMediaFlagsRef = useRef(
+    location.state?.mediaFlags ?? location.state?.media_flags ?? null,
+  )
+  const learningPathTelemetryConfigRef = useRef(
+    location.state?.telemetryConfig ?? location.state?.telemetry_config ?? null,
   )
 
   // RC-08: signed invite links and legacy passwords must never stay in the
@@ -678,6 +685,8 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         activeSubSessionName,
         egressProfile,
         highQuality,
+        rawMediaFlags,
+        rawTelemetryConfig,
         roomState,
         tokenRoomId
 
@@ -694,6 +703,18 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         activeSubSessionName = tokenRes?.activeSubSessionName
         egressProfile = tokenRes?.egressProfile ?? tokenRes?.egress_profile
         highQuality = tokenRes?.highQuality ?? tokenRes?.high_quality
+        rawMediaFlags =
+          tokenRes?.mediaFlags ??
+          tokenRes?.media_flags ??
+          location.state?.mediaFlags ??
+          location.state?.media_flags ??
+          null
+        rawTelemetryConfig =
+          tokenRes?.telemetryConfig ??
+          tokenRes?.telemetry_config ??
+          location.state?.telemetryConfig ??
+          location.state?.telemetry_config ??
+          null
         // Ticket 02: the class-room gRPC join path now carries the governance
         // snapshot too (as JSON); parse it so class late joiners get the
         // correct media policies immediately, same as the token path.
@@ -738,6 +759,16 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           learningPathHighQualityRef.current ??
           location.state?.highQuality ??
           location.state?.high_quality
+        rawMediaFlags =
+          learningPathMediaFlagsRef.current ??
+          location.state?.mediaFlags ??
+          location.state?.media_flags ??
+          null
+        rawTelemetryConfig =
+          learningPathTelemetryConfigRef.current ??
+          location.state?.telemetryConfig ??
+          location.state?.telemetry_config ??
+          null
       } else {
         // Fetch LiveKit token to validate connectivity and join
         const livekitTokenBody = {
@@ -760,6 +791,9 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         activeSubSessionName = tokenRes?.activeSubSessionName
         egressProfile = tokenRes?.egressProfile ?? tokenRes?.egress_profile
         highQuality = tokenRes?.highQuality ?? tokenRes?.high_quality
+        rawMediaFlags = tokenRes?.mediaFlags ?? tokenRes?.media_flags ?? null
+        rawTelemetryConfig =
+          tokenRes?.telemetryConfig ?? tokenRes?.telemetry_config ?? null
         // Ticket 01: seed the RoomState cache from the join snapshot so the
         // correct policy (mic lock etc.) is known immediately, no handshake.
         roomState = tokenRes?.roomState
@@ -783,6 +817,17 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           learningPathHighQualityRef.current ??
           false,
       )
+      const resolvedMediaFlags = normalizeMediaFlags(
+        rawMediaFlags ??
+          location.state?.mediaFlags ??
+          location.state?.media_flags ??
+          null,
+      )
+      const resolvedTelemetryConfig =
+        rawTelemetryConfig ??
+        location.state?.telemetryConfig ??
+        location.state?.telemetry_config ??
+        null
 
       // Defensive fallback: class detail may omit roomId (older payloads), but
       // the join/token response still carries the numeric room id.
@@ -837,6 +882,8 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           isLearningPath: isLearningPathRoom || location.state?.isLearningPath,
           egressProfile: resolvedEgressProfile,
           highQuality: resolvedHighQuality,
+          mediaFlags: resolvedMediaFlags,
+          telemetryConfig: resolvedTelemetryConfig,
           country: user?.country,
         }),
       )

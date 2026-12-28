@@ -1,4 +1,5 @@
 import { baseApi } from "./baseApi"
+import { normalizeMediaFlags } from "@/features/video-call/utils/callPolicy"
 
 /**
  * F2: only server-resolved identifiers may be sent. Free-form roomName tokens
@@ -29,6 +30,11 @@ export const livekitApi = baseApi.injectEndpoints({
         activeSubSessionName: response.cathspeak?.active_sub_session_name,
         // Ticket 01: governance snapshot embedded in the join response.
         roomState: response.cathspeak?.room_state,
+        mediaFlags: normalizeMediaFlags(
+          response.mediaFlags ?? response.media_flags,
+        ),
+        telemetryConfig:
+          response.telemetryConfig ?? response.telemetry_config ?? null,
       }),
     }),
     raiseHand: builder.mutation({

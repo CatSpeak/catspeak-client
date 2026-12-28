@@ -197,6 +197,39 @@ describe("useSubscriptionPolicy", () => {
     expect(pubB.setVideoQuality).toHaveBeenCalledWith(VideoQuality.LOW)
   })
 
+  it("healthy screen share pins the 2-layer VP8 share to VideoQuality.HIGH explicitly (never undefined)", async () => {
+    const room = createFakeRoom()
+    const camPub = createVideoPub("TR_cam", Track.Source.Camera)
+    const ssPub = createVideoPub("TR_ss", Track.Source.ScreenShare)
+    camPub.videoQuality = VideoQuality.LOW
+    ssPub.videoQuality = undefined
+    room.remoteParticipants.set("presenter", {
+      identity: "presenter",
+      trackPublications: new Map([
+        ["TR_cam", camPub],
+        ["TR_ss", ssPub],
+      ]),
+    })
+
+    function Harness() {
+      useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    expect(ssPub.setVideoQuality).toHaveBeenCalledWith(VideoQuality.HIGH)
+    expect(ssPub.setVideoQuality).not.toHaveBeenCalledWith(undefined)
+    expect(camPub.setVideoQuality).toHaveBeenCalledWith(undefined)
+  })
+
   it("POOR during screen share pauses PiP cameras and steps screen share to LOW (540p); LOST pauses all video", async () => {
     const room = createFakeRoom()
     const camPub = createVideoPub("TR_cam", Track.Source.Camera)
@@ -231,11 +264,13 @@ describe("useSubscriptionPolicy", () => {
     expect(stateRef.current.isDownlinkConstrained).toBe(true)
     expect(camPub.setSubscribed).toHaveBeenCalledWith(false)
     expect(ssPub.setVideoQuality).toHaveBeenCalledWith(VideoQuality.LOW)
+    expect(ssPub.setVideoQuality).not.toHaveBeenCalledWith(undefined)
 
     room.localParticipant.connectionQuality = "lost"
     await act(async () => {
       room.emit(RoomEvent.ConnectionQualityChanged, "lost", room.localParticipant)
     })
+    expect(camPub.setSubscribed).toHaveBeenCalledWith(false)
     expect(ssPub.setSubscribed).toHaveBeenCalledWith(false)
   })
 })

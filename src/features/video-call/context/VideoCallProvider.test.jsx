@@ -319,6 +319,34 @@ describe("W1-06: class room numeric id resolution", () => {
     const [, options] = toast.error.mock.calls.at(-1)
     expect(options).toMatchObject({ id: "class-room-join-error" })
   })
+
+  it("forwards normalized mediaFlags and telemetryConfig from class join into enterCall", async () => {
+    const telemetryConfig = { sampleIntervalMs: 5000 }
+    state.joinStudent = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          token: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: "session-1",
+          roomId: 77,
+          media_flags: {
+            camera_codec: "vp8",
+            subscriber_allow_pause: false,
+          },
+          telemetry_config: telemetryConfig,
+        }),
+    }))
+
+    const enterAction = await joinClassRoom()
+
+    expect(enterAction.payload.mediaFlags).toEqual({
+      cameraCodec: "vp8",
+      subscriberAllowPause: false,
+      layoutAutoDefault: true,
+      adaptiveEffectsCaps: true,
+    })
+    expect(enterAction.payload.telemetryConfig).toEqual(telemetryConfig)
+  })
 })
 
 describe("RC-01: queue-matched session reuse", () => {
@@ -383,6 +411,45 @@ describe("RC-01: queue-matched session reuse", () => {
       roomId: 42,
       sessionId: 55,
     })
+  })
+
+  it("forwards normalized mediaFlags and telemetryConfig from token response into enterCall", async () => {
+    const telemetryConfig = { sampleIntervalMs: 1000 }
+    state.getToken = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          participantToken: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: 55,
+          roomId: 42,
+          mediaFlags: {
+            cameraCodec: "vp9",
+            subscriberAllowPause: false,
+          },
+          telemetryConfig,
+        }),
+    }))
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const enterAction = state.actions.find((action) => action.type === "enterCall")
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.mediaFlags).toEqual({
+      cameraCodec: "vp9",
+      subscriberAllowPause: false,
+      layoutAutoDefault: true,
+      adaptiveEffectsCaps: true,
+    })
+    expect(enterAction.payload.telemetryConfig).toEqual(telemetryConfig)
   })
 })
 

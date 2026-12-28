@@ -591,6 +591,7 @@ export default {
         "上行网络较弱 — 已降低您发送的视频画质。",
       downlinkNotice:
         "下行网络较弱 — 已降低接收视频画质以保持语音流畅。",
+      vpnWarpHint: "如果您正在使用 VPN/WARP，请尝试关闭以减少卡顿。",
     },
     screenShareMode: {
       slidesLabel: "幻灯片 (8 fps)",

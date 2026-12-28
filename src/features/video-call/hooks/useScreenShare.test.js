@@ -44,16 +44,20 @@ describe("useScreenShare", () => {
     container.remove()
   })
 
-  it("passes videoCodec: 'vp8', backupCodec: false, and 540p lower simulcast layer when starting screen share", async () => {
+  it("passes videoCodec: 'vp8', backupCodec: false, and a single 540p lower simulcast layer (2 total layers with 1080p top)", async () => {
     const hookRef = { current: null }
 
-    function Harness({ screenShareVideoMode = false }) {
+    function Harness({
+      screenShareVideoMode = false,
+      participantCount = 0,
+    }) {
       const state = useScreenShare({
         roomData: { creatorId: 1 },
         user: { accountId: 1 },
         isHost: true,
         allowStudentShare: true,
         screenShareVideoMode,
+        participantCount,
       })
       useEffect(() => {
         hookRef.current = state
@@ -62,7 +66,12 @@ describe("useScreenShare", () => {
     }
 
     await act(async () => {
-      root.render(React.createElement(Harness, { screenShareVideoMode: false }))
+      root.render(
+        React.createElement(Harness, {
+          screenShareVideoMode: false,
+          participantCount: 10,
+        }),
+      )
     })
 
     await act(async () => {
@@ -75,14 +84,18 @@ describe("useScreenShare", () => {
     expect(enabled).toBe(true)
     expect(captureOptions).toEqual({
       audio: true,
-      resolution: { width: 1920, height: 1080, frameRate: 8 },
+      resolution: { width: 1920, height: 1080, frameRate: 10 },
       contentHint: "detail",
     })
     expect(publishOptions.videoCodec).toBe("vp8")
     expect(publishOptions.backupCodec).toBe(false)
     expect(publishOptions.screenShareEncoding).toEqual({
-      maxBitrate: 900_000,
-      maxFramerate: 8,
+      maxBitrate: 1_500_000,
+      maxFramerate: 10,
+    })
+    expect(publishOptions.videoEncoding).toEqual({
+      maxBitrate: 1_500_000,
+      maxFramerate: 10,
     })
     expect(publishOptions.screenShareSimulcastLayers).toHaveLength(1)
     expect(publishOptions.screenShareSimulcastLayers[0]).toBeInstanceOf(
@@ -91,13 +104,23 @@ describe("useScreenShare", () => {
     expect(publishOptions.screenShareSimulcastLayers[0]).toMatchObject({
       width: 960,
       height: 540,
-      encoding: { maxBitrate: 300_000, maxFramerate: 5 },
+      encoding: { maxBitrate: 350_000, maxFramerate: 5 },
+    })
+    // 1080p top (capture resolution) + one 540p lower layer = 2 total layers.
+    expect(captureOptions.resolution).toMatchObject({
+      width: 1920,
+      height: 1080,
     })
 
     mocks.setScreenShareEnabled.mockClear()
 
     await act(async () => {
-      root.render(React.createElement(Harness, { screenShareVideoMode: true }))
+      root.render(
+        React.createElement(Harness, {
+          screenShareVideoMode: true,
+          participantCount: 10,
+        }),
+      )
     })
 
     await act(async () => {
@@ -108,19 +131,126 @@ describe("useScreenShare", () => {
       mocks.setScreenShareEnabled.mock.calls[0]
     expect(videoCapture).toEqual({
       audio: true,
-      resolution: { width: 1920, height: 1080, frameRate: 15 },
+      resolution: { width: 1920, height: 1080, frameRate: 20 },
       contentHint: "motion",
     })
     expect(videoPublish.videoCodec).toBe("vp8")
     expect(videoPublish.backupCodec).toBe(false)
     expect(videoPublish.screenShareEncoding).toEqual({
-      maxBitrate: 1_500_000,
-      maxFramerate: 15,
+      maxBitrate: 2_200_000,
+      maxFramerate: 20,
     })
     expect(videoPublish.screenShareSimulcastLayers[0]).toMatchObject({
       width: 960,
       height: 540,
-      encoding: { maxBitrate: 450_000, maxFramerate: 8 },
+      encoding: { maxBitrate: 500_000, maxFramerate: 8 },
+    })
+  })
+
+  it("uses large-room (>25) screen share budgets while keeping 25 participants on normal budgets", async () => {
+    const hookRef = { current: null }
+
+    function Harness({
+      screenShareVideoMode = false,
+      participantCount = 0,
+    }) {
+      const state = useScreenShare({
+        roomData: { creatorId: 1 },
+        user: { accountId: 1 },
+        isHost: true,
+        allowStudentShare: true,
+        screenShareVideoMode,
+        participantCount,
+      })
+      useEffect(() => {
+        hookRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(
+        React.createElement(Harness, {
+          screenShareVideoMode: false,
+          participantCount: 25,
+        }),
+      )
+    })
+    await act(async () => {
+      await hookRef.current.toggleScreenShare()
+    })
+    const [, thresholdCapture, thresholdPublish] =
+      mocks.setScreenShareEnabled.mock.calls[0]
+    expect(thresholdCapture.resolution).toEqual({
+      width: 1920,
+      height: 1080,
+      frameRate: 10,
+    })
+    expect(thresholdPublish.screenShareEncoding).toEqual({
+      maxBitrate: 1_500_000,
+      maxFramerate: 10,
+    })
+
+    mocks.setScreenShareEnabled.mockClear()
+
+    await act(async () => {
+      root.render(
+        React.createElement(Harness, {
+          screenShareVideoMode: false,
+          participantCount: 26,
+        }),
+      )
+    })
+    await act(async () => {
+      await hookRef.current.toggleScreenShare()
+    })
+    const [, largeSlidesCapture, largeSlidesPublish] =
+      mocks.setScreenShareEnabled.mock.calls[0]
+    expect(largeSlidesCapture).toEqual({
+      audio: true,
+      resolution: { width: 1920, height: 1080, frameRate: 8 },
+      contentHint: "detail",
+    })
+    expect(largeSlidesPublish.videoCodec).toBe("vp8")
+    expect(largeSlidesPublish.backupCodec).toBe(false)
+    expect(largeSlidesPublish.screenShareEncoding).toEqual({
+      maxBitrate: 1_100_000,
+      maxFramerate: 8,
+    })
+    expect(largeSlidesPublish.screenShareSimulcastLayers[0]).toMatchObject({
+      width: 960,
+      height: 540,
+      encoding: { maxBitrate: 350_000, maxFramerate: 5 },
+    })
+
+    mocks.setScreenShareEnabled.mockClear()
+
+    await act(async () => {
+      root.render(
+        React.createElement(Harness, {
+          screenShareVideoMode: true,
+          participantCount: 26,
+        }),
+      )
+    })
+    await act(async () => {
+      await hookRef.current.toggleScreenShare()
+    })
+    const [, largeVideoCapture, largeVideoPublish] =
+      mocks.setScreenShareEnabled.mock.calls[0]
+    expect(largeVideoCapture).toEqual({
+      audio: true,
+      resolution: { width: 1920, height: 1080, frameRate: 15 },
+      contentHint: "motion",
+    })
+    expect(largeVideoPublish.screenShareEncoding).toEqual({
+      maxBitrate: 1_600_000,
+      maxFramerate: 15,
+    })
+    expect(largeVideoPublish.screenShareSimulcastLayers[0]).toMatchObject({
+      width: 960,
+      height: 540,
+      encoding: { maxBitrate: 500_000, maxFramerate: 8 },
     })
   })
 })

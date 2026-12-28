@@ -21,6 +21,7 @@ import {
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolvePresenterDisplayName } from "@/features/video-call/utils/screenShareTakeover"
+import { resolveScreenShareProfile } from "@/features/video-call/utils/callPolicy"
 
 /**
  * Encapsulates screen-share state & actions using LiveKit.
@@ -35,6 +36,7 @@ export const useScreenShare = ({
   coHost = null,
   allowStudentShare = true,
   screenShareVideoMode = false,
+  participantCount = 0,
   t,
 } = {}) => {
   const room = useRoomContext()
@@ -157,36 +159,37 @@ export const useScreenShare = ({
 
   const buildScreenShareOptions = useCallback(
     (requestAudio) => {
-      const frameRate = screenShareVideoMode ? 15 : 8
-      const maxBitrate = screenShareVideoMode ? 1_500_000 : 900_000
-      const contentHint = screenShareVideoMode ? "motion" : "detail"
+      const profile = resolveScreenShareProfile({
+        screenShareVideoMode,
+        participantCount,
+      })
 
       const captureOptions = {
         audio: requestAudio,
-        resolution: { width: 1920, height: 1080, frameRate },
-        contentHint,
+        resolution: profile.resolution,
+        contentHint: profile.contentHint,
       }
       // livekit-client v2.18 LocalParticipant.ts:1089-1105 overrides VP9 screen
       // share scalabilityMode to 'L1T3' and forces contentHint='motion'. Use VP8
-      // with an explicit 540p lower layer so 1080p+540p simulcast works and slides
-      // keep contentHint='detail'.
+      // with backupCodec disabled and an explicit 540p lower layer so the
+      // 2-layer 1080p+540p simulcast works and slides keep contentHint='detail'.
       const publishOptions = {
-        videoCodec: "vp8",
-        backupCodec: false,
+        videoCodec: profile.videoCodec,
+        backupCodec: profile.backupCodec,
         screenShareSimulcastLayers: [
           new VideoPreset(
-            960,
-            540,
-            screenShareVideoMode ? 450_000 : 300_000,
-            screenShareVideoMode ? 8 : 5,
+            profile.lowerLayer.width,
+            profile.lowerLayer.height,
+            profile.lowerLayer.maxBitrate,
+            profile.lowerLayer.maxFramerate,
           ),
         ],
-        screenShareEncoding: { maxBitrate, maxFramerate: frameRate },
-        videoEncoding: { maxBitrate, maxFramerate: frameRate },
+        screenShareEncoding: { ...profile.encoding },
+        videoEncoding: { ...profile.encoding },
       }
       return { captureOptions, publishOptions }
     },
-    [screenShareVideoMode],
+    [screenShareVideoMode, participantCount],
   )
 
   const confirmScreenPicker = useCallback(
