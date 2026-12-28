@@ -3,18 +3,24 @@ import { useSelector } from "react-redux"
 import { Navigate, useLocation, useParams } from "react-router-dom"
 import { selectAuthStatus, selectCurrentUser, selectIsAuthenticated } from "@/store/slices/authSlice"
 import { FEATURES } from "@/shared/config/featureFlags"
-import { useCatGameQuickstartMutation, useGetCatGameBootstrapQuery } from "../api/catGameApi"
+import {
+  useCatGameQuickstartMutation,
+  useGetCatGameBootstrapQuery,
+  useUpdateCatGamePreferencesMutation,
+} from "../api/catGameApi"
 import useCatGameState from "../context/useCatGameState"
 import useCatGameDispatch from "../context/useCatGameDispatch"
 import useCatGameText from "../hooks/useCatGameText"
 import useCatGameTrack from "../hooks/useCatGameTrack"
 import { GAME_LANGS } from "../constants/catGame"
+import { DAILY_GOALS, DEFAULT_DAILY_MINUTES } from "../constants/shop"
 import { newRequestId, serverErrorKind } from "../utils/catGameServer"
 import { loadGameState } from "../utils/catGameStorage"
 import LoadState from "./LoadState"
 import CatGamePrefsSync from "./CatGamePrefsSync"
 import CatGameProgressSync from "./CatGameProgressSync"
 import CatGameTour from "./CatGameTour"
+import CatGameGoalStep from "./CatGameGoalStep"
 
 const Panel = ({ children }) => <div className="cs-game grid min-h-dvh place-items-center p-6">{children}</div>
 
@@ -22,8 +28,10 @@ const Panel = ({ children }) => <div className="cs-game grid min-h-dvh place-ite
  * Chọn một trong hai chế độ của game theo cờ VITE_FF_GAME_API (đợt 1 của catspeak-game/ke-hoach-noi-api.md).
  * - Tắt cờ: chỉ chạy dữ liệu tại chỗ, không gọi API game, kể cả khi đã đăng nhập.
  * - Bật cờ: chỉ chạy bằng API. Khách được đưa về trang chủ với form đăng nhập (đăng nhập xong quay lại đúng trang).
- *   Đã đăng nhập thì chờ GET /v1/games/bootstrap rồi mới hiện game; hồ sơ chưa qua onboarding thì gọi quickstart
- *   với ngôn ngữ trên URL. Lỗi thì chỉ cho thử lại. Khi đã vào game thì lưu cài đặt lên server (CatGamePrefsSync)
+ *   Đã đăng nhập thì chờ GET /v1/games/bootstrap rồi mới hiện game. Hồ sơ chưa qua onboarding thì hỏi mục tiêu
+ *   (CatGameGoalStep), rồi gọi quickstart với ngôn ngữ trên URL. Quickstart đặt lại mục tiêu ngày về 40 XP, nên mục
+ *   tiêu đã chọn gửi sau quickstart (PUT preferences: `dailyGoalXp`, `learningGoal`), kèm sự kiện `onboarding_goal`
+ *   như mobile. Lỗi thì chỉ cho thử lại. Khi đã vào game thì lưu cài đặt lên server (CatGamePrefsSync)
  *   và đưa tiến độ Lộ trình vào state (CatGameProgressSync).
  */
 const CatGameServerGate = ({ children }) => {
@@ -39,8 +47,10 @@ const CatGameServerGate = ({ children }) => {
 
   const bootstrap = useGetCatGameBootstrapQuery(undefined, { skip: !server })
   const [quickstart, quickstartResult] = useCatGameQuickstartMutation()
+  const [updatePrefs] = useUpdateCatGamePreferencesMutation()
   const track = useCatGameTrack()
   const requestId = useRef(null)
+  const goal = useRef(null)
   const profile = bootstrap.data?.profile
   const onboarded = profile?.onboardingCompleted
 
@@ -55,21 +65,35 @@ const CatGameServerGate = ({ children }) => {
       })
   }, [server, onboarded, bootstrap.data, accountId, dispatch])
 
+  const saveGoal = (startLang) => {
+    if (!goal.current) return
+    const { purpose, minutes } = goal.current
+    const dailyGoalXp = DAILY_GOALS[minutes]
+    const patch = {
+      ...(purpose && { learningGoal: purpose }),
+      ...(minutes !== DEFAULT_DAILY_MINUTES && { dailyGoalXp }),
+    }
+    if (Object.keys(patch).length) updatePrefs(patch).catch(() => {})
+    if (purpose) track("onboarding_goal", { lang: startLang, purpose, dailyGoalXp })
+  }
+
   const startQuickstart = () => {
     // Giữ một mã cho mọi lần thử lại để server chỉ ghi một lần.
     requestId.current = requestId.current || newRequestId()
     const startLang = GAME_LANGS.includes(lang) ? lang : profile.currentLang
     quickstart({ lang: startLang, clientRequestId: requestId.current })
       .unwrap()
-      .then(() => track("onboarding_quickstart", { lang: startLang }))
+      .then(() => {
+        track("onboarding_quickstart", { lang: startLang })
+        saveGoal(startLang)
+      })
       .catch(() => {})
   }
 
-  useEffect(() => {
-    if (!server || !profile || onboarded || requestId.current) return
+  const chooseGoal = (choice) => {
+    goal.current = choice
     startQuickstart()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ gọi một lần khi thấy hồ sơ chưa qua onboarding
-  }, [server, profile, onboarded])
+  }
 
   if (!FEATURES.gameApi) return children
   if (!isAuthenticated) {
@@ -90,6 +114,14 @@ const CatGameServerGate = ({ children }) => {
         {profile && <CatGameProgressSync lang={lang} />}
         {profile && <CatGameTour lang={lang} profile={profile} />}
       </>
+    )
+  }
+
+  if (profile && !onboarded && quickstartResult.isUninitialized) {
+    return (
+      <Panel>
+        <CatGameGoalStep lang={GAME_LANGS.includes(lang) ? lang : profile.currentLang} onStart={chooseGoal} />
+      </Panel>
     )
   }
 

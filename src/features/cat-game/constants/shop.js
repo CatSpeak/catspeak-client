@@ -35,3 +35,5 @@ export const TET_EVENT = Object.freeze({
 
 /** Mục tiêu mỗi ngày (CFG.goalXp): số phút → XP cần đạt. */
 export const DAILY_GOALS = Object.freeze({ 5: 20, 10: 40, 20: 80 })
+/** Số phút mặc định: 40 XP, mức quickstart của server đặt cho hồ sơ mới. */
+export const DEFAULT_DAILY_MINUTES = 10

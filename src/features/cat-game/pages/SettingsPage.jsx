@@ -11,37 +11,11 @@ import { DAILY_GOALS } from "../constants/shop"
 import { levelOf } from "../utils/catGameState"
 import { catGamePath } from "../utils/catGamePaths"
 import SectionHeader from "../components/SectionHeader"
+import Choices from "../components/Choices"
 
 const PERSONALITIES = ["cute", "lazy", "energetic", "smart", "mischievous"]
 const RATES = [0.75, 0.9, 1, 1.15]
 const DEMO = { en: "Hello! Nice to meet you.", zh: "你好！很高兴认识你。", ja: "こんにちは。はじめまして。" }
-
-/** Một nhóm nút chọn một (radio) dạng ô, ví dụ mục tiêu ngày, tính cách mèo, tốc độ đọc. */
-const Choices = ({ label, options, value, onChange, cols = "grid-cols-3" }) => (
-  <div role="radiogroup" aria-label={label} className={`grid gap-2 ${cols}`}>
-    {options.map(([v, text, sub]) => {
-      const on = v === value
-      return (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={on}
-          onClick={() => onChange(v)}
-          className={`flex min-h-12 flex-col items-center justify-center rounded-xl border-2 px-2 py-2 text-sm font-bold ${
-            on ? "border-[var(--g-red)] bg-[var(--g-chip)]" : "border-[var(--g-line)] hover:border-[var(--g-red)]"
-          }`}
-        >
-          <span className="flex items-center gap-1">
-            {on && <Check size={14} aria-hidden="true" />}
-            {text}
-          </span>
-          {sub && <small className="font-normal text-[var(--g-muted)]">{sub}</small>}
-        </button>
-      )
-    })}
-  </div>
-)
 
 const Card = ({ id, title, children }) => (
   <section id={id} aria-labelledby={`${id}-h`} className="g-card flex scroll-mt-24 flex-col gap-3 p-4">
@@ -74,7 +48,7 @@ const NameField = ({ id, label, value, placeholder, max, onSave }) => {
 /**
  * /:lang/game/settings — Cài đặt (prototype: vPfSet, PF_SECS trong 135-man-cai-dat.js; giọng đọc trong 129-giong-doc.js).
  * Trên web các mục nằm cùng một trang, có mục lục ở đầu. Giọng đọc dùng giọng có sẵn của trình duyệt.
- * Không port: mục tiêu học (dữ liệu onboarding), chủ đề sáng/tối (theo cài đặt của client), nhạc nền,
+ * Không port: mục đích học (chọn ở CatGameGoalStep; server lưu nhưng không trả lại nên không sửa ở đây được), chủ đề sáng/tối (theo cài đặt của client), nhạc nền,
  * giọng nhân vật của host prototype và "đổi giọng mỗi câu", gói hội viên.
  */
 const SettingsPage = () => {

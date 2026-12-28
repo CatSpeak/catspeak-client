@@ -2,7 +2,7 @@ import { CAT_STAGES, GAME_LANGS, GAME_RULES, LEVELS } from "../constants/catGame
 import { addMistake, gradeReview } from "./reviewBank"
 import { withAchievements } from "./achievements"
 import { MEDALS, withMedals } from "./medals"
-import { DAILY_GOALS, SHOP_RULES } from "../constants/shop"
+import { DAILY_GOALS, DEFAULT_DAILY_MINUTES, SHOP_RULES } from "../constants/shop"
 import { SERVER_TEST_LESSON, serverFields } from "./catGameServer"
 
 /**
@@ -100,7 +100,7 @@ export const createInitialGameState = () => ({
   /** Tên hiển thị trong game (S.name); để trống thì hiện "Bạn". */
   userName: "",
   /** Mục tiêu mỗi ngày tính bằng phút (S.dmin), xem DAILY_GOALS. */
-  dailyMinutes: 10,
+  dailyMinutes: DEFAULT_DAILY_MINUTES,
   /** Hiệu ứng sự kiện (S.xmas): đèn lồng, hoa rơi, banner. */
   festive: true,
   /** Gợi ý theo từng mục (S.hints, S.hintOff): id → đã xem; tắt hẳn thì `hintsOff`. */

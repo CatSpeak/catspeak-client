@@ -1890,6 +1890,23 @@ export default {
       again: "Try again",
       back: "Back to missions",
     },
+    onboarding: {
+      title: "Start learning {lang}",
+      intro:
+        "Pick a goal so your cat can remind you to study enough each day. You can change the daily time in Settings.",
+      purposeTitle: "Why are you learning?",
+      purposes: {
+        work: "Work",
+        study: "School",
+        travel: "Travel",
+        talk: "Talking with people",
+        exam: "Exams",
+        hobby: "Hobby",
+      },
+      timeTitle: "How much time do you have each day?",
+      start: "Start learning",
+      skip: "Skip",
+    },
     server: {
       prefsOffline: "You are offline: your latest settings were not saved.",
       prefsFailed: "Server error: your latest settings were not saved.",

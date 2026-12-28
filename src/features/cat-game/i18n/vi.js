@@ -1891,6 +1891,22 @@ export default {
       again: "Làm lại",
       back: "Về danh sách",
     },
+    onboarding: {
+      title: "Bắt đầu học {lang}",
+      intro: "Chọn mục tiêu để mèo nhắc bạn học đủ mỗi ngày. Số phút mỗi ngày đổi lại được trong Cài đặt.",
+      purposeTitle: "Bạn học để làm gì?",
+      purposes: {
+        work: "Công việc",
+        study: "Học tập",
+        travel: "Du lịch",
+        talk: "Giao tiếp",
+        exam: "Thi cử",
+        hobby: "Sở thích",
+      },
+      timeTitle: "Mỗi ngày bạn có bao lâu?",
+      start: "Bắt đầu học",
+      skip: "Bỏ qua",
+    },
     server: {
       prefsOffline: "Mất mạng: cài đặt vừa đổi chưa được lưu.",
       prefsFailed: "Server lỗi: cài đặt vừa đổi chưa được lưu.",

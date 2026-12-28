@@ -1894,6 +1894,22 @@ export default {
       again: "もう一度",
       back: "ミッション一覧へ",
     },
+    onboarding: {
+      title: "{lang}を始めよう",
+      intro: "目標を選ぶと、猫が毎日の学習をリマインドします。1日の時間は設定で変更できます。",
+      purposeTitle: "何のために学びますか？",
+      purposes: {
+        work: "仕事",
+        study: "勉強",
+        travel: "旅行",
+        talk: "会話",
+        exam: "試験",
+        hobby: "趣味",
+      },
+      timeTitle: "1日にどれくらい時間がありますか？",
+      start: "学習を始める",
+      skip: "スキップ",
+    },
     server: {
       prefsOffline: "オフラインです：変更した設定はまだ保存されていません。",
       prefsFailed: "サーバーエラー：変更した設定はまだ保存されていません。",

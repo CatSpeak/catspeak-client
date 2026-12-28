@@ -1874,6 +1874,22 @@ export default {
       again: "再来一次",
       back: "返回任务列表",
     },
+    onboarding: {
+      title: "开始学习{lang}",
+      intro: "选择目标，小猫会提醒你每天学够时间。每天的时长可以在设置中修改。",
+      purposeTitle: "你为什么学习？",
+      purposes: {
+        work: "工作",
+        study: "学业",
+        travel: "旅行",
+        talk: "交流",
+        exam: "考试",
+        hobby: "爱好",
+      },
+      timeTitle: "你每天有多少时间？",
+      start: "开始学习",
+      skip: "跳过",
+    },
     server: {
       prefsOffline: "网络已断开：刚才的设置尚未保存。",
       prefsFailed: "服务器出错：刚才的设置尚未保存。",
