@@ -25,6 +25,9 @@ import {
 } from "@/features/video-call/utils/callPolicy"
 import { AUTO_SPEAKER_DWELL_MS } from "@/features/video-call/utils/layoutConfig"
 
+const RESUME_WAVE_INTERVAL_MS = 200
+const RESUME_WAVE_SIZE = 2
+
 const normalizeIdList = (ids) => {
   if (ids == null) return null
   const iterable = ids instanceof Set || Array.isArray(ids) ? ids : []
@@ -101,6 +104,15 @@ export const useSubscriptionPolicy = ({
   const dwellTimerRef = useRef(null)
   const dwellBypassSignatureRef = useRef(false)
   const reconcileSubscriptionsRef = useRef(null)
+  const prevTabHiddenPausedRef = useRef(false)
+  const resumeTimersRef = useRef([])
+  const resumeDeferredSidsRef = useRef(null)
+
+  const clearResumeWaves = useCallback(() => {
+    resumeTimersRef.current.forEach((timer) => clearTimeout(timer))
+    resumeTimersRef.current = []
+    resumeDeferredSidsRef.current = null
+  }, [])
 
   const updatePausedState = useCallback((nextIds, nextReason) => {
     const uniqueSorted = Array.from(new Set(nextIds.filter(Boolean))).sort()
@@ -199,8 +211,13 @@ export const useSubscriptionPolicy = ({
         clearTimeout(dwellTimerRef.current)
         dwellTimerRef.current = null
       }
+      clearResumeWaves()
     }
-  }, [])
+  }, [clearResumeWaves])
+
+  useEffect(() => {
+    clearResumeWaves()
+  }, [room, clearResumeWaves])
 
   const reconcileSubscriptions = useCallback(() => {
     const {
@@ -222,7 +239,16 @@ export const useSubscriptionPolicy = ({
       enforceRoomSizeGuard: activeEnforceRoomSizeGuard,
     } = paramsRef.current
 
+    const isReturningFromHiddenPause =
+      prevTabHiddenPausedRef.current === true &&
+      activeTabHiddenPaused === false
+    prevTabHiddenPausedRef.current = activeTabHiddenPaused
+    if (activeTabHiddenPaused || activeIsDataSaver) {
+      clearResumeWaves()
+    }
+
     if (!activeRoom) {
+      clearResumeWaves()
       lastSignatureRef.current = { room: null, signature: null }
       subscriberPausedCountRef.current = 0
       speakerDwellRef.current.clear()
@@ -426,13 +452,113 @@ export const useSubscriptionPolicy = ({
       basePlan,
     )
 
+    if (resumeDeferredSidsRef.current) {
+      const priorityParticipantIds = new Set(
+        [
+          activePrimaryParticipantId,
+          activeSpeakerId,
+          activePinnedParticipantId,
+          activeSpotlightParticipantId,
+          activePresenterParticipantId,
+        ].filter(Boolean),
+      )
+      plan.forEach((decision) => {
+        if (
+          decision.source === TRACK_SOURCE_SCREEN_SHARE ||
+          (decision.source === TRACK_SOURCE_CAMERA &&
+            priorityParticipantIds.has(decision.participantId))
+        ) {
+          resumeDeferredSidsRef.current?.delete(decision.trackSid)
+        }
+      })
+      if (resumeDeferredSidsRef.current.size === 0) {
+        resumeDeferredSidsRef.current = null
+      }
+    }
+
+    if (isReturningFromHiddenPause && !activeIsDataSaver) {
+      const priorityParticipantIds = new Set(
+        [
+          activePrimaryParticipantId,
+          activeSpeakerId,
+          activePinnedParticipantId,
+          activeSpotlightParticipantId,
+          activePresenterParticipantId,
+        ].filter(Boolean),
+      )
+      const prioritySids = new Set()
+      const remainingCameras = []
+      plan.forEach((decision) => {
+        if (decision.subscribed !== true) return
+        if (decision.source === TRACK_SOURCE_SCREEN_SHARE) {
+          prioritySids.add(decision.trackSid)
+          return
+        }
+        if (
+          decision.source === TRACK_SOURCE_CAMERA &&
+          priorityParticipantIds.has(decision.participantId)
+        ) {
+          prioritySids.add(decision.trackSid)
+          return
+        }
+        if (decision.source === TRACK_SOURCE_CAMERA) {
+          remainingCameras.push(decision)
+        }
+      })
+      prioritySids.forEach((trackSid) => {
+        resumeDeferredSidsRef.current?.delete(trackSid)
+      })
+      remainingCameras.sort((left, right) => {
+        const leftSid = String(left.trackSid ?? "")
+        const rightSid = String(right.trackSid ?? "")
+        return leftSid < rightSid ? -1 : leftSid > rightSid ? 1 : 0
+      })
+      if (remainingCameras.length > 0) {
+        resumeDeferredSidsRef.current = new Set(
+          remainingCameras.map((decision) => decision.trackSid),
+        )
+        const waves = []
+        for (let i = 0; i < remainingCameras.length; i += RESUME_WAVE_SIZE) {
+          waves.push(remainingCameras.slice(i, i + RESUME_WAVE_SIZE))
+        }
+        waves.forEach((wave, waveIndex) => {
+          const timer = setTimeout(() => {
+            const params = paramsRef.current
+            if (
+              params.room !== activeRoom ||
+              params.tabHiddenPaused ||
+              params.isDataSaver
+            ) {
+              return
+            }
+            const deferred = resumeDeferredSidsRef.current
+            if (!deferred) return
+            wave.forEach((decision) => {
+              deferred.delete(decision.trackSid)
+            })
+            if (deferred.size === 0) {
+              resumeDeferredSidsRef.current = null
+            }
+            dwellBypassSignatureRef.current = true
+            reconcileSubscriptionsRef.current?.()
+          }, (waveIndex + 1) * RESUME_WAVE_INTERVAL_MS)
+          resumeTimersRef.current.push(timer)
+        })
+      } else {
+        resumeDeferredSidsRef.current = null
+      }
+    }
+
     let policyPausedCount = 0
     const nextPausedCameraIds = []
     let networkPausedAnyCamera = false
     plan.forEach((decision) => {
       const publication = publicationBySid.get(decision.trackSid)
       if (!publication?.setSubscribed) return
-      if (!decision.subscribed) {
+      const isDeferred =
+        resumeDeferredSidsRef.current?.has(decision.trackSid) === true
+      const effectiveSubscribed = decision.subscribed && !isDeferred
+      if (!effectiveSubscribed) {
         policyPausedCount += 1
         if (decision.source === TRACK_SOURCE_CAMERA && decision.participantId) {
           nextPausedCameraIds.push(decision.participantId)
@@ -446,11 +572,11 @@ export const useSubscriptionPolicy = ({
         publication.subscriptionStatus ===
         TrackPublication.SubscriptionStatus.Unsubscribed
 
-      if (decision.subscribed === isUnsubscribed) {
-        publication.setSubscribed(decision.subscribed)
+      if (effectiveSubscribed === isUnsubscribed) {
+        publication.setSubscribed(effectiveSubscribed)
       }
 
-      if (!decision.subscribed) return
+      if (!effectiveSubscribed) return
 
       const quality = VIDEO_QUALITY_VALUES[decision.quality]
       if (quality !== undefined) {
@@ -534,7 +660,7 @@ export const useSubscriptionPolicy = ({
         reconcileSubscriptionsRef.current?.()
       }, delay)
     }
-  }, [updatePausedState])
+  }, [updatePausedState, clearResumeWaves])
 
   useLayoutEffect(() => {
     reconcileSubscriptionsRef.current = reconcileSubscriptions

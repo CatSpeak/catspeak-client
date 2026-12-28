@@ -312,6 +312,7 @@ export default {
     aiTimeout: "与AI服务的连接已中断。请检查网络后重试。",
     aiRetrying: "正在重试...",
     scrollToBottom: "滚动到底部",
+    loadOlder: "加载更早的消息 ({{count}})",
     vocabIntros: [
       "需要词汇帮助吗？试试下面这些友好的建议：",
       "这里有一些简单实用的词汇，帮助你继续对话：",
@@ -570,6 +571,11 @@ export default {
       rttLabel: "延迟 (RTT)",
       uplinkLabel: "上行连接",
       downlinkLabel: "下行连接",
+      dataSaverToggle: "省流模式",
+      dataSaverHint:
+        "暂不接收其他人的摄像头画面，保留音频、屏幕共享和你的摄像头。",
+      dataSaverPill: "省流模式",
+      dataSaverPillAria: "省流模式已开启，点击关闭",
       tierBadge: "第 {{tier}} 级",
       tabPaused: "标签页已暂停",
       statusExcellent: "连接极佳",
@@ -609,6 +615,8 @@ export default {
       downlinkNotice:
         "下行网络较弱 — 已降低接收视频画质以保持语音流畅。",
       vpnWarpHint: "如果您正在使用 VPN/WARP，请尝试关闭以减少卡顿。",
+      reconnectExhausted: "连接已断开，自动重连已停止。",
+      reconnectNow: "立即重连",
     },
     screenShareMode: {
       slidesLabel: "幻灯片 (8 fps)",

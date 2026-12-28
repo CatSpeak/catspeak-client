@@ -10,6 +10,24 @@ import {
   resolveScreenShareProfile,
 } from "./callPolicy"
 
+export const FAST_RECONNECT_DELAYS_MS = [0, 300, 1000, 2000, 4000, 7000]
+
+export function createFastReconnectPolicy() {
+  return {
+    nextRetryDelayInMs(context) {
+      const retryCount = context?.retryCount ?? 0
+      if (
+        !Number.isInteger(retryCount) ||
+        retryCount < 0 ||
+        retryCount >= FAST_RECONNECT_DELAYS_MS.length
+      ) {
+        return null
+      }
+      return FAST_RECONNECT_DELAYS_MS[retryCount]
+    },
+  }
+}
+
 /**
  * Maps an egress call policy to LiveKit RoomOptions.
  *
@@ -126,6 +144,7 @@ export function buildRoomOptions(
   return {
     adaptiveStream: callPolicy?.adaptiveStream ?? true,
     dynacast: callPolicy?.dynacast ?? true,
+    reconnectPolicy: createFastReconnectPolicy(),
     videoCaptureDefaults: {
       resolution: cameraResolution,
     },

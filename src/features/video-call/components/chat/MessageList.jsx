@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react"
+import React, { useRef, useEffect, useLayoutEffect, useState } from "react"
 import { ArrowDown } from "lucide-react"
 import {
   AnimatePresence,
@@ -9,6 +9,8 @@ import { M3_MOTION } from "@/shared/constants/motion"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import { EmptyState } from "@/shared/components/ui/indicators"
 import MessageBubble from "./MessageBubble"
+
+const DEFAULT_VISIBLE_MESSAGES = 80
 
 const getSenderKey = (msg) =>
   String(
@@ -64,8 +66,35 @@ const MessageList = ({
   const scrollRef = useRef(null)
   const prevMessagesLength = useRef(0)
   const [showScrollBottom, setShowScrollBottom] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(DEFAULT_VISIBLE_MESSAGES)
+  const loadingOlderRef = useRef(false)
+  const prevScrollMetricsRef = useRef(null)
   const isNearBottomRef = useRef(true)
   const shouldReduceMotion = useReducedMotion()
+
+  const hiddenCount = Math.max(0, messages.length - visibleCount)
+  const visibleMessages =
+    hiddenCount > 0 ? messages.slice(hiddenCount) : messages
+
+  const handleLoadOlder = () => {
+    const el = scrollRef.current
+    if (el) {
+      prevScrollMetricsRef.current = {
+        scrollHeight: el.scrollHeight,
+        scrollTop: el.scrollTop,
+      }
+    }
+    loadingOlderRef.current = true
+    setVisibleCount((prev) => prev + DEFAULT_VISIBLE_MESSAGES)
+  }
+
+  useLayoutEffect(() => {
+    const prevMetrics = prevScrollMetricsRef.current
+    const el = scrollRef.current
+    if (!prevMetrics || !el) return
+    el.scrollTop = el.scrollHeight - prevMetrics.scrollHeight + prevMetrics.scrollTop
+    prevScrollMetricsRef.current = null
+  }, [visibleCount])
 
   const checkScroll = () => {
     if (!scrollRef.current) return
@@ -77,6 +106,11 @@ const MessageList = ({
 
   useEffect(() => {
     if (scrollRef.current) {
+      if (loadingOlderRef.current) {
+        loadingOlderRef.current = false
+        prevMessagesLength.current = messages.length
+        return
+      }
       const { scrollHeight } = scrollRef.current
       const isInitialLoad = prevMessagesLength.current === 0
       // If user was near bottom before this update, or this is the first render with messages
@@ -154,65 +188,58 @@ const MessageList = ({
         ) : (
           <>
             <div className="flex-1" />
+            {hiddenCount > 0 && (
+              <div className="flex justify-center py-2">
+                <button
+                  type="button"
+                  data-testid="chat-load-older"
+                  onClick={handleLoadOlder}
+                  className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-full text-sm font-medium text-neutral-700 dark:text-neutral-200 bg-neutral-100 dark:bg-[#2A2A2A] hover:bg-neutral-200 dark:hover:bg-[#363636] border border-neutral-200 dark:border-[#3F3F3F] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/40"
+                >
+                  {(t?.rooms?.chatBox?.loadOlder ||
+                    "Load older ({{count}})"
+                  ).replace("{{count}}", String(hiddenCount))}
+                </button>
+              </div>
+            )}
             <div className="flex flex-col">
-              <AnimatePresence initial={false}>
-                {messages.map((msg, index) => {
-                  const isGroupedWithPrev = isSameMinuteSenderGroup(
-                    messages[index - 1],
-                    msg,
-                  )
-                  return (
-                    <Motion.div
-                      key={msg.id || `msg-${index}`}
-                      className={isGroupedWithPrev ? "mt-1" : "mt-4 first:mt-0"}
-                      initial={
-                        shouldReduceMotion
-                          ? false
-                          : { opacity: 0, y: 6, scale: 0.98 }
+              {visibleMessages.map((msg, index) => {
+                const globalIndex = hiddenCount + index
+                const isGroupedWithPrev = isSameMinuteSenderGroup(
+                  messages[globalIndex - 1],
+                  msg,
+                )
+                return (
+                  <div
+                    key={msg.id || `msg-${globalIndex}`}
+                    className={isGroupedWithPrev ? "mt-1" : "mt-4 first:mt-0"}
+                  >
+                    <MessageBubble
+                      msg={msg}
+                      index={globalIndex}
+                      t={t}
+                      isGroupedWithPrev={isGroupedWithPrev}
+                      onReplyTo={onReplyTo}
+                      onSendSuggestedSentence={onSendSuggestedSentence}
+                      onLoadMoreSuggestions={onLoadMoreSuggestions}
+                      onSelectFollowUp={onSelectFollowUp}
+                      onRetryAi={onRetryAi}
+                      onShareSummary={onShareSummary}
+                      isRetrying={
+                        Boolean(retryingInteractionId) &&
+                        (retryingInteractionId === msg.interactionId ||
+                          retryingInteractionId === msg.id ||
+                          retryingInteractionId ===
+                            (msg.promptRaw || msg.message))
                       }
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      style={{
-                        transformOrigin: msg.from?.isLocal
-                          ? "bottom right"
-                          : "bottom left",
-                      }}
-                      transition={
-                        shouldReduceMotion
-                          ? { duration: 0 }
-                          : {
-                              y: M3_MOTION.standard.effects.default,
-                              scale: M3_MOTION.standard.effects.default,
-                              opacity: M3_MOTION.standard.effects.fast,
-                            }
-                      }
-                    >
-                      <MessageBubble
-                        msg={msg}
-                        index={index}
-                        t={t}
-                        isGroupedWithPrev={isGroupedWithPrev}
-                        onReplyTo={onReplyTo}
-                        onSendSuggestedSentence={onSendSuggestedSentence}
-                        onLoadMoreSuggestions={onLoadMoreSuggestions}
-                        onSelectFollowUp={onSelectFollowUp}
-                        onRetryAi={onRetryAi}
-                        onShareSummary={onShareSummary}
-                        isRetrying={
-                          Boolean(retryingInteractionId) &&
-                          (retryingInteractionId === msg.interactionId ||
-                            retryingInteractionId === msg.id ||
-                            retryingInteractionId ===
-                              (msg.promptRaw || msg.message))
-                        }
-                        isAnyRetrying={Boolean(retryingInteractionId)}
-                        isUserTyping={isUserTyping}
-                        user={currentUser}
-                        canManageExternalAgent={canManageExternalAgent}
-                      />
-                    </Motion.div>
-                  )
-                })}
-              </AnimatePresence>
+                      isAnyRetrying={Boolean(retryingInteractionId)}
+                      isUserTyping={isUserTyping}
+                      user={currentUser}
+                      canManageExternalAgent={canManageExternalAgent}
+                    />
+                  </div>
+                )
+              })}
             </div>
           </>
         )}

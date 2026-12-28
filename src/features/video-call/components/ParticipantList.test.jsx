@@ -388,4 +388,58 @@ describe("ParticipantList pinning badge & action popover", () => {
 
     expect(harness.setPinnedParticipantId).toHaveBeenCalledWith(null)
   })
+
+  it("shows a raised-hand participant once in the queue and keeps pin/host/audio indicators", () => {
+    harness.pinnedParticipantId = "7"
+    const teacher = harness.context.participants[0]
+    teacher.metadata = JSON.stringify({ accountId: 7, handRaised: true })
+    renderWithPin()
+
+    const teacherRows = Array.from(container.querySelectorAll("li")).filter(
+      (li) => li.textContent.includes("Teacher"),
+    )
+    expect(teacherRows).toHaveLength(1)
+
+    const row = teacherRows[0]
+    expect(row.textContent).toContain("Chủ phòng")
+    expect(
+      row.querySelector('[data-testid="participant-pinned-badge"]'),
+    ).not.toBeNull()
+    expect(row.querySelector('[title="Mic on"]')).not.toBeNull()
+    expect(row.querySelector('[data-quality="excellent"]')).not.toBeNull()
+
+    expect(container.textContent).toContain("Đang giơ tay (1)")
+    expect(container.textContent).toContain("Members (1)")
+    const studentRows = Array.from(container.querySelectorAll("li")).filter(
+      (li) => li.textContent.includes("Student"),
+    )
+    expect(studentRows).toHaveLength(1)
+  })
+
+  it("lazily mounts participant popover hooks and opens the menu on the first trigger click", () => {
+    renderWithPin()
+
+    // Only ParticipantList's own co-host query runs while popovers are closed.
+    expect(harness.coHostArgs).toHaveLength(1)
+
+    const remoteTrigger = Array.from(
+      container.querySelectorAll('[role="button"][aria-haspopup="true"]'),
+    ).find((el) => el.textContent.includes("Student"))
+    expect(remoteTrigger).toBeTruthy()
+    expect(document.body.querySelector("[data-popover-portal]")).toBeNull()
+
+    act(() => {
+      remoteTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(harness.coHostArgs).toHaveLength(2)
+    const portal = document.body.querySelector("[data-popover-portal]")
+    expect(portal).not.toBeNull()
+    const menuLabels = Array.from(
+      portal.querySelectorAll("button, div"),
+    ).map((el) => el.textContent.trim())
+    expect(menuLabels).toContain("Xem hồ sơ")
+    expect(menuLabels).toContain("Ghim lên màn hình")
+    expect(menuLabels).toContain("Kick")
+  })
 })

@@ -98,7 +98,7 @@ describe("useSubscriptionPolicy", () => {
     expect(pub.setSubscribed).toHaveBeenCalledWith(true)
   })
 
-  it("pauses remote video after tab stays hidden for 7s and resumes immediately on visible", async () => {
+  it("pauses remote video after tab stays hidden for 7s and resumes in a staggered wave on visible", async () => {
     vi.useFakeTimers()
     const room = createFakeRoom()
     const camPub = createVideoPub("TR_cam", Track.Source.Camera)
@@ -160,6 +160,10 @@ describe("useSubscriptionPolicy", () => {
       document.dispatchEvent(new Event("visibilitychange"))
     })
     expect(stateRef.current.tabHiddenPaused).toBe(false)
+    expect(camPub.setSubscribed).toHaveBeenLastCalledWith(false)
+    await act(async () => {
+      vi.advanceTimersByTime(200)
+    })
     expect(camPub.setSubscribed).toHaveBeenLastCalledWith(true)
   })
 
@@ -689,5 +693,241 @@ describe("useSubscriptionPolicy", () => {
     expect(stateRef.current.pauseReason).toBe("hidden-tab")
     expect(stateRef.current.subscriberPausedCountRef.current).toBe(2)
     expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["u1", "u2"])
+  })
+
+  it("resumes screen share + active speaker/primary cameras at 0ms and stages gallery cameras in 200ms waves of 2", async () => {
+    vi.useFakeTimers()
+    const room = createFakeRoom()
+    const screenPub = createVideoPub("TR_ss", Track.Source.ScreenShare)
+    const speakerPub = createVideoPub("TR_speaker", Track.Source.Camera)
+    const primaryPub = createVideoPub("TR_primary", Track.Source.Camera)
+    const galAPub = createVideoPub("TR_a", Track.Source.Camera)
+    const galBPub = createVideoPub("TR_b", Track.Source.Camera)
+    const galCPub = createVideoPub("TR_c", Track.Source.Camera)
+    room.remoteParticipants.set("presenter", {
+      identity: "presenter",
+      trackPublications: new Map([["TR_ss", screenPub]]),
+    })
+    room.remoteParticipants.set("speaker", {
+      identity: "speaker",
+      trackPublications: new Map([["TR_speaker", speakerPub]]),
+    })
+    room.remoteParticipants.set("primary", {
+      identity: "primary",
+      trackPublications: new Map([["TR_primary", primaryPub]]),
+    })
+    room.remoteParticipants.set("gal_a", {
+      identity: "gal_a",
+      trackPublications: new Map([["TR_a", galAPub]]),
+    })
+    room.remoteParticipants.set("gal_b", {
+      identity: "gal_b",
+      trackPublications: new Map([["TR_b", galBPub]]),
+    })
+    room.remoteParticipants.set("gal_c", {
+      identity: "gal_c",
+      trackPublications: new Map([["TR_c", galCPub]]),
+    })
+    room.activeSpeakers = [{ identity: "speaker", isLocal: false }]
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        primaryParticipantId: "primary",
+        visibleParticipantIds: [
+          "presenter",
+          "speaker",
+          "primary",
+          "gal_a",
+          "gal_b",
+          "gal_c",
+        ],
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+    expect(screenPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(galCPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      vi.advanceTimersByTime(7000)
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(true)
+    for (const pub of [
+      screenPub,
+      speakerPub,
+      primaryPub,
+      galAPub,
+      galBPub,
+      galCPub,
+    ]) {
+      expect(pub.subscriptionStatus).toBe(
+        TrackPublication.SubscriptionStatus.Unsubscribed,
+      )
+    }
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(false)
+    expect(screenPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(speakerPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(primaryPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(galAPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
+    expect(galBPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
+    expect(galCPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
+
+    await act(async () => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(galAPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(galBPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(galCPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
+
+    await act(async () => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(galCPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+  })
+
+  it("clears pending resume waves when the tab hides and pauses again mid-resume", async () => {
+    vi.useFakeTimers()
+    const room = createFakeRoom()
+    const speakerPub = createVideoPub("TR_speaker", Track.Source.Camera)
+    const galAPub = createVideoPub("TR_a", Track.Source.Camera)
+    const galBPub = createVideoPub("TR_b", Track.Source.Camera)
+    const galCPub = createVideoPub("TR_c", Track.Source.Camera)
+    room.remoteParticipants.set("speaker", {
+      identity: "speaker",
+      trackPublications: new Map([["TR_speaker", speakerPub]]),
+    })
+    room.remoteParticipants.set("gal_a", {
+      identity: "gal_a",
+      trackPublications: new Map([["TR_a", galAPub]]),
+    })
+    room.remoteParticipants.set("gal_b", {
+      identity: "gal_b",
+      trackPublications: new Map([["TR_b", galBPub]]),
+    })
+    room.remoteParticipants.set("gal_c", {
+      identity: "gal_c",
+      trackPublications: new Map([["TR_c", galCPub]]),
+    })
+    room.activeSpeakers = [{ identity: "speaker", isLocal: false }]
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        hiddenTabPauseMs: 100,
+        visibleParticipantIds: ["speaker", "gal_a", "gal_b", "gal_c"],
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      vi.advanceTimersByTime(100)
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(true)
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(false)
+    await act(async () => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(galAPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(galBPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+    expect(galCPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
+
+    galCPub.setSubscribed.mockClear()
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      vi.advanceTimersByTime(100)
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(true)
+    expect(speakerPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
+
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+    })
+    expect(galCPub.setSubscribed).not.toHaveBeenCalledWith(true)
+    expect(galCPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Unsubscribed,
+    )
   })
 })

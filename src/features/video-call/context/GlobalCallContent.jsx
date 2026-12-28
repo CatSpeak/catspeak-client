@@ -117,6 +117,43 @@ import {
   getDefaultLayoutMode,
 } from "@/features/video-call/utils/layoutConfig"
 
+const NOOP_REJOIN = () => {}
+
+const DEFAULT_CALL_BEAUTY_OPTIONS = {
+  smoothing: 0,
+  brightness: 0,
+  warmth: 0,
+  colorFilter: 0,
+  faceSlim: 0,
+  eyeEnlarge: 0,
+  eyeBrighten: 0,
+  teethWhiten: 0,
+}
+
+const readStoredCallBeautyOptions = () => {
+  try {
+    const raw = localStorage.getItem("catspeak:beautyOptions")
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === "object") {
+        const next = { ...DEFAULT_CALL_BEAUTY_OPTIONS }
+        Object.keys(DEFAULT_CALL_BEAUTY_OPTIONS).forEach((key) => {
+          const value = parsed[key]
+          if (typeof value === "boolean") {
+            next[key] = value ? 50 : 0
+          } else if (typeof value === "number" && !Number.isNaN(value)) {
+            next[key] = Math.max(0, Math.min(100, Math.round(value)))
+          }
+        })
+        return next
+      }
+    }
+  } catch {
+    /* ignore corrupt or unavailable storage */
+  }
+  return { ...DEFAULT_CALL_BEAUTY_OPTIONS }
+}
+
 const roomParticipantsList = (draft) =>
   Array.isArray(draft) ? draft : Array.isArray(draft?.data) ? draft.data : null
 
@@ -261,16 +298,9 @@ const GlobalCallContent = ({
   const [showCC, setShowCC] = useState(false)
   const [showRoomSubtitles, setShowRoomSubtitles] = useState(false)
   const [subtitleSelectedLanguage, setSubtitleSelectedLanguage] = useState(null)
-  const [beautyOptions, setBeautyOptions] = useState({
-    smoothing: 0,
-    brightness: 0,
-    warmth: 0,
-    colorFilter: 0,
-    faceSlim: 0,
-    eyeEnlarge: 0,
-    eyeBrighten: 0,
-    teethWhiten: 0,
-  })
+  const [beautyOptions, setBeautyOptions] = useState(() =>
+    readStoredCallBeautyOptions(),
+  )
   const [layoutSettings, setLayoutSettings] = useState(() =>
     readLayoutSettingsFromStorage(mediaFlags),
   )
@@ -1013,6 +1043,16 @@ const GlobalCallContent = ({
     return ids
   }, [allParticipants])
 
+  // Ticket 17: per-session Data Saver (never persisted; resets OFF on new join).
+  const activeSessionId = callInfo?.sessionId || localMetadata?.sessionId
+  const [isDataSaver, setIsDataSaver] = useState(false)
+  const toggleDataSaver = useCallback(() => {
+    setIsDataSaver((prev) => !prev)
+  }, [])
+  useEffect(() => {
+    setIsDataSaver(false)
+  }, [activeSessionId])
+
   // Ticket 02: cap remote video subscriptions for standard (foreign) profiles
   const subscriptionPolicyState = useSubscriptionPolicy({
     room: lkRoom,
@@ -1027,7 +1067,7 @@ const GlobalCallContent = ({
     hostParticipantId: hostParticipantIdentity,
     presenterParticipantId: screenShareState.presenterId ?? null,
     raisedHandIds,
-    isDataSaver: false,
+    isDataSaver,
     isInAppPiP: Boolean(isPiP),
     enforceRoomSizeGuard: true,
   })
@@ -1991,7 +2031,6 @@ const GlobalCallContent = ({
   ])
 
   // ── Room Lifecycle ──
-  const activeSessionId = callInfo?.sessionId || localMetadata?.sessionId
   const handleCountdownChange = useCallback(
     (nextSeconds) => {
       onSyncSessionCountdown?.({
@@ -2130,6 +2169,13 @@ const GlobalCallContent = ({
       isConnected,
       isTogglingMic: videoCallState.isTogglingMic,
       isTogglingCam: videoCallState.isTogglingCam,
+
+      // Data saver & reconnect recovery
+      isDataSaver,
+      setIsDataSaver,
+      toggleDataSaver,
+      rejoinExhausted: Boolean(roomLifecycle?.rejoinExhausted),
+      manualRejoin: roomLifecycle?.manualRejoin ?? NOOP_REJOIN,
 
       // Beauty & Resilience
       beautyOptions,
@@ -2368,6 +2414,10 @@ const GlobalCallContent = ({
       legacyUplinkGuard,
       subscriptionPolicyState,
       screenShareVideoMode,
+      isDataSaver,
+      toggleDataSaver,
+      roomLifecycle?.rejoinExhausted,
+      roomLifecycle?.manualRejoin,
     ],
   )
 

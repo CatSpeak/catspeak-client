@@ -34,6 +34,8 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
     isDownlinkConstrained: contextDownlinkConstrained = false,
     tabHiddenPaused: contextTabHiddenPaused = false,
     disableVideoEffects,
+    isDataSaver = false,
+    toggleDataSaver,
   } = useVideoCallContext()
 
   const fallbackUplinkStats = useMemo(
@@ -235,6 +237,42 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
                 </span>
               </div>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 dark:bg-[#272727] px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">
+                {net.dataSaverToggle || "Tiết kiệm dữ liệu"}
+              </span>
+              <span className="text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                {net.dataSaverHint ||
+                  "Tắt camera người khác để giữ âm thanh và chia sẻ màn hình mượt mà."}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(isDataSaver)}
+              aria-label={net.dataSaverToggle || "Tiết kiệm dữ liệu"}
+              data-testid="network-data-saver-toggle"
+              onClick={() => toggleDataSaver?.()}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-600"
+            >
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  isDataSaver
+                    ? "bg-amber-600"
+                    : "bg-neutral-300 dark:bg-[#4A4A4A]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    isDataSaver ? "translate-x-[22px]" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+            </button>
           </div>
 
           {showVpnWarpHint && (

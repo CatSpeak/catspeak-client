@@ -315,6 +315,7 @@ export default {
     aiTimeout: "Kết nối tới trợ lý AI bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.",
     aiRetrying: "Đang thử lại...",
     scrollToBottom: "Cuộn xuống cuối",
+    loadOlder: "Xem tin nhắn cũ hơn ({{count}})",
     vocabIntros: [
       "Cần chút trợ giúp về từ vựng? Hãy thử vài gợi ý thân thiện sau:",
       "Đây là một vài từ đơn giản và hữu ích để tiếp tục cuộc trò chuyện:",
@@ -591,6 +592,11 @@ export default {
       rttLabel: "Độ trễ (RTT)",
       uplinkLabel: "Đường truyền tải lên",
       downlinkLabel: "Đường truyền tải xuống",
+      dataSaverToggle: "Tiết kiệm dữ liệu",
+      dataSaverHint:
+        "Tắt tạm thời camera người khác; giữ nguyên âm thanh, chia sẻ màn hình và camera của bạn.",
+      dataSaverPill: "Tiết kiệm dữ liệu",
+      dataSaverPillAria: "Đang bật Tiết kiệm dữ liệu. Bấm để tắt",
       tierBadge: "Mức {{tier}}",
       tabPaused: "Tạm dừng tab",
       statusExcellent: "Kết nối rất tốt",
@@ -630,6 +636,8 @@ export default {
       downlinkNotice:
         "Mạng tải xuống yếu — chất lượng video nhận về đã được giảm để giữ âm thanh mượt mà.",
       vpnWarpHint: "Nếu đang bật VPN/WARP, hãy thử tắt để giảm giật lag.",
+      reconnectExhausted: "Mất kết nối. Không thể tự động kết nối lại.",
+      reconnectNow: "Kết nối lại ngay",
     },
     screenShareMode: {
       slidesLabel: "Slide (8 fps)",

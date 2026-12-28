@@ -314,6 +314,7 @@ export default {
     aiTimeout: "AIサービスへの接続が中断されました。ネットワークを確認してもう一度お試しください。",
     aiRetrying: "再試行中...",
     scrollToBottom: "一番下までスクロール",
+    loadOlder: "以前のメッセージを読み込む ({{count}})",
     vocabIntros: [
       "語彙のヒントが必要ですか？次のおすすめを試してみてください:",
       "会話を続けるのに役立つ簡単な単語をいくつか紹介します:",
@@ -589,6 +590,11 @@ export default {
       rttLabel: "遅延 (RTT)",
       uplinkLabel: "アップロード",
       downlinkLabel: "ダウンロード",
+      dataSaverToggle: "データ節約",
+      dataSaverHint:
+        "他の参加者のカメラをオフにし、音声・画面共有・自分のカメラを維持します。",
+      dataSaverPill: "データ節約",
+      dataSaverPillAria: "データ節約がオンです。クリックしてオフにする",
       tierBadge: "段階 {{tier}}",
       tabPaused: "タブ一時停止中",
       statusExcellent: "接続は非常に良好です",
@@ -629,6 +635,8 @@ export default {
         "ダウンロード回線が不安定なため、音声を優先して受信映像の品質を下げました。",
       vpnWarpHint:
         "VPN/WARP をご利用の場合は、オフにすると遅延が軽減されることがあります。",
+      reconnectExhausted: "接続が切れました。自動再接続を停止しました。",
+      reconnectNow: "今すぐ再接続",
     },
     screenShareMode: {
       slidesLabel: "スライド (8 fps)",

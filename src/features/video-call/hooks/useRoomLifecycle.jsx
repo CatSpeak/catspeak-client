@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useDispatch, useSelector, useStore } from "react-redux"
-import { ConnectionState, RoomEvent, DisconnectReason } from "livekit-client"
+import {
+  ConnectionState,
+  RoomEvent,
+  DisconnectReason,
+  Track,
+} from "livekit-client"
 import { toast } from "react-hot-toast"
 import {
   consumeLocalEndLive,
@@ -66,6 +71,7 @@ export const useRoomLifecycle = ({
   const roomId = callInfo?.roomId
   const [closingTargetMs, setClosingTargetMs] = useState(null)
   const [closingRemainingSeconds, setClosingRemainingSeconds] = useState(null)
+  const [rejoinExhausted, setRejoinExhausted] = useState(false)
   const closingRemainingSecondsRef = useRef(null)
   const countdownSyncRef = useRef({ syncCountdownToState, onCountdownChange })
   const onAutoRejoinRef = useRef(onAutoRejoin)
@@ -99,6 +105,12 @@ export const useRoomLifecycle = ({
   const isUnmountedRef = useRef(false)
   const isRejoiningRef = useRef(false)
   const rejoinTimerRef = useRef(null)
+  const attemptAutoRejoinRef = useRef(null)
+  const intentionalDisconnectRef = useRef(false)
+  const lastMediaPrefsRef = useRef({
+    initMicOn: Boolean(callInfo?.initMicOn),
+    initCamOn: Boolean(callInfo?.initCamOn),
+  })
   const authToken = useSelector((s) => s.auth?.token)
   const authTokenRef = useRef(authToken)
 
@@ -597,6 +609,130 @@ export const useRoomLifecycle = ({
       }
     }
 
+    const resolvePublicationKind = (publication) => {
+      if (!publication) return null
+      const kind =
+        publication.kind ?? publication.track?.kind ?? publication.trackKind
+      const source = publication.source
+      if (source === Track.Source.Microphone || kind === Track.Kind.Audio) {
+        return "mic"
+      }
+      if (
+        source === Track.Source.Camera ||
+        (kind === Track.Kind.Video &&
+          source !== Track.Source.ScreenShare &&
+          source !== Track.Source.ScreenShareAudio)
+      ) {
+        return "cam"
+      }
+      return null
+    }
+
+    const isLocalMediaParticipant = (participant) => {
+      if (!participant) return true
+      const localParticipant = lkRoom.localParticipant
+      if (!localParticipant) return participant.isLocal === true
+      if (participant === localParticipant || participant.isLocal === true) {
+        return true
+      }
+      return (
+        localParticipant.identity != null &&
+        participant.identity === localParticipant.identity
+      )
+    }
+
+    const setMediaPref = (mediaKind, enabled) => {
+      if (mediaKind === "mic") {
+        lastMediaPrefsRef.current = {
+          ...lastMediaPrefsRef.current,
+          initMicOn: enabled,
+        }
+      } else if (mediaKind === "cam") {
+        lastMediaPrefsRef.current = {
+          ...lastMediaPrefsRef.current,
+          initCamOn: enabled,
+        }
+      }
+    }
+
+    const snapshotMediaPrefs = () => {
+      const current = lastMediaPrefsRef.current
+      if (!lkRoom || lkRoom.state === ConnectionState.Disconnected) {
+        return current
+      }
+      const localParticipant = lkRoom.localParticipant
+      if (!localParticipant) return current
+      const next = { ...current }
+      const publications =
+        typeof localParticipant.trackPublications?.values === "function"
+          ? Array.from(localParticipant.trackPublications.values())
+          : []
+      let micPublished = false
+      let micUnmuted = false
+      let camPublished = false
+      let camUnmuted = false
+      publications.forEach((publication) => {
+        const mediaKind = resolvePublicationKind(publication)
+        if (!mediaKind) return
+        const muted =
+          publication?.isMuted === true ||
+          publication?.track?.isMuted === true
+        if (mediaKind === "mic") {
+          micPublished = true
+          if (!muted) micUnmuted = true
+        } else {
+          camPublished = true
+          if (!muted) camUnmuted = true
+        }
+      })
+      if (micPublished) {
+        next.initMicOn = micUnmuted
+      } else if (typeof localParticipant.isMicrophoneEnabled === "boolean") {
+        const isOwnProperty = Object.prototype.hasOwnProperty.call(
+          localParticipant,
+          "isMicrophoneEnabled",
+        )
+        if (isOwnProperty || localParticipant.isMicrophoneEnabled === true) {
+          next.initMicOn = localParticipant.isMicrophoneEnabled
+        }
+      }
+      if (camPublished) {
+        next.initCamOn = camUnmuted
+      } else if (typeof localParticipant.isCameraEnabled === "boolean") {
+        const isOwnProperty = Object.prototype.hasOwnProperty.call(
+          localParticipant,
+          "isCameraEnabled",
+        )
+        if (isOwnProperty || localParticipant.isCameraEnabled === true) {
+          next.initCamOn = localParticipant.isCameraEnabled
+        }
+      }
+      lastMediaPrefsRef.current = next
+      return next
+    }
+
+    const handleLocalMediaEvent = (action, publication, participant) => {
+      if (!lkRoom || lkRoom.state === ConnectionState.Disconnected) return
+      if (!isLocalMediaParticipant(participant)) return
+      const mediaKind = resolvePublicationKind(publication)
+      if (!mediaKind) return
+      if (action === "unpublished" || action === "muted") {
+        setMediaPref(mediaKind, false)
+        return
+      }
+      const muted =
+        publication?.isMuted === true || publication?.track?.isMuted === true
+      setMediaPref(mediaKind, action === "unmuted" ? true : !muted)
+    }
+    const handleLocalTrackPublished = (publication, participant) =>
+      handleLocalMediaEvent("published", publication, participant)
+    const handleLocalTrackUnpublished = (publication, participant) =>
+      handleLocalMediaEvent("unpublished", publication, participant)
+    const handleTrackMuted = (publication, participant) =>
+      handleLocalMediaEvent("muted", publication, participant)
+    const handleTrackUnmuted = (publication, participant) =>
+      handleLocalMediaEvent("unmuted", publication, participant)
+
     const finalizeDisconnect = (reason, endedByThisClient, { skipExplicitLeave = false } = {}) => {
       clearRejoinTimer()
       isRejoiningRef.current = false
@@ -713,6 +849,8 @@ export const useRoomLifecycle = ({
       }
 
       isRejoiningRef.current = true
+      setRejoinExhausted(false)
+      const preservedMediaPrefs = snapshotMediaPrefs()
       try {
         onAutoRejoinRef.current?.()
       } catch {
@@ -723,6 +861,26 @@ export const useRoomLifecycle = ({
           "Mất kết nối tạm thời. Đang tự động kết nối lại...",
         { id: "livekit-auto-rejoin" },
       )
+
+      const shouldPreDisconnect =
+        reason === "signal_stalled" ||
+        lkRoom.state === ConnectionState.SignalReconnecting ||
+        (reason === "manual" && lkRoom.state !== ConnectionState.Connected)
+      if (shouldPreDisconnect) {
+        intentionalDisconnectRef.current = true
+        try {
+          await lkRoom.disconnect?.()
+        } catch {
+          /* ignore disconnect errors before reconnect */
+        } finally {
+          intentionalDisconnectRef.current = false
+        }
+        if (isUnmountedRef.current || sessionEndReasonRef.current) {
+          toast.dismiss("livekit-auto-rejoin")
+          isRejoiningRef.current = false
+          return
+        }
+      }
 
       const waitDelay = (ms) =>
         new Promise((resolve) => {
@@ -772,8 +930,13 @@ export const useRoomLifecycle = ({
           }, timeoutMs)
         })
 
+      let terminalFailure = false
       for (let attempt = 0; attempt < MAX_AUTO_REJOIN_ATTEMPTS; attempt++) {
-        await waitDelay(AUTO_REJOIN_BACKOFF_MS[attempt] ?? 4000)
+        const backoffMs =
+          reason === "manual" && attempt === 0
+            ? 0
+            : (AUTO_REJOIN_BACKOFF_MS[attempt] ?? 4000)
+        await waitDelay(backoffMs)
         if (isUnmountedRef.current || sessionEndReasonRef.current) {
           toast.dismiss("livekit-auto-rejoin")
           isRejoiningRef.current = false
@@ -816,6 +979,8 @@ export const useRoomLifecycle = ({
                   livekitToken: freshToken,
                   sessionId: freshSessionId,
                   serverUrl: freshServerUrl,
+                  initMicOn: preservedMediaPrefs.initMicOn,
+                  initCamOn: preservedMediaPrefs.initCamOn,
                 }),
               )
             } else {
@@ -849,6 +1014,7 @@ export const useRoomLifecycle = ({
             err,
           )
           if (typeof status === "number" && TERMINAL_TOKEN_STATUSES.has(status)) {
+            terminalFailure = true
             break
           }
         }
@@ -861,12 +1027,17 @@ export const useRoomLifecycle = ({
       }
 
       toast.dismiss("livekit-auto-rejoin")
-      toast.error(
-        t?.rooms?.videoCall?.reconnectFailed ??
-          "Không thể tự động kết nối lại phòng gọi. Vui lòng thử vào lại.",
-        { id: "livekit-rejoin-failed", duration: 5000 },
-      )
-      finalizeDisconnect(reason, false, { skipExplicitLeave: true })
+      isRejoiningRef.current = false
+      if (terminalFailure) {
+        toast.error(
+          t?.rooms?.videoCall?.reconnectFailed ??
+            "Không thể tự động kết nối lại phòng gọi. Vui lòng thử vào lại.",
+          { id: "livekit-rejoin-failed", duration: 5000 },
+        )
+        finalizeDisconnect(reason, false, { skipExplicitLeave: true })
+        return
+      }
+      setRejoinExhausted(true)
     }
 
     let signalStallTimer = null
@@ -881,6 +1052,9 @@ export const useRoomLifecycle = ({
       clearRejoinTimer()
       clearSignalStallTimer()
       isRejoiningRef.current = false
+      intentionalDisconnectRef.current = false
+      snapshotMediaPrefs()
+      setRejoinExhausted(false)
       toast.dismiss("livekit-auto-rejoin")
     }
 
@@ -937,6 +1111,16 @@ export const useRoomLifecycle = ({
         return
       }
 
+      if (
+        !endedByThisClient &&
+        !endReason &&
+        ((intentionalDisconnectRef.current &&
+          reason === DisconnectReason.CLIENT_INITIATED) ||
+          (isRejoiningRef.current && !isTerminalDisconnectReason(reason)))
+      ) {
+        return
+      }
+
       const isRecoverable =
         !endedByThisClient &&
         !endReason &&
@@ -954,9 +1138,14 @@ export const useRoomLifecycle = ({
       finalizeDisconnect(reason, endedByThisClient)
     }
 
+    attemptAutoRejoinRef.current = attemptAutoRejoin
     lkRoom.on(RoomEvent.Connected, handleConnected)
     lkRoom.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged)
     lkRoom.on(RoomEvent.Disconnected, handleDisconnected)
+    lkRoom.on(RoomEvent.LocalTrackPublished, handleLocalTrackPublished)
+    lkRoom.on(RoomEvent.LocalTrackUnpublished, handleLocalTrackUnpublished)
+    lkRoom.on(RoomEvent.TrackMuted, handleTrackMuted)
+    lkRoom.on(RoomEvent.TrackUnmuted, handleTrackUnmuted)
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", handleForegroundResume)
     }
@@ -964,11 +1153,16 @@ export const useRoomLifecycle = ({
       window.addEventListener("online", handleForegroundResume)
     }
     return () => {
-      clearRejoinTimer()
       clearSignalStallTimer()
+      attemptAutoRejoinRef.current = null
+      intentionalDisconnectRef.current = false
       lkRoom.off(RoomEvent.Connected, handleConnected)
       lkRoom.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged)
       lkRoom.off(RoomEvent.Disconnected, handleDisconnected)
+      lkRoom.off(RoomEvent.LocalTrackPublished, handleLocalTrackPublished)
+      lkRoom.off(RoomEvent.LocalTrackUnpublished, handleLocalTrackUnpublished)
+      lkRoom.off(RoomEvent.TrackMuted, handleTrackMuted)
+      lkRoom.off(RoomEvent.TrackUnmuted, handleTrackUnmuted)
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", handleForegroundResume)
       }
@@ -977,6 +1171,21 @@ export const useRoomLifecycle = ({
       }
     }
   }, [lkRoom, dispatch, language, t, callInfo, roomId, sendExplicitLeave])
+
+  useEffect(() => {
+    return () => {
+      if (rejoinTimerRef.current) {
+        clearTimeout(rejoinTimerRef.current)
+        rejoinTimerRef.current = null
+      }
+    }
+  }, [lkRoom])
+
+  const manualRejoin = useCallback(() => {
+    if (!isUnmountedRef.current && !sessionEndReasonRef.current) {
+      void attemptAutoRejoinRef.current?.("manual")
+    }
+  }, [])
 
   // Explicit leave on tab close / unload and on hook unmount. Host-ended,
   // kicked, banned, expired, duplicate-identity and breakout-transition paths
@@ -1035,5 +1244,7 @@ export const useRoomLifecycle = ({
   return {
     closingRemainingSeconds,
     closingRemainingSecondsRef,
+    rejoinExhausted,
+    manualRejoin,
   }
 }

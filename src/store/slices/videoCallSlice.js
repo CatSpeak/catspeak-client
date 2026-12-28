@@ -210,6 +210,8 @@ const videoCallSlice = createSlice({
         sessionId,
         mediaFlags,
         telemetryConfig,
+        initMicOn,
+        initCamOn,
       } = action.payload ?? {}
       const resolvedToken = livekitToken ?? token
       if (resolvedToken) {
@@ -235,6 +237,23 @@ const videoCallSlice = createSlice({
       if (state.callInfo && telemetryConfig !== undefined) {
         state.callInfo.telemetryConfig = telemetryConfig ?? null
       }
+      if (state.callInfo && typeof initMicOn === "boolean") {
+        state.callInfo.initMicOn = initMicOn
+      }
+      if (state.callInfo && typeof initCamOn === "boolean") {
+        state.callInfo.initCamOn = initCamOn
+      }
+    },
+
+    setSessionMediaPreferences(state, action) {
+      if (!state.callInfo) return
+      const { initMicOn, initCamOn } = action.payload ?? {}
+      if (typeof initMicOn === "boolean") {
+        state.callInfo.initMicOn = initMicOn
+      }
+      if (typeof initCamOn === "boolean") {
+        state.callInfo.initCamOn = initCamOn
+      }
     },
   },
   extraReducers: (builder) => {
@@ -254,6 +273,7 @@ export const {
   exitBreakout,
   updateLivekitToken,
   updateLivekitSession,
+  setSessionMediaPreferences,
 } = videoCallSlice.actions
 
 export default videoCallSlice.reducer

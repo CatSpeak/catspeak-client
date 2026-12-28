@@ -201,11 +201,12 @@ export const ParticipantVolumeSlider = ({
   )
 }
 
-export const ParticipantActionPopover = ({
+const ParticipantActionPopoverLoaded = ({
   participant,
   children,
   className = "shrink-0",
   triggerClassName = "shrink-0 inline-flex items-center justify-center",
+  initialOpen = true,
 }) => {
   const { t } = useLanguage()
   const pl = t.rooms?.videoCall?.participantList || {}
@@ -226,7 +227,7 @@ export const ParticipantActionPopover = ({
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isCurrentHost =
     isCurrentHostFromContext || isRoomHost(room, user?.accountId)
-  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [popoverOpen, setPopoverOpen] = useState(initialOpen)
 
   const [kickParticipant, { isLoading: isKicking }] =
     useKickParticipantMutation()
@@ -967,5 +968,51 @@ export const ParticipantActionPopover = ({
         />
       )}
     </>
+  )
+}
+
+export const ParticipantActionPopover = ({
+  participant,
+  children,
+  className = "shrink-0",
+  triggerClassName = "shrink-0 inline-flex items-center justify-center",
+}) => {
+  const [activated, setActivated] = useState(false)
+
+  if (activated) {
+    return (
+      <ParticipantActionPopoverLoaded
+        participant={participant}
+        className={className}
+        triggerClassName={triggerClassName}
+        initialOpen
+      >
+        {children}
+      </ParticipantActionPopoverLoaded>
+    )
+  }
+
+  return (
+    <div className={className}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-haspopup="true"
+        aria-expanded={false}
+        onClick={(e) => {
+          e.stopPropagation()
+          setActivated(true)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            e.currentTarget.click()
+          }
+        }}
+        className={`cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/40 ${triggerClassName}`}
+      >
+        {children}
+      </div>
+    </div>
   )
 }

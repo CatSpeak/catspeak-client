@@ -68,6 +68,8 @@ const ScreenShareTile = ({
   const [isVolumePopoverOpen, setIsVolumePopoverOpen] = useState(false)
   const [isAnnotating, setIsAnnotating] = useState(false)
   const [tileWidth, setTileWidth] = useState(0)
+  const skipAnnotation =
+    effectiveReadOnly && tileWidth > 0 && tileWidth < 320
   const volumeControlRef = useRef(null)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const hasRoomForSlider = tileWidth >= 460
@@ -156,7 +158,7 @@ const ScreenShareTile = ({
   const annotation = useScreenAnnotation({
     room: lkRoom,
     screenTrackSid,
-    enabled: true,
+    enabled: !skipAnnotation,
     isPrimary: !readOnly,
     isHost,
     isPresenter,
@@ -436,7 +438,7 @@ const ScreenShareTile = ({
        * content-protected, so the captured screen contains neither the native
        * strokes nor a second baked-in copy of the DataChannel vector layer.
        */}
-      {!hideLocalFullDisplayCanvas && (
+      {!hideLocalFullDisplayCanvas && !skipAnnotation && (
         <AnnotationCanvas
           containerRef={containerRef}
           videoRef={videoRef}

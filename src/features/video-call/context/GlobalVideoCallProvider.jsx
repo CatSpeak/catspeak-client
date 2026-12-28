@@ -452,6 +452,11 @@ export const GlobalVideoCallProvider = ({ children }) => {
       setSpeakingAssistantEnabled,
       joinLeaveSound,
       setJoinLeaveSound,
+      isDataSaver: false,
+      setIsDataSaver: () => {},
+      toggleDataSaver: () => {},
+      rejoinExhausted: false,
+      manualRejoin: () => {},
     }),
     [receiveSystemMsgs, speakingAssistantEnabled, joinLeaveSound],
   )

@@ -266,6 +266,16 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     })
   }, [filteredParticipants])
 
+  const raisedHandIdSet = useMemo(
+    () => new Set(raisedHandParticipants.map((p) => p.identity)),
+    [raisedHandParticipants],
+  )
+  const regularParticipants = useMemo(
+    () =>
+      filteredParticipants.filter((p) => !raisedHandIdSet.has(p.identity)),
+    [filteredParticipants, raisedHandIdSet],
+  )
+
   const isParticipantPinned = (p) => {
     if (pinnedParticipantId == null || !p) return false
     const meta = parseMetadata(p.metadata)
@@ -435,8 +445,8 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                     </EmptyState>
                   )}
 
-                  {/* Section: Đang giơ tay (Google Meet style: separate queue at top;
-                everyone also stays listed in the full Members section below) */}
+                  {/* Section: Đang giơ tay (Google Meet style: separate queue at
+                top; raised-hand members are deduplicated from Members below) */}
                   {raisedHandParticipants.length > 0 && (
                     <div>
                       <Label as="div" className="px-4 pt-4 mb-1">
@@ -466,16 +476,16 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                   )}
 
                   {/* Section: Tất cả thành viên */}
-                  {filteredParticipants.length > 0 && (
+                  {regularParticipants.length > 0 && (
                     <div>
                       <Label as="div" className="px-4 pt-4 mb-1">
                         <span>
                           {pl.membersTab || pl.title} (
-                          {filteredParticipants.length})
+                          {regularParticipants.length})
                         </span>
                       </Label>
                       <ul className="flex flex-col">
-                        {filteredParticipants.map((participant) => (
+                        {regularParticipants.map((participant) => (
                           <li key={participant.identity} className="w-full">
                             <ParticipantItem
                               participant={participant}

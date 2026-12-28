@@ -16,6 +16,7 @@ const harness = vi.hoisted(() => ({
   setScreenShareVideoMode: vi.fn(),
   coHostArgs: [],
   roomStateArgs: [],
+  canvasRenderCount: 0,
 }))
 
 vi.mock("@/features/video-call/context/GlobalVideoCallProvider", () => ({
@@ -109,7 +110,12 @@ vi.mock("@/shared/context/LanguageContext", () => ({
   }),
 }))
 
-vi.mock("./annotation/AnnotationCanvas", () => ({ default: () => null }))
+vi.mock("./annotation/AnnotationCanvas", () => ({
+  default: () => {
+    harness.canvasRenderCount += 1
+    return null
+  },
+}))
 vi.mock("./annotation/AnnotationToolbar", () => ({ default: () => null }))
 
 import ScreenShareTile from "./ScreenShareTile"
@@ -125,7 +131,7 @@ const trackRef = {
   isMockScreen: false,
 }
 
-const renderTile = async (overrideTrackRef = trackRef) => {
+const renderTile = async (overrideTrackRef = trackRef, { readOnly = false } = {}) => {
   const container = document.createElement("div")
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -135,7 +141,7 @@ const renderTile = async (overrideTrackRef = trackRef) => {
         trackRef={overrideTrackRef}
         presenterDisplayName="Presenter"
         isLocal={overrideTrackRef.participant.isLocal}
-        readOnly={false}
+        readOnly={readOnly}
       />,
     )
   })
@@ -158,6 +164,7 @@ afterEach(async () => {
   harness.setScreenShareVideoMode = vi.fn()
   harness.coHostArgs = []
   harness.roomStateArgs = []
+  harness.canvasRenderCount = 0
 })
 
 describe("ScreenShareTile annotation identity & ADR-0022", () => {
@@ -295,5 +302,43 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
       toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
     expect(harness.setScreenShareVideoMode).toHaveBeenCalledWith(true)
+  })
+
+  it("skips annotation for small read-only tiles and re-enables it at >= 320px", async () => {
+    const originalResizeObserver = globalThis.ResizeObserver
+    const observers = []
+    globalThis.ResizeObserver = class ResizeObserverMock {
+      constructor(callback) {
+        this.callback = callback
+        observers.push(this)
+      }
+      observe() {}
+      disconnect() {}
+    }
+
+    try {
+      mounted = await renderTile(trackRef, { readOnly: true })
+      const observer = observers.at(-1)
+      expect(observer).toBeTruthy()
+
+      harness.canvasRenderCount = 0
+      await act(async () => {
+        observer.callback([{ contentRect: { width: 240 } }])
+      })
+      expect(harness.annotationArgs.enabled).toBe(false)
+      expect(harness.canvasRenderCount).toBe(0)
+
+      await act(async () => {
+        observer.callback([{ contentRect: { width: 320 } }])
+      })
+      expect(harness.annotationArgs.enabled).toBe(true)
+      expect(harness.canvasRenderCount).toBeGreaterThan(0)
+    } finally {
+      if (originalResizeObserver === undefined) {
+        delete globalThis.ResizeObserver
+      } else {
+        globalThis.ResizeObserver = originalResizeObserver
+      }
+    }
   })
 })

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Navigate, useParams } from "react-router-dom"
-import { ChevronRight, Loader2, Clock } from "lucide-react"
+import { ChevronRight, Loader2, Clock, AlertTriangle } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
 import { ConnectionState } from "livekit-client"
 import { useLiveKitConnectionState } from "@/features/video-call/hooks/useLiveKitRoomState"
@@ -99,6 +99,8 @@ const VideoCallRoomContent = () => {
     reportSyncError,
     showWatchTogether,
     setShowWatchTogether,
+    rejoinExhausted = false,
+    manualRejoin,
   } = useVideoCallContext()
 
   const { isBreakoutActive, breakoutRoomName, parentSessionId } = useSelector(
@@ -426,7 +428,7 @@ const VideoCallRoomContent = () => {
 
   return (
     <div className="flex h-full w-full flex-col relative overflow-hidden bg-primaryBg dark:bg-[#0F0F0F]">
-      {isReconnecting && (
+      {isReconnecting && !rejoinExhausted && (
         <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black/50 backdrop-blur-md text-white">
           <div className="relative flex items-center justify-center h-16 w-16 mb-6">
             <span className="absolute inline-flex h-full w-full animate-[ping_2s_ease-in-out_infinite] rounded-full bg-white opacity-20"></span>
@@ -439,7 +441,29 @@ const VideoCallRoomContent = () => {
           </p>
         </div>
       )}
-      {!isReconnecting && showSignalBanner && (
+      {rejoinExhausted && (
+        <div
+          role="alert"
+          data-testid="reconnect-exhausted-banner"
+          className="flex flex-wrap items-center justify-center gap-2 bg-red-500/15 border-b border-red-500/30 px-3 py-2 text-xs font-medium text-red-800 dark:text-red-200 shrink-0"
+        >
+          <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+          <span>
+            {t?.rooms?.videoCall?.banners?.reconnectExhausted ||
+              "Connection lost. Automatic reconnect stopped."}
+          </span>
+          <button
+            type="button"
+            data-testid="reconnect-now-button"
+            onClick={() => manualRejoin?.()}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-cath-red-700 hover:bg-cath-red-800 px-3 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            {t?.rooms?.videoCall?.banners?.reconnectNow ||
+              "Reconnect now"}
+          </button>
+        </div>
+      )}
+      {!isReconnecting && !rejoinExhausted && showSignalBanner && (
         <div
           role="status"
           aria-live="polite"
@@ -645,6 +669,8 @@ const ROOM_LANGUAGE_BY_TYPE = {
   vietnamese: "vi",
   english: "en",
 }
+
+export { VideoCallRoomContent }
 
 const VideoCallRoomWrapper = () => {
   const { lang } = useParams()

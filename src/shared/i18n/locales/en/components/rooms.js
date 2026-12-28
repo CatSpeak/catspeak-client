@@ -340,6 +340,7 @@ export default {
     aiTimeout: "The connection to the AI service was interrupted. Please check your network and try again.",
     aiRetrying: "Retrying...",
     scrollToBottom: "Scroll to bottom",
+    loadOlder: "Load older messages ({{count}})",
     vocabIntros: [
       "Need a little help with words? Try some of these friendly suggestions:",
       "Here are some simple and useful words to keep your chat going:",
@@ -612,6 +613,11 @@ export default {
       rttLabel: "Latency (RTT)",
       uplinkLabel: "Uplink",
       downlinkLabel: "Downlink",
+      dataSaverToggle: "Data saver",
+      dataSaverHint:
+        "Unsubscribes remote cameras while keeping audio, screen share, and your camera active.",
+      dataSaverPill: "Data saver",
+      dataSaverPillAria: "Data saver is on. Click to turn off",
       tierBadge: "Tier {{tier}}",
       tabPaused: "Tab paused",
       statusExcellent: "Excellent connection",
@@ -652,6 +658,8 @@ export default {
         "Weak download connection — incoming video quality was reduced to keep audio smooth.",
       vpnWarpHint:
         "If you are using a VPN or WARP, try turning it off to reduce lag.",
+      reconnectExhausted: "Connection lost. Automatic reconnect stopped.",
+      reconnectNow: "Reconnect now",
     },
     screenShareMode: {
       slidesLabel: "Slides (8 fps)",
