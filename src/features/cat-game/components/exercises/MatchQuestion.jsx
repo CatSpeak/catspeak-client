@@ -35,9 +35,12 @@ const MatchQuestion = ({ item, lang, answer, onAnswer, checked }) => {
     return l === undefined ? undefined : Number(l)
   }
 
+  // Câu của FE: trái l nối đúng với phải l. Câu của server: đáp án đúng `q.k` chỉ có sau khi chấm.
+  const isRight = (l) => (q.k ? q.k[l] === pairs[l] : pairs[l] === l)
+
   // Màu theo chỉ số ô trái nên gỡ một cặp không làm các cặp khác đổi màu.
   const pairTone = (l) => {
-    if (checked) return pairs[l] === l ? OPTION_OK : OPTION_BAD
+    if (checked) return isRight(l) ? OPTION_OK : OPTION_BAD
     return PAIR_COLORS[l % PAIR_COLORS.length]
   }
   const leftTone = (l) => (pairs[l] !== undefined ? pairTone(l) : active === l ? OPTION_SELECTED : OPTION_IDLE)
@@ -77,7 +80,7 @@ const MatchQuestion = ({ item, lang, answer, onAnswer, checked }) => {
         <div className="flex flex-col gap-3">
           {q.p.map(([word], l) => {
             const r = pairs[l]
-            const ok = r === l
+            const ok = isRight(l)
             return (
               <button
                 key={word}

@@ -604,6 +604,7 @@ export default {
       stats: "Won {won}/{played}",
       statsTop: "Won {won}/{played} · best {top}",
       statsGroup: "Played {played}",
+      statsBest: "Played {played} · best {top}",
       lost: {
         name: "Minigame 8",
         desc: "Ask for directions in the language you're learning to bring a lost cat home.",
@@ -615,7 +616,6 @@ export default {
         ],
         levels: { easy: "Easy", norm: "Normal" },
         top: "Best: {n}/3 stars",
-        hubStat: "Won {won}/{played} · best {top}/3 stars",
         paws: "{n}/{max} paws left",
         stage: "Stage {n}/{total}",
         phases: { ask: "Ask the way", dir: "Follow directions", where: "Find the sign" },
@@ -688,6 +688,7 @@ export default {
         review: "Review the puzzles",
         again: "Play this room again",
         hubStat: "Escaped {n}/{total} rooms · {played} played",
+        hubStatServer: "Escaped {n}/{total} rooms",
         rooms: {
           lib: {
             name: "The Dusty Library",
@@ -1004,7 +1005,7 @@ export default {
       title: "Learn {lang}",
       done: "Done",
       passed: "Passed",
-      subtitle: "A1–C2 course, topic vocabulary, speaking practice, writing and mock tests.",
+      subtitle: "Follow the A1–C2 path or pick a learning mode below.",
       langNames: {
         zh: "Chinese",
         en: "English",
@@ -1029,11 +1030,11 @@ export default {
         },
         books: {
           name: "Textbooks",
-          desc: "Follow your class textbook: HSK 1–6 and HSK 7–9, open any lesson.",
+          desc: "Follow your class textbook, open any lesson.",
         },
         topics: {
           name: "Topics",
-          desc: "Vocabulary across 12 everyday topics, with short drills.",
+          desc: "Vocabulary by everyday topic, with short drills.",
         },
         ai: {
           name: "Talk with AI",
@@ -1050,8 +1051,8 @@ export default {
       },
       stats: {
         units: "{count} units",
+        levelUnits: "{count} units in {level}",
         books: "{count} textbook series",
-        serverBooks: "Saves your progress",
         topics: "{count} topics",
         scenarios: "{count} situations",
         characters: "{count} characters",
@@ -1240,6 +1241,7 @@ export default {
           tr: "Type your answer",
           lt: "Listen and type what you hear",
           sr: "Listen, then say it back",
+          stroke: "Write the character stroke by stroke",
         },
         typeHere: "Type your answer…",
         orderEmpty: "Tap the tiles below to build the sentence",
@@ -1247,6 +1249,9 @@ export default {
         stop: "Stop",
         micUnsupported: "This browser can't recognise speech. Read it aloud, then type what you said.",
         youSaid: "You said",
+        skip: "Can't speak right now? Skip",
+        skipped: "Skipped",
+        skippedNote: "Speaking question skipped. No heart lost.",
         similarity: "{pct}% match",
       },
       result: {

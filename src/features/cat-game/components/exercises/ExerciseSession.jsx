@@ -23,6 +23,7 @@ const LIFE_KINDS = new Set(["lesson", "test"])
 /** Câu trả lời của người học để hiện lại trong danh sách câu sai. */
 const describeAnswer = (item, answer, g) => {
   const { q } = item
+  if (answer.skipped) return g.exercise.skipped
   if (CHOICE_TYPES.has(q.t)) return q.o[answer.sel] ?? ""
   if (q.t === "tf") return answer.sel ? g.exercise.true : g.exercise.false
   if (q.t === "order") return (answer.picked || []).map((k) => item.tokens[k]).join(" ")
@@ -123,40 +124,53 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
     [progress, isLast, finish],
   )
 
-  const check = useCallback(async () => {
-    if (!ready || graded || pending) return
-    let result
-    if (server) {
-      setPending(true)
-      setError(null)
-      try {
-        result = await server.grade(item, answer)
-      } catch (e) {
-        setError(serverErrorKind(e))
-        return
-      } finally {
-        setPending(false)
+  /** Chấm câu trả lời `ans`: câu hiện tại, hoặc `{ skipped: true }` khi bỏ qua câu nói (chỉ có ở server). */
+  const submit = useCallback(
+    async (ans) => {
+      if (graded || pending) return
+      let result
+      if (server) {
+        setPending(true)
+        setError(null)
+        try {
+          result = await server.grade(item, ans)
+        } catch (e) {
+          setError(serverErrorKind(e))
+          return
+        } finally {
+          setPending(false)
+        }
+      } else {
+        result = gradeItem(item, ans, lang)
+        if (progress) dispatch({ type: "answer", lang, kind: progress.kind, correct: result.ok, question: item.q })
       }
-    } else {
-      result = gradeItem(item, answer, lang)
-      if (progress) dispatch({ type: "answer", lang, kind: progress.kind, correct: result.ok, question: item.q })
-    }
-    const entry = {
-      id: item.q.id,
-      group: item.q.group,
-      prompt: item.q.q || item.q.say || g.exercise.prompts[item.q.t],
-      yours: describeAnswer(item, answer, g),
-    }
-    if (result === null) {
-      const logNow = [...log, { ...entry, ok: false, pending: true, correct: "" }]
-      setLog(logNow)
-      advance(logNow)
-      return
-    }
-    setGraded(result)
-    sfx(result.ok ? "correct" : "wrong")
-    setLog((prev) => [...prev, { ...entry, ok: result.ok, correct: describeCorrect(item, result, g) }])
-  }, [ready, graded, pending, server, item, answer, lang, g, progress, dispatch, log, advance, sfx])
+      const entry = {
+        id: item.q.id,
+        group: item.q.group,
+        prompt: item.q.q || item.q.say || g.exercise.prompts[item.q.t],
+        yours: describeAnswer(item, ans, g),
+      }
+      if (result === null) {
+        const logNow = [...log, { ...entry, ok: false, pending: true, correct: "" }]
+        setLog(logNow)
+        advance(logNow)
+        return
+      }
+      setGraded(result)
+      if (!result.skipped) sfx(result.ok ? "correct" : "wrong")
+      setLog((prev) => [...prev, { ...entry, ok: result.ok, correct: describeCorrect(item, result, g) }])
+    },
+    [graded, pending, server, item, lang, g, progress, dispatch, log, advance, sfx],
+  )
+
+  const check = useCallback(() => {
+    if (ready) submit(answer)
+  }, [ready, submit, answer])
+
+  const skip = useCallback(() => {
+    setAnswer({ skipped: true })
+    submit({ skipped: true })
+  }, [submit])
 
   const next = useCallback(() => {
     if (pending) return
@@ -261,6 +275,7 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
             lang={lang}
             answer={answer}
             onAnswer={setAnswer}
+            onSkip={server && item.q.t === "sr" ? skip : undefined}
             checked={Boolean(graded) || ending}
           />
         </div>
@@ -269,13 +284,16 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
         </p>
       </main>
 
-      <footer className={`g-feedback sticky bottom-0 ${graded ? (graded.ok ? "is-ok" : "is-no") : ""}`}>
+      <footer
+        className={`g-feedback sticky bottom-0 ${graded && !graded.skipped ? (graded.ok ? "is-ok" : "is-no") : ""}`}
+      >
         <div
           className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
           aria-live="polite"
         >
           <div className="min-w-0">
-            {graded && (
+            {graded?.skipped && <p className="g-feedback-title text-base font-bold">{g.exercise.skippedNote}</p>}
+            {graded && !graded.skipped && (
               <>
                 <p className="g-feedback-title flex items-center gap-2 text-base font-bold">
                   {graded.ok ? <CheckCircle2 size={20} aria-hidden="true" /> : <XCircle size={20} aria-hidden="true" />}

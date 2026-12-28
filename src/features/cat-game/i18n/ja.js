@@ -604,6 +604,7 @@ export default {
       stats: "{won}/{played} 勝",
       statsTop: "{won}/{played} 勝 · 最高 {top}",
       statsGroup: "{played} 回プレイ",
+      statsBest: "{played} 回プレイ · ベスト {top}",
       lost: {
         name: "Minigame 8",
         desc: "学んでいる言語で道をたずねて、迷子のねこを家に帰そう。",
@@ -615,7 +616,6 @@ export default {
         ],
         levels: { easy: "やさしい", norm: "ふつう" },
         top: "ベスト: 星{n}/3",
-        hubStat: "{won}/{played} 勝 · ベスト 星{top}/3",
         paws: "足あと 残り{n}/{max}",
         stage: "ステージ {n}/{total}",
         phases: { ask: "道をたずねる", dir: "道案内を聞く", where: "標識を探す" },
@@ -688,6 +688,7 @@ export default {
         review: "問題のふりかえり",
         again: "この部屋をもう一度",
         hubStat: "{n}/{total} 部屋から脱出 · {played} 回プレイ",
+        hubStatServer: "{n}/{total} 部屋から脱出",
         rooms: {
           lib: {
             name: "ほこりっぽい図書館",
@@ -1002,7 +1003,7 @@ export default {
       title: "{lang}を学ぶ",
       done: "完了",
       passed: "合格",
-      subtitle: "A1–C2 の教材、トピック語彙、会話練習、書き取り、模擬試験。",
+      subtitle: "A1–C2 のコースで学ぶか、下から学習モードを選びましょう。",
       langNames: {
         zh: "中国語",
         en: "英語",
@@ -1027,11 +1028,11 @@ export default {
         },
         books: {
           name: "教材",
-          desc: "授業の教材に合わせて学ぶ：HSK 1–6 と HSK 7–9、どのレッスンも開けます。",
+          desc: "授業の教材に合わせて学ぶ：どのレッスンも開けます。",
         },
         topics: {
           name: "トピック",
-          desc: "12 の生活トピックの語彙と短い練習。",
+          desc: "生活トピックの語彙と短い練習。",
         },
         ai: {
           name: "AI と会話",
@@ -1048,8 +1049,8 @@ export default {
       },
       stats: {
         units: "{count} ユニット",
+        levelUnits: "{level}：{count} ユニット",
         books: "教材 {count} シリーズ",
-        serverBooks: "進み具合を保存",
         topics: "{count} トピック",
         scenarios: "{count} 場面",
         characters: "{count} 文字",
@@ -1238,6 +1239,7 @@ export default {
           tr: "答えを入力してください",
           lt: "聞いて入力してください",
           sr: "聞いてから言ってみましょう",
+          stroke: "筆順どおりに書きましょう",
         },
         typeHere: "答えを入力…",
         orderEmpty: "下のカードをタップして文を作ります",
@@ -1245,6 +1247,9 @@ export default {
         stop: "停止",
         micUnsupported: "このブラウザは音声認識に対応していません。声に出して読んでから入力してください。",
         youSaid: "あなたの発話",
+        skip: "今は話せませんか？スキップ",
+        skipped: "スキップしました",
+        skippedNote: "話す問題をスキップしました。ハートは減りません。",
         similarity: "一致度 {pct}%",
       },
       result: {

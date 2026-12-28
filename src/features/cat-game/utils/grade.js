@@ -51,6 +51,8 @@ export const isAnswerReady = (item, answer) => {
     case "lt":
     case "sr":
       return Boolean(String(answer.text || "").trim())
+    case "stroke":
+      return answer.mistakes !== undefined
     default:
       return answer.sel !== undefined && answer.sel !== null
   }

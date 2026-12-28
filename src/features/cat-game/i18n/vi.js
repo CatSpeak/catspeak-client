@@ -604,6 +604,7 @@ export default {
       stats: "Thắng {won}/{played} ván",
       statsTop: "Thắng {won}/{played} · cao nhất {top}",
       statsGroup: "Đã chơi {played} ván",
+      statsBest: "Đã chơi {played} ván · cao nhất {top}",
       lost: {
         name: "Minigame 8",
         desc: "Hỏi đường bằng ngôn ngữ đang học để đưa mèo đi lạc về nhà.",
@@ -615,7 +616,6 @@ export default {
         ],
         levels: { easy: "Dễ", norm: "Thường" },
         top: "Tốt nhất: {n}/3 sao",
-        hubStat: "Thắng {won}/{played} · tốt nhất {top}/3 sao",
         paws: "Còn {n}/{max} chân mèo",
         stage: "Chặng {n}/{total}",
         phases: { ask: "Hỏi đường", dir: "Nghe chỉ đường", where: "Tìm biển chỉ dẫn" },
@@ -688,6 +688,7 @@ export default {
         review: "Ôn lại các câu đố",
         again: "Chơi lại phòng này",
         hubStat: "Đã thoát {n}/{total} phòng · {played} ván",
+        hubStatServer: "Đã thoát {n}/{total} phòng",
         rooms: {
           lib: {
             name: "Thư viện bụi bặm",
@@ -1002,7 +1003,7 @@ export default {
       title: "Học {lang}",
       done: "Đã xong",
       passed: "Đã qua",
-      subtitle: "Giáo trình A1–C2, chủ đề từ vựng, luyện nói, viết chữ và đề thi thử.",
+      subtitle: "Học theo lộ trình A1–C2 hoặc chọn một mục học bên dưới.",
       langNames: {
         zh: "tiếng Trung",
         en: "tiếng Anh",
@@ -1027,11 +1028,11 @@ export default {
         },
         books: {
           name: "Giáo trình",
-          desc: "Học theo giáo trình trên lớp: HSK 1–6 và HSK 7–9, mở bài nào cũng được.",
+          desc: "Học theo giáo trình trên lớp, mở bài nào cũng được.",
         },
         topics: {
           name: "Chủ đề",
-          desc: "Từ vựng theo 12 chủ đề đời sống, có bài luyện ngắn.",
+          desc: "Từ vựng theo chủ đề đời sống, có bài luyện ngắn.",
         },
         ai: {
           name: "Nói với AI",
@@ -1048,8 +1049,8 @@ export default {
       },
       stats: {
         units: "{count} unit",
+        levelUnits: "{count} unit cấp {level}",
         books: "{count} bộ giáo trình",
-        serverBooks: "Có lưu tiến độ",
         topics: "{count} chủ đề",
         scenarios: "{count} tình huống",
         characters: "{count} chữ",
@@ -1236,6 +1237,7 @@ export default {
           tr: "Gõ câu trả lời",
           lt: "Nghe và gõ lại",
           sr: "Nghe rồi nói lại",
+          stroke: "Viết chữ theo thứ tự nét",
         },
         typeHere: "Gõ câu trả lời…",
         orderEmpty: "Chạm các thẻ bên dưới để xếp câu",
@@ -1243,6 +1245,9 @@ export default {
         stop: "Dừng",
         micUnsupported: "Trình duyệt không nhận giọng nói. Hãy đọc to rồi gõ lại câu vừa đọc.",
         youSaid: "Bạn nói",
+        skip: "Không nói được lúc này? Bỏ qua",
+        skipped: "Đã bỏ qua",
+        skippedNote: "Đã bỏ qua câu nói. Không bị trừ Tim.",
         similarity: "Độ giống {pct}%",
       },
       result: {

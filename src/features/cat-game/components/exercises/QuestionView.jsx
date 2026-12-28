@@ -5,6 +5,7 @@ import MatchQuestion from "./MatchQuestion"
 import OrderQuestion from "./OrderQuestion"
 import TypeQuestion from "./TypeQuestion"
 import SpeakQuestion from "./SpeakQuestion"
+import StrokeQuestion from "./StrokeQuestion"
 
 const VIEWS = {
   mc: ChoiceQuestion,
@@ -17,6 +18,7 @@ const VIEWS = {
   tr: TypeQuestion,
   lt: TypeQuestion,
   sr: SpeakQuestion,
+  stroke: StrokeQuestion,
 }
 
 /** Chọn component theo dạng câu hỏi (`q.t`). */

@@ -6,6 +6,7 @@ import { fmt } from "../i18n"
 import useCatGameText from "../hooks/useCatGameText"
 import useLearnText from "../hooks/useLearnText"
 import useCatGameState from "../context/useCatGameState"
+import useMinigameStats from "../hooks/useMinigameStats"
 import { catGamePath, learnPath } from "../utils/catGamePaths"
 import { catStageOf, goalXpOf, levelOf, levelProgressOf, todayKey } from "../utils/catGameState"
 import { isServerMode } from "../utils/catGameServer"
@@ -76,6 +77,7 @@ const ProgressPage = () => {
   const serverPath = isServerMode(state)
   const cal = useGetStreakCalendarQuery({ days: CALENDAR_DAYS }, { skip: !server })
   const summary = useGetProgressSummaryQuery({ lang }, { skip: !serverPath })
+  const minigameStats = useMinigameStats(lang)
   const today = server && cal.data ? cal.data.today : todayKey()
   const days = server ? (cal.data?.items || []).filter((d) => d.active).map((d) => d.date) : state.days
   const xpLog = server ? Object.fromEntries((cal.data?.items || []).map((d) => [d.date, d.xpEarned])) : state.xpLog
@@ -253,7 +255,7 @@ const ProgressPage = () => {
             <span className="block text-sm text-[var(--g-muted)]">
               {fmt(p.minigame.count, {
                 n: minigamesFor(server).length,
-                played: minigamesFor(server).filter((m) => state.minigames[m.id]?.[lang]).length,
+                played: minigamesFor(server).filter((m) => minigameStats[m.id]).length,
               })}
             </span>
           </span>

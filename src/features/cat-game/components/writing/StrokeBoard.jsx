@@ -80,7 +80,7 @@ const StrokeDemo = ({ g, paths, medians }) => (
 /**
  * Bảng viết theo thứ tự nét (prototype: board, wJudge; app mobile: StrokeCanvas): Xem nét → Tô theo mẫu → Viết nhớ.
  * Chấm từng nét khi nhấc bút. Viết đủ nét thì gọi `onDone(step, mistakes)`. Nên đặt `key` theo chữ để bảng bắt đầu lại
- * khi đổi chữ.
+ * khi đổi chữ. Không có `onNext` (chữ cuối của bộ, câu viết nét trong bài học) thì không có nút Chữ tiếp.
  */
 const StrokeBoard = ({ char, gridSize: g, outlines, medians, onDone, onNext }) => {
   const t = useLearnText().writing.server
@@ -244,9 +244,11 @@ const StrokeBoard = ({ char, gridSize: g, outlines, medians, onDone, onNext }) =
             {t.steps.recall}
           </button>
         ) : (
-          <button type="button" onClick={onNext} disabled={!onNext} className={`${BTN_PRIMARY} flex-1 justify-center`}>
-            {t.nextChar}
-          </button>
+          onNext && (
+            <button type="button" onClick={onNext} className={`${BTN_PRIMARY} flex-1 justify-center`}>
+              {t.nextChar}
+            </button>
+          )
         )}
       </div>
     </div>

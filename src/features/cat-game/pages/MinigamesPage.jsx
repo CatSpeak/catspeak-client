@@ -4,18 +4,23 @@ import { Users } from "lucide-react"
 import { fmt } from "../i18n"
 import useCatGameText from "../hooks/useCatGameText"
 import useCatGameState from "../context/useCatGameState"
+import useMinigameStats from "../hooks/useMinigameStats"
 import { minigamesFor } from "../constants/minigames"
 import { ESCAPE_ROOMS } from "../constants/escapeRooms"
 import { catGamePath, playPath } from "../utils/catGamePaths"
 import SectionHeader from "../components/SectionHeader"
 import { isServerMode } from "../utils/catGameServer"
 
-/** Một dòng số liệu của game: thắng / đã chơi cho game một mình, số ván và điểm cao cho game nhóm. */
-const statLine = (stat, t, group, id) => {
+/**
+ * Một dòng số liệu của game (useMinigameStats): thắng / đã chơi cho game một mình, số ván cho game nhóm.
+ * Số liệu của server có thể chỉ có điểm cao nhất (`bestScore`) hoặc số phòng đã thoát (`escaped`).
+ */
+const statLine = (stat, t, group) => {
   if (!stat) return t.notPlayed
   if (group) return fmt(t.statsGroup, { played: stat.played })
+  if (stat.escaped) return fmt(t.escape.hubStatServer, { n: stat.escaped, total: stat.total })
+  if (stat.bestScore !== undefined) return fmt(t.statsBest, { played: stat.played, top: stat.bestScore })
   if (stat.rooms) return fmt(t.escape.hubStat, { n: stat.top, total: ESCAPE_ROOMS.length, played: stat.played })
-  if (id === "lost") return fmt(t.lost.hubStat, stat)
   return stat.top
     ? fmt(t.statsTop, { won: stat.won, played: stat.played, top: stat.top })
     : fmt(t.stats, { won: stat.won, played: stat.played })
@@ -32,6 +37,7 @@ const MinigamesPage = () => {
   const state = useCatGameState()
   const server = isServerMode(state)
   const games = minigamesFor(server)
+  const stats = useMinigameStats(lang)
   const section = (group) => (
     <section aria-labelledby={`mg-${group ? "group" : "solo"}`}>
       <h2 id={`mg-${group ? "group" : "solo"}`} className="g-display mb-2 flex items-center gap-2 font-extrabold">
@@ -59,9 +65,7 @@ const MinigamesPage = () => {
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold">{t[m.id].name}</span>
                     <span className="block text-sm">{t[m.id].desc}</span>
-                    <span className="block text-xs text-[var(--g-muted)]">
-                      {statLine(state.minigames[m.id]?.[lang], t, group, m.id)}
-                    </span>
+                    <span className="block text-xs text-[var(--g-muted)]">{statLine(stats[m.id], t, group)}</span>
                   </span>
                 </Link>
               </li>

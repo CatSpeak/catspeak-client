@@ -604,6 +604,7 @@ export default {
       stats: "赢 {won}/{played} 局",
       statsTop: "赢 {won}/{played} · 最高 {top}",
       statsGroup: "已玩 {played} 局",
+      statsBest: "已玩 {played} 局 · 最高 {top}",
       lost: {
         name: "Minigame 8",
         desc: "用正在学的语言问路，带迷路的小猫回家。",
@@ -615,7 +616,6 @@ export default {
         ],
         levels: { easy: "简单", norm: "普通" },
         top: "最佳：{n}/3 星",
-        hubStat: "赢 {won}/{played} · 最佳 {top}/3 星",
         paws: "剩余猫爪 {n}/{max}",
         stage: "第 {n}/{total} 关",
         phases: { ask: "问路", dir: "听指路", where: "找路牌" },
@@ -688,6 +688,7 @@ export default {
         review: "复习谜题",
         again: "再玩这个房间",
         hubStat: "已逃出 {n}/{total} 个房间 · 玩了 {played} 局",
+        hubStatServer: "已逃出 {n}/{total} 个房间",
         rooms: {
           lib: {
             name: "积满灰尘的图书馆",
@@ -1000,7 +1001,7 @@ export default {
       title: "学习{lang}",
       done: "已完成",
       passed: "已通过",
-      subtitle: "A1–C2 教程、主题词汇、口语练习、写字和模拟考试。",
+      subtitle: "按 A1–C2 路线学习，或在下面选择一个学习模式。",
       langNames: {
         zh: "中文",
         en: "英语",
@@ -1025,11 +1026,11 @@ export default {
         },
         books: {
           name: "教材",
-          desc: "跟着课堂教材学：HSK 1–6 和 HSK 7–9，任意课程都可打开。",
+          desc: "跟着课堂教材学，任意课程都可打开。",
         },
         topics: {
           name: "主题",
-          desc: "12 个生活主题的词汇，附短练习。",
+          desc: "按生活主题学词汇，附短练习。",
         },
         ai: {
           name: "AI 对话",
@@ -1046,8 +1047,8 @@ export default {
       },
       stats: {
         units: "{count} 个单元",
+        levelUnits: "{level} 共 {count} 个单元",
         books: "{count} 套教材",
-        serverBooks: "保存学习进度",
         topics: "{count} 个主题",
         scenarios: "{count} 个情景",
         characters: "{count} 个字",
@@ -1233,6 +1234,7 @@ export default {
           tr: "输入答案",
           lt: "听后输入",
           sr: "听后跟读",
+          stroke: "按笔顺写字",
         },
         typeHere: "输入答案…",
         orderEmpty: "点击下面的词块组成句子",
@@ -1240,6 +1242,9 @@ export default {
         stop: "停止",
         micUnsupported: "此浏览器无法识别语音。请大声读出，然后输入你读的句子。",
         youSaid: "你说的是",
+        skip: "现在不方便说话？跳过",
+        skipped: "已跳过",
+        skippedNote: "已跳过口语题，不扣红心。",
         similarity: "相似度 {pct}%",
       },
       result: {

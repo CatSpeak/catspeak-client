@@ -214,6 +214,7 @@ const GameServerSpeakingPage = lazy(
   () => import("@/features/cat-game/pages/ServerSpeakingPage"),
 )
 const GameModeRoute = lazy(() => import("@/features/cat-game/components/GameModeRoute"))
+const LearnModeRoute = lazy(() => import("@/features/cat-game/components/LearnModeRoute"))
 
 // Shared Pages
 import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
@@ -1260,7 +1261,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameBooksPage />
+                            <LearnModeRoute mode="books">
+                              <GameBooksPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1269,7 +1272,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="server" to="learn/books"><GameServerBookLessonPage /></GameModeRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="server" to="learn/books"><GameServerBookLessonPage /></GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1278,7 +1283,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/books"><GameBookPage /></GameModeRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameBookPage /></GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1287,7 +1294,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/books"><GameUnitNotebookPage /></GameModeRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameUnitNotebookPage /></GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1296,7 +1305,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/books"><GameLessonIntroPage /></GameModeRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameLessonIntroPage /></GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1305,7 +1316,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/books"><GameLessonWritingPage /></GameModeRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameLessonWritingPage /></GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1314,7 +1327,9 @@ const routesConfig = [
                         handle: { gameRail: true, noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameTopicsPage />
+                            <LearnModeRoute mode="topics">
+                              <GameTopicsPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1323,7 +1338,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameTopicDetailPage />
+                            <LearnModeRoute mode="topics">
+                              <GameTopicDetailPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1332,7 +1349,9 @@ const routesConfig = [
                         handle: { gameRail: true, noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameAiScenariosPage />
+                            <LearnModeRoute mode="ai">
+                              <GameAiScenariosPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1341,7 +1360,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameWritingPage />
+                            <LearnModeRoute mode="writing">
+                              <GameWritingPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1350,7 +1371,9 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameWritingPadPage />
+                            <LearnModeRoute mode="writing">
+                              <GameWritingPadPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1359,7 +1382,9 @@ const routesConfig = [
                         handle: { gameRail: true, noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameExamListPage />
+                            <LearnModeRoute mode="exam">
+                              <GameExamListPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1368,9 +1393,11 @@ const routesConfig = [
                         handle: { noBottomPadding: true },
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/exam">
-                              <GameExamLobbyPage />
-                            </GameModeRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameModeRoute mode="local" to="learn/exam">
+                                <GameExamLobbyPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1532,7 +1559,9 @@ const routesConfig = [
                         path: "topics/:topicId/:lesson",
                         element: (
                           <LazyRoute>
-                            <GameTopicLessonPage />
+                            <LearnModeRoute mode="topics">
+                              <GameTopicLessonPage />
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1540,9 +1569,11 @@ const routesConfig = [
                         path: "ai/:scenarioId",
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/ai">
-                              <GameAiChatPage />
-                            </GameModeRoute>
+                            <LearnModeRoute mode="ai">
+                              <GameModeRoute mode="local" to="learn/ai">
+                                <GameAiChatPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1550,9 +1581,11 @@ const routesConfig = [
                         path: "exam/:examId",
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="local" to="learn/exam">
-                              <GameExamRoomPage />
-                            </GameModeRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameModeRoute mode="local" to="learn/exam">
+                                <GameExamRoomPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1560,9 +1593,11 @@ const routesConfig = [
                         path: "exam-server/:examId/:setNo",
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="server" to="learn/exam">
-                              <GameServerExamRoomPage />
-                              </GameModeRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameModeRoute mode="server" to="learn/exam">
+                                <GameServerExamRoomPage />
+                                </GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },
@@ -1570,9 +1605,11 @@ const routesConfig = [
                         path: "ai-server/:scenarioId",
                         element: (
                           <LazyRoute>
-                            <GameModeRoute mode="server" to="learn/ai">
-                              <GameServerSpeakingPage />
-                            </GameModeRoute>
+                            <LearnModeRoute mode="ai">
+                              <GameModeRoute mode="server" to="learn/ai">
+                                <GameServerSpeakingPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
                           </LazyRoute>
                         ),
                       },

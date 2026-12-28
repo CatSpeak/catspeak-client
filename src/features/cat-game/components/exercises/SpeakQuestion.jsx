@@ -3,13 +3,15 @@ import { Mic, Square } from "lucide-react"
 import SpeakButton from "../SpeakButton"
 import useSpeechInput from "../../hooks/useSpeechInput"
 import useLearnText from "../../hooks/useLearnText"
-import { INPUT, PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
+import { BTN_GHOST, INPUT, PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
 
 /**
  * sr: nghe câu mẫu rồi nói lại. Có nhận giọng nói (Chrome, Edge) thì dùng micro; không có thì
  * người học đọc to và gõ lại câu vừa đọc, giống chế độ dự phòng của prototype.
+ * Câu trả lời bằng lời nói (speak_answer của server) có thể không có câu mẫu: khi đó hiện đề bài để người học tự trả lời.
+ * `onSkip` (chỉ câu của server): bỏ qua khi không nói được, server không trừ Tim.
  */
-const SpeakQuestion = ({ item, lang, answer, onAnswer, checked }) => {
+const SpeakQuestion = ({ item, lang, answer, onAnswer, onSkip, checked }) => {
   const { q } = item
   const g = useLearnText()
   const onFinal = useCallback((text) => onAnswer({ text }), [onAnswer])
@@ -17,12 +19,16 @@ const SpeakQuestion = ({ item, lang, answer, onAnswer, checked }) => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className={`${PANEL} flex items-center gap-4 p-5`}>
-        <SpeakButton text={q.say} lang={lang} size="lg" />
-        <p className={`text-2xl font-semibold ${TEXT_STRONG}`} lang={lang}>
-          {q.say}
-        </p>
-      </div>
+      {q.say ? (
+        <div className={`${PANEL} flex items-center gap-4 p-5`}>
+          <SpeakButton text={q.say} lang={lang} size="lg" />
+          <p className={`text-2xl font-semibold ${TEXT_STRONG}`} lang={lang}>
+            {q.say}
+          </p>
+        </div>
+      ) : (
+        <p className={`text-lg font-semibold ${TEXT_STRONG}`}>{q.q}</p>
+      )}
       {mic.supported ? (
         <div className="flex flex-col items-start gap-3">
           <button
@@ -57,6 +63,11 @@ const SpeakQuestion = ({ item, lang, answer, onAnswer, checked }) => {
             className={`${INPUT} md:max-w-xl`}
           />
         </div>
+      )}
+      {onSkip && !checked && (
+        <button type="button" onClick={onSkip} className={`${BTN_GHOST} self-start`}>
+          {g.exercise.skip}
+        </button>
       )}
     </div>
   )
