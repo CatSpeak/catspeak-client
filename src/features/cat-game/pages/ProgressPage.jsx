@@ -64,7 +64,7 @@ const WeakSkills = ({ items }) => {
  * kỹ năng và thành tích chia 2 cột, rồi Language Passport và Minigame.
  * Không port: Cat Score, thống kê bạn bè (dữ liệu mẫu) và bảng xếp hạng (chờ BE).
  * Có server: chuỗi ngày và biểu đồ XP lấy từ GET streak/calendar, huy chương từ GET achievements (useMedalBoard).
- * Ngôn ngữ có Lộ trình server thì số bài và kỹ năng cần ôn lấy từ GET progress/summary; % cấp và Hộ chiếu đọc state
+ * Ngôn ngữ có Lộ trình server thì số bài, số phút học tuần này và kỹ năng cần ôn lấy từ GET progress/summary; % cấp và Hộ chiếu đọc state
  * đã được CatGameProgressSync đổ tiến độ server vào.
  */
 const ProgressPage = () => {
@@ -105,7 +105,11 @@ const ProgressPage = () => {
           icon={BookCheck}
           label={p.kpi.lessons}
           value={lessons}
-          sub={serverPath ? "" : fmt(p.kpi.perfect, { n: state.stats.perfect })}
+          sub={
+            serverPath
+              ? summary.data && fmt(p.kpi.minutesWeek, { n: summary.data.minutesThisWeek })
+              : fmt(p.kpi.perfect, { n: state.stats.perfect })
+          }
         />
         <Kpi icon={Award} label={p.kpi.achievements} value={medals.loading ? "…" : `${medals.got}/${medals.total}`} />
       </div>

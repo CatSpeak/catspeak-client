@@ -14,6 +14,7 @@ import ExchangePacks from "../components/shop/ExchangePacks"
 import LoadState from "../components/LoadState"
 import ServerErrorCard from "../components/ServerErrorCard"
 import CatXuHistory from "../components/wallet/CatXuHistory"
+import RewardLimits from "../components/wallet/RewardLimits"
 import { useGetCatGameRuntimeConfigQuery, useGetCatXuWalletQuery } from "../api/catGameApi"
 
 const shiftDay = (key, n) => {
@@ -62,7 +63,8 @@ const serverWallet = (wallet, config, t) => ({
 
 /**
  * /:lang/game/wallet — ví CatXu (prototype: vCoin trong 087-vi-catxu.js). Số dư, CatXu kiếm được 7 ngày qua,
- * đổi CatXu lấy cá và cách kiếm CatXu. Đã đăng nhập thì số liệu và lịch sử giao dịch lấy từ server.
+ * đổi CatXu lấy cá và cách kiếm CatXu. Đã đăng nhập thì số liệu và lịch sử giao dịch lấy từ server, kèm mức thưởng
+ * và giới hạn mỗi ngày của config/runtime (RewardLimits).
  * Không port: giá trị quy ra tiền, các mốc giảm giá và link đổi trên website. Server đã có (vndValue, milestones,
  * webRedeemUrl) nhưng PO chưa chốt câu 4 (catspeak-game/ke-hoach-noi-api.md, mục 3).
  */
@@ -174,6 +176,8 @@ const WalletPage = () => {
           <p className="mt-2 text-sm text-[var(--g-muted)]">{fmt(t.rate, { n: num(data.rate) })}</p>
         )}
       </section>
+
+      {server && config.data && <RewardLimits config={config.data} todayCatXu={days[days.length - 1].n} num={num} />}
 
       {server && <CatXuHistory num={num} />}
     </div>

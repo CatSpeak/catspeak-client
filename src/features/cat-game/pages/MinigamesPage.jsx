@@ -10,6 +10,7 @@ import { ESCAPE_ROOMS } from "../constants/escapeRooms"
 import { catGamePath, playPath } from "../utils/catGamePaths"
 import SectionHeader from "../components/SectionHeader"
 import { isServerMode } from "../utils/catGameServer"
+import { useGetCatGameRuntimeConfigQuery } from "../api/catGameApi"
 
 /**
  * Một dòng số liệu của game (useMinigameStats): thắng / đã chơi cho game một mình, số ván cho game nhóm.
@@ -28,7 +29,8 @@ const statLine = (stat, t, group) => {
 
 /**
  * /:lang/game/minigames — các minigame (prototype: vMiniSec trong 222-khu-minigame-va-nen.js): chơi một mình,
- * và chơi nhóm trên một thiết bị. Không port: Đấu từ online và giải đấu (chờ BE), bảng xếp hạng tuần.
+ * và chơi nhóm trên một thiết bị. Có server thì báo mức thưởng tối đa mỗi ngày (config/runtime → antiFarmCaps).
+ * Không port: Đấu từ online và giải đấu (chờ BE), bảng xếp hạng tuần.
  */
 const MinigamesPage = () => {
   const { lang } = useParams()
@@ -38,6 +40,7 @@ const MinigamesPage = () => {
   const server = isServerMode(state)
   const games = minigamesFor(server)
   const stats = useMinigameStats(lang)
+  const caps = useGetCatGameRuntimeConfigQuery(undefined, { skip: !server }).data?.antiFarmCaps
   const section = (group) => (
     <section aria-labelledby={`mg-${group ? "group" : "solo"}`}>
       <h2 id={`mg-${group ? "group" : "solo"}`} className="g-display mb-2 flex items-center gap-2 font-extrabold">
@@ -82,6 +85,11 @@ const MinigamesPage = () => {
         backTo={catGamePath(lang, "progress")}
         backLabel={g.tabs.progress}
       />
+      {server && caps?.dailyMinigameXpCap > 0 && (
+        <p className="g-card p-3 text-sm text-[var(--g-muted)]">
+          {fmt(t.dailyCap, { xp: caps.dailyMinigameXpCap, food: caps.dailyMinigameFoodCap })}
+        </p>
+      )}
       {section(false)}
       {!server && section(true)}
     </div>
