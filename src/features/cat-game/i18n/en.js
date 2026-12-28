@@ -252,6 +252,7 @@ export default {
       title: "Practice",
       drills: {
         sub: "{skill} · {focus} · saved to your account",
+        subNoFocus: "{skill} · saved to your account",
         stars: "{n}/3 stars",
         fresh: "New",
         session: "Skill practice",

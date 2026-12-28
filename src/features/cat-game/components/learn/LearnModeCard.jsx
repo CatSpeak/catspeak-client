@@ -30,4 +30,19 @@ const LearnModeCard = ({ mode, to, name, desc, stat }) => {
   )
 }
 
+/** Chỗ giữ của một thẻ khi chờ dữ liệu server: cùng khung và kích thước với thẻ thật để trang không nhảy. */
+export const LearnModeCardSkeleton = () => (
+  <li aria-hidden="true">
+    <div className="g-tile h-full gap-3 p-4 motion-safe:animate-pulse">
+      <span className="flex w-full items-center gap-3">
+        <span className="g-tile-icon" />
+        <span className="h-5 w-32 rounded-md bg-[var(--g-chip)]" />
+      </span>
+      <span className="h-4 w-full rounded-md bg-[var(--g-chip)]" />
+      <span className="h-4 w-2/3 rounded-md bg-[var(--g-chip)]" />
+      <span className="mt-auto h-6 w-24 rounded-full bg-[var(--g-chip)]" />
+    </div>
+  </li>
+)
+
 export default LearnModeCard

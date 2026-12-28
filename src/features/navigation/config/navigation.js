@@ -46,7 +46,7 @@ import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
 const vocabularyNavItem = FEATURES.vocabGalaxy
   ? {
       key: "vocabularyGalaxy",
-      path: "/workspace/vocabulary-galaxy",
+      path: "/game/vocabulary-galaxy",
       icon: Orbit,
     }
   : {
@@ -460,8 +460,8 @@ export const isNavItemVisible = (
   return true
 }
 
-/** Trang từ vựng nằm dưới /workspace nhưng mục của nó ở menu game, nên dock sáng ở Game. */
-const VOCABULARY_PATH = /^\/workspace\/vocabulary(?:-galaxy)?(?:\/|$)/
+/** Sổ từ vựng (khi tắt cờ vocabGalaxy) nằm dưới /workspace nhưng mục của nó ở menu game, nên dock sáng ở Game. */
+const VOCABULARY_PATH = /^\/workspace\/vocabulary(?:\/|$)/
 
 export const getActiveDockSection = (pathname) => {
   if (!pathname) return "community"

@@ -22,7 +22,7 @@ const StreakBody = ({ item, t }) => {
   const claimed = Boolean(state.perfectWeeks[week[0]])
   return (
     <>
-      <Flame size={72} className="g-pop text-[var(--g-red)]" fill="currentColor" aria-hidden="true" />
+      <Flame size={72} className="g-pop-in text-[var(--g-red)]" fill="currentColor" aria-hidden="true" />
       <p className="g-display text-5xl font-extrabold leading-none text-[var(--g-red)] tabular-nums">{item.n}</p>
       <p className="font-bold text-[var(--g-red)]">{t.days}</p>
       <ol className="mt-2 grid w-full grid-cols-8 gap-1.5" aria-label={t.weekLabel}>
@@ -77,7 +77,7 @@ const MedalBody = ({ item, medals, n }) => {
   const info = medals.list[item.id]
   return (
     <>
-      <Medal id={item.id} tier={item.tier} className="g-pop w-36" />
+      <Medal id={item.id} tier={item.tier} className="g-pop-in w-36" />
       <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--g-red)]">{medals.newTitle}</p>
       <p className="g-display text-xl font-extrabold">
         {info.name} · {medals.tiers[item.tier]}

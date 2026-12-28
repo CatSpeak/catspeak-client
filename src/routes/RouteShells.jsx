@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect } from "react"
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom"
 import LandingPage from "@/features/landing/pages/LandingPage"
 import { useAuth } from "@/features/auth"
-import { getCommunityPath } from "@/shared/utils/navigation"
+import { getCommunityLang, getCommunityPath } from "@/shared/utils/navigation"
 import { useRegisterNavigate } from "@/features/video-call/hooks/useNavigateRef"
 import BottomRightStack from "@/shared/components/BottomRightStack"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
@@ -99,4 +99,17 @@ export const AiLevelAssessmentRoute = () => {
       </CommunityGuard>
     </Suspense>
   )
+}
+
+/**
+ * Link cũ /workspace/vocabulary(-galaxy): Ngân hà từ vựng giờ nằm trong game.
+ * Giữ nguyên query (vd. ?view=notebook).
+ */
+export const GalaxyRedirect = ({ view }) => {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  if (view) params.set("view", view)
+  const query = params.toString()
+  const to = `/${getCommunityLang()}/game/vocabulary-galaxy`
+  return <Navigate to={query ? `${to}?${query}` : to} replace />
 }

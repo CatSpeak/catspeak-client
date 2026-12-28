@@ -226,7 +226,14 @@ import UserPagesLayout from "@/features/user/layouts/UserPagesLayout"
 // Language routing components
 import LanguageLayout from "./LanguageLayout"
 import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
-import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
+import {
+  LazyRoute,
+  RootLayout,
+  RootRoute,
+  AiLevelAssessmentRoute,
+  AuthRedirectRoute,
+  GalaxyRedirect,
+} from "./RouteShells"
 import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
 import RoomsPageSkeleton from "@/features/rooms/components/RoomsPageSkeleton"
 import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
@@ -1408,6 +1415,28 @@ const routesConfig = [
                       { path: "*", element: <PageNotFound /> },
                     ],
                   },
+                  // Ngân hà từ vựng thuộc menu game: chung khung với các trang game
+                  // để chuyển qua lại không dựng lại sidebar; không dùng khung CatGameLayout.
+                  ...(FEATURES.vocabGalaxy
+                    ? [
+                        {
+                          path: "vocabulary-galaxy",
+                          handle: { noBottomPadding: true },
+                          element: (
+                            <RoleGuard
+                              allowedRoles={["Student"]}
+                              fallbackMode="notFound"
+                            >
+                              <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-x-clip bg-primaryBg dark:bg-[#0F0F0F]">
+                                <LazyRoute>
+                                  <VocabularyGalaxyPage />
+                                </LazyRoute>
+                              </div>
+                            </RoleGuard>
+                          ),
+                        },
+                      ]
+                    : []),
                 ],
               },
               {
@@ -1853,10 +1882,7 @@ const routesConfig = [
               {
                 path: "vocabulary",
                 element: FEATURES.vocabGalaxy ? (
-                  <Navigate
-                    to="/workspace/vocabulary-galaxy?view=notebook"
-                    replace
-                  />
+                  <GalaxyRedirect view="notebook" />
                 ) : (
                   <WorkspaceGuestGate feature="vocabulary">
                     <LazyRoute>
@@ -1868,17 +1894,9 @@ const routesConfig = [
               ...(FEATURES.vocabGalaxy
                 ? [
                     {
+                      // Link cũ: trang đã chuyển sang /:lang/game/vocabulary-galaxy.
                       path: "vocabulary-galaxy",
-                      handle: { flush: true, noBottomPadding: true },
-                      element: (
-                        <WorkspaceGuestGate feature="vocabulary">
-                          <RoleGuard allowedRoles={["Student"]} fallbackMode="notFound">
-                            <LazyRoute>
-                              <VocabularyGalaxyPage />
-                            </LazyRoute>
-                          </RoleGuard>
-                        </WorkspaceGuestGate>
-                      ),
+                      element: <GalaxyRedirect />,
                     },
                   ]
                 : []),

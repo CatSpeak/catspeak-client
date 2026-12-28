@@ -32,6 +32,9 @@ const SECTION_MAX = 3
 /** Phiên âm của một dòng: pinyin (zh) hoặc romaji (ja); tiếng Anh không có. */
 const readingOf = (item) => item.pinyin || item.romaji || item.reading || ""
 
+/** Nội dung bài là JSON do người soạn nhập: trường nào không phải mảng thì coi như rỗng, để một phần lệch không làm sập cả trang. */
+const list = (value) => (Array.isArray(value) ? value : [])
+
 /**
  * Gửi kết quả một phần lên server. Mỗi lần bấm là một clientRequestId mới; gửi lại sau lỗi dùng lại id cũ để server
  * không thưởng hai lần.
@@ -88,12 +91,14 @@ const ReadSection = ({ lang, title, section, stars, submit }) => {
   const s = useLearnText().books.server
   const { bookId } = useParams()
   const store = useSavedWords(bookId)
+  const vocab = list(section.vocab)
+  const dialogue = list(section.dialogue)
   return (
     <>
-      {section.vocab?.length > 0 && <VocabCards lang={lang} title={title} words={section.vocab} bookId={bookId} />}
-      {section.vocab && (
+      {vocab.length > 0 && <VocabCards lang={lang} title={title} words={vocab} bookId={bookId} />}
+      {vocab.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2">
-          {section.vocab.map((v) => (
+          {vocab.map((v) => (
             <li key={v.word} className="flex items-center gap-3 rounded-xl bg-[var(--g-chip)] px-3 py-2">
               <span className="min-w-0 flex-1">
                 <span className={`block font-bold ${TEXT_STRONG}`} lang={lang}>
@@ -110,12 +115,12 @@ const ReadSection = ({ lang, title, section, stars, submit }) => {
           ))}
         </ul>
       )}
-      {section.grammar?.map((gr) => (
+      {list(section.grammar).map((gr) => (
         <div key={gr.title} className="flex flex-col gap-1">
           <h4 className={`font-semibold ${TEXT_STRONG}`}>{gr.title}</h4>
           <p className="text-sm">{gr.explanationVi}</p>
           <ul className="flex flex-col gap-1">
-            {(gr.examples || []).map((e) => (
+            {list(gr.examples).map((e) => (
               <li key={e.text} className="rounded-xl bg-[var(--g-chip)] px-3 py-2 text-sm">
                 <span className="font-semibold" lang={lang}>
                   {e.text}
@@ -131,9 +136,9 @@ const ReadSection = ({ lang, title, section, stars, submit }) => {
           </ul>
         </div>
       ))}
-      {section.dialogue && (
+      {dialogue.length > 0 && (
         <ol className="flex flex-col gap-2">
-          {section.dialogue.map((d, i) => (
+          {dialogue.map((d, i) => (
             <li key={i} className="flex items-start gap-2">
               <b className="mt-1 w-6 shrink-0 text-sm text-[var(--g-acc)]">{d.speaker}</b>
               <span className="min-w-0 flex-1 rounded-xl bg-[var(--g-chip)] px-3 py-2 text-sm">
@@ -169,8 +174,9 @@ const PracticeSection = ({ lang, section, submit }) => {
   const g = useLearnText()
   const s = g.books.server
   const [picked, setPicked] = useState({})
-  const checked = submit.result ? Object.fromEntries(submit.result.answers.map((a) => [a.exerciseId, a])) : null
-  const exercises = section.exercises || []
+  const checked = submit.result ? Object.fromEntries(list(submit.result.answers).map((a) => [a.exerciseId, a])) : null
+  // Chỉ dạng chọn đáp án hiện được ở đây; câu thiếu danh sách lựa chọn thì bỏ qua.
+  const exercises = list(section.exercises).filter((e) => list(e.options).length > 0)
   const all = exercises.every((e) => picked[e.exerciseId])
   return (
     <>
@@ -282,7 +288,7 @@ const StrokeSection = ({ lang, section }) => {
   return (
     <>
       <p className="flex flex-wrap gap-2">
-        {section.strokeChars.map((ch) => (
+        {list(section.strokeChars).map((ch) => (
           <span key={ch} className="g-display rounded-xl bg-[var(--g-chip)] px-4 py-2 text-3xl" lang={lang}>
             {ch}
           </span>
@@ -300,13 +306,13 @@ const StrokeSection = ({ lang, section }) => {
 
 /** Loại phần theo dữ liệu của nó; phần không nhận ra thì không hiện. */
 const kindOf = (section) =>
-  section.exercises
+  list(section.exercises).some((e) => list(e.options).length > 0)
     ? "practice"
-    : section.strokeChars
+    : list(section.strokeChars).length > 0
       ? "stroke"
       : section.promptVi
         ? "writing"
-        : section.vocab || section.grammar || section.dialogue
+        : [section.vocab, section.grammar, section.dialogue].some((x) => list(x).length > 0)
           ? "read"
           : null
 
@@ -376,13 +382,13 @@ const ServerBookLessonPage = () => {
         backTo={back}
         backLabel={g.modes.books.name}
       />
-      {data.sections.map((section) => (
+      {list(data.sections).map((section) => (
         <LessonSection
           key={section.key}
           lang={lang}
           lessonId={data.lessonId}
           section={section}
-          stars={data.sectionStars[section.key] || 0}
+          stars={data.sectionStars?.[section.key] || 0}
         />
       ))}
     </div>

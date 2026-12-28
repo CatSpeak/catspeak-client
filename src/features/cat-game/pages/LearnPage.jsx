@@ -1,5 +1,5 @@
 import { useParams, useSearchParams } from "react-router-dom"
-import { isLevel } from "../constants/learnModes"
+import { isLevel, modesFor } from "../constants/learnModes"
 import { booksFor } from "../constants/books"
 import { useLangData } from "../data"
 import { fmt } from "../i18n"
@@ -11,7 +11,7 @@ import { levelOf } from "../utils/catGameState"
 import { isServerMode } from "../utils/catGameServer"
 import { learnPath } from "../utils/catGamePaths"
 import LevelChips from "../components/learn/LevelChips"
-import LearnModeCard from "../components/learn/LearnModeCard"
+import LearnModeCard, { LearnModeCardSkeleton } from "../components/learn/LearnModeCard"
 import TabHint from "../components/TabHint"
 import ServerErrorCard from "../components/ServerErrorCard"
 
@@ -56,10 +56,12 @@ const LearnPage = () => {
   const data = useLangData(lang)
   const state = useCatGameState()
   const current = levelOf(state, lang)
-  const { modes, query: modesQuery } = useLearnModes(lang)
+  const { modes, query: modesQuery, pending } = useLearnModes(lang)
   const level = isLevel(params.get("level")) ? params.get("level") : current
   const server = isServerMode(state)
-  const counts = useServerModeCounts(lang, level, new Set(modes.map((m) => m.key)), server)
+  const { counts, loading } = useServerModeCounts(lang, level, new Set(modes.map((m) => m.key)), server)
+  // Chế độ API: chờ đủ danh sách mục học và số đếm rồi hiện cùng lúc, không hiện thẻ Lộ trình trước rồi chèn dần.
+  const waiting = server && (pending || loading)
 
   return (
     <div className="flex flex-col gap-5">
@@ -74,18 +76,29 @@ const LearnPage = () => {
         label={g.menu.levelLabel}
         getHref={(lv) => `${learnPath(lang)}?level=${lv}`}
       />
-      <ul aria-label={g.menu.modesLabel} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2">
-        {modes.map((mode) => (
-          <li key={mode.key}>
-            <LearnModeCard
-              mode={mode}
-              to={mode.key === "path" ? learnPath(lang, "path", level) : learnPath(lang, mode.key)}
-              name={g.modes[mode.key].name}
-              desc={g.modes[mode.key].desc}
-              stat={server ? serverStat(mode.key, counts, g, level) : modeStat(mode.key, data, g, lang)}
-            />
+      <ul
+        aria-label={g.menu.modesLabel}
+        aria-busy={waiting}
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2"
+      >
+        {waiting && (
+          <li className="sr-only" role="status">
+            {g.loading}
           </li>
-        ))}
+        )}
+        {waiting && modesFor(lang).map((mode) => <LearnModeCardSkeleton key={mode.key} />)}
+        {!waiting &&
+          modes.map((mode) => (
+            <li key={mode.key}>
+              <LearnModeCard
+                mode={mode}
+                to={mode.key === "path" ? learnPath(lang, "path", level) : learnPath(lang, mode.key)}
+                name={g.modes[mode.key].name}
+                desc={g.modes[mode.key].desc}
+                stat={server ? serverStat(mode.key, counts, g, level) : modeStat(mode.key, data, g, lang)}
+              />
+            </li>
+          ))}
       </ul>
       {modesQuery.error && (
         <ServerErrorCard error={modesQuery.error} onRetry={modesQuery.refetch} retrying={modesQuery.isFetching} />
