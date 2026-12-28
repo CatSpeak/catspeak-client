@@ -21,6 +21,7 @@ const ChatBox = ({
 }) => {
   const { t } = useLanguage()
   const {
+    user,
     aiMessages = [],
     setIsChatCollapsed,
     setIsAiCollapsed,
@@ -274,6 +275,8 @@ const ChatBox = ({
               onShareSummary={shareSummaryMessage}
               retryingInteractionId={retryingInteractionId}
               isUserTyping={isUserTyping}
+              currentUser={user}
+              canManageExternalAgent={canManageExternalAgent}
             />
             {!isAISession &&
               isExternalAgentSupported &&
@@ -309,6 +312,8 @@ const ChatBox = ({
               emptyText={t.rooms?.chatBox?.empty || "No messages yet"}
               emptyIcon={MessageSquare}
               onReplyTo={(msg) => setRoomReplyTarget(msg)}
+              currentUser={user}
+              canManageExternalAgent={canManageExternalAgent}
             />
             <ChatInput
               onSendMessage={(text) => {

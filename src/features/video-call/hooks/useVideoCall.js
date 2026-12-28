@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import {
   useRoomContext,
   useLocalParticipant,
@@ -81,18 +81,34 @@ export const useVideoCall = (t, processorOptions = {}) => {
     await room.disconnect()
   }, [room])
 
-  return {
-    micOn: isMicrophoneEnabled ?? false,
-    cameraOn: isCameraEnabled ?? false,
-    isTogglingMic,
-    isTogglingCam,
-    toggleAudio,
-    toggleVideo,
-    leaveMeeting,
-    isJoined,
-    switchBeauty,
-    processorStatus,
-    hasVideoEffects,
-    disableAllEffects,
-  }
+  return useMemo(
+    () => ({
+      micOn: isMicrophoneEnabled ?? false,
+      cameraOn: isCameraEnabled ?? false,
+      isTogglingMic,
+      isTogglingCam,
+      toggleAudio,
+      toggleVideo,
+      leaveMeeting,
+      isJoined,
+      switchBeauty,
+      processorStatus,
+      hasVideoEffects,
+      disableAllEffects,
+    }),
+    [
+      isMicrophoneEnabled,
+      isCameraEnabled,
+      isTogglingMic,
+      isTogglingCam,
+      toggleAudio,
+      toggleVideo,
+      leaveMeeting,
+      isJoined,
+      switchBeauty,
+      processorStatus,
+      hasVideoEffects,
+      disableAllEffects,
+    ],
+  )
 }

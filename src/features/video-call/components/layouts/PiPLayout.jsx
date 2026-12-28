@@ -1,7 +1,6 @@
 import React, { useState, useRef, useCallback } from "react"
 import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
-import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 
 // CSS position classes for each corner
 const CORNER_CLASSES = {
@@ -29,7 +28,6 @@ const PiPLayout = ({
   })
   const [corner, setCorner] = useState("bottom-right")
   const [dragging, setDragging] = useState(false)
-  const qualities = useParticipantConnectionQualities()
   const [isSwapped, setIsSwapped] = useState(false)
 
   const getNearestCorner = useCallback((pipCenterX, pipCenterY) => {
@@ -159,7 +157,6 @@ const PiPLayout = ({
       return (
         <VideoTile
           participant={item.data}
-          quality={qualities[item.data.identity]}
           compact={compact}
           onClick={() =>
             handleTileClick({ type: "video", participant: item.data })

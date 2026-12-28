@@ -23,13 +23,13 @@ import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUt
  * A single row in the participant list.
  * Uses LiveKit Participant object properties directly.
  */
-const ParticipantItem = ({
+const ParticipantItem = React.memo(function ParticipantItem({
   participant,
   hostAccountId,
   coHostAccountId,
   networkQuality,
   showOnlyHand = false,
-}) => {
+}) {
   const { t } = useLanguage()
   const {
     micOn: localMicOn,
@@ -234,6 +234,8 @@ const ParticipantItem = ({
       </div>
     </ParticipantActionPopover>
   )
-}
+})
+
+ParticipantItem.displayName = "ParticipantItem"
 
 export default ParticipantItem

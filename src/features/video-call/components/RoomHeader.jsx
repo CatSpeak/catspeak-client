@@ -5,6 +5,7 @@ import { useParams, Link } from "react-router-dom"
 import { MainLogo, MainLogoDark, IconLogo } from "@/shared/assets/icons/logo"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useSessionCountdown } from "../context/videoCallHotContexts"
 import { useSessionTimer } from "@/features/video-call"
 import { IconButton } from "@/shared/components/ui/buttons"
 import Badge from "@/shared/components/ui/indicators/Badge"
@@ -31,7 +32,7 @@ const RoomHeader = () => {
   const {
     room,
     user,
-    closingRemainingSeconds,
+    closingRemainingSeconds: fallbackClosingRemainingSeconds,
     showTroubleshoot,
     setShowTroubleshoot,
     isAISession,
@@ -39,6 +40,9 @@ const RoomHeader = () => {
     connectedExternalAgents = [],
     setShowExternalAgentModal,
   } = useVideoCallContext()
+  const closingRemainingSeconds = useSessionCountdown({
+    closingRemainingSeconds: fallbackClosingRemainingSeconds ?? null,
+  })?.closingRemainingSeconds
   // Fail closed: fall back to the custom-room check only when the context
   // does not provide an explicit support flag.
   const isExternalAgentSupported =

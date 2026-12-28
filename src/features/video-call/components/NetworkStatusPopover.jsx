@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Activity, AlertTriangle, Cpu, PauseCircle, RefreshCw, Sparkles, X } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useCallUplinkStats } from "../context/videoCallHotContexts"
 import NetworkQualityBadge from "./NetworkQualityBadge"
 
 const statusPillClass = (status) => {
@@ -28,22 +29,44 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
 
   const {
     uplinkGuard,
-    isDownlinkConstrained = false,
-    tabHiddenPaused = false,
+    isDownlinkConstrained: contextDownlinkConstrained = false,
+    tabHiddenPaused: contextTabHiddenPaused = false,
     disableVideoEffects,
   } = useVideoCallContext()
 
+  const fallbackUplinkStats = useMemo(
+    () => ({
+      rttMs: uplinkGuard?.rttMs ?? null,
+      tier: uplinkGuard?.tier ?? 0,
+      uplinkStatus: uplinkGuard?.uplinkStatus || "good",
+      downlinkStatus:
+        uplinkGuard?.downlinkStatus ||
+        (contextDownlinkConstrained ? "poor" : "good"),
+      cpuConstrained: Boolean(uplinkGuard?.cpuConstrained),
+      cameraAutoPaused: Boolean(uplinkGuard?.cameraAutoPaused),
+      uplinkNotice: Boolean(uplinkGuard?.uplinkNotice),
+      cpuNotice: Boolean(uplinkGuard?.cpuNotice),
+      dismissCpuNotice: uplinkGuard?.dismissCpuNotice ?? (() => {}),
+      reEnableCamera: uplinkGuard?.reEnableCamera ?? (async () => {}),
+      isDownlinkConstrained: Boolean(contextDownlinkConstrained),
+      tabHiddenPaused: Boolean(contextTabHiddenPaused),
+    }),
+    [uplinkGuard, contextDownlinkConstrained, contextTabHiddenPaused],
+  )
+
+  const {
+    rttMs,
+    tier,
+    uplinkStatus,
+    downlinkStatus,
+    cpuConstrained,
+    cameraAutoPaused,
+    reEnableCamera,
+    tabHiddenPaused,
+  } = useCallUplinkStats(fallbackUplinkStats)
+
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
-
-  const tier = uplinkGuard?.tier ?? 0
-  const rttMs = uplinkGuard?.rttMs ?? null
-  const uplinkStatus = uplinkGuard?.uplinkStatus || "good"
-  const downlinkStatus =
-    uplinkGuard?.downlinkStatus ||
-    (isDownlinkConstrained ? "poor" : "good")
-  const cpuConstrained = Boolean(uplinkGuard?.cpuConstrained)
-  const cameraAutoPaused = Boolean(uplinkGuard?.cameraAutoPaused)
   const showVpnWarpHint = Boolean(
     tier >= 2 ||
       cameraAutoPaused ||
@@ -238,10 +261,10 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
                     "Camera was paused to keep your audio and screen share stable."}
                 </span>
               </div>
-              {typeof uplinkGuard?.reEnableCamera === "function" && (
+              {typeof reEnableCamera === "function" && (
                 <button
                   type="button"
-                  onClick={() => uplinkGuard.reEnableCamera()}
+                  onClick={() => reEnableCamera()}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-cath-red-700 hover:bg-cath-red-800 text-white text-xs font-semibold px-3 transition-colors cursor-pointer"
                 >
                   <RefreshCw size={14} />

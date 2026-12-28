@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { ParticipantEvent, RoomEvent } from "livekit-client"
+import { ParticipantEvent, RoomEvent, Track } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import { NETWORK_QUALITY_TOPIC } from "@/features/video-call/hooks/useParticipantConnectionQualities"
@@ -94,6 +94,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   act(() => root.unmount())
   container.remove()
 })
@@ -279,5 +280,153 @@ describe("VideoTile pin control, network badge & React.memo", () => {
     expect(poorBadge.getAttribute("aria-label")).toBe("Muted A: Weak connection")
     // Sibling tile B stayed memoized and did not re-render
     expect(spyB).not.toHaveBeenCalled()
+  })
+})
+
+describe("VideoTile local dead-track guard, unmount timer cleanup & zero blur", () => {
+  it("does not render <video> and falls back to avatar when a local camera track is ended or muted", () => {
+    const cases = [
+      {
+        label: "ended MediaStreamTrack",
+        track: { kind: "video", mediaStreamTrack: { readyState: "ended" } },
+      },
+      {
+        label: "muted camera track",
+        track: {
+          kind: "video",
+          mediaStreamTrack: { readyState: "live" },
+          isMuted: true,
+        },
+      },
+    ]
+
+    cases.forEach(({ track }, index) => {
+      const participant = makeParticipant({
+        identity: `local-dead-${index}`,
+        name: "Local User",
+        isLocal: true,
+        isCameraEnabled: true,
+        getTrackPublication: (source) =>
+          source === Track.Source.Camera ? { track } : undefined,
+      })
+      act(() => {
+        renderWithPinContext(<VideoTile participant={participant} />)
+      })
+
+      expect(container.querySelector("video")).toBeNull()
+      const avatarFallback = Array.from(
+        container.querySelectorAll("div"),
+      ).find(
+        (el) => el.textContent === "L" && el.className.includes("rounded-full"),
+      )
+      expect(avatarFallback).toBeTruthy()
+    })
+  })
+
+  it("clears pending 50ms Safari re-attach and 100ms play retry timers on unmount", async () => {
+    vi.useFakeTimers()
+    const uaDescriptor = Object.getOwnPropertyDescriptor(navigator, "userAgent")
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      get: () =>
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    })
+    const mediaProto = globalThis.HTMLMediaElement?.prototype
+    const playDescriptor = mediaProto
+      ? Object.getOwnPropertyDescriptor(mediaProto, "play")
+      : undefined
+    const playSpy = vi.fn(() => Promise.reject(new Error("Autoplay blocked")))
+    if (mediaProto) {
+      Object.defineProperty(mediaProto, "play", {
+        configurable: true,
+        writable: true,
+        value: playSpy,
+      })
+    }
+
+    try {
+      const attach = vi.fn()
+      const detach = vi.fn()
+      const cameraTrack = {
+        kind: "video",
+        mediaStreamTrack: { readyState: "live" },
+        attach,
+        detach,
+      }
+      const participant = makeParticipant({
+        identity: "local-timers",
+        name: "Local User",
+        isLocal: true,
+        isCameraEnabled: true,
+        getTrackPublication: (source) =>
+          source === Track.Source.Camera ? { track: cameraTrack } : undefined,
+      })
+
+      await act(async () => {
+        renderWithPinContext(<VideoTile participant={participant} />)
+        await Promise.resolve()
+      })
+
+      expect(container.querySelector("video")).not.toBeNull()
+      expect(attach).toHaveBeenCalledTimes(1)
+      expect(playSpy).toHaveBeenCalledTimes(1)
+      // Both the 50ms Safari re-attach timer and 100ms retry-play timer are pending.
+      expect(vi.getTimerCount()).toBeGreaterThanOrEqual(2)
+
+      await act(async () => {
+        root.unmount()
+      })
+      expect(detach).toHaveBeenCalledTimes(1)
+      expect(vi.getTimerCount()).toBe(0)
+
+      await act(async () => {
+        vi.advanceTimersByTime(200)
+      })
+      // Neither pending callback runs after unmount.
+      expect(attach).toHaveBeenCalledTimes(1)
+      expect(playSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      if (mediaProto) {
+        if (playDescriptor) {
+          Object.defineProperty(mediaProto, "play", playDescriptor)
+        } else {
+          delete mediaProto.play
+        }
+      }
+      if (uaDescriptor) {
+        Object.defineProperty(navigator, "userAgent", uaDescriptor)
+      } else {
+        delete navigator.userAgent
+      }
+      vi.useRealTimers()
+    }
+  })
+
+  it("renders overlays and camera-off backdrop without backdrop-blur or blur-[40px] classes", () => {
+    const remote = makeParticipant({ identity: "remote-off", name: "Camera Off" })
+    const remoteCompact = makeParticipant({
+      identity: "remote-off-compact",
+      name: "Compact Off",
+    })
+    const local = makeParticipant({
+      identity: "local-off",
+      name: "Local Off",
+      isLocal: true,
+    })
+
+    act(() => {
+      renderWithPinContext(
+        <>
+          <VideoTile key="full" participant={remote} />
+          <VideoTile key="compact" participant={remoteCompact} compact />
+          <VideoTile key="local" participant={local} />
+        </>,
+      )
+    })
+
+    expect(container.querySelector("video")).toBeNull()
+    const html = container.innerHTML
+    expect(html).not.toContain("backdrop-blur")
+    expect(html).not.toContain("blur-[40px]")
   })
 })

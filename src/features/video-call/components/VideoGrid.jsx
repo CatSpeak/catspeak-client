@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useCallback, useEffect } from "react"
 
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useSpotlight } from "@/features/video-call/hooks/useSpotlight"
@@ -6,6 +6,9 @@ import { useGame } from "@/features/games/context/GameContext"
 import SpotlightLayout from "./layouts/SpotlightLayout"
 import NormalVideoLayout from "./layouts/NormalVideoLayout"
 import PiPLayout from "./layouts/PiPLayout"
+
+const GAME_SPOTLIGHT_ITEM = Object.freeze({ type: "game" })
+const NOOP = () => {}
 
 /**
  * Renders a responsive grid of VideoTile and ScreenShareTile components.
@@ -57,18 +60,21 @@ const VideoGrid = () => {
     return null
   }
 
-  const handleSpotlightTileClick = (item) => {
-    handleTileClick(item)
-  }
+  const handleSpotlightTileClick = useCallback(
+    (item) => {
+      handleTileClick(item)
+    },
+    [handleTileClick],
+  )
 
   // ── Khi Game đang chạy: Tự động dùng SpotlightLayout để nhúng Game vào ô chính (trái) ──
   if (isGameActive) {
     return (
       <SpotlightLayout
-        spotlightItem={{ type: "game" }}
+        spotlightItem={GAME_SPOTLIGHT_ITEM}
         screenShareTracks={screenShareTracks}
         participants={filteredParticipants}
-        handleTileClick={() => {}}
+        handleTileClick={NOOP}
         totalItems={totalItems}
       />
     )

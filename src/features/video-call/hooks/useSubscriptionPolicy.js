@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { RoomEvent, Track, TrackPublication, VideoQuality } from "livekit-client"
 
 import {
@@ -23,6 +31,16 @@ const VIDEO_QUALITY_VALUES = {
   [VideoQuality.HIGH]: VideoQuality.HIGH,
 }
 
+const isDownlinkQualityConstrained = (room) => {
+  const normalizedQuality = normalizeConnectionQuality(
+    room?.localParticipant?.connectionQuality,
+  )
+  return (
+    normalizedQuality === CONNECTION_QUALITY_POOR ||
+    normalizedQuality === CONNECTION_QUALITY_LOST
+  )
+}
+
 /**
  * Applies the egress subscription policy to remote video publications.
  *
@@ -44,14 +62,209 @@ export const useSubscriptionPolicy = ({
   primaryParticipantId = null,
   hiddenTabPauseMs = 7000,
 }) => {
-  const [revision, setRevision] = useState(0)
   const [tabHiddenPaused, setTabHiddenPaused] = useState(false)
   const hiddenTimerRef = useRef(null)
+  const lastSignatureRef = useRef({ room: null, signature: null })
+  const paramsRef = useRef({
+    room,
+    egressProfile,
+    highQuality,
+    pinnedParticipantId,
+    primaryParticipantId,
+    tabHiddenPaused,
+  })
+  useLayoutEffect(() => {
+    paramsRef.current = {
+      room,
+      egressProfile,
+      highQuality,
+      pinnedParticipantId,
+      primaryParticipantId,
+      tabHiddenPaused,
+    }
+  }, [
+    room,
+    egressProfile,
+    highQuality,
+    pinnedParticipantId,
+    primaryParticipantId,
+    tabHiddenPaused,
+  ])
+
+  const reconcileSubscriptions = useCallback(() => {
+    const {
+      room: activeRoom,
+      egressProfile: activeEgressProfile,
+      highQuality: activeHighQuality,
+      pinnedParticipantId: activePinnedParticipantId,
+      primaryParticipantId: activePrimaryParticipantId,
+      tabHiddenPaused: activeTabHiddenPaused,
+    } = paramsRef.current
+
+    if (!activeRoom) {
+      lastSignatureRef.current = { room: null, signature: null }
+      return
+    }
+
+    const normalizedQuality = normalizeConnectionQuality(
+      activeRoom.localParticipant?.connectionQuality,
+    )
+
+    const publications = []
+    const publicationBySid = new Map()
+    const publicationStates = []
+
+    activeRoom.remoteParticipants?.forEach?.((participant) => {
+      participant.trackPublications?.forEach?.((publication) => {
+        if (publication.kind !== Track.Kind.Video) return
+
+        publicationStates.push([
+          publication.trackSid ?? "",
+          participant.identity ?? "",
+          publication.source ?? "",
+          publication.subscriptionStatus ?? "",
+          publication.videoQuality ?? "",
+        ])
+        publications.push({
+          trackSid: publication.trackSid,
+          participantId: participant.identity,
+          source: publication.source,
+          isLocal: false,
+        })
+        publicationBySid.set(publication.trackSid, publication)
+      })
+    })
+
+    publicationStates.sort((a, b) => {
+      const left = String(a[0])
+      const right = String(b[0])
+      return left < right ? -1 : left > right ? 1 : 0
+    })
+
+    const activeSpeaker = activeRoom.activeSpeakers?.find(
+      (participant) => !participant.isLocal,
+    )
+
+    const signature = JSON.stringify([
+      publicationStates,
+      activeSpeaker?.identity ?? null,
+      normalizedQuality,
+      activeEgressProfile ?? null,
+      Boolean(activeHighQuality),
+      activePinnedParticipantId ?? null,
+      activePrimaryParticipantId ?? null,
+      Boolean(activeTabHiddenPaused),
+    ])
+
+    const last = lastSignatureRef.current
+    if (last.room === activeRoom && last.signature === signature) {
+      return
+    }
+    lastSignatureRef.current = { room: activeRoom, signature }
+
+    if (activeTabHiddenPaused) {
+      publicationBySid.forEach((publication) => {
+        if (!publication?.setSubscribed) return
+        const isUnsubscribed =
+          publication.subscriptionStatus ===
+          TrackPublication.SubscriptionStatus.Unsubscribed
+        if (!isUnsubscribed) {
+          publication.setSubscribed(false)
+        }
+      })
+      return
+    }
+
+    const policy = resolveCallPolicy(activeEgressProfile, activeHighQuality)
+
+    const hasActiveScreenShare = publications.some(
+      (pub) => pub.source === TRACK_SOURCE_SCREEN_SHARE,
+    )
+
+    const basePlan = resolveSubscriptionPlan(
+      publications,
+      activeSpeaker?.identity ?? null,
+      activePinnedParticipantId,
+      policy.subscribe.maxVideoTiles,
+      policy.egressProfile,
+      {
+        primaryParticipantId: activePrimaryParticipantId,
+        hasActiveScreenShare,
+      },
+    )
+
+    const plan = resolveEffectiveSubscriptionPlan(
+      activeRoom.localParticipant?.connectionQuality,
+      basePlan,
+    )
+
+    plan.forEach((decision) => {
+      const publication = publicationBySid.get(decision.trackSid)
+      if (!publication?.setSubscribed) return
+
+      const isUnsubscribed =
+        publication.subscriptionStatus ===
+        TrackPublication.SubscriptionStatus.Unsubscribed
+
+      if (decision.subscribed === isUnsubscribed) {
+        publication.setSubscribed(decision.subscribed)
+      }
+
+      if (!decision.subscribed) return
+
+      const quality = VIDEO_QUALITY_VALUES[decision.quality]
+      if (quality !== undefined) {
+        // Explicitly pin resolved qualities (including HIGH for the healthy
+        // 2-layer VP8 screen share on HiDPI displays) instead of resetting to
+        // adaptive.
+        if (publication.videoQuality !== quality) {
+          publication.setVideoQuality(quality)
+        }
+      } else if (publication.videoQuality !== VideoQuality.HIGH) {
+        publication.setVideoQuality(undefined)
+      }
+    })
+  }, [])
+
+  const subscribeDownlink = useCallback(
+    (onStoreChange) => {
+      if (!room) return () => {}
+
+      const events = [
+        RoomEvent.ConnectionQualityChanged,
+        RoomEvent.Connected,
+        RoomEvent.Reconnected,
+        RoomEvent.Disconnected,
+      ]
+      const handleChange = () => onStoreChange()
+
+      events.forEach((event) => room.on(event, handleChange))
+      return () => {
+        events.forEach((event) => room.off(event, handleChange))
+      }
+    },
+    [room],
+  )
+
+  const isDownlinkConstrained = useSyncExternalStore(subscribeDownlink, () =>
+    isDownlinkQualityConstrained(room),
+  )
+
+  useEffect(() => {
+    reconcileSubscriptions()
+  }, [
+    room,
+    egressProfile,
+    highQuality,
+    pinnedParticipantId,
+    primaryParticipantId,
+    tabHiddenPaused,
+    reconcileSubscriptions,
+  ])
 
   useEffect(() => {
     if (!room) return undefined
 
-    const handleChange = () => setRevision((value) => value + 1)
     const events = [
       RoomEvent.Connected,
       RoomEvent.Reconnected,
@@ -68,12 +281,12 @@ export const useSubscriptionPolicy = ({
       RoomEvent.ConnectionQualityChanged,
     ]
 
-    events.forEach((event) => room.on(event, handleChange))
+    events.forEach((event) => room.on(event, reconcileSubscriptions))
 
     return () => {
-      events.forEach((event) => room.off(event, handleChange))
+      events.forEach((event) => room.off(event, reconcileSubscriptions))
     }
-  }, [room])
+  }, [room, reconcileSubscriptions])
 
   // Pause remote video tracks after the tab stays hidden for hiddenTabPauseMs,
   // keeping audio running, and restore immediately when the tab becomes visible.
@@ -125,111 +338,11 @@ export const useSubscriptionPolicy = ({
     }
   }, [room])
 
-  useEffect(() => {
-    if (!room) return
-
-    const policy = resolveCallPolicy(egressProfile, highQuality)
-
-    const publications = []
-    const publicationBySid = new Map()
-
-    room.remoteParticipants.forEach((participant) => {
-      participant.trackPublications.forEach((publication) => {
-        if (publication.kind !== Track.Kind.Video) return
-
-        publications.push({
-          trackSid: publication.trackSid,
-          participantId: participant.identity,
-          source: publication.source,
-          isLocal: false,
-        })
-        publicationBySid.set(publication.trackSid, publication)
-      })
-    })
-
-    if (tabHiddenPaused) {
-      publicationBySid.forEach((publication) => {
-        if (!publication?.setSubscribed) return
-        const isUnsubscribed =
-          publication.subscriptionStatus ===
-          TrackPublication.SubscriptionStatus.Unsubscribed
-        if (!isUnsubscribed) {
-          publication.setSubscribed(false)
-        }
-      })
-      return
-    }
-
-    const activeSpeaker = room.activeSpeakers.find(
-      (participant) => !participant.isLocal,
-    )
-
-    const hasActiveScreenShare = publications.some(
-      (pub) => pub.source === TRACK_SOURCE_SCREEN_SHARE,
-    )
-
-    const basePlan = resolveSubscriptionPlan(
-      publications,
-      activeSpeaker?.identity ?? null,
-      pinnedParticipantId,
-      policy.subscribe.maxVideoTiles,
-      policy.egressProfile,
-      {
-        primaryParticipantId,
-        hasActiveScreenShare,
-      },
-    )
-
-    const plan = resolveEffectiveSubscriptionPlan(
-      room.localParticipant?.connectionQuality,
-      basePlan,
-    )
-
-    plan.forEach((decision) => {
-      const publication = publicationBySid.get(decision.trackSid)
-      if (!publication?.setSubscribed) return
-
-      const isUnsubscribed =
-        publication.subscriptionStatus ===
-        TrackPublication.SubscriptionStatus.Unsubscribed
-
-      if (decision.subscribed === isUnsubscribed) {
-        publication.setSubscribed(decision.subscribed)
-      }
-
-      if (!decision.subscribed) return
-
-      const quality = VIDEO_QUALITY_VALUES[decision.quality]
-      if (quality !== undefined) {
-        // Explicitly pin resolved qualities (including HIGH for the healthy
-        // 2-layer VP8 screen share on HiDPI displays) instead of resetting to
-        // adaptive.
-        if (publication.videoQuality !== quality) {
-          publication.setVideoQuality(quality)
-        }
-      } else if (publication.videoQuality !== VideoQuality.HIGH) {
-        publication.setVideoQuality(undefined)
-      }
-    })
-  }, [
-    room,
-    egressProfile,
-    highQuality,
-    pinnedParticipantId,
-    primaryParticipantId,
-    tabHiddenPaused,
-    revision,
-  ])
-
-  const normalizedQuality = normalizeConnectionQuality(
-    room?.localParticipant?.connectionQuality,
+  return useMemo(
+    () => ({
+      isDownlinkConstrained,
+      tabHiddenPaused,
+    }),
+    [isDownlinkConstrained, tabHiddenPaused],
   )
-  const isDownlinkConstrained =
-    normalizedQuality === CONNECTION_QUALITY_POOR ||
-    normalizedQuality === CONNECTION_QUALITY_LOST
-
-  return {
-    isDownlinkConstrained,
-    tabHiddenPaused,
-  }
 }

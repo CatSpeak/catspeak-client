@@ -58,6 +58,8 @@ const MessageList = ({
   onShareSummary,
   retryingInteractionId = null,
   isUserTyping = false,
+  currentUser = null,
+  canManageExternalAgent = false,
 }) => {
   const scrollRef = useRef(null)
   const prevMessagesLength = useRef(0)
@@ -204,6 +206,8 @@ const MessageList = ({
                         }
                         isAnyRetrying={Boolean(retryingInteractionId)}
                         isUserTyping={isUserTyping}
+                        user={currentUser}
+                        canManageExternalAgent={canManageExternalAgent}
                       />
                     </Motion.div>
                   )

@@ -533,6 +533,39 @@ describe("GlobalCallContent module & ADR-0022", () => {
     expect(videoTrack.restartTrack).not.toHaveBeenCalled()
   })
 
+  it("reuses applyConstraints on repeated h720 -> h360 -> h720 -> h360 transitions on the same track", async () => {
+    const videoTrack = getCameraVideoTrack()
+    await renderContent()
+
+    // Enter a large room as a non-host -> cameraPreset becomes h360.
+    harness.callInfo = {
+      ...harness.callInfo,
+      user: { accountId: 9 },
+    }
+    const largeRoomParticipants = Array.from({ length: 26 }, (_, i) => ({
+      identity: String(100 + i),
+      metadata: "{}",
+    }))
+    harness.participants = largeRoomParticipants
+
+    // h720 -> h360
+    await renderContent()
+    // h360 -> h720
+    harness.participants = []
+    await renderContent()
+    // h720 -> h360 again
+    harness.participants = largeRoomParticipants
+    await renderContent()
+
+    expect(videoTrack.mediaStreamTrack.applyConstraints).toHaveBeenCalledTimes(3)
+    expect(videoTrack.mediaStreamTrack.applyConstraints.mock.calls).toEqual([
+      [{ width: { ideal: 640 }, height: { ideal: 360 } }],
+      [{ width: { ideal: 1280 }, height: { ideal: 720 } }],
+      [{ width: { ideal: 640 }, height: { ideal: 360 } }],
+    ])
+    expect(videoTrack.restartTrack).not.toHaveBeenCalled()
+  })
+
   it("falls back to restartTrack preserving deviceId/facingMode and never retries an attempted preset", async () => {
     const videoTrack = getCameraVideoTrack()
     const { VideoPresets } = await import("livekit-client")

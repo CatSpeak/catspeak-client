@@ -876,4 +876,215 @@ describe("useUplinkGuard", () => {
     expect(iphone45Ref.current.cpuConstrained).toBe(true)
     expect(iphone45Ref.current.cpuNotice).toBe(true)
   })
+
+  it("syncRttToState:false updates rttMsRef and onRttChange on polls without re-rendering", async () => {
+    const camSender = createFakeSender(
+      [{ active: true, maxBitrate: 1_200_000, maxFramerate: 24 }],
+      [
+        { type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" },
+        { type: "candidate-pair", nominated: true, currentRoundTripTime: 0.18 },
+      ],
+    )
+    const room = createFakeRoom({ camSender, connectionQuality: "good" })
+    const onRttChange = vi.fn()
+    const guardRef = { current: null }
+    let renderCount = 0
+    function Harness() {
+      const state = useUplinkGuard({
+        room,
+        isScreenSharing: false,
+        isCameraEnabled: true,
+        pollIntervalMs: 2000,
+        syncRttToState: false,
+        onRttChange,
+      })
+      useEffect(() => {
+        guardRef.current = state
+        renderCount += 1
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(React.createElement(Harness))
+    })
+    expect(renderCount).toBe(1)
+    expect(guardRef.current.rttMs).toBeNull()
+    expect(guardRef.current.rttMsRef.current).toBeNull()
+
+    await flushPolls(1)
+    expect(guardRef.current.rttMsRef.current).toBe(180)
+    expect(onRttChange).toHaveBeenLastCalledWith(180)
+    // No setRttMs state update and no render when syncRttToState is false.
+    expect(guardRef.current.rttMs).toBeNull()
+    expect(renderCount).toBe(1)
+
+    camSender.setStats([
+      { type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" },
+      { type: "candidate-pair", nominated: true, currentRoundTripTime: 0.26 },
+    ])
+    await flushPolls(1)
+    expect(guardRef.current.rttMsRef.current).toBe(260)
+    expect(onRttChange).toHaveBeenLastCalledWith(260)
+    expect(onRttChange).toHaveBeenCalledTimes(2)
+    expect(renderCount).toBe(1)
+  })
+
+  it("Ticket 12 Minor #2: baselines captured for senders starting while already in Tier 1 restore on Tier 2 -> 1 recovery", async () => {
+    const camSender = createFakeSender([
+      { rid: "q", active: true, maxBitrate: 160_000, maxFramerate: 20, scaleResolutionDownBy: 4 },
+      { rid: "h", active: true, maxBitrate: 450_000, maxFramerate: 20, scaleResolutionDownBy: 2 },
+      { rid: "f", active: true, maxBitrate: 1_200_000, maxFramerate: 24, scaleResolutionDownBy: 1 },
+    ])
+    const ssSender = createFakeSender([
+      { rid: "q", active: true, maxBitrate: 600_000, maxFramerate: 15 },
+      { rid: "h", active: true, maxBitrate: 2_500_000, maxFramerate: 10 },
+    ])
+    const pubs = new Map()
+    const room = {
+      localParticipant: {
+        connectionQuality: "poor",
+        getTrackPublication: (source) => pubs.get(source) ?? null,
+        setCameraEnabled: vi.fn(async () => {}),
+      },
+    }
+    const guardRef = { current: null }
+    function Harness({ isCameraEnabled = false, isScreenSharing = false }) {
+      const state = useUplinkGuard({
+        room,
+        isScreenSharing,
+        isCameraEnabled,
+        screenShareVideoMode: false,
+        pollIntervalMs: 2000,
+      })
+      useEffect(() => {
+        guardRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(React.createElement(Harness))
+    })
+
+    // Reach Tier 1 before any camera or screen-share sender exists.
+    await flushPolls(2)
+    expect(guardRef.current.tier).toBe(1)
+
+    // Camera and screen share start while already in Tier 1.
+    pubs.set(Track.Source.Camera, {
+      source: Track.Source.Camera,
+      track: {
+        sender: camSender,
+        mediaStreamTrack: { getSettings: () => ({ height: 720 }) },
+      },
+    })
+    pubs.set(Track.Source.ScreenShare, {
+      source: Track.Source.ScreenShare,
+      track: { sender: ssSender },
+    })
+    await act(async () => {
+      root.render(
+        React.createElement(Harness, {
+          isCameraEnabled: true,
+          isScreenSharing: true,
+        }),
+      )
+    })
+
+    // Poll 5 total -> Tier 2 applies caps to the late-starting senders.
+    await flushPolls(3)
+    expect(guardRef.current.tier).toBe(2)
+    expect(camSender.getCurrentEncodings()[0]).toMatchObject({
+      active: true,
+      maxBitrate: 120_000,
+      maxFramerate: 12,
+    })
+    expect(ssSender.getCurrentEncodings()[1]).toMatchObject({
+      maxBitrate: 900_000,
+      maxFramerate: 5,
+    })
+
+    // Healthy recovery Tier 2 -> 1 restores the captured baselines (not the
+    // Tier 2 caps) while keeping upper camera layers disabled.
+    room.localParticipant.connectionQuality = "good"
+    await flushPolls(8)
+    expect(guardRef.current.tier).toBe(1)
+    expect(camSender.getCurrentEncodings()[0]).toMatchObject({
+      active: true,
+      maxBitrate: 160_000,
+      maxFramerate: 20,
+      scaleResolutionDownBy: 4,
+    })
+    expect(camSender.getCurrentEncodings()[1].active).toBe(false)
+    expect(camSender.getCurrentEncodings()[2].active).toBe(false)
+    expect(ssSender.getCurrentEncodings()[0]).toMatchObject({
+      maxBitrate: 600_000,
+      maxFramerate: 15,
+    })
+    expect(ssSender.getCurrentEncodings()[1]).toMatchObject({
+      maxBitrate: 2_500_000,
+      maxFramerate: 5,
+    })
+  })
+
+  it("Ticket 12 Minor #4: applyLiveSenderEncodings does not raise lower camera layer fps to top-layer 24/30", async () => {
+    for (const topFps of [24, 30]) {
+      const camSender = createFakeSender([
+        { rid: "q", active: true, maxBitrate: 160_000, maxFramerate: 15, scaleResolutionDownBy: 4 },
+        { rid: "h", active: true, maxBitrate: 450_000, maxFramerate: 20, scaleResolutionDownBy: 2 },
+        { rid: "f", active: true, maxBitrate: 1_200_000, maxFramerate: topFps, scaleResolutionDownBy: 1 },
+      ])
+      const room = createFakeRoom({ camSender })
+
+      // Tier 0 default camera encoding applied without a captured cameraBaseline.
+      await applyLiveSenderEncodings(room, {
+        disableUpperCameraLayers: false,
+        cameraEncoding: { maxBitrate: 1_800_000, maxFramerate: topFps },
+      })
+
+      const encodings = camSender.getCurrentEncodings()
+      expect(encodings[0]).toMatchObject({
+        rid: "q",
+        maxBitrate: 160_000,
+        maxFramerate: 15,
+      })
+      expect(encodings[1]).toMatchObject({
+        rid: "h",
+        maxBitrate: 450_000,
+        maxFramerate: 20,
+      })
+      expect(encodings[2]).toMatchObject({
+        rid: "f",
+        maxBitrate: 1_800_000,
+        maxFramerate: topFps,
+      })
+    }
+  })
+
+  it("Ticket 12 Minor #4: restoreEncodingBaseline keeps the single-SVC 350_000 cap during recovery", async () => {
+    const camSender = createFakeSender([
+      { active: true, scalabilityMode: "L3T3_KEY", maxBitrate: 1_200_000, maxFramerate: 24 },
+    ])
+    const room = createFakeRoom({ camSender })
+
+    await applyLiveSenderEncodings(room, { disableUpperCameraLayers: true })
+    expect(camSender.getCurrentEncodings()[0]).toMatchObject({
+      active: true,
+      scalabilityMode: "L2T2_KEY",
+      maxBitrate: 350_000,
+    })
+
+    // Recovery restore with a baseline must not undo the 350kbps SVC cap.
+    await applyLiveSenderEncodings(room, {
+      disableUpperCameraLayers: true,
+      cameraBaseline: [
+        { rid: null, idx: 0, maxBitrate: 1_200_000, maxFramerate: 24 },
+      ],
+    })
+    expect(camSender.getCurrentEncodings()[0]).toMatchObject({
+      maxBitrate: 350_000,
+      maxFramerate: 24,
+    })
+  })
 })

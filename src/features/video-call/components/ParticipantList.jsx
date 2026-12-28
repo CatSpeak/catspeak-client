@@ -12,7 +12,6 @@ import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { canViewBannedList } from "@/features/video-call/utils/roomAccess"
 import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
-import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import {
   useGetRoomCoHostQuery,
   useGetRoomStateQuery,
@@ -72,12 +71,10 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     apiRoomId: contextApiRoomId,
     id: roomId,
     room,
-    lkRoom,
     user,
     isHost: isHostFromContext,
   } = useVideoCallContext()
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
-  const qualities = useParticipantConnectionQualities(lkRoom)
 
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -451,7 +448,6 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               participant={participant}
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
-                              networkQuality={qualities[participant.identity]}
                               showOnlyHand
                             />
                           </li>
@@ -476,7 +472,6 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               participant={participant}
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
-                              networkQuality={qualities[participant.identity]}
                             />
                           </li>
                         ))}

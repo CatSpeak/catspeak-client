@@ -1,5 +1,6 @@
 import React, { useState } from "react"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useSessionCountdown } from "../../context/videoCallHotContexts"
 import { useDominantSpeaker } from "@/features/video-call/hooks/useDominantSpeaker"
 import { useSessionTimer } from "@/features/video-call/hooks/useSessionTimer"
 import { useRaiseHandMutation } from "@/store/api/livekitApi"
@@ -19,7 +20,7 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
     localParticipant,
     session,
     room: roomData,
-    closingRemainingSeconds,
+    closingRemainingSeconds: fallbackClosingRemainingSeconds,
     micOn,
     cameraOn,
     handleToggleMic,
@@ -36,13 +37,16 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
     unreadAiChat,
     setUnreadRoomChat,
     setUnreadAiChat,
-    setShowChat,
     user,
     messages,
     handleSendMessage,
     isConnected,
     lkRoom,
   } = useGlobalVideoCall()
+
+  const closingRemainingSeconds = useSessionCountdown({
+    closingRemainingSeconds: fallbackClosingRemainingSeconds ?? null,
+  })?.closingRemainingSeconds
 
   const [isPiPChatOpen, setIsPiPChatOpen] = useState(false)
 
@@ -82,7 +86,7 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
   const unreadMessages = unreadRoomChat + unreadAiChat
 
   const dominant = useDominantSpeaker(participants, localParticipant)
-  const { formattedElapsed, formattedRemaining, hasDuration } = useSessionTimer(
+  const { formattedRemaining, hasDuration } = useSessionTimer(
     roomData?.createDate || session?.createDate,
     roomData?.duration,
     closingRemainingSeconds,

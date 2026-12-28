@@ -10,7 +10,6 @@ import GameTile from "../GameTile"
 import OverflowTile from "../OverflowTile"
 import { useGame } from "@/features/games/context/GameContext"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
-import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { M3_MOTION } from "@/shared/constants/motion"
 
@@ -27,7 +26,6 @@ const SpotlightLayout = ({
   const { gameState, gameType } = useGame()
   const isGameActive = gameState !== "idle" && !!gameType
   const prefersReducedMotion = useReducedMotion()
-  const qualities = useParticipantConnectionQualities()
   const isLowCore =
     typeof navigator !== "undefined" &&
     typeof navigator.hardwareConcurrency === "number" &&
@@ -120,6 +118,24 @@ const SpotlightLayout = ({
     return map
   }, [isGameActive, handleTileClick, visibleItems])
 
+  const sidebarScreenClickHandlers = useMemo(() => {
+    if (isGameActive || typeof handleTileClick !== "function") return new Map()
+    const map = new Map()
+    for (const item of visibleItems) {
+      if (item.type === "screen") {
+        map.set(item.key, () =>
+          handleTileClick({ type: "screen", trackRef: item.data }),
+        )
+      }
+    }
+    return map
+  }, [isGameActive, handleTileClick, visibleItems])
+
+  const handleGameTileClick = useCallback(() => {
+    if (typeof handleTileClick !== "function") return
+    handleTileClick({ type: GAME_SPOTLIGHT_TYPE })
+  }, [handleTileClick])
+
   const handleSpotlightClick = useCallback(() => {
     if (!spotlightItem || typeof handleTileClick !== "function") return
     handleTileClick(spotlightItem)
@@ -137,10 +153,7 @@ const SpotlightLayout = ({
           transition={tileTransition}
           className="relative h-full w-full min-h-0 min-w-0"
         >
-          <GameTile
-            isMain={false}
-            onClick={() => handleTileClick({ type: GAME_SPOTLIGHT_TYPE })}
-          />
+          <GameTile isMain={false} onClick={handleGameTileClick} />
         </Motion.div>
       )
     }
@@ -165,11 +178,7 @@ const SpotlightLayout = ({
             }
             isLocal={item.data.participant?.isLocal}
             readOnly
-            onClick={
-              isGameActive
-                ? undefined
-                : () => handleTileClick({ type: "screen", trackRef: item.data })
-            }
+            onClick={sidebarScreenClickHandlers.get(item.key)}
           />
         </Motion.div>
       )
@@ -187,7 +196,6 @@ const SpotlightLayout = ({
       >
         <VideoTile
           participant={item.data}
-          quality={qualities[item.data.identity]}
           onClick={sidebarVideoClickHandlers.get(item.data.identity)}
         />
       </Motion.div>
@@ -219,14 +227,13 @@ const SpotlightLayout = ({
               }
               isLocal={spotlightItem.trackRef.participant?.isLocal}
               readOnly={false}
-              onClick={() => handleTileClick(spotlightItem)}
+              onClick={handleSpotlightClick}
             />
           </div>
         ) : spotlightItem?.participant ? (
           <div className="h-full w-full">
             <VideoTile
               participant={spotlightItem.participant}
-              quality={qualities[spotlightItem.participant.identity]}
               onClick={handleSpotlightClick}
             />
           </div>

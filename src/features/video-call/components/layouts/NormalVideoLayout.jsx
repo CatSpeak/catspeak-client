@@ -8,7 +8,6 @@ import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import OverflowTile from "../OverflowTile"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
-import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { M3_MOTION } from "@/shared/constants/motion"
 
 const NormalVideoLayout = ({
@@ -19,7 +18,6 @@ const NormalVideoLayout = ({
   maxTiles,
 }) => {
   const prefersReducedMotion = useReducedMotion()
-  const qualities = useParticipantConnectionQualities()
   const isLowCore =
     typeof navigator !== "undefined" &&
     typeof navigator.hardwareConcurrency === "number" &&
@@ -71,6 +69,19 @@ const NormalVideoLayout = ({
     return map
   }, [isClickable, handleTileClick, visibleItems])
 
+  const screenClickHandlers = useMemo(() => {
+    if (!isClickable || typeof handleTileClick !== "function") return new Map()
+    const map = new Map()
+    for (const item of visibleItems) {
+      if (item.type === "screen") {
+        map.set(item.key, () =>
+          handleTileClick({ type: "screen", trackRef: item.data }),
+        )
+      }
+    }
+    return map
+  }, [isClickable, handleTileClick, visibleItems])
+
   const renderTile = (item, extraClass = "") => {
     if (item.type === "screen") {
       return (
@@ -92,15 +103,7 @@ const NormalVideoLayout = ({
             }
             isLocal={item.data.participant?.isLocal}
             readOnly
-            onClick={
-              isClickable
-                ? () =>
-                    handleTileClick({
-                      type: "screen",
-                      trackRef: item.data,
-                    })
-                : undefined
-            }
+            onClick={screenClickHandlers.get(item.key)}
           />
         </Motion.div>
       )
@@ -118,7 +121,6 @@ const NormalVideoLayout = ({
       >
         <VideoTile
           participant={item.data}
-          quality={qualities[item.data.identity]}
           onClick={videoClickHandlers.get(item.data.identity)}
         />
       </Motion.div>

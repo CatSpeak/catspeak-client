@@ -206,3 +206,13 @@ export const useGlobalVideoCall = () => {
 }
 
 export { GlobalVideoCallContext as VideoCallContext }
+
+export {
+  CallUplinkStatsContext,
+  useCallUplinkStats,
+  CallActivityContext,
+  useCallActivity,
+  useActiveSpeakerIds,
+  SessionCountdownContext,
+  useSessionCountdown,
+} from "./videoCallHotContexts"

@@ -192,7 +192,7 @@ const VideoTileInner = ({
     }
   })()
   const isVideoVisible =
-    webcamOn && !!cameraTrack && (isLocal ? isTrackLive || !!cameraTrack : true)
+    webcamOn && !!cameraTrack && (isLocal ? isTrackLive : true)
 
   const videoRef = useRef(null)
 
@@ -203,6 +203,10 @@ const VideoTileInner = ({
   useEffect(() => {
     const el = videoRef.current
     if (!el) return
+
+    let cancelled = false
+    let retryPlayTimer
+    let safariAttachTimer
 
     if (cameraTrack && isVideoVisible) {
       try {
@@ -215,10 +219,13 @@ const VideoTileInner = ({
         const playPromise = el.play?.()
         if (playPromise?.catch) {
           playPromise.catch(() => {
+            if (cancelled) return
             // Autoplay may be blocked until user gesture; retry once after
             // a short delay — this is the iPhone toggle case where the
             // processor's video element was paused.
-            setTimeout(() => el.play?.().catch(() => {}), 100)
+            retryPlayTimer = setTimeout(() => {
+              if (!cancelled) el.play?.().catch(() => {})
+            }, 100)
           })
         }
       } catch (e) {
@@ -233,7 +240,8 @@ const VideoTileInner = ({
       ) {
         const mst = cameraTrack.mediaStreamTrack
         if (mst) {
-          setTimeout(() => {
+          safariAttachTimer = setTimeout(() => {
+            if (cancelled) return
             try {
               if (el.srcObject instanceof MediaStream) {
                 const hasTrack = el.srcObject.getVideoTracks().includes(mst)
@@ -242,17 +250,24 @@ const VideoTileInner = ({
                   el.play?.().catch(() => {})
                 }
               }
-            } catch {}
+            } catch {
+              /* ignore */
+            }
           }, 50)
         }
       }
     }
 
     return () => {
+      cancelled = true
+      clearTimeout(retryPlayTimer)
+      clearTimeout(safariAttachTimer)
       if (cameraTrack) {
         try {
           cameraTrack.detach(el)
-        } catch {}
+        } catch {
+          /* ignore */
+        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -286,7 +301,7 @@ const VideoTileInner = ({
 
       {/* Raised Hand Icon */}
       {isHandRaised && (
-        <div className="absolute left-2 top-2 z-20 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-none">
+        <div className="absolute left-2 top-2 z-20 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-950/85 border border-white/15 text-yellow-400 shadow-md pointer-events-none">
           <Motion.div
             animate={{ rotate: [0, 20, -10, 20, -10, 0] }}
             transition={{
@@ -332,18 +347,10 @@ const VideoTileInner = ({
           style={{ background: theme.bg }}
         >
           {avatarUrl && (
-            <>
-              <div className="absolute inset-0 z-0 bg-neutral-900" />
-              <img
-                src={avatarUrl}
-                alt=""
-                className="absolute inset-0 z-0 h-full w-full object-cover blur-[40px] scale-125 opacity-60"
-                onError={(e) => {
-                  e.target.style.display = "none"
-                  e.target.previousSibling.style.display = "none"
-                }}
-              />
-            </>
+            <div
+              className="absolute inset-0 z-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-neutral-950"
+              aria-hidden="true"
+            />
           )}
           <div
             className={`${avatarUrl ? "relative z-10" : ""} flex items-center justify-center`}

@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useCallback,
   useLayoutEffect,
+  useSyncExternalStore,
 } from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { selectCurrentToken } from "@/store/slices/authSlice"
@@ -24,6 +25,11 @@ import { toast } from "react-hot-toast"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { leaveCall } from "@/store/slices/videoCallSlice"
 import { GlobalVideoCallContext, VideoTilePinContext } from "./videoCallContext"
+import {
+  EMPTY_UPLINK_STATS,
+  EMPTY_CALL_ACTIVITY,
+  areCallActivityEqual,
+} from "./videoCallHotContexts"
 
 import { useVideoCall } from "@/features/video-call/hooks/useVideoCall"
 import { useScreenShare } from "@/features/video-call/hooks/useScreenShare"
@@ -126,6 +132,43 @@ const writeCachedRestriction = (list, restriction) => {
   return previous
 }
 
+const noopSubscribe = () => () => {}
+
+const readClosingRemainingSeconds = (roomLifecycle) => {
+  if (!roomLifecycle) return null
+  const ref = roomLifecycle.closingRemainingSecondsRef
+  if (ref) return ref.current ?? null
+  return roomLifecycle.closingRemainingSeconds ?? null
+}
+
+const ConnectedRoomClosingWarningModal = ({
+  subscribeCountdown,
+  getCountdown,
+  fallbackRemainingSeconds,
+  t,
+}) => {
+  const fallbackSnapshot = useMemo(
+    () => ({ closingRemainingSeconds: fallbackRemainingSeconds ?? null }),
+    [fallbackRemainingSeconds],
+  )
+  const fallbackGetSnapshot = useCallback(
+    () => fallbackSnapshot,
+    [fallbackSnapshot],
+  )
+  const getSnapshot = getCountdown || fallbackGetSnapshot
+  const countdown = useSyncExternalStore(
+    subscribeCountdown || noopSubscribe,
+    getSnapshot,
+    getSnapshot,
+  )
+  return (
+    <RoomClosingWarningModal
+      remainingSeconds={countdown?.closingRemainingSeconds ?? null}
+      t={t}
+    />
+  )
+}
+
 /**
  * Rendered inside <LiveKitRoom> when a call is active.
  *
@@ -144,6 +187,11 @@ const GlobalCallContent = ({
   setSpeakingAssistantEnabled,
   onSync,
   onClear,
+  onSyncUplinkStats,
+  onSyncActivity,
+  onSyncSessionCountdown,
+  subscribeSessionCountdown,
+  getSessionCountdown,
 }) => {
   const { t, language } = useLanguage()
   const dispatch = useDispatch()
@@ -192,10 +240,14 @@ const GlobalCallContent = ({
     return map
   }, [participantsRestrictionData])
 
-  const localRestriction = restrictionByAccountId[String(user?.accountId)] || {
-    isChatRestricted: false,
-    isVoiceRestricted: false,
-  }
+  const localRestriction = useMemo(
+    () =>
+      restrictionByAccountId[String(user?.accountId)] || {
+        isChatRestricted: false,
+        isVoiceRestricted: false,
+      },
+    [restrictionByAccountId, user?.accountId],
+  )
 
   // ── UI state ──
   const [showCC, setShowCC] = useState(false)
@@ -835,6 +887,25 @@ const GlobalCallContent = ({
         String(presenterId) === String(localParticipant.identity)),
   )
 
+  const uplinkMetricsRef = useRef(EMPTY_UPLINK_STATS)
+  const uplinkRttRef = useRef(null)
+  const pushUplinkStats = useCallback(
+    (rttMs) => {
+      onSyncUplinkStats?.({
+        ...uplinkMetricsRef.current,
+        rttMs: rttMs ?? null,
+      })
+    },
+    [onSyncUplinkStats],
+  )
+  const handleRttChange = useCallback(
+    (nextRttMs) => {
+      uplinkRttRef.current = nextRttMs ?? null
+      pushUplinkStats(nextRttMs ?? null)
+    },
+    [pushUplinkStats],
+  )
+
   const uplinkGuard = useUplinkGuard({
     room: lkRoom,
     isScreenSharing: isLocalScreenSharing,
@@ -843,7 +914,26 @@ const GlobalCallContent = ({
     screenShareVideoMode,
     disableVideoEffects: videoCallState.disableAllEffects,
     isLargeRoom,
+    // Ticket 14 processor instrumentation will populate segP95Ms; until then
+    // keep the metric unset so CPU throttling relies on sender stats.
+    segP95Ms: null,
+    syncRttToState: false,
+    onRttChange: handleRttChange,
   })
+
+  const legacyUplinkGuard = useMemo(() => {
+    const proxied = { ...uplinkGuard }
+    Object.defineProperty(proxied, "rttMs", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        return uplinkGuard.rttMsRef
+          ? uplinkGuard.rttMsRef.current
+          : uplinkGuard.rttMs
+      },
+    })
+    return proxied
+  }, [uplinkGuard])
 
   useBroadcastLocalNetworkQuality(lkRoom)
 
@@ -904,6 +994,150 @@ const GlobalCallContent = ({
     primaryParticipantId:
       screenShareState.presenterId ?? hostParticipantIdentity ?? null,
   })
+
+  useEffect(() => {
+    const downlinkConstrained = Boolean(
+      subscriptionPolicyState.isDownlinkConstrained,
+    )
+    uplinkMetricsRef.current = {
+      tier: uplinkGuard.tier ?? 0,
+      uplinkStatus: uplinkGuard.uplinkStatus || "good",
+      downlinkStatus:
+        uplinkGuard.downlinkStatus || (downlinkConstrained ? "poor" : "good"),
+      cpuConstrained: Boolean(uplinkGuard.cpuConstrained),
+      cameraAutoPaused: Boolean(uplinkGuard.cameraAutoPaused),
+      uplinkNotice: Boolean(uplinkGuard.uplinkNotice),
+      cpuNotice: Boolean(uplinkGuard.cpuNotice),
+      dismissCpuNotice: uplinkGuard.dismissCpuNotice,
+      reEnableCamera: uplinkGuard.reEnableCamera,
+      isDownlinkConstrained: downlinkConstrained,
+      tabHiddenPaused: Boolean(subscriptionPolicyState.tabHiddenPaused),
+    }
+    pushUplinkStats(uplinkRttRef.current)
+  }, [
+    uplinkGuard.tier,
+    uplinkGuard.uplinkStatus,
+    uplinkGuard.downlinkStatus,
+    uplinkGuard.cpuConstrained,
+    uplinkGuard.cameraAutoPaused,
+    uplinkGuard.uplinkNotice,
+    uplinkGuard.cpuNotice,
+    uplinkGuard.dismissCpuNotice,
+    uplinkGuard.reEnableCamera,
+    subscriptionPolicyState.isDownlinkConstrained,
+    subscriptionPolicyState.tabHiddenPaused,
+    pushUplinkStats,
+  ])
+
+  const activitySnapshotRef = useRef(EMPTY_CALL_ACTIVITY)
+  const connectionQualityMapRef = useRef({})
+
+  useEffect(() => {
+    if (!lkRoom) return undefined
+
+    const readActiveSpeakerIds = () => {
+      const speakers = lkRoom.activeSpeakers
+      if (!Array.isArray(speakers)) return []
+      const ids = []
+      speakers.forEach((speaker) => {
+        if (speaker?.identity != null) ids.push(String(speaker.identity))
+      })
+      return ids
+    }
+
+    const pushActivity = (patch) => {
+      const previous = activitySnapshotRef.current
+      const next = {
+        activeSpeakerIds:
+          patch.activeSpeakerIds ?? previous.activeSpeakerIds,
+        connectionQualityByIdentity:
+          patch.connectionQualityByIdentity ??
+          previous.connectionQualityByIdentity,
+      }
+      if (areCallActivityEqual(previous, next)) return
+      activitySnapshotRef.current = next
+      onSyncActivity?.(next)
+    }
+
+    const handleActiveSpeakersChanged = (speakers) => {
+      const activeSpeakerIds = Array.isArray(speakers)
+        ? speakers
+            .filter((speaker) => speaker?.identity != null)
+            .map((speaker) => String(speaker.identity))
+        : []
+      pushActivity({ activeSpeakerIds })
+    }
+
+    const handleConnectionQualityChanged = (quality, participant) => {
+      if (participant?.identity == null) return
+      const identity = String(participant.identity)
+      const previousMap = connectionQualityMapRef.current
+      const nextQuality = quality ?? null
+      if (nextQuality == null) {
+        if (!(identity in previousMap)) return
+        const nextMap = { ...previousMap }
+        delete nextMap[identity]
+        connectionQualityMapRef.current = nextMap
+        pushActivity({ connectionQualityByIdentity: nextMap })
+        return
+      }
+      if (Object.is(previousMap[identity], nextQuality)) return
+      const nextMap = { ...previousMap, [identity]: nextQuality }
+      connectionQualityMapRef.current = nextMap
+      pushActivity({ connectionQualityByIdentity: nextMap })
+    }
+
+    const initialQualityMap = {}
+    const recordQuality = (participant) => {
+      if (participant?.identity == null) return
+      if (participant.connectionQuality == null) return
+      initialQualityMap[String(participant.identity)] =
+        participant.connectionQuality
+    }
+    lkRoom.remoteParticipants?.forEach?.((participant) => recordQuality(participant))
+    recordQuality(lkRoom.localParticipant)
+    connectionQualityMapRef.current = initialQualityMap
+
+    const initialSnapshot = {
+      activeSpeakerIds: readActiveSpeakerIds(),
+      connectionQualityByIdentity: initialQualityMap,
+    }
+    activitySnapshotRef.current = initialSnapshot
+    onSyncActivity?.(initialSnapshot)
+
+    const handleParticipantDisconnected = (participant) => {
+      if (participant?.identity == null) return
+      const identity = String(participant.identity)
+      const previousMap = connectionQualityMapRef.current
+      if (!(identity in previousMap)) return
+      const nextMap = { ...previousMap }
+      delete nextMap[identity]
+      connectionQualityMapRef.current = nextMap
+      pushActivity({ connectionQualityByIdentity: nextMap })
+    }
+
+    lkRoom.on?.(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakersChanged)
+    lkRoom.on?.(
+      RoomEvent.ConnectionQualityChanged,
+      handleConnectionQualityChanged,
+    )
+    lkRoom.on?.(
+      RoomEvent.ParticipantDisconnected,
+      handleParticipantDisconnected,
+    )
+
+    return () => {
+      lkRoom.off?.(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakersChanged)
+      lkRoom.off?.(
+        RoomEvent.ConnectionQualityChanged,
+        handleConnectionQualityChanged,
+      )
+      lkRoom.off?.(
+        RoomEvent.ParticipantDisconnected,
+        handleParticipantDisconnected,
+      )
+    }
+  }, [lkRoom, onSyncActivity])
 
   // Apply live high-quality, co-publish camera cap, and screen-share budget
   // updates directly onto lkRoom.options AND active RTCRtpSenders.
@@ -993,7 +1227,6 @@ const GlobalCallContent = ({
       attemptedPresetsByTrackRef.current.set(trackKey, attempted)
     }
     if (attempted.has(cameraPreset)) return
-    attempted.add(cameraPreset)
 
     const targetResolution =
       VideoPresets[cameraPreset]?.resolution ?? VideoPresets.h720.resolution
@@ -1011,6 +1244,7 @@ const GlobalCallContent = ({
         }
       }
       if (typeof localVideoTrack.restartTrack !== "function") return
+      attempted.add(cameraPreset)
       const settings =
         typeof mediaStreamTrack.getSettings === "function"
           ? mediaStreamTrack.getSettings()
@@ -1160,14 +1394,14 @@ const GlobalCallContent = ({
   // ── Auto-apply saved participant volume levels ──
   useSavedParticipantVolumes(allParticipants, user?.accountId)
 
-  const localMetadata = (() => {
+  const localMetadata = useMemo(() => {
     if (!localParticipant?.metadata) return {}
     try {
       return JSON.parse(localParticipant.metadata)
     } catch {
       return {}
     }
-  })()
+  }, [localParticipant?.metadata])
 
   const currentUserId = user?.accountId
 
@@ -1572,14 +1806,31 @@ const GlobalCallContent = ({
 
   // ── Room Lifecycle ──
   const activeSessionId = callInfo?.sessionId || localMetadata?.sessionId
-  const { closingRemainingSeconds } = useRoomLifecycle({
+  const handleCountdownChange = useCallback(
+    (nextSeconds) => {
+      onSyncSessionCountdown?.({
+        closingRemainingSeconds: nextSeconds ?? null,
+      })
+    },
+    [onSyncSessionCountdown],
+  )
+  const roomLifecycle = useRoomLifecycle({
     lkRoom,
     activeSessionId,
     language,
     t,
     signalRConnection,
     isSignalingConnected: isSignalRConnected,
+    syncCountdownToState: false,
+    onCountdownChange: handleCountdownChange,
   })
+
+  useLayoutEffect(() => {
+    onSyncSessionCountdown?.({
+      closingRemainingSeconds: readClosingRemainingSeconds(roomLifecycle),
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onSyncSessionCountdown, activeSessionId, lkRoom])
 
   // ── Student Floating Speaking Widget ──
   const [showStudentSpeakingWidget, setShowStudentSpeakingWidget] =
@@ -1638,7 +1889,9 @@ const GlobalCallContent = ({
       id: currentRoomId,
       apiRoomId,
       sessionId: callInfo?.sessionId || localMetadata?.sessionId,
-      closingRemainingSeconds,
+      get closingRemainingSeconds() {
+        return readClosingRemainingSeconds(roomLifecycle)
+      },
       navigate: getNavigate(),
       location: getLocation(),
       room: roomData,
@@ -1696,7 +1949,7 @@ const GlobalCallContent = ({
       switchBeauty: videoCallState.switchBeauty,
       processorStatus: videoCallState.processorStatus,
       disableVideoEffects: videoCallState.disableAllEffects,
-      uplinkGuard,
+      uplinkGuard: legacyUplinkGuard,
       isDownlinkConstrained: subscriptionPolicyState.isDownlinkConstrained,
       tabHiddenPaused: subscriptionPolicyState.tabHiddenPaused,
       screenShareVideoMode,
@@ -1845,7 +2098,6 @@ const GlobalCallContent = ({
       apiRoomId,
       callInfo,
       localMetadata,
-      closingRemainingSeconds,
       roomData,
       lkRoom,
       speakingStatsMap,
@@ -1923,7 +2175,7 @@ const GlobalCallContent = ({
       deviceSelection,
       showRoomSettings,
       activeSettingsTab,
-      uplinkGuard,
+      legacyUplinkGuard,
       subscriptionPolicyState,
       screenShareVideoMode,
     ],
@@ -2124,8 +2376,10 @@ const GlobalCallContent = ({
               )}
             </div>
           )}
-      <RoomClosingWarningModal
-        remainingSeconds={closingRemainingSeconds}
+      <ConnectedRoomClosingWarningModal
+        subscribeCountdown={subscribeSessionCountdown}
+        getCountdown={getSessionCountdown}
+        fallbackRemainingSeconds={readClosingRemainingSeconds(roomLifecycle)}
         t={t}
       />
       <RoomSettingsModal

@@ -48,6 +48,8 @@ export const useRoomLifecycle = ({
   t,
   signalRConnection = null,
   isSignalingConnected = false,
+  syncCountdownToState = true,
+  onCountdownChange = null,
 }) => {
   const dispatch = useDispatch()
   const store = useStore()
@@ -62,10 +64,21 @@ export const useRoomLifecycle = ({
   const roomId = callInfo?.roomId
   const [closingTargetMs, setClosingTargetMs] = useState(null)
   const [closingRemainingSeconds, setClosingRemainingSeconds] = useState(null)
-  const closingRemainingSecondsRef = useRef(closingRemainingSeconds)
+  const closingRemainingSecondsRef = useRef(null)
+  const countdownSyncRef = useRef({ syncCountdownToState, onCountdownChange })
   useEffect(() => {
-    closingRemainingSecondsRef.current = closingRemainingSeconds
-  }, [closingRemainingSeconds])
+    countdownSyncRef.current = { syncCountdownToState, onCountdownChange }
+  }, [syncCountdownToState, onCountdownChange])
+
+  const commitClosingRemainingSeconds = useCallback((nextSeconds) => {
+    if (closingRemainingSecondsRef.current !== nextSeconds) {
+      closingRemainingSecondsRef.current = nextSeconds
+      countdownSyncRef.current.onCountdownChange?.(nextSeconds)
+    }
+    if (countdownSyncRef.current.syncCountdownToState !== false) {
+      setClosingRemainingSeconds(nextSeconds)
+    }
+  }, [])
 
   // Session end provenance. VideoCallProvider uses these reasons to decide
   // between <CallEndedScreen />, a community redirect, or the waiting lobby.
@@ -211,7 +224,7 @@ export const useRoomLifecycle = ({
         0,
         Math.ceil((closingTargetMs - Date.now()) / 1000),
       )
-      setClosingRemainingSeconds(remaining)
+      commitClosingRemainingSeconds(remaining)
 
       // RC-03: never disconnect client-side at 00:00. The backend closes the
       // session; forcing a local disconnect races the server and drops members
@@ -224,7 +237,7 @@ export const useRoomLifecycle = ({
     updateRemaining()
     const intervalId = setInterval(updateRemaining, 1000)
     return () => clearInterval(intervalId)
-  }, [closingTargetMs])
+  }, [closingTargetMs, commitClosingRemainingSeconds])
 
   const handleJoinBreakoutRoom = useCallback(
     (subSessionId, roomName, token) => {
@@ -1003,5 +1016,6 @@ export const useRoomLifecycle = ({
 
   return {
     closingRemainingSeconds,
+    closingRemainingSecondsRef,
   }
 }

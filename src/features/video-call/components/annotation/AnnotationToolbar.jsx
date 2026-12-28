@@ -139,7 +139,7 @@ const AnnotationToolbar = ({
       aria-label={copy.toolbar || "Annotation tools"}
       onPointerDown={stop}
       onClick={stop}
-      className="absolute left-1/2 top-2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 px-2 py-1.5 text-slate-700 shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-neutral-900/95 dark:text-neutral-100"
+      className="absolute left-1/2 top-2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 px-2 py-1.5 text-slate-700 shadow-xl dark:border-white/15 dark:bg-neutral-900/95 dark:text-neutral-100"
     >
       <div
         className={`flex min-w-0 items-center gap-1 overflow-x-auto ${

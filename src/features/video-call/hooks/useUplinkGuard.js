@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Track } from "livekit-client"
 import {
   CONNECTION_QUALITY_LOST,
@@ -183,10 +183,6 @@ const applyCameraSenderEncodings = async (
             updated.scalabilityMode,
           )
         }
-        if (cameraEncoding?.maxBitrate === undefined) {
-          const baseRate = svcBaseline?.maxBitrate ?? updated.maxBitrate
-          updated.maxBitrate = Math.min(baseRate || 700_000, 350_000)
-        }
       } else if (disableUpperCameraLayers === false && svcBaseline) {
         if (svcBaseline.scalabilityMode !== undefined) {
           updated.scalabilityMode = svcBaseline.scalabilityMode
@@ -201,6 +197,17 @@ const applyCameraSenderEncodings = async (
 
       const baselineEntry = findBaselineEntry(cameraBaseline, enc, idx)
       if (baselineEntry) restoreEncodingBaseline(updated, baselineEntry)
+
+      // Ticket 12: restoring the baseline must not clobber the single-SVC
+      // congestion bitrate cap applied while upper camera layers are disabled.
+      if (
+        isSingleSvc &&
+        disableUpperCameraLayers === true &&
+        cameraEncoding?.maxBitrate === undefined
+      ) {
+        const baseRate = svcBaseline?.maxBitrate ?? updated.maxBitrate
+        updated.maxBitrate = Math.min(baseRate || 700_000, 350_000)
+      }
 
       if (cameraEncoding) {
         const targetLowest = cameraEncodingLayer === "lowest"
@@ -224,7 +231,14 @@ const applyCameraSenderEncodings = async (
                 )
           }
           if (cameraEncoding.maxFramerate !== undefined) {
-            updated.maxFramerate = cameraEncoding.maxFramerate
+            if (isTop) {
+              updated.maxFramerate = cameraEncoding.maxFramerate
+            } else if (typeof updated.maxFramerate === "number") {
+              updated.maxFramerate = Math.min(
+                updated.maxFramerate,
+                cameraEncoding.maxFramerate,
+              )
+            }
           }
         }
       }
@@ -419,6 +433,8 @@ export const useUplinkGuard = ({
   disableVideoEffects,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   reEnableCooldownMs = DEFAULT_REENABLE_COOLDOWN_MS,
+  syncRttToState = true,
+  onRttChange = null,
 } = {}) => {
   const [tier, setTier] = useState(0)
   const [rttMs, setRttMs] = useState(null)
@@ -439,6 +455,8 @@ export const useUplinkGuard = ({
   const cameraBaselineRef = useRef(null)
   const screenShareBaselineRef = useRef(null)
   const guardDisabledRidsRef = useRef(new Set())
+  const rttMsRef = useRef(null)
+  const rttSyncRef = useRef({ syncRttToState, onRttChange })
 
   const stateRef = useRef({
     isScreenSharing,
@@ -468,6 +486,19 @@ export const useUplinkGuard = ({
     reEnableCooldownMs,
     disableVideoEffects,
   ])
+
+  useEffect(() => {
+    rttSyncRef.current = { syncRttToState, onRttChange }
+  }, [syncRttToState, onRttChange])
+
+  useEffect(() => {
+    if (rttMsRef.current === null) return
+    rttMsRef.current = null
+    rttSyncRef.current.onRttChange?.(null)
+    if (rttSyncRef.current.syncRttToState !== false) {
+      setRttMs(null)
+    }
+  }, [room])
 
   const segThresholdMs = isIosSafari()
     ? CPU_SEG_P95_IOS_SAFARI_MS
@@ -526,7 +557,7 @@ export const useUplinkGuard = ({
       })
       const screenShareTier2Cap = videoMode ? 1_200_000 : 900_000
 
-      if (nextTier > 0 && prevTier === 0) {
+      if (nextTier > 0) {
         await captureBaselines()
       }
 
@@ -730,7 +761,13 @@ export const useUplinkGuard = ({
         }
 
         if (measuredRttMs !== null) {
-          setRttMs(measuredRttMs)
+          if (rttMsRef.current !== measuredRttMs) {
+            rttMsRef.current = measuredRttMs
+            rttSyncRef.current.onRttChange?.(measuredRttMs)
+          }
+          if (rttSyncRef.current.syncRttToState !== false) {
+            setRttMs(measuredRttMs)
+          }
         }
 
         // Runtime CPU limitation check (strict: only with camera + effects).
@@ -827,18 +864,35 @@ export const useUplinkGuard = ({
 
   const dismissCpuNotice = useCallback(() => setCpuNoticeDismissed(true), [])
 
-  return {
-    tier,
-    rttMs,
-    uplinkStatus,
-    downlinkStatus,
-    uplinkNotice,
-    cpuConstrained,
-    cpuNotice,
-    cameraAutoPaused,
-    targetEffectMaxDim,
-    reEnableCamera,
-    dismissCpuNotice,
-    disableVideoEffects,
-  }
+  return useMemo(
+    () => ({
+      tier,
+      rttMs,
+      rttMsRef,
+      uplinkStatus,
+      downlinkStatus,
+      uplinkNotice,
+      cpuConstrained,
+      cpuNotice,
+      cameraAutoPaused,
+      targetEffectMaxDim,
+      reEnableCamera,
+      dismissCpuNotice,
+      disableVideoEffects,
+    }),
+    [
+      tier,
+      rttMs,
+      uplinkStatus,
+      downlinkStatus,
+      uplinkNotice,
+      cpuConstrained,
+      cpuNotice,
+      cameraAutoPaused,
+      targetEffectMaxDim,
+      reEnableCamera,
+      dismissCpuNotice,
+      disableVideoEffects,
+    ],
+  )
 }

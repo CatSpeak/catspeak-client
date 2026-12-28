@@ -50,8 +50,12 @@ export const useScreenShare = ({
   ])
 
   // Expose video tracks
-  const screenShareTracks = allScreenShareTracks.filter(
-    (t) => t.source === Track.Source.ScreenShare,
+  const screenShareTracks = useMemo(
+    () =>
+      allScreenShareTracks.filter(
+        (t) => t.source === Track.Source.ScreenShare,
+      ),
+    [allScreenShareTracks],
   )
 
   // Find the first active screen share (legacy support)
@@ -362,30 +366,56 @@ export const useScreenShare = ({
     beginScreenShare,
   ])
 
-  return {
-    screenShareOn,
-    screenShareTrackRef, // Keep for backward compatibility/quick access
-    screenShareTracks,   // Expose all tracks
-    presenterId: presenter?.identity ?? null,
-    isLocalScreenShare,
-    isTogglingScreenShare,
-    canShareScreen,
-    toggleScreenShare,
-    presenterDisplayName,
-    showTakeoverModal,
-    setShowTakeoverModal,
-    confirmTakeoverScreenShare: beginScreenShare,
-    // Desktop picker (ticket 08). Ticket 09 reads the full-display metadata to
-    // decide whether to show the OS overlay.
-    showScreenPicker,
-    screenSources,
-    screenPermission,
-    isLoadingScreenSources,
-    screenPickerError,
-    screenShareSelection,
-    closeScreenPicker,
-    confirmScreenPicker,
-    refreshScreenSources: loadScreenSources,
-    openScreenPermissionSettings,
-  }
+  return useMemo(
+    () => ({
+      screenShareOn,
+      screenShareTrackRef, // Keep for backward compatibility/quick access
+      screenShareTracks,   // Expose all tracks
+      presenterId: presenter?.identity ?? null,
+      isLocalScreenShare,
+      isTogglingScreenShare,
+      canShareScreen,
+      toggleScreenShare,
+      presenterDisplayName,
+      showTakeoverModal,
+      setShowTakeoverModal,
+      confirmTakeoverScreenShare: beginScreenShare,
+      // Desktop picker (ticket 08). Ticket 09 reads the full-display metadata to
+      // decide whether to show the OS overlay.
+      showScreenPicker,
+      screenSources,
+      screenPermission,
+      isLoadingScreenSources,
+      screenPickerError,
+      screenShareSelection,
+      closeScreenPicker,
+      confirmScreenPicker,
+      refreshScreenSources: loadScreenSources,
+      openScreenPermissionSettings,
+    }),
+    [
+      screenShareOn,
+      screenShareTrackRef,
+      screenShareTracks,
+      presenter,
+      isLocalScreenShare,
+      isTogglingScreenShare,
+      canShareScreen,
+      toggleScreenShare,
+      presenterDisplayName,
+      showTakeoverModal,
+      setShowTakeoverModal,
+      beginScreenShare,
+      showScreenPicker,
+      screenSources,
+      screenPermission,
+      isLoadingScreenSources,
+      screenPickerError,
+      screenShareSelection,
+      closeScreenPicker,
+      confirmScreenPicker,
+      loadScreenSources,
+      openScreenPermissionSettings,
+    ],
+  )
 }
