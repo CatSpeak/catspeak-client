@@ -305,7 +305,6 @@ describe("[BUG-10] workspace navigation for guests", () => {
   )
   const learnerItemKeys = [
     "myLearning",
-    "vocabularyGalaxy",
     "myEvents",
     "myRooms",
     "recordings",
@@ -372,6 +371,23 @@ describe("[BUG-10] workspace navigation for guests", () => {
     expect(getActiveDockSection("/ja/workspace/profile")).toBe("workspace")
     expect(getActiveDockSection("/ja")).toBe("community")
   })
+
+  it("lists the vocabulary galaxy in the game menu and lights the game dock on its page", () => {
+    const gameSection = navSections.find((section) => section.key === "game")
+    const galaxy = gameSection.items.find((item) => item.key === "vocabularyGalaxy")
+
+    expect(galaxy.path).toBe("/workspace/vocabulary-galaxy")
+    expect(galaxy.excludeLangs).toEqual(["vi"])
+    expect(getActiveDockSection("/en/workspace/vocabulary-galaxy")).toBe("game")
+    expect(getActiveDockSection("/en/workspace/vocabulary")).toBe("game")
+    expect(getActiveDockSection("/en/workspace/vocabulary-notes")).toBe("workspace")
+  })
+
+  it("places the game dock icon right below learning resources", () => {
+    const keys = dockNavGroups.find((group) => group.key === "secondary").items.map((item) => item.key)
+
+    expect(keys).toEqual(["exploreCourses", "learningResources", "game"])
+  })
 })
 
 describe("BA-TASK-04: grouped workspace navigation", () => {
@@ -418,8 +434,7 @@ describe("BA-TASK-04: grouped workspace navigation", () => {
     expect(byKey("teachingRooms")[0].indicator).toBe("hasActiveRoom")
     expect(byKey("recordings")[0].badge).toBe("recordingsCount")
     expect(byKey("sessionRecordings")[0].badge).toBe("recordingsCount")
-    expect(byKey("vocabularyGalaxy")).toHaveLength(1)
-    expect(byKey("vocabularyGalaxy")[0].badge).toBeUndefined()
+    expect(byKey("vocabularyGalaxy")).toHaveLength(0)
     expect(byKey("myCalendar")).toHaveLength(0)
     expect(byKey("myEvents")).toHaveLength(2)
     expect(byKey("myEvents")[0].indicator).toBe("hasUpcomingCalendar")

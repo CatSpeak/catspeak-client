@@ -114,6 +114,109 @@ const AiHistoryProgressPage = lazy(
   () => import("@/features/ai-tutor/pages/HistoryProgressPage"),
 )
 
+// Cat Speak Game (sau cờ VITE_FF_LANG_GAME)
+const CatGameShell = lazy(
+  () => import("@/features/cat-game/layouts/CatGameShell"),
+)
+const CatGameLayout = lazy(
+  () => import("@/features/cat-game/layouts/CatGameLayout"),
+)
+const CatGamePlayLayout = lazy(
+  () => import("@/features/cat-game/layouts/CatGamePlayLayout"),
+)
+const GameHomePage = lazy(
+  () => import("@/features/cat-game/pages/GameHomePage"),
+)
+const GameLearnPage = lazy(
+  () => import("@/features/cat-game/pages/LearnPage")
+)
+const GamePathPage = lazy(
+  () => import("@/features/cat-game/pages/PathPage")
+)
+const GameBooksPage = lazy(() => import("@/features/cat-game/pages/BooksPage"))
+const GameBookPage = lazy(() => import("@/features/cat-game/pages/BookPage"))
+const GameServerBookLessonPage = lazy(
+  () => import("@/features/cat-game/pages/ServerBookLessonPage"),
+)
+const GameLessonWritingPage = lazy(() => import("@/features/cat-game/pages/LessonWritingPage"))
+const GamePracticePage = lazy(() => import("@/features/cat-game/pages/PracticePage"))
+const GameReviewBankPage = lazy(() => import("@/features/cat-game/pages/ReviewBankPage"))
+const GameRadioPage = lazy(() => import("@/features/cat-game/pages/RadioPage"))
+const GamePracticeSessionPage = lazy(() => import("@/features/cat-game/pages/PracticeSessionPage"))
+const GamePlacementPage = lazy(() => import("@/features/cat-game/pages/PlacementPage"))
+const GameCatPage = lazy(() => import("@/features/cat-game/pages/CatPage"))
+const GameProgressPage = lazy(() => import("@/features/cat-game/pages/ProgressPage"))
+const GamePassportPage = lazy(() => import("@/features/cat-game/pages/PassportPage"))
+const GameWordGamePage = lazy(() => import("@/features/cat-game/pages/WordGamePage"))
+const GameMinigamesPage = lazy(() => import("@/features/cat-game/pages/MinigamesPage"))
+const GameSpellGamePage = lazy(() => import("@/features/cat-game/pages/SpellGamePage"))
+const GameChainGamePage = lazy(() => import("@/features/cat-game/pages/ChainGamePage"))
+const GameBombGamePage = lazy(() => import("@/features/cat-game/pages/BombGamePage"))
+const GameBoardGamePage = lazy(() => import("@/features/cat-game/pages/BoardGamePage"))
+const GameDrawGamePage = lazy(() => import("@/features/cat-game/pages/DrawGamePage"))
+const GameEscapeGamePage = lazy(() => import("@/features/cat-game/pages/EscapeGamePage"))
+const GameLostCatGamePage = lazy(() => import("@/features/cat-game/pages/LostCatGamePage"))
+const GameShopPage = lazy(() => import("@/features/cat-game/pages/ShopPage"))
+const GameProfilePage = lazy(() => import("@/features/cat-game/pages/ProfilePage"))
+const GameWalletPage = lazy(() => import("@/features/cat-game/pages/WalletPage"))
+const GameSettingsPage = lazy(() => import("@/features/cat-game/pages/SettingsPage"))
+const GameGuidePage = lazy(() => import("@/features/cat-game/pages/GuidePage"))
+const GameMissionsPage = lazy(() => import("@/features/cat-game/pages/MissionsPage"))
+const GameMissionPlayPage = lazy(() => import("@/features/cat-game/pages/MissionPlayPage"))
+const GameUnitNotebookPage = lazy(
+  () => import("@/features/cat-game/pages/UnitNotebookPage"),
+)
+const GameLessonIntroPage = lazy(
+  () => import("@/features/cat-game/pages/LessonIntroPage"),
+)
+const GamePathLessonPage = lazy(
+  () => import("@/features/cat-game/pages/PathLessonPage"),
+)
+const GameJumpTestPage = lazy(
+  () => import("@/features/cat-game/pages/JumpTestPage"),
+)
+const GameChallengePage = lazy(
+  () => import("@/features/cat-game/pages/ChallengePage"),
+)
+const GameTopicsPage = lazy(
+  () => import("@/features/cat-game/pages/TopicsPage"),
+)
+const GameTopicDetailPage = lazy(
+  () => import("@/features/cat-game/pages/TopicDetailPage"),
+)
+const GameTopicLessonPage = lazy(
+  () => import("@/features/cat-game/pages/TopicLessonPage"),
+)
+const GameAiScenariosPage = lazy(
+  () => import("@/features/cat-game/pages/AiScenariosPage"),
+)
+const GameAiChatPage = lazy(
+  () => import("@/features/cat-game/pages/AiChatPage"),
+)
+const GameWritingPage = lazy(
+  () => import("@/features/cat-game/pages/WritingPage"),
+)
+const GameWritingPadPage = lazy(
+  () => import("@/features/cat-game/pages/WritingPadPage"),
+)
+const GameExamListPage = lazy(
+  () => import("@/features/cat-game/pages/ExamListPage"),
+)
+const GameExamLobbyPage = lazy(
+  () => import("@/features/cat-game/pages/ExamLobbyPage"),
+)
+const GameExamRoomPage = lazy(
+  () => import("@/features/cat-game/pages/ExamRoomPage"),
+)
+const GameServerExamRoomPage = lazy(
+  () => import("@/features/cat-game/pages/ServerExamRoomPage"),
+)
+const GameServerSpeakingPage = lazy(
+  () => import("@/features/cat-game/pages/ServerSpeakingPage"),
+)
+const GameModeRoute = lazy(() => import("@/features/cat-game/components/GameModeRoute"))
+const LearnModeRoute = lazy(() => import("@/features/cat-game/components/LearnModeRoute"))
+
 // Shared Pages
 import { PageNotFound, ForbiddenPage, ComingSoonPage } from "@/shared/pages"
 
@@ -956,7 +1059,573 @@ const routesConfig = [
           },
         ],
       },
-
+      // Cat Speak Game: CatGameShell giữ state game chung cho trang có khung và màn toàn màn hình.
+      {
+        path: "/:lang/game",
+        element: <LanguageLayout />,
+        children: [
+          {
+            element: (
+              <LazyRoute>
+                <CatGameShell />
+              </LazyRoute>
+            ),
+            children: [
+              {
+                element: <MainLayout />,
+                children: [
+                  {
+                    element: (
+                      <LazyRoute>
+                        <CatGameLayout />
+                      </LazyRoute>
+                    ),
+                    // Mỗi tab là một route ngang hàng (/game/home, /game/learn…) để mục đang chọn
+                    // trên sidebar tính đúng bằng so khớp tiền tố sẵn có.
+                    // handle.gameRail: trang hub, có cột phải từ xl. handle.railCat: false khi trang đã có mèo lớn.
+                    children: [
+                      { 
+                        index: true, 
+                        element: 
+                          <Navigate to="home" replace /> 
+                      },
+                      {
+                        path: "home",
+                        handle: { gameRail: true, railCat: false , noBottomPadding: true},
+                        element: (
+                          <LazyRoute>
+                            <GameHomePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn",
+                        handle: { gameRail: true , noBottomPadding: true},
+                        element: (
+                          <LazyRoute>
+                            <GameLearnPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "practice",
+                        handle: { gameRail: true, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GamePracticePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "practice/review",
+                        handle: { gameRail: true, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameReviewBankPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "practice/radio",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="practice"><GameRadioPage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "cat",
+                        handle: { gameRail: true, railCat: false, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="home"><GameCatPage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "practice/missions",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="practice"><GameMissionsPage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "shop",
+                        handle: { gameRail: true, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="home"><GameShopPage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "profile",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameProfilePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "wallet",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameWalletPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "settings",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameSettingsPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "guide",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameGuidePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "progress",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameProgressPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "progress/passport",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GamePassportPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigames",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameMinigamesPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/path",
+                        handle: { noBottomPadding: true},
+                        element: (
+                          <LazyRoute>
+                            <GamePathPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/path/:level",
+                        handle: { noBottomPadding: true},
+                        element: (
+                          <LazyRoute>
+                            <GamePathPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/path/:level/:unit/notebook",
+                        handle: { noBottomPadding: true},
+                        element: (
+                          <LazyRoute>
+                            <GameUnitNotebookPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/path/:level/:unit/:lesson",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <GameLessonIntroPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/books",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="books">
+                              <GameBooksPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/books-server/:bookId/:lessonNo",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="server" to="learn/books"><GameServerBookLessonPage /></GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/books/:bookId",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameBookPage /></GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/books/:bookId/:level/:unit",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameUnitNotebookPage /></GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/books/:bookId/:level/:unit/:lesson",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameLessonIntroPage /></GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/books/:bookId/:level/:unit/write/:index",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="books">
+                              <GameModeRoute mode="local" to="learn/books"><GameLessonWritingPage /></GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/topics",
+                        handle: { gameRail: true, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="topics">
+                              <GameTopicsPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/topics/:topicId",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="topics">
+                              <GameTopicDetailPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/ai",
+                        handle: { gameRail: true, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="ai">
+                              <GameAiScenariosPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/writing",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="writing">
+                              <GameWritingPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/writing/:setId/:index",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="writing">
+                              <GameWritingPadPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/exam",
+                        handle: { gameRail: true, noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameExamListPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "learn/exam/:examId",
+                        handle: { noBottomPadding: true },
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameModeRoute mode="local" to="learn/exam">
+                                <GameExamLobbyPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      { path: "*", element: <PageNotFound /> },
+                    ],
+                  },
+                ],
+              },
+              {
+                // Làm bài, chat AI, phòng thi: toàn màn hình, không header, sidebar, footer.
+                path: "play",
+                element: (
+                  <MainLayout
+                    showHeader={false}
+                    showSidebar={false}
+                    showFooter={false}
+                  />
+                ),
+                handle: { noBottomPadding: true , flush: true },
+                children: [
+                  {
+                    element: (
+                      <LazyRoute>
+                        <CatGamePlayLayout />
+                      </LazyRoute>
+                    ),
+                    children: [
+                      {
+                        path: "path/:level/:unit/:lesson",
+                        element: (
+                          <LazyRoute>
+                            <GamePathLessonPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "placement",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="server" to="learn/path"><GamePlacementPage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "practice/:mode",
+                        element: (
+                          <LazyRoute>
+                            <GamePracticeSessionPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/word",
+                        element: (
+                          <LazyRoute>
+                            <GameWordGamePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/spell",
+                        element: (
+                          <LazyRoute>
+                            <GameSpellGamePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/chain",
+                        element: (
+                          <LazyRoute>
+                            <GameChainGamePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/bomb",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="minigames">
+                              <GameBombGamePage />
+                            </GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/board",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="minigames">
+                              <GameBoardGamePage />
+                            </GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/draw",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="minigames">
+                              <GameDrawGamePage />
+                            </GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "mission/:missionId",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="practice">
+                              <GameMissionPlayPage />
+                            </GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/escape",
+                        element: (
+                          <LazyRoute>
+                            <GameEscapeGamePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "minigame/lost",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="server" to="minigames"><GameLostCatGamePage /></GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "book/:bookId/:level/:unit/:lesson",
+                        element: (
+                          <LazyRoute>
+                            <GameModeRoute mode="local" to="learn/books">
+                              <GamePathLessonPage />
+                            </GameModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "jump/:level/:unit",
+                        element: (
+                          <LazyRoute>
+                            <GameJumpTestPage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "challenge/:level",
+                        element: (
+                          <LazyRoute>
+                            <GameChallengePage />
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "topics/:topicId/:lesson",
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="topics">
+                              <GameTopicLessonPage />
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "ai/:scenarioId",
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="ai">
+                              <GameModeRoute mode="local" to="learn/ai">
+                                <GameAiChatPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "exam/:examId",
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameModeRoute mode="local" to="learn/exam">
+                                <GameExamRoomPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "exam-server/:examId/:setNo",
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="exam">
+                              <GameModeRoute mode="server" to="learn/exam">
+                                <GameServerExamRoomPage />
+                                </GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      {
+                        path: "ai-server/:scenarioId",
+                        element: (
+                          <LazyRoute>
+                            <LearnModeRoute mode="ai">
+                              <GameModeRoute mode="server" to="learn/ai">
+                                <GameServerSpeakingPage />
+                              </GameModeRoute>
+                            </LearnModeRoute>
+                          </LazyRoute>
+                        ),
+                      },
+                      { path: "*", element: <PageNotFound /> },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
       // Language-prefixed learning-path route (backward compatibility)
       {
         path: "/:lang/learning-path",

@@ -201,11 +201,8 @@ describe("BA-TASK-04 desktop workspace groups", () => {
   it("shows count pills, formatted points and indicator dots", () => {
     render(<DesktopSidebar />, "/workspace/dashboard")
 
-    const vocabulary = findLink("Ngân hà từ vựng")
-    expect(vocabulary).toBeTruthy()
-    expect(
-      vocabulary.querySelector('[data-testid="nav-item-badge"]'),
-    ).toBeNull()
+    // Ngân hà từ vựng đã chuyển sang menu game.
+    expect(findLink("Ngân hà từ vựng")).toBeUndefined()
 
     const recordings = findLink("Bản ghi hình")
     expect(
