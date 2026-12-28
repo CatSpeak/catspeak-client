@@ -82,6 +82,8 @@ export function useCallTelemetry({
   const finalFlushInFlightRef = useRef(false)
   const disconnectedRef = useRef(false)
   const prevIceStateRef = useRef(null)
+  const boundIcePcRef = useRef(null)
+  const boundIceHandlerRef = useRef(null)
 
   const evaluateAnomaly = useCallback((overrides = {}) => {
     const props = propsRef.current, acc = uplinkAccumRef.current, latest = latestStatsRef.current
@@ -97,9 +99,8 @@ export function useCallTelemetry({
     return anomaly
   }, [])
 
-  const checkIceRestartTransition = useCallback(() => {
+  const updateIceState = useCallback((pc) => {
     try {
-      const pc = propsRef.current.room?.engine?.pcManager?.publisher?.pc
       const state = typeof pc?.iceConnectionState === "string" ? pc.iceConnectionState.toLowerCase() : null
       if (!state) return
       const prev = prevIceStateRef.current
@@ -112,6 +113,40 @@ export function useCallTelemetry({
       prevIceStateRef.current = state
     } catch { /* ignore pc state read errors */ }
   }, [])
+
+  const detachIceListener = useCallback(() => {
+    const pc = boundIcePcRef.current
+    const handler = boundIceHandlerRef.current
+    if (pc && handler) {
+      try { if (typeof pc.removeEventListener === "function") pc.removeEventListener("iceconnectionstatechange", handler) } catch { /* ignore */ }
+    }
+    boundIcePcRef.current = null
+    boundIceHandlerRef.current = null
+  }, [])
+
+  const syncIceListener = useCallback(() => {
+    let pc = null
+    try { pc = propsRef.current.room?.engine?.pcManager?.publisher?.pc ?? null } catch { pc = null }
+    if (boundIcePcRef.current === pc) return pc
+    detachIceListener()
+    prevIceStateRef.current = null
+    if (!pc || typeof pc.addEventListener !== "function") return pc
+    const handler = () => { updateIceState(pc) }
+    try {
+      pc.addEventListener("iceconnectionstatechange", handler)
+      boundIcePcRef.current = pc
+      boundIceHandlerRef.current = handler
+    } catch { /* ignore listener attach errors */ }
+    return pc
+  }, [detachIceListener, updateIceState])
+
+  const checkIceRestartTransition = useCallback(() => {
+    try {
+      const pc = syncIceListener()
+      if (!pc) return
+      updateIceState(pc)
+    } catch { /* ignore pc state read errors */ }
+  }, [syncIceListener, updateIceState])
 
   const composeSnapshotRaw = useCallback((stats = null, drainLongTasks = false) => {
     const props = propsRef.current
@@ -309,8 +344,9 @@ export function useCallTelemetry({
   // Session lifecycle reset.
   useEffect(() => {
     if (!room || !sid) {
+      detachIceListener()
       sessionRef.current = { sessionId: null, room: null, joinStartedAt: null }
-      return
+      return undefined
     }
     const join = propsRef.current.joinMetricsRef?.current
     const joinStartedAt = firstFinite(join?.joinStartedAt) ?? Date.now()
@@ -324,7 +360,9 @@ export function useCallTelemetry({
     finalFlushedRef.current = false; finalFlushInFlightRef.current = false; disconnectedRef.current = false; forceReportRef.current = false; prevIceStateRef.current = null
     sampledInRef.current = Math.random() < configRef.current.sampleRate
     evaluateAnomaly()
-  }, [room, sid, evaluateAnomaly])
+    syncIceListener()
+    return () => { detachIceListener() }
+  }, [room, sid, evaluateAnomaly, syncIceListener, detachIceListener])
 
   // Room lifecycle events and final leave flush.
   useEffect(() => {
@@ -360,16 +398,10 @@ export function useCallTelemetry({
       try { void performFinalFlush({ keepalive: true }) } catch { /* ignore */ }
     }
     const onPageHide = () => { try { void performFinalFlush({ keepalive: true }) } catch { /* ignore */ } }
-    const onIceStateChange = () => { checkIceRestartTransition() }
     on(RoomEvent.Reconnecting, onReconnecting)
     on(RoomEvent.TrackSubscribed, onTrackSubscribed)
     on(RoomEvent.ConnectionQualityChanged, onConnectionQualityChanged)
     on(RoomEvent.Disconnected, onDisconnected)
-    let pc = null
-    try {
-      pc = room?.engine?.pcManager?.publisher?.pc ?? null
-      if (pc && typeof pc.addEventListener === "function") pc.addEventListener("iceconnectionstatechange", onIceStateChange)
-    } catch { pc = null }
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("pagehide", onPageHide)
     }
@@ -380,11 +412,10 @@ export function useCallTelemetry({
           else if (typeof room.removeListener === "function") room.removeListener(event, handler)
         } catch { /* ignore listener cleanup errors */ }
       }
-      try { if (pc && typeof pc.removeEventListener === "function") pc.removeEventListener("iceconnectionstatechange", onIceStateChange) } catch { /* ignore */ }
       if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("pagehide", onPageHide)
       try { void performFinalFlush({ keepalive: true }) } catch { /* ignore */ }
     }
-  }, [room, sid, checkIceRestartTransition, evaluateAnomaly, performFinalFlush])
+  }, [room, sid, evaluateAnomaly, performFinalFlush])
 
   // 10s stats sampling + longtask observer, paused while document is hidden.
   useEffect(() => {

@@ -418,6 +418,132 @@ describe("useCallTelemetry", () => {
     expect(snapshot.subscriberPausedCount).toBe(4)
   })
 
+  it("permanently disables periodic and final flushes after HTTP 403", async () => {
+    const bundle = createTelemetryRoom()
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 403 }))
+    const { api } = await renderTelemetry({
+      room: bundle.room, sessionId: 42, authToken: "tok",
+      telemetryConfig: { sampleIntervalMs: 1000, flushIntervalMs: 5000 }, fetchImpl: fetchMock,
+    })
+    for (let i = 0; i < 5; i += 1) await advance(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < 10; i += 1) await advance(1000)
+    await act(async () => { await api.current.flushNow() })
+    await act(async () => { bundle.room.emit(RoomEvent.Disconnected); await flushMicrotasks() })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("retains pending snapshots and skips periodic flushes during the HTTP 429 backoff window", async () => {
+    const bundle = createTelemetryRoom()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 429 })
+      .mockResolvedValue({ ok: true, status: 200 })
+    await renderTelemetry({
+      room: bundle.room, sessionId: 42, authToken: "tok",
+      telemetryConfig: { sampleIntervalMs: 100000, flushIntervalMs: 10000 }, fetchImpl: fetchMock,
+    })
+    setVisibility("hidden")
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await flushMicrotasks() })
+    setVisibility("visible")
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await flushMicrotasks() })
+    await advance(10000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const first = lastBody(fetchMock).body
+    expect(first.snapshots).toHaveLength(1)
+    await advance(10000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await advance(10000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const second = lastBody(fetchMock).body
+    expect(second.snapshots).toEqual(first.snapshots)
+  })
+
+  it("resets counters, snapshots and the 403 disable latch when sessionId changes", async () => {
+    const pc = createFakePc("connected")
+    const bundle = createTelemetryRoom({ pc })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 403 })
+      .mockResolvedValue({ ok: true, status: 200 })
+    const baseProps = {
+      room: bundle.room, authToken: "tok",
+      telemetryConfig: { sampleIntervalMs: 1000, flushIntervalMs: 5000 }, fetchImpl: fetchMock,
+    }
+    const first = await renderTelemetry({ ...baseProps, sessionId: 42 })
+    await act(async () => { first.api.current.ingestUplinkSample({ rttMs: 20 }) })
+    await act(async () => {
+      bundle.room.emit(RoomEvent.Reconnecting)
+      bundle.room.emit(RoomEvent.Reconnecting)
+      pc.setState("checking")
+    })
+    for (let i = 0; i < 5; i += 1) await advance(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await act(async () => { await first.api.current.flushNow() })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const second = await renderTelemetry({ ...baseProps, sessionId: 43 })
+    await act(async () => { await second.api.current.flushNow() })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const body = lastBody(fetchMock).body
+    expect(body.sessionId).toBe(43)
+    expect(body.reconnectCount).toBe(0)
+    expect(body.iceRestartCount).toBe(0)
+    expect(body.snapshots).toHaveLength(1)
+  })
+
+  it("ignores an in-flight sample that resolves after RoomEvent.Disconnected", async () => {
+    const bundle = createTelemetryRoom()
+    let resolveStats
+    bundle.pub.getStats.mockImplementationOnce(() => new Promise((resolve) => { resolveStats = resolve }))
+    const fetchMock = okFetch()
+    const { api } = await renderTelemetry({
+      room: bundle.room, sessionId: 42, authToken: "tok",
+      telemetryConfig: { sampleIntervalMs: 1000 }, fetchImpl: fetchMock,
+    })
+    await advance(1000)
+    expect(bundle.pub.getStats).toHaveBeenCalledTimes(1)
+    await act(async () => { bundle.room.emit(RoomEvent.Disconnected); await flushMicrotasks() })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await act(async () => { resolveStats(makeStats(relayStats("udp"))); await flushMicrotasks() })
+    expect(api.current.getLatestStats().iceType).toBe("unknown")
+    await act(async () => { await api.current.flushNow() })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("lazily attaches, replaces and detaches the publisher ICE listener when pc is created after mount", async () => {
+    const bundle = createTelemetryRoom()
+    bundle.pub.pc = null
+    const fetchMock = okFetch()
+    const { api } = await renderTelemetry({
+      room: bundle.room, sessionId: 42, authToken: "tok",
+      telemetryConfig: { sampleIntervalMs: 1000 }, fetchImpl: fetchMock,
+    })
+    const firstPc = createFakePc("checking")
+    bundle.pub.pc = firstPc
+    await advance(1000)
+    expect(firstPc.addEventListener).toHaveBeenCalledTimes(1)
+    act(() => {
+      firstPc.setState("connected")
+      firstPc.setState("checking")
+    })
+    const secondPc = createFakePc("checking")
+    bundle.pub.pc = secondPc
+    await advance(1000)
+    expect(firstPc.removeEventListener).toHaveBeenCalledWith("iceconnectionstatechange", expect.any(Function))
+    expect(secondPc.addEventListener).toHaveBeenCalledTimes(1)
+    const secondHandler = secondPc.addEventListener.mock.calls[0][1]
+    act(() => {
+      secondPc.setState("connected")
+      secondPc.setState("checking")
+    })
+    await act(async () => { await api.current.flushNow() })
+    expect(lastBody(fetchMock).body.iceRestartCount).toBe(2)
+    await renderTelemetry({
+      room: null, sessionId: null, authToken: "tok",
+      telemetryConfig: { sampleIntervalMs: 1000 }, fetchImpl: fetchMock,
+    })
+    expect(secondPc.removeEventListener).toHaveBeenCalledWith("iceconnectionstatechange", secondHandler)
+  })
+
   it("causes zero React re-renders across 2s uplink samples, 10s samples and 30s flush", async () => {
     const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
