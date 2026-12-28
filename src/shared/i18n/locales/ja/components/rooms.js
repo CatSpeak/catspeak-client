@@ -602,6 +602,8 @@ export default {
     banners: {
       cpuNotice:
         "背景・美顔エフェクトによるCPU負荷が高いため、フレームレートと解像度を下げました。",
+      iosEffectsAutoPaused:
+        "iOS Safari の発熱を防ぐため、背景・美肌エフェクトを一時停止しました。通話はそのまま快適に続けられます。",
       disableEffects: "エフェクトをオフ",
       cameraAutoPaused:
         "音声と画面共有を安定させるため、カメラを一時停止しました。",

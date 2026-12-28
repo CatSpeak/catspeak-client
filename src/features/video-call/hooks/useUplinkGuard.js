@@ -19,6 +19,7 @@ const NACK_DELTA_FLOOR = 15
 const PACKETS_SENT_FLOOR = 50
 const CPU_SEG_P95_DESKTOP_MS = 25
 const CPU_SEG_P95_IOS_SAFARI_MS = 40
+export const IOS_AUTO_PAUSE_PERSIST_MS = 5000
 
 const svcBaselineBySender = new WeakMap()
 const senderQueues = new WeakMap()
@@ -430,6 +431,8 @@ export const useUplinkGuard = ({
   screenShareVideoMode = false,
   isLargeRoom = false,
   segP95Ms = null,
+  segP95MsRef = null,
+  adaptiveEffectsCaps = true,
   disableVideoEffects,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   reEnableCooldownMs = DEFAULT_REENABLE_COOLDOWN_MS,
@@ -444,6 +447,8 @@ export const useUplinkGuard = ({
   const [cpuLimitedByStats, setCpuLimitedByStats] = useState(false)
   const [cpuNoticeDismissed, setCpuNoticeDismissed] = useState(false)
   const [cameraAutoPaused, setCameraAutoPaused] = useState(false)
+  const [segConstrainedByPoll, setSegConstrainedByPoll] = useState(false)
+  const [iosEffectsAutoPaused, setIosEffectsAutoPaused] = useState(false)
 
   const tierRef = useRef(0)
   const congestedCountRef = useRef(0)
@@ -457,6 +462,7 @@ export const useUplinkGuard = ({
   const guardDisabledRidsRef = useRef(new Set())
   const rttMsRef = useRef(null)
   const rttSyncRef = useRef({ syncRttToState, onRttChange })
+  const iosHighSegSinceRef = useRef(null)
 
   const stateRef = useRef({
     isScreenSharing,
@@ -466,6 +472,9 @@ export const useUplinkGuard = ({
     isLargeRoom,
     reEnableCooldownMs,
     disableVideoEffects,
+    segP95Ms,
+    segP95MsRef,
+    adaptiveEffectsCaps,
   })
   useEffect(() => {
     stateRef.current = {
@@ -476,6 +485,9 @@ export const useUplinkGuard = ({
       isLargeRoom,
       reEnableCooldownMs,
       disableVideoEffects,
+      segP95Ms,
+      segP95MsRef,
+      adaptiveEffectsCaps,
     }
   }, [
     isScreenSharing,
@@ -485,6 +497,9 @@ export const useUplinkGuard = ({
     isLargeRoom,
     reEnableCooldownMs,
     disableVideoEffects,
+    segP95Ms,
+    segP95MsRef,
+    adaptiveEffectsCaps,
   ])
 
   useEffect(() => {
@@ -492,6 +507,9 @@ export const useUplinkGuard = ({
   }, [syncRttToState, onRttChange])
 
   useEffect(() => {
+    setSegConstrainedByPoll(false)
+    setIosEffectsAutoPaused(false)
+    iosHighSegSinceRef.current = null
     if (rttMsRef.current === null) return
     rttMsRef.current = null
     rttSyncRef.current.onRttChange?.(null)
@@ -500,13 +518,26 @@ export const useUplinkGuard = ({
     }
   }, [room])
 
+  const readSegP95Ms = (directVal, refObj) => {
+    if (typeof directVal === "number" && Number.isFinite(directVal)) return directVal
+    const refVal = refObj?.current
+    if (typeof refVal === "number" && Number.isFinite(refVal)) return refVal
+    if (refVal && typeof refVal.segP95Ms === "number" && Number.isFinite(refVal.segP95Ms)) {
+      return refVal.segP95Ms
+    }
+    return null
+  }
+
   const segThresholdMs = isIosSafari()
     ? CPU_SEG_P95_IOS_SAFARI_MS
     : CPU_SEG_P95_DESKTOP_MS
-  const segConstrained =
-    typeof segP95Ms === "number" &&
-    Number.isFinite(segP95Ms) &&
-    segP95Ms > segThresholdMs
+  const segConstrained = Boolean(
+    adaptiveEffectsCaps !== false &&
+      ((typeof segP95Ms === "number" &&
+        Number.isFinite(segP95Ms) &&
+        segP95Ms > segThresholdMs) ||
+        segConstrainedByPoll),
+  )
   const cpuConstrained = Boolean(
     isCameraEnabled &&
       hasVideoEffects &&
@@ -776,6 +807,36 @@ export const useUplinkGuard = ({
             stateRef.current.hasVideoEffects,
         )
         if (effectsActive) {
+          const polledSegP95Ms = readSegP95Ms(
+            stateRef.current.segP95Ms,
+            stateRef.current.segP95MsRef,
+          )
+          const pollSegThresholdMs = isIosSafari()
+            ? CPU_SEG_P95_IOS_SAFARI_MS
+            : CPU_SEG_P95_DESKTOP_MS
+          const polledSegOver =
+            stateRef.current.adaptiveEffectsCaps !== false &&
+            polledSegP95Ms !== null &&
+            polledSegP95Ms > pollSegThresholdMs
+          setSegConstrainedByPoll((prev) => (prev === polledSegOver ? prev : polledSegOver))
+          // iOS Safari thermal guard: pause effects after sustained high frame time.
+          const shouldWatchIosAutoPause =
+            stateRef.current.adaptiveEffectsCaps !== false &&
+            isIosSafari() &&
+            polledSegP95Ms !== null &&
+            polledSegP95Ms > CPU_SEG_P95_IOS_SAFARI_MS
+          if (shouldWatchIosAutoPause) {
+            const now = Date.now()
+            if (iosHighSegSinceRef.current === null) {
+              iosHighSegSinceRef.current = now
+            } else if (now - iosHighSegSinceRef.current >= IOS_AUTO_PAUSE_PERSIST_MS) {
+              iosHighSegSinceRef.current = null
+              setIosEffectsAutoPaused(true)
+              stateRef.current.disableVideoEffects?.()
+            }
+          } else {
+            iosHighSegSinceRef.current = null
+          }
           if (cpuLimited) {
             cpuLimitedCountRef.current += 1
           } else {
@@ -785,6 +846,8 @@ export const useUplinkGuard = ({
         } else {
           cpuLimitedCountRef.current = 0
           setCpuLimitedByStats(false)
+          setSegConstrainedByPoll((prev) => (prev ? false : prev))
+          iosHighSegSinceRef.current = null
         }
 
         const congested =
@@ -856,13 +919,14 @@ export const useUplinkGuard = ({
   const targetEffectMaxDim =
     tier >= 2
       ? 320
-      : isScreenSharing
-        ? 640
-        : cpuConstrained
-          ? 480
+      : cpuConstrained
+        ? 480
+        : isScreenSharing
+          ? 640
           : null
 
   const dismissCpuNotice = useCallback(() => setCpuNoticeDismissed(true), [])
+  const dismissIosEffectsNotice = useCallback(() => setIosEffectsAutoPaused(false), [])
 
   return useMemo(
     () => ({
@@ -875,9 +939,11 @@ export const useUplinkGuard = ({
       cpuConstrained,
       cpuNotice,
       cameraAutoPaused,
+      iosEffectsAutoPaused,
       targetEffectMaxDim,
       reEnableCamera,
       dismissCpuNotice,
+      dismissIosEffectsNotice,
       disableVideoEffects,
     }),
     [
@@ -889,9 +955,11 @@ export const useUplinkGuard = ({
       cpuConstrained,
       cpuNotice,
       cameraAutoPaused,
+      iosEffectsAutoPaused,
       targetEffectMaxDim,
       reEnableCamera,
       dismissCpuNotice,
+      dismissIosEffectsNotice,
       disableVideoEffects,
     ],
   )

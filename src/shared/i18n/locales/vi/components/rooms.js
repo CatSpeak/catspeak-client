@@ -604,6 +604,8 @@ export default {
     banners: {
       cpuNotice:
         "CPU đang tải cao do hiệu ứng nền/làm đẹp. Tốc độ khung hình và độ phân giải đã được giảm nhẹ.",
+      iosEffectsAutoPaused:
+        "Hiệu ứng nền/làm đẹp đã tạm dừng để tránh nóng máy trên iOS Safari. Bạn vẫn tiếp tục cuộc gọi mượt mà.",
       disableEffects: "Tắt hiệu ứng",
       cameraAutoPaused:
         "Camera đã tạm tắt để ưu tiên giữ âm thanh và chia sẻ màn hình ổn định.",

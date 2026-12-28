@@ -18,6 +18,10 @@ const MIME_BY_EXT = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
+  ".wasm": "application/wasm",
+  ".tflite": "application/octet-stream",
+  ".data": "application/octet-stream",
+  ".binarypb": "application/octet-stream",
 }
 
 function selfHostTinyMcePlugin() {
@@ -51,6 +55,66 @@ function selfHostTinyMcePlugin() {
       if (fs.existsSync(tinySrcDir)) {
         fs.mkdirSync(tinyDistDir, { recursive: true })
         fs.cpSync(tinySrcDir, tinyDistDir, { recursive: true })
+      }
+    },
+  }
+}
+
+function selfHostMediaPipePlugin() {
+  const entries = [
+    {
+      urlPrefix: "/mediapipe/tasks-vision/wasm/",
+      srcDir: path.resolve(__dirname, "node_modules/@mediapipe/tasks-vision/wasm"),
+      distDir: path.resolve(__dirname, "dist/mediapipe/tasks-vision/wasm"),
+    },
+    {
+      urlPrefix: "/mediapipe/face_mesh/",
+      srcDir: path.resolve(__dirname, "node_modules/@mediapipe/face_mesh"),
+      distDir: path.resolve(__dirname, "dist/mediapipe/face_mesh"),
+    },
+  ]
+
+  const IMMUTABLE_EXTS = new Set([".wasm", ".data", ".binarypb", ".js"])
+
+  const serveMiddleware = (req, res, next) => {
+    const reqUrl = (req.url || "").split("?")[0]
+    const entry = entries.find((e) => reqUrl.startsWith(e.urlPrefix))
+    if (!entry) return next()
+    let relPath
+    try {
+      relPath = decodeURIComponent(reqUrl.slice(entry.urlPrefix.length))
+    } catch {
+      return next()
+    }
+    if (!relPath || relPath.includes("\0") || relPath.includes("\\")) return next()
+    const filePath = path.resolve(entry.srcDir, relPath)
+    if (!filePath.startsWith(entry.srcDir + path.sep) || !fs.existsSync(filePath)) {
+      return next()
+    }
+    const stat = fs.statSync(filePath)
+    if (!stat.isFile()) return next()
+    const ext = path.extname(filePath).toLowerCase()
+    res.setHeader("Content-Type", MIME_BY_EXT[ext] || "application/octet-stream")
+    if (IMMUTABLE_EXTS.has(ext)) {
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable")
+    }
+    fs.createReadStream(filePath).pipe(res)
+  }
+
+  return {
+    name: "self-host-mediapipe",
+    configureServer(server) {
+      server.middlewares.use(serveMiddleware)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serveMiddleware)
+    },
+    closeBundle() {
+      for (const entry of entries) {
+        if (fs.existsSync(entry.srcDir)) {
+          fs.mkdirSync(entry.distDir, { recursive: true })
+          fs.cpSync(entry.srcDir, entry.distDir, { recursive: true })
+        }
       }
     },
   }
@@ -122,6 +186,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       selfHostTinyMcePlugin(),
+      selfHostMediaPipePlugin(),
       ...(useMockApi ? [mockApiPlugin] : []),
     ],
     optimizeDeps: {

@@ -625,6 +625,8 @@ export default {
     banners: {
       cpuNotice:
         "High CPU load from background/beauty effects. Frame rate and resolution were lowered.",
+      iosEffectsAutoPaused:
+        "Background/beauty effects were paused to prevent overheating on iOS Safari. You can continue the call smoothly.",
       disableEffects: "Disable effects",
       cameraAutoPaused:
         "Camera was paused to keep your audio and screen share stable.",

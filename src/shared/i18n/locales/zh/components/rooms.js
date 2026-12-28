@@ -583,6 +583,8 @@ export default {
     banners: {
       cpuNotice:
         "虚拟背景或美颜特效导致 CPU 负载较高，已降低帧率与分辨率。",
+      iosEffectsAutoPaused:
+        "为防止 iOS Safari 发热，已暂停背景/美颜效果。您可以继续流畅通话。",
       disableEffects: "关闭特效",
       cameraAutoPaused:
         "已暂停摄像头，以保持音频和屏幕共享稳定。",

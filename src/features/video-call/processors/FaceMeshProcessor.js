@@ -27,8 +27,17 @@ export const LIPS_INNER = [
   324, 318, 402, 317, 14, 87, 178, 88, 95,
 ]
 
-// CDN root for WASM + data files
-const MEDIAPIPE_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4"
+// Self-hosted MediaPipe asset paths (served from /public and bundled by Vite)
+export const MEDIAPIPE_FACE_MESH_BASE_PATH = "/mediapipe/face_mesh"
+export const MEDIAPIPE_TASKS_VISION_WASM_PATH = "/mediapipe/tasks-vision/wasm"
+export const MEDIAPIPE_SELFIE_SEGMENTER_MODEL_PATH =
+  "/mediapipe/models/selfie_segmenter.tflite"
+export const MEDIAPIPE_ASSET_PATHS = {
+  tasksVisionFileSet: MEDIAPIPE_TASKS_VISION_WASM_PATH,
+  modelAssetPath: MEDIAPIPE_SELFIE_SEGMENTER_MODEL_PATH,
+}
+export const FACE_MESH_INPUT_MAX_WIDTH = 256
+export const FACE_MESH_INPUT_MAX_HEIGHT = 192
 
 // ── Safari / browser capability checks ──────────────────────────────────────
 
@@ -103,6 +112,7 @@ export class FaceMeshProcessor {
     this._faceMesh = null
     this._initialized = false
     this._initializing = false
+    this._destroyed = false
 
     // Detection cache
     /** @type {Array<{x:number,y:number,z:number}>|null} */
@@ -110,7 +120,7 @@ export class FaceMeshProcessor {
     this._cacheTTL = 0 // frames remaining before re-detect
     this._maxCacheFrames = 2
 
-    // Small input canvas sent to MediaPipe (kept <= 640px wide for perf)
+    // Small input canvas sent to MediaPipe (kept <= 256x192 for perf)
     this._inputCanvas = null
     this._inputCtx = null
 
@@ -131,13 +141,15 @@ export class FaceMeshProcessor {
    */
   async init() {
     if (this._initialized || this._initializing) return
+    this._destroyed = false
     this._initializing = true
     try {
       // Dynamic import so the module is only fetched when actually needed
       const { FaceMesh } = await import("@mediapipe/face_mesh")
+      if (this._destroyed) return
 
       this._faceMesh = new FaceMesh({
-        locateFile: (file) => `${MEDIAPIPE_CDN}/${file}`,
+        locateFile: (file) => `${MEDIAPIPE_FACE_MESH_BASE_PATH}/${file}`,
       })
 
       this._faceMesh.setOptions({
@@ -151,11 +163,12 @@ export class FaceMeshProcessor {
 
       // Create a tiny input canvas — MediaPipe resizes internally,
       // but keeping it small reduces the drawImage cost.
-      this._inputCanvas = makeCanvas(320, 240)
-      this._inputCtx = this._inputCanvas.getContext("2d")
+      this._inputCanvas = makeCanvas(FACE_MESH_INPUT_MAX_WIDTH, FACE_MESH_INPUT_MAX_HEIGHT)
+      this._inputCtx = this._inputCanvas.getContext("2d", { willReadFrequently: true })
 
       // Warm-up: send an empty frame to trigger model / WASM download
       await this._faceMesh.send({ image: this._inputCanvas })
+      if (this._destroyed || !this._faceMesh) return
 
       this._initialized = true
       console.log("[FaceMeshProcessor] Initialized successfully")
@@ -173,13 +186,19 @@ export class FaceMeshProcessor {
   }
 
   async destroy() {
+    this._destroyed = true
     this._initialized = false
+    this._initializing = false
     this._lastLandmarks = null
     this._cacheTTL = 0
-    this._resolveNextResult = null
     if (this._resultTimer) {
       clearTimeout(this._resultTimer)
       this._resultTimer = null
+    }
+    if (this._resolveNextResult) {
+      const resolvePending = this._resolveNextResult
+      this._resolveNextResult = null
+      resolvePending(null)
     }
     if (this._faceMesh) {
       try {
@@ -189,7 +208,15 @@ export class FaceMeshProcessor {
       }
       this._faceMesh = null
     }
-    this._inputCanvas = null
+    if (this._inputCanvas) {
+      try {
+        this._inputCanvas.width = 0
+        this._inputCanvas.height = 0
+      } catch {
+        /* ignore */
+      }
+      this._inputCanvas = null
+    }
     this._inputCtx = null
   }
 
@@ -203,7 +230,9 @@ export class FaceMeshProcessor {
    * @returns {Promise<Array<{x:number,y:number,z:number}>|null>}
    */
   async detect(frame) {
-    if (!this._initialized || !this._faceMesh) return null
+    if (!this._initialized || !this._faceMesh || !this._inputCanvas || !this._inputCtx) {
+      return null
+    }
 
     // Serve from cache while TTL > 0
     if (this._cacheTTL > 0 && this._lastLandmarks) {
@@ -222,26 +251,35 @@ export class FaceMeshProcessor {
 
       // Keep the input canvas small for performance.
       // MediaPipe normalises landmarks to 0-1 anyway, so resolution doesn't matter.
-      const iw = Math.max(1, Math.round(Math.min(w, 640)))
-      const ih = Math.max(1, Math.round(Math.min(h, 480)))
+      const iw = Math.max(1, Math.round(Math.min(w, FACE_MESH_INPUT_MAX_WIDTH)))
+      const ih = Math.max(1, Math.round(Math.min(h, FACE_MESH_INPUT_MAX_HEIGHT)))
       if (this._inputCanvas.width !== iw) this._inputCanvas.width = iw
       if (this._inputCanvas.height !== ih) this._inputCanvas.height = ih
 
       this._inputCtx.drawImage(frame, 0, 0, iw, ih)
+
+      // Clear any stale timer before creating a new one so timers never leak
+      if (this._resultTimer) {
+        clearTimeout(this._resultTimer)
+        this._resultTimer = null
+      }
 
       // Create a promise that resolves when onResults fires
       const resultPromise = new Promise((resolve) => {
         this._resolveNextResult = resolve
         // Safety timeout: if onResults never fires, resolve with whatever we have
         this._resultTimer = setTimeout(() => {
+          this._resultTimer = null
           if (this._resolveNextResult) {
-            this._resolveNextResult(this._lastLandmarks)
+            const resolveTimedOut = this._resolveNextResult
             this._resolveNextResult = null
+            resolveTimedOut(this._lastLandmarks)
           }
         }, 200)
       })
 
       await this._faceMesh.send({ image: this._inputCanvas })
+      if (!this._initialized || !this._faceMesh) return null
 
       const landmarks = await resultPromise
       this._cacheTTL = this._maxCacheFrames
@@ -269,13 +307,14 @@ export class FaceMeshProcessor {
       this._cacheTTL = 0
     }
 
+    if (this._resultTimer) {
+      clearTimeout(this._resultTimer)
+      this._resultTimer = null
+    }
     if (this._resolveNextResult) {
-      if (this._resultTimer) {
-        clearTimeout(this._resultTimer)
-        this._resultTimer = null
-      }
-      this._resolveNextResult(this._lastLandmarks)
+      const resolvePending = this._resolveNextResult
       this._resolveNextResult = null
+      resolvePending(this._lastLandmarks)
     }
   }
 
@@ -326,11 +365,25 @@ export function getFaceRadius(landmarks, width, height) {
  * @param {number} width
  * @param {number} height
  * @param {number} featherRadius — blur radius for edge feathering
+ * @param {Canvas|null} [targetCanvas] — optional reusable canvas for the mask
+ * @param {Canvas|null} [tempCanvas] — optional reusable scratch canvas for blur
  * @returns {CanvasRenderingContext2D} context of the mask canvas
  */
-export function createFeatheredMask(points, width, height, featherRadius = 10) {
-  const maskCanvas = makeCanvas(width, height)
-  const maskCtx = maskCanvas.getContext("2d")
+export function createFeatheredMask(
+  points,
+  width,
+  height,
+  featherRadius = 10,
+  targetCanvas = null,
+  tempCanvas = null,
+) {
+  const maskCanvas = targetCanvas || makeCanvas(width, height)
+  if (maskCanvas.width !== width) maskCanvas.width = width
+  if (maskCanvas.height !== height) maskCanvas.height = height
+  const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true })
+
+  // Clear any previous mask — critical when reusing the target canvas.
+  maskCtx.clearRect(0, 0, width, height)
 
   // Draw filled polygon
   maskCtx.fillStyle = "white"
@@ -347,10 +400,14 @@ export function createFeatheredMask(points, width, height, featherRadius = 10) {
   // Feather via blur — only when ctx.filter is supported (Safari < 18 silently
   // ignores it, so we keep the solid mask instead of an unblurred copy).
   if (supportsCanvasFilter && featherRadius > 0.5) {
-    const temp = makeCanvas(width, height)
-    const tempCtx = temp.getContext("2d")
+    const temp = tempCanvas || makeCanvas(width, height)
+    if (temp.width !== width) temp.width = width
+    if (temp.height !== height) temp.height = height
+    const tempCtx = temp.getContext("2d", { willReadFrequently: true })
+    tempCtx.clearRect(0, 0, width, height)
     tempCtx.filter = `blur(${featherRadius}px)`
     tempCtx.drawImage(maskCanvas, 0, 0)
+    tempCtx.filter = "none"
     maskCtx.clearRect(0, 0, width, height)
     maskCtx.drawImage(temp, 0, 0)
   }

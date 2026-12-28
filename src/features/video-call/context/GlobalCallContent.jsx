@@ -843,9 +843,27 @@ const GlobalCallContent = ({
     prevConnectionState.current = connectionState
   }, [connectionState, isRecording, t])
 
+  const effectsTimingRef = useRef({
+    segP95Ms: null,
+    beautyAvgMs: null,
+    lastSegMs: null,
+    sampleCount: 0,
+  })
+  const handleEffectsTimingUpdate = useCallback((stats) => {
+    effectsTimingRef.current = {
+      segP95Ms: stats?.segP95Ms ?? null,
+      beautyAvgMs: stats?.beautyAvgMs ?? null,
+      lastSegMs: stats?.lastSegMs ?? null,
+      sampleCount: stats?.sampleCount ?? 0,
+    }
+  }, [])
   const [processorConstraints, setProcessorConstraints] = useState({
     targetMaxDimension: null,
     cpuConstrained: false,
+    egressProfile: callInfo?.egressProfile ?? null,
+    isScreenSharing: false,
+    adaptiveEffectsCaps: mediaFlags.adaptiveEffectsCaps,
+    onTimingUpdate: handleEffectsTimingUpdate,
   })
   const videoCallState = useVideoCall(t, processorConstraints)
   // Ticket 02: student-share + member-recording gates come from the room-state
@@ -914,9 +932,9 @@ const GlobalCallContent = ({
     screenShareVideoMode,
     disableVideoEffects: videoCallState.disableAllEffects,
     isLargeRoom,
-    // Ticket 14 processor instrumentation will populate segP95Ms; until then
-    // keep the metric unset so CPU throttling relies on sender stats.
-    segP95Ms: null,
+    // Live timing metrics are read via ref on every poll without re-rendering.
+    segP95MsRef: effectsTimingRef,
+    adaptiveEffectsCaps: mediaFlags.adaptiveEffectsCaps,
     syncRttToState: false,
     onRttChange: handleRttChange,
   })
@@ -938,16 +956,32 @@ const GlobalCallContent = ({
   useBroadcastLocalNetworkQuality(lkRoom)
 
   useEffect(() => {
-    setProcessorConstraints((prev) =>
-      prev.targetMaxDimension === uplinkGuard.targetEffectMaxDim &&
-      prev.cpuConstrained === uplinkGuard.cpuConstrained
+    setProcessorConstraints((prev) => {
+      const next = {
+        targetMaxDimension: uplinkGuard.targetEffectMaxDim,
+        cpuConstrained: uplinkGuard.cpuConstrained,
+        egressProfile: callInfo?.egressProfile ?? null,
+        isScreenSharing: isLocalScreenSharing,
+        adaptiveEffectsCaps: mediaFlags.adaptiveEffectsCaps,
+        onTimingUpdate: handleEffectsTimingUpdate,
+      }
+      return prev.targetMaxDimension === next.targetMaxDimension &&
+        prev.cpuConstrained === next.cpuConstrained &&
+        prev.egressProfile === next.egressProfile &&
+        prev.isScreenSharing === next.isScreenSharing &&
+        prev.adaptiveEffectsCaps === next.adaptiveEffectsCaps &&
+        prev.onTimingUpdate === next.onTimingUpdate
         ? prev
-        : {
-            targetMaxDimension: uplinkGuard.targetEffectMaxDim,
-            cpuConstrained: uplinkGuard.cpuConstrained,
-          },
-    )
-  }, [uplinkGuard.targetEffectMaxDim, uplinkGuard.cpuConstrained])
+        : next
+    })
+  }, [
+    uplinkGuard.targetEffectMaxDim,
+    uplinkGuard.cpuConstrained,
+    isLocalScreenSharing,
+    callInfo?.egressProfile,
+    mediaFlags.adaptiveEffectsCaps,
+    handleEffectsTimingUpdate,
+  ])
 
   const callPolicy = React.useMemo(
     () =>
@@ -1010,6 +1044,10 @@ const GlobalCallContent = ({
       cpuNotice: Boolean(uplinkGuard.cpuNotice),
       dismissCpuNotice: uplinkGuard.dismissCpuNotice,
       reEnableCamera: uplinkGuard.reEnableCamera,
+      segP95Ms: effectsTimingRef.current?.segP95Ms ?? null,
+      beautyAvgMs: effectsTimingRef.current?.beautyAvgMs ?? null,
+      iosEffectsAutoPaused: uplinkGuard.iosEffectsAutoPaused,
+      dismissIosEffectsNotice: uplinkGuard.dismissIosEffectsNotice,
       isDownlinkConstrained: downlinkConstrained,
       tabHiddenPaused: Boolean(subscriptionPolicyState.tabHiddenPaused),
     }
@@ -1024,6 +1062,8 @@ const GlobalCallContent = ({
     uplinkGuard.cpuNotice,
     uplinkGuard.dismissCpuNotice,
     uplinkGuard.reEnableCamera,
+    uplinkGuard.iosEffectsAutoPaused,
+    uplinkGuard.dismissIosEffectsNotice,
     subscriptionPolicyState.isDownlinkConstrained,
     subscriptionPolicyState.tabHiddenPaused,
     pushUplinkStats,
@@ -2223,6 +2263,7 @@ const GlobalCallContent = ({
 
   const banners = t.rooms?.videoCall?.banners || {}
   const showCpuBanner = Boolean(uplinkGuard.cpuNotice)
+  const showIosEffectsPausedBanner = Boolean(uplinkGuard.iosEffectsAutoPaused)
   const showUplinkBanner = Boolean(
     uplinkGuard.cameraAutoPaused ||
       (uplinkGuard.uplinkNotice && !uplinkBannerDismissed),
@@ -2237,7 +2278,10 @@ const GlobalCallContent = ({
         <RoomAudioRenderer />
         {isInCall &&
           !isPiP &&
-          (showCpuBanner || showUplinkBanner || showDownlinkBanner) && (
+          (showCpuBanner ||
+            showIosEffectsPausedBanner ||
+            showUplinkBanner ||
+            showDownlinkBanner) && (
             <div
               aria-live="polite"
               data-testid="call-status-banners"
@@ -2278,6 +2322,34 @@ const GlobalCallContent = ({
                       <X size={16} aria-hidden="true" />
                     </button>
                   </div>
+                </div>
+              )}
+
+              {showIosEffectsPausedBanner && (
+                <div
+                  role="status"
+                  data-testid="banner-ios-effects-paused"
+                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white/95 dark:bg-[#1E1E1E]/95 px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg backdrop-blur-md"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Cpu
+                      size={16}
+                      className="shrink-0 text-amber-600 dark:text-amber-400"
+                      aria-hidden="true"
+                    />
+                    <span className="font-medium leading-snug">
+                      {banners.iosEffectsAutoPaused ||
+                        "Background/beauty effects were paused to prevent overheating on iOS Safari. You can continue the call smoothly."}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => uplinkGuard.dismissIosEffectsNotice?.()}
+                    aria-label={t.common?.close || t.close || "Close"}
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-[#2F2F2F] cursor-pointer"
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
                 </div>
               )}
 

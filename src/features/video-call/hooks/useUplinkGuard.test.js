@@ -1087,4 +1087,183 @@ describe("useUplinkGuard", () => {
       maxFramerate: 24,
     })
   })
+
+  it("Ticket 14: reads segP95MsRef on every poll and toggles cpuConstrained without changing props", async () => {
+    overrideNavigator("userAgent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36")
+    overrideNavigator("platform", "Win32")
+    overrideNavigator("maxTouchPoints", 0)
+
+    const segP95MsRef = { current: { segP95Ms: 10 } }
+    const camSender = createFakeSender(
+      [{ active: true, maxBitrate: 1_200_000, maxFramerate: 24 }],
+      [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" }],
+    )
+    const guardRef = await renderGuard({
+      room: createFakeRoom({ camSender, connectionQuality: "good" }),
+      isScreenSharing: false,
+      isCameraEnabled: true,
+      hasVideoEffects: true,
+      segP95MsRef,
+      pollIntervalMs: 2000,
+    })
+    expect(guardRef.current.cpuConstrained).toBe(false)
+    expect(guardRef.current.targetEffectMaxDim).toBeNull()
+
+    // Mutate the ref in place; props are never re-rendered with new values.
+    segP95MsRef.current.segP95Ms = 30
+    await flushPolls(1)
+    expect(guardRef.current.cpuConstrained).toBe(true)
+    expect(guardRef.current.cpuNotice).toBe(true)
+    expect(guardRef.current.targetEffectMaxDim).toBe(480)
+
+    segP95MsRef.current.segP95Ms = 10
+    await flushPolls(1)
+    expect(guardRef.current.cpuConstrained).toBe(false)
+    expect(guardRef.current.cpuNotice).toBe(false)
+    expect(guardRef.current.targetEffectMaxDim).toBeNull()
+  })
+
+  it("Ticket 14: targetEffectMaxDim prefers 480 for co-publish + cpuConstrained, while tier >= 2 returns 320", async () => {
+    overrideNavigator("userAgent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36")
+    overrideNavigator("platform", "Win32")
+    overrideNavigator("maxTouchPoints", 0)
+
+    const camSender = createFakeSender(
+      [{ active: true, maxBitrate: 1_200_000, maxFramerate: 24 }],
+      [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "bandwidth" }],
+    )
+    const segP95MsRef = { current: { segP95Ms: 30 } }
+    const guardRef = await renderGuard({
+      room: createFakeRoom({ camSender, connectionQuality: "good" }),
+      isScreenSharing: true,
+      isCameraEnabled: true,
+      hasVideoEffects: true,
+      segP95MsRef,
+      pollIntervalMs: 2000,
+    })
+    // First poll reads segP95MsRef -> cpuConstrained true; still Tier 0, so
+    // co-publish + cpuConstrained wins (480, not 640).
+    await flushPolls(1)
+    expect(guardRef.current.tier).toBe(0)
+    expect(guardRef.current.cpuConstrained).toBe(true)
+    expect(guardRef.current.targetEffectMaxDim).toBe(480)
+
+    // 5 congested polls -> Tier 2 -> tier cap wins (320).
+    await flushPolls(4)
+    expect(guardRef.current.tier).toBe(2)
+    expect(guardRef.current.cpuConstrained).toBe(true)
+    expect(guardRef.current.targetEffectMaxDim).toBe(320)
+  })
+
+  it("Ticket 14: iOS Safari auto-pauses effects when segP95Ms > 40 persists >= 5000ms and dismiss resets notice", async () => {
+    overrideNavigator(
+      "userAgent",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    )
+    overrideNavigator("platform", "iPhone")
+    overrideNavigator("maxTouchPoints", 5)
+    expect(isIosSafari()).toBe(true)
+
+    const camSender = createFakeSender(
+      [{ active: true, maxBitrate: 1_200_000, maxFramerate: 24 }],
+      [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" }],
+    )
+    const segP95MsRef = { current: { segP95Ms: 45 } }
+    const disableVideoEffects = vi.fn()
+    const guardRef = await renderGuard({
+      room: createFakeRoom({ camSender, connectionQuality: "good" }),
+      isScreenSharing: false,
+      isCameraEnabled: true,
+      hasVideoEffects: true,
+      segP95MsRef,
+      disableVideoEffects,
+      pollIntervalMs: 2000,
+    })
+
+    await flushPolls(1) // t = 2000: first high sample recorded
+    await flushPolls(1) // t = 4000: 2000ms persisted
+    await flushPolls(1) // t = 6000: 4000ms persisted
+    expect(disableVideoEffects).not.toHaveBeenCalled()
+    expect(guardRef.current.iosEffectsAutoPaused).toBe(false)
+
+    await flushPolls(1) // t = 8000: 6000ms persisted >= 5000ms
+    expect(disableVideoEffects).toHaveBeenCalledTimes(1)
+    expect(guardRef.current.iosEffectsAutoPaused).toBe(true)
+
+    await act(async () => {
+      guardRef.current.dismissIosEffectsNotice()
+    })
+    expect(guardRef.current.iosEffectsAutoPaused).toBe(false)
+  })
+
+  it("Ticket 14: iOS Safari transient segP95Ms spike (< 5000ms) resets and does not auto-pause", async () => {
+    overrideNavigator(
+      "userAgent",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    )
+    overrideNavigator("platform", "iPhone")
+    overrideNavigator("maxTouchPoints", 5)
+
+    const camSender = createFakeSender(
+      [{ active: true, maxBitrate: 1_200_000, maxFramerate: 24 }],
+      [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" }],
+    )
+    const segP95MsRef = { current: { segP95Ms: 45 } }
+    const disableVideoEffects = vi.fn()
+    const guardRef = await renderGuard({
+      room: createFakeRoom({ camSender, connectionQuality: "good" }),
+      isScreenSharing: false,
+      isCameraEnabled: true,
+      hasVideoEffects: true,
+      segP95MsRef,
+      disableVideoEffects,
+      pollIntervalMs: 2000,
+    })
+
+    await flushPolls(1) // t = 2000: high starts
+    await flushPolls(1) // t = 4000: 2000ms persisted
+    segP95MsRef.current.segP95Ms = 10
+    await flushPolls(1) // t = 6000: under threshold -> resets persistence timer
+    expect(disableVideoEffects).not.toHaveBeenCalled()
+    expect(guardRef.current.iosEffectsAutoPaused).toBe(false)
+
+    // High again: must persist a fresh 5000ms from this point.
+    segP95MsRef.current.segP95Ms = 45
+    await flushPolls(1) // t = 8000: new persistence window starts
+    await flushPolls(1) // t = 10000: 2000ms
+    await flushPolls(1) // t = 12000: 4000ms
+    expect(disableVideoEffects).not.toHaveBeenCalled()
+    expect(guardRef.current.iosEffectsAutoPaused).toBe(false)
+  })
+
+  it("Ticket 14: adaptiveEffectsCaps:false disables iOS Safari auto-pause even after prolonged high segP95Ms", async () => {
+    overrideNavigator(
+      "userAgent",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    )
+    overrideNavigator("platform", "iPhone")
+    overrideNavigator("maxTouchPoints", 5)
+
+    const camSender = createFakeSender(
+      [{ active: true, maxBitrate: 1_200_000, maxFramerate: 24 }],
+      [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" }],
+    )
+    const segP95MsRef = { current: { segP95Ms: 45 } }
+    const disableVideoEffects = vi.fn()
+    const guardRef = await renderGuard({
+      room: createFakeRoom({ camSender, connectionQuality: "good" }),
+      isScreenSharing: false,
+      isCameraEnabled: true,
+      hasVideoEffects: true,
+      segP95MsRef,
+      adaptiveEffectsCaps: false,
+      disableVideoEffects,
+      pollIntervalMs: 2000,
+    })
+
+    // 6 polls = 12000ms persisted (> 5000ms) -> still must not auto-pause.
+    await flushPolls(6)
+    expect(disableVideoEffects).not.toHaveBeenCalled()
+    expect(guardRef.current.iosEffectsAutoPaused).toBe(false)
+  })
 })
