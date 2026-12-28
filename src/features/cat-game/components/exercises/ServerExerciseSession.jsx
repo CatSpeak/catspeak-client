@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Navigate } from "react-router-dom"
 import { Run } from "./ExerciseSession"
 import NoLivesPanel from "./NoLivesPanel"
@@ -22,17 +22,38 @@ const Screen = ({ children }) => (
  * Mỗi lượt (kể cả "Làm lại") có một clientRequestId riêng; thử lại khi lỗi dùng lại mã đó, nên server chỉ tạo một
  * attempt. Hết tim thì hiện màn hết tim; unit còn khoá hoặc mã lỗi trong `leaveOn` (ví dụ bank rỗng) thì quay về
  * `exitTo` thay cho lỗi chung.
+ * Lưu nháp khi mất mạng (chỉ Lộ trình truyền vào):
+ *   resume { session, log }: mở lại lượt đang dở từ nháp thay cho gọi start
+ *   sync(attemptId, itemOf), onLog(log): xem `server.sync`, `server.onLog` của Run
  */
-const ServerExerciseSession = ({ start, grade, finish, lang, title, exitTo, progress, leaveOn = [] }) => {
+const ServerExerciseSession = ({
+  start,
+  grade,
+  finish,
+  sync,
+  onLog,
+  resume,
+  lang,
+  title,
+  exitTo,
+  progress,
+  leaveOn = [],
+}) => {
   const x = useLearnText().exercise
   const dispatch = useCatGameDispatch()
   const [run, setRun] = useState(0)
   const [tryNo, setTryNo] = useState(0)
-  const [session, setSession] = useState(null)
+  const [session, setSession] = useState(() =>
+    resume
+      ? { attemptId: resume.session.attemptId, questions: resume.session.exercises.map(toQuestion).filter(Boolean) }
+      : null,
+  )
   const [error, setError] = useState(null)
   const requestIds = useRef({})
 
   useEffect(() => {
+    // Lượt đầu mở từ nháp thì không tạo lượt mới.
+    if (run === 0 && resume) return undefined
     let alive = true
     requestIds.current[run] = requestIds.current[run] || newRequestId()
     const id = requestIds.current[run]
@@ -46,7 +67,19 @@ const ServerExerciseSession = ({ start, grade, finish, lang, title, exitTo, prog
     return () => {
       alive = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `resume` chỉ dùng cho lượt đầu
   }, [start, run, tryNo, dispatch])
+
+  const attemptId = session?.attemptId
+  const server = useMemo(
+    () =>
+      attemptId && {
+        grade: (item, answer) => grade(attemptId, item, answer),
+        finish: (log) => finish(attemptId, log),
+        ...(sync && { sync: (itemOf) => sync(attemptId, itemOf), onLog }),
+      },
+    [attemptId, grade, finish, sync, onLog],
+  )
 
   const code = error?.data?.errorCode
   if (code === "LEARN_UNIT_LOCKED" || leaveOn.includes(code)) return <Navigate to={exitTo} replace />
@@ -87,11 +120,11 @@ const ServerExerciseSession = ({ start, grade, finish, lang, title, exitTo, prog
     )
   }
 
-  const { attemptId } = session
   return (
     <Run
       key={attemptId}
       questions={session.questions}
+      initialLog={run === 0 ? resume?.log : undefined}
       lang={lang}
       title={title}
       exitTo={exitTo}
@@ -100,10 +133,7 @@ const ServerExerciseSession = ({ start, grade, finish, lang, title, exitTo, prog
         setSession(null)
         setRun((n) => n + 1)
       }}
-      server={{
-        grade: (item, answer) => grade(attemptId, item, answer),
-        finish: (log) => finish(attemptId, log),
-      }}
+      server={server}
     />
   )
 }

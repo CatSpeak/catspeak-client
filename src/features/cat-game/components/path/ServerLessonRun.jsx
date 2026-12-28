@@ -1,5 +1,7 @@
-import React, { useCallback, useMemo, useRef } from "react"
+import React, { useCallback, useEffect, useMemo, useRef } from "react"
+import { useSelector } from "react-redux"
 import { Navigate } from "react-router-dom"
+import { selectCurrentUser } from "@/store/slices/authSlice"
 import { fmt } from "../../i18n"
 import useLearnText from "../../hooks/useLearnText"
 import useServerPathLesson from "../../hooks/useServerPathLesson"
@@ -12,7 +14,8 @@ import {
 } from "../../api/catGameApi"
 import { learnPath } from "../../utils/catGamePaths"
 import { lessonKey, unitTestKey } from "../../utils/catGameState"
-import { newRequestId } from "../../utils/catGameServer"
+import { newRequestId, serverErrorKind } from "../../utils/catGameServer"
+import { clearLessonDraft, loadLessonDraft, saveLessonDraft } from "../../utils/lessonDraft"
 import { toAnswer, toGraded } from "../../utils/serverExercise"
 import LoadState from "../LoadState"
 import ServerErrorCard from "../ServerErrorCard"
@@ -22,6 +25,8 @@ import ServerExerciseSession from "../exercises/ServerExerciseSession"
  * Một bài (0–7) hoặc bài tổng kết ("test", bài 9 ở server) của Lộ trình server, cho
  * /:lang/game/play/path/:level/:unit/:lesson. Server chấm từng câu và trừ tim; xong bài thì server tính XP, cá,
  * con dấu (complete), FE chỉ ghi lại để hiện màn kết quả.
+ * Mất mạng thì câu trả lời được xếp hàng và lưu nháp trên máy (utils/lessonDraft.js), như mobile: người học làm tiếp,
+ * có mạng thì gửi lại theo thứ tự. Mở lại bài có nháp thì làm tiếp đúng lượt đó. Server bỏ qua câu gửi trùng.
  */
 const ServerLessonRun = ({ lang, level, unitIndex, lessonParam }) => {
   const g = useLearnText()
@@ -33,25 +38,54 @@ const ServerLessonRun = ({ lang, level, unitIndex, lessonParam }) => {
   const [answerLesson] = useAnswerLessonMutation()
   const [completeLesson] = useCompleteLessonMutation()
   const completeIds = useRef({})
+  const accountId = useSelector(selectCurrentUser)?.accountId
+  const session = useRef(null)
+  const queue = useRef([])
+  const logRef = useRef([])
+  const syncing = useRef(null)
   const isTest = lessonParam === "test"
   const lessonId = lesson?.lessonId
   const back = `${learnPath(lang, "path", level)}?unit=${unitIndex}`
 
-  const start = useCallback(
-    (clientRequestId) => startLesson({ lessonId, source: "path", clientRequestId }).unwrap(),
-    [startLesson, lessonId],
+  const draft = useMemo(() => loadLessonDraft(accountId, lessonId), [accountId, lessonId])
+  useEffect(() => {
+    if (!draft) return
+    session.current = draft.session
+    queue.current = draft.pending
+    logRef.current = draft.log
+  }, [draft])
+
+  const saveDraft = useCallback(
+    () =>
+      session.current &&
+      saveLessonDraft(accountId, lessonId, { session: session.current, log: logRef.current, pending: queue.current }),
+    [accountId, lessonId],
   )
-  const grade = useCallback(
-    async (attemptId, item, answer) => {
+  const onLog = useCallback(
+    (log) => {
+      logRef.current = log
+      if (queue.current.length) saveDraft()
+    },
+    [saveDraft],
+  )
+
+  const start = useCallback(
+    async (clientRequestId) => {
+      const res = await startLesson({ lessonId, source: "path", clientRequestId }).unwrap()
+      clearLessonDraft(accountId, lessonId)
+      session.current = res
+      queue.current = []
+      logRef.current = []
+      return res
+    },
+    [startLesson, lessonId, accountId],
+  )
+  const send = useCallback(
+    async (attemptId, exerciseId, answer) => {
       try {
-        const res = await answerLesson({
-          lessonId,
-          attemptId,
-          exerciseId: item.q.id,
-          answer: toAnswer(item, answer),
-        }).unwrap()
+        const res = await answerLesson({ lessonId, attemptId, exerciseId, answer }).unwrap()
         if (res.hearts) dispatch({ type: "serverHearts", hearts: res.hearts.hearts })
-        return toGraded(item, res)
+        return res
       } catch (e) {
         if (e?.data?.errorCode === "GAME_NO_LIVES_LEFT") dispatch({ type: "serverHearts", hearts: 0 })
         throw e
@@ -59,18 +93,78 @@ const ServerLessonRun = ({ lang, level, unitIndex, lessonParam }) => {
     },
     [answerLesson, lessonId, dispatch],
   )
+  const grade = useCallback(
+    async (attemptId, item, answer) => {
+      const body = toAnswer(item, answer)
+      // Còn câu chưa gửi được thì xếp hàng tiếp: server phải nhận câu trả lời đúng thứ tự.
+      if (!queue.current.length) {
+        try {
+          return toGraded(item, await send(attemptId, item.q.id, body))
+        } catch (e) {
+          if (serverErrorKind(e) !== "offline") throw e
+        }
+      }
+      queue.current = [...queue.current, { exerciseId: item.q.id, answer: body }]
+      return { queued: true }
+    },
+    [send],
+  )
+  /** Gửi các câu đã xếp hàng theo thứ tự; chỉ một lần gửi chạy cùng lúc. */
+  const sync = useCallback(
+    (attemptId, itemOf) => {
+      const run = async () => {
+        const results = []
+        while (queue.current.length) {
+          const next = queue.current[0]
+          try {
+            const res = await send(attemptId, next.exerciseId, next.answer)
+            queue.current = queue.current.slice(1)
+            results.push({ id: next.exerciseId, result: toGraded(itemOf(next.exerciseId), res) })
+          } catch (e) {
+            if (serverErrorKind(e) === "offline") return { results, offline: true }
+            const code = e?.data?.errorCode
+            if (
+              code !== "LEARN_ATTEMPT_COMPLETED" &&
+              code !== "LEARN_ATTEMPT_NOT_FOUND" &&
+              code !== "GAME_NO_LIVES_LEFT"
+            )
+              throw e
+            queue.current = []
+            clearLessonDraft(accountId, lessonId)
+            // Lượt làm bài đã hết hạn ở server: làm lại từ câu 1.
+            return code === "GAME_NO_LIVES_LEFT" ? { results, noLives: true } : { results, restart: true }
+          }
+        }
+        clearLessonDraft(accountId, lessonId)
+        return { results }
+      }
+      syncing.current ??= run().finally(() => {
+        syncing.current = null
+      })
+      return syncing.current
+    },
+    [send, accountId, lessonId],
+  )
   const key = isTest ? unitTestKey(level, unitIndex) : lessonKey(level, unitIndex, Number(lessonParam))
   const finish = useCallback(
     async (attemptId) => {
       completeIds.current[attemptId] = completeIds.current[attemptId] || newRequestId()
-      const response = await completeLesson({
-        lessonId,
-        attemptId,
-        clientRequestId: completeIds.current[attemptId],
-      }).unwrap()
+      let response
+      try {
+        response = await completeLesson({
+          lessonId,
+          attemptId,
+          clientRequestId: completeIds.current[attemptId],
+        }).unwrap()
+      } catch (e) {
+        // Đã trả lời hết mà chưa nộp được: giữ nháp để mở lại bài sau vẫn nộp tiếp.
+        if (serverErrorKind(e) === "offline") saveDraft()
+        throw e
+      }
+      clearLessonDraft(accountId, lessonId)
       dispatch({ type: "serverFinished", lang, kind: isTest ? "test" : "lesson", key, level, response })
     },
-    [completeLesson, lessonId, dispatch, lang, isTest, key, level],
+    [completeLesson, lessonId, dispatch, lang, isTest, key, level, saveDraft, accountId],
   )
 
   const unitLabel = fmt(p.unitLabel, { level, n: unitIndex + 1 })
@@ -130,6 +224,9 @@ const ServerLessonRun = ({ lang, level, unitIndex, lessonParam }) => {
       start={start}
       grade={grade}
       finish={finish}
+      sync={sync}
+      onLog={onLog}
+      resume={draft && { session: draft.session, log: draft.log }}
       lang={lang}
       title={`${unitLabel} · ${unit.titleVi} — ${lessonName}`}
       exitTo={back}

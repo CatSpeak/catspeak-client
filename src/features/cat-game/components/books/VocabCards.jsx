@@ -3,15 +3,19 @@ import { ChevronLeft, ChevronRight, Layers } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import { fmt } from "../../i18n"
 import useLearnText from "../../hooks/useLearnText"
+import useSavedWords from "../../hooks/useSavedWords"
 import SpeakButton from "../SpeakButton"
+import SaveWordButton from "./SaveWordButton"
 
 /**
  * Học từ vựng của một phần giáo trình bằng thẻ (mobile: VocabCardsScreen, prototype "Học N từ bằng thẻ"): mỗi thẻ một
  * từ, có đọc mẫu; bấm thẻ để lật xem nghĩa. "Ẩn nghĩa" để tự nhớ trước khi lật. Hết thẻ thì báo đã xong, cho học lại.
- * Chỉ ôn trong phiên, không lưu gì lên server.
+ * Chỉ ôn trong phiên, không lưu gì lên server. Nút sao lưu từ vào "Từ đã lưu" của bộ sách `bookId` (useSavedWords).
+ * `label` thay chữ của nút mở, ví dụ khi ôn chính danh sách từ đã lưu.
  */
-const VocabCards = ({ lang, title, words }) => {
+const VocabCards = ({ lang, title, words, bookId, label }) => {
   const t = useLearnText().books.server.cards
+  const store = useSavedWords(bookId)
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const [hideMeaning, setHideMeaning] = useState(true)
@@ -31,7 +35,7 @@ const VocabCards = ({ lang, title, words }) => {
     <>
       <button type="button" className="g-btn w-full" onClick={() => setOpen(true)}>
         <Layers size={18} aria-hidden="true" />
-        {fmt(t.open, { n: words.length })}
+        {label || fmt(t.open, { n: words.length })}
       </button>
       {open && (
         <Modal
@@ -68,7 +72,10 @@ const VocabCards = ({ lang, title, words }) => {
                   <input type="checkbox" checked={hideMeaning} onChange={(e) => setHideMeaning(e.target.checked)} />
                   {t.hideMeaning}
                 </label>
-                <SpeakButton text={card.word} lang={lang} />
+                <span className="flex items-center gap-1">
+                  <SaveWordButton item={card} store={store} />
+                  <SpeakButton text={card.word} lang={lang} />
+                </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className="g-btn is-ghost" onClick={() => goTo(index - 1)} disabled={index === 0}>

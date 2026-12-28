@@ -12,6 +12,8 @@ import SectionHeader from "../components/SectionHeader"
 import ServerErrorCard from "../components/ServerErrorCard"
 import SpeakButton from "../components/SpeakButton"
 import VocabCards from "../components/books/VocabCards"
+import SaveWordButton from "../components/books/SaveWordButton"
+import useSavedWords from "../hooks/useSavedWords"
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -84,9 +86,11 @@ const SubmitStatus = ({ submit }) => {
 /** Phần đọc (từ vựng, ngữ pháp, hội thoại): đọc xong bấm "đã học" để nhận sao. */
 const ReadSection = ({ lang, title, section, stars, submit }) => {
   const s = useLearnText().books.server
+  const { bookId } = useParams()
+  const store = useSavedWords(bookId)
   return (
     <>
-      {section.vocab?.length > 0 && <VocabCards lang={lang} title={title} words={section.vocab} />}
+      {section.vocab?.length > 0 && <VocabCards lang={lang} title={title} words={section.vocab} bookId={bookId} />}
       {section.vocab && (
         <ul className="grid gap-2 sm:grid-cols-2">
           {section.vocab.map((v) => (
@@ -100,6 +104,7 @@ const ReadSection = ({ lang, title, section, stars, submit }) => {
                   {v.meaningVi}
                 </span>
               </span>
+              <SaveWordButton item={v} store={store} />
               <SpeakButton text={v.word} lang={lang} />
             </li>
           ))}

@@ -1060,6 +1060,8 @@ export default {
       },
       books: {
         server: {
+          savedTitle: "已收藏的词",
+          savedOpen: "已收藏的词 · {n} 个",
           cards: {
             open: "用卡片学 {n} 个词",
             progress: "第 {n}/{total} 张",
@@ -1071,6 +1073,8 @@ export default {
             done: "学完 {n} 个词！",
             again: "再学一遍",
             close: "关闭",
+            save: "收藏 {word}",
+            unsave: "取消收藏 {word}",
           },
           title: "保存进度的教材",
           empty: "这个语言还没有教材。",
@@ -1210,6 +1214,9 @@ export default {
       exercise: {
         serverOffline: "网络已断开，请检查网络后重试。",
         serverFailed: "服务器出错，尚未保存。请稍后重试。",
+        draftQueued: "网络已断开，已保存草稿：{n} 题等待批改。继续做题即可，联网后会自动发送。",
+        draftResumed: "已恢复未完成的课程。",
+        draftSaved: "仍未联网，课程已作为草稿保存在本设备。联网后点击“重试”，或稍后重新打开本课提交。",
         sending: "正在发送…",
         retry: "重试",
         serverEmpty: "这节课暂时没有可在网页上做的题目。",

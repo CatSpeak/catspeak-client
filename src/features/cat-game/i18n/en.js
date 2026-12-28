@@ -1065,6 +1065,8 @@ export default {
       },
       books: {
         server: {
+          savedTitle: "Saved words",
+          savedOpen: "Saved words · {n}",
           cards: {
             open: "Learn {n} words with cards",
             progress: "Card {n}/{total}",
@@ -1076,6 +1078,8 @@ export default {
             done: "{n} words done!",
             again: "Go again",
             close: "Close",
+            save: "Save the word {word}",
+            unsave: "Remove {word} from saved words",
           },
           title: "Textbooks with saved progress",
           empty: "No textbooks for this language yet.",
@@ -1218,6 +1222,11 @@ export default {
       exercise: {
         serverOffline: "You are offline. Check your connection and try again.",
         serverFailed: "The server hit an error and nothing was saved. Try again in a moment.",
+        draftQueued:
+          "You're offline, draft saved: {n} answers waiting to be checked. Keep going, they'll be sent when you're back online.",
+        draftResumed: "Picked up where you left off.",
+        draftSaved:
+          "Still offline, your lesson is saved as a draft on this device. Press Try again when you're online, or open this lesson later to submit it.",
         sending: "Sending…",
         retry: "Try again",
         serverEmpty: "This lesson has no questions you can do on the web yet.",

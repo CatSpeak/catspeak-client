@@ -1063,6 +1063,8 @@ export default {
       },
       books: {
         server: {
+          savedTitle: "保存した単語",
+          savedOpen: "保存した単語 · {n} 語",
           cards: {
             open: "カードで{n}語を覚える",
             progress: "カード {n}/{total}",
@@ -1074,6 +1076,8 @@ export default {
             done: "{n}語おわり！",
             again: "もう一度",
             close: "閉じる",
+            save: "{word} を保存",
+            unsave: "{word} の保存を解除",
           },
           title: "進み具合を保存する教材",
           empty: "この言語の教材はまだありません。",
@@ -1216,6 +1220,11 @@ export default {
       exercise: {
         serverOffline: "オフラインです。接続を確認してもう一度お試しください。",
         serverFailed: "サーバーでエラーが起き、保存できませんでした。少し待ってからお試しください。",
+        draftQueued:
+          "オフラインのため下書きを保存しました：{n} 問が採点待ちです。このまま進めてください。オンラインに戻ると自動で送信します。",
+        draftResumed: "途中のレッスンを再開しました。",
+        draftSaved:
+          "まだオフラインです。レッスンはこの端末に下書き保存されました。オンラインになったら「もう一度」を押すか、後でこのレッスンを開いて提出してください。",
         sending: "送信中…",
         retry: "もう一度",
         serverEmpty: "このレッスンにはまだウェブで解ける問題がありません。",

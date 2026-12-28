@@ -7,6 +7,8 @@ import useLearnText from "../../hooks/useLearnText"
 import { learnPath } from "../../utils/catGamePaths"
 import { PANEL, TEXT_MUTED, TEXT_STRONG } from "../ui"
 import ServerErrorCard from "../ServerErrorCard"
+import useSavedWords from "../../hooks/useSavedWords"
+import VocabCards from "./VocabCards"
 
 /**
  * Bộ sách server có nhưng không hiện (BR-016): "boya" dùng tên một bộ giáo trình đã xuất bản. Bài trong đó là bài tự
@@ -14,9 +16,25 @@ import ServerErrorCard from "../ServerErrorCard"
  */
 const HIDDEN_SERIES = Object.freeze(["boya"])
 
+/** Ôn "Từ đã lưu" của một bộ sách bằng thẻ (mobile: hàng "Từ đã lưu" trên danh sách bài). Chưa lưu từ nào thì ẩn. */
+const SavedWords = ({ lang, bookId }) => {
+  const s = useLearnText().books.server
+  const { saved } = useSavedWords(bookId)
+  if (!saved.length) return null
+  return (
+    <VocabCards
+      lang={lang}
+      title={s.savedTitle}
+      words={saved}
+      bookId={bookId}
+      label={fmt(s.savedOpen, { n: saved.length })}
+    />
+  )
+}
+
 /**
  * Giáo trình có lưu tiến độ (đợt 7: GET /v1/textbooks), hiện trên các bộ tại chỗ. Mỗi bài là một dòng với số sao
- * đã đạt; bấm để mở bài. Server rỗng thì báo `empty` khi trang không có bộ tại chỗ nào, ngược lại không hiện gì.
+ * đã đạt; bấm để mở bài. Bộ có từ đã lưu thì có nút ôn các từ đó. Server rỗng thì báo `empty` khi trang không có bộ tại chỗ nào, ngược lại không hiện gì.
  */
 const ServerBookList = ({ alone = false }) => {
   const { lang } = useParams()
@@ -48,6 +66,7 @@ const ServerBookList = ({ alone = false }) => {
                 {book.level} · {fmt(s.stars, { n: book.starsEarned, max: book.maxStars })}
               </p>
             </div>
+            <SavedWords lang={lang} bookId={book.bookId} />
             <ul className="flex flex-col divide-y divide-[var(--g-line)]">
               {book.lessons.map((l) => (
                 <li key={l.lessonId}>

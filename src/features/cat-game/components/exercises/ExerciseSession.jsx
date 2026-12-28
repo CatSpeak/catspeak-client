@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { CheckCircle2, X, XCircle } from "lucide-react"
+import { CheckCircle2, CloudOff, X, XCircle } from "lucide-react"
 import QuestionView from "./QuestionView"
 import ExerciseResult from "./ExerciseResult"
 import NoLivesPanel from "./NoLivesPanel"
@@ -19,6 +19,8 @@ const CHOICE_TYPES = new Set(["mc", "fill", "ls", "rd"])
 const TILE_TYPES = new Set(["match", "order"])
 /** Bài mất tim khi sai (BR-003). Bài chủ đề học tự do, không mất tim. */
 const LIFE_KINDS = new Set(["lesson", "test"])
+/** Gửi lại câu đã xếp hàng khi mất mạng, như mobile. */
+const RESEND_MS = 10000
 
 /** Câu trả lời của người học để hiện lại trong danh sách câu sai. */
 const describeAnswer = (item, answer, g) => {
@@ -50,28 +52,73 @@ const describeCorrect = (item, graded, g) =>
  *   finish(log) → Promise<log mới | undefined>. Gọi khi xong câu cuối; trả log mới nếu server chấm lúc nộp bài.
  * Hai hàm tự ghi vào state game, nên Run không dispatch "answer" và "lessonFinished" nữa.
  * Lỗi mạng hoặc lỗi server thì giữ nguyên câu trả lời, hiện thông báo và cho bấm lại.
+ * Lưu nháp khi mất mạng (Lộ trình server, như mobile):
+ *   grade trả `{ queued: true }`: câu được xếp hàng, chưa chấm; người học làm tiếp câu sau.
+ *   sync(itemOf) → Promise<{ results[{ id, result }], offline?, restart?, noLives? }>: gửi các câu đã xếp hàng theo
+ *   thứ tự. Chạy 10 giây một lần và khi trình duyệt có mạng lại, và trước khi nộp bài.
+ *   onLog(log): gọi mỗi khi log đổi, để lưu nháp.
+ * `initialLog` là log của nháp đã mở lại: làm tiếp từ câu chưa trả lời, hết câu thì chỉ còn nộp bài.
  */
-export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server }) => {
+export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server, initialLog }) => {
   const sfx = useSfx()
   const g = useLearnText()
   const dispatch = useCatGameDispatch()
   const { lives } = useCatGameState()
   const outOfLives = Boolean(progress) && LIFE_KINDS.has(progress.kind) && lives <= 0
   const items = useMemo(() => questions.map((q) => prepareItem(q)), [questions])
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => Math.min(initialLog?.length || 0, questions.length - 1))
   const [answer, setAnswer] = useState({})
   const [graded, setGraded] = useState(null)
-  const [log, setLog] = useState([])
+  const [log, setLog] = useState(() => initialLog || [])
   const [startedAt] = useState(() => Date.now())
   const [finishedAt, setFinishedAt] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
   // Đã trả lời hết, đang nộp bài (hoặc nộp lỗi và chờ bấm lại).
-  const [ending, setEnding] = useState(false)
+  const [ending, setEnding] = useState(() => (initialLog?.length || 0) >= questions.length)
+  const sync = server?.sync
+  const onLog = server?.onLog
+  const queuedCount = log.filter((x) => x.queued).length
 
   const item = items[index]
   const ready = item && isAnswerReady(item, answer)
   const isLast = index === items.length - 1
+
+  /** Ghi kết quả server vừa chấm vào các câu đã xếp hàng. */
+  const merge = useCallback(
+    (logNow, results) => {
+      const byId = new Map(results.map((r) => [r.id, r.result]))
+      return logNow.map((e) => {
+        const r = e.queued && byId.get(e.id)
+        if (!r) return e
+        const it = items.find((x) => x.q.id === e.id)
+        return { ...e, ok: r.ok, correct: describeCorrect(it, r, g), pending: false, queued: false }
+      })
+    },
+    [items, g],
+  )
+  const itemOf = useCallback((id) => items.find((x) => x.q.id === id), [items])
+
+  useEffect(() => {
+    onLog?.(log)
+  }, [onLog, log])
+
+  useEffect(() => {
+    if (!sync || !queuedCount) return undefined
+    const resend = () =>
+      sync(itemOf)
+        .then((r) => {
+          if (r.restart) onRetry()
+          else setLog((prev) => merge(prev, r.results))
+        })
+        .catch(() => {})
+    const timer = setInterval(resend, RESEND_MS)
+    window.addEventListener("online", resend)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener("online", resend)
+    }
+  }, [sync, queuedCount, itemOf, merge, onRetry])
 
   const finish = useCallback(
     async (finalLog) => {
@@ -81,7 +128,23 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
         setPending(true)
         setError(null)
         try {
-          const updated = await server.finish(finalLog)
+          let logNow = finalLog
+          if (sync && finalLog.some((x) => x.queued)) {
+            const r = await sync(itemOf)
+            if (r.restart) {
+              onRetry()
+              return
+            }
+            logNow = merge(finalLog, r.results)
+            setLog(logNow)
+            if (r.offline) {
+              setError("offline")
+              return
+            }
+            // Hết tim giữa lúc gửi: màn hết tim thay chỗ, không nộp bài.
+            if (r.noLives) return
+          }
+          const updated = await server.finish(logNow)
           if (updated) setLog(updated)
         } catch (e) {
           setError(serverErrorKind(e))
@@ -104,7 +167,7 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
       setFinishedAt(end)
       sfx("complete")
     },
-    [server, progress, dispatch, lang, items.length, startedAt, sfx],
+    [server, sync, itemOf, merge, onRetry, progress, dispatch, lang, items.length, startedAt, sfx],
   )
 
   /** Sang câu sau, hoặc nộp bài khi đã hết câu hay bị dừng. */
@@ -150,8 +213,8 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
         prompt: item.q.q || item.q.say || g.exercise.prompts[item.q.t],
         yours: describeAnswer(item, ans, g),
       }
-      if (result === null) {
-        const logNow = [...log, { ...entry, ok: false, pending: true, correct: "" }]
+      if (result === null || result?.queued) {
+        const logNow = [...log, { ...entry, ok: false, pending: true, correct: "", ...(result && { queued: true }) }]
         setLog(logNow)
         advance(logNow)
         return
@@ -312,9 +375,19 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
                 {explain && <p className={`mt-1 text-sm ${TEXT_MUTED}`}>{explain}</p>}
               </>
             )}
+            {!graded && !error && (queuedCount > 0 || log.length === initialLog?.length) && (
+              <p className="g-feedback-title flex items-center gap-2 text-sm font-bold">
+                <CloudOff size={18} aria-hidden="true" />
+                {queuedCount > 0 && !ending ? fmt(g.exercise.draftQueued, { n: queuedCount }) : g.exercise.draftResumed}
+              </p>
+            )}
             {error && (
               <p role="alert" className={`mt-1 text-sm font-semibold ${TEXT_STRONG}`}>
-                {error === "offline" ? g.exercise.serverOffline : g.exercise.serverFailed}
+                {error === "offline"
+                  ? sync
+                    ? g.exercise.draftSaved
+                    : g.exercise.serverOffline
+                  : g.exercise.serverFailed}
               </p>
             )}
           </div>
@@ -328,7 +401,9 @@ export const Run = ({ questions, lang, title, exitTo, onRetry, progress, server 
             {pending
               ? g.exercise.sending
               : ending
-                ? g.exercise.retry
+                ? error
+                  ? g.exercise.retry
+                  : g.exercise.finish
                 : graded
                   ? isLast
                     ? g.exercise.finish

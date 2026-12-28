@@ -1063,6 +1063,8 @@ export default {
       },
       books: {
         server: {
+          savedTitle: "Từ đã lưu",
+          savedOpen: "Từ đã lưu · {n} từ",
           cards: {
             open: "Học {n} từ bằng thẻ",
             progress: "Thẻ {n}/{total}",
@@ -1074,6 +1076,8 @@ export default {
             done: "Xong {n} từ!",
             again: "Học lại",
             close: "Đóng",
+            save: "Lưu từ {word}",
+            unsave: "Bỏ lưu từ {word}",
           },
           title: "Giáo trình có lưu tiến độ",
           empty: "Chưa có giáo trình nào cho ngôn ngữ này.",
@@ -1214,6 +1218,10 @@ export default {
       exercise: {
         serverOffline: "Mất kết nối mạng. Kiểm tra mạng rồi thử lại.",
         serverFailed: "Server đang gặp lỗi, chưa lưu được. Thử lại sau giây lát.",
+        draftQueued: "Mất mạng, đã lưu nháp: {n} câu đang chờ chấm. Bạn cứ làm tiếp, có mạng web sẽ tự gửi.",
+        draftResumed: "Đã mở lại bài đang làm dở.",
+        draftSaved:
+          "Chưa có mạng, bài đã lưu nháp trên máy. Có mạng thì bấm Thử lại, hoặc mở lại bài này sau để nộp tiếp.",
         sending: "Đang gửi…",
         retry: "Thử lại",
         serverEmpty: "Bài này chưa có câu hỏi làm được trên web.",
