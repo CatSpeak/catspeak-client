@@ -82,6 +82,8 @@ const gameNavItems = [
     icon: Dumbbell,
     excludeLangs: GAME_EXCLUDE_LANGS,
   },
+  // Ngân hà từ vựng (hoặc Sổ từ vựng khi tắt cờ vocabGalaxy) nằm trong menu game, không còn ở Workspace.
+  { ...vocabularyNavItem, excludeLangs: GAME_EXCLUDE_LANGS },
   {
     key: "gameCat",
     path: "/game/cat",
@@ -141,7 +143,6 @@ export const workspaceGroups = [
     roles: ["Student"],
     items: [
       { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-      vocabularyNavItem,
       {
         key: "myEvents",
         path: "/workspace/events",
@@ -367,13 +368,6 @@ export const dockNavGroups = [
         hasSublinks: true,
         lang: "zh",
       },
-      {
-        key: "game",
-        icon: Gamepad2,
-        path: "/game/home",
-        hasSublinks: true,
-        excludeLangs: GAME_EXCLUDE_LANGS,
-      },
     ],
   },
   {
@@ -390,6 +384,13 @@ export const dockNavGroups = [
         icon: LayoutDashboard,
         path: "/resources",
         hasSublinks: false,
+      },
+      {
+        key: "game",
+        icon: Gamepad2,
+        path: "/game/home",
+        hasSublinks: true,
+        excludeLangs: GAME_EXCLUDE_LANGS,
       },
     ],
   },
@@ -459,10 +460,13 @@ export const isNavItemVisible = (
   return true
 }
 
+/** Trang từ vựng nằm dưới /workspace nhưng mục của nó ở menu game, nên dock sáng ở Game. */
+const VOCABULARY_PATH = /^\/workspace\/vocabulary(?:-galaxy)?(?:\/|$)/
+
 export const getActiveDockSection = (pathname) => {
   if (!pathname) return "community"
   const cleanPath = pathname.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
-  if (/^\/game(?:\/|$)/.test(cleanPath)) {
+  if (/^\/game(?:\/|$)/.test(cleanPath) || VOCABULARY_PATH.test(cleanPath)) {
     return "game"
   }
   if (cleanPath.startsWith("/pricing")) {

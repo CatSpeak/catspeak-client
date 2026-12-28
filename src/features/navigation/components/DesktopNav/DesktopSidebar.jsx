@@ -114,7 +114,8 @@ const DesktopSidebar = () => {
       section = "aiTutor"
     } else if (pathname.includes("/cat-speak")) {
       section = "catSpeak"
-    } else if (pathname.includes("/workspace")) {
+    } else if (pathname.includes("/workspace") && activeDockSection !== "game") {
+      // Trang từ vựng thuộc menu game: không ghi làm trang cuối của Workspace.
       section = "workspace"
     } else if (pathname.includes("/ai-tutor")) {
       section = "aiTutor"
@@ -123,7 +124,7 @@ const DesktopSidebar = () => {
     if (section && lastSublinks?.[section] !== cleanPath) {
       setLastSublink(section, cleanPath)
     }
-  }, [pathname, lastSublinks, setLastSublink])
+  }, [pathname, activeDockSection, lastSublinks, setLastSublink])
 
   // Get current active section metadata
   const currentSectionData = navSections.find(
