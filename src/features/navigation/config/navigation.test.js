@@ -376,9 +376,9 @@ describe("[BUG-10] workspace navigation for guests", () => {
     const gameSection = navSections.find((section) => section.key === "game")
     const galaxy = gameSection.items.find((item) => item.key === "vocabularyGalaxy")
 
-    expect(galaxy.path).toBe("/workspace/vocabulary-galaxy")
+    expect(galaxy.path).toBe("/game/vocabulary-galaxy")
     expect(galaxy.excludeLangs).toEqual(["vi"])
-    expect(getActiveDockSection("/en/workspace/vocabulary-galaxy")).toBe("game")
+    expect(getActiveDockSection("/en/game/vocabulary-galaxy")).toBe("game")
     expect(getActiveDockSection("/en/workspace/vocabulary")).toBe("game")
     expect(getActiveDockSection("/en/workspace/vocabulary-notes")).toBe("workspace")
   })
