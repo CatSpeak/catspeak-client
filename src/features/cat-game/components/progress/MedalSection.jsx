@@ -31,7 +31,7 @@ const MedalDialog = ({ medal, onClose }) => {
     <Modal
       open
       onClose={onClose}
-      title={t.list[medal.id].name}
+      title={medal.text.name}
       className="cs-game max-w-md rounded-2xl bg-[var(--g-card)] text-[var(--g-ink)]"
       bodyClassName="px-6"
       fullScreenOnMobile={false}
@@ -42,9 +42,9 @@ const MedalDialog = ({ medal, onClose }) => {
       }
     >
       <div className="flex flex-col items-center text-center">
-        <Medal id={medal.id} tier={tier} className="g-float w-28" />
+        <Medal id={medal.id} tier={tier} emoji={medal.icon} className="g-float w-28" />
         <p className="mt-2 text-sm text-[var(--g-muted)]">
-          {fmt(t.now, { desc: t.list[medal.id].desc, n: n(value), unit: t.list[medal.id].unit })}
+          {fmt(t.now, { desc: medal.text.desc, n: n(value), unit: medal.text.unit })}
         </p>
         <ol className="mt-4 grid w-full grid-cols-4 gap-2">
           {MEDAL_TIERS.map((T, i) => {
@@ -63,7 +63,7 @@ const MedalDialog = ({ medal, onClose }) => {
                   got ? "border-[var(--g-gold)]" : "border-[var(--g-line)] opacity-70"
                 }`}
               >
-                <Medal id={medal.id} tier={got ? i : -1} className="w-12" />
+                <Medal id={medal.id} tier={got ? i : -1} emoji={medal.icon} className="w-12" />
                 <b className="text-xs">{t.tiers[i]}</b>
                 <small className="text-[11px] text-[var(--g-muted)] tabular-nums">{n(medal.steps[i])}</small>
                 <em className="text-[11px] not-italic tabular-nums">{status}</em>
@@ -124,7 +124,7 @@ const MedalSection = () => {
           const { value, tier } = m
           const next = m.steps[tier + 1]
           const pct = next ? Math.min(100, (value / next) * 100) : 100
-          const name = t.list[m.id].name
+          const { name } = m.text
           return (
             <li key={m.id}>
               <button
@@ -135,7 +135,7 @@ const MedalSection = () => {
                 }`}
                 aria-label={`${name}: ${tier < 0 ? t.none : t.tiers[tier]}`}
               >
-                <Medal id={m.id} tier={tier} className="w-14" />
+                <Medal id={m.id} tier={tier} emoji={m.icon} className="w-14" />
                 <b className="flex min-h-8 items-center text-xs leading-tight">{name}</b>
                 <small className="text-[11px] font-bold text-[var(--g-muted)]">
                   {tier < 0 ? t.none : t.tiers[tier]}
@@ -150,7 +150,7 @@ const MedalSection = () => {
                 <em className="text-[10px] not-italic text-[var(--g-muted)] tabular-nums">
                   {next
                     ? fmt(t.next, { n: n(value), next: n(next), tier: t.tiers[tier + 1] })
-                    : `${n(value)} ${t.list[m.id].unit}`}
+                    : `${n(value)} ${m.text.unit}`}
                 </em>
               </button>
             </li>
@@ -172,7 +172,7 @@ const MedalSection = () => {
                   date ? "border-[var(--g-gold)]" : "border-[var(--g-line)] opacity-60"
                 }`}
               >
-                <span className="block font-bold leading-tight">{p.ach[a.id]}</span>
+                <span className="block font-bold leading-tight">{a.name}</span>
                 <span className="text-xs text-[var(--g-muted)]">{date ? shortDate(date) : p.locked}</span>
               </li>
             )

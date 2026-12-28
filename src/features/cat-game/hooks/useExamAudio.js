@@ -11,6 +11,7 @@ const wait = (ms, alive) =>
 /**
  * Phát kịch bản đề nghe bằng giọng của trình duyệt (xAudioRun). `play(steps)` resolve `true` khi đọc hết,
  * `false` nếu bị dừng giữa chừng (sang phần khác, thoát phòng thi). `qid` là câu đang được đọc.
+ * Mỗi bước: `{ text, qid, pause (ms), lang? }`.
  */
 const useExamAudio = (lang) => {
   const token = useRef(0)
@@ -36,7 +37,8 @@ const useExamAudio = (lang) => {
       for (const step of steps) {
         if (!alive()) return false
         setQid(step.qid)
-        await speakOne(step.text, lang, prefs)
+        // Dòng không dùng ngôn ngữ của đề (`lang` của dòng) đọc bằng giọng mặc định của ngôn ngữ đó.
+        await speakOne(step.text, step.lang || lang, step.lang && step.lang !== lang ? {} : prefs)
         if (step.pause) await wait(step.pause, alive)
       }
       if (!alive()) return false

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
-import { DoorOpen, Lightbulb, RotateCcw, Timer } from "lucide-react"
+import { DoorOpen, Lightbulb, Lock, RotateCcw, Timer } from "lucide-react"
 import Modal from "@/shared/components/ui/Modal"
 import { fmt } from "../../i18n"
 import useCatGameText from "../../hooks/useCatGameText"
@@ -308,9 +308,10 @@ const ServerEscapeGame = () => {
                   type="button"
                   className={`es-room es-bg-${known ? r.roomId : "lib"} w-full`}
                   onClick={() => pick(r)}
+                  disabled={r.locked}
                 >
                   <span className="es-room-icon" aria-hidden="true">
-                    {known ? known.objects[0] : "🚪"}
+                    {r.locked ? <Lock size={22} /> : known ? known.objects[0] : "🚪"}
                   </span>
                   <span className="min-w-0 flex-1 text-left">
                     <b className="block text-base">{known ? t.rooms[r.roomId].name : r.titleVi}</b>
@@ -318,7 +319,11 @@ const ServerEscapeGame = () => {
                       {fmt(t.roomMeta, { level: r.level, min: Math.round(r.durationSec / 60) })}
                     </small>
                     <small className="block font-bold text-[#ffe27a]">
-                      {r.escaped ? fmt(s.bestTime, { t: clock(r.bestTimeSec) }) : t.notEscaped}
+                      {r.locked
+                        ? fmt(t.levelLocked, { level: r.level })
+                        : r.escaped
+                          ? fmt(s.bestTime, { t: clock(r.bestTimeSec) })
+                          : t.notEscaped}
                     </small>
                   </span>
                 </button>

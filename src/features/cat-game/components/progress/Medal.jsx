@@ -54,8 +54,9 @@ const Laurel = () =>
 /**
  * Huy chương SVG (prototype: mdSVG). Hình đổi theo bậc: Đồng tròn, Bạc có nguyệt quế, Vàng hình sao, Kim cương ngũ giác.
  * `tier` là -1 khi chưa đạt: huy chương xám. Hình chỉ để trang trí, tên và bậc luôn có chữ đi kèm.
+ * `emoji`: ký hiệu server gửi, dùng cho huy chương mà client không có icon.
  */
-const Medal = ({ id, tier, className = "" }) => {
+const Medal = ({ id, tier, emoji, className = "" }) => {
   const uid = useId().replace(/:/g, "")
   const lock = tier < 0
   const t = MEDAL_TIERS[Math.max(0, tier)]
@@ -120,13 +121,23 @@ const Medal = ({ id, tier, className = "" }) => {
         <path d="M34 6 L66 6 L60 20 L40 20Z" fill={rib} opacity=".7" />
         {body}
       </svg>
-      {Icon && (
+      {Icon ? (
         <Icon
           className={`absolute left-1/2 top-[68%] size-[26%] -translate-x-1/2 -translate-y-1/2 ${
             lock ? "text-[#8a929c]" : "text-[#3b2a12]"
           }`}
           strokeWidth={2.4}
         />
+      ) : (
+        emoji && (
+          <span
+            className={`absolute left-1/2 top-[68%] -translate-x-1/2 -translate-y-1/2 text-[1.4em] leading-none ${
+              lock ? "opacity-50 grayscale" : ""
+            }`}
+          >
+            {emoji}
+          </span>
+        )
       )}
     </span>
   )

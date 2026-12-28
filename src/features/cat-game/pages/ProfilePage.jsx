@@ -148,8 +148,8 @@ const ProfilePage = () => {
               <ul className="grid grid-cols-4 gap-2">
                 {medals.map((m) => (
                   <li key={m.id} className="flex flex-col items-center gap-1 text-center">
-                    <Medal id={m.id} tier={m.tier} className="w-14" />
-                    <small className="text-xs leading-tight">{g.progress.medals.list[m.id].name}</small>
+                    <Medal id={m.id} tier={m.tier} emoji={m.icon} className="w-14" />
+                    <small className="text-xs leading-tight">{m.text.name}</small>
                     <small className="text-[11px] text-[var(--g-muted)]">{g.progress.medals.tiers[m.tier]}</small>
                   </li>
                 ))}
