@@ -21,12 +21,14 @@ const canRecord = () =>
  * Nhận câu nói, cùng dạng với useSpeechRecognition ({ supported, listening, interim, start, stop }). Trình duyệt có
  * nhận giọng nói (Chrome, Edge) thì dùng của trình duyệt. Không có (Firefox, Safari) mà đang ở chế độ API thì ghi âm
  * rồi gửi lên server chép thành chữ (POST /v1/speaking/transcribe, mobile cũng dùng); `interim` là "…" trong lúc chờ.
+ * `failed` là lần chép gần nhất không ra chữ (server trả 503 khi không nhận diện được): nơi dùng báo lỗi và mở ô gõ.
  */
 const useSpeechInput = (lang, onFinal) => {
   const browser = useSpeechRecognition(lang, onFinal)
   const server = isServerMode(useCatGameState())
   const [transcribe] = useTranscribeSpeechMutation()
   const [waiting, setWaiting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const onFinalRef = useRef(onFinal)
   useEffect(() => {
     onFinalRef.current = onFinal
@@ -37,9 +39,11 @@ const useSpeechInput = (lang, onFinal) => {
       setWaiting(true)
       try {
         const res = await transcribe({ file: blob, name: fileName(blob.type), lang }).unwrap()
-        if (res.text?.trim()) onFinalRef.current?.(res.text.trim())
+        const text = res.text?.trim()
+        setFailed(!text)
+        if (text) onFinalRef.current?.(text)
       } catch {
-        // Không nhận được giọng nói thì để người học gõ, như khi trình duyệt không hỗ trợ.
+        setFailed(true)
       } finally {
         setWaiting(false)
       }
@@ -53,7 +57,13 @@ const useSpeechInput = (lang, onFinal) => {
     supported: canRecord(),
     listening: recorder.isRecording,
     interim: waiting ? "…" : "",
-    start: waiting ? () => {} : recorder.start,
+    failed,
+    start: waiting
+      ? () => {}
+      : () => {
+          setFailed(false)
+          recorder.start()
+        },
     stop: recorder.stop,
   }
 }

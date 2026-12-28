@@ -1225,6 +1225,7 @@ export default {
         draftResumed: "途中のレッスンを再開しました。",
         draftSaved:
           "まだオフラインです。レッスンはこの端末に下書き保存されました。オンラインになったら「もう一度」を押すか、後でこのレッスンを開いて提出してください。",
+        speechFailed: "音声を認識できませんでした。答えを入力するか、この問題をスキップしてください。",
         sending: "送信中…",
         retry: "もう一度",
         serverEmpty: "このレッスンにはまだウェブで解ける問題がありません。",
@@ -1301,6 +1302,7 @@ export default {
           skip: "このターンをスキップ",
           skipped: "（スキップ）",
           sample: "例文：{text}",
+          corrected: "より自然な文：{text}",
           finish: "結果を見る",
           average: "平均点：{n}",
           reward: "+{xp} XP · +{food} 魚",

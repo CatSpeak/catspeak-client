@@ -1227,6 +1227,7 @@ export default {
         draftResumed: "Picked up where you left off.",
         draftSaved:
           "Still offline, your lesson is saved as a draft on this device. Press Try again when you're online, or open this lesson later to submit it.",
+        speechFailed: "Couldn't recognize your voice. Type your answer or skip this one.",
         sending: "Sending…",
         retry: "Try again",
         serverEmpty: "This lesson has no questions you can do on the web yet.",
@@ -1303,6 +1304,7 @@ export default {
           skip: "Skip this turn",
           skipped: "(Skipped)",
           sample: "Sample: {text}",
+          corrected: "More natural: {text}",
           finish: "See results",
           average: "Average score: {n}",
           reward: "+{xp} XP · +{food} fish",

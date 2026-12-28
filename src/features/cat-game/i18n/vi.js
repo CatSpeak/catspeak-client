@@ -1222,6 +1222,7 @@ export default {
         draftResumed: "Đã mở lại bài đang làm dở.",
         draftSaved:
           "Chưa có mạng, bài đã lưu nháp trên máy. Có mạng thì bấm Thử lại, hoặc mở lại bài này sau để nộp tiếp.",
+        speechFailed: "Không nhận được giọng nói. Bạn gõ câu trả lời hoặc bỏ qua câu này.",
         sending: "Đang gửi…",
         retry: "Thử lại",
         serverEmpty: "Bài này chưa có câu hỏi làm được trên web.",
@@ -1298,6 +1299,7 @@ export default {
           skip: "Bỏ qua lượt này",
           skipped: "(Bỏ qua)",
           sample: "Câu mẫu: {text}",
+          corrected: "Câu tự nhiên hơn: {text}",
           finish: "Xem kết quả",
           average: "Điểm trung bình: {n}",
           reward: "+{xp} XP · +{food} cá",

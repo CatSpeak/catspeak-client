@@ -55,7 +55,10 @@ const TypedAnswer = ({ lang, locked, n, onSend, text = "", setText, essay = fals
   )
 }
 
-/** Câu nói: micro (hoặc ghi âm rồi chép thành chữ) cho `{ transcript }`, hoặc bỏ qua. Không có micro thì gõ lại. */
+/**
+ * Câu nói: micro (hoặc ghi âm rồi chép thành chữ) cho `{ transcript }`, hoặc bỏ qua. Không có micro, hay server không
+ * chép được giọng nói, thì gõ lại.
+ */
 const SpeakAnswer = ({ lang, answer, locked, onSend, n }) => {
   const g = useLearnText()
   const s = g.exam.server
@@ -65,7 +68,7 @@ const SpeakAnswer = ({ lang, answer, locked, onSend, n }) => {
   const said = answer?.skipped ? x.skipped : answer?.transcript
   return (
     <div className="flex flex-col items-start gap-3">
-      {mic.supported ? (
+      {mic.supported && (
         <button
           type="button"
           disabled={locked}
@@ -77,9 +80,12 @@ const SpeakAnswer = ({ lang, answer, locked, onSend, n }) => {
           {mic.listening ? <Square size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
           {mic.listening ? x.stop : x.speak}
         </button>
-      ) : (
+      )}
+      {(!mic.supported || mic.failed) && (
         <>
-          <p className={`text-sm ${TEXT_MUTED}`}>{x.micUnsupported}</p>
+          <p role={mic.failed ? "alert" : undefined} className={`text-sm ${TEXT_MUTED}`}>
+            {mic.failed ? x.speechFailed : x.micUnsupported}
+          </p>
           <TypedAnswer lang={lang} locked={locked} n={n} onSend={(text) => onSend({ transcript: text })} />
         </>
       )}

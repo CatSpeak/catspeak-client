@@ -15,8 +15,9 @@ import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, INPUT, PANEL, TEXT_MUTED, TEXT_S
 
 /**
  * /:lang/game/play/ai-server/:scenarioId — hội thoại luyện nói có lưu (đợt 6, POST /v1/speaking/*). Mèo nói theo kịch
- * bản của server; người học nói (nhận giọng của trình duyệt) hoặc gõ câu trả lời, server chấm theo từ khóa của câu mẫu
- * và trả nhận xét. Bỏ qua một lượt thì không bị trừ gì. Xong lượt cuối thì gửi finish để nhận thưởng.
+ * bản của server; người học nói (nhận giọng của trình duyệt) hoặc gõ câu trả lời. Server chấm nội dung qua AI Gateway
+ * (không chấm phát âm), trả nhận xét và có thể kèm câu sửa (`correctedSentence`); Gateway chưa bật hay lỗi thì chấm
+ * theo mức trùng với câu mẫu. Bỏ qua một lượt thì không bị trừ gì. Xong lượt cuối thì gửi finish để nhận thưởng.
  */
 const ServerSpeakingPage = () => {
   const { lang, scenarioId } = useParams()
@@ -159,6 +160,11 @@ const ServerSpeakingPage = () => {
               )}
               {l.feedbackVi}
             </p>
+            {l.correctedSentence && (
+              <p className={`self-end text-right text-sm ${TEXT_STRONG}`} lang={lang}>
+                {fmt(s.corrected, { text: l.correctedSentence })}
+              </p>
+            )}
             {l.sampleAnswer && (
               <p className={`self-end text-right text-xs ${TEXT_MUTED}`} lang={lang}>
                 {fmt(s.sample, { text: l.sampleAnswer })}
@@ -256,6 +262,11 @@ const ServerSpeakingPage = () => {
               <Send size={18} aria-hidden="true" />
             </button>
           </form>
+          {mic.failed && (
+            <p role="alert" className={`text-sm ${TEXT_MUTED}`}>
+              {x.speechFailed}
+            </p>
+          )}
           <button type="button" className={`${BTN_GHOST} self-start`} onClick={() => submit(true)} disabled={busy}>
             <SkipForward size={16} aria-hidden="true" />
             {s.skip}
