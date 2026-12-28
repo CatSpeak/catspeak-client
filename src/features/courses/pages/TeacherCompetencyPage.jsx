@@ -291,13 +291,18 @@ const TeacherCompetencyPage = () => {
                   {fullName}
                 </h1>
                 {Boolean(teacher.isVerified) && (
-                  <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/50 text-[11px] font-bold select-none">
-                    <ShieldCheck size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-gray-400 select-none">
+                    <ShieldCheck
+                      size={13}
+                      className="shrink-0 text-slate-400 dark:text-gray-500"
+                      aria-hidden="true"
+                    />
                     <span>
-                      {t.courses?.verifiedBadge ||
-                        "Giảng viên được xác minh bởi Cat Speak"}
+                      {t.courses?.student?.verifiedBadge ||
+                        t.courses?.verifiedBadge ||
+                        "Đã xác minh danh tính"}
                     </span>
-                  </div>
+                  </span>
                 )}
               </div>
 

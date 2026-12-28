@@ -20,6 +20,7 @@ import { moderationApi } from "@/store/api/moderationApi"
 // Chỉ che các trường do người dùng gõ. Không đụng tới id, url, enum, ngày tháng...
 const TEXT_KEYS = [
   "content",
+  "comment",
   "message",
   "messagecontent",
   "text",

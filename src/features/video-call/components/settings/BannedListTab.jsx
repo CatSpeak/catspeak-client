@@ -2,10 +2,12 @@ import React from "react"
 import { ShieldAlert, ShieldCheck, UserCheck } from "lucide-react"
 import { toast } from "react-hot-toast"
 import Avatar from "@/shared/components/ui/Avatar"
+import { EmptyState } from "@/shared/components/ui/indicators"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { canViewBannedList } from "@/features/video-call/utils/roomAccess"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { normalizeCoHost } from "@/features/co-host/constants"
 import {
   useGetBannedParticipantsQuery,
@@ -16,13 +18,21 @@ import {
 const BannedListTab = () => {
   const { t } = useLanguage()
   const pl = t?.rooms?.videoCall?.participantList || {}
-  const { room, user, id: roomId, isHost: isHostFromContext } = useVideoCallContext()
-  const currentRoomId = room?.id || roomId
+  const {
+    apiRoomId: contextApiRoomId,
+    room,
+    user,
+    id: roomId,
+    isHost: isHostFromContext,
+  } = useVideoCallContext()
+  const apiRoomId =
+    resolveNumericRoomId(contextApiRoomId, roomId) ??
+    resolveNumericRoomId(room?.id)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
 
   // Mirror the server contract: host + co-host with remove_student
-  const { data: coHostData } = useGetRoomCoHostQuery(currentRoomId, {
-    skip: !currentRoomId,
+  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const canView = canViewBannedList({
     isHost,
@@ -34,8 +44,8 @@ const BannedListTab = () => {
     data: bannedData,
     isLoading: isBannedLoading,
     isError: isBannedError,
-  } = useGetBannedParticipantsQuery(currentRoomId, {
-    skip: !canView || !currentRoomId,
+  } = useGetBannedParticipantsQuery(apiRoomId, {
+    skip: !canView || !apiRoomId,
   })
   const [unbanParticipant, { isLoading: isUnbanning }] =
     useUnbanParticipantMutation()
@@ -48,9 +58,9 @@ const BannedListTab = () => {
   }, [bannedData])
 
   const handleUnban = async (targetAccountId, name) => {
-    if (!currentRoomId || isUnbanning) return
+    if (!apiRoomId || isUnbanning) return
     try {
-      await unbanParticipant({ id: currentRoomId, targetAccountId }).unwrap()
+      await unbanParticipant({ id: apiRoomId, targetAccountId }).unwrap()
       toast.success(
         `${pl.successUnban || "Unbanned member"} ${name ? `(${name})` : ""}`
       )
@@ -65,42 +75,30 @@ const BannedListTab = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Subtitle description */}
-      <p className="text-sm text-[#606060] dark:text-[#AAAAAA] px-1">
-        {pl.bannedListDesc ||
-          "Members removed by the host and banned from rejoining are listed here."}
-      </p>
-
       {/* Loading state */}
       {isBannedLoading ? (
         <div className="bg-white dark:bg-[#272727] rounded-xl border border-[#e5e5e5] dark:border-[#3F3F3F] p-8 text-center text-sm text-neutral-400 dark:text-[#AAAAAA]">
           {t?.rooms?.waitingScreen?.loading || pl.loading || "Loading..."}
         </div>
       ) : isBannedError ? (
-        <div className="bg-white dark:bg-[#272727] rounded-xl border border-[#e5e5e5] dark:border-[#3F3F3F] p-8 flex flex-col items-center justify-center text-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-red-50 dark:bg-red-950/40 text-red-500 dark:text-red-400 flex items-center justify-center">
-            <ShieldAlert size={24} />
-          </div>
-          <span className="text-sm text-neutral-600 dark:text-[#AAAAAA] max-w-sm">
-            {pl.forbiddenBannedList ||
-              "You do not have permission to view this room's ban list."}
-          </span>
-        </div>
+        <EmptyState
+          icon={ShieldAlert}
+          title={
+            pl.forbiddenBannedList ||
+            "You do not have permission to view this room's ban list."
+          }
+          variant="component"
+        />
       ) : bannedList.length === 0 ? (
-        /* Clean Empty State */
-        <div className="bg-white dark:bg-[#272727] rounded-xl border border-[#e5e5e5] dark:border-[#3F3F3F] p-8 flex flex-col items-center justify-center text-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-            <ShieldCheck size={24} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-neutral-800 dark:text-white">
-              {pl.noBannedMembersTitle || "No banned members yet"}
-            </span>
-            <span className="text-xs text-neutral-500 dark:text-[#AAAAAA] max-w-sm">
-              {pl.noBannedMembersDesc || "Members removed by the host and banned from rejoining will appear here."}
-            </span>
-          </div>
-        </div>
+        <EmptyState
+          icon={ShieldCheck}
+          title={pl.noBannedMembersTitle || "No banned members yet"}
+          description={
+            pl.noBannedMembersDesc ||
+            "Members removed by the host and banned from rejoining will appear here."
+          }
+          variant="component"
+        />
       ) : (
         /* Banned Users List Card */
         <div className="bg-white dark:bg-[#272727] rounded-xl border border-[#e5e5e5] dark:border-[#3F3F3F] divide-y divide-[#e5e5e5] dark:divide-[#3F3F3F] overflow-hidden">

@@ -1,7 +1,7 @@
 export const zh = {
   bugReport: {
     buttonTooltip: "问题反馈与报错",
-    modalTitle: "报告问题 / 提出建议",
+    modalTitle: "报告问题",
     modalSubtitle: "遇到故障或界面异常？请向我们反馈，技术团队将尽快排查并修复。",
     titleLabel: "问题简述",
     titlePlaceholder: "例如：无法加载作业列表、视频通话异常断开...",
@@ -52,6 +52,7 @@ export const zh = {
     resolutionLabel: "屏幕分辨率",
     timezoneLabel: "时区",
     urlLabel: "故障页面 URL",
+    roomLabel: "房间",
     cancel: "取消",
     submit: "提交报告",
     submitting: "正在提交...",

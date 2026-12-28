@@ -1,0 +1,155 @@
+// @vitest-environment happy-dom
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import RoomHeader from "./RoomHeader"
+
+const harness = vi.hoisted(() => ({
+  context: null,
+}))
+
+vi.mock("react-router-dom", () => ({
+  useParams: () => ({ lang: "en", id: "42" }),
+  Link: ({ children, to, ...rest }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
+vi.mock("@/shared/assets/icons/logo", () => ({
+  MainLogo: "main.svg",
+  MainLogoDark: "main-dark.svg",
+  IconLogo: "icon.svg",
+}))
+
+vi.mock("@/shared/context/LanguageContext", () => ({
+  useLanguage: () => ({ t: {} }),
+}))
+
+vi.mock("@/features/video-call/context/GlobalVideoCallProvider", () => ({
+  useGlobalVideoCall: () => harness.context,
+}))
+
+vi.mock("@/features/video-call", () => ({
+  useSessionTimer: () => ({
+    formattedRemaining: "10:00",
+    formattedMax: "30:00",
+    hasDuration: false,
+  }),
+}))
+
+vi.mock("@/store/api/roomsApi", () => ({
+  useCreateRoomInviteLinkMutation: () => [vi.fn()],
+}))
+
+vi.mock("@/features/bug-report/components/BugReportModal", () => ({
+  default: () => null,
+}))
+
+vi.mock("@/features/rooms", () => ({
+  RoomBadges: () => null,
+}))
+
+vi.mock("@/features/rooms/utils/formatters", () => ({
+  formatLevel: (v) => v,
+  formatTopic: (v) => v,
+  getValidRoomTopics: () => [],
+}))
+
+describe("RoomHeader & NetworkStatusPopover", () => {
+  let container
+  let root
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    harness.context = {
+      room: { id: 42, name: "Speaking Practice", creatorId: 7 },
+      user: { accountId: 7 },
+      closingRemainingSeconds: null,
+      showTroubleshoot: false,
+      setShowTroubleshoot: vi.fn(),
+      isAISession: false,
+      isExternalAgentSupported: false,
+      connectedExternalAgents: [],
+      setShowExternalAgentModal: vi.fn(),
+      isDownlinkConstrained: false,
+      tabHiddenPaused: false,
+      disableVideoEffects: vi.fn(),
+      uplinkGuard: {
+        tier: 2,
+        rttMs: 145,
+        uplinkStatus: "poor",
+        downlinkStatus: "good",
+        cpuConstrained: true,
+        cameraAutoPaused: true,
+        reEnableCamera: vi.fn(),
+      },
+    }
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it("renders NetworkStatusPopover in RoomHeader opening downward with RTT, status, and >=44px recovery buttons", () => {
+    act(() => {
+      root.render(<RoomHeader />)
+    })
+
+    const trigger = container.querySelector(
+      '[data-testid="network-status-trigger"]',
+    )
+    expect(trigger).not.toBeNull()
+    expect(trigger.getAttribute("data-placement")).toBe("bottom")
+    expect(trigger.className).toContain("min-h-[44px]")
+    expect(trigger.className).toContain("min-w-[44px]")
+    expect(trigger.textContent).toContain("145ms")
+
+    act(() => {
+      trigger.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    const popover = container.querySelector(
+      '[data-testid="network-status-popover"]',
+    )
+    expect(popover).not.toBeNull()
+    expect(popover.getAttribute("data-placement")).toBe("bottom")
+    expect(popover.className).toContain("md:absolute")
+    expect(popover.className).toContain("md:top-full")
+    expect(popover.className).toContain("max-w-[calc(100vw-1rem)]")
+    expect(
+      popover.querySelector('[data-testid="network-rtt-value"]').textContent,
+    ).toBe("145 ms")
+
+    const buttons = Array.from(popover.querySelectorAll("button"))
+    const disableBtn = buttons.find((b) =>
+      b.textContent.includes("Disable effects"),
+    )
+    const reEnableBtn = buttons.find((b) =>
+      b.textContent.includes("Re-enable camera"),
+    )
+    expect(disableBtn).toBeTruthy()
+    expect(disableBtn.className).toContain("min-h-[44px]")
+    expect(reEnableBtn).toBeTruthy()
+    expect(reEnableBtn.className).toContain("min-h-[44px]")
+
+    act(() => {
+      disableBtn.click()
+      reEnableBtn.click()
+    })
+    expect(harness.context.disableVideoEffects).toHaveBeenCalled()
+    expect(harness.context.uplinkGuard.reEnableCamera).toHaveBeenCalled()
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    })
+    expect(
+      container.querySelector('[data-testid="network-status-popover"]'),
+    ).toBeNull()
+  })
+})

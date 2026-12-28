@@ -1,10 +1,18 @@
-import React, { useMemo } from "react"
+import React, { useCallback, useMemo } from "react"
+import {
+  AnimatePresence,
+  motion as Motion,
+  useReducedMotion,
+} from "framer-motion"
 import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import GameTile from "../GameTile"
 import OverflowTile from "../OverflowTile"
 import { useGame } from "@/features/games/context/GameContext"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
+import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
+import { M3_MOTION } from "@/shared/constants/motion"
 
 // Identifier cho spotlight item = game. Dùng string literal để track ở redux/video state.
 export const GAME_SPOTLIGHT_TYPE = "game"
@@ -18,6 +26,23 @@ const SpotlightLayout = ({
 }) => {
   const { gameState, gameType } = useGame()
   const isGameActive = gameState !== "idle" && !!gameType
+  const prefersReducedMotion = useReducedMotion()
+  const qualities = useParticipantConnectionQualities()
+  const isLowCore =
+    typeof navigator !== "undefined" &&
+    typeof navigator.hardwareConcurrency === "number" &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 4
+  const enableLayoutAnim =
+    !prefersReducedMotion && (totalItems ?? 0) < 4 && !isLowCore
+
+  const tileTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : {
+        layout: M3_MOTION.standard.spatial.fast,
+        scale: M3_MOTION.standard.effects.default,
+        opacity: M3_MOTION.standard.effects.fast,
+      }
 
   const isSpotlightGame =
     isGameActive && spotlightItem?.type === GAME_SPOTLIGHT_TYPE
@@ -71,29 +96,66 @@ const SpotlightLayout = ({
     return list
   }, [showGameInSidebar, sidebarScreenShares, sidebarParticipants])
 
-  // Limit sidebar items: max 3 tiles on mobile (<640px), max 5 on desktop
+  // Limit sidebar items: max 3 tiles when stacked horizontally (<1280px) so
+  // names stay readable instead of getting squeezed into ~115px tiles; max 5
+  // in the vertical sidebar on desktop (>=1280px).
+  const isXl = useMediaQuery("(min-width: 1280px)")
   const { visibleItems, overflowItems, overflowCount } = useGridParticipants(
     sidebarAllItems,
-    5,
+    isXl ? 5 : 3,
   )
 
   const hasSidebarItems = sidebarAllItems.length > 0
 
+  const sidebarVideoClickHandlers = useMemo(() => {
+    if (isGameActive || typeof handleTileClick !== "function") return new Map()
+    const map = new Map()
+    for (const item of visibleItems) {
+      if (item.type === "video" && item.data?.identity) {
+        map.set(item.data.identity, () =>
+          handleTileClick({ type: "video", participant: item.data }),
+        )
+      }
+    }
+    return map
+  }, [isGameActive, handleTileClick, visibleItems])
+
+  const handleSpotlightClick = useCallback(() => {
+    if (!spotlightItem || typeof handleTileClick !== "function") return
+    handleTileClick(spotlightItem)
+  }, [handleTileClick, spotlightItem])
+
   const renderSidebarItem = (item) => {
     if (item.type === GAME_SPOTLIGHT_TYPE) {
       return (
-        <div key={item.key} className="relative h-full w-full min-h-0 min-w-0">
+        <Motion.div
+          key={item.key}
+          layout={enableLayoutAnim}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+          transition={tileTransition}
+          className="relative h-full w-full min-h-0 min-w-0"
+        >
           <GameTile
             isMain={false}
             onClick={() => handleTileClick({ type: GAME_SPOTLIGHT_TYPE })}
           />
-        </div>
+        </Motion.div>
       )
     }
 
     if (item.type === "screen") {
       return (
-        <div key={item.key} className="relative h-full w-full min-h-0 min-w-0">
+        <Motion.div
+          key={item.key}
+          layout={enableLayoutAnim}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+          transition={tileTransition}
+          className="relative h-full w-full min-h-0 min-w-0"
+        >
           <ScreenShareTile
             trackRef={item.data}
             presenterDisplayName={
@@ -109,28 +171,41 @@ const SpotlightLayout = ({
                 : () => handleTileClick({ type: "screen", trackRef: item.data })
             }
           />
-        </div>
+        </Motion.div>
       )
     }
 
     return (
-      <div key={item.key} className="relative h-full w-full min-h-0 min-w-0">
+      <Motion.div
+        key={item.key}
+        layout={enableLayoutAnim}
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+        transition={tileTransition}
+        className="relative h-full w-full min-h-0 min-w-0"
+      >
         <VideoTile
           participant={item.data}
-          onClick={
-            isGameActive
-              ? undefined
-              : () => handleTileClick({ type: "video", participant: item.data })
-          }
+          quality={qualities[item.data.identity]}
+          onClick={sidebarVideoClickHandlers.get(item.data.identity)}
         />
-      </div>
+      </Motion.div>
     )
   }
 
   return (
-    <div className="flex h-full w-full flex-col gap-2 md:flex-row overflow-hidden p-0">
+    <div className="flex h-full w-full flex-col gap-2 xl:flex-row overflow-hidden p-0">
       {/* Main spotlight tile */}
-      <div className="flex-[3] md:flex-[4] min-h-0 min-w-0 relative overflow-hidden rounded-xl">
+      <Motion.div
+        layout={enableLayoutAnim}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : { layout: M3_MOTION.standard.spatial.fast }
+        }
+        className="flex-[3] xl:flex-[4] min-h-0 min-w-0 relative overflow-hidden rounded-xl"
+      >
         {isSpotlightGame ? (
           <GameTile isMain={true} />
         ) : spotlightItem?.type === "screen" ? (
@@ -151,29 +226,46 @@ const SpotlightLayout = ({
           <div className="h-full w-full">
             <VideoTile
               participant={spotlightItem.participant}
-              onClick={() => handleTileClick(spotlightItem)}
+              quality={qualities[spotlightItem.participant.identity]}
+              onClick={handleSpotlightClick}
             />
           </div>
         ) : isGameActive ? (
           <GameTile isMain={true} />
         ) : null}
-      </div>
+      </Motion.div>
 
       {/* Sidebar: non-spotlighted tiles without scrollbars */}
       {hasSidebarItems && (
         <div
-          className={`min-h-0 min-w-0 ${isGameActive ? "hidden md:flex flex-1" : "flex flex-1"}`}
+          className={`min-h-0 min-w-0 ${isGameActive ? "hidden xl:flex flex-1" : "flex flex-1"}`}
         >
-          <div className="flex flex-1 gap-2 min-h-0 min-w-0 flex-row md:flex-col overflow-hidden">
-            {visibleItems.map((item) => renderSidebarItem(item))}
-            {overflowCount > 0 && (
-              <div className="relative h-full w-full min-h-0 min-w-0 overflow-hidden rounded-xl">
-                <OverflowTile
-                  overflowItems={overflowItems}
-                  overflowCount={overflowCount}
-                />
-              </div>
-            )}
+          <div className="flex flex-1 gap-2 min-h-0 min-w-0 flex-row xl:flex-col overflow-hidden">
+            <AnimatePresence initial={false} mode="popLayout">
+              {visibleItems.map((item) => renderSidebarItem(item))}
+              {overflowCount > 0 && (
+                <Motion.div
+                  key="overflow-tile"
+                  layout={enableLayoutAnim}
+                  initial={
+                    prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }
+                  }
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? undefined
+                      : { opacity: 0, scale: 0.94 }
+                  }
+                  transition={tileTransition}
+                  className="relative h-full w-full min-h-0 min-w-0 overflow-hidden rounded-xl"
+                >
+                  <OverflowTile
+                    overflowItems={overflowItems}
+                    overflowCount={overflowCount}
+                  />
+                </Motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       )}

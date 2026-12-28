@@ -50,6 +50,7 @@ import {
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 
 export const ParticipantVolumeSlider = ({
   participant,
@@ -208,11 +209,13 @@ export const ParticipantActionPopover = ({
   const {
     room,
     user,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     lkRoom,
     isHost: isCurrentHostFromContext,
     restrictionByAccountId,
   } = useVideoCallContext()
+  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isCurrentHost =
     isCurrentHostFromContext || isRoomHost(room, user?.accountId)
   const [popoverOpen, setPopoverOpen] = useState(false)
@@ -257,8 +260,8 @@ export const ParticipantActionPopover = ({
   // ── Co-host in-live (ticket 01): host phân công / thay thế ngay trong live ──
   // Ticket 02: fetch cho mọi thành viên để co-host biết quyền media của mình.
   const [coHostModalOpen, setCoHostModalOpen] = useState(false)
-  const { data: liveCoHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
+  const { data: liveCoHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const [assignRoomCoHost, { isLoading: isAssigningCoHost }] =
     useAssignRoomCoHostMutation()
@@ -344,18 +347,18 @@ export const ParticipantActionPopover = ({
   })
 
   const handleRestrict = async (type) => {
-    if (!roomId || !targetAccountId) return
+    if (!apiRoomId || !targetAccountId) return
     const idNum = Number(targetAccountId)
     try {
       if (type === "chat")
-        await restrictChatApi({ id: roomId, targetAccountId: idNum }).unwrap()
+        await restrictChatApi({ id: apiRoomId, targetAccountId: idNum }).unwrap()
       else if (type === "voice")
-        await restrictVoiceApi({ id: roomId, targetAccountId: idNum }).unwrap()
+        await restrictVoiceApi({ id: apiRoomId, targetAccountId: idNum }).unwrap()
       else if (type === "unrestrict_chat")
-        await unrestrictChatApi({ id: roomId, targetAccountId: idNum }).unwrap()
+        await unrestrictChatApi({ id: apiRoomId, targetAccountId: idNum }).unwrap()
       else if (type === "unrestrict_voice")
         await unrestrictVoiceApi({
-          id: roomId,
+          id: apiRoomId,
           targetAccountId: idNum,
         }).unwrap()
       const msgMap = {
@@ -377,10 +380,10 @@ export const ParticipantActionPopover = ({
   }
 
   const handleMuteTrack = async (trackKind, muted = true) => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       await muteParticipant({
-        id: roomId,
+        id: apiRoomId,
         targetAccountId: Number(targetAccountId),
         trackKind,
         muted,
@@ -444,10 +447,10 @@ export const ParticipantActionPopover = ({
   const confirmKick = async () => {
     const banRejoin = kickConfirm.banRejoin
     setKickConfirm({ open: false, banRejoin: false })
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       await kickParticipant({
-        id: roomId,
+        id: apiRoomId,
         targetAccountId: Number(targetAccountId),
         participantId: Number(targetAccountId),
         banRejoin,
@@ -831,8 +834,9 @@ export const ParticipantActionPopover = ({
         open={revokeCoHostConfirm}
         onClose={() => setRevokeCoHostConfirm(false)}
         onConfirm={async () => {
+          if (!apiRoomId) return
           try {
-            await revokeRoomCoHost(roomId).unwrap()
+            await revokeRoomCoHost(apiRoomId).unwrap()
             toast.success(t.rooms?.coHost?.revoked || "Co-host assignment revoked.")
             setRevokeCoHostConfirm(false)
           } catch (err) {
@@ -889,15 +893,16 @@ export const ParticipantActionPopover = ({
               const samePerson =
                 liveCoHost?.coHostAccountId != null &&
                 String(liveCoHost.coHostAccountId) === String(coHostAccountId)
+              if (!apiRoomId) return
               if (samePerson) {
-                await updateRoomCoHost({ id: roomId, permissions }).unwrap()
+                await updateRoomCoHost({ id: apiRoomId, permissions }).unwrap()
                 toast.success(
                   t.rooms?.coHost?.permissionsUpdated ||
                     "Co-host permissions updated.",
                 )
               } else {
                 await assignRoomCoHost({
-                  id: roomId,
+                  id: apiRoomId,
                   coHostAccountId: Number(coHostAccountId),
                   permissions,
                 }).unwrap()

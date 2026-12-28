@@ -27,6 +27,20 @@ export const TIMEZONE_LABELS = {
     "America/Los_Angeles": "Los Angeles (UTC-8)",
     "Australia/Sydney": "Sydney (UTC+10)",
   },
+  ja: {
+    "Asia/Ho_Chi_Minh": "ハノイ、バンコク (UTC+7)",
+    "UTC": "協定世界時 (UTC+0)",
+    "Asia/Tokyo": "東京、ソウル (UTC+9)",
+    "Asia/Singapore": "シンガポール、北京 (UTC+8)",
+    "Asia/Dubai": "ドバイ、アブダビ (UTC+4)",
+    "Europe/London": "ロンドン、ダブリン (UTC+0)",
+    "Europe/Paris": "パリ、ベルリン (UTC+1)",
+    "America/New_York": "ニューヨーク (UTC-5)",
+    "America/Chicago": "シカゴ (UTC-6)",
+    "America/Denver": "デンバー (UTC-7)",
+    "America/Los_Angeles": "ロサンゼルス (UTC-8)",
+    "Australia/Sydney": "シドニー (UTC+10)",
+  },
   zh: {
     "Asia/Ho_Chi_Minh": "河内, 曼谷 (UTC+7)",
     "UTC": "协调世界时 (UTC+0)",
@@ -45,7 +59,13 @@ export const TIMEZONE_LABELS = {
 
 export const getTimezoneOptions = (lang = "vi") => {
   const code = String(lang || "vi").toLowerCase()
-  const key = code.startsWith("zh") ? "zh" : code.startsWith("en") ? "en" : "vi"
+  const key = code.startsWith("ja")
+    ? "ja"
+    : code.startsWith("zh")
+      ? "zh"
+      : code.startsWith("en")
+        ? "en"
+        : "vi"
   const dict = TIMEZONE_LABELS[key] || TIMEZONE_LABELS.vi
   return Object.keys(TIMEZONE_LABELS.vi).map((value) => ({
     value,

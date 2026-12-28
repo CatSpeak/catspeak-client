@@ -15,6 +15,7 @@ import { selectCurrentUser } from "@/store/slices/authSlice"
 import { useGetFriendsQuery } from "@/store/api/social/friendshipApi"
 import { useInviteToRoomMutation } from "@/store/api/roomsApi"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 
 const InviteParticipantModal = ({ open, onClose, roomId }) => {
   const { t } = useLanguage()
@@ -33,8 +34,12 @@ const InviteParticipantModal = ({ open, onClose, roomId }) => {
 
   const [inviteToRoom, { isLoading: isInviting }] = useInviteToRoomMutation()
 
-  const { id: contextRoomId } = useGlobalVideoCall()
-  const effectiveRoomId = roomId || contextRoomId
+  const { apiRoomId: contextApiRoomId, id: contextRoomId } =
+    useGlobalVideoCall()
+  const effectiveRoomId = resolveNumericRoomId(
+    roomId,
+    contextApiRoomId ?? contextRoomId,
+  )
 
   const handleModalClose = () => {
     setSelectedAccountIds([])

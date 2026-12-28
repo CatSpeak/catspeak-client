@@ -14,7 +14,7 @@ export { default as AllowConnectSwitch } from "./components/AllowConnectSwitch"
 export { default as RoomFilterSidebar } from "./components/navigation/RoomFilterSidebar"
 export { default as RoomsBannerContent } from "./components/RoomsBannerContent"
 export {
-  WaitingScreen,
+  RoomLobbyScreen,
   ParticipantsPreview,
   VideoPreview,
 } from "./components/waiting-room"

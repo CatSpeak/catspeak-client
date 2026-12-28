@@ -19,6 +19,7 @@ import { getUserColor } from "@/features/video-call/utils/participantTheme"
 import { useFriendActions } from "../hooks/useFriendActions"
 import { useSendFriendRequestMutation } from "@/store/api/social/friendshipApi"
 import AnimatedNameFallback from "./AnimatedNameFallback"
+import { getAvatarImageSources } from "../utils/avatarImageSources"
 
 const isUserTeacher = (user) => {
   const v =
@@ -137,6 +138,7 @@ const ProfileFriendCard = memo(
       "User"
     const userRole = roleLabel
     const avatarUrl = user?.avatarImageUrl || user?.avatarUrl
+    const desktopAvatarSources = getAvatarImageSources(avatarUrl)
     const isSelf =
       currentUserId != null &&
       user?.accountId != null &&
@@ -377,7 +379,9 @@ const ProfileFriendCard = memo(
         <div className="hidden sm:block relative aspect-square w-full overflow-hidden shrink-0 bg-gray-100 dark:bg-[#1A1A1A]">
           {avatarUrl && !imgError ? (
             <img
-              src={avatarUrl}
+              src={desktopAvatarSources.src}
+              srcSet={desktopAvatarSources.srcSet}
+              sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 640px) 50vw"
               alt={displayName}
               onError={() => setImgError(true)}
               className="block h-full w-full object-cover"

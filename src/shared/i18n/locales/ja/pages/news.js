@@ -23,6 +23,9 @@ export default {
   },
   newsDetail: {
     back: "戻る",
+    sharedThisPost: "この記事をシェアしました",
+    originalPost: "元の投稿",
+    sharedPostFallback: "シェアされた投稿",
     views: "閲覧",
     view: "閲覧",
     reactions: "リアクション",

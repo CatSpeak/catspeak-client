@@ -141,7 +141,7 @@ describe("ISS-27: instructor cards stack on mobile", () => {
 
     const mobileButton = [...document.querySelectorAll("button")].find(
       (button) =>
-        button.className.includes("inline-flex h-8") &&
+        button.className.includes("inline-flex min-h-[44px]") &&
         button.textContent.trim() === "Cập nhật",
     )
 

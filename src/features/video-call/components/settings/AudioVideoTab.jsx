@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useRef, useMemo } from "react"
 import { Mic, Video, Volume2, Info } from "lucide-react"
 import Dropdown from "@/shared/components/ui/Dropdown"
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import MicTestVisualizer from "./MicTestVisualizer"
 import {
   buildAudioConstraint,
@@ -11,6 +12,11 @@ const getCleanLabel = (str, fallback) => {
   if (!str) return fallback
   return str.replace(/^(Chọn|Select)\s+/i, "")
 }
+
+const stripTrailingDots = (str) => (str ? str.replace(/\.+$/, "") : str)
+
+const hasNamedDevice = (list) =>
+  Array.isArray(list) && list.some((d) => Boolean(d?.label?.trim()))
 
 const AudioVideoTab = ({
   waitingT = {},
@@ -29,6 +35,7 @@ const AudioVideoTab = ({
   } = deviceSelection
 
   const [testMic, setTestMic] = useState(false)
+  const isMobile = useMediaQuery("(max-width: 639px)")
   const audioRef = useRef(null)
   const testStreamRef = useRef(null)
 
@@ -39,16 +46,83 @@ const AudioVideoTab = ({
   const systemDefaultLabel =
     waitingT.systemDefault || waitingT.systemDefaultSpeaker || "System default"
 
-  const selectedMicLabel =
-    devices.audioinput?.find((d) => d.deviceId === selectedMic)?.label ||
-    systemDefaultLabel
+  const micList = devices.audioinput
+  const speakerList = devices.audiooutput
+  const cameraList = devices.videoinput
+  const hasMics = Boolean(micList?.length)
+  const hasSpeakers = Boolean(speakerList?.length)
+  const hasCameras = Boolean(cameraList?.length)
+  const isMicSelectable = hasNamedDevice(micList)
+  const isSpeakerSelectable = isSinkSupported && hasNamedDevice(speakerList)
+  const isCameraSelectable = hasNamedDevice(cameraList)
+
+  const unknownDeviceLabel = waitingT.unknownDevice || "Unknown Device"
+  const micPlaceholder = !hasMics
+    ? stripTrailingDots(waitingT.micNotFound || "No microphone found")
+    : isMicSelectable
+      ? waitingT.selectMicrophone || "Select Microphone"
+      : systemDefaultLabel
+  const speakerPlaceholder = !isSinkSupported
+    ? waitingT.systemDefaultSpeaker || "System Default Speaker"
+    : !hasSpeakers
+      ? stripTrailingDots(waitingT.speakerNotFound || "No speaker found")
+      : isSpeakerSelectable
+        ? waitingT.selectSpeaker || "Select Speaker"
+        : systemDefaultLabel
+  const cameraPlaceholder = !hasCameras
+    ? stripTrailingDots(waitingT.cameraNotFound || "No camera found")
+    : isCameraSelectable
+      ? waitingT.selectCamera || "Select Camera"
+      : unknownDeviceLabel
+
+  const micOptions = useMemo(
+    () =>
+      mapDevicesToOptions(
+        micList,
+        null,
+        true,
+        systemDefaultLabel,
+        waitingT.unknownDevice,
+      ),
+    [micList, systemDefaultLabel, waitingT.unknownDevice],
+  )
+  const speakerOptions = useMemo(
+    () =>
+      mapDevicesToOptions(
+        speakerList,
+        null,
+        true,
+        systemDefaultLabel,
+        waitingT.unknownDevice,
+      ),
+    [speakerList, systemDefaultLabel, waitingT.unknownDevice],
+  )
+  const cameraOptions = useMemo(
+    () =>
+      mapDevicesToOptions(
+        cameraList,
+        null,
+        false,
+        systemDefaultLabel,
+        waitingT.unknownDevice,
+      ),
+    [cameraList, systemDefaultLabel, waitingT.unknownDevice],
+  )
+
+  const selectedMicLabel = hasMics
+    ? micList.find((d) => d.deviceId === selectedMic)?.label ||
+      systemDefaultLabel
+    : micPlaceholder
   const selectedSpeakerLabel =
-    devices.audiooutput?.find((d) => d.deviceId === selectedSpeaker)?.label ||
-    systemDefaultLabel
-  const selectedCameraLabel =
-    devices.videoinput?.find((d) => d.deviceId === selectedCamera)?.label ||
-    waitingT.unknownDevice ||
-    "Unknown Device"
+    isSinkSupported && hasSpeakers
+      ? speakerList.find((d) => d.deviceId === selectedSpeaker)?.label ||
+        systemDefaultLabel
+      : speakerPlaceholder
+  const selectedCameraLabel = hasCameras
+    ? cameraList.find((d) => d.deviceId === selectedCamera)?.label ||
+      waitingT.unknownDevice ||
+      "Unknown Device"
+    : cameraPlaceholder
 
   // Microphone playback test effect
   useEffect(() => {
@@ -118,12 +192,12 @@ const AudioVideoTab = ({
   }, [isOpen])
 
   return (
-    <div className="px-4 pb-4 flex flex-col h-full justify-between gap-4">
+    <div className="pt-4 sm:pt-0 px-4 pb-4 flex flex-col h-full justify-between gap-6">
       {/* Device Selection Rows (Clean, Borderless) */}
-      <div className="flex flex-col">
+      <div className="flex flex-col gap-4 sm:gap-0">
         {/* Microphone Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-h-[56px]">
-          <div className="flex items-center gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 sm:min-h-[56px]">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Mic
               className="text-neutral-600 dark:text-[#AAAAAA] shrink-0"
               size={20}
@@ -134,36 +208,24 @@ const AudioVideoTab = ({
           </div>
 
           <Dropdown
-            options={mapDevicesToOptions(
-              devices.audioinput,
-              <Mic size={18} />,
-              true,
-              systemDefaultLabel,
-              waitingT.unknownDevice,
-            )}
+            options={micOptions}
             value={selectedMic}
             onChange={(val) => setSelectedMic?.(val)}
-            placeholder={
-              (devices.audioinput?.length || 0) > 0
-                ? waitingT.selectMicrophone || "Select Microphone"
-                : (waitingT.micNotFound || "No microphone found").replace(
-                    /\.+$/,
-                    "",
-                  )
-            }
+            placeholder={micPlaceholder}
             ariaLabel={`${waitingT.selectMicrophone || "Microphone"}: ${selectedMicLabel}`}
-            disabled={(devices.audioinput?.length || 0) === 0}
-            fitContent
+            disabled={!isMicSelectable}
+            fitContent={!isMobile}
+            fullWidth={isMobile}
             className="w-full sm:w-auto shrink-0"
             align="right"
-            roundedClass="rounded-xl"
+            roundedClass="rounded-full"
             dropdownClassName="w-max min-w-[220px] max-w-[min(480px,calc(100vw-32px))]"
           />
         </div>
 
         {/* Speaker Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-h-[56px]">
-          <div className="flex items-center gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 sm:min-h-[56px]">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Volume2
               className="text-neutral-600 dark:text-[#AAAAAA] shrink-0"
               size={20}
@@ -187,40 +249,24 @@ const AudioVideoTab = ({
           </div>
 
           <Dropdown
-            options={mapDevicesToOptions(
-              devices.audiooutput,
-              <Volume2 size={18} />,
-              true,
-              systemDefaultLabel,
-              waitingT.unknownDevice,
-            )}
+            options={speakerOptions}
             value={selectedSpeaker}
             onChange={(val) => setSelectedSpeaker?.(val)}
-            placeholder={
-              !isSinkSupported
-                ? waitingT.systemDefaultSpeaker || "System Default Speaker"
-                : (devices.audiooutput?.length || 0) > 0
-                  ? waitingT.selectSpeaker || "Select Speaker"
-                  : (waitingT.speakerNotFound || "No speaker found").replace(
-                      /\.+$/,
-                      "",
-                    )
-            }
+            placeholder={speakerPlaceholder}
             ariaLabel={`${waitingT.selectSpeaker || "Speaker"}: ${selectedSpeakerLabel}`}
-            disabled={
-              !isSinkSupported || (devices.audiooutput?.length || 0) === 0
-            }
-            fitContent
+            disabled={!isSpeakerSelectable}
+            fitContent={!isMobile}
+            fullWidth={isMobile}
             className="w-full sm:w-auto shrink-0"
             align="right"
-            roundedClass="rounded-xl"
+            roundedClass="rounded-full"
             dropdownClassName="w-max min-w-[220px] max-w-[min(480px,calc(100vw-32px))]"
           />
         </div>
 
         {/* Camera Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-h-[56px]">
-          <div className="flex items-center gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 sm:min-h-[56px]">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Video
               className="text-neutral-600 dark:text-[#AAAAAA] shrink-0"
               size={20}
@@ -231,29 +277,17 @@ const AudioVideoTab = ({
           </div>
 
           <Dropdown
-            options={mapDevicesToOptions(
-              devices.videoinput,
-              <Video size={18} />,
-              false,
-              systemDefaultLabel,
-              waitingT.unknownDevice,
-            )}
+            options={cameraOptions}
             value={selectedCamera}
             onChange={(val) => setSelectedCamera?.(val)}
-            placeholder={
-              (devices.videoinput?.length || 0) > 0
-                ? waitingT.selectCamera || "Select Camera"
-                : (waitingT.cameraNotFound || "No camera found").replace(
-                    /\.+$/,
-                    "",
-                  )
-            }
+            placeholder={cameraPlaceholder}
             ariaLabel={`${waitingT.selectCamera || "Camera"}: ${selectedCameraLabel}`}
-            disabled={(devices.videoinput?.length || 0) === 0}
-            fitContent
+            disabled={!isCameraSelectable}
+            fitContent={!isMobile}
+            fullWidth={isMobile}
             className="w-full sm:w-auto shrink-0"
             align="right"
-            roundedClass="rounded-xl"
+            roundedClass="rounded-full"
             dropdownClassName="w-max min-w-[220px] max-w-[min(480px,calc(100vw-32px))]"
           />
         </div>

@@ -39,7 +39,7 @@ vi.mock("@/shared/components/ui/ThemeToggle", () => ({
 }))
 
 describe("MainHeader P1 responsive and theme transition", () => {
-  it("uses shadow-only transitions and exposes controls from md up", () => {
+  it("uses shadow-only transitions, keeps CommunitySwitcher, and omits standalone LanguageSwitcher/ThemeToggle", () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
         <MainHeader />
@@ -48,15 +48,18 @@ describe("MainHeader P1 responsive and theme transition", () => {
 
     expect(html).toContain("transition-shadow duration-200")
     expect(html).not.toContain("transition-all duration-300")
-    expect(html).toContain('data-testid="language"')
-    expect(html).toContain('data-testid="theme"')
-    expect(html).toContain("hidden md:block")
+    expect(html).toContain('data-testid="community"')
+    expect(html).toContain('data-tour="community-switcher"')
+    expect(html).toContain('data-testid="user-controls"')
+    expect(html).not.toContain('data-testid="language"')
+    expect(html).not.toContain('data-testid="theme"')
+    expect(html).not.toContain('data-tour="language-switcher"')
     expect(html).toContain("min-w-0 flex-1")
     expect(html).not.toContain("min-w-0 flex-1 overflow-hidden")
     expect(html).toContain("shrink-0")
   })
 
-  it("keeps guest controls shrink-0 so right controls never overlap left brand/search", () => {
+  it("keeps guest controls shrink-0 and omits standalone LanguageSwitcher/ThemeToggle for guests", () => {
     mockAuthState.isAuthenticated = false
     const html = renderToStaticMarkup(
       <MemoryRouter>
@@ -65,8 +68,11 @@ describe("MainHeader P1 responsive and theme transition", () => {
     )
     mockAuthState.isAuthenticated = true
 
+    expect(html).toContain('data-testid="community"')
     expect(html).toContain('data-testid="guest-settings"')
     expect(html).toContain('data-testid="guest-controls"')
+    expect(html).not.toContain('data-testid="language"')
+    expect(html).not.toContain('data-testid="theme"')
     expect(html).toContain("shrink-0")
   })
 })

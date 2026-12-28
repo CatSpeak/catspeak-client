@@ -136,6 +136,7 @@ export default {
     teachingRooms: "マイ教室",
     sessionRecordings: "授業録画",
     teacherReels: "マイReels",
+    trustScore: "信頼スコア",
     historyProgress: "履歴と進捗",
     vocabularyGalaxy: "語彙ギャラクシー",
     vocabularyPractice: "語彙練習",
@@ -185,6 +186,12 @@ export default {
     timezoneUpdateFailed: "タイムゾーンの更新に失敗しました。",
     emailNotifyOn: "CatSpeakのメール通知・ニュースを有効にしました。",
     emailNotifyOff: "CatSpeakのメール通知を無効にしました。",
+    emailNotifyUpdateFailed:
+      "メール通知設定を更新できませんでした。もう一度お試しください。",
+    unsubMissingEmail: "配信停止に必要なメールアドレスがありません。",
+    unsubSuccess: "メール通知の配信を停止しました。",
+    unsubError:
+      "現在配信を停止できません。しばらくしてからもう一度お試しください。",
     websites: "ウェブサイト",
     test: "英語レベルテスト",
     platform: "学習プラットフォーム",
@@ -296,6 +303,10 @@ export default {
     sending: "送信中...",
     closeDialog: "ダイアログを閉じる",
     imageLoadError: "画像を読み込めません",
+    showPassword: "パスワードを表示",
+    hidePassword: "パスワードを隠す",
+    close: "閉じる",
+    clearSearch: "検索をクリア",
   },
   learnerDashboard: {
     purchases: {
@@ -392,6 +403,26 @@ export default {
     subscription_expired: {
       title: "{planName}の有効期限が切れました",
       body: "「{planName}」は{endDate}に期限切れとなりました。引き続き利用するには再登録してください。",
+    },
+    teacherTrustScoreChanged: {
+      title: "信頼スコアが更新されました",
+      body: "現在の信頼スコアは {score}（{level}）です。",
+    },
+    teacherTrustStatusChanged: {
+      title: "信頼ステータスが変更されました",
+      body: "信頼ステータスが {status} に変更されました。",
+    },
+    teacherTrustAppealApproved: {
+      title: "信頼スコアの異議申し立てが承認されました",
+      body: "信頼スコアの異議申し立てが承認され、スコアが更新されました。",
+    },
+    teacherTrustAppealRejected: {
+      title: "信頼スコアの異議申し立てが却下されました",
+      body: "信頼スコアの異議申し立ては却下されました。詳細は信頼スコアページでご確認ください。",
+    },
+    teacherTrustAppealResolved: {
+      title: "信頼スコアの異議申し立てが解決されました",
+      body: "信頼スコアの異議申し立てが解決されました。結果は信頼スコアページでご確認ください。",
     },
   },
 }

@@ -60,6 +60,7 @@ const PostHeader = ({
   canReport = false,
   onReport,
   canSave = false,
+  onShareToWall,
   onShare,
 }) => {
   const { t, language } = useLanguage()
@@ -104,6 +105,7 @@ const PostHeader = ({
   const PrivacyIcon = privacyStatus?.icon
 
   const communityName = resolveCommunityName(post.languageCommunity)
+  const shareToWall = onShareToWall || onShare
 
   const communityConfig = useMemo(() => {
     if (!communityName || communityName === "All") return null
@@ -199,7 +201,7 @@ const PostHeader = ({
         </div>
       </div>
 
-      {isOwnProfile || canSave || onShare || (canReport && onReport) ? (
+      {isOwnProfile || canSave || shareToWall || (canReport && onReport) ? (
         <Popover
           placement="bottom-right"
           trigger={
@@ -246,13 +248,13 @@ const PostHeader = ({
                   }
                 />
               )}
-              {onShare && (
+              {shareToWall && (
                 <MenuItem
                   icon={<Share2 />}
                   label={t.profile?.post?.header?.sharePost || "Share to wall"}
                   onClick={() => {
                     close()
-                    onShare()
+                    shareToWall()
                   }}
                 />
               )}

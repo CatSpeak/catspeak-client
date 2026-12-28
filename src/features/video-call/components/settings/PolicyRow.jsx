@@ -3,10 +3,13 @@ import Switch from "@/shared/components/ui/inputs/Switch"
 import InfoPopover from "./InfoPopover"
 
 /**
- * Compact switch row for room policy toggles inside the participant / host panel.
+ * Reusable room policy toggle row.
  *
- * The row is clickable to toggle the switch; description is accessible via InfoPopover.
- * Text is allowed to wrap cleanly without awkward truncation.
+ * Matches ListItem styling (min-h-[56px], px-4, gap-4, neutral hover) directly
+ * instead of wrapping ListItem so padding can be customized locally.
+ * - Clicking anywhere on the row toggles the switch.
+ * - Optional description is rendered via InfoPopover next to the switch.
+ * - No outer border/card container so stacked rows sit flush and spacious.
  */
 const PolicyRow = ({
   icon,
@@ -19,7 +22,7 @@ const PolicyRow = ({
 }) => {
   const handleToggle = (event) => {
     // Ignore clicks that originate from form controls inside the row (Switch,
-    // links, popover trigger) so a policy row never toggles twice / closes the panel.
+    // links, popover trigger) so a policy row never toggles twice.
     const target = event?.target
     if (
       target &&
@@ -47,47 +50,45 @@ const PolicyRow = ({
       aria-checked={checked}
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : 0}
-      onClick={handleToggle}
+      onClick={disabled ? undefined : handleToggle}
       onKeyDown={handleKeyDown}
-      className={`group flex items-center justify-between gap-3 rounded-xl border border-neutral-200/90 dark:border-[#3F3F3F] bg-white dark:bg-[#272727] px-3.5 py-2.5 transition-all select-none ${
+      className={`group relative outline-none flex w-full items-center text-left text-gray-900 dark:text-gray-100 ${
         disabled
-          ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-500 hover:bg-neutral-50/80 dark:hover:bg-[#3D3D3D] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/40"
+          ? "cursor-not-allowed opacity-60 select-none"
+          : "cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cath-red-700/40"
       }`}
     >
-      <div className="flex min-w-0 items-center gap-2.5 flex-1">
-        {icon && (
-          <span className="shrink-0 text-neutral-500 dark:text-[#AAAAAA] group-hover:text-cath-red-700 dark:group-hover:text-red-400 transition-colors">
-            {icon}
-          </span>
-        )}
-        <span className="text-xs font-medium text-neutral-800 dark:text-neutral-200 leading-snug break-words flex-1">
-          {label}
-        </span>
-        {description && (
-          <span
+      <div
+        className={`w-full min-h-[72px] py-3 h-auto px-4 flex items-center justify-between rounded-[inherit] ${
+          disabled ? "" : "hover:bg-neutral-100 dark:hover:bg-[#272727]"
+        }`}
+      >
+        <div className="flex gap-4 min-w-0 flex-1">
+          {icon && (
+            <div className="shrink-0 flex items-center justify-center [&>svg]:w-6 [&>svg]:h-6 text-neutral-600 dark:text-[#AAAAAA]">
+              {icon}
+            </div>
+          )}
+
+          <div className="flex flex-col justify-center min-w-0 flex-1 text-base">
+            <span className="text-base">{label}</span>
+          </div>
+
+          <div
             data-policy-action="true"
             onClick={(e) => e.stopPropagation()}
-            className="shrink-0"
+            className="flex items-center shrink-0 [&>svg]:w-6 [&>svg]:h-6"
           >
-            <InfoPopover text={description} label={label} />
-          </span>
-        )}
-      </div>
-
-      <div
-        data-policy-action="true"
-        onClick={(e) => e.stopPropagation()}
-        className="shrink-0 ml-1"
-      >
-        <Switch
-          size="sm"
-          checked={checked}
-          disabled={disabled}
-          onChange={onChange}
-          colorClass={colorClass}
-          aria-label={label}
-        />
+            {description && <InfoPopover text={description} label={label} />}
+            <Switch
+              checked={checked}
+              disabled={disabled}
+              onChange={onChange}
+              colorClass={colorClass}
+              aria-label={label}
+            />
+          </div>
+        </div>
       </div>
     </div>
   )

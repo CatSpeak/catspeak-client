@@ -1,7 +1,7 @@
 export const vi = {
   bugReport: {
     buttonTooltip: "Báo cáo sự cố",
-    modalTitle: "Báo cáo sự cố / Góp ý lỗi",
+    modalTitle: "Báo cáo sự cố",
     modalSubtitle: "Gặp lỗi hoặc giao diện không hoạt động đúng? Hãy gửi phản hồi để đội ngũ kỹ thuật khắc phục ngay.",
     titleLabel: "Tiêu đề ngắn gọn về sự cố",
     titlePlaceholder: "Ví dụ: Không tải được danh sách bài tập, lỗi khi vào phòng học...",
@@ -52,6 +52,7 @@ export const vi = {
     resolutionLabel: "Độ phân giải",
     timezoneLabel: "Múi giờ",
     urlLabel: "Trang gặp sự cố",
+    roomLabel: "Phòng",
     cancel: "Hủy",
     submit: "Gửi báo cáo",
     submitting: "Đang gửi...",

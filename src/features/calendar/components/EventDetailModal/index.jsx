@@ -14,72 +14,80 @@ import { useLanguage } from "@/shared/context/LanguageContext";
 import { useNavigate } from "react-router-dom";
 import { useEventBookmarks } from "../../hooks/useEventBookmarks";
 
-const EventDetailHeaderWithLocalBookmarks = ({
+const EventDetailModalContent = ({
   ev,
+  currentEvent,
+  occurrenceId,
+  isLoading,
   onClose,
   onBack,
-  t,
-  resolvedEventId,
-}) => {
-  const bookmarks = useEventBookmarks({ t });
-  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
-  return (
-    <EventDetailHeader
-      ev={ev}
-      onClose={onClose}
-      onBack={onBack}
-      isSaved={canBookmark ? bookmarks.getIsSaved(ev) : false}
-      isBookmarkPending={
-        canBookmark ? bookmarks.isBookmarkPending(resolvedEventId) : false
-      }
-      onToggleBookmark={
-        canBookmark ? bookmarks.toggleBookmark : undefined
-      }
-    />
-  );
-};
-
-const EventDetailHeaderSlot = ({
-  ev,
-  onClose,
-  onBack,
-  t,
+  onSelectOccurrence,
+  onEdit,
   resolvedEventId,
   bookmarkController,
+  source,
+  hideShare,
 }) => {
-  if (!bookmarkController) {
-    return (
-      <EventDetailHeaderWithLocalBookmarks
+  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
+  const isSaved = canBookmark
+    ? bookmarkController.getIsSaved(ev)
+    : Boolean(ev?.isSaved);
+  const isBookmarkPending = canBookmark
+    ? bookmarkController.isBookmarkPending(resolvedEventId)
+    : false;
+  const onToggleBookmark = canBookmark
+    ? bookmarkController.toggleBookmark
+    : undefined;
+
+  return (
+    <div className="flex flex-1 min-h-0 flex-col bg-white dark:bg-[#1A1A1A]">
+      <EventDetailHeader
         ev={ev}
         onClose={onClose}
         onBack={onBack}
-        t={t}
-        resolvedEventId={resolvedEventId}
+        isSaved={isSaved}
+        isBookmarkPending={isBookmarkPending}
+        onToggleBookmark={onToggleBookmark}
       />
-    );
-  }
-  const canBookmark = ev?.isDraft !== true && Boolean(resolvedEventId);
-  return (
-    <EventDetailHeader
-      ev={ev}
-      onClose={onClose}
-      onBack={onBack}
-      isSaved={
-        canBookmark ? bookmarkController.getIsSaved(ev) : false
-      }
-      isBookmarkPending={
-        canBookmark
-          ? bookmarkController.isBookmarkPending(resolvedEventId)
-          : false
-      }
-      onToggleBookmark={
-        canBookmark ? bookmarkController.toggleBookmark : undefined
-      }
-    />
+
+      <EventDetailBody
+        ev={ev}
+        event={currentEvent}
+        isLoading={isLoading}
+        onSelectOccurrence={onSelectOccurrence}
+      />
+
+      {!(!occurrenceId && ev?.isRecurringGroup) && (
+        <EventDetailFooter
+          eventId={resolvedEventId}
+          event={ev}
+          hideShare={hideShare}
+          bookmarkController={bookmarkController}
+          source={source}
+          isSaved={isSaved}
+          onClose={onClose}
+          onEdit={onEdit}
+        />
+      )}
+    </div>
   );
 };
 
-const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) => {
+const EventDetailModalContentWithLocalBookmarks = ({ t, ...props }) => {
+  const bookmarks = useEventBookmarks({ t });
+  return <EventDetailModalContent {...props} bookmarkController={bookmarks} />;
+};
+
+const EventDetailModal = ({
+  event,
+  onClose,
+  onEventReady,
+  bookmarkController,
+  source = "discovery",
+  isSaved: isSavedProp,
+  registrationStatus: registrationStatusProp,
+  hideShare: hideShareProp = false,
+}) => {
   const { t } = useLanguage();
   const cal = t.calendar || {};
   const navigate = useNavigate();
@@ -136,13 +144,29 @@ const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) 
     skip: !actualEventId,
   });
 
-  const isLoading =
+  const needsShared = Boolean(token);
+  const needsOccurrence = Boolean(occurrenceId);
+  const needsEvent = Boolean(actualEventId);
+
+  const hasLoadedDetailData =
+    (!needsShared || Boolean(sharedData)) &&
+    (!needsOccurrence || Boolean(occurrenceDetail)) &&
+    (!needsEvent || Boolean(detail)) &&
+    (needsShared || needsOccurrence || needsEvent
+      ? Boolean(detail || occurrenceDetail || sharedData)
+      : true);
+
+  const isAnyLoading =
     isLoadingEvent ||
     isLoadingOccurrence ||
     isLoadingShared ||
     isFetchingEvent ||
     isFetchingOccurrence ||
     isFetchingShared;
+
+  const isInitialLoading = isAnyLoading && !hasLoadedDetailData;
+  const isWorkspaceSource =
+    source === "workspace" || currentEvent?.source === "workspace";
 
   let ev;
   if (occurrenceId) {
@@ -175,17 +199,101 @@ const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) 
     ev.shareLink = sharedData.shareLink;
   }
 
+  // Merge fallback saved/registration state without overriding confirmed server state.
+  const serverSaved =
+    occurrenceDetail?.isSaved !== undefined && occurrenceDetail?.isSaved !== null
+      ? Boolean(occurrenceDetail.isSaved)
+      : detail?.isSaved !== undefined && detail?.isSaved !== null
+        ? Boolean(detail.isSaved)
+        : undefined;
+
+  if (serverSaved !== undefined) {
+    ev.isSaved = serverSaved;
+  } else if (isSavedProp !== undefined) {
+    ev.isSaved = Boolean(isSavedProp);
+  } else if (
+    (isWorkspaceSource || currentEvent?.isSaved !== undefined) &&
+    currentEvent?.isSaved !== undefined
+  ) {
+    ev.isSaved = Boolean(currentEvent.isSaved);
+  }
+
+  const hasServerRegState =
+    (occurrenceDetail != null &&
+      ("isRegistered" in occurrenceDetail ||
+        "registrationStatus" in occurrenceDetail)) ||
+    (detail != null &&
+      ("isRegistered" in detail || "registrationStatus" in detail));
+
+  if (hasServerRegState) {
+    const serverIsRegistered =
+      occurrenceDetail?.isRegistered ?? detail?.isRegistered;
+    const serverRegStatus =
+      occurrenceDetail?.registrationStatus ?? detail?.registrationStatus;
+    if (serverRegStatus) {
+      ev.registrationStatus = serverRegStatus;
+      ev.isRegistered =
+        serverIsRegistered !== undefined
+          ? Boolean(serverIsRegistered)
+          : serverRegStatus === "CONFIRMED" || serverRegStatus === "WAITLISTED";
+    } else {
+      ev.isRegistered = Boolean(serverIsRegistered);
+      ev.registrationStatus = ev.isRegistered ? "CONFIRMED" : null;
+    }
+  } else if (
+    isWorkspaceSource ||
+    registrationStatusProp !== undefined ||
+    currentEvent?.registrationStatus !== undefined ||
+    currentEvent?.isRegistered !== undefined
+  ) {
+    const fallbackRegStatus =
+      registrationStatusProp !== undefined
+        ? registrationStatusProp
+        : (currentEvent?.registrationStatus ?? null);
+    const fallbackIsRegistered =
+      currentEvent?.isRegistered !== undefined
+        ? Boolean(currentEvent.isRegistered)
+        : fallbackRegStatus === "CONFIRMED" ||
+          fallbackRegStatus === "WAITLISTED";
+    ev.registrationStatus = fallbackRegStatus;
+    ev.isRegistered = fallbackIsRegistered;
+  }
+
   useEffect(() => {
-    if (!event || isLoading || !ev) return;
+    if (!event || isInitialLoading || !ev) return;
     const key = ev.occurrenceId ?? ev.eventId ?? ev.id;
     if (key == null || readyKeyRef.current === key) return;
     readyKeyRef.current = key;
     onEventReady?.(ev);
-  }, [event, isLoading, ev, onEventReady]);
+  }, [event, isInitialLoading, ev, onEventReady]);
 
   if (!event) return null;
 
   const resolvedEventId = actualEventId || eventId;
+  const contentProps = {
+    ev,
+    currentEvent,
+    occurrenceId,
+    isLoading: isInitialLoading,
+    onClose,
+    onBack: overrideEvent ? () => setOverrideEvent(null) : undefined,
+    onSelectOccurrence: (sub) => {
+      setOverrideEvent({
+        eventId: actualEventId || eventId,
+        occurrenceId: sub.id,
+        ...sub,
+      });
+    },
+    onEdit: () => {
+      navigate(`/workspace/events/create`, {
+        state: { editEvent: ev },
+      });
+      onClose();
+    },
+    resolvedEventId,
+    source: isWorkspaceSource ? "workspace" : source,
+    hideShare: hideShareProp,
+  };
 
   return (
     <Modal
@@ -196,7 +304,7 @@ const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) 
       className="max-w-4xl w-full p-0 overflow-hidden h-[92vh] sm:h-auto sm:max-h-[88vh] flex flex-col bg-white dark:bg-[#1A1A1A] rounded-none md:rounded-2xl md:border md:border-gray-200 dark:md:border-zinc-800"
       bodyClassName="flex-1 flex flex-col min-h-0 overflow-hidden p-0 m-0"
     >
-      {isLoading ? (
+      {isInitialLoading ? (
         <div className="relative flex-1 flex flex-col items-center justify-center p-10 min-h-[320px] bg-white dark:bg-[#1A1A1A]">
           <button
             type="button"
@@ -208,50 +316,16 @@ const EventDetailModal = ({ event, onClose, onEventReady, bookmarkController }) 
           </button>
           <LoadingSpinner
             className="flex flex-col items-center justify-center"
-            text={cal.loadingDetails || "Loading details..."}
+            text={cal.loadingDetails || "Đang tải chi tiết..."}
           />
         </div>
+      ) : bookmarkController ? (
+        <EventDetailModalContent
+          {...contentProps}
+          bookmarkController={bookmarkController}
+        />
       ) : (
-        <div className="flex flex-1 min-h-0 flex-col bg-white dark:bg-[#1A1A1A]">
-          <EventDetailHeaderSlot
-            ev={ev}
-            onClose={onClose}
-            onBack={
-              overrideEvent ? () => setOverrideEvent(null) : undefined
-            }
-            t={t}
-            resolvedEventId={resolvedEventId}
-            bookmarkController={bookmarkController}
-          />
-
-          <EventDetailBody
-            ev={ev}
-            event={currentEvent}
-            isLoading={isLoading}
-            onSelectOccurrence={(sub) => {
-              setOverrideEvent({
-                eventId: actualEventId || eventId,
-                occurrenceId: sub.id,
-                ...sub,
-              });
-            }}
-          />
-
-          {!(!occurrenceId && ev?.isRecurringGroup) && (
-            <EventDetailFooter
-              eventId={actualEventId || eventId}
-              event={ev}
-              hideShare={true}
-              onClose={onClose}
-              onEdit={() => {
-                navigate(`/workspace/events/create`, {
-                  state: { editEvent: ev },
-                });
-                onClose();
-              }}
-            />
-          )}
-        </div>
+        <EventDetailModalContentWithLocalBookmarks {...contentProps} t={t} />
       )}
     </Modal>
   );

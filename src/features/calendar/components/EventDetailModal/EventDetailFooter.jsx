@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Trash2, Pencil, Users } from "lucide-react";
+import { Trash2, Pencil, Users, Bookmark } from "lucide-react";
 import dayjs from "dayjs";
 import SharePopover from "./SharePopover";
 import useEventDelete from "../../hooks/useEventDelete";
@@ -24,6 +24,9 @@ const EventDetailFooter = ({
   hideAdminControls = false,
   hideShare = false,
   isCreatorOverride,
+  bookmarkController,
+  source = "discovery",
+  isSaved: isSavedProp,
 }) => {
   const { user } = useAuth();
   const location = useLocation();
@@ -31,15 +34,41 @@ const EventDetailFooter = ({
   const { openAuthModal } = useAuthModal();
   const { t } = useLanguage();
   const cal = t.calendar || {};
+  const discovery = cal.discovery || {};
   const [showParticipants, setShowParticipants] = useState(false);
 
   const isCreator = getIsCreator(user, event, isCreatorOverride);
 
-  const isRegistered = event?.isRegistered ?? false;
+  const rawRegStatus = event?.registrationStatus;
+  const isRegistered =
+    event?.isRegistered !== undefined
+      ? Boolean(event.isRegistered)
+      : rawRegStatus === "CONFIRMED" || rawRegStatus === "WAITLISTED";
   const registrationStatus =
-    event?.registrationStatus ?? (isRegistered ? "CONFIRMED" : null);
+    rawRegStatus ?? (isRegistered ? "CONFIRMED" : null);
   const isWaitlisted = registrationStatus === "WAITLISTED";
   const waitlistPosition = event?.waitlistPosition;
+
+  const resolvedEventId = eventId ?? event?.eventId ?? event?.id;
+  const resolvedIsSaved = bookmarkController?.getIsSaved
+    ? Boolean(bookmarkController.getIsSaved(event, isSavedProp))
+    : typeof isSavedProp === "boolean"
+      ? isSavedProp
+      : Boolean(event?.isSaved);
+  const isBookmarkPending =
+    bookmarkController?.isBookmarkPending && resolvedEventId
+      ? Boolean(bookmarkController.isBookmarkPending(resolvedEventId))
+      : false;
+  const showBookmarkToggle =
+    !isCreator &&
+    typeof bookmarkController?.toggleBookmark === "function" &&
+    event?.isDraft !== true &&
+    Boolean(resolvedEventId);
+  const showSavedUnregisteredBadge =
+    !isCreator && resolvedIsSaved && !isRegistered && event?.isDraft !== true;
+  const bookmarkLabel = resolvedIsSaved
+    ? discovery.unsaveEvent || cal.workspaceBookmarkRemove || "Bỏ lưu sự kiện"
+    : discovery.saveEvent || cal.workspaceBookmarkAdd || "Lưu sự kiện";
   const isPast = event?.endTime
     ? dayjs(event.endTime).isBefore(dayjs())
     : event?.startTime
@@ -122,7 +151,10 @@ const EventDetailFooter = ({
 
   return (
     <>
-      <div className="shrink-0 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A1A] px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div
+        data-source={source}
+        className="shrink-0 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#1A1A1A] px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3"
+      >
         {confirmDelete ? (
           <div className="flex flex-wrap items-center gap-2 w-full">
             {event?.isRecurring && event?.occurrenceId ? (
@@ -179,34 +211,45 @@ const EventDetailFooter = ({
                 </PillButton>
               )
             ) : (
-              <PillButton
-                onClick={handleRegister}
-                disabled={isPast}
-                loading={isProcessing}
-                loadingText={cal.processing || "Đang xử lý..."}
-                bgColor={
-                  isPast ? "#d1d5db" : isRegistered ? undefined : "#06AA3B"
-                }
-                className={`w-full sm:flex-1 min-h-[44px] sm:min-h-[40px] ${
-                  !isPast && isRegistered ? "bg-cath-red-700 rounded-full" : ""
-                } ${isPast ? "cursor-not-allowed opacity-80" : ""}`}
-              >
-                {isPast
-                  ? isRegistered
-                    ? cal.attended || "Đã tham gia"
-                    : cal.ended || "Đã kết thúc"
-                  : isWaitlisted
-                    ? (cal.waitlisted || "Danh sách chờ (#{position})").replace(
-                        "{position}",
-                        waitlistPosition ?? "",
-                      )
-                    : isRegistered
-                      ? cal.registered || "Đã đăng ký"
-                      : cal.register || "Đăng ký"}
-              </PillButton>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:flex-1 min-w-0">
+                {showSavedUnregisteredBadge && (
+                  <span
+                    data-testid="saved-unregistered-badge"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 shrink-0 self-start sm:self-center whitespace-nowrap"
+                  >
+                    <Bookmark size={14} className="fill-current shrink-0" aria-hidden="true" />
+                    <span>{cal.workspaceStatusSavedUnregistered || "Đã lưu (chưa đăng ký)"}</span>
+                  </span>
+                )}
+                <PillButton
+                  onClick={handleRegister}
+                  disabled={isPast}
+                  loading={isProcessing}
+                  loadingText={cal.processing || "Đang xử lý..."}
+                  bgColor={
+                    isPast ? "#d1d5db" : isRegistered ? undefined : "#06AA3B"
+                  }
+                  className={`w-full sm:flex-1 min-h-[44px] sm:min-h-[40px] ${
+                    !isPast && isRegistered ? "bg-cath-red-700 rounded-full" : ""
+                  } ${isPast ? "cursor-not-allowed opacity-80" : ""}`}
+                >
+                  {isPast
+                    ? isRegistered
+                      ? cal.attended || "Đã tham gia"
+                      : cal.ended || "Đã kết thúc"
+                    : isWaitlisted
+                      ? (cal.waitlisted || "Danh sách chờ (#{position})").replace(
+                          "{position}",
+                          waitlistPosition ?? "",
+                        )
+                      : isRegistered
+                        ? cal.registered || "Đã đăng ký"
+                        : cal.register || "Đăng ký"}
+                </PillButton>
+              </div>
             )}
 
-            {((isCreator && !hideAdminControls) || !hideShare) && (
+            {((isCreator && !hideAdminControls) || showBookmarkToggle || !hideShare) && (
               <div className="flex items-center justify-end gap-2 shrink-0">
                 {isCreator && !hideAdminControls && (
                   <>
@@ -239,6 +282,28 @@ const EventDetailFooter = ({
                       <Trash2 size={18} aria-hidden="true" />
                     </button>
                   </>
+                )}
+
+                {showBookmarkToggle && (
+                  <button
+                    type="button"
+                    onClick={() => bookmarkController.toggleBookmark(event, resolvedIsSaved)}
+                    disabled={isBookmarkPending}
+                    aria-pressed={resolvedIsSaved}
+                    aria-label={bookmarkLabel}
+                    title={bookmarkLabel}
+                    className={`transition-colors shrink-0 flex items-center justify-center rounded-full min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-red-accessible)] disabled:cursor-wait disabled:opacity-60 ${
+                      resolvedIsSaved
+                        ? "bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/60"
+                        : "bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-800 dark:text-neutral-200"
+                    }`}
+                  >
+                    <Bookmark
+                      size={18}
+                      aria-hidden="true"
+                      fill={resolvedIsSaved ? "currentColor" : "none"}
+                    />
+                  </button>
                 )}
 
                 {!hideShare && (

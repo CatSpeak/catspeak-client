@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react"
 import { parsePhoneData } from "@/shared/constants/countriesOptions"
+import { isProfileSectionDirty } from "../utils/profileValidation"
 
 export const useProfileState = (profileData) => {
   const [formData, setFormData] = useState({
@@ -22,6 +23,12 @@ export const useProfileState = (profileData) => {
   const [editingField, setEditingField] = useState(null)
   const [errors, setErrors] = useState({})
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false)
+
+  const isSectionDirty = (section, idFiles) =>
+    isProfileSectionDirty(section, formData, profileData, parsePhoneData, idFiles)
+  const isDirty = editingField
+    ? isProfileSectionDirty(editingField, formData, profileData, parsePhoneData)
+    : false
 
   useEffect(() => {
     if (profileData) {
@@ -95,6 +102,8 @@ export const useProfileState = (profileData) => {
     handleEdit,
     handleCancel,
     handleChange,
-    parsePhoneData
+    parsePhoneData,
+    isSectionDirty,
+    isDirty,
   }
 }

@@ -39,6 +39,8 @@ const DockButton = ({ to, onClick, icon: Icon, label, isActive, activeSection })
     <Link
       to={to}
       onClick={onClick}
+      title={label}
+      aria-label={label}
       className={`w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer outline-none relative ${
         isActive
           ? "text-cath-red-700 dark:text-white"

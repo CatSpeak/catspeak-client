@@ -1,7 +1,13 @@
 import React, { useState } from "react"
 import { useDispatch } from "react-redux"
 import { useNavigate } from "react-router-dom"
-import { Eye, EyeOff, Info } from "lucide-react"
+import { Info } from "lucide-react"
+import PasswordToggleButton from "@/shared/components/ui/inputs/PasswordToggleButton"
+import TextInput from "@/shared/components/ui/inputs/TextInput"
+import {
+  SETTINGS_INPUT_BASE,
+  SETTINGS_LABEL_TEXT,
+} from "@/shared/constants/settingsTokens"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
   useRequestEmailChangeOtpMutation,
@@ -166,16 +172,19 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
     >
       <div className="flex flex-col gap-[18px]">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+          <span className={SETTINGS_LABEL_TEXT}>
             {ins.contactCurrentEmail || "Email hiện tại"}
           </span>
           <div className={readonlyFieldClass}>{currentEmail || "—"}</div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#101828] dark:text-white">
+          <label
+            htmlFor={isVerifyStep ? undefined : "contact-new-email"}
+            className={SETTINGS_LABEL_TEXT}
+          >
             {ins.contactNewEmail || "Email mới"}
-          </span>
+          </label>
           {isVerifyStep ? (
             <>
               <div className={readonlyFieldClass}>{pendingEmail}</div>
@@ -185,7 +194,8 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
             </>
           ) : (
             <>
-              <input
+              <TextInput
+                id="contact-new-email"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -196,44 +206,39 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
                   setNewEmail(event.target.value)
                   setValueError("")
                 }}
-                className={`h-11 w-full rounded-[7px] border bg-white px-3.5 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#242424] dark:text-white dark:placeholder:text-neutral-500 dark:hover:bg-[#2C2C2C] dark:focus:border-red-400 ${
-                  shownValueError
-                    ? "border-red-500 dark:border-red-400"
-                    : "border-[#D0D5DD] dark:border-[#3F3F3F]"
-                }`}
+                focusVariant="settings"
+                error={shownValueError || undefined}
               />
-              {shownValueError && (
-                <p className="text-xs text-red-500 dark:text-red-400">
-                  {shownValueError}
-                </p>
-              )}
             </>
           )}
         </div>
 
         {!isVerifyStep && (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-[#101828] dark:text-white">
+            <label
+              htmlFor="contact-current-password"
+              className={SETTINGS_LABEL_TEXT}
+            >
               {ins.contactCurrentPassword || "Mật khẩu hiện tại"}
-            </span>
+            </label>
             <div className="relative">
               <input
+                id="contact-current-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={currentPassword}
                 disabled={isRequesting}
                 placeholder={ins.contactCurrentPasswordPlaceholder || "Nhập mật khẩu hiện tại..."}
                 onChange={(event) => setCurrentPassword(event.target.value)}
-                className="h-11 w-full rounded-[7px] border border-[#D0D5DD] bg-white px-3.5 pr-11 text-[13px] text-[#101828] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#990011] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#3F3F3F] dark:bg-[#242424] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-red-400"
+                className={`${SETTINGS_INPUT_BASE} pr-12`}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#667085] dark:text-neutral-400"
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <PasswordToggleButton
+                visible={showPassword}
+                onToggle={() => setShowPassword((prev) => !prev)}
+                disabled={isRequesting}
+                iconSize={18}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2"
+              />
             </div>
             <ContactHelper>
               {ins.contactCurrentPasswordHint ||
@@ -252,10 +257,11 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
             </ContactHelper>
 
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-semibold text-[#101828] dark:text-white">
+              <label htmlFor="contact-email-otp" className={SETTINGS_LABEL_TEXT}>
                 {ins.contactOtpLabel || "Nhập mã xác thực"}
-              </span>
+              </label>
               <OtpCodeInput
+                id="contact-email-otp"
                 value={otp}
                 onChange={(next) => {
                   setOtp(next)
@@ -285,7 +291,7 @@ const ChangeEmailDrawer = ({ open, onClose, currentEmail, t }) => {
                 type="button"
                 onClick={handleResend}
                 disabled={isCoolingDown || isRequesting}
-                className={`self-start text-[11px] font-semibold transition-colors ${
+                className={`self-start inline-flex items-center min-h-[44px] sm:min-h-[40px] text-[11px] font-semibold transition-colors ${
                   isCoolingDown
                     ? "cursor-not-allowed text-[#98A2B3] dark:text-neutral-500"
                     : "text-[#F52235] hover:underline dark:text-red-400"

@@ -1,9 +1,10 @@
 import { MicOff, VideoOff, MonitorUp, Hand, Pin } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
-import { useState, useEffect, useRef, useReducer, useMemo } from "react"
+import IconButton from "@/shared/components/ui/buttons/IconButton"
+import React, { useEffect, useRef, useReducer, useMemo, useContext } from "react"
 import { useIsSpeaking } from "@livekit/components-react"
 import { Track, ParticipantEvent, TrackEvent } from "livekit-client"
-import { motion } from "framer-motion"
+import { motion as Motion } from "framer-motion"
 
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import {
@@ -16,9 +17,9 @@ import {
 } from "@/features/video-call/utils/videoTileClass"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
 import { useLanguage } from "@/shared/context/LanguageContext"
-
-import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
-import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
+import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
+import NetworkQualityBadge from "./NetworkQualityBadge"
 
 /**
  * Renders a single participant's video tile using LiveKit.
@@ -27,19 +28,23 @@ import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
  * renegotiated (e.g. during screen-share) the audio/video elements
  * are re-attached to the current, live track objects.
  *
- * @param {{ participant: import('livekit-client').Participant }} props
+ * Memoized and isolated from GlobalVideoCallContext so unrelated call state
+ * updates never re-render every tile.
  */
-const VideoTileInner = ({ participant, onClick, compact = false }) => {
+const VideoTileInner = ({
+  participant,
+  onClick,
+  compact = false,
+  quality,
+  isPinned: isPinnedProp,
+  onTogglePin,
+}) => {
   const { t } = useLanguage()
   const isSpeaking = useIsSpeaking(participant)
-  const {
-    room,
-    user,
-    isHost: isHostFromContext,
-    pinnedParticipantId,
-    setPinnedParticipantId,
-  } = useVideoCallContext()
-  const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+  const effectiveQuality = useParticipantConnectionQuality(participant, quality)
+  const pinContext = useContext(VideoTilePinContext)
+  const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
+  const setPinnedParticipantId = pinContext?.setPinnedParticipantId
 
   // Force re-render whenever tracks change on this participant so that
   // getTrackPublication() returns the latest track references.
@@ -147,12 +152,18 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
   // (useSubscriptionPolicy) and the spotlight order. Toggled on hover.
   const pinKey = participant.identity ?? meta?.accountId ?? null
   const isPinned =
-    pinnedParticipantId != null &&
-    pinKey != null &&
-    String(pinnedParticipantId) === String(pinKey)
+    isPinnedProp !== undefined
+      ? Boolean(isPinnedProp)
+      : pinnedParticipantId != null &&
+        pinKey != null &&
+        String(pinnedParticipantId) === String(pinKey)
   const handleTogglePin = (event) => {
     event.stopPropagation()
-    setPinnedParticipantId?.(isPinned ? null : pinKey)
+    if (typeof onTogglePin === "function") {
+      onTogglePin(pinKey, isPinned)
+    } else {
+      setPinnedParticipantId?.(isPinned ? null : pinKey)
+    }
   }
   const pinLabel = isPinned
     ? t?.rooms?.videoCall?.videoTile?.unpin || "Unpin"
@@ -181,9 +192,7 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
     }
   })()
   const isVideoVisible =
-    webcamOn &&
-    (!!cameraTrack || participant.isMockCamera) &&
-    (isLocal ? isTrackLive || !!cameraTrack : true)
+    webcamOn && !!cameraTrack && (isLocal ? isTrackLive || !!cameraTrack : true)
 
   const videoRef = useRef(null)
 
@@ -260,20 +269,38 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
     >
       {/* Desktop hover Pin */}
       {!isLocal && !compact && (
-        <button
-          type="button"
+        <IconButton
+          variant={isPinned ? "primary" : "overlay"}
+          size="sm"
           onClick={handleTogglePin}
           title={pinLabel}
           aria-label={pinLabel}
           aria-pressed={isPinned}
-          className={`absolute right-2 top-2 z-30 hidden md:flex h-8 w-8 items-center justify-center rounded-full border border-white/30 backdrop-blur-sm transition-opacity duration-150 focus-visible:opacity-100 ${
-            isPinned
-              ? "bg-[#3D9E60] text-white opacity-100"
-              : "bg-black/40 text-white opacity-0 group-hover:opacity-100 hover:bg-black/60"
+          className={`absolute right-1 top-1 z-30 hidden md:inline-flex focus-visible:opacity-100 ${
+            isPinned ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           }`}
         >
-          <Pin size={16} className={isPinned ? "fill-current" : ""} />
-        </button>
+          <Pin className={isPinned ? "fill-current" : ""} aria-hidden="true" />
+        </IconButton>
+      )}
+
+      {/* Raised Hand Icon */}
+      {isHandRaised && (
+        <div className="absolute left-2 top-2 z-20 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-none">
+          <Motion.div
+            animate={{ rotate: [0, 20, -10, 20, -10, 0] }}
+            transition={{
+              repeat: Infinity,
+              duration: 1.5,
+              ease: "easeInOut",
+              repeatDelay: 1,
+            }}
+            style={{ originX: 0.7, originY: 0.7 }}
+            className="flex flex-shrink-0 items-center justify-center"
+          >
+            <Hand />
+          </Motion.div>
+        </div>
       )}
 
       {/* Speaking Indicator Overlay */}
@@ -285,31 +312,17 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
         }`}
       />
 
-      {/* Video element for real camera track OR Mock Camera Preview */}
+      {/* Video element for camera track */}
       {isVideoVisible ? (
-        participant.isMockCamera && !cameraTrack ? (
-          <div className="relative h-full w-full bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 flex flex-col items-center justify-center p-4 select-none">
-            <Avatar
-              src={avatarUrl}
-              name={displayName}
-              size="lg"
-              theme={theme}
-            />
-            <span className="mt-2 text-[10px] font-semibold text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded-full border border-indigo-500/30 backdrop-blur-sm animate-pulse">
-              🎥 Camera (Mock)
-            </span>
-          </div>
-        ) : (
-          <video
-            autoPlay
-            playsInline
-            muted={isLocal}
-            ref={videoRef}
-            className={`h-full w-full object-cover ${
-              isVideoVisible ? "block" : "hidden"
-            } ${isLocal ? "transform -scale-x-100" : ""}`}
-          />
-        )
+        <video
+          autoPlay
+          playsInline
+          muted={isLocal}
+          ref={videoRef}
+          className={`h-full w-full object-cover ${
+            isVideoVisible ? "block" : "hidden"
+          } ${isLocal ? "transform -scale-x-100" : ""}`}
+        />
       ) : null}
 
       {/* Avatar fallback when no video */}
@@ -366,34 +379,23 @@ const VideoTileInner = ({ participant, onClick, compact = false }) => {
             {isLocal &&
               (t.rooms?.videoCall?.participantList?.youSuffix || "(You)")}
           </div>
-        </div>
 
-        {/* Raised Hand Icon */}
-        {isHandRaised && (
-          <div className="flex shrink-0 h-10 w-10 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-auto">
-            <motion.div
-              animate={{ rotate: [0, 20, -10, 20, -10, 0] }}
-              transition={{
-                repeat: Infinity,
-                duration: 1.5,
-                ease: "easeInOut",
-                repeatDelay: 1,
-              }}
-              style={{ originX: 0.7, originY: 0.7 }}
-              className="flex flex-shrink-0 items-center justify-center"
-            >
-              <Hand />
-            </motion.div>
-          </div>
-        )}
+          <NetworkQualityBadge
+            quality={effectiveQuality}
+            participantName={displayName}
+            className="ml-0.5"
+          />
+        </div>
       </div>
     </div>
   )
 }
 
-const VideoTile = (props) => {
+const MemoizedVideoTileInner = React.memo(VideoTileInner)
+
+const VideoTile = React.memo((props) => {
   if (!props?.participant) return null
-  return <VideoTileInner {...props} />
-}
+  return <MemoizedVideoTileInner {...props} />
+})
 
 export default VideoTile

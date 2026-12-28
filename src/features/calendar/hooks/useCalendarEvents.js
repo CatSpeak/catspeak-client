@@ -9,8 +9,63 @@ import {
 import { useRoleOverride } from '@/features/courses/components/RoleSwitcher'
 import { useLanguage } from '@/shared/context/LanguageContext'
 import { useTimezone } from '@/shared/hooks/useTimezone'
-import { DEFAULT_FILTERS } from '../data/calendarConstants'
+import { DEFAULT_FILTERS, EVENT_TYPE_KEYS } from '../data/calendarConstants'
 import { buildAllEvents } from '../utils/eventMappers'
+
+const buildSessionLookup = (teacherScheduleSessions, studentScheduleSessions) => {
+  const map = new Map()
+  const indexList = (sessions, prefix) => {
+    if (!Array.isArray(sessions?.data)) return
+    sessions.data.forEach((session, index) => {
+      if (!session) return
+      const key = `${prefix}-${session.id || session.class?.id || `idx-${index}`}-${session.sessionNumber}`
+      if (!map.has(key)) {
+        map.set(key, session)
+      }
+    })
+  }
+  indexList(teacherScheduleSessions, 'teaching')
+  indexList(studentScheduleSessions, 'student')
+  return map
+}
+
+const enrichScheduleEvents = (events, teacherScheduleSessions, studentScheduleSessions) => {
+  if (!Array.isArray(events)) return []
+  const sessionById = buildSessionLookup(teacherScheduleSessions, studentScheduleSessions)
+
+  return events.map((ev) => {
+    if (
+      ev?.eventType !== EVENT_TYPE_KEYS.TEACHING_SCHEDULE &&
+      ev?.eventType !== EVENT_TYPE_KEYS.STUDENT_SCHEDULE
+    ) {
+      return ev
+    }
+    const raw = sessionById.get(ev.id)
+    const rawStartTime = raw?.rawStartTime ?? ev.rawStartTime ?? ev.startTime ?? null
+    const rawEndTime = raw?.rawEndTime ?? ev.rawEndTime ?? ev.endTime ?? null
+    const sessionId = raw?.sessionId ?? raw?.id ?? ev.sessionId ?? null
+    const classId = ev.classId ?? raw?.class?.id ?? raw?.classId ?? null
+    const className = raw?.class?.name ?? raw?.className ?? ev.className ?? ev.title ?? ''
+    const status = raw?.status ?? ev.status ?? raw?.class?.status ?? null
+    const isCancelled = Boolean(
+      raw?.isCancelled === true ||
+      ev.isCancelled === true ||
+      String(status || '').toUpperCase() === 'CANCELLED'
+    )
+
+    return {
+      ...ev,
+      classId,
+      sessionId,
+      className,
+      title: ev.title || className,
+      rawStartTime,
+      rawEndTime,
+      status,
+      isCancelled,
+    }
+  })
+}
 
 /**
  * Custom hook that fetches, normalizes, filters, and derives calendar event data.
@@ -67,7 +122,7 @@ const useCalendarEvents = ({ currentDate, selectedDate, selectedDateStr, activeF
 
   // Normalize all API data into a flat event array
   const allEvents = useMemo(() => {
-    return buildAllEvents(
+    const built = buildAllEvents(
       {
         teacherScheduleSessions,
         studentScheduleSessions,
@@ -78,6 +133,7 @@ const useCalendarEvents = ({ currentDate, selectedDate, selectedDateStr, activeF
       },
       t
     )
+    return enrichScheduleEvents(built, teacherScheduleSessions, studentScheduleSessions)
   }, [
     teacherScheduleSessions,
     studentScheduleSessions,

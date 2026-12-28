@@ -1058,7 +1058,47 @@ export default {
     avatarDesc2: "最大サイズ5MB",
     editClass: "クラスを編集",
     scheduleLocked: "このクラスの授業スケジュールは変更できません。",
+    cannotChangeScheduleDirectly:
+      "すでに登録済みの生徒がいるため、スケジュールを直接変更できません。クラス詳細ページから各セッションを個別に調整してください。",
+    scheduleLockedNote:
+      "登録済みの生徒がいるか開講中のため、スケジュール・開始日・回数・言語はロックされています。",
+    enrollmentDateLockedNote:
+      "開講中のため、受付期間はロックされています。",
+    languageLocked:
+      "登録済みの生徒がいるか開講中のため、指導言語は変更できません。",
     levelsLocked: "このクラスのレベルは変更できません。",
+    totalSessionsLocked:
+      "登録済みの生徒がいるか開講中のため、総セッション数は変更できません。",
+    cannotChangeStartDate:
+      "登録済みの生徒がいるか開講中のため、開始日は変更できません。",
+    cannotChangeEnrollmentDate:
+      "開講中のため、受付期間は変更できません。",
+    cannotChangeCourse:
+      "クラス作成後に所属コースを変更することはできません。",
+    courseInheritanceViolation:
+      "クラスの言語は所属コースの言語と一致する必要があります。",
+    capacityBelowEnrolled:
+      "定員は登録済みの生徒数未満にできません。",
+    slotHoldViolation:
+      "定員は登録済みおよび決済保留中の合計枠数未満にできません。",
+    slotTierViolation:
+      "別の開講手数料ティアに定員を変更することはできません。現在のティア内で選択してください。",
+    capacityTierHint:
+      "現在のティアで許可される定員：{{min}}〜{{max}}名。",
+    capacityTierMinOnlyHint:
+      "許可される最小定員：{{min}}名。",
+    classArchived:
+      "このクラスは終了またはアーカイブされているため編集できません。",
+    archivedClassBanner:
+      "このクラスは終了またはアーカイブされています。変更を保存できません。",
+    invalidTuitionFee:
+      "受講料が無効か、最低金額を下回っています。",
+    invalidTimezone: "タイムゾーンが無効です。設定を確認してください。",
+    courseNotFound: "選択したコースが見つかりません。",
+    classNotFound: "クラスが見つかりません。",
+    forbiddenAction: "この操作を実行する権限がありません。",
+    rateLimitExceeded:
+      "操作が多すぎます。しばらく待ってから再試行してください。",
     priceLocked:
       "生徒がすでに登録または支払い済みのため、受講料を変更できません！",
     priceLockedNote:
@@ -1117,7 +1157,7 @@ export default {
     noResults: "クラスが見つかりません。",
   },
   student: {
-    verifiedTeacher: "認証済み講師",
+    verifiedTeacher: "本人確認済み",
     noClassesBadge: "クラス未定 / 近日開講",
     teacherPreviewNotice: "講師としてこのクラスをプレビューしています。一部の受講者向け操作は制限される場合があります。",
     teacherReviews: "{{count}} 件のレビュー",
@@ -1184,6 +1224,7 @@ export default {
     sortRating: "評価が高い順",
     sortStudents: "受講生が多い順",
     sortNewest: "新着順",
+    sortTrustScore: "信頼スコアが高い順",
     reviewsCount: "({{count}}件のレビュー)",
     noReviews: "レビューはまだありません",
     studentsCount: "{{count}}人の受講生",
@@ -1194,7 +1235,7 @@ export default {
     noTeachersFound: "講師が見つかりません",
     noTeachersFoundDesc: "検索キーワードや科目のフィルターを変更してみてください。",
     defaultTeacherHeadline: "語学講師",
-    verifiedBadge: "Cat Speak 認証講師",
+    verifiedBadge: "本人確認済み",
     sendMessage: "メッセージを送る",
     follow: "フォロー",
     following: "フォロー中",
@@ -2849,7 +2890,7 @@ export default {
     teachingLanguageRole: "{{language}}講師",
     teachingExperienceDuration: "経験{{years}}年",
     teachingExperienceDurationSingular: "経験{{years}}年",
-    verifiedTeacher: "CatSpeak認定講師",
+    verifiedTeacher: "本人確認済み",
     defaultTeacherTitle: "上級言語講師",
     defaultTeacherBio:
       "国際言語コミュニケーショントレーニングを専門とする経験豊富な講師。全国で8年以上の法人・学生向けの指導経験。",

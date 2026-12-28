@@ -6,13 +6,14 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 }))
 
 import AccountSettingsForm from "./AccountSettingsForm"
+import AccountSecuritySection from "./AccountSecuritySection"
 
 const baseProps = {
   formData: {
     phonePrefix: "+84",
     fullName: "Nguyen Van A",
     email: "a@example.com",
-    phone: "912217479",
+    phoneNumber: "0912217479",
     dateOfBirth: "",
     bio: "",
   },
@@ -53,6 +54,28 @@ describe("Personal Bio (Q2): textarea, counter and validation UI", () => {
     )
   })
 
+  it("counts bio length using trimmed characters and flags 301 trimmed chars", () => {
+    const paddedShortHtml = renderToStaticMarkup(
+      <AccountSettingsForm
+        {...baseProps}
+        editingField="personalInfo"
+        formData={{ ...baseProps.formData, bio: "  hello  " }}
+      />,
+    )
+    expect(paddedShortHtml).toContain("5/300")
+    expect(paddedShortHtml).not.toContain("text-red-500")
+
+    const paddedLimitHtml = renderToStaticMarkup(
+      <AccountSettingsForm
+        {...baseProps}
+        editingField="personalInfo"
+        formData={{ ...baseProps.formData, bio: `  ${"x".repeat(300)}  ` }}
+      />,
+    )
+    expect(paddedLimitHtml).toContain("300/300")
+    expect(paddedLimitHtml).not.toContain("text-red-500")
+  })
+
   it("marks the counter red and shows the inline error above 300 characters", () => {
     const html = renderToStaticMarkup(
       <AccountSettingsForm
@@ -70,9 +93,15 @@ describe("Personal Bio (Q2): textarea, counter and validation UI", () => {
     )
   })
 
-  it("disables the bio field until personal info is being edited", () => {
-    const html = renderToStaticMarkup(<AccountSettingsForm {...baseProps} />)
-    expect(html).toMatch(/<textarea[^>]*name="bio"[^>]*disabled/)
+  it("renders bio as read-only text until personal info is being edited", () => {
+    const readHtml = renderToStaticMarkup(<AccountSettingsForm {...baseProps} />)
+    expect(readHtml).not.toContain('name="bio"')
+
+    const editHtml = renderToStaticMarkup(
+      <AccountSettingsForm {...baseProps} editingField="personalInfo" />,
+    )
+    expect(editHtml).toMatch(/<textarea[^>]*name="bio"/)
+    expect(editHtml).not.toMatch(/<textarea[^>]*name="bio"[^>]*\sdisabled=/)
   })
 
   it("asks for the current password in the security editor (F17)", () => {
@@ -82,5 +111,52 @@ describe("Personal Bio (Q2): textarea, counter and validation UI", () => {
 
     expect(html).toContain('name="currentPassword"')
     expect(html).toContain('type="password"')
+  })
+})
+
+describe("AccountSecuritySection: Contact & Verification badges", () => {
+  it("renders default Vietnamese title and verified/linked badges", () => {
+    const html = renderToStaticMarkup(
+      <AccountSecuritySection
+        {...baseProps}
+        profileData={{
+          email: "a@example.com",
+          isEmailVerified: true,
+          phoneNumber: "+84912217479",
+        }}
+      />,
+    )
+
+    expect(html).toContain("Liên hệ &amp; Xác minh")
+    expect(html).toContain("Đã xác thực")
+    expect(html).toContain("Đã liên kết")
+  })
+
+  it("renders localized English title and unverified/not-added badges", () => {
+    const html = renderToStaticMarkup(
+      <AccountSecuritySection
+        {...baseProps}
+        profileData={{
+          email: "a@example.com",
+          isEmailVerified: false,
+          phoneNumber: "",
+        }}
+        t={{
+          profile: {
+            personalInfo: {
+              contactAndVerification: "Contact & Verification",
+              emailVerified: "Verified",
+              emailUnverified: "Unverified",
+              phoneLinked: "Linked",
+              phoneNotAdded: "Not added",
+            },
+          },
+        }}
+      />,
+    )
+
+    expect(html).toContain("Contact &amp; Verification")
+    expect(html).toContain("Unverified")
+    expect(html).toContain("Not added")
   })
 })

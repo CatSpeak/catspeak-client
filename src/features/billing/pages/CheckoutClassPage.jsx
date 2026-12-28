@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useRef, useState } from "react"
 import ClassInfoSection from "../checkout-class/components/ClassInfoSection"
 import LearnerSection from "../checkout-class/components/LearnerSection"
 import CheckoutVouchers from "../checkout-class/components/CheckoutVouchers"
@@ -121,6 +121,49 @@ const CheckoutClassPage = () => {
       })
     }
   }, [currentUser, tc.fallbackName])
+
+  const learnerIdsAppliedRef = useRef(false)
+
+  useEffect(() => {
+    if (learnerIdsAppliedRef.current) return
+    if (!isFriendsSuccess || isFriendsFetching) return
+
+    learnerIdsAppliedRef.current = true
+
+    const raw = new URLSearchParams(location.search).get("learnerIds")
+    if (!raw) return
+
+    const requestedIds = [
+      ...new Set(
+        raw
+          .split(",")
+          .map((value) => Number(value.trim()))
+          .filter((value) => Number.isSafeInteger(value) && value > 0),
+      ),
+    ].filter((id) => String(id) !== String(currentAccountId))
+
+    const getFriendAccountId = (friend) => Number(friend?.accountId ?? friend?.id ?? friend?.userId)
+
+    const picked = requestedIds
+      .map((id) => friendsList.find((friend) => getFriendAccountId(friend) === id))
+      .filter(Boolean)
+
+    if (picked.length === 0) return
+
+    setLearners((prev) => {
+      const existing = new Set(prev.map((learner) => String(learner.id)))
+      const toAdd = picked
+        .filter((friend) => !existing.has(String(getFriendAccountId(friend))))
+        .map((friend) => ({
+          id: getFriendAccountId(friend),
+          name: friend.displayName || friend.fullName || friend.name || friend.username || "",
+          avatarImageUrl: friend.avatarImageUrl || "",
+          email: friend.maskedEmail || friend.email || "",
+          isPayer: false,
+        }))
+      return [...prev, ...toAdd]
+    })
+  }, [isFriendsSuccess, isFriendsFetching, friendsList, location.search, currentAccountId])
 
   const [selectedVouchers, setSelectedVouchers] = useState([])
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false)
@@ -409,6 +452,8 @@ const CheckoutClassPage = () => {
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
+        const isAppClient = new URLSearchParams(location.search).get("client") === "app"
+        const appResultBase = `${window.location.origin}/billing/result?client=app`
         const result = await checkout({
           idempotencyKey,
           paymentType: "ClassEnrollment",
@@ -420,8 +465,8 @@ const CheckoutClassPage = () => {
           expectedTotalDiscountVnd,
           confirmScheduleConflict,
           pendingClassData: "",
-          returnUrl: `${window.location.origin}/workspace/learning/class/${classId}`,
-          cancelUrl: window.location.origin + window.location.pathname,
+          returnUrl: isAppClient ? appResultBase : `${window.location.origin}/workspace/learning/class/${classId}`,
+          cancelUrl: isAppClient ? `${appResultBase}&cancel=true` : window.location.origin + window.location.pathname,
           planId: 0,
         }).unwrap()
 
@@ -440,6 +485,8 @@ const CheckoutClassPage = () => {
             tc.redirecting || "Đang chuyển hướng đến trang thanh toán...",
           )
           window.location.assign(checkoutUrl)
+        } else if (isAppClient) {
+          navigate("/billing/result?client=app&free=1")  
         } else {
           toast.success(tc.paymentSuccess)
           navigate(`/workspace/learning/class/${classId}`)

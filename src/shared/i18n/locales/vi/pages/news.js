@@ -23,6 +23,9 @@ export default {
   },
   newsDetail: {
     back: "Quay lại",
+    sharedThisPost: "đã chia sẻ bài viết này",
+    originalPost: "Bài viết gốc",
+    sharedPostFallback: "Bài viết được chia sẻ",
     views: "lượt xem",
     view: "lượt xem",
     reactions: "lượt tương tác",

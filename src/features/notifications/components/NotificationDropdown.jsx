@@ -3,6 +3,7 @@ import { ArrowLeft, Bell } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { getNotificationType } from "../config/notificationTypeConfig"
+import { sanitizeSafeRelativePath } from "@/store/api/teacherTrustApi"
 
 const NotificationDropdown = ({ onClose, isMobile, notifications, unreadCount, markAsRead, markAllAsRead }) => {
   const { t } = useLanguage()
@@ -10,7 +11,8 @@ const NotificationDropdown = ({ onClose, isMobile, notifications, unreadCount, m
 
   const handleClickItem = async (n) => {
     if (!n.isRead) await markAsRead(n.id)
-    if (n.resolvedUrl) window.location.href = n.resolvedUrl
+    const safeUrl = sanitizeSafeRelativePath(n.resolvedUrl, null)
+    if (safeUrl) window.location.assign(safeUrl)
   }
 
   const getIcon = (n) => {

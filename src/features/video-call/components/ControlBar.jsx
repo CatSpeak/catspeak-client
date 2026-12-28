@@ -23,6 +23,7 @@ import {
   isBreakoutSupported,
   isRoomHost,
 } from "@/features/video-call/utils/roomTypeHelpers"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import {
   normalizeCoHost,
   hasCoHostPermission,
@@ -73,6 +74,7 @@ const VideoCallControlBar = () => {
     user,
     isAISession,
     isHost: isHostFromContext,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     isVoiceRestricted,
     // RC-11: mobile chat toggle + unread badge
@@ -89,19 +91,17 @@ const VideoCallControlBar = () => {
     skip: !parentSessionId,
   })
 
+  // Canonical positive-integer apiRoomId so class rooms ("class-42") never
+  // hit numeric room-governance endpoints or split the RTK Query cache.
+  const apiRoomId =
+    resolveNumericRoomId(contextApiRoomId, roomId) ??
+    resolveNumericRoomId(room?.id)
+
   // Ticket 02: gate tự bật mic — khi tắt, học viên đang mute không tự bật lại được.
   // Host/co-host vẫn bật giùm được (qua popover + MUTE_PARTICIPANT muted=false).
-  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
+  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
-  // Ticket 01: policy comes from the room-state cache (single store). The
-  // cache key must be the canonical positive-integer apiRoomId so class rooms
-  // ("class-42") and string ids never split the cache. The context `id` is the
-  // canonical numeric id, so prefer it over room.id.
-  const rawRoomId = roomId ?? room?.id
-  const numericRoomId = Number(rawRoomId)
-  const apiRoomId =
-    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
   const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
     skip: !apiRoomId,
   })
@@ -193,9 +193,10 @@ const VideoCallControlBar = () => {
   }
 
   return (
-    <div className="relative flex w-full shrink-0 items-center justify-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 min-h-[56px] h-[calc(56px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] md:pb-0 border-t border-border dark:border-darkBorder">
-      {/* Centered call controls across the entire bar width */}
-      <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+    <div className="relative flex h-16 w-full shrink-0 items-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))]">
+      <div className="relative flex min-h-[48px] w-full items-center justify-center">
+        {/* Centered call controls across the entire bar width */}
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2">
         <IconButton
           variant={micOn ? "controlActive" : "control"}
           disabled={isTogglingMic || isMicLocked}
@@ -347,9 +348,10 @@ const VideoCallControlBar = () => {
         </IconButton>
       </div>
 
-      {/* Docked right-side controls on tablets, laptops, and desktops */}
-      <div className="absolute right-4 top-1/2 -translate-y-1/2 hidden md:flex items-center">
-        <RightSideControls className="gap-2" />
+        {/* Docked right-side controls on tablets, laptops, and desktops */}
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 hidden md:flex items-center">
+          <RightSideControls className="gap-2" />
+        </div>
       </div>
 
       {showStopModal && (

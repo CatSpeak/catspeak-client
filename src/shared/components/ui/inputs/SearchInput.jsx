@@ -3,6 +3,7 @@ import { Search, X, Loader2 } from "lucide-react"
 import { AnimatePresence, motion as Motion } from "framer-motion"
 import { M3_MOTION } from "@/shared/constants/motion"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 const SearchInput = ({
   value,
@@ -13,6 +14,7 @@ const SearchInput = ({
   placeholder = "Search...",
   animatePlaceholder = false,
   searchLabel = "Search",
+  clearLabel,
   className = "",
   inputClassName = "",
   buttonClassName = "",
@@ -28,6 +30,9 @@ const SearchInput = ({
   id,
   disabled = false,
 }) => {
+  const { t } = useLanguage()
+  const resolvedClearLabel =
+    clearLabel || t?.common?.clearSearch || "Clear search"
   const localRef = useRef(null)
   const resolvedRef = inputRef || localRef
 
@@ -121,7 +126,7 @@ const SearchInput = ({
           size="sm"
           className="mr-1 shrink-0"
           innerClassName={buttonClassName}
-          aria-label="Clear search"
+          aria-label={resolvedClearLabel}
         >
           <X className="w-5 h-5 text-gray-500 hover:text-gray-700 dark:text-[#AAAAAA] dark:hover:text-white" />
         </IconButton>

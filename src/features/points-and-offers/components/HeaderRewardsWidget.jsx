@@ -23,6 +23,20 @@ function formatShortDayMonth(dateValue) {
   return `${day}/${month}`
 }
 
+function formatCompactBalance(value, locale) {
+  if (!Number.isFinite(value) || Math.abs(value) < 10000) {
+    return value.toLocaleString(locale)
+  }
+  try {
+    return new Intl.NumberFormat(locale, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value)
+  } catch {
+    return `${Math.floor(value / 1000)}k`
+  }
+}
+
 function detectTouchOrNarrowViewport() {
   if (typeof window === "undefined") return false
   const hoverNone =
@@ -87,6 +101,7 @@ const HeaderRewardsWidget = () => {
 
   const balance = Number(overviewData?.balance ?? 0)
   const formattedBalance = balance.toLocaleString(numberLocale)
+  const compactBalance = formatCompactBalance(balance, numberLocale)
   const guestLabel = hr.guestLabel || "Nhận quà ngay"
   const coinLabel = (hr.coinLabel || "{{count}} coin").replace(
     "{{count}}",
@@ -179,16 +194,16 @@ const HeaderRewardsWidget = () => {
           ? `${hr.buttonAriaLabel || "Điểm thưởng & Ưu đãi"}: ${coinLabel}`
           : hr.buttonAriaLabel || guestLabel
       }
-      className="bg-[#FFD400] hover:bg-[#F5C800] text-[#1A1A1A] font-semibold rounded-full h-9 px-2.5 md:px-3.5 flex items-center gap-1.5 text-xs md:text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40"
+      className="bg-[#FFD400] hover:bg-[#F5C800] text-[#1A1A1A] font-semibold rounded-full min-h-[44px] sm:min-h-0 sm:h-9 px-2 sm:px-2.5 md:px-3.5 flex items-center gap-1 sm:gap-1.5 text-xs md:text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011]/40"
     >
       <Gift size={16} className="shrink-0" aria-hidden="true" />
       {isAuthenticated ? (
         <>
-          <span className="md:hidden">{formattedBalance}</span>
+          <span className="md:hidden">{compactBalance}</span>
           <span className="hidden md:inline">{coinLabel}</span>
         </>
       ) : (
-        <span className="hidden md:inline">{guestLabel}</span>
+        <span className="hidden lg:inline">{guestLabel}</span>
       )}
     </button>
   )

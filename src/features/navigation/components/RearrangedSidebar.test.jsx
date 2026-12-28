@@ -187,11 +187,14 @@ describe("BA-TASK-04 desktop workspace groups", () => {
       "Quản lý voucher",
       "Thống kê",
       "Góc tự học",
-      "Lịch học",
       "Sự kiện của tôi",
     ]) {
       expect(findLink(label), label).toBeTruthy()
     }
+    expect(
+      findLink("Sự kiện của tôi").querySelector('[data-testid="nav-indicator"]'),
+    ).not.toBeNull()
+    expect(findLink("Lịch học")).toBeUndefined()
     expect(findLink("Ngân hà từ vựng")).toBeUndefined()
   })
 

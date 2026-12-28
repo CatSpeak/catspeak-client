@@ -90,7 +90,6 @@ const TabContent = ({
           animate="center"
           exit="exit"
           transition={effectiveTransition}
-          style={{ willChange: "transform" }}
           className={className}
           {...rest}
         >

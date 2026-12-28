@@ -1,8 +1,8 @@
 // Co-host permission catalog.
-// 19 codes shared with backend `cath-service` (the instructor API is a thin
+// 20 codes shared with backend `cath-service` (the instructor API is a thin
 // proxy that forwards them verbatim). Each code maps to exactly one in-room
 // capability: granting "lower all hands" no longer implies "mute all".
-// Grouped as: Student management (7) + Moderation (6) + Room security (6).
+// Grouped as: Student management (7) + Moderation (6) + Room security (7).
 // Custom room (roomType="room") reuses the same codes with room/member copy.
 // Display labels/helpers always come from i18n (`t.rooms.coHost.*`); the
 // constants below are English safety fallbacks only.
@@ -27,6 +27,7 @@ export const CO_HOST_PERMISSIONS = {
   MANAGE_STUDENT_SHARE: "manage_student_share",
   ALLOW_MEMBER_RECORDING: "allow_member_recording",
   RECORD: "record",
+  AI_SUMMARY: "ai_summary",
 }
 
 export const CO_HOST_ALL = [
@@ -49,6 +50,7 @@ export const CO_HOST_ALL = [
   CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE,
   CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING,
   CO_HOST_PERMISSIONS.RECORD,
+  CO_HOST_PERMISSIONS.AI_SUMMARY,
 ]
 
 export const CO_HOST_PRESETS = {
@@ -95,7 +97,7 @@ export const CO_HOST_GROUPS = [
   {
     id: "room_security",
     title: "Room security",
-    total: 6,
+    total: 7,
     permissions: [
       CO_HOST_PERMISSIONS.LOCK_CLASS,
       CO_HOST_PERMISSIONS.END_CLASS,
@@ -103,6 +105,7 @@ export const CO_HOST_GROUPS = [
       CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE,
       CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING,
       CO_HOST_PERMISSIONS.RECORD,
+      CO_HOST_PERMISSIONS.AI_SUMMARY,
     ],
   },
 ]
@@ -128,9 +131,10 @@ export const CO_HOST_PERMISSION_LABELS = {
     "Manage student screen-sharing permissions",
   [CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING]: "Allow students to record",
   [CO_HOST_PERMISSIONS.RECORD]: "Start or stop recording",
+  [CO_HOST_PERMISSIONS.AI_SUMMARY]: "Manage external AI summary agent",
 }
 
-// Room (Custom) copy: room / member wording. Same 19 codes.
+// Room (Custom) copy: room / member wording. Same 20 codes.
 export const CO_HOST_PERMISSION_LABELS_ROOM = {
   [CO_HOST_PERMISSIONS.MIC_TOGGLE]: "Allow mic control",
   [CO_HOST_PERMISSIONS.CAMERA_TOGGLE]: "Allow camera control",
@@ -152,6 +156,7 @@ export const CO_HOST_PERMISSION_LABELS_ROOM = {
     "Manage member screen-sharing permissions",
   [CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING]: "Allow members to record",
   [CO_HOST_PERMISSIONS.RECORD]: "Start or stop recording",
+  [CO_HOST_PERMISSIONS.AI_SUMMARY]: "Manage external AI summary agent",
 }
 
 export const CO_HOST_PERMISSION_META = {
@@ -256,6 +261,14 @@ export const CO_HOST_PERMISSION_META = {
     isSensitive: false,
     helper: "Start or stop recording the session",
   },
+  [CO_HOST_PERMISSIONS.AI_SUMMARY]: {
+    icon: "Bot",
+    isSensitive: true,
+    severity: "warning",
+    group: "room_security",
+    helper:
+      "Register an external AI agent and trigger summaries (Custom rooms only)",
+  },
 }
 
 // Room (Custom) helpers: room / member wording.
@@ -290,6 +303,8 @@ export const CO_HOST_PERMISSION_HELPERS_ROOM = {
   [CO_HOST_PERMISSIONS.ALLOW_MEMBER_RECORDING]:
     "Allow members to record the session themselves",
   [CO_HOST_PERMISSIONS.RECORD]: "Start or stop recording in the room",
+  [CO_HOST_PERMISSIONS.AI_SUMMARY]:
+    "Register an external AI agent and trigger meeting summaries",
 }
 
 // Room group titles + preset/header fallbacks.
@@ -305,6 +320,17 @@ export const CO_HOST_HEADER_SUBTITLE_ROOM =
 export const CO_HOST_NOTE_DESC_ROOM = "Co-host permissions apply per room."
 
 export const isRoomTypeRoom = (roomType) => roomType !== "class"
+
+export const CUSTOM_ROOM_ONLY_PERMISSIONS = new Set([
+  CO_HOST_PERMISSIONS.AI_SUMMARY,
+])
+
+export const isPermissionAllowedForRoomType = (code, roomType) => {
+  if (CUSTOM_ROOM_ONLY_PERMISSIONS.has(code)) {
+    return isRoomTypeRoom(roomType)
+  }
+  return true
+}
 
 export const getPermissionLabel = (code, roomType) => {
   if (isRoomTypeRoom(roomType)) {

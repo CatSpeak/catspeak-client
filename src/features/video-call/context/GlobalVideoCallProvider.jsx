@@ -8,10 +8,14 @@ import React, {
   Suspense,
 } from "react"
 import { useSelector, useDispatch } from "react-redux"
-import { LiveKitRoom, RoomContext } from "@livekit/components-react"
+import { LiveKitRoom, RoomContext, useMaybeRoomContext } from "@livekit/components-react"
+import { ConnectionState, RoomEvent, Track } from "livekit-client"
 import { useSidePanelState } from "@/features/video-call/hooks/useSidePanelState"
 import { leaveCall } from "@/store/slices/videoCallSlice"
-import { resolveCallPolicy } from "@/features/video-call/utils/callPolicy"
+import {
+  resolveCallPolicy,
+  supportsVp9Encoding,
+} from "@/features/video-call/utils/callPolicy"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
 import {
   subscribeToCallBroadcast,
@@ -23,7 +27,11 @@ import {
   setUserPref,
 } from "@/features/video-call/utils/userPreferences"
 import { useVideoCallAuthHeartbeat } from "@/features/video-call/hooks/useVideoCallAuthHeartbeat"
-import { GlobalVideoCallContext, IDLE_VALUE } from "./videoCallContext"
+import {
+  GlobalVideoCallContext,
+  IDLE_VALUE,
+  VideoTilePinContext,
+} from "./videoCallContext"
 
 // Preserve existing import path for legacy consumers outside video-call index
 // eslint-disable-next-line react-refresh/only-export-components
@@ -141,13 +149,103 @@ const BridgedVideoCallTree = ({
       ? activeCall.room ?? undefined
       : undefined
 
+  const pinContextValue = useMemo(
+    () => ({
+      pinnedParticipantId: effectiveValue.pinnedParticipantId ?? null,
+      setPinnedParticipantId: effectiveValue.setPinnedParticipantId ?? null,
+    }),
+    [effectiveValue.pinnedParticipantId, effectiveValue.setPinnedParticipantId],
+  )
+
   return (
     <RoomContext.Provider value={roomContextValue}>
-      <GlobalVideoCallContext.Provider value={effectiveValue}>
-        {children}
-      </GlobalVideoCallContext.Provider>
+      <VideoTilePinContext.Provider value={pinContextValue}>
+        <GlobalVideoCallContext.Provider value={effectiveValue}>
+          {children}
+        </GlobalVideoCallContext.Provider>
+      </VideoTilePinContext.Provider>
     </RoomContext.Provider>
   )
+}
+
+const STAGGERED_CAMERA_DELAY_MS = 500
+
+/**
+ * Connects audio/signaling first (LiveKitRoom receives video={false}) and
+ * enables the camera ~500ms after RoomEvent.Connected if initCamOn was set
+ * and the user did not manually toggle the camera beforehand.
+ */
+const StaggeredCameraInit = ({ initCamOn }) => {
+  const room = useMaybeRoomContext()
+
+  useEffect(() => {
+    if (!room || !initCamOn) return undefined
+
+    let cancelled = false
+    let timerId = null
+    let fired = false
+
+    const clearTimer = () => {
+      if (timerId !== null) {
+        clearTimeout(timerId)
+        timerId = null
+      }
+    }
+
+    const scheduleEnable = () => {
+      if (cancelled || fired || timerId !== null) return
+      if (room.__catspeakManualCameraToggle) return
+      if (room.localParticipant?.isCameraEnabled) return
+
+      timerId = setTimeout(() => {
+        timerId = null
+        if (cancelled || fired) return
+        if (room.__catspeakManualCameraToggle) return
+        if (room.localParticipant?.isCameraEnabled) return
+        fired = true
+        Promise.resolve(room.localParticipant?.setCameraEnabled?.(true)).catch(
+          () => {},
+        )
+      }, STAGGERED_CAMERA_DELAY_MS)
+    }
+
+    const handleDisconnected = () => {
+      clearTimer()
+    }
+
+    const handleLocalTrackPublished = (pub) => {
+      if (pub?.source === Track.Source.Camera) {
+        fired = true
+        clearTimer()
+      }
+    }
+
+    room.on?.(RoomEvent.Connected, scheduleEnable)
+    room.on?.(RoomEvent.Disconnected, handleDisconnected)
+    room.on?.(RoomEvent.LocalTrackPublished, handleLocalTrackPublished)
+    room.localParticipant?.on?.(
+      "localTrackPublished",
+      handleLocalTrackPublished,
+    )
+
+    if (room.state === ConnectionState.Connected) {
+      scheduleEnable()
+    }
+
+    return () => {
+      cancelled = true
+      clearTimer()
+      room.off?.(RoomEvent.Connected, scheduleEnable)
+      room.off?.(RoomEvent.Disconnected, handleDisconnected)
+      room.off?.(RoomEvent.LocalTrackPublished, handleLocalTrackPublished)
+      room.localParticipant?.off?.(
+        "localTrackPublished",
+        handleLocalTrackPublished,
+      )
+    }
+  }, [room, initCamOn])
+
+  return null
 }
 
 // --- Main Provider ----------------------------------------------------------
@@ -273,18 +371,33 @@ export const GlobalVideoCallProvider = ({ children }) => {
     typeof window !== "undefined" &&
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
+  const vp9Supported = useMemo(() => supportsVp9Encoding(), [])
+
   const callPolicy = useMemo(
     () =>
       resolveCallPolicy(
         callInfo?.egressProfile,
         callInfo?.highQuality ?? false,
+        {
+          isMobile: isMobileDevice,
+          vp9Supported,
+        },
       ),
-    [callInfo?.egressProfile, callInfo?.highQuality],
+    [
+      callInfo?.egressProfile,
+      callInfo?.highQuality,
+      isMobileDevice,
+      vp9Supported,
+    ],
   )
 
   const roomOptions = useMemo(
-    () => buildRoomOptions(callPolicy, { simulcast: !isMobileDevice }),
-    [callPolicy, isMobileDevice],
+    () =>
+      buildRoomOptions(callPolicy, {
+        isMobile: isMobileDevice,
+        vp9Supported,
+      }),
+    [callPolicy, isMobileDevice, vp9Supported],
   )
 
   return (
@@ -307,12 +420,13 @@ export const GlobalVideoCallProvider = ({ children }) => {
           token={livekitToken}
           connect={true}
           audio={callInfo?.initMicOn ?? false}
-          video={callInfo?.initCamOn ?? false}
+          video={false}
           className="contents"
           options={roomOptions}
           onDisconnected={handleRoomDisconnected}
           onError={handleRoomError}
         >
+          <StaggeredCameraInit initCamOn={Boolean(callInfo?.initCamOn)} />
           <Suspense fallback={null}>
             <GlobalCallContent
               receiveSystemMsgs={receiveSystemMsgs}

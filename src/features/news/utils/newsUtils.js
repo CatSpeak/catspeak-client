@@ -255,7 +255,7 @@ export const formatTopicTag = (title) => {
 /**
  * Detects "ghost" posts that have no renderable payload.
  * A post is empty only when it has no real title, excerpt, content,
- * content URL, and no media.
+ * content URL, media, or linked original post.
  *
  * @param {Object} post
  * @returns {boolean}
@@ -271,6 +271,27 @@ export const isEmptyGhostPost = (post) => {
   const hasContentUrl =
     typeof post.contentUrl === "string" && post.contentUrl.trim() !== ""
   const hasMedia = Array.isArray(post.media) && post.media.length > 0
-  return !hasTitle && !hasExcerpt && !hasContent && !hasContentUrl && !hasMedia
+  const hasSharedPost = Boolean(
+    post.sharedPost &&
+      (post.sharedPost.postId != null || post.sharedPost.id != null),
+  )
+  return (
+    !hasTitle &&
+    !hasExcerpt &&
+    !hasContent &&
+    !hasContentUrl &&
+    !hasMedia &&
+    !hasSharedPost
+  )
+}
+
+export const isUsablePostTitle = (title) =>
+  typeof title === "string" &&
+  title.trim() !== "" &&
+  title.trim().toLowerCase() !== "untitled"
+
+export const isPublicPostPrivacy = (privacy) => {
+  const normalized = String(privacy ?? "").trim().toLowerCase()
+  return normalized === "public" || normalized === "1"
 }
 

@@ -15,7 +15,7 @@ import { unlockAudioContext } from "@/shared/utils/audioUnlockUtils"
  *
  * @param {Object} t - Translation object (from useLanguage)
  */
-export const useVideoCall = (t) => {
+export const useVideoCall = (t, processorOptions = {}) => {
   const room = useRoomContext()
   const { isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant()
   const connectionState = useLiveKitConnectionState(room)
@@ -25,7 +25,12 @@ export const useVideoCall = (t) => {
   const [isTogglingMic, setIsTogglingMic] = useState(false)
   const [isTogglingCam, setIsTogglingCam] = useState(false)
 
-  const { switchBeauty, processorStatus } = useCombinedProcessor()
+  const {
+    switchBeauty,
+    processorStatus,
+    hasVideoEffects,
+    disableAllEffects,
+  } = useCombinedProcessor(processorOptions)
 
   // Toggle mic — direct LiveKit activation with WebAudio unlock for iOS Safari
   const toggleAudio = useCallback(async () => {
@@ -52,6 +57,9 @@ export const useVideoCall = (t) => {
   const toggleVideo = useCallback(async () => {
     if (isTogglingCam) return
     setIsTogglingCam(true)
+    if (room) {
+      room.__catspeakManualCameraToggle = true
+    }
 
     try {
       unlockAudioContext()
@@ -84,5 +92,7 @@ export const useVideoCall = (t) => {
     isJoined,
     switchBeauty,
     processorStatus,
+    hasVideoEffects,
+    disableAllEffects,
   }
 }

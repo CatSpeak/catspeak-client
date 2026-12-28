@@ -178,7 +178,7 @@ export default {
       other: "Anything & Everything",
     },
     seeMore: "See more",
-    noRoomsFound: "No rooms found for these categories",
+    noRoomsFound: "No matching rooms found",
     noRoomsFoundCategory:
       "No rooms here yet! Feel free to explore other categories.",
     clear: "Clear",
@@ -559,7 +559,7 @@ export default {
     updateNameError: "Failed to update nickname",
     editName: "Edit Name",
     namePlaceholder: "Enter nickname",
-    noOneHere: "No one else is here yet.",
+    noOneHere: "No one else is here yet",
     isHere: "is here",
     loading: "Loading...",
     loadingRoom: "Loading room...",
@@ -606,6 +606,43 @@ export default {
   },
   videoCall: {
     roomCoverAlt: "Room cover",
+    network: {
+      buttonLabel: "Network status",
+      popoverTitle: "Connection & Media Status",
+      rttLabel: "Latency (RTT)",
+      uplinkLabel: "Uplink",
+      downlinkLabel: "Downlink",
+      tierBadge: "Tier {{tier}}",
+      tabPaused: "Tab paused",
+      statusExcellent: "Excellent connection",
+      statusGood: "Good connection",
+      statusPoor: "Weak connection",
+      statusLost: "Connection lost",
+      statusUnknown: "Connection quality unknown",
+      participantDegraded: "{{name}}: {{status}}",
+      presenterWeak: "{{name}}'s connection is weak",
+    },
+    banners: {
+      cpuNotice:
+        "High CPU load from background/beauty effects. Frame rate and resolution were lowered.",
+      disableEffects: "Disable effects",
+      cameraAutoPaused:
+        "Camera was paused to keep your audio and screen share stable.",
+      reEnableCamera: "Re-enable camera",
+      uplinkNotice:
+        "Weak upload connection — your outgoing video quality was lowered.",
+      downlinkNotice:
+        "Weak download connection — incoming video quality was reduced to keep audio smooth.",
+    },
+    screenShareMode: {
+      slidesLabel: "Slides (8 fps)",
+      videoLabel: "Video (15 fps)",
+      slidesTooltip: "Slides mode (8 fps crisp text)",
+      videoTooltip: "Video mode (15 fps smooth motion)",
+      settingTitle: "Optimize screen sharing for video (15 fps)",
+      settingDesc:
+        "Use 15 fps smooth motion instead of 8 fps crisp slides when sharing video or animations.",
+    },
     pipFallback:
       "Picture-in-Picture is blocked by your browser — showing the in-app mini player instead.",
     pipNotAvailable: "Picture-in-Picture is not available in this environment.",
@@ -869,6 +906,94 @@ export default {
       vi: "Vietnamese",
       zh: "Chinese",
       ja: "Japanese",
+    },
+    externalAiAgent: {
+      menuButton: "Your AI Agent",
+      modalTitle: "Bring Your Own AI Agent",
+      securityNotice:
+        "Your AI Agent joins directly in receive-only mode with access to room media streams (audio, camera video, and screen share). It cannot publish a microphone, camera, or screen share. Everyone in the room sees active agents and the Host can remove any agent anytime.",
+      activeAgentsTitle: "AI Agents in Room",
+      noAgentsYet:
+        "No external AI Agents in this room yet. Connect your own AI Agent below.",
+      statusConnected: "Connected",
+      statusWaiting: "Waiting to connect",
+      addedByLabel: "Added by {{owner}}",
+      removeButton: "Remove",
+      addFormTitle: "Add Your Own AI Agent",
+      agentNamePlaceholder: "e.g. OpenClaw Notetaker, My Gemini Bot...",
+      generateTokenButton: "Generate Bot Token",
+      credentialsTitle: "AI Agent Connection Credentials",
+      refreshTokenButton: "Refresh token",
+      tokenTtlNote:
+        "This scoped token is valid for 3 minutes to join (LiveKit refreshes active sessions automatically). Keep this token private.",
+      showStarterCode: "Show Python LiveKit SDK starter code",
+      hideStarterCode: "Hide starter code",
+      listeningBadgeSingle: "{{name}} listening",
+      listeningBadgeMulti: "{{count}} AI Agents listening",
+      listeningTooltip:
+        "External participant AI Agent has receive-only access to meeting audio, camera video, and screen share — Click to inspect or remove",
+      quickBarEmptyHint: "Add your own AI Agent to summarize this meeting",
+      addAgentShort: "Add AI Agent",
+      selectAgentLabel: "Select AI Agent",
+      manageAgentsShort: "Manage",
+      chipCatchUp: "Catch me up",
+      chipRecent15m: "Last 15 minutes",
+      chipActionItems: "Decisions & Action items",
+      chipLanguageRecap: "Key vocab & phrases",
+      copy: "Copy",
+      copied: "Copied",
+      shareToRoom: "Share to room",
+      sharedSuccess: "Summary shared with the room.",
+      shareError: "Could not share summary with the room.",
+      nameRequired: "Please enter a name for your AI Agent.",
+      registerSuccess:
+        "Generated a 3-minute connection token for your AI Agent.",
+      participantLimitError:
+        "Each participant can attach at most 1 external AI Agent per room. Remove your current agent first.",
+      roomLimitError:
+        "This room has reached the maximum of 1 active external AI Agent.",
+      registerError: "Failed to register AI Agent. Please try again.",
+      refreshSuccess: "Refreshed connection token (valid for 3 minutes).",
+      refreshError: "Failed to refresh token. Please try again.",
+      removeSuccess: "Removed AI Agent from the room.",
+      removeError: "Failed to remove AI Agent. Please try again.",
+      memberFallback: "A participant",
+      agentAddedToast: '{{owner}} added AI Agent "{{name}}" to the room.',
+      agentRemovedToast: 'AI Agent "{{name}}" was removed from the room.',
+      agentNotConnectedError:
+        "No external AI agent is connected. Connect an agent before retrying or asking follow-up questions.",
+      requestSendError:
+        "Failed to send summary request to the AI Agent over LiveKit.",
+      responseTimeoutError:
+        "AI Agent did not respond within 30 seconds. Check that your bot is listening on external-agent-request and replying on external-agent-response.",
+      readOnlyNotice:
+        "You are viewing the external AI Agent settings in read-only mode. Ask the host or a co-host with AI summary permission to manage agents.",
+      roomCountBadge: "{{count}}/1",
+      tokenExpiresIn: "Token expires in {{time}}",
+      tokenExpired: "Join token expired — refresh to reconnect",
+      confirmRemoveTitle: "Remove external AI agent?",
+      confirmRemoveMessage:
+        'This will disconnect "{{name}}" and revoke its join token. It will not be able to reconnect.',
+      confirmRemoveOtherOwnerMessage:
+        "This agent was added by {{owner}}. Removing it will immediately disconnect it and revoke its token.",
+      confirmRemoveAction: "Remove agent",
+      cancelAction: "Cancel",
+      sharedByLabel: "Shared by {{sharer}}",
+      serviceUnavailableError:
+        "External agent service is temporarily unavailable. Please try again later.",
+      roomTypeUnsupportedError:
+        "External AI agents are only supported in custom rooms.",
+      breakoutUnsupportedError:
+        "External AI agents are not available in breakout rooms.",
+      ariaCopyServerUrl: "Copy LiveKit server URL",
+      ariaCopyRoomName: "Copy room name",
+      ariaCopyBotToken: "Copy bot token",
+      ariaCopySnippet: "Copy Python starter code",
+      ariaShowToken: "Show bot token",
+      ariaHideToken: "Hide bot token",
+      ariaRemoveAgent: "Remove {{name}}",
+      ariaQuickSummaryBar: "Quick summary actions",
+      ariaOpenAgentSettings: "Open external AI agent settings",
     },
     changeAvatar: "Change meeting avatar",
     backgroundsAndEffects: "Backgrounds and effects",
@@ -1681,6 +1806,7 @@ export default {
       manage_student_share: "Turn student screen sharing on or off",
       allow_member_recording: "Turn student self-recording on or off",
       record: "Start or stop cloud recording",
+      ai_summary: "Register an external AI agent and trigger meeting summaries",
     },
 
     permissionHelpersRoom: {
@@ -1703,6 +1829,7 @@ export default {
       manage_student_share: "Turn member screen sharing on or off",
       allow_member_recording: "Turn member self-recording on or off",
       record: "Start or stop recording in the room",
+      ai_summary: "Register an external AI agent and trigger meeting summaries",
     },
     groups: {
       student_management: "Student Management",
@@ -1729,6 +1856,7 @@ export default {
       manage_student_share: "Manage student screen sharing",
       allow_member_recording: "Allow students to record",
       record: "Start / stop recording",
+      ai_summary: "Manage external AI summary agent",
     },
     permissionsRoom: {
       mic_toggle: "Toggle member microphone",
@@ -1750,6 +1878,7 @@ export default {
       manage_student_share: "Manage member screen sharing",
       allow_member_recording: "Allow members to record",
       record: "Start / stop recording",
+      ai_summary: "Manage external AI summary agent",
     },
     errors: {
       COHOST_PERMISSION_REQUIRED: "Select at least one permission for the co-host.",

@@ -780,6 +780,10 @@ export const baseApi = createApi({
     "PlacementSession",
     "PlacementResult",
     "LearningPath",
+    "TeacherTrustScore",
+    "TeacherTrustHistory",
+    "TeacherTrustAppeals",
+    "StudentTrustFeedback",
   ],
   endpoints: () => ({}),
 })

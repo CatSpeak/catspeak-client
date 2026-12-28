@@ -207,5 +207,6 @@ it("shows missing metrics and verification accurately", () => {
     teacher: { id: 3, name: "Teacher Three", isVerified: true },
     t: enT,
   })
-  expect(verified.querySelector('[title="Verified"]')).toBeTruthy()
+  expect(verified.querySelector('[title="Verified"]')).toBeNull()
+  expect(verified.textContent).not.toContain("Verified")
 })

@@ -84,3 +84,18 @@ test("existing API cannot save a series crossing a time-zone offset change", () 
   const dates = generateClassRecurrence(make({ startDate: "2026-03-02", sessions: 2, checkedDays: { monday: true }, timeZone: "America/New_York" }))
   assert.throws(() => assertExistingScheduleSupport({ interval: 1 }, dates, "America/New_York"), /clock change/)
 })
+test("existing API rejects daily intervals greater than one and allows interval one", () => {
+  const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+  const dailyMake = (interval) => make({
+    checkedDays: Object.fromEntries(days.map(d => [d, true])),
+    timeSlots: Object.fromEntries(days.map(d => [d, { start: "09:00", end: "10:00" }])),
+    recurrence: { frequency: "daily", interval },
+  })
+  assert.throws(
+    () => assertExistingScheduleSupport({ frequency: "daily", interval: 2 }, generateClassRecurrence(dailyMake(2)), "Asia/Ho_Chi_Minh"),
+    /Intervals greater than one/,
+  )
+  assert.doesNotThrow(
+    () => assertExistingScheduleSupport({ frequency: "daily", interval: 1 }, generateClassRecurrence(dailyMake(1)), "Asia/Ho_Chi_Minh"),
+  )
+})

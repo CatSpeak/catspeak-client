@@ -20,13 +20,14 @@ const CommunityGuard = lazy(() =>
   import("@/shared/components").then((m) => ({ default: m.CommunityGuard })),
 )
 
-const LazyFallback = ({ fallback }) => {
+const LazyFallback = ({ fallback, showProgress = true }) => {
   useEffect(() => {
+    if (!showProgress) return undefined
     NProgress.start()
     return () => {
       NProgress.done()
     }
-  }, [])
+  }, [showProgress])
 
   return (
     fallback || (
@@ -35,8 +36,10 @@ const LazyFallback = ({ fallback }) => {
   )
 }
 
-export const LazyRoute = ({ children, fallback }) => (
-  <Suspense fallback={<LazyFallback fallback={fallback} />}>
+export const LazyRoute = ({ children, fallback, showProgress = true }) => (
+  <Suspense
+    fallback={<LazyFallback fallback={fallback} showProgress={showProgress} />}
+  >
     {children}
   </Suspense>
 )

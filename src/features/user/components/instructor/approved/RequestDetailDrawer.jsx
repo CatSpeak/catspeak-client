@@ -1,5 +1,12 @@
 import React, { useState } from "react"
-import { ArrowDown, Clock, Download, Info, Languages } from "lucide-react"
+import {
+  ArrowDown,
+  Clock,
+  Download,
+  FileText,
+  Info,
+  Languages,
+} from "lucide-react"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import {
   useDeleteLanguageRequestMutation,
@@ -10,6 +17,7 @@ import { toast } from "@/shared/utils/toastBridge"
 import { parseApiError } from "@/shared/utils/apiError"
 import { fileNameFromUrl, formatUtcDate, pick, requestStatus } from "./utils"
 import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 
 const STATUS_STYLES = {
   Approved: {
@@ -34,32 +42,48 @@ const STATUS_STYLES = {
   },
 }
 
-const FileRow = ({ url, downloadLabel }) =>
-  url ? (
-    <div className="flex h-[52px] items-center gap-2.5 rounded-[7px] border border-[#D0D5DD] px-2.5 dark:border-[#3F3F3F]">
-      <span className="flex h-[30px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#D0D5DD] bg-[#FFF1F2] text-[7px] font-bold text-[#F52235] dark:border-[#3F3F3F] dark:bg-rose-950/50 dark:text-rose-300">
-        PDF
+const FileRow = ({ url, ins }) => {
+  const safeUrl = getSafeHttpUrlOrRelative(url)
+  if (!safeUrl) {
+    return (
+      <span className="text-xs text-[#98A2B3] dark:text-neutral-500">—</span>
+    )
+  }
+  const name = fileNameFromUrl(safeUrl)
+  const previewLabel = (
+    ins?.credentialPreviewAria || "Preview certificate {name}"
+  ).replace("{name}", name)
+  return (
+    <div className="flex min-h-[52px] items-center gap-2.5 rounded-[7px] border border-[#D0D5DD] px-2.5 dark:border-[#3F3F3F]">
+      <span className="flex h-[30px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#D0D5DD] bg-[#FFF1F2] text-[#990011] dark:border-[#3F3F3F] dark:bg-rose-950/50 dark:text-red-400">
+        <FileText className="h-5 w-5" aria-hidden="true" />
       </span>
       <span
         className="min-w-0 flex-1 truncate text-xs font-medium text-[#101828] dark:text-white"
-        title={fileNameFromUrl(url)}
+        title={name}
       >
-        {fileNameFromUrl(url)}
+        {name}
       </span>
       <button
         type="button"
-        onClick={() => openAuthenticatedMediaInNewTab(url)}
-        aria-label={downloadLabel}
-        className="shrink-0 text-[#101828] transition-colors hover:text-[#F52235] cursor-pointer dark:text-neutral-200 dark:hover:text-rose-400"
+        onClick={() => openAuthenticatedMediaInNewTab(safeUrl)}
+        aria-label={previewLabel}
+        title={previewLabel}
+        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[#101828] transition-colors hover:text-[#F52235] dark:text-neutral-200 dark:hover:text-rose-400 sm:min-h-[36px] sm:min-w-[36px]"
       >
-        <Download size={18} />
+        <Download className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
-  ) : (
-    <span className="text-xs text-[#98A2B3] dark:text-neutral-500">—</span>
   )
+}
 
-const SectionCard = ({ levelLabel, level, credentialLabel, credentialUrl, downloadLabel }) => (
+const SectionCard = ({
+  levelLabel,
+  level,
+  credentialLabel,
+  credentialUrl,
+  ins,
+}) => (
   <div className="flex flex-col gap-2.5 rounded-lg border border-[#D0D5DD] px-4 py-3.5 dark:border-[#3F3F3F]">
     <div className="flex items-center gap-3">
       <span className="text-[11px] font-medium text-[#667085] dark:text-neutral-400">
@@ -73,7 +97,7 @@ const SectionCard = ({ levelLabel, level, credentialLabel, credentialUrl, downlo
     <span className="text-[11px] font-medium text-[#667085] dark:text-neutral-400">
       {credentialLabel}
     </span>
-    <FileRow url={credentialUrl} downloadLabel={downloadLabel} />
+    <FileRow url={credentialUrl} ins={ins} />
   </div>
 )
 
@@ -164,6 +188,7 @@ const RequestDetailDrawer = ({
             : undefined
         }
         onSecondary={isPending ? () => setConfirmOpen(true) : undefined}
+        secondaryVariant="destructive"
         primaryLabel={ins.approvedRequestClose || "Đóng"}
         onPrimary={onClose}
       >
@@ -190,7 +215,7 @@ const RequestDetailDrawer = ({
             level={currentLevel}
             credentialLabel={ins.approvedCredentialCol || "Chứng chỉ"}
             credentialUrl={currentCredentialUrl}
-            downloadLabel={ins.download || "Tải xuống"}
+            ins={ins}
           />
 
           <div className="flex h-8 w-full items-center justify-center">
@@ -209,7 +234,7 @@ const RequestDetailDrawer = ({
               ins.approvedRequestNewCredential || "Chứng chỉ mới"
             }
             credentialUrl={newCredentialUrl}
-            downloadLabel={ins.download || "Tải xuống"}
+            ins={ins}
           />
 
           <div className="flex items-center justify-between text-xs">

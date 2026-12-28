@@ -30,7 +30,7 @@ const Spinner = ({ label }) => (
  * Public `/desktop/handoff` landing page used by the one-time launch code.
  * Exchanges the code exactly once (React StrictMode + single-flight safe),
  * stores the returned credentials and continues to the room, where the normal
- * WaitingScreen handles camera/microphone/password/waiting-room checks.
+ * RoomLobbyScreen handles camera/microphone/password/waiting-room checks.
  */
 const DesktopAuthHandoffPage = () => {
   const location = useLocation()

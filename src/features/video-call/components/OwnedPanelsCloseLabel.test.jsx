@@ -17,7 +17,6 @@ vi.mock("@/shared/context/LanguageContext", () => ({
         avatarPicker: { title: "Meeting Avatar" },
         videoCall: {
           backgroundsAndEffects: "Backgrounds and effects",
-          reconnect: "Troubleshoot connection",
         },
       },
     },
@@ -25,7 +24,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
 }))
 
 vi.mock("@/features/video-call/context/GlobalVideoCallProvider", () => ({
-  useGlobalVideoCall: () => ({ room: null, lkRoom: null, setShowTroubleshoot: vi.fn() }),
+  useGlobalVideoCall: () => ({ room: null }),
 }))
 
 vi.mock("@/features/video-call/components/MeetingAvatarPicker", () => ({
@@ -55,7 +54,6 @@ vi.mock("@/shared/components/ui/navigation", () => ({
 
 import AvatarUrlPicker from "./AvatarUrlPicker"
 import BackgroundsAndEffectsPanel from "./BackgroundsAndEffectsPanel"
-import TroubleshootPanel from "./TroubleshootPanel"
 
 let container
 let root
@@ -95,14 +93,6 @@ describe("RC-12: owned side panels resolve the root `t.close` label", () => {
     const { closeButton } = await mount(
       <BackgroundsAndEffectsPanel onClose={vi.fn()} />,
     )
-
-    expect(closeButton).toBeTruthy()
-    expect(closeButton.getAttribute("aria-label")).toBe("Close")
-    expect(closeButton.getAttribute("title")).toBe("Close")
-  })
-
-  it("TroubleshootPanel uses t.close for the close button", async () => {
-    const { closeButton } = await mount(<TroubleshootPanel onClose={vi.fn()} />)
 
     expect(closeButton).toBeTruthy()
     expect(closeButton.getAttribute("aria-label")).toBe("Close")

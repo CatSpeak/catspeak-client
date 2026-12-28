@@ -1,6 +1,20 @@
 import { useCallback, useMemo, useState } from "react"
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { ChevronDown, LayoutGrid, Map, Plus, Ticket } from "lucide-react"
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom"
+import {
+  Bookmark,
+  LayoutGrid,
+  Map,
+  Plus,
+  Ticket,
+  X,
+} from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useAuthModal } from "@/shared/context/AuthModalContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
@@ -9,6 +23,7 @@ import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { useGetEventTopicsQuery } from "@/store/api/eventsApi"
 import { PillButton } from "@/shared/components/ui/buttons"
 import DiscoverySpotlight from "../components/DiscoverySpotlight"
+import DiscoverySelect from "../components/DiscoverySelect"
 import DiscoveryTopicChips, {
   DiscoveryActiveFilterChips,
 } from "../components/DiscoveryTopicChips"
@@ -18,7 +33,6 @@ import DiscoveryEventsFeed from "../components/DiscoveryEventsFeed"
 import DiscoveryMapPromoCard from "../components/DiscoveryMapPromoCard"
 import DiscoveryMapView from "../components/DiscoveryMapView"
 import EventDetailModal from "../components/EventDetailModal/index"
-import CreateEventPermissionModal from "../components/CreateEventPermissionModal"
 import { useDiscoveryCalendarState } from "../hooks/useDiscoveryCalendarState"
 import { useDiscoveryFilters } from "../hooks/useDiscoveryFilters"
 import { useDiscoveryPagination } from "../hooks/useDiscoveryPagination"
@@ -56,6 +70,7 @@ const CalendarPage = () => {
 
   const {
     filters,
+    legacyShow,
     setFilter,
     updateFilters,
     toggleTopicSlug,
@@ -66,9 +81,15 @@ const CalendarPage = () => {
   } = useDiscoveryFilters()
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
-  const [isPermissionOpen, setIsPermissionOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [mapSelection, setMapSelection] = useState(null)
+
+  const discoveryFilters = useMemo(
+    () => (filters.show === "all" ? filters : { ...filters, show: "all" }),
+    [filters],
+  )
+  const isRedirectingLegacyShow =
+    isAuthenticated && (legacyShow === "saved" || legacyShow === "registered")
 
   const community = useMemo(() => {
     const routeLang = typeof lang === "string" ? lang.trim().toLowerCase() : ""
@@ -99,7 +120,7 @@ const CalendarPage = () => {
     dayStripProps,
     emptyDayProps,
   } = useDiscoveryCalendarState({
-    filters,
+    filters: discoveryFilters,
     community,
     displayLang,
     timeZone,
@@ -122,9 +143,9 @@ const CalendarPage = () => {
     handleLoadMore,
   } = useDiscoveryPagination({
     community,
-    filters,
+    filters: discoveryFilters,
     dateFilterParams,
-    isGuestRestrictedShow,
+    isGuestRestrictedShow: isRedirectingLegacyShow || isGuestRestrictedShow,
     discovery,
   })
   const handleCloseMobileFilters = () => {
@@ -167,13 +188,13 @@ const CalendarPage = () => {
   }, [cities, filters.cityId])
 
   const mapSelectionScope = [
-    filters.q,
-    filters.format,
-    filters.cityId,
-    filters.topicSlugs.join(","),
-    filters.price,
-    filters.date,
-    filters.show,
+    discoveryFilters.q,
+    discoveryFilters.format,
+    discoveryFilters.cityId,
+    discoveryFilters.topicSlugs.join(","),
+    discoveryFilters.price,
+    discoveryFilters.date,
+    discoveryFilters.show,
   ].join("|")
   const selectedMapEvent =
     isMapView && mapSelection && mapSelection.scopeKey === mapSelectionScope
@@ -253,31 +274,19 @@ const CalendarPage = () => {
     t,
   })
 
-  const handleShowChange = useCallback(
-    (nextShow) => {
-      const value = typeof nextShow === "string" && nextShow ? nextShow : "all"
-      setFilter("show", value)
-      if ((value === "saved" || value === "registered") && !isAuthenticated) {
-        const params = new URLSearchParams(location.search)
-        params.set("show", value)
-        openAuthModal("login", `${location.pathname}?${params.toString()}`)
-      }
-    },
-    [
-      isAuthenticated,
-      location.pathname,
-      location.search,
-      openAuthModal,
-      setFilter,
-    ],
-  )
   const handleSearchSubmit = useCallback(
     (value) => updateFilters({ q: typeof value === "string" ? value : "" }),
     [updateFilters],
   )
   const handleFormatChange = useCallback(
-    (value) => setFilter("format", value),
-    [setFilter],
+    (value) => {
+      if (value === "online" && filters.cityId) {
+        updateFilters({ format: "online", cityId: "" })
+        return
+      }
+      setFilter("format", value)
+    },
+    [filters.cityId, setFilter, updateFilters],
   )
   const handleCityChange = useCallback(
     (value) => setFilter("cityId", value),
@@ -315,13 +324,13 @@ const CalendarPage = () => {
       const nextFormat =
         filters.format === "online" ? "all" : filters.format
       const scopeKey = [
-        filters.q,
+        discoveryFilters.q,
         nextFormat,
-        filters.cityId,
-        filters.topicSlugs.join(","),
-        filters.price,
-        filters.date,
-        filters.show,
+        discoveryFilters.cityId,
+        discoveryFilters.topicSlugs.join(","),
+        discoveryFilters.price,
+        discoveryFilters.date,
+        discoveryFilters.show,
       ].join("|")
       setMapSelection({ event, scopeKey })
       if (filters.format === "online") {
@@ -331,13 +340,13 @@ const CalendarPage = () => {
       }
     },
     [
-      filters.cityId,
-      filters.date,
+      discoveryFilters.cityId,
+      discoveryFilters.date,
+      discoveryFilters.price,
+      discoveryFilters.q,
+      discoveryFilters.show,
+      discoveryFilters.topicSlugs,
       filters.format,
-      filters.price,
-      filters.q,
-      filters.show,
-      filters.topicSlugs,
       setFilter,
       updateFilters,
     ],
@@ -354,18 +363,30 @@ const CalendarPage = () => {
     setMapSelection(null)
     clearAllFilters()
   }, [clearAllFilters])
+  const handleClearAdvanced = useCallback(() => {
+    setMapSelection(null)
+    updateFilters({ format: "all", price: "all", cityId: "", date: "" })
+  }, [updateFilters])
+
+  const sortOptions = useMemo(
+    () => [
+      { value: "soonest", label: discovery.sort?.soonest || "Soonest first" },
+      { value: "newest", label: discovery.sort?.newest || "Newest" },
+    ],
+    [discovery.sort?.newest, discovery.sort?.soonest],
+  )
 
   const activeFilterChips = useMemo(
     () =>
       buildActiveFilterChips({
-        filters,
+        filters: discoveryFilters,
         topics,
         cities,
         lang: community,
         dateLang: displayLang,
         t,
       }),
-    [cities, community, displayLang, filters, t, topics],
+    [cities, community, discoveryFilters, displayLang, t, topics],
   )
 
   const handleRemoveChip = useCallback(
@@ -388,14 +409,7 @@ const CalendarPage = () => {
   const basePath = lang ? `/${lang}/cat-speak/calendar` : "/cat-speak/calendar"
 
   const handleCreateEvent = () => {
-    if (!isAuthenticated) {
-      openAuthModal("login")
-      return
-    }
-    if (!isTeacher) {
-      setIsPermissionOpen(true)
-      return
-    }
+    if (!isAuthenticated || !isTeacher) return
     navigate(`${basePath}/create`, {
       state: { from: basePath, fromCommunityCalendar: true },
     })
@@ -425,7 +439,7 @@ const CalendarPage = () => {
   const loadingMoreLabel = discovery.loadingMore || "Loading more..."
   const closeFiltersLabel = discovery.closeFilters || "Close filters"
   const filterTitleLabel =
-    discovery.filterTitle || discovery.topicsHeading || "Filter by topic"
+    discovery.filtersButton || cal.filterTitle || "Filters"
   const showingTemplate =
     discovery.showingCount || "Showing {{shown}} of {{total}} events"
   const showingLabel = showingTemplate
@@ -529,25 +543,22 @@ const CalendarPage = () => {
       : ""
 
   const filterPanelProps = {
-    topics,
-    topicFacets,
-    selectedSlugs: filters.topicSlugs,
-    onToggleSlug: toggleTopicSlug,
-    onClearTopics: clearTopics,
     lang: community,
     t,
-    show: filters.show,
-    onShowChange: handleShowChange,
-    price: filters.price,
-    onPriceChange: handlePriceChange,
-    onClearAll: handleClearAll,
     miniCalendarProps,
+  }
+
+  if (isAuthenticated && legacyShow === "saved") {
+    return <Navigate to="/workspace/events?filter=type:saved" replace />
+  }
+  if (isAuthenticated && legacyShow === "registered") {
+    return <Navigate to="/workspace/events?filter=type:registered" replace />
   }
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[var(--cath-bg)] text-neutral-900 dark:bg-[#0f0f0f] dark:text-neutral-100">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-6 sm:px-6">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
+        <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-white sm:text-3xl">
               {title}
@@ -567,13 +578,15 @@ const CalendarPage = () => {
             >
               {myEventsLabel}
             </PillButton>
-            <PillButton
-              onClick={handleCreateEvent}
-              startIcon={<Plus />}
-              aria-label={createEventLabel}
-            >
-              {createEventLabel}
-            </PillButton>
+            {isAuthenticated && isTeacher === true && (
+              <PillButton
+                onClick={handleCreateEvent}
+                startIcon={<Plus />}
+                aria-label={createEventLabel}
+              >
+                {createEventLabel}
+              </PillButton>
+            )}
           </div>
         </header>
 
@@ -594,7 +607,6 @@ const CalendarPage = () => {
             onOpenMobileFilters={() => setMobileFiltersOpen(true)}
             activeFilterCount={activeFilterCount}
             lang={community}
-            dateLang={displayLang}
             t={t}
             searchQuery={filters.q}
             onSearchSubmit={handleSearchSubmit}
@@ -603,70 +615,133 @@ const CalendarPage = () => {
             onCityChange={handleCityChange}
             format={filters.format}
             onFormatChange={handleFormatChange}
+            price={filters.price}
+            onPriceChange={handlePriceChange}
             dateValue={filters.date}
             onDateChange={handleDateChange}
             activeFilterChips={isConcreteDayView ? EMPTY_LIST : activeFilterChips}
             onRemoveChip={handleRemoveChip}
             onClearAll={handleClearAll}
+            onClearAdvanced={handleClearAdvanced}
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[276px_minmax(0,1fr)] lg:gap-6">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[276px_minmax(0,1fr)] lg:gap-5">
           <aside className="hidden min-w-0 lg:block lg:w-[276px]">
             <div className="sticky top-4">
               <DiscoveryFilterPanel {...filterPanelProps} />
             </div>
           </aside>
 
-          <section aria-label={title} className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white sm:text-xl">
-                  {title}
-                </h2>
-                {headerSummary && (
-                  <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-300">
-                    {headerSummary}
-                  </p>
-                )}
-              </div>
+          <section aria-label={title} className="flex min-w-0 flex-col gap-4">
+            {!isAuthenticated &&
+              (legacyShow === "saved" || legacyShow === "registered") && (
+                <div
+                  role="region"
+                  aria-label={
+                    legacyShow === "saved"
+                      ? discovery.savedSignInTitle ||
+                        "Sign in to see saved events"
+                      : discovery.registeredSignInTitle ||
+                        "Sign in to see your registered events"
+                  }
+                  data-testid="legacy-show-guest-banner"
+                  className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-neutral-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-neutral-100 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--cath-primary,#990011)] shadow-sm dark:bg-neutral-900 dark:text-red-400">
+                      {legacyShow === "registered" ? (
+                        <Ticket size={18} aria-hidden="true" />
+                      ) : (
+                        <Bookmark size={18} aria-hidden="true" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-neutral-900 dark:text-white">
+                        {legacyShow === "saved"
+                          ? discovery.savedSignInTitle ||
+                            "Sign in to see saved events"
+                          : discovery.registeredSignInTitle ||
+                            "Sign in to see your registered events"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-neutral-700 dark:text-neutral-300">
+                        {legacyShow === "saved"
+                          ? discovery.legacyShowSavedBanner ||
+                            "Sign in to view your saved events in My Events."
+                          : discovery.legacyShowRegisteredBanner ||
+                            "Sign in to view your registered events in My Events."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    <PillButton
+                      size="sm"
+                      onClick={() =>
+                        openAuthModal(
+                          "login",
+                          `/workspace/events?filter=type:${legacyShow}`,
+                        )
+                      }
+                    >
+                      {discovery.signInButton || "Sign in"}
+                    </PillButton>
+                    <Link
+                      to={`/workspace/events?filter=type:${legacyShow}`}
+                      className="inline-flex min-h-[38px] items-center rounded-full border border-neutral-300 bg-white px-3.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+                    >
+                      {discovery.myEventsLink || "Go to My Events"}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFilter("show", "all", { replace: true })
+                      }
+                      aria-label={
+                        discovery.legacyShowViewAll || "Browse all events"
+                      }
+                      className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-amber-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:text-neutral-400 dark:hover:bg-amber-900/50 dark:hover:text-white"
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              {headerSummary ? (
+                <p className="whitespace-nowrap text-xs font-medium text-neutral-600 dark:text-neutral-300 sm:text-[13px]">
+                  {headerSummary}
+                </p>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
 
               {!effectiveSignInPrompt && (
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
-                    <span>{discovery.sortLabel || "Sort by"}</span>
-                    <span className="relative inline-flex items-center">
-                      <select
-                        aria-label={discovery.sortLabel || "Sort by"}
-                        value={filters.sort || "soonest"}
-                        onChange={(event) => handleSortChange(event.target.value)}
-                        className="h-[44px] min-h-[44px] appearance-none rounded-xl border border-neutral-200 bg-white py-0 pl-3 pr-8 text-sm font-semibold leading-[42px] text-neutral-900 outline-none transition-colors focus:border-[var(--cath-primary,#990011)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cath-primary,#990011)] dark:border-neutral-700 dark:bg-[#1a1a1a] dark:text-neutral-100 dark:focus-visible:ring-red-400"
-                      >
-                        <option value="soonest">
-                          {discovery.sort?.soonest || "Soonest first"}
-                        </option>
-                        <option value="newest">
-                          {discovery.sort?.newest || "Newest"}
-                        </option>
-                      </select>
-                      <ChevronDown
-                        size={15}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
-                      />
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+                  <div className="order-2 flex w-full items-center justify-between gap-2 sm:order-1 sm:w-auto">
+                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 sm:hidden">
+                      {discovery.sortLabel || "Sort by"}
                     </span>
-                  </label>
+                    <DiscoverySelect
+                      ariaLabel={discovery.sortLabel || "Sort by"}
+                      value={filters.sort || "soonest"}
+                      options={sortOptions}
+                      onChange={handleSortChange}
+                      menuAlign="right"
+                      compact
+                    />
+                  </div>
 
                   <div
                     role="group"
                     aria-label={discovery.viewModeLabel || "View mode"}
-                    className="inline-flex items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a]"
+                    className="order-1 grid h-[44px] min-h-[44px] w-full shrink-0 grid-cols-2 items-center rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-700 dark:bg-[#1a1a1a] sm:order-2 sm:inline-flex sm:h-[40px] sm:min-h-[40px] sm:w-auto"
                   >
                     <button
                       type="button"
                       aria-pressed={!isMapView}
                       onClick={() => handleViewChange("list")}
-                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                      className={`inline-flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
                         !isMapView
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -679,7 +754,7 @@ const CalendarPage = () => {
                       type="button"
                       aria-pressed={isMapView}
                       onClick={() => handleViewChange("map")}
-                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
+                      className={`inline-flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-red-400 ${
                         isMapView
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -795,11 +870,19 @@ const CalendarPage = () => {
         title={filterTitleLabel}
         closeLabel={closeFiltersLabel}
         filterPanelProps={filterPanelProps}
-      />
-
-      <CreateEventPermissionModal
-        open={isPermissionOpen}
-        onClose={() => setIsPermissionOpen(false)}
+        format={filters.format}
+        onFormatChange={handleFormatChange}
+        price={filters.price}
+        onPriceChange={handlePriceChange}
+        cityId={filters.cityId}
+        cities={cities}
+        onCityChange={handleCityChange}
+        dateValue={filters.date}
+        onDateChange={handleDateChange}
+        onClearAll={handleClearAll}
+        activeFilterCount={activeFilterCount}
+        t={t}
+        lang={community}
       />
 
       {modalEvent && (

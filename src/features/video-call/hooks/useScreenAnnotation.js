@@ -51,6 +51,7 @@ import {
   shouldCommitAnnotationText,
 } from "@/features/video-call/utils/annotationText"
 import { LASER_TTL_MS } from "@/features/video-call/utils/annotationRenderer"
+import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
 
 /** At most one stroke-point packet every 33 ms (~30 fps). */
 export const ANNOTATION_POINT_BATCH_MS = 33
@@ -745,6 +746,7 @@ export const useScreenAnnotation = ({
 
     const handleData = (payload, participant, _kind, topic) => {
       if (topic !== ANNOTATION_TOPIC) return
+      if (participant && isExternalAiAgent(participant)) return
       const packet = decodeAnnotationPacket(payload)
       if (!packet || packet.trackSid !== trackSid) return
 

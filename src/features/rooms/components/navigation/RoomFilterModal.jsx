@@ -11,6 +11,7 @@ import { TOPICS, LEVELS } from "../../config/constants"
 import Modal from "@/shared/components/ui/Modal"
 import ChipFilter from "@/shared/components/ChipFilter"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
+import Label from "@/shared/components/ui/Label"
 
 const CATEGORIES = [
   {
@@ -32,7 +33,7 @@ const CATEGORIES = [
   { key: "Other", labelKey: "other", defaultLabel: "Anything & Everything" },
 ]
 
-const RoomFilterModal = ({ open, onClose }) => {
+const RoomFilterModal = ({ open, onClose, hideCategories = false }) => {
   const { t } = useLanguage()
   const { lang } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -148,18 +149,20 @@ const RoomFilterModal = ({ open, onClose }) => {
     const newParams = new URLSearchParams(searchParams)
     newParams.delete("topics")
     newParams.delete("requiredLevels")
-    newParams.delete("categories")
+    if (!hideCategories) {
+      newParams.delete("categories")
+    }
 
     localTopics.forEach((t) => newParams.append("topics", t))
     localLevels.forEach((l) => newParams.append("requiredLevels", l))
-    if (localCategories.length > 0) {
+    if (!hideCategories && localCategories.length > 0) {
       newParams.set("categories", localCategories.join(","))
     }
 
     if (
       localTopics.length > 0 ||
       localLevels.length > 0 ||
-      localCategories.length > 0
+      (!hideCategories && localCategories.length > 0)
     ) {
       newParams.set("page", "1")
     }
@@ -177,21 +180,25 @@ const RoomFilterModal = ({ open, onClose }) => {
   const handleClear = () => {
     setLocalTopics([])
     setLocalLevels([])
-    setLocalCategories([])
+    if (!hideCategories) {
+      setLocalCategories([])
+    }
   }
 
   const totalSelected =
-    localTopics.length + localLevels.length + localCategories.length
+    localTopics.length +
+    localLevels.length +
+    (hideCategories ? 0 : localCategories.length)
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       showCloseButton={true}
-      className="md:max-w-2xl md:max-h-[85vh] rounded-none md:rounded-xl"
+      className="md:max-w-2xl md:max-h-[85vh]"
       headerClassName="flex items-center justify-between p-4"
       title={t.rooms?.filters?.title || "Bộ lọc"}
-      bodyClassName="px-4 flex-1 overflow-y-auto space-y-4 scrollbar-app"
+      bodyClassName="px-4 py-0 flex-1 overflow-y-auto space-y-4 scrollbar-app"
       footerClassName="p-4 bg-gray-50/80 dark:bg-[#1A1A1A] shrink-0"
       footer={
         <div className="flex items-center gap-2 w-full sm:justify-end">
@@ -217,26 +224,28 @@ const RoomFilterModal = ({ open, onClose }) => {
       }
     >
       {/* Categories Section */}
-      <section>
-        <h3 className="text-xs text-secondary dark:text-white mb-2">
-          {t.rooms?.filters?.categoryLabel ||
-            t.rooms?.filters?.categoriesHeading ||
-            "Danh mục"}
-        </h3>
-        <ChipFilter
-          items={categoryItems}
-          value={localCategories}
-          onChange={toggleCategory}
-          wrap={true}
-          selectedVariant="contrast"
-        />
-      </section>
+      {!hideCategories && (
+        <section>
+          <Label as="h3" className="mb-1">
+            {t.rooms?.filters?.categoryLabel ||
+              t.rooms?.filters?.categoriesHeading ||
+              "Danh mục"}
+          </Label>
+          <ChipFilter
+            items={categoryItems}
+            value={localCategories}
+            onChange={toggleCategory}
+            wrap={true}
+            selectedVariant="contrast"
+          />
+        </section>
+      )}
 
       {/* Levels Section */}
       <section>
-        <h3 className="text-xs text-secondary dark:text-white mb-2">
+        <Label as="h3" className="mb-1">
           {t.rooms?.filters?.levelsHeading || "Trình độ"}
-        </h3>
+        </Label>
         <ChipFilter
           items={levelItems}
           value={localLevels}
@@ -248,9 +257,9 @@ const RoomFilterModal = ({ open, onClose }) => {
 
       {/* Topics Section */}
       <section>
-        <h3 className="text-xs text-secondary dark:text-white mb-2">
+        <Label as="h3" className="mb-1">
           {t.rooms?.filters?.topicsHeading || "Chủ đề"}
-        </h3>
+        </Label>
         <ChipFilter
           items={topicItems}
           value={localTopics}

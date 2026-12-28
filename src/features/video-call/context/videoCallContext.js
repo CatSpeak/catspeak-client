@@ -1,5 +1,4 @@
 import { createContext, useContext } from "react"
-import { MOCK_PARTICIPANTS } from "@/features/video-call/hooks/useParticipantList"
 
 export const IDLE_VALUE = {
   isInCall: false,
@@ -13,7 +12,7 @@ export const IDLE_VALUE = {
   promptLeaveCall: () => {},
   cancelLeaveCall: () => {},
 
-  participants: MOCK_PARTICIPANTS,
+  participants: [],
   messages: [],
   aiMessages: [],
   addOptimisticAiMessage: () => {},
@@ -40,6 +39,8 @@ export const IDLE_VALUE = {
   setShowChat: () => {},
   showParticipants: false,
   setShowParticipants: () => {},
+  showLayout: false,
+  setShowLayout: () => {},
   showVirtualBackground: false,
   setShowVirtualBackground: () => {},
   showAvatarPicker: false,
@@ -74,6 +75,26 @@ export const IDLE_VALUE = {
   stopSubtitles: async () => {},
   changeSubtitleLanguage: async () => {},
 
+  // BYO External AI Agents (LiveKit Bot Token)
+  externalAgents: [],
+  connectedExternalAgents: [],
+  hasConnectedExternalAgent: false,
+  myExternalAgent: null,
+  lastIssuedCredentials: null,
+  showExternalAgentModal: false,
+  setShowExternalAgentModal: () => {},
+  isExternalAgentSupported: false,
+  canManageExternalAgent: false,
+  externalAgentSharerIdentities: [],
+  modalError: null,
+  isRegisteringExternalAgent: false,
+  isRefreshingExternalAgent: false,
+  isRemovingExternalAgent: false,
+  canRemoveExternalAgent: () => false,
+  registerExternalAgent: async () => null,
+  refreshExternalAgentToken: async () => null,
+  removeExternalAgent: async () => false,
+
   lkRoomName: null,
   speakingStatsMap: {},
   roomTotalDuration: 0,
@@ -92,10 +113,30 @@ export const IDLE_VALUE = {
   setActiveChatTab: () => {},
   layoutMode: "grid",
   setLayoutMode: () => {},
-  maxTiles: 16,
+  maxTiles: 9,
   setMaxTiles: () => {},
   hideEmptyTiles: false,
   setHideEmptyTiles: () => {},
+  apiRoomId: null,
+  uplinkGuard: {
+    tier: 0,
+    rttMs: null,
+    uplinkStatus: "good",
+    downlinkStatus: "good",
+    uplinkNotice: false,
+    cpuConstrained: false,
+    cpuNotice: false,
+    cameraAutoPaused: false,
+    targetEffectMaxDim: null,
+    reEnableCamera: async () => {},
+    dismissCpuNotice: () => {},
+    disableVideoEffects: async () => {},
+  },
+  isDownlinkConstrained: false,
+  tabHiddenPaused: false,
+  screenShareVideoMode: false,
+  setScreenShareVideoMode: () => {},
+  disableVideoEffects: async () => {},
 
   showRoomSettings: false,
   setShowRoomSettings: () => {},
@@ -153,6 +194,11 @@ export const IDLE_VALUE = {
 }
 
 export const GlobalVideoCallContext = createContext(IDLE_VALUE)
+
+export const VideoTilePinContext = createContext({
+  pinnedParticipantId: null,
+  setPinnedParticipantId: null,
+})
 
 export const useGlobalVideoCall = () => {
   const ctx = useContext(GlobalVideoCallContext)

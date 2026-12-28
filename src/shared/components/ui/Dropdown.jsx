@@ -47,6 +47,8 @@ const Dropdown = ({
   searchDebounceMs = 300, // Debounce delay in ms for handleSearch
   closeOnSelect, // Optional boolean override for closing dropdown on select
   ariaLabel, // Optional accessible name for the default trigger
+  ariaLabelledBy, // Optional id of an external label for the default trigger
+  id, // Optional id for the default trigger button
   placement = "auto", // "auto" | "down" | "up" - force the portal direction
 }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -97,6 +99,19 @@ const Dropdown = ({
     }
     setIsOpen(false)
   })
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleEscape = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault()
+        e.stopPropagation()
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener("keydown", handleEscape, true)
+    return () => document.removeEventListener("keydown", handleEscape, true)
+  }, [isOpen])
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
   if (isOpen !== prevIsOpen) {
@@ -336,7 +351,7 @@ const Dropdown = ({
         <span
           title={typeof displayLabel === "string" ? displayLabel : undefined}
           className={`text-left truncate min-w-0 ${
-            fitContent ? "max-w-[280px]" : "flex-1"
+            fitContent && !fullWidth ? "max-w-[280px]" : "flex-1"
           } ${
             selectedOption
               ? "text-gray-900 dark:text-white"
@@ -353,7 +368,7 @@ const Dropdown = ({
         <span
           title={typeof placeholder === "string" ? placeholder : undefined}
           className={`text-left truncate min-w-0 ${
-            fitContent ? "max-w-[280px]" : "flex-1"
+            fitContent && !fullWidth ? "max-w-[280px]" : "flex-1"
           } text-gray-500 dark:text-[#AAAAAA]`}
         >
           {placeholder}
@@ -369,7 +384,7 @@ const Dropdown = ({
         <span
           title={typeof firstLabel === "string" ? firstLabel : undefined}
           className={`text-left truncate min-w-0 ${
-            fitContent ? "max-w-[280px]" : "flex-1"
+            fitContent && !fullWidth ? "max-w-[280px]" : "flex-1"
           } text-gray-900 dark:text-white`}
         >
           {firstLabel}
@@ -381,7 +396,7 @@ const Dropdown = ({
       <span
         title={typeof firstLabel === "string" ? firstLabel : undefined}
         className={`text-left truncate min-w-0 ${
-          fitContent ? "max-w-[280px]" : "flex-1"
+          fitContent && !fullWidth ? "max-w-[280px]" : "flex-1"
         } flex items-center gap-1.5 text-gray-900 dark:text-white`}
       >
         <span className="truncate">{firstLabel}</span>
@@ -410,13 +425,19 @@ const Dropdown = ({
   const defaultTrigger = (
     <button
       type="button"
+      id={id}
       onClick={() => isInteractive && setIsOpen(!isOpen)}
       disabled={!isInteractive}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       aria-haspopup="listbox"
       aria-expanded={isOpen}
       className={`group/dropdown-trigger relative outline-none flex items-center ${wrapperHeight} ${
-        fitContent ? "w-auto min-w-fit max-w-full inline-flex" : "w-full"
+        fullWidth
+          ? "w-full"
+          : fitContent
+            ? "w-auto min-w-fit max-w-full inline-flex"
+            : "w-full"
       } ${
         isInteractive
           ? "cursor-pointer"
@@ -458,14 +479,13 @@ const Dropdown = ({
       ? "left-1/2"
       : "left-0"
 
-  const resolvedDropdownClassName =
-    dropdownClassName !== undefined
+  const resolvedDropdownClassName = fullWidth
+    ? `!w-full !min-w-0 !max-w-none ${dropdownClassName ?? ""}`.trim()
+    : dropdownClassName !== undefined
       ? dropdownClassName
-      : fullWidth
-        ? "!w-full !min-w-0 !max-w-none"
-        : fitContent
-          ? "w-max min-w-[200px] max-w-[min(480px,calc(100vw-32px))]"
-          : "min-w-[260px] max-w-[260px]"
+      : fitContent
+        ? "w-max min-w-[200px] max-w-[min(480px,calc(100vw-32px))]"
+        : "min-w-[260px] max-w-[260px]"
 
   return (
     <div

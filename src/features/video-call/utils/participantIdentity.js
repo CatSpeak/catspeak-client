@@ -18,7 +18,13 @@
  * have no identity/kind/metadata and are always treated as human.
  */
 
-const NON_HUMAN_IDENTITY_PREFIXES = ["agent", "room-stt-", "media-agent-"]
+const NON_HUMAN_IDENTITY_PREFIXES = [
+  "agent",
+  "room-stt-",
+  "media-agent-",
+  "ext-agent-",
+]
+const EXTERNAL_AGENT_PREFIX = "ext-agent-"
 
 export const parseParticipantMetadata = (metadata) => {
   if (!metadata) return {}
@@ -38,7 +44,11 @@ const getKind = (p) => p?.kind ?? p?.participantKind ?? undefined
 const hasNonHumanAttributes = (attributes) => {
   if (!attributes || typeof attributes !== "object") return false
   const flag =
-    attributes.is_stt_agent ?? attributes.isSttAgent ?? attributes["lk.agent_name"]
+    attributes.is_stt_agent ??
+    attributes.isSttAgent ??
+    attributes.is_external_agent ??
+    attributes.isExternalAgent ??
+    attributes["lk.agent_name"]
   if (typeof flag === "string" && flag.toLowerCase() === "true") return true
   if (flag === true) return true
   // LiveKit agent workers carry an `lk.agent_name` attribute (e.g. "assistant-stt").
@@ -81,9 +91,9 @@ export const isNonHumanParticipant = (participant) => {
   // Top-level flags used by speaking-stats payloads.
   if (p.is_stt_agent === true) return true
 
-  // 2. Metadata flag set by the agent itself.
+  // 2. Metadata flag set by the agent itself (or minted into immutable JWT).
   const meta = parseParticipantMetadata(p.metadata)
-  if (meta.is_stt_agent === true) return true
+  if (meta.is_stt_agent === true || meta.is_external_agent === true) return true
   if (
     typeof meta.type === "string" &&
     meta.type.toLowerCase() === "media"
@@ -108,3 +118,24 @@ export const isHumanParticipant = (participant) =>
 /** Filters a list down to real users (null-safe). */
 export const filterHumanParticipants = (participants) =>
   Array.isArray(participants) ? participants.filter(isHumanParticipant) : []
+
+/**
+ * Returns true specifically for user-added BYO External AI Agents connected via
+ * scoped LiveKit Bot Token (distinct from humans and internal assistant-stt).
+ */
+export const isExternalAiAgent = (participant) => {
+  if (!participant) return false
+  const meta = parseParticipantMetadata(participant.metadata)
+  if (meta.is_external_agent === true || meta.isExternalAgent === true) {
+    return true
+  }
+  const attrs = participant.attributes
+  if (attrs && typeof attrs === "object") {
+    const attrFlag = attrs.is_external_agent ?? attrs.isExternalAgent
+    if (attrFlag === true || String(attrFlag || "").toLowerCase() === "true") {
+      return true
+    }
+  }
+  const identity = String(getIdentity(participant) || "").toLowerCase()
+  return identity.startsWith(EXTERNAL_AGENT_PREFIX)
+}

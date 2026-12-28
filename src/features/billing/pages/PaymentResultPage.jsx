@@ -36,7 +36,8 @@ const PaymentResultPage = () => {
       ? parsedOrderCode
       : null
   const hasOrderCode = orderCode !== null
-
+  const isFree = searchParams.get("free") === "1"
+  const isAppClient = searchParams.get("client") === "app"
   const dispatch = useDispatch()
   const { data: invoices = [], isLoading: isHistoryLoading } =
     useGetPaymentHistoryQuery(undefined, {
@@ -58,6 +59,8 @@ const PaymentResultPage = () => {
   let view = "invalid"
   if (isCancelled) {
     view = "cancelled"
+  } else if (isFree) {
+    view = "paid"
   } else if (!hasOrderCode) {
     view = "invalid"
   } else if (isResultLoading) {
@@ -100,6 +103,21 @@ const PaymentResultPage = () => {
     invoices,
     cancelPayment,
   ])
+
+  const resultSettled =
+    isCancelled ||
+    isFree ||
+    !hasOrderCode ||
+    Boolean(resultResponse) ||
+    isResultError
+
+  useEffect(() => {
+    if (!isAppClient || !resultSettled || view === "loading") return
+    const qs = new URLSearchParams({ status: view })
+    if (hasOrderCode) qs.set("orderCode", String(orderCode))
+    if (isFree) qs.set("free", "1")
+    window.location.href = `catspeak://payment-result?${qs.toString()}`
+  }, [view, isAppClient, resultSettled, hasOrderCode, orderCode, isFree])
 
   const handleReturn = () => {
     navigate("/billing")

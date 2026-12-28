@@ -5,8 +5,15 @@ import { useRoomContext, useLocalParticipant } from "@livekit/components-react"
 import { Track, ParticipantEvent } from "livekit-client"
 import toast from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
-import { useGetCurrentBackgroundQuery } from "@/store/api/userApi"
-import { CombinedVideoTransformer, DEFAULT_BEAUTY_OPTIONS } from "./CombinedVideoTransformer"
+import {
+  useGetCurrentBackgroundQuery,
+  useSetActiveBackgroundMutation,
+} from "@/store/api/userApi"
+import {
+  CombinedVideoTransformer,
+  DEFAULT_BEAUTY_OPTIONS,
+  DEFAULT_BG_OPTIONS,
+} from "./CombinedVideoTransformer"
 
 const BEAUTY_STORAGE_KEY = "catspeak:beautyOptions"
 
@@ -70,7 +77,10 @@ const isMobilePortraitView = () => {
  * BackgroundTransformer (MediaPipe) is lazy-initialized only when a background
  * effect is actually requested.
  */
-export const useCombinedProcessor = () => {
+export const useCombinedProcessor = ({
+  targetMaxDimension = null,
+  cpuConstrained = false,
+} = {}) => {
   const { t } = useLanguage()
   const room = useRoomContext()
   const { isCameraEnabled } = useLocalParticipant()
@@ -90,6 +100,7 @@ export const useCombinedProcessor = () => {
   // Shares the single RTK Query cache entry with useMediaPreview /
   // VirtualBackgroundPicker, so joining does not re-fetch the background.
   const { data: bgData } = useGetCurrentBackgroundQuery()
+  const [setActiveBackground] = useSetActiveBackgroundMutation()
   const activeBackgroundUrl =
     bgData === undefined
       ? undefined
@@ -102,6 +113,13 @@ export const useCombinedProcessor = () => {
     typeof val === "number" ? val > 0 : Boolean(val),
   )
   const needsProcessor = hasBeautyEffect || Boolean(activeBackgroundUrl)
+
+  const targetMaxDimensionRef = useRef(targetMaxDimension)
+  const cpuConstrainedRef = useRef(cpuConstrained)
+  useEffect(() => {
+    targetMaxDimensionRef.current = targetMaxDimension
+    cpuConstrainedRef.current = cpuConstrained
+  }, [targetMaxDimension, cpuConstrained])
 
   // Latest bg url ref avoids stale closure when tryAttach runs before a
   // re-render that brings the fresh bg url.
@@ -274,7 +292,12 @@ export const useCombinedProcessor = () => {
         setProcessorStatus("attached")
 
         await newProcessor
-          .updateTransformerOptions({ forcePortrait: isMobilePortraitView(), facingMode: "user" })
+          .updateTransformerOptions({
+            forcePortrait: isMobilePortraitView(),
+            facingMode: "user",
+            targetMaxDimension: targetMaxDimensionRef.current,
+            cpuConstrained: cpuConstrainedRef.current,
+          })
           .catch(() => {})
 
         // Apply any beauty options the user set before joining
@@ -404,6 +427,17 @@ export const useCombinedProcessor = () => {
     }
   }, [processorStatus])
 
+  // ── Push runtime dimension & CPU constraints without recreating the track ─
+  useEffect(() => {
+    if (!processorRef.current) return
+    processorRef.current
+      .updateTransformerOptions({
+        targetMaxDimension,
+        cpuConstrained,
+      })
+      .catch(() => {})
+  }, [targetMaxDimension, cpuConstrained, processorStatus])
+
   // ── switchBeauty — called from in-call BeautyPicker, persists to localStorage ──
   const switchBeauty = useCallback((nextBeautyOptions) => {
     // Clamp to 0-100 range before persisting
@@ -419,5 +453,34 @@ export const useCombinedProcessor = () => {
       .catch((err) => console.error("[useCombinedProcessor] Failed to update beauty:", err))
   }, [])
 
-  return { switchBeauty, processorStatus }
+  // ── disableAllEffects — disables both beauty and virtual background cleanly ─
+  const disableAllEffects = useCallback(async () => {
+    const resetBeauty = { ...DEFAULT_BEAUTY_OPTIONS }
+    persistBeautyOptions(resetBeauty)
+    setBeautyOptions(resetBeauty)
+
+    if (processorRef.current) {
+      await processorRef.current
+        .updateTransformerOptions({
+          beautyOptions: resetBeauty,
+          bgOptions: { ...DEFAULT_BG_OPTIONS },
+        })
+        .catch(() => {})
+    }
+
+    if (typeof setActiveBackground === "function") {
+      try {
+        await setActiveBackground({ backgroundUrl: null }).unwrap?.()
+      } catch {
+        /* ignore background clear API errors during CPU fallback */
+      }
+    }
+  }, [setActiveBackground])
+
+  return {
+    switchBeauty,
+    processorStatus,
+    hasVideoEffects: needsProcessor,
+    disableAllEffects,
+  }
 }

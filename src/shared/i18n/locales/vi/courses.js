@@ -1059,7 +1059,46 @@ export default {
     avatarDesc2: "Kích cỡ tối đa 5MB",
     editClass: "Chỉnh sửa lớp học",
     scheduleLocked: "Không thể thay đổi lịch học cho lớp học này.",
+    cannotChangeScheduleDirectly:
+      "Không thể sửa lịch học trực tiếp vì lớp đã có học viên đăng ký. Vui lòng dời/sửa từng buổi học trong trang chi tiết lớp.",
+    scheduleLockedNote:
+      "Lịch học, ngày bắt đầu, số buổi và ngôn ngữ đã bị khóa vì lớp đang giảng dạy hoặc đã có học viên đăng ký.",
+    enrollmentDateLockedNote:
+      "Thời gian tuyển sinh đã bị khóa vì lớp đang trong trạng thái giảng dạy.",
+    languageLocked:
+      "Không thể thay đổi ngôn ngữ giảng dạy khi lớp đã có học viên đăng ký hoặc đang giảng dạy.",
     levelsLocked: "Không thể thay đổi trình độ cho lớp học này.",
+    totalSessionsLocked:
+      "Không thể thay đổi tổng số buổi học khi lớp đã có học viên đăng ký hoặc đang giảng dạy.",
+    cannotChangeStartDate:
+      "Không thể thay đổi ngày bắt đầu khi lớp đã có học viên đăng ký hoặc đang giảng dạy.",
+    cannotChangeEnrollmentDate:
+      "Không thể thay đổi thời gian tuyển sinh khi lớp đang giảng dạy.",
+    cannotChangeCourse: "Không thể thay đổi khóa học của lớp sau khi đã tạo.",
+    courseInheritanceViolation:
+      "Ngôn ngữ của lớp học phải trùng khớp với ngôn ngữ của khóa học.",
+    capacityBelowEnrolled:
+      "Sĩ số tối đa không được nhỏ hơn số học viên đã đăng ký.",
+    slotHoldViolation:
+      "Sĩ số tối đa không được nhỏ hơn tổng số học viên đã đăng ký và đang giữ chỗ thanh toán.",
+    slotTierViolation:
+      "Không thể thay đổi sĩ số sang gói mở lớp khác. Vui lòng chọn sĩ số trong cùng gói hiện tại.",
+    capacityTierHint:
+      "Sĩ số được phép trong gói hiện tại: {{min}} – {{max}} học viên.",
+    capacityTierMinOnlyHint:
+      "Sĩ số tối thiểu cho phép: {{min}} học viên.",
+    classArchived:
+      "Lớp học đã kết thúc hoặc đã được lưu trữ nên không thể chỉnh sửa.",
+    archivedClassBanner:
+      "Lớp học này đã kết thúc hoặc đã được lưu trữ. Bạn không thể lưu thay đổi cho lớp này.",
+    invalidTuitionFee:
+      "Mức học phí không hợp lệ hoặc thấp hơn mức tối thiểu cho phép.",
+    invalidTimezone: "Múi giờ không hợp lệ. Vui lòng kiểm tra lại cài đặt.",
+    courseNotFound: "Không tìm thấy khóa học đã chọn.",
+    classNotFound: "Không tìm thấy lớp học.",
+    forbiddenAction: "Bạn không có quyền thực hiện thao tác này.",
+    rateLimitExceeded:
+      "Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.",
     priceLocked:
       "Học phí đã bị khóa do lớp học đã có học viên đăng ký hoặc thanh toán!",
     priceLockedNote:
@@ -1125,7 +1164,7 @@ export default {
     noResults: "Không tìm thấy lớp học.",
   },
   student: {
-    verifiedTeacher: "Giảng viên đã xác minh",
+    verifiedTeacher: "Đã xác minh danh tính",
     noClassesBadge: "Chưa có lớp / Sắp mở",
     teacherPreviewNotice:
       "Bạn đang xem trước lớp với tư cách giảng viên. Một số thao tác của học viên có thể bị hạn chế.",
@@ -1194,6 +1233,7 @@ export default {
     sortRating: "Đánh giá cao nhất",
     sortStudents: "Nhiều học viên nhất",
     sortNewest: "Mới tham gia",
+    sortTrustScore: "Điểm uy tín cao nhất",
     reviewsCount: "({{count}} đánh giá)",
     noReviews: "Chưa có đánh giá",
     studentsCount: "{{count}} học viên",
@@ -1204,7 +1244,7 @@ export default {
     noTeachersFound: "Không tìm thấy giảng viên",
     noTeachersFoundDesc: "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc môn học.",
     defaultTeacherHeadline: "Giảng viên ngôn ngữ",
-    verifiedBadge: "Giảng viên được xác minh bởi Cat Speak",
+    verifiedBadge: "Đã xác minh danh tính",
     sendMessage: "Nhắn tin",
     follow: "Theo dõi",
     following: "Đang theo dõi",
@@ -2864,7 +2904,7 @@ export default {
     teachingLanguageRole: "Giảng viên tiếng {{language}}",
     teachingExperienceDuration: "{{years}} năm kinh nghiệm",
     teachingExperienceDurationSingular: "{{years}} năm kinh nghiệm",
-    verifiedTeacher: "Giảng viên được xác minh bởi Catspeak",
+    verifiedTeacher: "Đã xác minh danh tính",
     defaultTeacherTitle: "Giảng Viên Ngôn Ngữ Cao Cấp",
     defaultTeacherBio:
       "Giảng viên giàu kinh nghiệm huấn luyện giao tiếp phản xạ ngôn ngữ chuẩn quốc tế. Hơn 8 năm kinh nghiệm giảng dạy cho các doanh nghiệp và học viên trên toàn quốc.",

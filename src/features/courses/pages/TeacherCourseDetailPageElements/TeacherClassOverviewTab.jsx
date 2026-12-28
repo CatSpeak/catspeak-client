@@ -202,7 +202,9 @@ const TeacherClassOverviewTab = ({
                 )
               }
             }}
-            onViewAll={() => navigate("/workspace/schedule")}
+            onViewAll={() =>
+              navigate("/workspace/events?view=calendar&preset=teaching")
+            }
           />
         </div>
 

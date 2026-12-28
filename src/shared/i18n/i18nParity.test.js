@@ -46,6 +46,10 @@ import viProfile from "@/shared/i18n/locales/vi/pages/profile"
 import enProfile from "@/shared/i18n/locales/en/pages/profile"
 import zhProfile from "@/shared/i18n/locales/zh/pages/profile"
 import jaProfile from "@/shared/i18n/locales/ja/pages/profile"
+import viTrustScore from "@/shared/i18n/locales/vi/trustScore"
+import enTrustScore from "@/shared/i18n/locales/en/trustScore"
+import zhTrustScore from "@/shared/i18n/locales/zh/trustScore"
+import jaTrustScore from "@/shared/i18n/locales/ja/trustScore"
 import viCourses from "@/shared/i18n/locales/vi/courses"
 import enCourses from "@/shared/i18n/locales/en/courses"
 import zhCourses from "@/shared/i18n/locales/zh/courses"
@@ -101,6 +105,12 @@ const dicts = {
     ja: landingTranslations.ja.landing,
   },
   aiTutor: aiTutorTranslations,
+  trustScore: {
+    vi: viTrustScore,
+    en: enTrustScore,
+    zh: zhTrustScore,
+    ja: jaTrustScore,
+  },
   courses: {
     vi: viCourses,
     en: enCourses,
@@ -153,6 +163,31 @@ describe("ISS-11/35/48/69/75: i18n keys exist in vi, en, zh and ja", () => {
 
   it("courses dictionary is complete in every language", () => {
     assertParity("courses")
+  })
+
+  it("trustScore dictionary is complete in every language", () => {
+    assertParity("trustScore")
+  })
+
+  it("trustScore keeps matching placeholders and zero UTF-8 replacement chars", () => {
+    const placeholders = (text) => (text.match(/\{\{[^}]+\}\}/g) || []).sort()
+    const getByPath = (value, path) =>
+      path.split(".").reduce((current, key) => current?.[key], value)
+    const reference = dicts.trustScore.vi
+    for (const path of flattenKeys(reference)) {
+      const viValue = getByPath(reference, path)
+      expect(typeof viValue, `vi.${path}`).toBe("string")
+      for (const lang of ["vi", "en", "zh", "ja"]) {
+        const value = getByPath(dicts.trustScore[lang], path)
+        expect(typeof value, `${lang}.${path}`).toBe("string")
+        expect(placeholders(value), `${lang}.${path}`).toEqual(
+          placeholders(viValue),
+        )
+        expect(JSON.stringify(value), `${lang}.${path}`).not.toContain(
+          "\uFFFD",
+        )
+      }
+    }
   })
 
   it("pointsAndOffers dictionary is complete in every language", () => {
@@ -506,6 +541,20 @@ describe("Teacher profile & personal bio i18n parity", () => {
     "home.postsError",
     "home.retry",
     "home.loadingMore",
+    "trustScore.title",
+    "trustScore.hint",
+    "trustScore.updating",
+    "trustScore.updatingDesc",
+    "trustScore.errorTitle",
+    "trustScore.errorDesc",
+    "trustScore.viewDetails",
+    "trustScore.tiers.needsImprovement",
+    "trustScore.criteria.qualificationExpertise",
+    "trustScore.criteria.teachingPerformance",
+    "trustScore.criteria.reliabilityProfessionalism",
+    "trustScore.ariaLabelPublished",
+    "trustScore.ariaLabelUpdating",
+    "trustScore.ariaLabelError",
   ])("profile.%s exists in all four locales", (path) => {
     for (const [lang, dict] of Object.entries(profileDicts)) {
       const value = getPath(dict, path)

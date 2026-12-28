@@ -1,6 +1,12 @@
 import React, { useMemo } from "react"
-import { Loader2, Plus } from "lucide-react"
+import { FileText, Loader2, Plus } from "lucide-react"
 import FluentCard from "@/shared/components/ui/FluentCard"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
+import { openAuthenticatedMediaInNewTab } from "@/shared/utils/authenticatedMedia"
+import { getSafeHttpUrlOrRelative } from "@/shared/utils/safeUrl"
 import { DISABLED_TEXT_CLASS } from "../ProfileDrawer"
 import {
   fileNameFromUrl,
@@ -63,19 +69,30 @@ const StatusBadge = ({ status, ins }) => {
   )
 }
 
-const CredentialCell = ({ url }) =>
-  url ? (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-6 w-5 shrink-0 items-center justify-center rounded border border-[#D0D5DD] bg-[#FFF1F2] text-[6px] font-bold text-[#F52235] dark:border-[#3F3F3F] dark:bg-rose-950/50 dark:text-rose-300">
-        PDF
-      </span>
-      <span className="min-w-0 truncate text-xs text-[#667085] dark:text-neutral-300">
-        {fileNameFromUrl(url)}
-      </span>
-    </div>
-  ) : (
-    <span className="text-xs text-[#98A2B3] dark:text-neutral-500">—</span>
+const CredentialCell = ({ url, ins }) => {
+  const safeUrl = getSafeHttpUrlOrRelative(url)
+  if (!safeUrl) {
+    return (
+      <span className="text-xs text-[#98A2B3] dark:text-neutral-500">—</span>
+    )
+  }
+  const name = fileNameFromUrl(safeUrl)
+  const previewLabel = (
+    ins?.credentialPreviewAria || "Preview certificate {name}"
+  ).replace("{name}", name)
+  return (
+    <button
+      type="button"
+      onClick={() => openAuthenticatedMediaInNewTab(safeUrl)}
+      aria-label={previewLabel}
+      title={name}
+      className="inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-2 rounded-[7px] text-left text-xs text-[#667085] transition-colors hover:text-[#990011] md:min-h-[32px] dark:text-neutral-300 dark:hover:text-red-400"
+    >
+      <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{name}</span>
+    </button>
   )
+}
 
 const InfoLine = ({ label, children }) => (
   <div className="flex items-center justify-between gap-2">
@@ -91,7 +108,7 @@ const MobileActionButton = ({ onClick, disabled = false, children }) => (
     type="button"
     onClick={disabled ? undefined : onClick}
     disabled={disabled}
-    className={`mt-1 inline-flex h-8 items-center justify-center rounded-[7px] border px-3 text-xs font-semibold transition-colors ${
+    className={`mt-1 inline-flex min-h-[44px] items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-colors ${
       disabled
         ? `${DISABLED_TEXT_CLASS} border-[#E2E2E2] dark:border-[#333333]`
         : "border-[#990011] text-[#990011] hover:bg-[#990011]/5 dark:border-red-400 dark:text-red-400 dark:hover:bg-red-950/30"
@@ -163,9 +180,9 @@ const LanguagesCard = ({
 
   return (
     <FluentCard
-      rounded="rounded-[10px]"
+      rounded="rounded-xl"
       padding="px-5 py-3"
-      className="!justify-start gap-1.5"
+      className={`${SETTINGS_CARD_CLASS} !justify-start gap-1.5`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-[#101828] dark:text-white">
@@ -174,9 +191,9 @@ const LanguagesCard = ({
         <button
           type="button"
           onClick={onAddLanguage}
-          className="inline-flex h-[34px] shrink-0 items-center gap-2 rounded-[7px] border border-[#990011] px-3 text-xs font-semibold text-[#990011] transition-colors hover:bg-[#990011]/5 dark:border-red-400 dark:text-red-400 dark:hover:bg-red-950/30"
+          className={`${SETTINGS_ACTION_BUTTON_CLASS} md:min-h-[36px]`}
         >
-          <Plus size={15} />
+          <Plus size={15} aria-hidden="true" className="shrink-0" />
           <span>{ins.approvedAddLanguage || "Thêm ngôn ngữ"}</span>
         </button>
       </div>
@@ -195,7 +212,7 @@ const LanguagesCard = ({
           <button
             type="button"
             onClick={onRetry}
-            className="rounded-lg bg-[#990011] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#7a000e]"
+            className="inline-flex min-h-[44px] items-center rounded-lg bg-[#990011] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#7a000e] sm:min-h-[36px]"
           >
             {ins.retry || "Thử lại"}
           </button>
@@ -230,7 +247,7 @@ const LanguagesCard = ({
                         {ins.approvedCredentialCol || "Chứng chỉ"}
                       </span>
                       <span className="min-w-0 text-right">
-                        <CredentialCell url={currentCredentialUrl} />
+                        <CredentialCell url={currentCredentialUrl} ins={ins} />
                       </span>
                     </div>
                     <MobileActionButton
@@ -292,7 +309,7 @@ const LanguagesCard = ({
                       {ins.approvedCredentialCol || "Chứng chỉ"}
                     </span>
                     <span className="min-w-0 text-right">
-                      <CredentialCell url={credentialUrl} />
+                      <CredentialCell url={credentialUrl} ins={ins} />
                     </span>
                   </div>
                   <MobileActionButton
@@ -347,7 +364,7 @@ const LanguagesCard = ({
                       {live.level || "—"}
                     </div>
                     <div className="min-w-0 pr-3">
-                      <CredentialCell url={currentCredentialUrl} />
+                      <CredentialCell url={currentCredentialUrl} ins={ins} />
                     </div>
                     <div className="min-w-0">
                       <StatusBadge status="Approved" ins={ins} />
@@ -361,7 +378,7 @@ const LanguagesCard = ({
                             ? undefined
                             : () => onUpdateLanguage?.(live)
                         }
-                        className={`text-xs font-semibold transition-colors ${
+                        className={`inline-flex min-h-[44px] items-center text-xs font-semibold transition-colors md:min-h-[32px] ${
                           hasPending
                             ? DISABLED_TEXT_CLASS
                             : "text-[#B42318] hover:text-[#912018] dark:text-red-400 dark:hover:text-red-300"
@@ -416,7 +433,7 @@ const LanguagesCard = ({
                     {level || "—"}
                   </div>
                   <div className="min-w-0 pr-3">
-                    <CredentialCell url={credentialUrl} />
+                    <CredentialCell url={credentialUrl} ins={ins} />
                   </div>
                   <div className="min-w-0">
                     <StatusBadge status={status} ins={ins} />
@@ -425,7 +442,7 @@ const LanguagesCard = ({
                     <button
                       type="button"
                       onClick={() => onViewRequest?.(row.request)}
-                      className="text-xs font-semibold text-[#B42318] transition-colors hover:text-[#912018] dark:text-red-400 dark:hover:text-red-300"
+                      className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#B42318] transition-colors hover:text-[#912018] md:min-h-[32px] dark:text-red-400 dark:hover:text-red-300"
                     >
                       {ins.approvedView || "Xem"}
                     </button>

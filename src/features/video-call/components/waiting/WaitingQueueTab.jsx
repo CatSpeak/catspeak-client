@@ -10,6 +10,7 @@ import {
   useInviteToRoomMutation,
 } from "@/store/api/roomsApi"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { normalizeWaitingQueue } from "./waitingUtils"
 
 /**
@@ -26,9 +27,10 @@ const WaitingQueueTab = ({ roomId, externalPending = [] }) => {
   const { t } = useLanguage()
   const wq = t?.rooms?.videoCall?.waitingQueue || {}
   const pl = t?.rooms?.videoCall?.participantList || {}
+  const apiRoomId = resolveNumericRoomId(roomId)
 
-  const { data, isLoading, refetch } = useGetWaitingQueueQuery(roomId, {
-    skip: !roomId,
+  const { data, isLoading, refetch } = useGetWaitingQueueQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const [admitWaiting, { isLoading: isAdmitting }] = useAdmitWaitingMutation()
   const [rejectWaiting, { isLoading: isRejecting }] = useRejectWaitingMutation()
@@ -43,8 +45,9 @@ const WaitingQueueTab = ({ roomId, externalPending = [] }) => {
   )
 
   const handleAdmit = async (targetAccountId) => {
+    if (!apiRoomId) return
     try {
-      await admitWaiting({ id: roomId, targetAccountId: Number(targetAccountId) }).unwrap()
+      await admitWaiting({ id: apiRoomId, targetAccountId: Number(targetAccountId) }).unwrap()
       toast.success(wq.admitSuccess || "Đã duyệt vào phòng.")
     } catch (err) {
       toast.error(
@@ -54,8 +57,9 @@ const WaitingQueueTab = ({ roomId, externalPending = [] }) => {
   }
 
   const handleReject = async (targetAccountId) => {
+    if (!apiRoomId) return
     try {
-      await rejectWaiting({ id: roomId, targetAccountId: Number(targetAccountId) }).unwrap()
+      await rejectWaiting({ id: apiRoomId, targetAccountId: Number(targetAccountId) }).unwrap()
       toast.success(wq.rejectSuccess || "Đã từ chối yêu cầu vào phòng.")
     } catch (err) {
       toast.error(
@@ -65,8 +69,9 @@ const WaitingQueueTab = ({ roomId, externalPending = [] }) => {
   }
 
   const handleInvite = async (targetAccountId) => {
+    if (!apiRoomId) return
     try {
-      await inviteToRoom({ roomId, accountIds: [Number(targetAccountId)] }).unwrap()
+      await inviteToRoom({ roomId: apiRoomId, accountIds: [Number(targetAccountId)] }).unwrap()
       // Invite lifts the waiting-reject block backend-side — refresh the list.
       refetch()
       toast.success(wq.inviteSuccess || "Đã gửi lời mời vào phòng.")
@@ -76,12 +81,12 @@ const WaitingQueueTab = ({ roomId, externalPending = [] }) => {
   }
 
   const handleAdmitAll = async () => {
-    if (pending.length === 0) return
+    if (!apiRoomId || pending.length === 0) return
     const toastId = toast.loading(wq.admittingAll || "Đang duyệt tất cả...")
     let successCount = 0
     for (const entry of pending) {
       try {
-        await admitWaiting({ id: roomId, targetAccountId: Number(entry.accountId) }).unwrap()
+        await admitWaiting({ id: apiRoomId, targetAccountId: Number(entry.accountId) }).unwrap()
         successCount++
       } catch (e) {
         console.error("Admit error for", entry.accountId, e)

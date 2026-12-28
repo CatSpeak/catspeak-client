@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { LayoutDashboard, ChevronRight } from "lucide-react"
+import { LayoutDashboard, ChevronRight, ShieldCheck } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Breadcrumb from "@/shared/components/ui/navigation/Breadcrumb"
 import { triggerFileDownloadFromResult } from "@/shared/utils/fileDownload"
@@ -692,6 +692,22 @@ const WorkspaceDashboardPage = () => {
                   delta={compare !== "none" && quality.metrics?.cancellationGrowth != null ? `${fmtGrowth(quality.metrics.cancellationGrowth)} ${currentCompareNote}` : ""}
                   isDown={Boolean(quality.metrics?.cancellationGrowth && quality.metrics.cancellationGrowth < 0)}
                 />
+              </div>
+              <div className="mt-3 pt-3 border-t border-[#DEE0E5] dark:border-[#3F3F3F]">
+                <button
+                  type="button"
+                  onClick={() => navigate("/workspace/trust-score")}
+                  className="min-h-[44px] w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FBFBFC] dark:bg-[#222222] border border-[#DEE0E5] dark:border-[#3F3F3F] text-xs font-semibold text-[#B80514] dark:text-[#FF6B6B] hover:bg-[#FFF5F6] dark:hover:bg-[#2A2022] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#990011] dark:focus-visible:ring-[#FF6B6B]"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <ShieldCheck size={15} className="shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t.nav?.trustScore || "Điểm uy tín"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <span>{t.profile?.trustScore?.viewDetails || viewDetailsLabel}</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </span>
+                </button>
               </div>
             </SnapshotCard>
           </div>

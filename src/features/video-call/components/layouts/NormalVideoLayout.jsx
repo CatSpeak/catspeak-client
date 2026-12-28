@@ -1,8 +1,15 @@
 import React, { useMemo } from "react"
+import {
+  AnimatePresence,
+  motion as Motion,
+  useReducedMotion,
+} from "framer-motion"
 import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import OverflowTile from "../OverflowTile"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
+import { useParticipantConnectionQualities } from "@/features/video-call/hooks/useParticipantConnectionQualities"
+import { M3_MOTION } from "@/shared/constants/motion"
 
 const NormalVideoLayout = ({
   screenShareTracks,
@@ -11,6 +18,24 @@ const NormalVideoLayout = ({
   totalItems,
   maxTiles,
 }) => {
+  const prefersReducedMotion = useReducedMotion()
+  const qualities = useParticipantConnectionQualities()
+  const isLowCore =
+    typeof navigator !== "undefined" &&
+    typeof navigator.hardwareConcurrency === "number" &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 4
+  const enableLayoutAnim =
+    !prefersReducedMotion && totalItems < 4 && !isLowCore
+
+  const tileTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : {
+        layout: M3_MOTION.standard.spatial.fast,
+        scale: M3_MOTION.standard.effects.default,
+        opacity: M3_MOTION.standard.effects.fast,
+      }
+
   const allItems = useMemo(
     () => [
       ...(screenShareTracks || []).map((t) => ({
@@ -32,12 +57,30 @@ const NormalVideoLayout = ({
     maxTiles,
   )
 
+  const isClickable = totalItems >= 2
+  const videoClickHandlers = useMemo(() => {
+    if (!isClickable || typeof handleTileClick !== "function") return new Map()
+    const map = new Map()
+    for (const item of visibleItems) {
+      if (item.type === "video" && item.data?.identity) {
+        map.set(item.data.identity, () =>
+          handleTileClick({ type: "video", participant: item.data }),
+        )
+      }
+    }
+    return map
+  }, [isClickable, handleTileClick, visibleItems])
+
   const renderTile = (item, extraClass = "") => {
-    const isClickable = totalItems >= 2
     if (item.type === "screen") {
       return (
-        <div
+        <Motion.div
           key={item.key}
+          layout={enableLayoutAnim}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+          transition={tileTransition}
           className={`relative overflow-hidden rounded-xl ${extraClass}`}
         >
           <ScreenShareTile
@@ -59,28 +102,26 @@ const NormalVideoLayout = ({
                 : undefined
             }
           />
-        </div>
+        </Motion.div>
       )
     }
 
     return (
-      <div
+      <Motion.div
         key={item.key}
+        layout={enableLayoutAnim}
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+        transition={tileTransition}
         className={`relative overflow-hidden rounded-xl ${extraClass}`}
       >
         <VideoTile
           participant={item.data}
-          onClick={
-            isClickable
-              ? () =>
-                  handleTileClick({
-                    type: "video",
-                    participant: item.data,
-                  })
-              : undefined
-          }
+          quality={qualities[item.data.identity]}
+          onClick={videoClickHandlers.get(item.data.identity)}
         />
-      </div>
+      </Motion.div>
     )
   }
 
@@ -104,17 +145,31 @@ const NormalVideoLayout = ({
   return (
     <div className="relative h-full w-full overflow-hidden p-0">
       <div className={`h-full w-full gap-2 ${getGridClass()}`}>
-        {visibleItems.map((item) =>
-          renderTile(item, "w-full h-full min-h-0 min-w-0"),
-        )}
-        {overflowCount > 0 && (
-          <div className="relative overflow-hidden rounded-xl w-full h-full min-h-0 min-w-0">
-            <OverflowTile
-              overflowItems={overflowItems}
-              overflowCount={overflowCount}
-            />
-          </div>
-        )}
+        <AnimatePresence initial={false} mode="popLayout">
+          {visibleItems.map((item) =>
+            renderTile(item, "w-full h-full min-h-0 min-w-0"),
+          )}
+          {overflowCount > 0 && (
+            <Motion.div
+              key="overflow-tile"
+              layout={enableLayoutAnim}
+              initial={
+                prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              exit={
+                prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }
+              }
+              transition={tileTransition}
+              className="relative overflow-hidden rounded-xl w-full h-full min-h-0 min-w-0"
+            >
+              <OverflowTile
+                overflowItems={overflowItems}
+                overflowCount={overflowCount}
+              />
+            </Motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   )

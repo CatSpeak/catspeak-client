@@ -27,6 +27,11 @@ const mocks = vi.hoisted(() => ({
     communityLabel: "Community",
     allCommunities: "All communities",
     privacyLabel: "Privacy",
+    shareTitle: "Share post",
+    share: "Share",
+    sharingPost: "Sharing post...",
+    shareCommentLabel: "Add a comment (optional)",
+    shareCommentPlaceholder: "What would you like to say about this post?",
     scopeHint: "Visible in the {community} community · {privacy}",
     attachmentsQuota: "{count} / {max} files • {size} / {total} MB",
     loadingEditor: "Opening the editor...",
@@ -147,6 +152,7 @@ const setInputValue = (input, value) => {
 }
 
 beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
   document.body.innerHTML = ""
   localStorage.clear()
 })
@@ -330,6 +336,77 @@ describe("PostEditorModal community default", () => {
     expect(rendered.container.textContent).toContain(
       "Visible in the Chinese community · Public",
     )
+    cleanup(rendered)
+  })
+})
+
+describe("PostEditorModal wall sharing", () => {
+  it("allows an empty optional comment and prevents a friends-only source becoming public", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const rendered = renderModal({
+      shareMode: true,
+      sharedPost: {
+        postId: 55,
+        authorName: "Original author",
+        privacy: "FriendsOnly",
+      },
+      initialPrivacy: "FriendsOnly",
+      onSubmit,
+    })
+    const { container } = rendered
+
+    expect(container.textContent).toContain("Original author")
+    expect(container.textContent).toContain("Add a comment (optional)")
+    expect(container.querySelectorAll('[data-testid="dropdown"]')).toHaveLength(1)
+    expect(container.querySelector('[data-testid="dropdown"]').dataset.options)
+      .not.toContain("Public")
+
+    const shareButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent.trim() === "Share",
+    )
+    await act(async () => {
+      shareButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      comment: "",
+      privacy: "FriendsOnly",
+    })
+    cleanup(rendered)
+  })
+
+  it("keeps the original post title in the preview when editing a wall share", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const rendered = renderModal({
+      shareMode: true,
+      isEditMode: true,
+      initialContent: "",
+      sharedPost: {
+        postId: 55,
+        authorName: "Original author",
+        title: "Original title",
+        privacy: "Public",
+      },
+      onSubmit,
+    })
+    const { container } = rendered
+
+    expect(container.textContent).toContain("Original title")
+    expect(container.textContent).toContain("Edit Post")
+    expect(container.textContent).toContain("Save Changes")
+    expect(container.textContent).not.toContain("Post title")
+
+    const saveButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent.trim() === "Save Changes",
+    )
+    await act(async () => {
+      saveButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      comment: "",
+      privacy: "Public",
+    })
     cleanup(rendered)
   })
 })

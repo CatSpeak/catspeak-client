@@ -17,6 +17,8 @@ const HELP_HIDDEN_PATHS = [
   "/quiz/",
   "/assignment/",
   "/workspace/vocabulary-galaxy",
+  // Khu vực cài đặt: FAB "?" đè lên thanh hành động/nút lưu ở cột nội dung.
+  "/setting",
 ]
 
 export const isHelpHidden = (pathname = "") =>

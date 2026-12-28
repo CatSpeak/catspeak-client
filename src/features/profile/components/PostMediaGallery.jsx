@@ -359,6 +359,7 @@ const PostMediaGallery = ({
   media = [],
   initialDocsLimit = 2,
   isPublicPost = false,
+  onVisualMediaClick,
 }) => {
   const { t } = useLanguage()
   const [activeMediaIndex, setActiveMediaIndex] = useState(null)
@@ -394,7 +395,13 @@ const PostMediaGallery = ({
       {visualMedia.length > 0 && (
         <VisualMediaGrid
           mediaList={visualMedia}
-          onMediaClick={(index) => setActiveMediaIndex(index)}
+          onMediaClick={(index) => {
+            if (onVisualMediaClick) {
+              onVisualMediaClick(index)
+              return
+            }
+            setActiveMediaIndex(index)
+          }}
           isPublicPost={isPublicPost}
         />
       )}

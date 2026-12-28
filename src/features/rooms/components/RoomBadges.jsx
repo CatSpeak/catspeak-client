@@ -17,8 +17,8 @@ import {
  * @param {number} [maxTopics] - Maximum number of valid topic badges to show (e.g. 1 on cards).
  * @param {string} [className] - Optional container wrapper className. If omitted, renders fragment.
  * @param {string} [badgeClassName=""] - Extra className applied to both level and topic badges.
- * @param {string} [levelClassName="uppercase tracking-wider"] - Extra className for the level badge.
- * @param {string} [topicClassName="uppercase tracking-wider"] - Extra className for topic badges.
+ * @param {string} [levelClassName=""] - Extra className for the level badge.
+ * @param {string} [topicClassName=""] - Extra className for topic badges.
  * @param {string} [badgeColor="cath-red"] - Color variant passed to Badge.
  * @param {string} [badgeSize="sm"] - Size variant passed to Badge.
  */
@@ -29,8 +29,8 @@ const RoomBadges = ({
   maxTopics,
   className,
   badgeClassName = "",
-  levelClassName = "uppercase tracking-wider",
-  topicClassName = "uppercase tracking-wider",
+  levelClassName = "",
+  topicClassName = "",
   badgeColor = "cath-red",
   badgeSize = "sm",
 }) => {

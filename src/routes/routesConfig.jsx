@@ -3,6 +3,7 @@ import { MainLayout, VideoCallLayout } from "@layouts"
 import ExploreCoursesPageSkeleton from "@/features/courses/components/ExploreCoursesPageSkeleton"
 import StudentCourseDetailSkeleton from "@/features/courses/components/StudentCourseDetailSkeleton"
 import CheckoutClassSkeleton from "@/features/billing/checkout-class/components/CheckoutClassSkeleton"
+import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 
 // Guest Pages
 const PolicyPage = lazy(() => import("@/features/auth/pages/PolicyPage"))
@@ -227,6 +228,7 @@ import LanguageLayout from "./LanguageLayout"
 import CommissionPolicyRedirect from "@/features/policy/CommissionPolicyRedirect"
 import { LazyRoute, RootLayout, RootRoute, AiLevelAssessmentRoute, AuthRedirectRoute } from "./RouteShells"
 import RoomsListSkeleton from "@/features/rooms/components/RoomsListSkeleton"
+import RoomsPageSkeleton from "@/features/rooms/components/RoomsPageSkeleton"
 import WorkspaceRoomsPage from "@/features/rooms/pages/WorkspaceRoomsPage"
 
 import SettingIndexRedirect from "./SettingIndexRedirect"
@@ -359,6 +361,9 @@ const MyClassesPage = lazy(
 const WorkspaceAnalyticsPage = lazy(
   () => import("@/features/courses/components/WorkspaceAnalyticsPage"),
 )
+const TrustScorePage = lazy(
+  () => import("@/features/workspace/pages/TrustScorePage"),
+)
 const ClassAnalyticsDetailPage = lazy(
   () => import("@/features/courses/pages/ClassAnalyticsDetailPage"),
 )
@@ -395,8 +400,8 @@ const PointsAndOffersPage = lazy(
 const OfferVoucherDetailPage = lazy(
   () => import("@/features/points-and-offers/pages/VoucherDetailPage"),
 )
-const WorkspaceCalendarPage = lazy(
-  () => import("@/features/calendar/pages/WorkspaceCalendarPage"),
+const TeachingTasksPage = lazy(
+  () => import("@/features/calendar/pages/TeachingTasksPage"),
 )
 const AllTeachingTasksPage = lazy(
   () => import("@/features/courses/pages/AllTeachingTasksPage"),
@@ -422,7 +427,6 @@ const StudentCourseDetailPage = lazy(
 const PublicClassDetailPage = lazy(
   () => import("@/features/courses/pages/PublicClassDetailPage"),
 )
-const SchedulePage = lazy(() => import("@/features/courses/pages/SchedulePage"))
 const CreateAssignmentPage = lazy(
   () => import("@/features/courses/pages/CreateAssignmentPage"),
 )
@@ -711,7 +715,7 @@ const routesConfig = [
               {
                 index: true,
                 element: (
-                  <LazyRoute>
+                  <LazyRoute fallback={<RoomsPageSkeleton />}>
                     <RoomsPage />
                   </LazyRoute>
                 ),
@@ -1674,7 +1678,10 @@ const routesConfig = [
                 path: ":id",
                 element: (
                   <AuthGuard>
-                    <LazyRoute>
+                    <LazyRoute
+                      fallback={<VideoCallLoading />}
+                      showProgress={false}
+                    >
                       <RoomLauncherGate>
                         <VideoCallRoom />
                       </RoomLauncherGate>
@@ -1895,6 +1902,24 @@ const routesConfig = [
                   <Navigate to="/workspace/events?view=calendar" replace />
                 ),
               },
+              {
+                path: "schedule",
+                element: (
+                  <Navigate
+                    to="/workspace/events?view=calendar&preset=teaching"
+                    replace
+                  />
+                ),
+              },
+              {
+                path: "courses/schedule",
+                element: (
+                  <Navigate
+                    to="/workspace/events?view=calendar&preset=teaching"
+                    replace
+                  />
+                ),
+              },
               // ── My Events hub: personal events for Students and Teachers ──
               {
                 path: "events",
@@ -2049,7 +2074,7 @@ const routesConfig = [
                     element: (
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
-                          <WorkspaceCalendarPage />
+                          <TeachingTasksPage />
                         </LazyRoute>
                       </RoleGuard>
                     ),
@@ -2070,16 +2095,6 @@ const routesConfig = [
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
                           <TeachingMaterialPage />
-                        </LazyRoute>
-                      </RoleGuard>
-                    ),
-                  },
-                  {
-                    path: "schedule",
-                    element: (
-                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
-                        <LazyRoute>
-                          <SchedulePage />
                         </LazyRoute>
                       </RoleGuard>
                     ),
@@ -2120,6 +2135,16 @@ const routesConfig = [
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
                           <SessionAnalyticsDetailPage />
+                        </LazyRoute>
+                      </RoleGuard>
+                    ),
+                  },
+                  {
+                    path: "trust-score",
+                    element: (
+                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
+                        <LazyRoute>
+                          <TrustScorePage />
                         </LazyRoute>
                       </RoleGuard>
                     ),
@@ -2246,16 +2271,6 @@ const routesConfig = [
                       <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
                         <LazyRoute>
                           <CreateClassPage />
-                        </LazyRoute>
-                      </RoleGuard>
-                    ),
-                  },
-                  {
-                    path: "courses/schedule",
-                    element: (
-                      <RoleGuard allowedRoles={["Teacher"]} fallbackMode="notFound">
-                        <LazyRoute>
-                          <SchedulePage />
                         </LazyRoute>
                       </RoleGuard>
                     ),

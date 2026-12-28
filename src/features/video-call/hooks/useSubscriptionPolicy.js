@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { RoomEvent, Track, TrackPublication, VideoQuality } from "livekit-client"
 
 import {
+  CONNECTION_QUALITY_LOST,
+  CONNECTION_QUALITY_POOR,
+  TRACK_SOURCE_SCREEN_SHARE,
+  VIDEO_QUALITY_HIGH,
   VIDEO_QUALITY_LOW,
+  VIDEO_QUALITY_MEDIUM,
+  normalizeConnectionQuality,
   resolveCallPolicy,
   resolveEffectiveSubscriptionPlan,
   resolveSubscriptionPlan,
@@ -10,29 +16,37 @@ import {
 
 const VIDEO_QUALITY_VALUES = {
   [VIDEO_QUALITY_LOW]: VideoQuality.LOW,
+  [VIDEO_QUALITY_MEDIUM]: VideoQuality.MEDIUM,
+  [VIDEO_QUALITY_HIGH]: VideoQuality.HIGH,
+  [VideoQuality.LOW]: VideoQuality.LOW,
+  [VideoQuality.MEDIUM]: VideoQuality.MEDIUM,
+  [VideoQuality.HIGH]: VideoQuality.HIGH,
 }
 
 /**
  * Applies the egress subscription policy to remote video publications.
  *
  * Only participants whose resolved egress profile is "standard" are capped
- * (active speaker + pinned camera tiles at LOW, screen share at LOW). Audio
- * publications and the local self-view are never touched; "full" participants
- * keep LiveKit's default full-grid behavior.
+ * (primary tile unrestricted via AdaptiveStream when no screen share is active,
+ * secondary essential tiles at LOW, screen share sharp). Audio publications and
+ * the local self-view are never touched.
  *
  * Independently of the egress profile, the local participant's connection
- * quality degrades every remote video subscription: POOR drops non-essential
- * tiles and lowers the rest to LOW, LOST switches to audio-only, and both
- * recover automatically once quality improves. This applies to every
- * participant regardless of country.
+ * quality degrades remote video subscriptions (POOR/LOST), and hiding the tab
+ * for `hiddenTabPauseMs` (default 7s) pauses remote video while keeping audio
+ * live until the tab returns to visible.
  */
 export const useSubscriptionPolicy = ({
   room,
   egressProfile,
   highQuality,
   pinnedParticipantId,
+  primaryParticipantId = null,
+  hiddenTabPauseMs = 7000,
 }) => {
   const [revision, setRevision] = useState(0)
+  const [tabHiddenPaused, setTabHiddenPaused] = useState(false)
+  const hiddenTimerRef = useRef(null)
 
   useEffect(() => {
     if (!room) return undefined
@@ -60,6 +74,42 @@ export const useSubscriptionPolicy = ({
       events.forEach((event) => room.off(event, handleChange))
     }
   }, [room])
+
+  // Pause remote video tracks after the tab stays hidden for hiddenTabPauseMs,
+  // keeping audio running, and restore immediately when the tab becomes visible.
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined
+
+    const clearHiddenTimer = () => {
+      if (hiddenTimerRef.current !== null) {
+        clearTimeout(hiddenTimerRef.current)
+        hiddenTimerRef.current = null
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        clearHiddenTimer()
+        const delay =
+          typeof hiddenTabPauseMs === "number" && hiddenTabPauseMs >= 0
+            ? hiddenTabPauseMs
+            : 7000
+        hiddenTimerRef.current = setTimeout(() => {
+          hiddenTimerRef.current = null
+          setTabHiddenPaused(true)
+        }, delay)
+      } else {
+        clearHiddenTimer()
+        setTabHiddenPaused((prev) => (prev ? false : prev))
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      clearHiddenTimer()
+    }
+  }, [hiddenTabPauseMs])
 
   // Dev-only QA handle: __catspeakSimulateScenario("subscriber-bandwidth", bps)
   useEffect(() => {
@@ -97,8 +147,25 @@ export const useSubscriptionPolicy = ({
       })
     })
 
+    if (tabHiddenPaused) {
+      publicationBySid.forEach((publication) => {
+        if (!publication?.setSubscribed) return
+        const isUnsubscribed =
+          publication.subscriptionStatus ===
+          TrackPublication.SubscriptionStatus.Unsubscribed
+        if (!isUnsubscribed) {
+          publication.setSubscribed(false)
+        }
+      })
+      return
+    }
+
     const activeSpeaker = room.activeSpeakers.find(
       (participant) => !participant.isLocal,
+    )
+
+    const hasActiveScreenShare = publications.some(
+      (pub) => pub.source === TRACK_SOURCE_SCREEN_SHARE,
     )
 
     const basePlan = resolveSubscriptionPlan(
@@ -107,6 +174,10 @@ export const useSubscriptionPolicy = ({
       pinnedParticipantId,
       policy.subscribe.maxVideoTiles,
       policy.egressProfile,
+      {
+        primaryParticipantId,
+        hasActiveScreenShare,
+      },
     )
 
     const plan = resolveEffectiveSubscriptionPlan(
@@ -142,6 +213,20 @@ export const useSubscriptionPolicy = ({
     egressProfile,
     highQuality,
     pinnedParticipantId,
+    primaryParticipantId,
+    tabHiddenPaused,
     revision,
   ])
+
+  const normalizedQuality = normalizeConnectionQuality(
+    room?.localParticipant?.connectionQuality,
+  )
+  const isDownlinkConstrained =
+    normalizedQuality === CONNECTION_QUALITY_POOR ||
+    normalizedQuality === CONNECTION_QUALITY_LOST
+
+  return {
+    isDownlinkConstrained,
+    tabHiddenPaused,
+  }
 }

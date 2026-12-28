@@ -71,6 +71,8 @@ export default defineConfig({
       "src/features/courses/utils/courseTransforms.test.js",
       "src/features/courses/utils/courseUtils.test.js",
       "src/features/courses/utils/sessionPillStatus.test.js",
+      "src/features/courses/utils/classErrorMessages.test.js",
+      "src/features/courses/utils/classEditLocks.test.js",
       "src/features/points-and-offers/**/*.test.{js,jsx}",
       "src/features/courses/pages/StudentClassDetailPage*.test.jsx",
       "src/features/courses/pages/CreateAssignmentPage*.test.{js,jsx}",

@@ -1,6 +1,13 @@
 import { useState, useEffect, useRef } from "react"
 import { RoomEvent } from "livekit-client"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
+
+const EXTERNAL_AGENT_TOPICS = new Set([
+  "external-agent-control",
+  "external-agent-request",
+  "external-agent-response",
+])
 
 const VOCAB_MESSAGES = [
   "Need a little help with words? Try some of these friendly suggestions:",
@@ -39,6 +46,8 @@ export const useSystemMessages = (lkRoom, receiveSystemMessages = true) => {
     // )
 
     const handleData = (payload, participant, kind, topic) => {
+      if (EXTERNAL_AGENT_TOPICS.has(topic)) return
+      if (participant && isExternalAiAgent(participant)) return
       const decoded = new TextDecoder().decode(payload)
       // console.log(
       //   `[LiveKit Debug] Packet Received! Topic:`,
@@ -48,17 +57,6 @@ export const useSystemMessages = (lkRoom, receiveSystemMessages = true) => {
       //   `| Content:`,
       //   decoded,
       // )
-
-      if (!participant) {
-        // console.log("🚀 [BACKEND PAYLOAD RECEIVED] Topic:", topic)
-        // console.log("Raw decoded:", decoded)
-        try {
-          const parsed = JSON.parse(decoded)
-          // console.log("Parsed JSON:", parsed)
-        } catch (e) {
-          // Not a JSON payload, ignore
-        }
-      }
 
       // Ignore AI messages, they are handled separately by useAiMessages
       if (topic === "public-ai" || topic === "private-ai") {

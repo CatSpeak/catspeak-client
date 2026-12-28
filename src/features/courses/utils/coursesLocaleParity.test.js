@@ -34,10 +34,43 @@ const classesCountLabels = {
   ja: "担当クラス",
 }
 
+const newCreateClassKeys = [
+  "createClass.cannotChangeScheduleDirectly",
+  "createClass.scheduleLockedNote",
+  "createClass.enrollmentDateLockedNote",
+  "createClass.languageLocked",
+  "createClass.totalSessionsLocked",
+  "createClass.cannotChangeStartDate",
+  "createClass.cannotChangeEnrollmentDate",
+  "createClass.cannotChangeCourse",
+  "createClass.courseInheritanceViolation",
+  "createClass.capacityBelowEnrolled",
+  "createClass.slotHoldViolation",
+  "createClass.slotTierViolation",
+  "createClass.capacityTierHint",
+  "createClass.capacityTierMinOnlyHint",
+  "createClass.classArchived",
+  "createClass.archivedClassBanner",
+  "createClass.invalidTuitionFee",
+  "createClass.invalidTimezone",
+  "createClass.courseNotFound",
+  "createClass.classNotFound",
+  "createClass.forbiddenAction",
+  "createClass.rateLimitExceeded",
+]
+
 describe("TASK-187: courses locale parity", () => {
   it("ships every new key in all four locales", () => {
     for (const [locale, courses] of Object.entries(locales)) {
       for (const key of newCourseDetailKeys) {
+        expect(getValue(courses, key), `${locale} ${key}`).toBeTruthy()
+      }
+    }
+  })
+
+  it("ships every createClass lock/error key in all four locales", () => {
+    for (const [locale, courses] of Object.entries(locales)) {
+      for (const key of newCreateClassKeys) {
         expect(getValue(courses, key), `${locale} ${key}`).toBeTruthy()
       }
     }

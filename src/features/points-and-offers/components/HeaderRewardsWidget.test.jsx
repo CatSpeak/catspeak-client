@@ -196,6 +196,28 @@ describe("HeaderRewardsWidget", () => {
     expect(document.body.textContent).not.toContain("Đăng nhập để nhận quà")
   })
 
+  it("formats large balances compactly on mobile while keeping exact desktop label and aria-label", () => {
+    state.isAuthenticated = true
+    state.overview = { data: { balance: 12500 } }
+    state.templates = { ...state.templates, data: offers }
+    renderWidget()
+
+    const triggerButton = container.querySelector("button")
+    const mobileSpan = triggerButton.querySelector("span.md\\:hidden")
+    const desktopSpan = triggerButton.querySelector("span.hidden.md\\:inline")
+    const expectedCompact = new Intl.NumberFormat("vi-VN", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(12500)
+
+    expect(mobileSpan).not.toBeNull()
+    expect(desktopSpan).not.toBeNull()
+    expect(mobileSpan.textContent).not.toBe("12.500")
+    expect(mobileSpan.textContent).toBe(expectedCompact)
+    expect(desktopSpan.textContent).toBe("12.500 coin")
+    expect(triggerButton.getAttribute("aria-label")).toContain("12.500 coin")
+  })
+
   it("shows the empty state when there are no active offers", () => {
     state.templates = { ...state.templates, data: [] }
     renderWidget()
