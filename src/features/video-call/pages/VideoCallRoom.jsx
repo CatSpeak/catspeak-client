@@ -445,7 +445,7 @@ const VideoCallRoomContent = () => {
         <div
           role="alert"
           data-testid="reconnect-exhausted-banner"
-          className="flex flex-wrap items-center justify-center gap-2 bg-red-500/15 border-b border-red-500/30 px-3 py-2 text-xs font-medium text-red-800 dark:text-red-200 shrink-0"
+          className="flex flex-wrap items-center justify-center gap-2 bg-red-50 dark:bg-red-950/90 border-b border-red-200 dark:border-red-800/70 px-3 py-2 text-xs font-medium text-red-800 dark:text-red-200 shrink-0"
         >
           <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
           <span>

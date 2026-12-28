@@ -131,8 +131,8 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
 
   const popoverPositionClass =
     placement === "top"
-      ? "fixed inset-x-2 bottom-20 mx-auto md:inset-x-auto md:mx-0 md:absolute md:bottom-full md:right-0 md:mb-2"
-      : "fixed inset-x-2 top-14 mx-auto md:inset-x-auto md:mx-0 md:absolute md:top-full md:right-0 md:mt-2"
+      ? "fixed inset-x-2 bottom-20 mx-auto sm:inset-x-auto sm:mx-0 sm:absolute sm:bottom-full sm:right-0 sm:mb-2"
+      : "fixed inset-x-2 top-14 mx-auto sm:inset-x-auto sm:mx-0 sm:absolute sm:top-full sm:right-0 sm:mt-2"
 
   return (
     <div ref={containerRef} className={`relative shrink-0 ${className}`}>
@@ -170,7 +170,7 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
           aria-label={net.popoverTitle || "Connection & Media Status"}
           data-testid="network-status-popover"
           data-placement={placement}
-          className={`${popoverPositionClass} md:w-80 ${showStats ? "max-w-[calc(100vw-24px)] max-h-[75vh] overflow-y-auto" : "max-w-[calc(100vw-1rem)]"} z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
+          className={`${popoverPositionClass} sm:w-80 ${showStats ? "max-w-[calc(100vw-24px)] max-h-[75vh] overflow-y-auto" : "max-w-[calc(100vw-1rem)]"} z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">

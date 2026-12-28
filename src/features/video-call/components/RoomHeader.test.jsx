@@ -121,8 +121,9 @@ describe("RoomHeader & NetworkStatusPopover", () => {
     )
     expect(popover).not.toBeNull()
     expect(popover.getAttribute("data-placement")).toBe("bottom")
-    expect(popover.className).toContain("md:absolute")
-    expect(popover.className).toContain("md:top-full")
+    expect(popover.className).toContain("sm:absolute")
+    expect(popover.className).toContain("sm:top-full")
+    expect(popover.className).toContain("sm:w-80")
     expect(popover.className).toContain("max-w-[calc(100vw-1rem)]")
     expect(
       popover.querySelector('[data-testid="network-rtt-value"]').textContent,
