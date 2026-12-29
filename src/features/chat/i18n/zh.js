@@ -314,6 +314,7 @@ export default {
     sendFailed: "发送失败",
     discardFailed: "移除",
     expandChat: "全屏打开",
+    seeAll: "查看全部",
     unnamedGroup: "群聊",
   },
 }

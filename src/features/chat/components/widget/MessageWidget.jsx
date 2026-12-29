@@ -31,7 +31,7 @@ import {
   selectTotalUnread,
   clearUnread,
 } from "@/store/slices/notificationSlice"
-import { MessageCircle, ExternalLink } from "lucide-react"
+import { MessageCircle } from "lucide-react"
 import { Link } from "react-router-dom"
 import MessageModal from "./MessageModal"
 import ConversationListHeader from "./ConversationListHeader"
@@ -460,7 +460,7 @@ const MessageWidget = () => {
                 isError={isError}
                 onSelectConversation={handleSelectConversation}
               />
-              {/* Link to full chat page */}
+              {/* Link to full chat page (Figma: clean centered "Xem tất cả") */}
               <Link
                 to={
                   activeConversationId
@@ -468,10 +468,9 @@ const MessageWidget = () => {
                     : "/chat"
                 }
                 onClick={() => dispatch(closeWidget())}
-                className="h-12 flex items-center justify-center gap-2 border-t border-border dark:border-[#3F3F3F] px-4 text-sm font-medium text-cath-red-700 dark:text-red-400 hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] transition-colors shrink-0"
+                className="h-11 flex items-center justify-center border-t border-border/70 dark:border-[#3F3F3F]/70 px-4 text-sm font-medium text-[#2563EB] dark:text-blue-400 hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] transition-colors shrink-0"
               >
-                <ExternalLink size={20} />
-                {t.messages.seeAllChat}
+                {t?.chat?.seeAll || t?.common?.seeAll || "Xem tất cả"}
               </Link>
             </div>
           ) : (

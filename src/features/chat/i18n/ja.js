@@ -316,6 +316,7 @@ export default {
     sendFailed: "送信に失敗しました",
     discardFailed: "削除",
     expandChat: "全画面で開く",
+    seeAll: "すべて見る",
     unnamedGroup: "グループチャット",
   },
 }

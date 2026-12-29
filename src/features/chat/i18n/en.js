@@ -315,6 +315,7 @@ export default {
     sendFailed: "Failed to send",
     discardFailed: "Remove",
     expandChat: "Open in full chat",
+    seeAll: "See all",
     unnamedGroup: "Group Chat",
   },
 }

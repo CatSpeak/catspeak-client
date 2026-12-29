@@ -315,6 +315,7 @@ export default {
     sendFailed: "Gửi thất bại",
     discardFailed: "Hủy",
     expandChat: "Mở toàn màn hình",
+    seeAll: "Xem tất cả",
     unnamedGroup: "Nhóm trò chuyện",
   },
 }

@@ -1,12 +1,11 @@
 import React, { useState, useMemo, useEffect } from "react"
-import { FileText, Link2, Loader2, Pause, Play } from "lucide-react"
+import { FileText, Link2, Loader2, Pause, Play, Search, X } from "lucide-react"
 import {
   useGetConversationMediaQuery,
   useLazyGetConversationMediaQuery,
 } from "@/store/api/social/conversationsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
-import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { useGalleryAudio } from "../../hooks/useGalleryAudio"
 import {
@@ -330,20 +329,36 @@ const SharedMediaGallery = ({
       {/* ── Tabs Navigation ── */}
       <Tabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
 
-      {/* ── Search Bar for Files & Links (Figma) ── */}
+      {/* ── Search Bar for Files & Links (Figma: compact soft-filled rounded-lg) ── */}
       {mode === "files_links" && (
         <div className="px-4 pt-3 pb-1 shrink-0">
-          <SearchInput
-            placeholder={
-              t?.chat?.gallery?.searchFilesLinks ||
-              t?.chat?.sidebar?.searchPlaceholder ||
-              "Search..."
-            }
-            value={searchQuery}
-            onChange={(e) =>
-              setSearchQuery(typeof e === "string" ? e : e?.target?.value ?? "")
-            }
-          />
+          <div className="relative flex items-center h-9 w-full rounded-lg bg-gray-100 dark:bg-[#272727] px-3 transition-colors focus-within:ring-1 focus-within:ring-[#990011]/40 dark:focus-within:ring-red-400/40">
+            <Search
+              size={15}
+              className="shrink-0 text-gray-400 dark:text-[#AAAAAA] mr-2"
+            />
+            <input
+              type="text"
+              placeholder={
+                t?.chat?.gallery?.searchFilesLinks ||
+                t?.chat?.sidebar?.searchPlaceholder ||
+                "Search..."
+              }
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#8E8E8E] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="ml-1 p-0.5 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-neutral-200 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
