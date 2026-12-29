@@ -8,12 +8,10 @@ const DateSeparator = memo(({ timestamp }) => {
   const { formatDate } = useTimezone()
 
   return (
-    <div className="flex items-center gap-4 p-4">
-      <div className="flex-1 h-[1px] bg-border dark:bg-[#3F3F3F]"></div>
-      <span className="text-xs text-[#606060] dark:text-[#AAAAAA] font-medium whitespace-nowrap">
+    <div className="flex items-center justify-center py-3 px-4">
+      <span className="text-xs font-semibold text-[#990011] dark:text-red-400 whitespace-nowrap">
         {formatDate(timestamp)}
       </span>
-      <div className="flex-1 h-[1px] bg-border dark:bg-[#3F3F3F]"></div>
     </div>
   )
 })

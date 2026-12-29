@@ -8,6 +8,7 @@ import ChatSidebar from "../components/ChatSidebar"
 import ChatArea from "../components/ChatArea"
 import ChatUserPanel from "../components/ChatUserPanel"
 import NewChatModal from "../components/modals/NewChatModal"
+import AddMembersModal from "../components/modals/AddMembersModal"
 import FileSizeLimitModal from "../components/modals/FileSizeLimitModal"
 import { useAuth } from "@/features/auth"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
@@ -65,6 +66,7 @@ const ChatPage = () => {
   const [infoPanelView, setInfoPanelView] = useState("main")
   const [inputValue, setInputValue] = useState("")
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
+  const [isQuickAddMembersOpen, setIsQuickAddMembersOpen] = useState(false)
 
   // ── Chat Custom Hooks ──────────────────────────────────
   const {
@@ -84,6 +86,11 @@ const ChatPage = () => {
     resetToLatest,
     optimisticEditMessage,
     optimisticToggleReaction,
+    addOptimisticMessage,
+    resolveOptimisticMessage,
+    failOptimisticMessage,
+    retryOptimisticMessageMarkSending,
+    removeOptimisticMessage,
   } = useChatMessages(queryId)
 
   const {
@@ -238,15 +245,124 @@ const ChatPage = () => {
   }, [showInfoPanel, isWideScreen])
 
   const handleSend = useCallback(
-    async (text, file, extraOptions) => {
-      const result = await sendAction(text, file, extraOptions)
-      setInputValue("")
+    async (text, file, extraOptions = {}) => {
       if (hasMoreAfter || isViewingAroundWindow) {
         resetToLatest()
       }
-      return result
+
+      // Media uploads use existing MediaUploadBubble flow
+      if (file) {
+        const result = await sendAction(text, file, extraOptions)
+        setInputValue("")
+        return result
+      }
+
+      const trimmed = (text || "").trim()
+      if (!trimmed || !selectedId) return
+
+      // Optimistic UI for text messages (0ms instant render + retry on failure)
+      const clientMessageId =
+        extraOptions.clientMessageId ||
+        (typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+
+      const currentReply = replyingTo
+      const parentMessageId =
+        currentReply?.id || currentReply?.messageId || null
+
+      setInputValue("")
+      handleCancelReply()
+
+      addOptimisticMessage({
+        conversationId: selectedId,
+        content: trimmed,
+        messageType: extraOptions.messageType || "Text",
+        clientMessageId,
+        sender: currentUser,
+        parentMessageId,
+        replyToMessage: currentReply,
+        mentionedAccountIds: extraOptions.mentionedAccountIds || [],
+        retryPayload: {
+          text: trimmed,
+          extraOptions: {
+            ...extraOptions,
+            clientMessageId,
+            parentMessageId,
+          },
+        },
+      })
+
+      sendAction(trimmed, null, {
+        ...extraOptions,
+        clientMessageId,
+        parentMessageId,
+        clearReply: false,
+        silentErrorToast: true,
+      })
+        .then((serverMsg) => {
+          resolveOptimisticMessage(clientMessageId, serverMsg)
+        })
+        .catch((err) => {
+          failOptimisticMessage(
+            clientMessageId,
+            err?.data?.message || err?.message || "Failed to send",
+          )
+        })
     },
-    [hasMoreAfter, isViewingAroundWindow, resetToLatest, sendAction],
+    [
+      hasMoreAfter,
+      isViewingAroundWindow,
+      resetToLatest,
+      sendAction,
+      selectedId,
+      replyingTo,
+      handleCancelReply,
+      addOptimisticMessage,
+      currentUser,
+      resolveOptimisticMessage,
+      failOptimisticMessage,
+    ],
+  )
+
+  const handleRetryFailedMessage = useCallback(
+    (failedMsg) => {
+      const clientMessageId = failedMsg?.clientMessageId
+      const payload = failedMsg?._retryPayload
+      if (!clientMessageId || !payload?.text) return
+
+      retryOptimisticMessageMarkSending(clientMessageId)
+      sendAction(payload.text, null, {
+        ...(payload.extraOptions || {}),
+        clientMessageId,
+        clearReply: false,
+        silentErrorToast: true,
+      })
+        .then((serverMsg) => {
+          resolveOptimisticMessage(clientMessageId, serverMsg)
+        })
+        .catch((err) => {
+          failOptimisticMessage(
+            clientMessageId,
+            err?.data?.message || err?.message || "Failed to send",
+          )
+        })
+    },
+    [
+      retryOptimisticMessageMarkSending,
+      sendAction,
+      resolveOptimisticMessage,
+      failOptimisticMessage,
+    ],
+  )
+
+  const handleDiscardFailedMessage = useCallback(
+    (failedMsg) => {
+      if (failedMsg?.clientMessageId) {
+        removeOptimisticMessage(failedMsg.clientMessageId)
+      }
+    },
+    [removeOptimisticMessage],
   )
 
   const handleSendVoice = useCallback(
@@ -260,7 +376,7 @@ const ChatPage = () => {
   )
 
   return (
-    <FluentAnimation className="flex lg:gap-4 lg:p-4 h-[calc(100dvh-56px-6rem)] md:h-[calc(100dvh-56px-5rem)] min-h-0 overflow-hidden bg-primary2 dark:bg-[#0F0F0F]">
+    <FluentAnimation className="flex lg:gap-4 lg:p-4 h-[calc(100dvh-56px)] min-h-0 overflow-hidden bg-primary2 dark:bg-[#0F0F0F]">
       {/* ── Sidebar ──────────────────────────────────── */}
       <div
         className={`${selectedId ? "hidden lg:flex" : "flex"} flex-col w-full lg:w-[360px] shrink-0 min-h-0`}
@@ -328,6 +444,11 @@ const ChatPage = () => {
           backLabel={classBackTarget ? (t?.chat?.backToClass || "Quay lại lớp") : undefined}
           onToggleInfo={handleToggleInfo}
           onToggleSearch={handleToggleSearch}
+          onAddMembers={
+            activeConversation?.isGroup
+              ? () => setIsQuickAddMembersOpen(true)
+              : undefined
+          }
           isSearchOpen={showInfoPanel && infoPanelView === "search"}
           showInfoActive={showInfoPanel}
           friendOnlineStatus={friendOnlineStatus}
@@ -362,6 +483,8 @@ const ChatPage = () => {
           pendingUpload={pendingUpload}
           onRetryUpload={handleRetryUpload}
           onCancelUpload={handleCancelUpload}
+          onRetryFailedMessage={handleRetryFailedMessage}
+          onDiscardFailedMessage={handleDiscardFailedMessage}
         />
         )
       ) : (
@@ -454,6 +577,19 @@ const ChatPage = () => {
         onClose={() => setIsNewChatOpen(false)}
         onConversationCreated={handleSelectConversation}
       />
+
+      {/* ── Quick Add Members Modal (from ChatHeader) ── */}
+      {activeConversation?.isGroup && (
+        <AddMembersModal
+          open={isQuickAddMembersOpen}
+          onClose={() => setIsQuickAddMembersOpen(false)}
+          conversationId={activeConversation.id}
+          currentUser={currentUser}
+          existingMemberIds={(activeConversation.participants || []).map(
+            (p) => p.accountId || p.id,
+          )}
+        />
+      )}
 
       {/* ── File Size Limit Modal ────────────────────── */}
       <FileSizeLimitModal

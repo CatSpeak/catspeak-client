@@ -1,6 +1,6 @@
 import React from "react"
 import { useNavigate } from "react-router-dom"
-import { ArrowLeft, X } from "lucide-react"
+import { ArrowLeft, Maximize2, X } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import GroupAvatar from "../GroupAvatar"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
@@ -39,10 +39,17 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
     }
   }
 
+  const handleExpandToFullChat = () => {
+    const convId = conversation?.id || conversation?.conversationId
+    if (!convId) return
+    onClose?.()
+    navigate(`/chat/${convId}`)
+  }
+
   // ── Group Conversation Header (Height: 72px) ──────────────────────────
   if (isGroup) {
     return (
-      <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pl-1 pr-4 h-[72px] shrink-0 bg-white dark:bg-[#1A1A1A]">
+      <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pl-1 pr-2 h-[72px] shrink-0 bg-white dark:bg-[#1A1A1A]">
         <div className="flex items-center gap-1 min-w-0 flex-1">
           <IconButton
             onClick={onBack}
@@ -51,7 +58,7 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
           >
             <ArrowLeft />
           </IconButton>
-          <div className="flex items-center gap-4 min-w-0 flex-1">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <GroupAvatar conversation={conversation} size={40} />
             <div className="flex flex-col min-w-0">
               <span className="truncate font-semibold text-gray-900 dark:text-white">{name}</span>
@@ -63,23 +70,35 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
             </div>
           </div>
         </div>
-        {onClose && (
+        <div className="flex items-center shrink-0">
           <IconButton
-            onClick={onClose}
+            onClick={handleExpandToFullChat}
             variant="ghost"
-            aria-label={t?.messages?.close || t?.close || t?.common?.close || "Close"}
-            title={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+            size="sm"
+            aria-label={t?.chat?.expandChat || "Mở toàn màn hình"}
+            title={t?.chat?.expandChat || "Mở toàn màn hình"}
           >
-            <X />
+            <Maximize2 size={17} />
           </IconButton>
-        )}
+          {onClose && (
+            <IconButton
+              onClick={onClose}
+              variant="ghost"
+              size="sm"
+              aria-label={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+              title={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+            >
+              <X />
+            </IconButton>
+          )}
+        </div>
       </div>
     )
   }
 
   // ── Normal 1:1 Conversation Header (Height: 56px / h-14) ──────────────
   return (
-    <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pr-4 pl-1 h-14 shrink-0 bg-white dark:bg-[#1A1A1A]">
+    <div className="flex items-center justify-between border-b border-border dark:border-[#3F3F3F] pr-2 pl-1 h-14 shrink-0 bg-white dark:bg-[#1A1A1A]">
       <div className="flex items-center gap-1 min-w-0 flex-1">
         <IconButton
           onClick={onBack}
@@ -90,10 +109,10 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
         </IconButton>
         <div
           onClick={friendId ? handleProfileClick : undefined}
-          className={`flex items-center gap-4 min-w-0 flex-1 ${friendId ? "cursor-pointer group" : ""}`}
+          className={`flex items-center gap-3 min-w-0 flex-1 ${friendId ? "cursor-pointer group" : ""}`}
         >
           <Avatar
-            size={40}
+            size={38}
             src={otherUser?.avatarImageUrl || otherUser?.avatar}
             name={name}
             alt={name}
@@ -111,16 +130,28 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
           </div>
         </div>
       </div>
-      {onClose && (
+      <div className="flex items-center shrink-0">
         <IconButton
-          onClick={onClose}
+          onClick={handleExpandToFullChat}
           variant="ghost"
-          aria-label={t?.messages?.close || t?.close || t?.common?.close || "Close"}
-          title={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+          size="sm"
+          aria-label={t?.chat?.expandChat || "Mở toàn màn hình"}
+          title={t?.chat?.expandChat || "Mở toàn màn hình"}
         >
-          <X />
+          <Maximize2 size={17} />
         </IconButton>
-      )}
+        {onClose && (
+          <IconButton
+            onClick={onClose}
+            variant="ghost"
+            size="sm"
+            aria-label={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+            title={t?.messages?.close || t?.close || t?.common?.close || "Close"}
+          >
+            <X />
+          </IconButton>
+        )}
+      </div>
     </div>
   )
 }

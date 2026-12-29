@@ -37,6 +37,8 @@ const ConversationDetail = ({
   onCancelUpload,
   onEdit,
   onToggleReaction,
+  onRetryFailedMessage,
+  onDiscardFailedMessage,
 }) => {
   const scrollRef = useRef(null)
   const isPrependingRef = useRef(false)
@@ -113,7 +115,7 @@ const ConversationDetail = ({
       }
       return (
         <ChatBubble
-          key={item.id}
+          key={item.message?.clientMessageId || item.id}
           message={item.message}
           isOwn={item.isOwn}
           isFirstInGroup={item.isFirstInGroup}
@@ -128,6 +130,8 @@ const ConversationDetail = ({
           onRecall={onRecall}
           onEdit={onEdit}
           onToggleReaction={onToggleReaction}
+          onRetryFailedMessage={onRetryFailedMessage}
+          onDiscardFailedMessage={onDiscardFailedMessage}
           conversationId={conversation?.id}
           isWidget={true}
         />
@@ -223,7 +227,7 @@ const ConversationDetail = ({
           onStopTyping={onStopTyping}
           replyingTo={replyingTo}
           onCancelReply={onCancelReply}
-          disabled={isSending || isLoading}
+          disabled={isLoading}
           conversationId={conversation?.id}
           isGroup={conversation?.isGroup}
         />

@@ -1,5 +1,6 @@
 import React from "react"
 import { useSelector } from "react-redux"
+import { BellOff } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import ListItem from "@/shared/components/ui/ListItem"
 import GroupAvatar from "../GroupAvatar"
@@ -80,6 +81,11 @@ const ConversationItem = ({
         ? `${senderName}: `
         : ""
 
+    const isContactMessage =
+      typeStr === "contact" ||
+      typeVal === 8 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"contact"'))
+
     if (isSystemMessage) {
       preview = rawMsg
     } else if (
@@ -95,6 +101,14 @@ const ConversationItem = ({
             ? t.chat.userRecalledMessage.replace("{{name}}", senderName)
             : `${senderName} đã thu hồi một tin nhắn`
           : t?.chat?.recalledMessage || "Tin nhắn đã bị thu hồi"
+    } else if (isContactMessage) {
+      preview = isOwn
+        ? t?.chat?.youSentContact || "Bạn đã chia sẻ một liên hệ"
+        : senderName
+          ? t?.chat?.userSentContact
+            ? t.chat.userSentContact.replace("{{name}}", senderName)
+            : `${senderName} đã chia sẻ một liên hệ`
+          : t?.chat?.sentContact || "Đã chia sẻ một liên hệ"
     } else if (hasText) {
       // If there is text attached with media/file or plain text, prioritize the text
       preview = textPrefix + rawMsg
@@ -165,16 +179,25 @@ const ConversationItem = ({
   )
 
   const rightContent = (
-    <div className="flex flex-col items-end gap-1 justify-center shrink-0">
-      <span className="text-xs text-secondary dark:text-[#AAAAAA]">
+    <div className="flex flex-col items-end gap-1.5 justify-center shrink-0">
+      <span
+        className={`text-xs ${
+          unreadCount > 0
+            ? "font-medium text-gray-800 dark:text-gray-200"
+            : "text-secondary dark:text-[#AAAAAA]"
+        }`}
+      >
         {formatRelative(timestamp)}
       </span>
       {unreadCount > 0 ? (
-        <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-cath-red-700 px-1.5 text-xs font-bold text-white shadow-xs">
+        <span
+          className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#990011] dark:bg-cath-red-700 px-1 text-[10px] font-bold text-white shadow-xs"
+          title={`${unreadCount}`}
+        >
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : (
-        <div className="h-5" />
+        <div className="h-4" />
       )}
     </div>
   )
@@ -186,20 +209,39 @@ const ConversationItem = ({
       lines={2}
       leftContent={leftContent}
       rightContent={rightContent}
+      className={
+        isSelected
+          ? "px-2 [&>div]:rounded-xl"
+          : "px-2 [&>div]:rounded-xl"
+      }
+      contentClassName={
+        isSelected
+          ? "!bg-[#990011]/10 dark:!bg-[#990011]/25 hover:!bg-[#990011]/15 dark:hover:!bg-[#990011]/30"
+          : ""
+      }
     >
-      <span
-        className={`truncate ${
-          unreadCount > 0
-            ? "font-semibold text-gray-900 dark:text-white"
-            : "font-medium text-gray-900 dark:text-gray-100"
-        }`}
-      >
-        {name}
+      <span className="flex items-center gap-1.5 min-w-0">
+        <span
+          className={`truncate ${
+            unreadCount > 0
+              ? "font-semibold text-gray-900 dark:text-white"
+              : "font-medium text-gray-900 dark:text-gray-100"
+          }`}
+        >
+          {name}
+        </span>
+        {conversation?.isMuted && (
+          <BellOff
+            size={13}
+            className="shrink-0 text-neutral-400 dark:text-neutral-500"
+            aria-label={t?.chat?.userPanel?.muteNotifications || "Muted"}
+          />
+        )}
       </span>
       <span
         className={`text-sm truncate ${
           unreadCount > 0
-            ? "font-medium text-gray-900 dark:text-gray-200"
+            ? "font-semibold text-[#990011] dark:text-red-400"
             : "text-secondary dark:text-[#AAAAAA]"
         }`}
       >

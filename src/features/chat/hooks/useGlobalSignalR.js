@@ -56,6 +56,10 @@ export const useGlobalSignalR = () => {
   const invokeRef = useRef(null)
   const reconnectRef = useRef(null)
   const activeFriendToastIdsRef = useRef([])
+  const conversationsRef = useRef(conversations)
+  useEffect(() => {
+    conversationsRef.current = conversations
+  }, [conversations])
 
   // Single internal helper for presence updates
   const handleStatusUpdate = useCallback(
@@ -249,7 +253,14 @@ export const useGlobalSignalR = () => {
         if (!isViewingConversation) {
           dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
           if (conversationId) {
-            dispatch(incrementUnread(conversationId))
+            const cachedConv = conversationsRef.current?.find(
+              (c) =>
+                Number(c.conversationId) === Number(conversationId) ||
+                String(c.conversationId) === String(conversationId),
+            )
+            if (!cachedConv?.isMuted) {
+              dispatch(incrementUnread(conversationId))
+            }
 
             // Ensure the user is in the SignalR group for this conversation
             if (invokeRef.current) {

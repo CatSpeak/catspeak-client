@@ -7,11 +7,13 @@ export const normalizeMessageType = (rawType) => {
   if (rawType === 4 || rawType === "4") return "System"
   if (rawType === 5 || rawType === "5") return "Recalled"
   if (rawType === 6 || rawType === "6") return "StoryInterest"
+  if (rawType === 8 || rawType === "8") return "Contact"
   if (typeof rawType === "string" && rawType.trim().length > 0) {
     const lower = rawType.toLowerCase()
     if (lower === "system") return "System"
     if (lower === "recalled") return "Recalled"
     if (lower === "storyinterest") return "StoryInterest"
+    if (lower === "contact") return "Contact"
     return rawType
   }
   return "Text"
@@ -69,5 +71,8 @@ export const mapToChatMessageViewModel = (msg, currentUserId, sourceAccountId) =
     isEdited: Boolean(msg.isEdited),
     forwardedFromSenderName: msg.forwardedFromSenderName,
     clientMessageId: msg.clientMessageId,
+    _optimisticStatus: msg._optimisticStatus || null,
+    _errorMsg: msg._errorMsg || null,
+    _retryPayload: msg._retryPayload || null,
   }
 }

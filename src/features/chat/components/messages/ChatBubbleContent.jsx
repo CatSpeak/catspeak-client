@@ -1,4 +1,6 @@
-import { Forward } from "lucide-react"
+import { Forward, UserRound } from "lucide-react"
+import { useNavigate } from "react-router-dom"
+import Avatar from "@/shared/components/ui/Avatar"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import MediaAttachment from "./MediaAttachment"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
@@ -6,6 +8,8 @@ import YouTubeEmbed from "./YouTubeEmbed"
 import LinkPreviewCard from "./LinkPreviewCard"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getMessagePreview } from "../../utils/messagePreviewUtils"
+import { getProfilePath } from "@/shared/utils/navigation"
+import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 
 const isEmojiOnly = (text) => {
   if (!text || typeof text !== "string") return false
@@ -51,6 +55,7 @@ const ChatBubbleContent = ({
   onJumpToMessage,
 }) => {
   const { t } = useLanguage()
+  const navigate = useNavigate()
 
   const isRecalled =
     message?.isRecalled ||
@@ -99,6 +104,25 @@ const ChatBubbleContent = ({
   const hasHeader = hasReply || hasForward
 
   const msgTypeLower = String(message?.messageType || "").toLowerCase()
+  let parsedContact = null
+  if (
+    !isRecalled &&
+    (msgTypeLower === "contact" ||
+      msgTypeLower === "8" ||
+      (typeof textContent === "string" &&
+        textContent.trim().startsWith("{") &&
+        textContent.includes('"type":"contact"')))
+  ) {
+    try {
+      const candidate = JSON.parse(textContent)
+      if (candidate && (candidate.accountId || candidate.username)) {
+        parsedContact = candidate
+      }
+    } catch {
+      parsedContact = null
+    }
+  }
+  const isContactCard = Boolean(parsedContact)
   const isAudio =
     Boolean(mediaUrl) &&
     (["audio", "voice", "4"].includes(msgTypeLower) ||
@@ -222,6 +246,57 @@ const ChatBubbleContent = ({
               (Enter)
             </button>
           </div>
+        </div>
+      ) : isContactCard ? (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`flex flex-col gap-2.5 min-w-[220px] max-w-[280px] text-left py-1 ${
+            isOwn ? "text-white" : "text-gray-900 dark:text-white"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <Avatar
+              size={44}
+              name={parsedContact.nickname || parsedContact.username || "User"}
+              src={parsedContact.avatarImageUrl}
+              accountId={parsedContact.accountId}
+              className={
+                getParticipantTheme(
+                  parsedContact.accountId || parsedContact.username || "",
+                ).avatarClass
+              }
+            />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-sm truncate">
+                {parsedContact.nickname || parsedContact.username}
+              </p>
+              <p
+                className={`text-xs flex items-center gap-1 ${
+                  isOwn
+                    ? "text-white/80"
+                    : "text-secondary dark:text-[#AAAAAA]"
+                }`}
+              >
+                <UserRound size={12} className="shrink-0" />
+                <span className="truncate">
+                  {t?.chat?.contactCardLabel || "Danh thiếp liên hệ"}
+                </span>
+              </p>
+            </div>
+          </div>
+          {parsedContact.accountId && (
+            <button
+              type="button"
+              onClick={() => navigate(getProfilePath(parsedContact.accountId))}
+              className={`w-full rounded-lg py-1.5 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                isOwn
+                  ? "bg-white/15 hover:bg-white/25 text-white"
+                  : "bg-[#990011]/10 hover:bg-[#990011]/15 dark:bg-white/10 dark:hover:bg-white/20 text-[#990011] dark:text-white"
+              }`}
+            >
+              {t?.chat?.userPanel?.viewProfile || "Xem trang cá nhân"}
+            </button>
+          )}
         </div>
       ) : hasMedia ? (
         <div

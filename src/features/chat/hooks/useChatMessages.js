@@ -99,11 +99,40 @@ export default function useChatMessages(selectedId) {
         return fetchedItems
       }
 
-      // Merge fetched items with validPrev, keeping newest instances
-      const fetchedMap = new Map(fetchedItems.map((m) => [m.messageId, m]))
-      const updatedPrev = validPrev.map((m) => fetchedMap.get(m.messageId) || m)
-      const prevIds = new Set(validPrev.map((m) => m.messageId))
-      const newItems = fetchedItems.filter((m) => !prevIds.has(m.messageId))
+      // Merge fetched items with validPrev, matching both messageId and clientMessageId
+      // so pending optimistic messages are replaced cleanly without flicker or duplication.
+      const fetchedById = new Map(fetchedItems.map((m) => [m.messageId, m]))
+      const fetchedByClientId = new Map(
+        fetchedItems
+          .filter((m) => m.clientMessageId)
+          .map((m) => [m.clientMessageId, m]),
+      )
+
+      const seenServerIds = new Set()
+      const updatedPrev = []
+      for (const m of validPrev) {
+        const match =
+          fetchedById.get(m.messageId) ||
+          (m.clientMessageId ? fetchedByClientId.get(m.clientMessageId) : null)
+        if (match) {
+          if (!seenServerIds.has(match.messageId)) {
+            seenServerIds.add(match.messageId)
+            updatedPrev.push({
+              ...match,
+              _optimisticStatus: null,
+              _errorMsg: null,
+              _retryPayload: null,
+            })
+          }
+        } else {
+          if (m.messageId != null && !String(m.messageId).startsWith("optimistic-")) {
+            seenServerIds.add(m.messageId)
+          }
+          updatedPrev.push(m)
+        }
+      }
+
+      const newItems = fetchedItems.filter((m) => !seenServerIds.has(m.messageId))
       return [...updatedPrev, ...newItems]
     })
   }, [currentInitialMessages, selectedId, isViewingAroundWindow])
@@ -130,9 +159,11 @@ export default function useChatMessages(selectedId) {
 
     if (validMessages.length === 0) return
 
-    // Find the oldest message id to serve as cursor beforeId
-    const oldestMsg = validMessages[0]
-    const beforeId = oldestMsg.messageId
+    // Find the oldest persisted numeric message id to serve as cursor beforeId
+    const oldestMsg = validMessages.find((m) =>
+      Number.isFinite(Number(m.messageId)),
+    )
+    const beforeId = oldestMsg?.messageId
 
     if (!beforeId) return
 
@@ -187,8 +218,11 @@ export default function useChatMessages(selectedId) {
 
     if (validMessages.length === 0) return
 
-    const newestMsg = validMessages[validMessages.length - 1]
-    const newestId = newestMsg.messageId
+    const persistedMessages = validMessages.filter((m) =>
+      Number.isFinite(Number(m.messageId)),
+    )
+    const newestMsg = persistedMessages[persistedMessages.length - 1]
+    const newestId = newestMsg?.messageId
 
     if (!newestId) return
 
@@ -337,6 +371,150 @@ export default function useChatMessages(selectedId) {
     [currentUserId],
   )
 
+  // Optimistic text message lifecycle (0ms instant render -> resolved or failed with inline retry)
+  const addOptimisticMessage = useCallback(
+    ({
+      conversationId: convId,
+      content,
+      messageType = "Text",
+      clientMessageId,
+      sender,
+      parentMessageId = null,
+      replyToMessage = null,
+      mentionedAccountIds = [],
+      retryPayload = null,
+    }) => {
+      if (!clientMessageId) return
+      const targetConvId = convId ?? selectedId
+      const optimisticItem = {
+        messageId: `optimistic-${clientMessageId}`,
+        clientMessageId,
+        conversationId: Number(targetConvId) || targetConvId,
+        messageContent: content,
+        messageType,
+        createDate: new Date().toISOString(),
+        isRead: false,
+        sender: {
+          accountId: sender?.id ?? sender?.accountId ?? currentUserId,
+          username: sender?.name ?? sender?.username ?? "You",
+          avatarImageUrl: sender?.avatar ?? sender?.avatarImageUrl ?? null,
+        },
+        parentMessageId,
+        replyToMessage,
+        mentionedAccountIds,
+        reactions: [],
+        readByAccountIds: [],
+        readByUsers: [],
+        _optimisticStatus: "sending",
+        _errorMsg: null,
+        _retryPayload: retryPayload,
+      }
+
+      setAccumulatedMessages((prev) => {
+        const base =
+          prev.length > 0
+            ? prev
+            : (initialFetchedItems || []).filter(
+                (m) =>
+                  m.conversationId == null ||
+                  String(m.conversationId) === String(targetConvId),
+              )
+        if (base.some((m) => m.clientMessageId === clientMessageId)) {
+          return base
+        }
+        return [...base, optimisticItem]
+      })
+    },
+    [selectedId, currentUserId, initialFetchedItems],
+  )
+
+  const resolveOptimisticMessage = useCallback(
+    (clientMessageId, serverMessage) => {
+      if (!clientMessageId) return
+      setAccumulatedMessages((prev) => {
+        const serverId = serverMessage?.messageId
+        const alreadyHasServerId =
+          serverId != null &&
+          prev.some(
+            (m) =>
+              m.messageId === serverId && m.clientMessageId !== clientMessageId,
+          )
+
+        if (alreadyHasServerId) {
+          return prev.filter((m) => m.clientMessageId !== clientMessageId)
+        }
+
+        let replaced = false
+        const next = prev.map((m) => {
+          if (m.clientMessageId === clientMessageId) {
+            replaced = true
+            return serverMessage
+              ? {
+                  ...m,
+                  ...serverMessage,
+                  messageType: normalizeMessageType(
+                    serverMessage.messageType ?? m.messageType,
+                  ),
+                  _optimisticStatus: null,
+                  _errorMsg: null,
+                  _retryPayload: null,
+                }
+              : {
+                  ...m,
+                  _optimisticStatus: null,
+                  _errorMsg: null,
+                  _retryPayload: null,
+                }
+          }
+          return m
+        })
+
+        if (!replaced && serverMessage) {
+          return [...next, serverMessage]
+        }
+        return next
+      })
+    },
+    [],
+  )
+
+  const failOptimisticMessage = useCallback((clientMessageId, errorMsg) => {
+    if (!clientMessageId) return
+    setAccumulatedMessages((prev) =>
+      prev.map((m) =>
+        m.clientMessageId === clientMessageId
+          ? {
+              ...m,
+              _optimisticStatus: "failed",
+              _errorMsg: errorMsg || "Failed to send",
+            }
+          : m,
+      ),
+    )
+  }, [])
+
+  const retryOptimisticMessageMarkSending = useCallback((clientMessageId) => {
+    if (!clientMessageId) return
+    setAccumulatedMessages((prev) =>
+      prev.map((m) =>
+        m.clientMessageId === clientMessageId
+          ? {
+              ...m,
+              _optimisticStatus: "sending",
+              _errorMsg: null,
+            }
+          : m,
+      ),
+    )
+  }, [])
+
+  const removeOptimisticMessage = useCallback((clientMessageId) => {
+    if (!clientMessageId) return
+    setAccumulatedMessages((prev) =>
+      prev.filter((m) => m.clientMessageId !== clientMessageId),
+    )
+  }, [])
+
   // Map messages to consistent view models using pure transformer
   const activeMessages = useMemo(() => {
     const validAccumulated = accumulatedMessages.filter(
@@ -391,5 +569,10 @@ export default function useChatMessages(selectedId) {
     resetToLatest,
     optimisticEditMessage,
     optimisticToggleReaction,
+    addOptimisticMessage,
+    resolveOptimisticMessage,
+    failOptimisticMessage,
+    retryOptimisticMessageMarkSending,
+    removeOptimisticMessage,
   }
 }

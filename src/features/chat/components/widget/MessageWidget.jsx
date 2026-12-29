@@ -54,6 +54,8 @@ const MessageWidget = () => {
   )
   const [input, setInput] = useState("")
   const [slideDirection, setSlideDirection] = useState(1)
+  const [widgetSearch, setWidgetSearch] = useState("")
+  const [widgetFilter, setWidgetFilter] = useState("all")
 
   // ── Chat Message Actions Hook ──────────────────────────
   const {
@@ -110,8 +112,9 @@ const MessageWidget = () => {
     isError,
   } = useGetConversationsQuery(undefined, { skip: !isAuthenticated })
 
+  // Exclude muted conversations from header red unread badge
   const totalUnreadCountServer = conversations.reduce(
-    (sum, c) => sum + (c.unreadCount || 0),
+    (sum, c) => sum + (c.isMuted ? 0 : c.unreadCount || 0),
     0,
   )
   // Use server total since it survives reload. Fallback to redux if empty (optional safety)
@@ -132,6 +135,8 @@ const MessageWidget = () => {
         : selected.friend?.username || "Chat",
       participants: selected.participants || [],
       unreadCount: selected.unreadCount || 0,
+      isMuted: Boolean(selected.isMuted),
+      createdById: selected.createdById,
       friend: selected.friend,
       isGroup: selected.isGroup,
       groupName: selected.groupName,
@@ -158,6 +163,11 @@ const MessageWidget = () => {
     handleLoadMoreMessages,
     optimisticEditMessage,
     optimisticToggleReaction,
+    addOptimisticMessage,
+    resolveOptimisticMessage,
+    failOptimisticMessage,
+    retryOptimisticMessageMarkSending,
+    removeOptimisticMessage,
   } = useChatMessages(activeConvIdToFetch)
 
   // Preserve last non-empty messages so exiting detail screen never flashes empty state
@@ -264,12 +274,107 @@ const MessageWidget = () => {
     [optimisticToggleReaction, toggleReactionAction],
   )
 
-  // Handle send message
-  const handleSendMessage = async (text, file, extraOptions) => {
+  // Handle send message (Optimistic UI for text messages)
+  const handleSendMessage = async (text, file, extraOptions = {}) => {
     if (stopTyping) stopTyping()
-    await sendAction(text, file, extraOptions)
+    if (file) {
+      await sendAction(text, file, extraOptions)
+      setInput("")
+      return
+    }
+
+    const trimmed = (text || "").trim()
+    if (!trimmed || !activeConversationId) return
+
+    const clientMessageId =
+      extraOptions.clientMessageId ||
+      (typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+
+    const currentReply = replyingTo
+    const parentMessageId =
+      currentReply?.id || currentReply?.messageId || null
+
     setInput("")
+    handleCancelReply()
+
+    addOptimisticMessage({
+      conversationId: activeConversationId,
+      content: trimmed,
+      messageType: extraOptions.messageType || "Text",
+      clientMessageId,
+      sender: currentUser,
+      parentMessageId,
+      replyToMessage: currentReply,
+      mentionedAccountIds: extraOptions.mentionedAccountIds || [],
+      retryPayload: {
+        text: trimmed,
+        extraOptions: {
+          ...extraOptions,
+          clientMessageId,
+          parentMessageId,
+        },
+      },
+    })
+
+    sendAction(trimmed, null, {
+      ...extraOptions,
+      clientMessageId,
+      parentMessageId,
+      clearReply: false,
+      silentErrorToast: true,
+    })
+      .then((serverMsg) => {
+        resolveOptimisticMessage(clientMessageId, serverMsg)
+      })
+      .catch((err) => {
+        failOptimisticMessage(
+          clientMessageId,
+          err?.data?.message || err?.message || "Failed to send",
+        )
+      })
   }
+
+  const handleRetryFailedMessage = useCallback(
+    (failedMsg) => {
+      const clientMessageId = failedMsg?.clientMessageId
+      const payload = failedMsg?._retryPayload
+      if (!clientMessageId || !payload?.text) return
+
+      retryOptimisticMessageMarkSending(clientMessageId)
+      sendAction(payload.text, null, {
+        ...(payload.extraOptions || {}),
+        clientMessageId,
+        clearReply: false,
+        silentErrorToast: true,
+      })
+        .then((serverMsg) => {
+          resolveOptimisticMessage(clientMessageId, serverMsg)
+        })
+        .catch((err) => {
+          failOptimisticMessage(
+            clientMessageId,
+            err?.data?.message || err?.message || "Failed to send",
+          )
+        })
+    },
+    [
+      retryOptimisticMessageMarkSending,
+      sendAction,
+      resolveOptimisticMessage,
+      failOptimisticMessage,
+    ],
+  )
+
+  const handleDiscardFailedMessage = useCallback(
+    (failedMsg) => {
+      if (failedMsg?.clientMessageId) {
+        removeOptimisticMessage(failedMsg.clientMessageId)
+      }
+    },
+    [removeOptimisticMessage],
+  )
 
   // Handle Enter key press
   const handleKeyPress = (e) => {
@@ -279,15 +384,40 @@ const MessageWidget = () => {
     }
   }
 
-  // Filter out empty 1:1 conversations (unless active) and sort by latest timestamp matching ChatSidebar
+  // Filter out empty 1:1 conversations (unless active), apply tabs & search, and sort by latest timestamp matching ChatSidebar
   const filteredConversations = useMemo(() => {
-    let result = [...conversations]
+    const isGroupConv = (c) =>
+      c?.isGroup === true ||
+      c?.isGroup === "true" ||
+      c?.conversationType === "Group" ||
+      c?.type === "group"
+
+    let result = conversations.map((c) =>
+      isGroupConv(c) && c.isGroup !== true ? { ...c, isGroup: true } : c,
+    )
 
     result = result.filter((c) => {
       if (c.conversationId === activeConversationId) return true
-      if (c.isGroup) return true
+      if (isGroupConv(c)) return true
       return Boolean(c.lastMessage || c.lastMessageType || c.lastMessageTime)
     })
+
+    if (widgetFilter === "unread") {
+      result = result.filter((c) => (c.unreadCount || 0) > 0)
+    }
+    if (widgetFilter === "groups") {
+      result = result.filter((c) => isGroupConv(c))
+    }
+
+    if (widgetSearch.trim()) {
+      const q = widgetSearch.toLowerCase().trim()
+      result = result.filter((c) => {
+        const name = isGroupConv(c)
+          ? c.groupName || c.name || ""
+          : c.friend?.username || "Chat User"
+        return name.toLowerCase().includes(q)
+      })
+    }
 
     result.sort((a, b) => {
       const aTime = a.lastMessageTime || a.createDate || ""
@@ -296,7 +426,7 @@ const MessageWidget = () => {
     })
 
     return result
-  }, [conversations, activeConversationId])
+  }, [conversations, activeConversationId, widgetFilter, widgetSearch])
 
   return (
     <div className="relative flex items-center" ref={widgetRef}>
@@ -317,6 +447,10 @@ const MessageWidget = () => {
               <ConversationListHeader
                 onClose={() => dispatch(closeWidget())}
                 isLoading={isLoading}
+                searchQuery={widgetSearch}
+                onSearchChange={setWidgetSearch}
+                filter={widgetFilter}
+                onFilterChange={setWidgetFilter}
               />
               <ConversationList
                 conversations={filteredConversations}
@@ -383,6 +517,8 @@ const MessageWidget = () => {
                 pendingUpload={pendingUpload}
                 onRetryUpload={handleRetryUpload}
                 onCancelUpload={handleCancelUpload}
+                onRetryFailedMessage={handleRetryFailedMessage}
+                onDiscardFailedMessage={handleDiscardFailedMessage}
               />
             </div>
           )}

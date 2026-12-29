@@ -60,7 +60,14 @@ export default function useChatMessagesRealtime({
             return prev.map((m) =>
               (msgId != null && m.messageId === msgId) ||
               (clientMsgId && m.clientMessageId === clientMsgId)
-                ? { ...m, ...message }
+                ? {
+                    ...m,
+                    ...message,
+                    messageType: normalizeMessageType(message?.messageType ?? m.messageType),
+                    _optimisticStatus: null,
+                    _errorMsg: null,
+                    _retryPayload: null,
+                  }
                 : m,
             )
           }

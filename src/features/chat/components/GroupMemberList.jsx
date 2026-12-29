@@ -286,7 +286,13 @@ const GroupMemberList = ({
         </div>
 
         <span className="text-xs text-[#606060] dark:text-[#AAAAAA] truncate">
-          {participant.level || t?.chat?.userPanel?.student || "Student"}
+          {isOwner
+            ? t?.chat?.owner || "Trưởng nhóm"
+            : isAdmin
+              ? t?.chat?.admin || "Phó nhóm"
+              : participant.level ||
+                t?.chat?.userPanel?.memberRole ||
+                "Thành viên"}
         </span>
       </ListItem>
     )
@@ -294,29 +300,34 @@ const GroupMemberList = ({
 
   return (
     <div className="flex-1 pb-4">
-      {/* Add member button as a list item at the top */}
-      <ListItem
-        onClick={onOpenAddModal}
-        hoverEffect={true}
-        lines={2}
-        leftContent={
-          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[#990011] dark:bg-cath-red-700 text-white shrink-0">
-            <UserPlus />
-          </div>
-        }
-      >
-        <span className="font-medium text-gray-900 dark:text-white">{t?.chat?.userPanel?.addMembers || "Add members"}</span>
-        <span className="text-sm text-[#606060] dark:text-[#AAAAAA]">
-          {t?.chat?.userPanel?.inviteFriends || "Invite friends to this group"}
-        </span>
-      </ListItem>
+      {/* Add member pill button at top (Figma) */}
+      <div className="px-4 pt-3 pb-2">
+        <button
+          type="button"
+          onClick={onOpenAddModal}
+          className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-full border border-[#990011] dark:border-red-400 text-[#990011] dark:text-red-400 text-sm font-semibold hover:bg-[#990011]/5 dark:hover:bg-red-400/10 transition-colors cursor-pointer"
+        >
+          <UserPlus size={16} />
+          <span>{t?.chat?.userPanel?.addMembers || "Thêm thành viên"}</span>
+        </button>
+      </div>
 
-      {/* Discord-style role sections */}
+      {/* Member count summary header (Figma: Danh sách thành viên (N)) */}
+      <div className="px-4 pt-2 pb-1 select-none">
+        <h4 className="text-xs font-semibold text-gray-800 dark:text-neutral-200">
+          {(
+            t?.chat?.userPanel?.memberListTitle ||
+            "Danh sách thành viên ({{count}})"
+          ).replace("{{count}}", String(members.length))}
+        </h4>
+      </div>
+
+      {/* Role sections */}
       {sections.map((section) => (
-        <div key={section.id} className="mt-4">
+        <div key={section.id} className="mt-2">
           <div className="px-4 mb-1 select-none">
-            <h5 className="text-xs text-[#606060] dark:text-[#AAAAAA]">
-              {section.title} - {section.items.length}
+            <h5 className="text-[11px] font-medium uppercase tracking-wide text-[#606060] dark:text-[#AAAAAA]">
+              {section.title} ({section.items.length})
             </h5>
           </div>
 

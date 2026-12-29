@@ -177,20 +177,57 @@ const ChatBubbleActions = ({
   if (isWidget) {
     return (
       <div
-        className={`absolute top-1/2 -translate-y-1/2 z-10 flex items-center transition-opacity ${visibilityClass} ${
-          isOwn ? "right-full mr-2 flex-row-reverse" : "left-full ml-2 flex-row"
+        className={`absolute top-1/2 -translate-y-1/2 z-10 flex items-center gap-0.5 transition-opacity ${visibilityClass} ${
+          isOwn ? "right-full mr-1 flex-row-reverse" : "left-full ml-1 flex-row"
         }`}
       >
+        {onReact && (
+          <Popover
+            placement={isOwn ? "top-right" : "top-left"}
+            onOpenChange={handleReactionOpenChange}
+            trigger={
+              <IconButton
+                type="button"
+                size="sm"
+                variant="ghost"
+                title={t?.chat?.actions?.react || "React"}
+              >
+                <Smile size={16} />
+              </IconButton>
+            }
+            content={(close) => (
+              <FloatingReactionsBar
+                onReact={onReact}
+                onClose={close}
+                isOwn={isOwn}
+              />
+            )}
+          />
+        )}
+
+        {onReply && (
+          <IconButton
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => onReply(message)}
+            title={t?.chat?.actions?.reply || "Reply"}
+          >
+            <Reply size={16} />
+          </IconButton>
+        )}
+
         <Popover
           placement="top-right"
           onOpenChange={handleMoreOpenChange}
           trigger={
             <IconButton
               type="button"
+              size="sm"
               variant="ghost"
               title={t?.chat?.actions?.moreActions || "More actions"}
             >
-              <MoreHorizontal />
+              <MoreHorizontal size={16} />
             </IconButton>
           }
           content={(close) => renderMenuItems(close)}

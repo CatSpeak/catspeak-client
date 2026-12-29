@@ -17,7 +17,10 @@ import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useGroupedMessages } from "../hooks/useGroupedMessages"
 import useInChatCall from "../hooks/useInChatCall"
 import ActiveCallBanner from "./call/ActiveCallBanner"
-import { useGetPinnedMessagesQuery } from "@/store/api/social/conversationsApi"
+import {
+  useGetPinnedMessagesQuery,
+  useGetConversationMembersQuery,
+} from "@/store/api/social/conversationsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import toast from "react-hot-toast"
 
@@ -63,10 +66,13 @@ const ChatArea = ({
   onPin,
   onUnpin,
   onToggleSearch,
+  onAddMembers,
   isSearchOpen = false,
   pendingUpload = null,
   onRetryUpload,
   onCancelUpload,
+  onRetryFailedMessage,
+  onDiscardFailedMessage,
 }) => {
   const { t } = useLanguage()
   const { userTimeZone } = useTimezone()
@@ -101,11 +107,25 @@ const ChatArea = ({
     return new Set(list.map((p) => Number(p.messageId || p.id)))
   }, [rawPins])
 
-  // Permissions: Anyone can pin in 1:1; Creator/Admin only in group chat
+  const { data: rawMembers = [] } = useGetConversationMembersQuery(
+    effectiveConversationId,
+    { skip: !effectiveConversationId || !conversation?.isGroup },
+  )
+
+  // Permissions: Anyone can pin in 1:1; Creator or Admin in group chat
   const canPin = useMemo(() => {
     if (!conversation?.isGroup) return true
-    return Number(conversation?.createdById) === Number(currentUser?.id)
-  }, [conversation, currentUser])
+    const myId = Number(currentUser?.id)
+    if (!myId) return false
+    if (Number(conversation?.createdById) === myId) return true
+    const memberList = Array.isArray(rawMembers)
+      ? rawMembers
+      : rawMembers?.data || conversation?.participants || []
+    const me = memberList.find(
+      (p) => Number(p.accountId || p.id) === myId,
+    )
+    return Boolean(me?.isOwner || me?.isAdmin)
+  }, [conversation, currentUser, rawMembers])
 
   const groupedItems = useGroupedMessages({
     messages,
@@ -322,7 +342,7 @@ const ChatArea = ({
 
       return (
         <ChatBubble
-          key={item.id}
+          key={item.message?.clientMessageId || item.id}
           message={item.message}
           isOwn={item.isOwn}
           isFirstInGroup={item.isFirstInGroup}
@@ -343,6 +363,8 @@ const ChatArea = ({
           canPin={canPin}
           conversationId={conversation?.id}
           onJumpToMessage={handleJumpToMessage}
+          onRetryFailedMessage={onRetryFailedMessage}
+          onDiscardFailedMessage={onDiscardFailedMessage}
         />
       )
     })
@@ -357,6 +379,7 @@ const ChatArea = ({
         backLabel={backLabel}
         onToggleInfo={onToggleInfo}
         onToggleSearch={onToggleSearch}
+        onAddMembers={onAddMembers}
         onStartCall={startCall}
         isSearchOpen={isSearchOpen}
         friendOnlineStatus={friendOnlineStatus}

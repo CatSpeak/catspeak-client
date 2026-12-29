@@ -61,7 +61,10 @@ export const useChatMessageActions = (conversationId) => {
     async (text, file, extraOptions = {}) => {
       if ((!text && !file) || !conversationId) return
 
-      const parentId = replyingTo?.id || replyingTo?.messageId || null
+      const parentId =
+        extraOptions.parentMessageId !== undefined
+          ? extraOptions.parentMessageId
+          : replyingTo?.id || replyingTo?.messageId || null
 
       if (file) {
         const MAX_FILE_SIZE = 25 * 1024 * 1024 // 25MB
@@ -126,29 +129,40 @@ export const useChatMessageActions = (conversationId) => {
             })
           }
 
-          await sendMediaMessageMutation({
+          const response = await sendMediaMessageMutation({
             conversationId,
             formData,
           }).unwrap()
           setPendingUpload(null)
+          setReplyingTo(null)
+          return response
         } else {
+          const clientMsgId =
+            extraOptions.clientMessageId ||
+            (typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+
           const messageData = {
             messageContent: text,
             messageType: extraOptions.messageType || "Text",
             parentMessageId: parentId,
+            clientMessageId: clientMsgId,
             ...(Array.isArray(extraOptions.mentionedAccountIds) &&
             extraOptions.mentionedAccountIds.length > 0
               ? { mentionedAccountIds: extraOptions.mentionedAccountIds }
               : {}),
           }
 
-          await sendMessageMutation({
+          const response = await sendMessageMutation({
             conversationId,
             messageData,
           }).unwrap()
+          if (extraOptions.clearReply !== false) {
+            setReplyingTo(null)
+          }
+          return response
         }
-
-        setReplyingTo(null)
       } catch (err) {
         console.error("Failed to send message:", err)
 
@@ -174,7 +188,7 @@ export const useChatMessageActions = (conversationId) => {
           setPendingUpload((prev) =>
             prev ? { ...prev, status: "error", errorMsg } : null,
           )
-        } else {
+        } else if (!extraOptions.silentErrorToast) {
           toast.error(
             err?.data?.message || err?.message || "Gửi tin nhắn thất bại.",
           )

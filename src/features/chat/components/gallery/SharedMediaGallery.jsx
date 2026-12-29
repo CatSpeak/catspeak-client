@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from "react"
-import { Download, Link2, Loader2, Pause, Play } from "lucide-react"
+import React, { useState, useMemo, useEffect } from "react"
+import { FileText, Link2, Loader2, Pause, Play } from "lucide-react"
 import {
   useGetConversationMediaQuery,
   useLazyGetConversationMediaQuery,
 } from "@/store/api/social/conversationsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Tabs from "@/shared/components/ui/navigation/Tabs"
+import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import MediaViewerModal from "@/shared/components/ui/MediaViewerModal"
 import { useGalleryAudio } from "../../hooks/useGalleryAudio"
 import {
@@ -42,16 +43,128 @@ const GalleryMediaThumb = ({ item, isVid }) => {
   )
 }
 
+const getFileBadgeMeta = (fileName = "") => {
+  const ext = String(fileName).split(".").pop()?.toLowerCase() || ""
+  if (ext === "pdf") {
+    return {
+      label: "PDF",
+      bg: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400",
+    }
+  }
+  if (ext === "doc" || ext === "docx") {
+    return {
+      label: "DOCX",
+      bg: "bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400",
+    }
+  }
+  if (ext === "xls" || ext === "xlsx" || ext === "csv") {
+    return {
+      label: ext.toUpperCase(),
+      bg: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    }
+  }
+  if (ext === "ppt" || ext === "pptx") {
+    return {
+      label: ext.toUpperCase(),
+      bg: "bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400",
+    }
+  }
+  if (ext === "zip" || ext === "rar" || ext === "7z") {
+    return {
+      label: ext.toUpperCase(),
+      bg: "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    }
+  }
+  return {
+    label: ext && ext.length <= 5 ? ext.toUpperCase() : "FILE",
+    bg: "bg-gray-100 dark:bg-[#272727] text-gray-600 dark:text-neutral-300",
+  }
+}
+
+const isVideoItem = (item) =>
+  String(item?.itemType || "").toLowerCase() === "video" ||
+  Boolean(item?.mediaUrl?.match(/\.(mp4|webm|mov|mkv)(\?.*)?$/i))
+
+const formatDateGroupLabel = (dateVal, t) => {
+  const d = dateVal ? new Date(dateVal) : null
+  if (!d || Number.isNaN(d.getTime())) {
+    return t?.chat?.gallery?.today || "Hôm nay"
+  }
+
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const yesterdayStart = new Date(todayStart)
+  yesterdayStart.setDate(todayStart.getDate() - 1)
+  const itemStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+
+  if (itemStart.getTime() === todayStart.getTime()) {
+    return t?.chat?.gallery?.today || "Hôm nay"
+  }
+  if (itemStart.getTime() === yesterdayStart.getTime()) {
+    return t?.chat?.gallery?.yesterday || "Hôm qua"
+  }
+
+  const day = d.getDate()
+  const month = d.getMonth() + 1
+  const year = d.getFullYear()
+  const template = t?.chat?.gallery?.dateFormat || "Ngày {{day}} tháng {{month}}"
+  const base = template
+    .replace("{{day}}", String(day))
+    .replace("{{month}}", String(month))
+  return year !== now.getFullYear() ? `${base}, ${year}` : base
+}
+
 /**
- * SharedMediaGallery — Tabbed gallery panel in ChatUserPanel showing
- * photos & videos, files, voice recordings, and links shared in conversation.
+ * SharedMediaGallery — Tabbed gallery panel in ChatUserPanel.
+ * Supports:
+ *   - mode="media"       -> 3 tabs: Ảnh (images) | Video (videos) | Âm thanh (audio)
+ *   - mode="files_links" -> 2 tabs: Tệp (files) | Liên kết (links) + search filter
+ *   - mode="all"         -> legacy 4 tabs fallback
+ * Items are grouped by date (Hôm nay / Hôm qua / Ngày DD tháng MM) matching Figma.
  */
-const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
+const SharedMediaGallery = ({
+  conversationId,
+  fullHeight = false,
+  mode = "all",
+}) => {
   const { t } = useLanguage()
-  const [activeTab, setActiveTab] = useState("images_videos")
+
+  const tabs = useMemo(() => {
+    if (mode === "media") {
+      return [
+        { id: "images", label: t?.chat?.gallery?.photos || "Ảnh" },
+        { id: "videos", label: t?.chat?.gallery?.videos || "Video" },
+        { id: "audio", label: t?.chat?.gallery?.voice || "Âm thanh" },
+      ]
+    }
+    if (mode === "files_links") {
+      return [
+        { id: "files", label: t?.chat?.gallery?.files || "Tệp" },
+        { id: "links", label: t?.chat?.gallery?.links || "Liên kết" },
+      ]
+    }
+    return [
+      { id: "images_videos", label: t?.chat?.gallery?.media || "Media" },
+      { id: "files", label: t?.chat?.gallery?.files || "Files" },
+      { id: "audio", label: t?.chat?.gallery?.voice || "Voice" },
+      { id: "links", label: t?.chat?.gallery?.links || "Links" },
+    ]
+  }, [mode, t])
+
+  const defaultTab = tabs[0]?.id || "images"
+  const [activeTab, setActiveTab] = useState(defaultTab)
+  const [searchQuery, setSearchQuery] = useState("")
   const [olderItems, setOlderItems] = useState([])
   const [hasMore, setHasMore] = useState(true)
-  const [selectedMediaIndex, setSelectedMediaIndex] = useState(null)
+  const [selectedMediaMessageId, setSelectedMediaMessageId] = useState(null)
+
+  useEffect(() => {
+    setActiveTab(tabs[0]?.id || "images")
+    setSearchQuery("")
+    setOlderItems([])
+    setHasMore(true)
+    setSelectedMediaMessageId(null)
+  }, [mode, conversationId, tabs])
 
   // Fetch initial page directly from RTK Query cache
   const {
@@ -86,25 +199,73 @@ const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
 
   // Combine initial items with manually loaded older items
   const allItems = useMemo(() => {
-    const existingIds = new Set(initialItems.map((i) => i.messageId || i.id))
+    const existingIds = new Set(
+      initialItems.map(
+        (i, idx) => `${i.messageId || i.id}-${i.linkUrl || idx}`,
+      ),
+    )
     const uniqueOlder = olderItems.filter(
-      (i) => !existingIds.has(i.messageId || i.id),
+      (i, idx) =>
+        !existingIds.has(`${i.messageId || i.id}-${i.linkUrl || idx}`),
     )
     return [...initialItems, ...uniqueOlder]
   }, [initialItems, olderItems])
 
+  // Client-side safety filter for images/videos + search query in files_links mode
+  const filteredItems = useMemo(() => {
+    let list = allItems
+    if (activeTab === "images") {
+      list = list.filter((item) => !isVideoItem(item))
+    } else if (activeTab === "videos") {
+      list = list.filter((item) => isVideoItem(item))
+    }
+
+    if (mode === "files_links" && searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim()
+      list = list.filter((item) => {
+        const hay = `${item.fileName || ""} ${item.title || ""} ${item.linkUrl || ""} ${item.messageContent || ""}`.toLowerCase()
+        return hay.includes(q)
+      })
+    }
+    return list
+  }, [allItems, activeTab, mode, searchQuery])
+
+  // Group filtered items by date bucket preserving descending chronological order
+  const groupedSections = useMemo(() => {
+    const groups = []
+    const map = new Map()
+    for (const item of filteredItems) {
+      const rawDate = item.createdAt || item.createDate || item.timestamp
+      const label = formatDateGroupLabel(rawDate, t)
+      if (!map.has(label)) {
+        const bucket = { label, items: [] }
+        map.set(label, bucket)
+        groups.push(bucket)
+      }
+      map.get(label).items.push(item)
+    }
+    return groups
+  }, [filteredItems, t])
+
   const galleryMediaList = useMemo(() => {
-    return allItems.map((item) => {
-      const isVid =
-        item.itemType === "video" ||
-        item.mediaUrl?.match(/\.(mp4|webm|mov|mkv)/i)
+    return filteredItems.map((item) => {
+      const isVid = isVideoItem(item)
       return {
+        keyId: item.messageId || item.id,
         mediaUrl: item.mediaUrl,
         fileName: item.fileName || "Shared media",
         mediaType: isVid ? "Video" : "Image",
       }
     })
-  }, [allItems])
+  }, [filteredItems])
+
+  const selectedMediaIndex = useMemo(() => {
+    if (selectedMediaMessageId == null) return null
+    const idx = galleryMediaList.findIndex(
+      (m) => String(m.keyId) === String(selectedMediaMessageId),
+    )
+    return idx >= 0 ? idx : null
+  }, [galleryMediaList, selectedMediaMessageId])
 
   const handleLoadMore = async () => {
     if (allItems.length === 0 || isFetching || isFetchingOlder || !hasMore)
@@ -145,15 +306,10 @@ const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
     handleCloseAudio,
   } = useGalleryAudio()
 
-  const tabs = useMemo(
-    () => [
-      { id: "images_videos", label: t?.chat?.gallery?.media || "Media" },
-      { id: "files", label: t?.chat?.gallery?.files || "Files" },
-      { id: "audio", label: t?.chat?.gallery?.voice || "Voice" },
-      { id: "links", label: t?.chat?.gallery?.links || "Links" },
-    ],
-    [t],
-  )
+  const isGridTab =
+    activeTab === "images" ||
+    activeTab === "videos" ||
+    activeTab === "images_videos"
 
   return (
     <div
@@ -174,7 +330,24 @@ const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
       {/* ── Tabs Navigation ── */}
       <Tabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
 
-      {/* ── Content View ── */}
+      {/* ── Search Bar for Files & Links (Figma) ── */}
+      {mode === "files_links" && (
+        <div className="px-4 pt-3 pb-1 shrink-0">
+          <SearchInput
+            placeholder={
+              t?.chat?.gallery?.searchFilesLinks ||
+              t?.chat?.sidebar?.searchPlaceholder ||
+              "Search..."
+            }
+            value={searchQuery}
+            onChange={(e) =>
+              setSearchQuery(typeof e === "string" ? e : e?.target?.value ?? "")
+            }
+          />
+        </div>
+      )}
+
+      {/* ── Content View (Date-Grouped) ── */}
       <div
         className={`${
           fullHeight
@@ -186,155 +359,179 @@ const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
           <div className="flex items-center justify-center h-32">
             <Loader2 className="animate-spin text-neutral-400" size={24} />
           </div>
-        ) : allItems.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           <div className="text-center py-10 text-neutral-400 text-xs">
-            {t?.chat?.gallery?.noItems || "No items in this category yet"}
-          </div>
-        ) : activeTab === "images_videos" ? (
-          /* Photos & Videos 3-Column Grid */
-          <div className="p-4 grid grid-cols-3 gap-1">
-            {allItems.map((item, idx) => {
-              const isVid =
-                item.itemType === "video" ||
-                item.mediaUrl?.match(/\.(mp4|webm|mov|mkv)/i)
-              return (
-                <button
-                  type="button"
-                  key={item.messageId || idx}
-                  onClick={() => setSelectedMediaIndex(idx)}
-                  className="group relative aspect-square rounded-lg overflow-hidden bg-neutral-100 dark:bg-[#272727] border border-border/40 dark:border-[#3F3F3F]/40 hover:opacity-95 transition-all text-left p-0 cursor-pointer focus:outline-hidden"
-                >
-                  <GalleryMediaThumb item={item} isVid={isVid} />
-                  {isVid && (
-                    <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                      <Play className="text-white fill-white" />
-                    </div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        ) : activeTab === "files" ? (
-          /* Files List */
-          <div className="flex flex-col">
-            {allItems.map((item, idx) => (
-              <button
-                type="button"
-                key={item.messageId || idx}
-                onClick={() =>
-                  downloadAuthenticatedFile(
-                    item.mediaUrl,
-                    item.fileName || "attachment",
-                  ).catch(() => {})
-                }
-                className="w-full text-left h-[72px] flex items-center gap-4 px-4 hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D] transition-colors cursor-pointer"
-              >
-                <Download className="shrink-0" />
-                <div className="min-w-0">
-                  <p className="truncate text-gray-900 dark:text-white">
-                    {item.fileName || t?.chat?.defaultFile || "File"}
-                  </p>
-                  {item.fileSize ? (
-                    <p className="text-sm text-secondary dark:text-[#AAAAAA]">
-                      {formatFileSize(item.fileSize)}
-                    </p>
-                  ) : null}
-                </div>
-              </button>
-            ))}
-          </div>
-        ) : activeTab === "audio" ? (
-          /* Audio / Voice Messages List */
-          <div className="flex flex-col">
-            {allItems.map((item, idx) => {
-              const itemId = item.messageId || item.id
-              const isActiveThisItem =
-                (activeAudio?.messageId || activeAudio?.id) === itemId
-              const isPlayingThisItem = isActiveThisItem && isPlayingAudio
-              const itemDur =
-                isActiveThisItem &&
-                Number.isFinite(audioDuration) &&
-                audioDuration > 0
-                  ? audioDuration
-                  : Number.isFinite(item.audioDuration) &&
-                      item.audioDuration > 0
-                    ? item.audioDuration
-                    : Number.isFinite(item.duration) && item.duration > 0
-                      ? item.duration
-                      : 0
-
-              return (
-                <div
-                  key={itemId || idx}
-                  onClick={() => handleTogglePlayAudio(item)}
-                  className={`h-[72px] flex items-center gap-4 px-4 transition-colors cursor-pointer select-none ${
-                    isActiveThisItem
-                      ? "bg-itemHover dark:bg-[#272727] hover:bg-itemActiveHover dark:hover:bg-[#3D3D3D]"
-                      : "hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleTogglePlayAudio(item)
-                    }}
-                    className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center shrink-0 cursor-pointer hover:bg-primary/90 transition-colors"
-                  >
-                    {isPlayingThisItem ? (
-                      <Pause className="fill-current" />
-                    ) : (
-                      <Play className="fill-current" />
-                    )}
-                  </button>
-                  <div className="min-w-0">
-                    <p className="truncate text-gray-900 dark:text-white">
-                      {item.senderName ||
-                        t?.chat?.voiceAudio ||
-                        "Voice Message"}
-                    </p>
-                    <p className="text-sm text-secondary dark:text-[#AAAAAA]">
-                      {formatDuration(itemDur)}
-                    </p>
-                  </div>
-                </div>
-              )
-            })}
+            {t?.chat?.gallery?.noItems || "Chưa có mục nào trong danh mục này"}
           </div>
         ) : (
-          /* Links List */
-          <div className="flex flex-col">
-            {allItems.map((item, idx) => {
-              const link = item.linkUrl || item.messageContent
-              const domain = getDomain(link)
-              const safeLink = getSafeHttpUrlOrRelative(link)
-              return (
-                <a
-                  key={item.messageId || idx}
-                  href={safeLink || undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-[72px] flex items-center gap-4 px-4 hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D] transition-colors"
-                >
-                  <Link2 className="shrink-0" />
-                  <div className="min-w-0">
-                    <p className="truncate text-gray-900 dark:text-white">{item.title || domain || link}</p>
-                    <p className="text-sm text-secondary dark:text-[#AAAAAA] truncate">{link}</p>
+          <div className="py-3 space-y-4">
+            {groupedSections.map((group) => (
+              <section key={group.label}>
+                <h5 className="px-4 pb-2 text-xs font-semibold text-gray-700 dark:text-neutral-300">
+                  {group.label}
+                </h5>
+
+                {isGridTab ? (
+                  <div className="px-4 grid grid-cols-3 gap-1.5">
+                    {group.items.map((item, idx) => {
+                      const isVid = isVideoItem(item)
+                      const itemId = item.messageId || item.id || idx
+                      return (
+                        <button
+                          type="button"
+                          key={`${itemId}-${idx}`}
+                          onClick={() => setSelectedMediaMessageId(itemId)}
+                          className="group relative aspect-square rounded-lg overflow-hidden bg-neutral-100 dark:bg-[#272727] border border-border/40 dark:border-[#3F3F3F]/40 hover:opacity-95 transition-all text-left p-0 cursor-pointer focus:outline-hidden"
+                        >
+                          <GalleryMediaThumb item={item} isVid={isVid} />
+                          {isVid && (
+                            <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                              <Play className="text-white fill-white" size={20} />
+                            </div>
+                          )}
+                        </button>
+                      )
+                    })}
                   </div>
-                </a>
-              )
-            })}
+                ) : activeTab === "files" ? (
+                  <div className="flex flex-col">
+                    {group.items.map((item, idx) => {
+                      const badge = getFileBadgeMeta(item.fileName)
+                      const metaParts = [badge.label]
+                      if (item.fileSize) {
+                        metaParts.push(formatFileSize(item.fileSize))
+                      }
+                      return (
+                        <button
+                          type="button"
+                          key={`${item.messageId || idx}-${idx}`}
+                          onClick={() =>
+                            downloadAuthenticatedFile(
+                              item.mediaUrl,
+                              item.fileName || "attachment",
+                            ).catch(() => {})
+                          }
+                          className="w-full text-left py-2.5 flex items-center gap-3 px-4 hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D] transition-colors cursor-pointer"
+                        >
+                          <div
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${badge.bg}`}
+                          >
+                            <FileText size={18} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
+                              {item.fileName || t?.chat?.defaultFile || "Tệp"}
+                            </p>
+                            <p className="text-xs text-secondary dark:text-[#AAAAAA]">
+                              {metaParts.join(" · ")}
+                            </p>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : activeTab === "audio" ? (
+                  <div className="flex flex-col">
+                    {group.items.map((item, idx) => {
+                      const itemId = item.messageId || item.id
+                      const isActiveThisItem =
+                        (activeAudio?.messageId || activeAudio?.id) === itemId
+                      const isPlayingThisItem =
+                        isActiveThisItem && isPlayingAudio
+                      const itemDur =
+                        isActiveThisItem &&
+                        Number.isFinite(audioDuration) &&
+                        audioDuration > 0
+                          ? audioDuration
+                          : Number.isFinite(item.audioDuration) &&
+                              item.audioDuration > 0
+                            ? item.audioDuration
+                            : Number.isFinite(item.duration) &&
+                                item.duration > 0
+                              ? item.duration
+                              : 0
+
+                      return (
+                        <div
+                          key={`${itemId || idx}-${idx}`}
+                          onClick={() => handleTogglePlayAudio(item)}
+                          className={`py-2.5 flex items-center gap-3 px-4 transition-colors cursor-pointer select-none ${
+                            isActiveThisItem
+                              ? "bg-itemHover dark:bg-[#272727] hover:bg-itemActiveHover dark:hover:bg-[#3D3D3D]"
+                              : "hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D]"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTogglePlayAudio(item)
+                            }}
+                            className="w-9 h-9 rounded-full bg-[#990011] dark:bg-cath-red-700 text-white flex items-center justify-center shrink-0 cursor-pointer hover:brightness-95 transition-colors"
+                          >
+                            {isPlayingThisItem ? (
+                              <Pause size={15} className="fill-current" />
+                            ) : (
+                              <Play size={15} className="fill-current" />
+                            )}
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
+                              {item.senderName ||
+                                t?.chat?.voiceAudio ||
+                                "Tin nhắn thoại"}
+                            </p>
+                            <p className="text-xs text-secondary dark:text-[#AAAAAA]">
+                              {formatDuration(itemDur)}
+                            </p>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-col">
+                    {group.items.map((item, idx) => {
+                      const link = item.linkUrl || item.messageContent
+                      const domain = getDomain(link)
+                      const safeLink = getSafeHttpUrlOrRelative(link)
+                      return (
+                        <a
+                          key={`${item.messageId || idx}-${idx}`}
+                          href={safeLink || undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 flex items-center gap-3 px-4 hover:bg-itemHover dark:hover:bg-[#272727] active:bg-itemActiveHover dark:active:bg-[#3D3D3D] transition-colors"
+                        >
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                            <Link2 size={18} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
+                              {item.title || domain || link}
+                            </p>
+                            <p className="text-xs text-blue-600 dark:text-blue-400 truncate">
+                              {link}
+                            </p>
+                          </div>
+                        </a>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            ))}
           </div>
         )}
 
         {/* Load More Button */}
         {hasMore && allItems.length >= 30 && (
-          <div className="text-center pt-2">
+          <div className="text-center pb-4 pt-1">
             <button
               type="button"
               onClick={handleLoadMore}
               disabled={isFetching || isFetchingOlder}
-              className="text-xs font-semibold text-primary dark:text-red-400 hover:underline disabled:opacity-50 cursor-pointer"
+              className="text-xs font-semibold text-[#990011] dark:text-red-400 hover:underline disabled:opacity-50 cursor-pointer"
             >
               {isFetching || isFetchingOlder
                 ? t?.chat?.loading || "Loading..."
@@ -363,7 +560,7 @@ const SharedMediaGallery = ({ conversationId, fullHeight = false }) => {
         <MediaViewerModal
           mediaList={galleryMediaList}
           initialIndex={selectedMediaIndex}
-          onClose={() => setSelectedMediaIndex(null)}
+          onClose={() => setSelectedMediaMessageId(null)}
         />
       )}
     </div>

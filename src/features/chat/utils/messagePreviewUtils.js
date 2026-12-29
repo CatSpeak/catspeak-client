@@ -20,12 +20,27 @@ export const getMessagePreview = (msg, t) => {
     return t?.chat?.recalledMessage || "Tin nhắn đã bị thu hồi"
   }
 
+  const msgType = String(msg.messageType || "").toLowerCase()
   const rawText = msg.content || msg.messageContent
+
+  if (msgType === "contact" || msgType === "8") {
+    let contactName = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        contactName = parsed?.nickname || parsed?.username || parsed?.name || ""
+      } catch {
+        contactName = ""
+      }
+    }
+    const label = t?.chat?.contactCardLabel || "Danh thiếp liên hệ"
+    return contactName ? `👤 ${label}: ${contactName}` : `👤 ${label}`
+  }
+
   if (rawText && typeof rawText === "string" && rawText.trim().length > 0) {
     return rawText.trim()
   }
 
-  const msgType = String(msg.messageType || "").toLowerCase()
   const mediaUrl = msg.mediaUrl || msg.fileUrl || msg.attachmentUrl || ""
 
   const isAudio =

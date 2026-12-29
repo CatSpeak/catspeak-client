@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react"
-import { SquarePen, Users, BellOff } from "lucide-react"
+import { CirclePlus, Users, BellOff } from "lucide-react"
 import SearchInput from "@/shared/components/ui/inputs/SearchInput"
 import { IconButton } from "@/shared/components/ui/buttons"
 import ListItem from "@/shared/components/ui/ListItem"
@@ -31,7 +31,17 @@ const ChatSidebar = ({
   onRetry,
 }) => {
   const { t } = useLanguage()
-  const [filter] = useState("all")
+  const [filter, setFilter] = useState("all")
+
+  const filterTabs = useMemo(
+    () => [
+      { id: "all", label: t?.chat?.sidebar?.all || "Tất cả" },
+      { id: "community", label: t?.chat?.sidebar?.community || "Cộng đồng" },
+      { id: "groups", label: t?.chat?.sidebar?.groups || "Nhóm" },
+      { id: "unread", label: t?.chat?.sidebar?.unread || "Chưa đọc" },
+    ],
+    [t],
+  )
 
   // Filter + search conversations
   const filtered = useMemo(() => {
@@ -74,19 +84,22 @@ const ChatSidebar = ({
 
   return (
     <div className="flex flex-col w-full lg:w-[360px] h-full overflow-hidden bg-white dark:bg-[#1A1A1A] lg:border lg:border-border dark:lg:border-[#3F3F3F] lg:rounded-xl">
-      {/* ── Header ───────────────────────────────────── */}
-      <div className="h-[72px] px-4 flex items-center justify-between">
-        <h1 className="font-bold text-gray-900 dark:text-white">{t?.chat?.title || "Chats"}</h1>
+      {/* ── Header (Figma: Brand red title + divider + red CirclePlus) ── */}
+      <div className="h-[64px] px-4 flex items-center justify-between border-b border-border/80 dark:border-[#3F3F3F] shrink-0">
+        <h1 className="text-lg font-bold text-[#990011] dark:text-red-400">
+          {t?.chat?.title || "Tin nhắn"}
+        </h1>
         <IconButton
           onClick={onNewChatClick}
           size="sm"
           variant="ghost"
           aria-label="New chat or group"
+          className="text-[#990011] dark:text-red-400"
         >
-          <SquarePen />
+          <CirclePlus className="text-[#990011] dark:text-red-400" />
         </IconButton>
       </div>
-      <div className="px-4 mb-4">
+      <div className="px-4 pt-3 mb-3">
         {/* ── Search ───────────────────────────────── */}
         <SearchInput
           placeholder={
@@ -95,6 +108,33 @@ const ChatSidebar = ({
           value={searchQuery}
           onChange={onSearchChange}
         />
+      </div>
+
+      {/* ── 4 Filter Tabs (Figma: Tất cả · Cộng đồng · Nhóm · Chưa đọc) ── */}
+      <div
+        role="tablist"
+        aria-label="Conversation filters"
+        className="px-4 pb-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
+      >
+        {filterTabs.map((tab) => {
+          const isActive = filter === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setFilter(tab.id)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isActive
+                  ? "bg-[#990011] dark:bg-cath-red-700 text-white shadow-xs"
+                  : "bg-gray-100 dark:bg-[#272727] text-gray-700 dark:text-neutral-300 hover:bg-gray-200 dark:hover:bg-[#333333]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
       </div>
 
       {/* ── Conversation list ────────────────────────── */}

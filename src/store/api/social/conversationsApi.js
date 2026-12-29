@@ -527,6 +527,54 @@ export const conversationsApi = socialApi.injectEndpoints({
       }),
       invalidatesTags: ["Conversations"],
     }),
+
+    // PUT /api/chat/conversations/{conversationId}/mute — Mute or unmute notifications
+    setConversationMute: builder.mutation({
+      query: ({ conversationId, isMuted }) => ({
+        url: `/chat/conversations/${conversationId}/mute`,
+        method: "PUT",
+        body: { isMuted },
+      }),
+      async onQueryStarted({ conversationId, isMuted }, { dispatch, queryFulfilled }) {
+        const patchResult = dispatch(
+          conversationsApi.util.updateQueryData("getConversations", undefined, (draft) => {
+            const list = Array.isArray(draft) ? draft : draft?.data || []
+            const target = list.find(
+              (c) => String(c.conversationId ?? c.id) === String(conversationId),
+            )
+            if (target) target.isMuted = isMuted
+          }),
+        )
+        try {
+          await queryFulfilled
+        } catch {
+          patchResult.undo()
+        }
+      },
+      invalidatesTags: ["Conversations"],
+    }),
+
+    // PUT /api/chat/conversations/{conversationId}/clear — Clear / delete chat history for current user
+    clearConversation: builder.mutation({
+      query: (conversationId) => ({
+        url: `/chat/conversations/${conversationId}/clear`,
+        method: "PUT",
+      }),
+      invalidatesTags: (result, error, conversationId) => [
+        "Conversations",
+        { type: "Messages", id: Number(conversationId) },
+        { type: "Messages", id: String(conversationId) },
+      ],
+    }),
+
+    // POST /api/chat/conversations/{conversationId}/report — Report conversation
+    reportConversation: builder.mutation({
+      query: ({ conversationId, ...body }) => ({
+        url: `/chat/conversations/${conversationId}/report`,
+        method: "POST",
+        body,
+      }),
+    }),
   }),
 })
 
@@ -579,4 +627,7 @@ export const {
   usePreviewGroupInviteQuery,
   useLazyPreviewGroupInviteQuery,
   useJoinGroupViaInviteMutation,
+  useSetConversationMuteMutation,
+  useClearConversationMutation,
+  useReportConversationMutation,
 } = conversationsApi
