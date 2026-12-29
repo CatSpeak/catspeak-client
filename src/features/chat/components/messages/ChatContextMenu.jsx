@@ -1,6 +1,6 @@
 import React, { useEffect, useCallback } from "react"
 import { createPortal } from "react-dom"
-import { AnimatePresence } from "framer-motion"
+import { AnimatePresence, motion as Motion } from "framer-motion"
 import {
   Reply,
   Copy,
@@ -114,7 +114,7 @@ const ChatContextMenu = ({
       {isOpen && (
         <div className="fixed inset-0 z-[99999]">
           {/* Dark backdrop overlay with smooth fade in/out */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
