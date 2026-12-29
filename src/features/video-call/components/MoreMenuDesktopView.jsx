@@ -20,6 +20,7 @@ import {
   Moon,
   SunMoon,
   Bot,
+  Presentation,
 } from "lucide-react"
 import { useTheme } from "@/shared/context/ThemeContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
@@ -103,6 +104,9 @@ const MoreMenuDesktopView = ({
     connectedExternalAgents = [],
     setShowExternalAgentModal,
     isExternalAgentSupported = false,
+    isJamboardOpen = false,
+    canStartJamboard = false,
+    toggleJamboard = () => {},
   } = useGlobalVideoCall()
 
   const { isBreakoutActive } = useSelector((s) => s.videoCall)
@@ -192,6 +196,37 @@ const MoreMenuDesktopView = ({
           icon={<Clapperboard size={20} />}
           label={
             t?.rooms?.videoCall?.watchTogether?.toggleButton || "Watch together"
+          }
+        />
+      )}
+
+      {!isAISession && (
+        <MenuItem
+          onClick={() => {
+            toggleJamboard()
+            setShowMoreMenu(false)
+          }}
+          disabled={!isJamboardOpen && !canStartJamboard}
+          icon={
+            <Presentation
+              size={20}
+              className={
+                isJamboardOpen ? "text-emerald-600 dark:text-emerald-400" : ""
+              }
+            />
+          }
+          label={
+            isJamboardOpen
+              ? t?.rooms?.videoCall?.jamboard?.closeForAll || "Close Jamboard"
+              : t?.rooms?.videoCall?.jamboard?.title || "Jamboard"
+          }
+          rightText={
+            isJamboardOpen ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
+                {t?.rooms?.videoCall?.jamboard?.liveBadge || "Live"}
+              </span>
+            ) : undefined
           }
         />
       )}

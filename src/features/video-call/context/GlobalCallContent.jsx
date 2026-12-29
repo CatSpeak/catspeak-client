@@ -34,6 +34,7 @@ import {
 import { useVideoCall } from "@/features/video-call/hooks/useVideoCall"
 import { useScreenShare } from "@/features/video-call/hooks/useScreenShare"
 import { useWatchTogether } from "@/features/video-call/hooks/useWatchTogether"
+import { useJamboard } from "@/features/video-call/hooks/useJamboard"
 import { useRecording } from "@/features/video-call/hooks/useRecording"
 import { useRecordingStatus } from "@/features/video-call/hooks/useRecordingStatus"
 import { useVideoChatSignalR } from "@/features/video-call/hooks/useVideoChatSignalR"
@@ -1549,6 +1550,11 @@ const GlobalCallContent = ({
     user?.accountId,
     CO_HOST_PERMISSIONS.AI_SUMMARY,
   )
+  const coHostCanManageShare = hasCoHostPermission(
+    liveCoHost,
+    liveCoHost?.coHostAccountId,
+    CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE,
+  )
   // Room-level check: the co-host account holds AI_SUMMARY regardless of
   // which browser (host/member) is currently viewing the room.
   const coHostHasAiSummary = hasCoHostPermission(
@@ -1568,6 +1574,35 @@ const GlobalCallContent = ({
   )
   const isExternalAgentSupported =
     isCustomRoom(roomData?.roomType) && !isBreakoutSession && !isAISession
+  const jamboardModeratorAccountIds = useMemo(() => {
+    const ids = []
+    if (roomData?.creatorId != null) ids.push(String(roomData.creatorId))
+    if (coHostCanManageShare && liveCoHost?.coHostAccountId != null) {
+      ids.push(String(liveCoHost.coHostAccountId))
+    }
+    return ids
+  }, [
+    roomData?.creatorId,
+    coHostCanManageShare,
+    liveCoHost?.coHostAccountId,
+  ])
+  const jamboard = useJamboard({
+    lkRoom,
+    sessionId,
+    isConnected,
+    roomData,
+    user,
+    isHost: isHostUser,
+    coHost: liveCoHost,
+    isAISession,
+    isBreakoutSession,
+    allowStudentShare,
+    allowAnnotation: roomStateSettings.allowAnnotation ?? true,
+    moderatorAccountIds: jamboardModeratorAccountIds,
+    watchActive: watchTogether.isMediaActive,
+    screenShareTrackRef: screenShareState.screenShareTrackRef,
+    t,
+  })
   const canManageExternalAgent =
     isExternalAgentSupported && (isHostUser || isCoHostWithAiSummary)
   const externalAgentSharerIdentities = useMemo(() => {
@@ -2293,6 +2328,14 @@ const GlobalCallContent = ({
       reportSyncError: watchTogether.reportError,
       showWatchTogether,
       setShowWatchTogether,
+      // Jamboard (collaborative whiteboard over the jamboard DataChannel)
+      jamboard,
+      isJamboardOpen: jamboard.isOpen,
+      isJamboardMinimized: jamboard.isLocallyMinimized,
+      canStartJamboard: jamboard.canStartJamboard,
+      toggleJamboard: jamboard.toggleJamboard,
+      openJamboardOnLiveScreen: jamboard.openJamboardOnLiveScreen,
+      snapScreenShareToJamboard: jamboard.snapScreenShareToJamboard,
       // Recording
       isRecording: isRecording,
       isTogglingRecording: recordingState.isTogglingRecording,
@@ -2397,6 +2440,7 @@ const GlobalCallContent = ({
       screenShareState,
       watchTogether,
       showWatchTogether,
+      jamboard,
       isRecording,
       recordingState,
       egressId,

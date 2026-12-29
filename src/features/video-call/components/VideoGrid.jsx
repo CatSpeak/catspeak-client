@@ -5,7 +5,10 @@ import {
   VideoTilePinContext,
   useActiveSpeakerIds,
 } from "@/features/video-call/context/videoCallContext"
-import { useSpotlight } from "@/features/video-call/hooks/useSpotlight"
+import {
+  JAMBOARD_SPOTLIGHT_TYPE,
+  useSpotlight,
+} from "@/features/video-call/hooks/useSpotlight"
 import { useGame } from "@/features/games/context/GameContext"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
 import {
@@ -38,6 +41,9 @@ const VideoGrid = () => {
     maxTiles,
     hideEmptyTiles,
     room,
+    isJamboardOpen = false,
+    isJamboardMinimized = false,
+    jamboard = null,
   } = useVideoCallContext()
   const pinContext = useContext(VideoTilePinContext)
   const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
@@ -56,7 +62,12 @@ const VideoGrid = () => {
   const { spotlightItem, handleTileClick } = useSpotlight(
     screenShareTracks,
     participants,
-    { layoutMode },
+    {
+      layoutMode,
+      isJamboardOpen,
+      isJamboardMinimized,
+      onExpandJamboard: jamboard?.expandJamboard,
+    },
   )
 
   const hasScreenShare = (screenShareTracks?.length || 0) > 0
@@ -189,6 +200,22 @@ const VideoGrid = () => {
         handleTileClick={NOOP}
         totalItems={totalItems}
         isGameActive={true}
+        isStripCollapsed={isStripCollapsed}
+        onToggleStripCollapsed={onToggleStripCollapsed}
+        activeSpeakerName={activeSpeakerName}
+      />
+    )
+  }
+
+  // ── Khi Jamboard đang mở và không thu nhỏ: luôn hiển thị SpotlightLayout ──
+  if (isJamboardOpen && !isJamboardMinimized) {
+    return (
+      <SpotlightLayout
+        spotlightItem={spotlightItem || { type: JAMBOARD_SPOTLIGHT_TYPE }}
+        screenShareTracks={screenShareTracks}
+        participants={filteredParticipants}
+        handleTileClick={handleSpotlightTileClick}
+        totalItems={totalItems}
         isStripCollapsed={isStripCollapsed}
         onToggleStripCollapsed={onToggleStripCollapsed}
         activeSpeakerName={activeSpeakerName}

@@ -24,6 +24,7 @@ import {
   SunMoon,
   Bot,
   ChevronRight,
+  Presentation,
 } from "lucide-react"
 import { useTheme } from "@/shared/context/ThemeContext"
 import ListItem from "@/shared/components/ui/ListItem"
@@ -119,6 +120,9 @@ const MoreMenuMobileGeneralView = ({
     connectedExternalAgents = [],
     setShowExternalAgentModal,
     isExternalAgentSupported = false,
+    isJamboardOpen = false,
+    canStartJamboard = false,
+    toggleJamboard = () => {},
   } = useGlobalVideoCall()
 
   const closingRemainingSeconds = useSessionCountdown({
@@ -337,6 +341,33 @@ const MoreMenuMobileGeneralView = ({
               "Watch together"}
           </ListItem>
         )}
+
+      {!isAISession && (
+        <ListItem
+          onClick={() => {
+            if (!isJamboardOpen && !canStartJamboard) return
+            toggleJamboard()
+            setShowMoreMenu(false)
+          }}
+          hoverEffect={isJamboardOpen || canStartJamboard}
+          hoverBgColor={isJamboardOpen ? ACTIVE_HOVER_CLASS : undefined}
+          className={`${isJamboardOpen ? ACTIVE_ROW_CLASS : ""} ${
+            !isJamboardOpen && !canStartJamboard
+              ? "opacity-50 cursor-not-allowed"
+              : ""
+          }`}
+          leftContent={
+            <Presentation
+              size={22}
+              className={isJamboardOpen ? ACTIVE_ROW_CLASS : undefined}
+            />
+          }
+        >
+          {isJamboardOpen
+            ? t?.rooms?.videoCall?.jamboard?.closeForAll || "Close Jamboard"
+            : t?.rooms?.videoCall?.jamboard?.title || "Jamboard"}
+        </ListItem>
+      )}
 
         <ListItem
           onClick={() => {

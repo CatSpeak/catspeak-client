@@ -15,11 +15,12 @@ import { ChevronDown, ChevronUp, Eye, EyeOff, LayoutGrid } from "lucide-react"
 import ScreenShareTile from "../ScreenShareTile"
 import VideoTile from "../VideoTile"
 import GameTile from "../GameTile"
+import JamboardTile from "../jamboard/JamboardTile"
 import OverflowTile from "../OverflowTile"
 import { useGame } from "@/features/games/context/GameContext"
+import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
 import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
-import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   DESKTOP_SIDEBAR_BREAKPOINT_PX,
@@ -29,6 +30,7 @@ import { M3_MOTION } from "@/shared/constants/motion"
 
 // Identifier cho spotlight item = game. Dùng string literal để track ở redux/video state.
 export const GAME_SPOTLIGHT_TYPE = "game"
+export const JAMBOARD_SPOTLIGHT_TYPE = "jamboard"
 
 const CORNER_CLASSES = {
   "bottom-right": "bottom-3 right-3",
@@ -55,7 +57,8 @@ const SpotlightLayout = ({
   const pinContext = useContext(VideoTilePinContext)
   const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
   const pausedCameraIds = pinContext?.pausedCameraIds ?? null
-  const { reportLayoutSubscriptionState } = useGlobalVideoCall()
+  const { reportLayoutSubscriptionState, isJamboardOpen = false } =
+    useGlobalVideoCall()
   const { t } = useLanguage()
 
   const layoutCopy = t?.rooms?.videoCall?.changeLayout ?? {}
@@ -227,10 +230,14 @@ const SpotlightLayout = ({
 
   const isSpotlightGame =
     isGameActive && spotlightItem?.type === GAME_SPOTLIGHT_TYPE
+  const isSpotlightJamboard =
+    !isGameActive &&
+    isJamboardOpen &&
+    spotlightItem?.type === JAMBOARD_SPOTLIGHT_TYPE
 
   // Filter sidebar items
   const sidebarScreenShares = useMemo(() => {
-    if (isSpotlightGame) return screenShareTracks ?? []
+    if (isSpotlightGame || isSpotlightJamboard) return screenShareTracks ?? []
     return (screenShareTracks ?? []).filter((trackRef) => {
       if (spotlightItem?.type !== "screen") return true
       return (
@@ -238,10 +245,14 @@ const SpotlightLayout = ({
         spotlightItem.trackRef?.publication?.trackSid
       )
     })
-  }, [isSpotlightGame, screenShareTracks, spotlightItem])
+  }, [isSpotlightGame, isSpotlightJamboard, screenShareTracks, spotlightItem])
 
   const sidebarParticipants = useMemo(() => {
-    if (isSpotlightGame || spotlightItem?.type === "screen") {
+    if (
+      isSpotlightGame ||
+      isSpotlightJamboard ||
+      spotlightItem?.type === "screen"
+    ) {
       return participants ?? []
     }
     if (spotlightItem?.type === "video") {
@@ -250,15 +261,19 @@ const SpotlightLayout = ({
       )
     }
     return participants ?? []
-  }, [isSpotlightGame, participants, spotlightItem])
+  }, [isSpotlightGame, isSpotlightJamboard, participants, spotlightItem])
 
   const showGameInSidebar = isGameActive && !isSpotlightGame
+  const showJamboardInSidebar = isJamboardOpen && !isSpotlightJamboard
 
   // Combine sidebar items into single array for useGridParticipants
   const sidebarAllItems = useMemo(() => {
     const list = []
     if (showGameInSidebar) {
       list.push({ type: GAME_SPOTLIGHT_TYPE, key: GAME_SPOTLIGHT_TYPE })
+    }
+    if (showJamboardInSidebar) {
+      list.push({ type: JAMBOARD_SPOTLIGHT_TYPE, key: JAMBOARD_SPOTLIGHT_TYPE })
     }
     sidebarScreenShares.forEach((t) => {
       list.push({
@@ -275,7 +290,12 @@ const SpotlightLayout = ({
       })
     })
     return list
-  }, [showGameInSidebar, sidebarScreenShares, sidebarParticipants])
+  }, [
+    showGameInSidebar,
+    showJamboardInSidebar,
+    sidebarScreenShares,
+    sidebarParticipants,
+  ])
 
   const { visibleItems, overflowItems, overflowCount } = useGridParticipants(
     sidebarAllItems,
@@ -469,6 +489,25 @@ const SpotlightLayout = ({
       )
     }
 
+    if (item.type === JAMBOARD_SPOTLIGHT_TYPE) {
+      return (
+        <Motion.div
+          key={item.key}
+          layout={enableLayoutAnim}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+          transition={tileTransition}
+          className="relative h-full w-full min-h-0 min-w-0"
+        >
+          <JamboardTile
+            isMain={false}
+            onClick={() => handleTileClick?.({ type: JAMBOARD_SPOTLIGHT_TYPE })}
+          />
+        </Motion.div>
+      )
+    }
+
     if (item.type === "screen") {
       return (
         <Motion.div
@@ -547,6 +586,8 @@ const SpotlightLayout = ({
       >
         {isSpotlightGame ? (
           <GameTile isMain={true} />
+        ) : isSpotlightJamboard ? (
+          <JamboardTile isMain={true} />
         ) : spotlightItem?.type === "screen" ? (
           <div className="h-full w-full">
             <ScreenShareTile

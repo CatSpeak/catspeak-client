@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from "react"
 import {
-  MonitorUp,
+  Camera,
+  Film,
+  Loader2,
   Maximize,
   Maximize2,
   Minimize,
+  MonitorUp,
+  Pencil,
+  Presentation,
   Volume2,
   VolumeX,
-  Pencil,
-  Film,
-  Presentation,
 } from "lucide-react"
 import Slider from "@/shared/components/ui/Slider"
 
@@ -125,6 +127,12 @@ const ScreenShareTile = ({
     screenShareSelection,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
+    isAISession = false,
+    isJamboardOpen = false,
+    canStartJamboard = false,
+    jamboard = null,
+    openJamboardOnLiveScreen,
+    snapScreenShareToJamboard,
   } = useGlobalVideoCall()
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
@@ -386,6 +394,7 @@ const ScreenShareTile = ({
   const expandFocusLabel =
     t?.rooms?.videoCall?.changeLayout?.expandScreenShare ||
     "Phóng to màn hình chia sẻ"
+  const jamboardCopy = t.rooms?.videoCall?.jamboard ?? {}
 
   const isMuted = volume <= 0.001
 
@@ -403,6 +412,32 @@ const ScreenShareTile = ({
 
   const canShowAnnotationButton =
     !effectiveReadOnly && !isPiP && annotation.canAnnotate
+
+  const canShowOpenJamboardButton =
+    !readOnly &&
+    !isPiP &&
+    !trackRef?.isMockScreen &&
+    !isAISession &&
+    Boolean(isJamboardOpen || canStartJamboard)
+
+  const canShowSnapToJamboardButton =
+    !readOnly &&
+    !isPiP &&
+    !trackRef?.isMockScreen &&
+    !isAISession &&
+    Boolean(isJamboardOpen ? jamboard?.canManagePages : canStartJamboard)
+
+  const handleOpenOnJamboard = (event) => {
+    event.stopPropagation()
+    const fn = openJamboardOnLiveScreen ?? jamboard?.openJamboardOnLiveScreen
+    fn?.()
+  }
+
+  const handleSnapToJamboard = (event) => {
+    event.stopPropagation()
+    const fn = snapScreenShareToJamboard ?? jamboard?.snapScreenShareToJamboard
+    fn?.(videoRef.current)
+  }
 
   return (
     <div
@@ -712,6 +747,43 @@ const ScreenShareTile = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {canShowOpenJamboardButton && (
+            <button
+              type="button"
+              onClick={handleOpenOnJamboard}
+              title={jamboardCopy.openOnJamboardBtn || "Open on Jamboard"}
+              aria-label={jamboardCopy.openOnJamboardBtn || "Open on Jamboard"}
+              className="pointer-events-auto flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-neutral-950/85 px-3 text-sm font-medium text-white transition-colors hover:bg-neutral-900/95"
+            >
+              <Presentation size={16} />
+              <span className="hidden lg:inline">
+                {jamboardCopy.openOnJamboardBtn || "Jamboard"}
+              </span>
+            </button>
+          )}
+
+          {canShowSnapToJamboardButton && (
+            <button
+              type="button"
+              disabled={jamboard?.isSnappingScreen === true}
+              onClick={handleSnapToJamboard}
+              title={jamboardCopy.snapScreenBtn || "Snap to Jamboard"}
+              aria-label={jamboardCopy.snapScreenBtn || "Snap to Jamboard"}
+              className="pointer-events-auto flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-neutral-950/85 px-3 text-sm font-medium text-white transition-colors hover:bg-neutral-900/95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {jamboard?.isSnappingScreen ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Camera size={16} />
+              )}
+              <span className="hidden lg:inline">
+                {jamboard?.isSnappingScreen
+                  ? jamboardCopy.snappingScreen || "Capturing..."
+                  : jamboardCopy.snapScreenBtn || "Snap"}
+              </span>
+            </button>
+          )}
+
           {canShowAnnotationButton && (
             <button
               type="button"

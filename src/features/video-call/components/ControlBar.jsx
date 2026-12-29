@@ -12,6 +12,7 @@ import {
   Hand,
   Split,
   MessageSquare,
+  Presentation,
 } from "lucide-react"
 import { useRaiseHandMutation } from "@/store/api/livekitApi"
 import { useGetBreakoutStatusQuery } from "@/store/api/roomsApi"
@@ -82,6 +83,9 @@ const VideoCallControlBar = () => {
     setShowChat,
     unreadRoomChat,
     unreadAiChat,
+    isJamboardOpen = false,
+    canStartJamboard = false,
+    toggleJamboard = () => {},
   } = useVideoCallContext()
 
   const { isBreakoutActive, parentSessionId } = useSelector((s) => s.videoCall)
@@ -249,6 +253,23 @@ const VideoCallControlBar = () => {
         >
           {isLocalScreenShare ? <MonitorOff /> : <MonitorUp />}
         </IconButton>
+
+        {!isAISession && (
+          <IconButton
+            variant={isJamboardOpen ? "controlActive" : "control"}
+            disabled={!isJamboardOpen && !canStartJamboard}
+            onClick={toggleJamboard}
+            className="hidden md:flex"
+            title={
+              isJamboardOpen
+                ? t?.rooms?.videoCall?.jamboard?.closeForAll || "Close Jamboard"
+                : t?.rooms?.videoCall?.jamboard?.openButton || "Open Jamboard"
+            }
+            aria-label={t?.rooms?.videoCall?.jamboard?.title || "Jamboard"}
+          >
+            <Presentation />
+          </IconButton>
+        )}
 
         {/* RC-11: mobile chat toggle + unread badge (desktop uses
             RightSideControls, which renders the same badge). */}

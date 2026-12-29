@@ -197,6 +197,14 @@ export const IDLE_VALUE = {
   reportSyncError: () => {},
   showWatchTogether: false,
   setShowWatchTogether: () => {},
+
+  jamboard: null,
+  isJamboardOpen: false,
+  isJamboardMinimized: false,
+  canStartJamboard: false,
+  toggleJamboard: () => {},
+  openJamboardOnLiveScreen: () => false,
+  snapScreenShareToJamboard: async () => null,
 }
 
 export const GlobalVideoCallContext = createContext(IDLE_VALUE)
