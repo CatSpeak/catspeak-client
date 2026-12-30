@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react"
-import { ImageOff, UploadCloud } from "lucide-react"
+import { Upload, UploadCloud } from "lucide-react"
 import ProfileDrawer from "@/features/user/components/instructor/ProfileDrawer"
 import { useUpdateInstructorIdCardMutation } from "@/store/api/instructorApi"
 import { toast } from "@/shared/utils/toastBridge"
@@ -69,16 +69,19 @@ const FileThumbnail = ({ file }) => {
   )
 }
 
-const CurrentImage = ({ label, url }) => {
+const CurrentImage = ({ label, url, cta }) => {
   const { url: resolvedUrl } = useAuthenticatedMediaUrl(url)
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="text-[11px] text-[#101828] dark:text-neutral-400">{label}</span>
-      <div className="flex h-[94px] w-full items-center justify-center overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#F2F4F7] dark:border-[#3F3F3F] dark:bg-[#242424]">
+      <div className="flex min-h-[94px] w-full items-center justify-center overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#F2F4F7] dark:border-[#3F3F3F] dark:bg-[#242424]">
         {resolvedUrl ? (
-          <img src={resolvedUrl} alt={label} className="h-full w-full object-cover" />
+          <img src={resolvedUrl} alt={label} className="h-[94px] w-full object-cover" />
         ) : (
-          <ImageOff size={24} className="text-[#98A2B3] dark:text-neutral-500" />
+          <span className="flex flex-col items-center justify-center gap-1.5 px-3 py-3 text-center text-[11px] font-medium text-[#475467] dark:text-neutral-300">
+            <Upload size={20} aria-hidden="true" />
+            <span>{cta}</span>
+          </span>
         )}
       </div>
     </div>
@@ -145,12 +148,17 @@ const IdCardDrawer = ({
 
     return (
       <div className="flex flex-col gap-2">
-        <span className="text-[11px] text-[#101828] dark:text-neutral-400">{label}</span>
+        <label
+          htmlFor={inputId}
+          className="text-[11px] font-medium text-[#101828] dark:text-neutral-400"
+        >
+          {label}
+        </label>
 
         {file ? (
           <label
             htmlFor={inputId}
-            className="flex w-[220px] cursor-pointer flex-col gap-1"
+            className="flex min-h-[44px] w-[220px] cursor-pointer flex-col gap-1 sm:min-h-[40px]"
           >
             <div className="h-[120px] w-[220px] overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#F2F4F7] dark:border-[#3F3F3F] dark:bg-[#242424]">
               <FileThumbnail file={file} />
@@ -175,7 +183,7 @@ const IdCardDrawer = ({
               setDragOver(null)
               applyFile(side, event.dataTransfer?.files?.[0])
             }}
-            className={`flex h-[150px] w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[7px] border border-dashed bg-white text-center transition-colors dark:bg-[#242424] ${
+            className={`flex min-h-[44px] h-[150px] w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[7px] border border-dashed bg-white text-center transition-colors sm:min-h-[40px] dark:bg-[#242424] ${
               error
                 ? "border-red-400"
                 : dragOver === side
@@ -233,8 +241,16 @@ const IdCardDrawer = ({
           {ins.idCardCurrentInfo || "Thông tin hiện tại"}
         </span>
         <div className="flex gap-4">
-          <CurrentImage label={ins.idFront || "Mặt trước"} url={currentFrontUrl} />
-          <CurrentImage label={ins.idBack || "Mặt sau"} url={currentBackUrl} />
+          <CurrentImage
+            label={ins.idFront || "Mặt trước"}
+            url={currentFrontUrl}
+            cta={ins.idCardUploadCta || "Click to upload ID card photo"}
+          />
+          <CurrentImage
+            label={ins.idBack || "Mặt sau"}
+            url={currentBackUrl}
+            cta={ins.idCardUploadCta || "Click to upload ID card photo"}
+          />
         </div>
 
         <span className="mt-1 text-sm font-semibold text-[#101828] dark:text-white">

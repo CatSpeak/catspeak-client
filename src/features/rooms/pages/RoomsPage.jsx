@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { useSearchParams, useParams, useNavigate } from "react-router-dom"
 import {
   CommunicateTab,
@@ -167,7 +167,20 @@ const RoomsPage = () => {
     (requiredLevelsArg && requiredLevelsArg.length > 0),
   )
 
-  const pageSize = 12
+  const [is2xl, setIs2xl] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(min-width: 1536px)").matches
+      : false,
+  )
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1536px)")
+    const handleChange = (e) => setIs2xl(e.matches)
+    mq.addEventListener("change", handleChange)
+    return () => mq.removeEventListener("change", handleChange)
+  }, [])
+
+  const pageSize = is2xl ? 15 : 12
   const shouldFetch =
     !!categories || !!topicsArg || !!requiredLevelsArg || !!searchArg
 
@@ -291,7 +304,7 @@ const RoomsPage = () => {
               <Motion.div
                 layout="position"
                 transition={spatialTransition}
-                className={`w-full flex flex-col px-4 pb-4 ${isFiltered ? "pt-4" : "pt-0"}`}
+                className="w-full flex flex-col"
                 data-tour="rooms-category-section"
               >
                 <div className="w-full">

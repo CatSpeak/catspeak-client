@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import {
   useRoomContext,
   useLocalParticipant,
@@ -15,7 +15,7 @@ import { unlockAudioContext } from "@/shared/utils/audioUnlockUtils"
  *
  * @param {Object} t - Translation object (from useLanguage)
  */
-export const useVideoCall = (t) => {
+export const useVideoCall = (t, processorOptions = {}) => {
   const room = useRoomContext()
   const { isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant()
   const connectionState = useLiveKitConnectionState(room)
@@ -25,7 +25,13 @@ export const useVideoCall = (t) => {
   const [isTogglingMic, setIsTogglingMic] = useState(false)
   const [isTogglingCam, setIsTogglingCam] = useState(false)
 
-  const { switchBeauty, processorStatus } = useCombinedProcessor()
+  const {
+    switchBeauty,
+    processorStatus,
+    hasVideoEffects,
+    hasVirtualBg,
+    disableAllEffects,
+  } = useCombinedProcessor(processorOptions)
 
   // Toggle mic — direct LiveKit activation with WebAudio unlock for iOS Safari
   const toggleAudio = useCallback(async () => {
@@ -52,6 +58,9 @@ export const useVideoCall = (t) => {
   const toggleVideo = useCallback(async () => {
     if (isTogglingCam) return
     setIsTogglingCam(true)
+    if (room) {
+      room.__catspeakManualCameraToggle = true
+    }
 
     try {
       unlockAudioContext()
@@ -73,16 +82,36 @@ export const useVideoCall = (t) => {
     await room.disconnect()
   }, [room])
 
-  return {
-    micOn: isMicrophoneEnabled ?? false,
-    cameraOn: isCameraEnabled ?? false,
-    isTogglingMic,
-    isTogglingCam,
-    toggleAudio,
-    toggleVideo,
-    leaveMeeting,
-    isJoined,
-    switchBeauty,
-    processorStatus,
-  }
+  return useMemo(
+    () => ({
+      micOn: isMicrophoneEnabled ?? false,
+      cameraOn: isCameraEnabled ?? false,
+      isTogglingMic,
+      isTogglingCam,
+      toggleAudio,
+      toggleVideo,
+      leaveMeeting,
+      isJoined,
+      switchBeauty,
+      processorStatus,
+      hasVideoEffects,
+      hasVirtualBg,
+      disableAllEffects,
+    }),
+    [
+      isMicrophoneEnabled,
+      isCameraEnabled,
+      isTogglingMic,
+      isTogglingCam,
+      toggleAudio,
+      toggleVideo,
+      leaveMeeting,
+      isJoined,
+      switchBeauty,
+      processorStatus,
+      hasVideoEffects,
+      hasVirtualBg,
+      disableAllEffects,
+    ],
+  )
 }

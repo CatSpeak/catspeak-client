@@ -10,6 +10,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import toast from "react-hot-toast"
 import { resolveCallPolicy } from "@/features/video-call/utils/callPolicy"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
+import { resolveInChatLiveKitUrl } from "../../utils/inChatCallUrl"
 
 import ParticipantVideoTile from "./ParticipantVideoTile"
 import RingingPlaceholderTile from "./RingingPlaceholderTile"
@@ -264,20 +265,18 @@ const InChatCallModal = ({
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
   const roomOptions = useMemo(() => {
-    const policy = resolveCallPolicy(egressProfile, highQuality)
+    const policy = resolveCallPolicy(egressProfile, highQuality, {
+      isMobile: isMobileDevice,
+    })
     return buildRoomOptions(policy, {
-      simulcast: !isMobileDevice,
       isMobile: isMobileDevice,
     })
   }, [egressProfile, highQuality, isMobileDevice])
 
   if (!open || !callSession?.token) return null
 
-  const livekitServerUrl =
-    callSession.serverUrl ||
-    callSession.liveKitServerUrl ||
-    import.meta.env.VITE_LIVEKIT_URL ||
-    "wss://livekit.catspeak.com.vn"
+  const livekitServerUrl = resolveInChatLiveKitUrl(callSession)
+  if (!livekitServerUrl) return null
 
   const callType = callSession.callType || "video"
 

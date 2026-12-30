@@ -20,4 +20,15 @@ describe("help widget route gating", () => {
     expect(isHelpHidden("/vi/meet/abc")).toBe(true)
     expect(isHelpHidden("/vi/chat")).toBe(true)
   })
+
+  it("hides the help button across all settings routes", () => {
+    expect(isHelpHidden("/setting")).toBe(true)
+    expect(isHelpHidden("/setting/account")).toBe(true)
+    expect(isHelpHidden("/setting/instructor")).toBe(true)
+    expect(isHelpHidden("/setting/system")).toBe(true)
+  })
+
+  it("keeps the help button on course pages", () => {
+    expect(isHelpHidden("/courses")).toBe(false)
+  })
 })

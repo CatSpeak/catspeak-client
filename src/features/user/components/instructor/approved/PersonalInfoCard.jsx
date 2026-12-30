@@ -10,6 +10,10 @@ import { useUpdateInstructorBasicInfoMutation } from "@/store/api/instructorApi"
 import { parseApiError } from "@/shared/utils/apiError"
 import { toast } from "@/shared/utils/toastBridge"
 import { pick } from "./utils"
+import {
+  SETTINGS_ACTION_BUTTON_CLASS,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
 
 const NAME_PATTERN = /^[\p{L}\s'’-]+$/u
 const NAME_HAS_LETTER = /\p{L}/u
@@ -24,24 +28,86 @@ const formatDateDisplay = (raw) => {
   return str
 }
 
+const normalizeText = (raw) => String(raw ?? "").trim().toLowerCase()
+
 const toCountryValue = (raw) => {
   if (!raw) return ""
-  const value = String(raw)
-  const byValue = countryOptions.find((option) => option.value === value)
-  if (byValue) return byValue.value
-  const byLabel = countryOptions.find(
-    (option) => option.label.toLowerCase() === value.trim().toLowerCase(),
-  )
-  return byLabel ? byLabel.value : value
+  const value = String(raw).trim()
+  if (!value) return ""
+  const normalized = normalizeText(value)
+  const byOption = countryOptions.find((option) => {
+    const label = normalizeText(option.label)
+    const tokens = String(option.searchTerms || "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+    return (
+      normalizeText(option.value) === normalized ||
+      normalizeText(option.key) === normalized ||
+      label === normalized ||
+      tokens.includes(normalized)
+    )
+  })
+  return byOption ? byOption.value : value
 }
 
-const Row = ({ icon, label, children }) => (
-  <div className="flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3">
-    <div className="flex items-center gap-2.5 sm:w-[182px] sm:shrink-0">
+const NATIVE_LANGUAGE_ALIASES = {
+  english: "English",
+  chinese: "中文",
+  "中文": "中文",
+  "tiếng trung": "中文",
+  vietnamese: "Tiếng Việt",
+  vi: "Tiếng Việt",
+  "tiếng việt": "Tiếng Việt",
+  japanese: "日本語",
+  ja: "日本語",
+  "日本語": "日本語",
+  "tiếng nhật": "日本語",
+}
+
+const normalizeNativeLanguage = (raw, options) => {
+  if (!raw) return ""
+  const trimmed = String(raw).trim()
+  if (!trimmed) return ""
+  const normalized = trimmed.toLowerCase()
+  const candidate = NATIVE_LANGUAGE_ALIASES[normalized] || trimmed
+  const option = options.find(
+    (item) =>
+      item.value.toLowerCase() === candidate.toLowerCase() ||
+      item.value.toLowerCase() === normalized ||
+      item.label.toLowerCase() === normalized,
+  )
+  return option ? option.value : candidate
+}
+
+const Row = ({ icon, label, children, htmlFor, stacked = false }) => (
+  <div
+    className={
+      stacked
+        ? "flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0"
+        : "flex flex-col items-start gap-1.5 border-b border-[#E4E7EC] dark:border-[#3F3F3F] py-3 pl-1.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3"
+    }
+  >
+    <div
+      className={
+        stacked
+          ? "flex items-center gap-2.5"
+          : "flex items-center gap-2.5 sm:w-[182px] sm:shrink-0"
+      }
+    >
       <span className="flex shrink-0 items-center text-[#101828] dark:text-neutral-300">{icon}</span>
-      <span className="text-xs font-medium text-[#101828] dark:text-neutral-300">
-        {label}
-      </span>
+      {htmlFor ? (
+        <label
+          htmlFor={htmlFor}
+          className="text-xs font-medium text-[#101828] dark:text-neutral-300"
+        >
+          {label}
+        </label>
+      ) : (
+        <span className="text-xs font-medium text-[#101828] dark:text-neutral-300">
+          {label}
+        </span>
+      )}
     </div>
     <div className="w-full min-w-0 sm:flex-1">{children}</div>
   </div>
@@ -51,12 +117,15 @@ const inputClass = "!h-9 !rounded-[7px] !px-3 text-xs"
 
 const PersonalInfoCard = ({ profile, t }) => {
   const ins = t.profile?.instructor || {}
+  const personalInfo = t?.profile?.personalInfo || t?.personalInfo || {}
+  const addressLabel = personalInfo.address || "Địa chỉ"
   const { language } = useLanguage()
   const [updateBasicInfo, { isLoading: isSaving }] =
     useUpdateInstructorBasicInfoMutation()
 
   const [isEditing, setIsEditing] = useState(false)
   const [errors, setErrors] = useState({})
+  const [initialForm, setInitialForm] = useState(null)
   const [form, setForm] = useState({
     fullName: "",
     nationality: "",
@@ -88,6 +157,9 @@ const PersonalInfoCard = ({ profile, t }) => {
     [t],
   )
 
+  const introduction = String(
+    pick(profile, "introduction", "Introduction") || "",
+  )
   const rawNationality = pick(profile, "nationality", "Nationality")
   const nationalityOption = useMemo(
     () => getCountryOption(rawNationality),
@@ -100,42 +172,40 @@ const PersonalInfoCard = ({ profile, t }) => {
 
   const rawNativeLanguage = pick(profile, "nativeLanguage", "NativeLanguage")
   const nativeLanguageLabel = useMemo(() => {
-    if (!rawNativeLanguage) return ""
-    const normalized = String(rawNativeLanguage).trim().toLowerCase()
-    const aliases = {
-      vietnamese: "Tiếng Việt",
-      chinese: "中文",
-      japanese: "日本語",
-      english: "English",
-    }
-    const canonical = aliases[normalized] || String(rawNativeLanguage).trim()
-    const option = nativeLanguageOptions.find(
-      (item) =>
-        item.value.toLowerCase() === canonical.toLowerCase() ||
-        item.label.toLowerCase() === normalized,
-    )
-    return option?.label || String(rawNativeLanguage).trim()
+    const value = normalizeNativeLanguage(rawNativeLanguage, nativeLanguageOptions)
+    if (!value) return ""
+    const option = nativeLanguageOptions.find((item) => item.value === value)
+    return option?.label || value
   }, [nativeLanguageOptions, rawNativeLanguage])
 
   const startEdit = () => {
     const rawDob = pick(profile, "dateOfBirth", "DateOfBirth")
-    setForm({
+    const nextForm = {
       fullName: String(pick(profile, "fullName", "FullName") || ""),
       nationality: toCountryValue(pick(profile, "nationality", "Nationality")),
       address: String(pick(profile, "address", "Address") || ""),
       introduction: String(pick(profile, "introduction", "Introduction") || ""),
-      nativeLanguage:
-        pick(profile, "nativeLanguage", "NativeLanguage") || "",
+      nativeLanguage: normalizeNativeLanguage(
+        pick(profile, "nativeLanguage", "NativeLanguage"),
+        nativeLanguageOptions,
+      ),
       dateOfBirth: rawDob ? String(rawDob).split("T")[0] : "",
-    })
+    }
+    setForm(nextForm)
+    setInitialForm(nextForm)
     setErrors({})
     setIsEditing(true)
   }
 
   const cancelEdit = () => {
     setErrors({})
+    setInitialForm(null)
     setIsEditing(false)
   }
+
+  const isDirty = initialForm
+    ? JSON.stringify(form) !== JSON.stringify(initialForm)
+    : false
 
   const handleChange = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }))
@@ -167,7 +237,7 @@ const PersonalInfoCard = ({ profile, t }) => {
       if (isNaN(dobDate.getTime())) {
         next.dateOfBirth = ins.approvedDateOfBirthInvalid || "Ngày sinh không hợp lệ"
       } else if (age < 18) {
-        next.dateOfBirth = ins.approvedDateOfBirthAge || "Giảng viên phải từ 18 tuổi trở lên"
+        next.dateOfBirth = ins.approvedDateOfBirthAge || "Giáo viên phải từ 18 tuổi trở lên"
       }
     }
 
@@ -217,6 +287,7 @@ const PersonalInfoCard = ({ profile, t }) => {
         DateOfBirth: form.dateOfBirth || null,
       }).unwrap()
       setIsEditing(false)
+      setInitialForm(null)
       toast.success(
         ins.approvedPersonalInfoSaved ||
           "Cập nhật thông tin cá nhân thành công",
@@ -233,9 +304,9 @@ const PersonalInfoCard = ({ profile, t }) => {
 
   return (
     <FluentCard
-      rounded="rounded-[10px]"
+      rounded="rounded-xl"
       padding="p-5"
-      className="!justify-start gap-2.5"
+      className={`${SETTINGS_CARD_CLASS} !justify-start gap-2.5`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-[#101828] dark:text-white">
@@ -245,19 +316,25 @@ const PersonalInfoCard = ({ profile, t }) => {
           <button
             type="button"
             onClick={startEdit}
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[7px] border border-[#990011] dark:border-red-400 px-3 text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30"
+            className={SETTINGS_ACTION_BUTTON_CLASS}
           >
-            <Pencil size={15} />
+            <Pencil size={14} aria-hidden="true" className="shrink-0" />
             <span>{ins.edit || "Chỉnh sửa"}</span>
           </button>
         )}
       </div>
 
       {isEditing ? (
-        <div className="flex flex-col">
-          <Row icon={<User size={20} />} label={ins.fullName || "Họ và tên"}>
+        <div className="flex flex-col gap-1.5">
+          <Row
+            stacked
+            icon={<User size={20} />}
+            label={ins.fullName || "Họ và tên"}
+            htmlFor="ins-pi-fullname"
+          >
             <div className="flex flex-col gap-1 w-full">
               <TextInput
+                id="ins-pi-fullname"
                 name="fullName"
                 value={form.fullName}
                 onChange={(e) => handleChange("fullName", e.target.value)}
@@ -265,6 +342,7 @@ const PersonalInfoCard = ({ profile, t }) => {
                 error={errors.fullName}
                 className={inputClass}
                 containerClassName="!gap-1"
+                focusVariant="settings"
                 disabled={true}
               />
               <p className="text-[11px] text-[#667085] dark:text-neutral-400">
@@ -272,8 +350,14 @@ const PersonalInfoCard = ({ profile, t }) => {
               </p>
             </div>
           </Row>
-          <Row icon={<Calendar size={20} />} label={t.profile?.personalInfo?.dateOfBirth || t.auth?.dateOfBirthLabel || "Ngày sinh"}>
+          <Row
+            stacked
+            icon={<Calendar size={20} />}
+            label={t.profile?.personalInfo?.dateOfBirth || t.auth?.dateOfBirthLabel || "Ngày sinh"}
+            htmlFor="ins-pi-dob"
+          >
             <DatePicker
+              id="ins-pi-dob"
               value={form.dateOfBirth}
               onChange={(d) => {
                 if (!d) return
@@ -281,14 +365,20 @@ const PersonalInfoCard = ({ profile, t }) => {
                 handleChange("dateOfBirth", formattedDate)
               }}
               disabled={isSaving}
-              className={`w-full flex ${errors.dateOfBirth ? "[&>button]:!border-red-500" : "[&>button]:!border-[#D0D5DD] dark:[&>button]:!border-[#3F3F3F]"} [&>button]:!h-9 [&>button]:!rounded-[7px] [&>button]:!bg-white dark:[&>button]:!bg-[#242424] dark:[&>button]:!text-white [&>button]:w-full [&>button]:justify-between [&>button]:!text-xs`}
+              className={`w-full flex ${errors.dateOfBirth ? "[&>button]:!border-red-500" : "[&>button]:!border-[#D0D5DD] dark:[&>button]:!border-[#3F3F3F]"} [&>button]:min-h-[44px] sm:[&>button]:min-h-[40px] [&>button]:!rounded-[7px] [&>button]:!bg-white dark:[&>button]:!bg-[#242424] dark:[&>button]:!text-white [&>button]:w-full [&>button]:justify-between [&>button]:!text-xs`}
             />
             {errors.dateOfBirth && (
               <p className="mt-1 text-xs text-red-500">{errors.dateOfBirth}</p>
             )}
           </Row>
-          <Row icon={<Globe size={20} />} label={ins.nationality || "Quốc tịch"}>
+          <Row
+            stacked
+            icon={<Globe size={20} />}
+            label={ins.nationality || "Quốc tịch"}
+            htmlFor="ins-pi-nationality"
+          >
             <Dropdown
+              fullWidth
               options={countryOptions}
               value={form.nationality}
               onChange={(value) => handleChange("nationality", value)}
@@ -296,13 +386,14 @@ const PersonalInfoCard = ({ profile, t }) => {
               enableSearch
               searchPlaceholder={ins.searchCountry || "Tìm kiếm quốc gia..."}
               placeholder={ins.selectNationality || "Chọn quốc tịch"}
-              dropdownClassName="w-full min-w-[260px]"
+              dropdownClassName="w-full"
               trigger={(isOpen, selectedOption, toggle) => (
                 <button
+                  id="ins-pi-nationality"
                   type="button"
                   onClick={toggle}
                   disabled={isSaving}
-                  className={`flex h-9 w-full items-center justify-between gap-2 rounded-[7px] border border-[#D0D5DD] dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-3 text-xs transition-colors hover:bg-[#F9FAFB] dark:hover:bg-[#2c2c2c] disabled:cursor-not-allowed disabled:opacity-60 ${
+                  className={`flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-between gap-2 rounded-[7px] border border-[#D0D5DD] dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-3 text-xs transition-colors hover:bg-[#F9FAFB] dark:hover:bg-[#2c2c2c] disabled:cursor-not-allowed disabled:opacity-60 ${
                     errors.nationality ? "border-red-500" : "border-[#D0D5DD] dark:border-[#3F3F3F]"
                   }`}
                 >
@@ -314,7 +405,11 @@ const PersonalInfoCard = ({ profile, t }) => {
                     {selectedOption?.icon}
                     <span className="truncate">
                       {selectedOption
-                        ? selectedOption.label
+                        ? getCountryLabel(
+                            selectedOption.value,
+                            selectedOption.label,
+                            language,
+                          )
                         : ins.selectNationality || "Chọn quốc tịch"}
                     </span>
                   </span>
@@ -331,7 +426,12 @@ const PersonalInfoCard = ({ profile, t }) => {
               <p className="mt-1 text-xs text-red-500">{errors.nationality}</p>
             )}
           </Row>
-          <Row icon={<Languages size={20} />} label={ins.nativeLanguage || "Ngôn ngữ mẹ đẻ"}>
+          <Row
+            stacked
+            icon={<Languages size={20} />}
+            label={ins.nativeLanguage || "Ngôn ngữ mẹ đẻ"}
+            htmlFor="ins-pi-native-lang"
+          >
             <Dropdown
               options={nativeLanguageOptions}
               value={form.nativeLanguage}
@@ -341,10 +441,11 @@ const PersonalInfoCard = ({ profile, t }) => {
               dropdownClassName="w-full min-w-[260px]"
               trigger={(isOpen, selectedOption, toggle) => (
                 <button
+                  id="ins-pi-native-lang"
                   type="button"
                   onClick={toggle}
                   disabled={isSaving}
-                  className={`flex h-9 w-full items-center justify-between gap-2 rounded-[7px] border border-[#D0D5DD] dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-3 text-xs transition-colors hover:bg-[#F9FAFB] dark:hover:bg-[#2c2c2c] disabled:cursor-not-allowed disabled:opacity-60 ${
+                  className={`flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-between gap-2 rounded-[7px] border border-[#D0D5DD] dark:border-[#3F3F3F] bg-white dark:bg-[#242424] px-3 text-xs transition-colors hover:bg-[#F9FAFB] dark:hover:bg-[#2c2c2c] disabled:cursor-not-allowed disabled:opacity-60 ${
                     errors.nativeLanguage ? "border-red-500" : "border-[#D0D5DD] dark:border-[#3F3F3F]"
                   }`}
                 >
@@ -374,8 +475,14 @@ const PersonalInfoCard = ({ profile, t }) => {
               </p>
             )}
           </Row>
-          <Row icon={<MapPin size={20} />} label={ins.address || "Địa chỉ"}>
+          <Row
+            stacked
+            icon={<MapPin size={20} />}
+            label={addressLabel}
+            htmlFor="ins-pi-address"
+          >
             <TextInput
+              id="ins-pi-address"
               name="address"
               value={form.address}
               onChange={(e) => handleChange("address", e.target.value)}
@@ -383,6 +490,7 @@ const PersonalInfoCard = ({ profile, t }) => {
               error={errors.address}
               className={inputClass}
               containerClassName="!gap-1"
+              focusVariant="settings"
               disabled={isSaving}
             />
           </Row>
@@ -428,7 +536,7 @@ const PersonalInfoCard = ({ profile, t }) => {
               {nativeLanguageLabel || "—"}
             </span>
           </Row>
-          <Row icon={<MapPin size={20} />} label={ins.address || "Địa chỉ"}>
+          <Row icon={<MapPin size={20} />} label={addressLabel}>
             <span className="break-words text-xs text-[#101828] dark:text-neutral-200">
               {pick(profile, "address", "Address") || "—"}
             </span>
@@ -436,13 +544,23 @@ const PersonalInfoCard = ({ profile, t }) => {
         </div>
       )}
 
-      <div className="text-[13px] font-semibold text-[#101828] dark:text-white">
-        {ins.introduceYourself || "Giới thiệu bản thân"}
-      </div>
+      {isEditing ? (
+        <label
+          htmlFor="ins-pi-intro"
+          className="text-[13px] font-semibold text-[#101828] dark:text-white"
+        >
+          {ins.introduceYourself || "Giới thiệu bản thân"}
+        </label>
+      ) : (
+        <div className="text-[13px] font-semibold text-[#101828] dark:text-white">
+          {ins.introduceYourself || "Giới thiệu bản thân"}
+        </div>
+      )}
 
       {isEditing ? (
         <div className="flex flex-col gap-2.5">
           <TextInput
+            id="ins-pi-intro"
             multiline
             name="introduction"
             value={form.introduction}
@@ -452,6 +570,7 @@ const PersonalInfoCard = ({ profile, t }) => {
             maxLength={300}
             className="!min-h-[92px] !rounded-[7px] !px-3.5 !py-3 text-xs"
             containerClassName="!gap-1"
+            focusVariant="settings"
             disabled={isSaving}
           />
           <div className="flex flex-wrap items-center justify-end gap-2.5">
@@ -459,15 +578,15 @@ const PersonalInfoCard = ({ profile, t }) => {
               type="button"
               onClick={cancelEdit}
               disabled={isSaving}
-              className="h-9 w-[90px] shrink-0 rounded-[7px] border border-[#990011] dark:border-red-400 bg-white dark:bg-[#242424] text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 disabled:opacity-50"
+              className="min-h-[44px] sm:min-h-[40px] w-[90px] shrink-0 rounded-[7px] border border-[#990011] dark:border-red-400 bg-white dark:bg-[#242424] text-xs font-semibold text-[#990011] dark:text-red-400 transition-colors hover:bg-[#990011]/5 dark:hover:bg-red-950/30 disabled:opacity-50"
             >
               {ins.approvedCancelEdit || "Hủy"}
             </button>
             <button
               type="button"
               onClick={handleSave}
-              disabled={isSaving}
-              className="inline-flex h-9 w-[114px] shrink-0 items-center justify-center gap-2 rounded-[7px] border border-[#990011] bg-[#990011] text-xs font-semibold text-white transition-colors hover:bg-[#7a000e] disabled:opacity-50"
+              disabled={!isDirty || isSaving}
+              className="inline-flex min-h-[44px] sm:min-h-[40px] w-[114px] shrink-0 items-center justify-center gap-2 rounded-[7px] border border-[#990011] bg-[#990011] text-xs font-semibold text-white transition-colors hover:bg-[#7a000e] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSaving && (
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -477,8 +596,12 @@ const PersonalInfoCard = ({ profile, t }) => {
           </div>
         </div>
       ) : (
-        <div className="min-h-[132px] whitespace-pre-wrap rounded-[7px] border border-[#D0D5DD] dark:border-[#3F3F3F] p-3.5 text-xs text-[#101828] dark:text-neutral-200">
-          {pick(profile, "introduction", "Introduction") || "—"}
+        <div
+          className={`${
+            introduction.trim() ? "min-h-[132px]" : "min-h-[56px]"
+          } whitespace-pre-wrap rounded-[7px] border border-[#D0D5DD] dark:border-[#3F3F3F] p-3.5 text-xs text-[#101828] dark:text-neutral-200`}
+        >
+          {introduction || "—"}
         </div>
       )}
     </FluentCard>

@@ -25,6 +25,11 @@ import {
   Bot,
   Target,
   Layers,
+  Gamepad2,
+  Dumbbell,
+  ShoppingBag,
+  UserRound,
+  Cat,
   ShieldCheck,
 } from "lucide-react"
 import { FEATURES } from "@/shared/config/featureFlags"
@@ -41,7 +46,7 @@ import { DEFAULT_COMMUNITY_LANG } from "@/shared/utils/navigation"
 const vocabularyNavItem = FEATURES.vocabGalaxy
   ? {
       key: "vocabularyGalaxy",
-      path: "/workspace/vocabulary-galaxy",
+      path: "/game/vocabulary-galaxy",
       icon: Orbit,
     }
   : {
@@ -50,6 +55,62 @@ const vocabularyNavItem = FEATURES.vocabGalaxy
       icon: Bookmark,
       badge: "vocabCount",
     }
+
+/**
+ * Cat Speak Game (sau cờ VITE_FF_LANG_GAME): một icon trên dock, panel chứa các tab của game.
+ * Game chỉ có nội dung cho en, zh, ja nên ẩn với `vi`.
+ * Giữ cùng thứ tự với GAME_TABS trong features/cat-game/constants/catGame.js.
+ * Key dùng tiền tố `game` vì sidebar xử lý riêng key `profile`.
+ */
+const GAME_EXCLUDE_LANGS = ["vi"]
+const gameNavItems = [
+  { 
+    key: "gameHome", 
+    path: "/game/home", 
+    icon: Home, 
+    excludeLangs: GAME_EXCLUDE_LANGS 
+  },
+  {
+    key: "gameLearn",
+    path: "/game/learn",
+    icon: BookOpen,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gamePractice",
+    path: "/game/practice",
+    icon: Dumbbell,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  // Ngân hà từ vựng (hoặc Sổ từ vựng khi tắt cờ vocabGalaxy) nằm trong menu game, không còn ở Workspace.
+  { ...vocabularyNavItem, excludeLangs: GAME_EXCLUDE_LANGS },
+  {
+    key: "gameCat",
+    path: "/game/cat",
+    localGame: true,
+    icon: Cat,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameShop",
+    path: "/game/shop",
+    localGame: true,
+    icon: ShoppingBag,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameProgress",
+    path: "/game/progress",
+    icon: BarChart,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+  {
+    key: "gameProfile",
+    path: "/game/profile",
+    icon: UserRound,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+  },
+]
 
 export const workspaceGroups = [
   {
@@ -82,7 +143,6 @@ export const workspaceGroups = [
     roles: ["Student"],
     items: [
       { key: "myLearning", path: "/workspace/learning", icon: BookOpen },
-      vocabularyNavItem,
       {
         key: "myEvents",
         path: "/workspace/events",
@@ -122,12 +182,11 @@ export const workspaceGroups = [
       },
       { key: "selfStudy", path: "/workspace/learning", icon: BookOpen },
       {
-        key: "classSchedule",
-        path: "/workspace/schedule",
-        icon: Calendar,
+        key: "myEvents",
+        path: "/workspace/events",
+        icon: Ticket,
         indicator: "hasUpcomingCalendar",
       },
-      { key: "myEvents", path: "/workspace/events", icon: Ticket },
       {
         key: "manageMaterials",
         path: "/workspace/materials",
@@ -240,6 +299,13 @@ export const navSections = [
     ],
   },
   {
+    key: "game",
+    labelKey: "game",
+    defaultLabel: "Cat Speak Game",
+    excludeLangs: GAME_EXCLUDE_LANGS,
+    items: gameNavItems,
+  },
+  {
     key: "aiTutor",
     labelKey: "aiTutor",
     defaultLabel: "Gia sư AI",
@@ -319,6 +385,13 @@ export const dockNavGroups = [
         path: "/resources",
         hasSublinks: false,
       },
+      {
+        key: "game",
+        icon: Gamepad2,
+        path: "/game/home",
+        hasSublinks: true,
+        excludeLangs: GAME_EXCLUDE_LANGS,
+      },
     ],
   },
   {
@@ -339,7 +412,6 @@ export const TEACHER_ONLY_TABS = [
   "myClass",
   "analytics",
   "trustScore",
-  "schedule",
   "teachingTasks",
   "manageMaterials",
   "vouchers",
@@ -373,6 +445,8 @@ export const isNavItemVisible = (
     return false
   if (isHorizontal && item.showOnHorizontalBar === false) return false
   if (item.isPrivate && !isAuthenticated) return false
+  // Trang game chỉ chạy bằng dữ liệu tại chỗ (chưa có API): ẩn ở chế độ API của game (VITE_FF_GAME_API).
+  if (item.localGame && FEATURES.gameApi) return false
   // Guest/unresolved role: role-scoped items stay hidden (fail-closed).
   if (item.roles && !activeRole) return false
   if (item.roles && activeRole && !item.roles.includes(activeRole)) return false
@@ -386,9 +460,15 @@ export const isNavItemVisible = (
   return true
 }
 
+/** Sổ từ vựng (khi tắt cờ vocabGalaxy) nằm dưới /workspace nhưng mục của nó ở menu game, nên dock sáng ở Game. */
+const VOCABULARY_PATH = /^\/workspace\/vocabulary(?:\/|$)/
+
 export const getActiveDockSection = (pathname) => {
   if (!pathname) return "community"
   const cleanPath = pathname.replace(/^\/(?:zh|en|vi|ja)(?=\/|$)/, "")
+  if (/^\/game(?:\/|$)/.test(cleanPath) || VOCABULARY_PATH.test(cleanPath)) {
+    return "game"
+  }
   if (cleanPath.startsWith("/pricing")) {
     return "pricing"
   }
@@ -459,6 +539,13 @@ export const navLinks = [
         lang: "zh",
       },
     ],
+  },
+  {
+    key: "game",
+    hasDropdown: true,
+    icon: Gamepad2,
+    excludeLangs: GAME_EXCLUDE_LANGS,
+    subItems: gameNavItems,
   },
   {
     key: "horizontalBar-secondary",

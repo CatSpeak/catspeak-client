@@ -34,6 +34,7 @@ const DesktopNavSubItem = ({
       }
       onClick={onClick}
       title={label}
+      aria-label={label}
     >
       {({ isActive }) => (
         <>

@@ -62,7 +62,7 @@ vi.mock("@/store/api/livekitApi", () => ({
 
 vi.mock("@/features/rooms", () => ({
   useGetRoomByIdQuery: () => ({ data: state.roomData, isLoading: false }),
-  WaitingScreen: ({ onJoin }) => (
+  RoomLobbyScreen: ({ onJoin }) => (
     <button type="button" data-testid="join" onClick={() => onJoin?.()}>
       join
     </button>
@@ -143,7 +143,7 @@ vi.mock("../components/PasswordScreen", () => ({
 vi.mock("../components/CallEndedScreen", () => ({
   default: () => <div>ended</div>,
 }))
-vi.mock("../components/waiting/WaitingScreen", () => ({
+vi.mock("../components/waiting/PreJoinWaitingGate", () => ({
   PreJoinWaitingGate: () => <div>pre-join</div>,
 }))
 
@@ -319,6 +319,34 @@ describe("W1-06: class room numeric id resolution", () => {
     const [, options] = toast.error.mock.calls.at(-1)
     expect(options).toMatchObject({ id: "class-room-join-error" })
   })
+
+  it("forwards normalized mediaFlags and telemetryConfig from class join into enterCall", async () => {
+    const telemetryConfig = { sampleIntervalMs: 5000 }
+    state.joinStudent = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          token: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: "session-1",
+          roomId: 77,
+          media_flags: {
+            camera_codec: "vp8",
+            subscriber_allow_pause: false,
+          },
+          telemetry_config: telemetryConfig,
+        }),
+    }))
+
+    const enterAction = await joinClassRoom()
+
+    expect(enterAction.payload.mediaFlags).toEqual({
+      cameraCodec: "vp8",
+      subscriberAllowPause: false,
+      layoutAutoDefault: true,
+      adaptiveEffectsCaps: true,
+    })
+    expect(enterAction.payload.telemetryConfig).toEqual(telemetryConfig)
+  })
 })
 
 describe("RC-01: queue-matched session reuse", () => {
@@ -384,6 +412,45 @@ describe("RC-01: queue-matched session reuse", () => {
       sessionId: 55,
     })
   })
+
+  it("forwards normalized mediaFlags and telemetryConfig from token response into enterCall", async () => {
+    const telemetryConfig = { sampleIntervalMs: 1000 }
+    state.getToken = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          participantToken: "livekit-token",
+          serverUrl: "wss://livekit.test",
+          sessionId: 55,
+          roomId: 42,
+          mediaFlags: {
+            cameraCodec: "vp9",
+            subscriberAllowPause: false,
+          },
+          telemetryConfig,
+        }),
+    }))
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const enterAction = state.actions.find((action) => action.type === "enterCall")
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.mediaFlags).toEqual({
+      cameraCodec: "vp9",
+      subscriberAllowPause: false,
+      layoutAutoDefault: true,
+      adaptiveEffectsCaps: true,
+    })
+    expect(enterAction.payload.telemetryConfig).toEqual(telemetryConfig)
+  })
 })
 
 describe("Bug 1 room call stability — VideoCallProvider guards", () => {
@@ -448,5 +515,122 @@ describe("Bug 1 room call stability — VideoCallProvider guards", () => {
     })
 
     expect(container.querySelector('[data-testid="navigate"]')).toBeNull()
+  })
+})
+
+describe("ADR-0022: egressProfile JWT fallback & Learning Path navigation state", () => {
+  let container
+  let root
+
+  const makeJwt = (payloadObj) => {
+    const encode = (obj) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj))
+      let binary = ""
+      for (let i = 0; i < bytes.length; i += 1) {
+        binary += String.fromCharCode(bytes[i])
+      }
+      return btoa(binary)
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "")
+    }
+    return `${encode({ alg: "HS256", typ: "JWT" })}.${encode(payloadObj)}.sig`
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    resetState()
+    state.isCallReady = true
+    state.lkRoom = { name: "lk-room" }
+    state.isInCall = false
+    state.callInfo = null
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    document.body.innerHTML = ""
+    vi.clearAllMocks()
+  })
+
+  it("falls back to JWT metadata.egressProfile when REST token response omits egressProfile", async () => {
+    const jwtWithStandard = makeJwt({
+      metadata: JSON.stringify({ egressProfile: "standard" }),
+    })
+    state.params = { id: "42", lang: "vi" }
+    state.location = {
+      pathname: "/vi/meet/42",
+      search: "",
+      state: { fromQueue: true, sessionId: 88 },
+    }
+    state.roomData = {
+      id: 42,
+      name: "Normal Room",
+      maxParticipants: 5,
+      currentParticipantCount: 0,
+    }
+    state.getToken = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          participantToken: jwtWithStandard,
+          serverUrl: "wss://livekit.test",
+          sessionId: 88,
+          roomId: 42,
+        }),
+    }))
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const enterAction = state.actions.find((a) => a.type === "enterCall")
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.egressProfile).toBe("standard")
+  })
+
+  it("preserves egressProfile and highQuality from Learning Path navigation state", async () => {
+    const jwtToken = makeJwt({ metadata: {} })
+    state.params = { id: "lp_9", lang: "vi" }
+    state.location = {
+      pathname: "/vi/meet/lp_9",
+      search: "",
+      state: {
+        fromQueue: true,
+        isLearningPath: true,
+        sessionId: "lp-s-9",
+        livekitToken: jwtToken,
+        livekitServerUrl: "wss://livekit.test",
+        egressProfile: "standard",
+        highQuality: true,
+      },
+    }
+
+    await act(async () => {
+      root.render(
+        <VideoCallProvider>
+          <div>call-children</div>
+        </VideoCallProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const enterAction = state.actions.find((a) => a.type === "enterCall")
+    expect(enterAction).toBeDefined()
+    expect(enterAction.payload.egressProfile).toBe("standard")
+    expect(enterAction.payload.highQuality).toBe(true)
   })
 })

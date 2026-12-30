@@ -19,7 +19,7 @@ const STATUS_LABEL_KEYS = {
   cancelled: ["workspaceStatusCancelled", "Đã hủy"],
   live: ["workspaceLive", "Đang diễn ra"],
   past: ["workspaceStatusPast", "Sự kiện đã qua"],
-  saved: ["workspaceStatusSaved", "Đã lưu"],
+  saved: ["workspaceStatusSavedUnregistered", "Đã lưu (chưa đăng ký)"],
 }
 
 const getStatusLabel = (statusKey, waitlistPosition, cal) => {

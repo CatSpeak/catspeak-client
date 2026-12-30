@@ -36,6 +36,7 @@ const makeActions = () => ({
   onShare: vi.fn(),
   onCancelRegistration: vi.fn(),
   onDeleteOrCancel: vi.fn(),
+  onManageSession: vi.fn(),
 })
 
 const makeBookmarkController = (saved = false) => ({
@@ -356,6 +357,10 @@ describe("CalendarDetailPanel & CalendarDayListPanel", () => {
     const enMeetLink = container.querySelector('a[href="/en/meet/class-42"]')
     expect(enMeetLink).toBeTruthy()
     expect(enMeetLink.textContent).toContain("Enter room")
+    const enViewClassLink = container.querySelector('a[href="/workspace/courses/class/42"]')
+    expect(enViewClassLink).toBeTruthy()
+    expect(enViewClassLink.textContent).toContain("View class")
+    expect(findBtnByText("Manage session")).toBeTruthy()
     expect(container.innerHTML).not.toMatch(viLeakPattern)
 
     renderNode(
@@ -376,5 +381,98 @@ describe("CalendarDetailPanel & CalendarDayListPanel", () => {
     expect(container.querySelector('button[aria-label="View details for Morning Talk"]')).toBeTruthy()
     expect(container.querySelector('[aria-label="Saved"]')).toBeTruthy()
     expect(container.innerHTML).not.toMatch(viLeakPattern)
+  })
+
+  it("renders 'Xem lớp học' for both teaching and student sessions, but limits 'Quản lý buổi học' strictly to teaching sessions and locks when start <= now", () => {
+    const actions = makeActions()
+    const futureStart = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
+    const futureEnd = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString()
+
+    // Future teaching session -> "Xem lớp học" + enabled "Quản lý buổi học"
+    renderNode(
+      <CalendarDetailPanel
+        event={{
+          id: "teaching-10-1",
+          sessionId: 101,
+          classId: 10,
+          eventType: EVENT_TYPE_KEYS.TEACHING_SCHEDULE,
+          title: "Future Teaching",
+          startTime: futureStart,
+          endTime: futureEnd,
+          rawStartTime: futureStart,
+          rawEndTime: futureEnd,
+        }}
+        locale="vi"
+        t={viCal}
+        timeZone="Asia/Ho_Chi_Minh"
+        onClose={vi.fn()}
+        actions={actions}
+      />,
+    )
+    const teacherClassLink = container.querySelector('a[href="/workspace/courses/class/10"]')
+    expect(teacherClassLink).toBeTruthy()
+    expect(teacherClassLink.textContent).toContain("Xem lớp học")
+
+    const manageBtn = findBtnByText("Quản lý buổi học")
+    expect(manageBtn).toBeTruthy()
+    expect(manageBtn.disabled).toBe(false)
+    act(() => manageBtn.click())
+    expect(actions.onManageSession).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: 101, classId: 10 }),
+    )
+
+    // Future student session -> "Xem lớp học" (/workspace/learning/class/20), NEVER "Quản lý buổi học"
+    renderNode(
+      <CalendarDetailPanel
+        event={{
+          id: "student-20-1",
+          sessionId: 201,
+          classId: 20,
+          eventType: EVENT_TYPE_KEYS.STUDENT_SCHEDULE,
+          title: "Future Student",
+          startTime: futureStart,
+          endTime: futureEnd,
+          rawStartTime: futureStart,
+          rawEndTime: futureEnd,
+        }}
+        locale="vi"
+        t={viCal}
+        timeZone="Asia/Ho_Chi_Minh"
+        onClose={vi.fn()}
+        actions={actions}
+      />,
+    )
+    const studentClassLink = container.querySelector('a[href="/workspace/learning/class/20"]')
+    expect(studentClassLink).toBeTruthy()
+    expect(studentClassLink.textContent).toContain("Xem lớp học")
+    expect(findBtnByText("Quản lý buổi học")).toBeUndefined()
+
+    // In-progress / past teaching session (start <= now) -> locked/disabled
+    const startedAt = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+    renderNode(
+      <CalendarDetailPanel
+        event={{
+          id: "teaching-10-2",
+          sessionId: 102,
+          classId: 10,
+          eventType: EVENT_TYPE_KEYS.TEACHING_SCHEDULE,
+          title: "In Progress Teaching",
+          startTime: startedAt,
+          endTime: futureEnd,
+          rawStartTime: startedAt,
+          rawEndTime: futureEnd,
+        }}
+        locale="vi"
+        t={viCal}
+        timeZone="Asia/Ho_Chi_Minh"
+        onClose={vi.fn()}
+        actions={actions}
+      />,
+    )
+    const lockedManageBtn = findBtnByText("Quản lý buổi học")
+    expect(lockedManageBtn).toBeTruthy()
+    expect(lockedManageBtn.disabled).toBe(true)
+    expect(lockedManageBtn.getAttribute("aria-disabled")).toBe("true")
+    expect(container.textContent).toContain("không thể chỉnh sửa")
   })
 })

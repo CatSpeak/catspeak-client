@@ -152,7 +152,13 @@ vi.mock("@/features/news/components/PostContent", () => ({
 vi.mock("./PostMediaGallery", () => ({
   default: (props) => {
     mocks.galleryProps.push(props)
-    return null
+    return props.onVisualMediaClick && props.media?.length ? (
+      <button
+        type="button"
+        data-testid={`gallery-media-${props.media[0].postMediaId}`}
+        onClick={props.onVisualMediaClick}
+      />
+    ) : null
   },
 }))
 vi.mock("./PostActionBar", () => ({ default: () => null }))
@@ -368,6 +374,62 @@ describe("ProfilePostCard shared post navigation", () => {
     ).toBe(true)
   })
 
+  it("opens the original post when its shared-preview image is clicked", () => {
+    const originalPost = {
+      postId: 99,
+      authorName: "Original author",
+      title: "Original article",
+      content: "<p>Original post body</p>",
+      media: [
+        {
+          postMediaId: 99,
+          mediaType: "Image",
+          mediaUrl: "https://cdn.example.com/original.jpg",
+        },
+      ],
+    }
+
+    mocks.fetchedPostsById[99] = originalPost
+    mount({ ...samplePost, postId: 200, sharedPost: originalPost }, false)
+
+    act(() => {
+      container.querySelector('[data-testid="gallery-media-99"]').click()
+    })
+
+    const modal = document.querySelector('[data-testid="post-detail-modal"]')
+    expect(modal).not.toBeNull()
+    expect(modal.textContent).toContain("Original post body")
+    expect(
+      modal.querySelector('[data-testid="modal-comments"]')?.getAttribute("data-post-id"),
+    ).toBe("99")
+  })
+
+  it("opens a regular post's details when its image is clicked", () => {
+    mount(
+      {
+        ...samplePost,
+        media: [
+          {
+            postMediaId: 55,
+            mediaType: "Image",
+            mediaUrl: "https://cdn.example.com/post.jpg",
+          },
+        ],
+      },
+      false,
+    )
+
+    act(() => {
+      container.querySelector('[data-testid="gallery-media-55"]').click()
+    })
+
+    const modal = document.querySelector('[data-testid="post-detail-modal"]')
+    expect(modal).not.toBeNull()
+    expect(
+      modal.querySelector('[data-testid="modal-comments"]')?.getAttribute("data-post-id"),
+    ).toBe("55")
+  })
+
   it("opens the Facebook-style floating modal with media stage when clicking a post title", () => {
     const postWithImages = {
       ...samplePost,
@@ -479,20 +541,25 @@ describe("ProfilePostCard shared post navigation", () => {
     expect(
       document.querySelector('[data-testid="post-detail-media-stage"]'),
     ).not.toBeNull()
-    expect(modal.textContent).toContain("Bài viết của Người chia sẻ")
+    expect(modal.textContent).not.toContain("Bài viết của Người chia sẻ")
+    expect(
+      modal.querySelector(
+        '[data-testid="post-detail-media-stage"] button[aria-label="Đóng"]',
+      ),
+    ).not.toBeNull()
     expect(modal.textContent).toContain("Bài này hay quá mọi người ơi!")
     expect(
       modal.querySelector('[data-testid="modal-comments"]')?.getAttribute("data-post-id"),
     ).toBe("200")
 
-    // Clicking embedded original post switches modal to original post ID (99) with back button
-    const embeddedOriginalLink = modal.querySelector(
-      '[data-testid="modal-embedded-shared-post"] a',
+    // Clicking the original author's image switches to post ID (99) and its interactions.
+    const originalImage = modal.querySelector(
+      '[data-testid="post-detail-media-stage"] img[alt="Hậu duệ đời thứ 79 của Khổng Tử"]',
     )
-    expect(embeddedOriginalLink).not.toBeNull()
+    expect(originalImage).not.toBeNull()
 
     act(() => {
-      embeddedOriginalLink.dispatchEvent(
+      originalImage.dispatchEvent(
         new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
       )
     })

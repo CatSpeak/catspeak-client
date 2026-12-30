@@ -11,7 +11,6 @@ import { VietNam, China, UK, Japan } from "@/shared/assets/icons/flags"
 import { useAuth } from "@/features/auth"
 import { useTabAnimation } from "@/shared/hooks/useTabAnimation"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
-import PageTitle from "@/shared/components/ui/PageTitle"
 import FluentCard from "@/shared/components/ui/FluentCard"
 import {
   getTimezoneOptions,
@@ -24,6 +23,21 @@ import {
   unsubscribeEmailNotifications,
 } from "@/features/settings/utils/unsubscribeApi"
 import { toast } from "react-hot-toast"
+import {
+  SETTINGS_PAGE_SINGLE_COL,
+  SETTINGS_CARD_CLASS,
+} from "@/shared/constants/settingsTokens"
+
+const readEmailNotifyPreference = () => {
+  try {
+    const saved = localStorage.getItem("catspeak_email_notification_enabled")
+    if (saved === null) return true
+    const parsed = JSON.parse(saved)
+    return typeof parsed === "boolean" ? parsed : true
+  } catch {
+    return true
+  }
+}
 
 const LANGUAGES = [
   { key: "vi", fallbackLabel: "Tiếng Việt", flag: VietNam },
@@ -106,10 +120,10 @@ const SystemSettingsPage = () => {
     }
   }, [currentTz])
 
-  const [emailNotifyEnabled, setEmailNotifyEnabled] = useState(() => {
-    const saved = localStorage.getItem("catspeak_email_notification_enabled")
-    return saved !== null ? JSON.parse(saved) : true
-  })
+  const [emailNotifyEnabled, setEmailNotifyEnabled] = useState(
+    readEmailNotifyPreference,
+  )
+  const [isUpdatingEmailNotify, setIsUpdatingEmailNotify] = useState(false)
 
   const unsubHandledRef = useRef(null)
 
@@ -122,7 +136,9 @@ const SystemSettingsPage = () => {
     if (!unsub) return
 
     if (!emailParam) {
-      toast.error("Liên kết hủy nhận email thiếu địa chỉ email.")
+      toast.error(
+        t.nav?.unsubMissingEmail || "Thiếu thông tin email để hủy đăng ký.",
+      )
       return
     }
 
@@ -144,19 +160,23 @@ const SystemSettingsPage = () => {
           /* ignore storage error */
         }
         toast.success(
-          "Bạn đã hủy nhận email thông báo & tin tức từ CatSpeak thành công.",
+          t.nav?.unsubSuccess ||
+            "Đã hủy đăng ký nhận thông báo qua email thành công.",
         )
       })
       .catch((err) => {
         console.error("Unsubscribe API error:", err)
         toast.error(
-          err?.message ||
-            "Không thể hủy nhận email thông báo. Vui lòng thử lại hoặc tắt trực tiếp trong cài đặt.",
+          t.nav?.unsubError ||
+            "Không thể hủy đăng ký lúc này. Vui lòng thử lại sau.",
         )
       })
-  }, [searchParams, token])
+  }, [searchParams, token, t])
 
-  const handleToggleEmailNotification = (checked) => {
+  const handleToggleEmailNotification = async (checked) => {
+    if (isUpdatingEmailNotify) return
+    const previous = emailNotifyEnabled
+
     setEmailNotifyEnabled(checked)
     try {
       localStorage.setItem(
@@ -169,17 +189,46 @@ const SystemSettingsPage = () => {
 
     const apiUrl = resolveCoreApiBase()
     const authToken = token || localStorage.getItem("token")
-    if (authToken) {
-      fetch(`${apiUrl}/user-profile/email-notifications`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${authToken}`,
+    if (!authToken) return
+
+    try {
+      setIsUpdatingEmailNotify(true)
+      const response = await fetch(
+        `${apiUrl}/user-profile/email-notifications`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ isEmailNotificationEnabled: checked }),
         },
-        body: JSON.stringify({ isEmailNotificationEnabled: checked }),
-      }).catch((err) =>
-        console.error("Update email notification preference error:", err),
       )
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+      toast.success(
+        checked
+          ? t.nav?.emailNotifyOn || "Email notifications enabled"
+          : t.nav?.emailNotifyOff || "Email notifications disabled",
+      )
+    } catch (err) {
+      console.error("Update email notification preference error:", err)
+      setEmailNotifyEnabled(previous)
+      try {
+        localStorage.setItem(
+          "catspeak_email_notification_enabled",
+          JSON.stringify(previous),
+        )
+      } catch {
+        /* ignore storage error */
+      }
+      toast.error(
+        t.nav?.emailNotifyUpdateFailed ||
+          "Could not update email notification settings. Please try again.",
+      )
+    } finally {
+      setIsUpdatingEmailNotify(false)
     }
   }
 
@@ -213,18 +262,18 @@ const SystemSettingsPage = () => {
   }
 
   return (
-    <div className="pb-8 max-w-7xl mx-auto">
-      <PageTitle className="mb-4">
-        {t.nav?.systemConfig || "Thiết lập hệ thống"}
-      </PageTitle>
-
+    <div className={`pb-8 ${SETTINGS_PAGE_SINGLE_COL}`}>
       <div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4">
           {/* Language Preference */}
-          <FluentCard>
+          <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex-1">
-                <label className="text-base font-medium block text-gray-900 dark:text-white">
+                <label
+                  id="system-language-label"
+                  htmlFor="system-language-select"
+                  className="text-sm font-semibold block text-gray-900 dark:text-white"
+                >
                   {t.header?.language || "Ngôn ngữ"}
                 </label>
                 <p className="text-sm text-gray-500 dark:text-neutral-400">
@@ -235,6 +284,9 @@ const SystemSettingsPage = () => {
 
               <div className="w-full sm:w-auto">
                 <Dropdown
+                  id="system-language-select"
+                  ariaLabelledBy="system-language-label"
+                  triggerClassName="min-h-[44px] sm:h-10"
                   options={languageOptions}
                   value={language}
                   onChange={setLanguage}
@@ -245,10 +297,14 @@ const SystemSettingsPage = () => {
           </FluentCard>
 
           {/* Theme Preference (Light / Dark / System) */}
-          <FluentCard>
+          <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <label className="text-base font-medium block text-gray-900 dark:text-white">
+                <label
+                  id="system-theme-label"
+                  htmlFor="system-theme-control"
+                  className="text-sm font-semibold block text-gray-900 dark:text-white"
+                >
                   {t.nav?.themeTitle || "Giao diện (Theme)"}
                 </label>
                 <p className="text-sm text-gray-500 dark:text-neutral-400">
@@ -258,20 +314,25 @@ const SystemSettingsPage = () => {
               </div>
 
               <SegmentedControl
+                id="system-theme-control"
+                aria-labelledby="system-theme-label"
                 value={theme}
                 onChange={setTheme}
                 options={themeOptions}
-                aria-label={t.nav?.themeTitle || "Giao diện (Theme)"}
-                className="self-start sm:self-auto"
+                className="h-auto p-1 self-start sm:self-auto"
+                buttonClassName="min-h-[44px] sm:h-10 sm:min-h-[40px]"
               />
             </div>
           </FluentCard>
 
           {/* Tab Switch Animation Preference */}
-          <FluentCard>
+          <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
             <div className="flex items-center justify-between gap-4">
               <div>
-                <label className="text-base font-medium block text-gray-900 dark:text-white">
+                <label
+                  htmlFor="system-tab-animation"
+                  className="text-sm font-semibold block text-gray-900 dark:text-white"
+                >
                   {t.nav?.tabAnimationTitle || "Hiệu ứng chuyển tab"}
                 </label>
                 <p className="text-sm text-gray-500 dark:text-neutral-400">
@@ -281,6 +342,7 @@ const SystemSettingsPage = () => {
               </div>
 
               <Switch
+                id="system-tab-animation"
                 checked={tabAnimationsEnabled}
                 onChange={(e) => setTabAnimationPreference(e.target.checked)}
                 colorClass="peer-checked:bg-[#8f0d15] dark:peer-checked:bg-red-600"
@@ -290,10 +352,13 @@ const SystemSettingsPage = () => {
           </FluentCard>
 
           {/* Room System Messages Preference */}
-          <FluentCard>
+          <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
             <div className="flex items-center justify-between gap-4">
               <div>
-                <label className="text-base font-medium block text-gray-900 dark:text-white">
+                <label
+                  htmlFor="system-receive-messages"
+                  className="text-sm font-semibold block text-gray-900 dark:text-white"
+                >
                   {gt.receiveSystemMsgs || "Nhận thông báo tin nhắn hệ thống"}
                 </label>
                 <p className="text-sm text-gray-500 dark:text-neutral-400">
@@ -303,6 +368,7 @@ const SystemSettingsPage = () => {
               </div>
 
               <Switch
+                id="system-receive-messages"
                 checked={receiveSystemMsgs}
                 onChange={(e) => setReceiveSystemMsgs(e.target.checked)}
                 colorClass="peer-checked:bg-[#8f0d15] dark:peer-checked:bg-red-600"
@@ -312,10 +378,13 @@ const SystemSettingsPage = () => {
           </FluentCard>
 
           {/* Room Join / Leave Sound Alert Preference */}
-          <FluentCard>
+          <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
             <div className="flex items-center justify-between gap-4">
               <div>
-                <label className="text-base font-medium block text-gray-900 dark:text-white">
+                <label
+                  htmlFor="system-join-leave-sound"
+                  className="text-sm font-semibold block text-gray-900 dark:text-white"
+                >
                   {gt.joinLeaveSound || "Âm thanh khi người dùng vào / ra phòng"}
                 </label>
                 <p className="text-sm text-gray-500 dark:text-neutral-400">
@@ -325,6 +394,7 @@ const SystemSettingsPage = () => {
               </div>
 
               <Switch
+                id="system-join-leave-sound"
                 checked={joinLeaveSound === true}
                 onChange={(e) => setJoinLeaveSound(e.target.checked)}
                 colorClass="peer-checked:bg-[#8f0d15] dark:peer-checked:bg-red-600"
@@ -333,10 +403,13 @@ const SystemSettingsPage = () => {
             </div>
           </FluentCard>
 
-          <FluentCard>
+          <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
             <div className="flex items-center justify-between gap-4">
               <div>
-                <label className="text-base font-medium block text-gray-900 dark:text-white">
+                <label
+                  htmlFor="system-email-notifications"
+                  className="text-sm font-semibold block text-gray-900 dark:text-white"
+                >
                   {t.nav?.emailNotifyTitle ||
                     "Nhận email thông báo & tin tức từ CatSpeak"}
                 </label>
@@ -347,7 +420,9 @@ const SystemSettingsPage = () => {
               </div>
 
               <Switch
+                id="system-email-notifications"
                 checked={emailNotifyEnabled}
+                disabled={isUpdatingEmailNotify}
                 onChange={(e) =>
                   handleToggleEmailNotification(e.target.checked)
                 }
@@ -359,10 +434,14 @@ const SystemSettingsPage = () => {
 
           {/* Time Zone Preference */}
           {isAuthenticated && (
-            <FluentCard>
+            <FluentCard className={`${SETTINGS_CARD_CLASS} p-4 min-h-[69px]`}>
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex-1">
-                  <label className="text-base font-medium block text-gray-900 dark:text-white">
+                  <label
+                    id="system-timezone-label"
+                    htmlFor="system-timezone-select"
+                    className="text-sm font-semibold block text-gray-900 dark:text-white"
+                  >
                     {t.nav?.timezoneTitle || "Múi giờ"}
                   </label>
                   <p className="text-sm text-gray-500 dark:text-neutral-400">
@@ -373,6 +452,9 @@ const SystemSettingsPage = () => {
 
                 <div className="w-full sm:w-auto">
                   <Dropdown
+                    id="system-timezone-select"
+                    ariaLabelledBy="system-timezone-label"
+                    triggerClassName="min-h-[44px] sm:h-10"
                     options={timezoneOptions}
                     value={selectedTz}
                     onChange={handleTimeZoneChange}

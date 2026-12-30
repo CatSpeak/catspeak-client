@@ -1,5 +1,7 @@
 import React, { useState } from "react"
-import { Eye, EyeOff, Check, X } from "lucide-react"
+import { Check, X } from "lucide-react"
+import PasswordToggleButton from "./inputs/PasswordToggleButton"
+import { SETTINGS_INPUT_BASE } from "@/shared/constants/settingsTokens"
 
 const PasswordInput = ({
   name,
@@ -10,38 +12,44 @@ const PasswordInput = ({
   validMessage,
   invalidMessage,
   className = "",
+  id,
+  autoComplete,
+  disabled = false,
+  ...props
 }) => {
   const [show, setShow] = useState(false)
 
-  const toggleShow = () => setShow((prev) => !prev)
-
-  // Determine border and focus colors based on validation state
-  let borderClass = "border-[#e2e2e2] dark:border-[#3F3F3F] focus:border-cath-red-700 dark:focus:border-red-400"
-  if (isValid === true) borderClass = "border-green-600 dark:border-green-500 focus:border-green-600 dark:focus:border-green-500"
-  else if (isValid === false) borderClass = "border-red-600 dark:border-red-500 focus:border-red-600 dark:focus:border-red-500"
-
-  const hasDarkBg = className.split(" ").some((c) => /(^|\s)(!?)dark:bg-/.test(c))
-  const hasLightBg = className.split(" ").some((c) => /(^|\s)(!?)bg-/.test(c) && !/(^|\s)(!?)dark:bg-/.test(c))
-  const bgClass = `${hasLightBg ? "" : "bg-white"} ${hasDarkBg ? "" : "dark:bg-[#242424]"}`
+  let validationBorder = ""
+  if (isValid === true) {
+    validationBorder =
+      "border-green-600 dark:border-green-500 focus:border-green-600 dark:focus:border-green-500"
+  } else if (isValid === false) {
+    validationBorder =
+      "border-red-600 dark:border-red-500 focus:border-red-600 dark:focus:border-red-500"
+  }
 
   return (
     <div>
       <div className="relative flex items-center">
         <input
+          id={id}
           type={show ? "text" : "password"}
           name={name}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          className={`w-full h-12 rounded-2xl border px-4 pr-10 text-base ${bgClass} text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-[#AAAAAA] focus:outline-none transition-colors duration-200 ${borderClass} ${className}`}
+          autoComplete={autoComplete}
+          disabled={disabled}
+          className={`${SETTINGS_INPUT_BASE} pr-12 ${validationBorder} ${className}`}
+          {...props}
         />
-        <button
-          type="button"
-          onClick={toggleShow}
-          className="absolute right-4 text-gray-400 hover:text-gray-600 dark:text-[#AAAAAA] dark:hover:text-white focus:outline-none cursor-pointer"
-        >
-          {show ? <Eye size={18} /> : <EyeOff size={18} />}
-        </button>
+        <PasswordToggleButton
+          visible={show}
+          onToggle={() => setShow((prev) => !prev)}
+          disabled={disabled}
+          iconSize={18}
+          className="absolute right-0.5 top-1/2 -translate-y-1/2"
+        />
       </div>
 
       {isValid === false && invalidMessage && (

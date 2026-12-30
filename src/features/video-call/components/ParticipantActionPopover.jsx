@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useContext } from "react"
 import { useSelector } from "react-redux"
 import {
   MoreVertical,
@@ -13,6 +13,8 @@ import {
   MessageSquareOff,
   Mic,
   User,
+  Pin,
+  PinOff,
 } from "lucide-react"
 import MenuItem from "@/shared/components/ui/MenuItem"
 import { toast } from "react-hot-toast"
@@ -21,6 +23,7 @@ import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import Slider from "@/shared/components/ui/Slider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import {
   isRoomHost,
   isClassOrCustom,
@@ -50,6 +53,7 @@ import {
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
+import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 
 const resolveParticipantVolume = (participant, myAccountId) => {
   const saved = getSavedParticipantVolume(participant, myAccountId)
@@ -205,25 +209,33 @@ export const ParticipantVolumeSlider = ({
   )
 }
 
-export const ParticipantActionPopover = ({
+const ParticipantActionPopoverLoaded = ({
   participant,
   children,
   className = "shrink-0",
   triggerClassName = "shrink-0 inline-flex items-center justify-center",
+  initialOpen = true,
 }) => {
   const { t } = useLanguage()
   const pl = t.rooms?.videoCall?.participantList || {}
   const {
     room,
     user,
+    apiRoomId: contextApiRoomId,
     id: roomId,
     lkRoom,
     isHost: isCurrentHostFromContext,
     restrictionByAccountId,
   } = useVideoCallContext()
+  const {
+    pinnedParticipantId,
+    setPinnedParticipantId,
+    togglePinParticipant,
+  } = useContext(VideoTilePinContext) || {}
+  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
   const isCurrentHost =
     isCurrentHostFromContext || isRoomHost(room, user?.accountId)
-  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [popoverOpen, setPopoverOpen] = useState(initialOpen)
 
   const [kickParticipant, { isLoading: isKicking }] =
     useKickParticipantMutation()
@@ -253,6 +265,25 @@ export const ParticipantActionPopover = ({
   const participantName =
     participant?.name || participant?.identity || String(targetAccountId ?? "")
 
+  const pinIdentity = participant?.identity ?? targetAccountId ?? null
+  const isPinned =
+    pinnedParticipantId != null &&
+    pinIdentity != null &&
+    String(pinnedParticipantId) === String(pinIdentity)
+  const canPin =
+    !participant?.isLocal &&
+    pinIdentity != null &&
+    (typeof togglePinParticipant === "function" ||
+      typeof setPinnedParticipantId === "function")
+  const handleTogglePin = () => {
+    setPopoverOpen(false)
+    if (typeof togglePinParticipant === "function") {
+      togglePinParticipant(pinIdentity)
+    } else {
+      setPinnedParticipantId?.(isPinned ? null : pinIdentity)
+    }
+  }
+
   // Ticket 02: only offer the action that matches the target's current state,
   // so "restrict" does not sit next to "unrestrict" for the same channel.
   const targetRestriction =
@@ -265,8 +296,8 @@ export const ParticipantActionPopover = ({
   // ── Co-host in-live (ticket 01): host phân công / thay thế ngay trong live ──
   // Ticket 02: fetch cho mọi thành viên để co-host biết quyền media của mình.
   const [coHostModalOpen, setCoHostModalOpen] = useState(false)
-  const { data: liveCoHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
+  const { data: liveCoHostData } = useGetRoomCoHostQuery(apiRoomId, {
+    skip: !apiRoomId,
   })
   const [assignRoomCoHost, { isLoading: isAssigningCoHost }] =
     useAssignRoomCoHostMutation()
@@ -352,18 +383,18 @@ export const ParticipantActionPopover = ({
   })
 
   const handleRestrict = async (type) => {
-    if (!roomId || !targetAccountId) return
+    if (!apiRoomId || !targetAccountId) return
     const idNum = Number(targetAccountId)
     try {
       if (type === "chat")
-        await restrictChatApi({ id: roomId, targetAccountId: idNum }).unwrap()
+        await restrictChatApi({ id: apiRoomId, targetAccountId: idNum }).unwrap()
       else if (type === "voice")
-        await restrictVoiceApi({ id: roomId, targetAccountId: idNum }).unwrap()
+        await restrictVoiceApi({ id: apiRoomId, targetAccountId: idNum }).unwrap()
       else if (type === "unrestrict_chat")
-        await unrestrictChatApi({ id: roomId, targetAccountId: idNum }).unwrap()
+        await unrestrictChatApi({ id: apiRoomId, targetAccountId: idNum }).unwrap()
       else if (type === "unrestrict_voice")
         await unrestrictVoiceApi({
-          id: roomId,
+          id: apiRoomId,
           targetAccountId: idNum,
         }).unwrap()
       const msgMap = {
@@ -385,10 +416,10 @@ export const ParticipantActionPopover = ({
   }
 
   const handleMuteTrack = async (trackKind, muted = true) => {
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       await muteParticipant({
-        id: roomId,
+        id: apiRoomId,
         targetAccountId: Number(targetAccountId),
         trackKind,
         muted,
@@ -459,10 +490,10 @@ export const ParticipantActionPopover = ({
   const confirmKick = async () => {
     const banRejoin = kickConfirm.banRejoin
     setKickConfirm({ open: false, banRejoin: false })
-    if (!roomId) return
+    if (!apiRoomId) return
     try {
       await kickParticipant({
-        id: roomId,
+        id: apiRoomId,
         targetAccountId: Number(targetAccountId),
         participantId: Number(targetAccountId),
         banRejoin,
@@ -536,7 +567,21 @@ export const ParticipantActionPopover = ({
         />
       )}
 
-      {targetAccountId && (
+      {canPin && (
+        <MenuItem
+          onClick={handleTogglePin}
+          icon={isPinned ? <PinOff size={20} /> : <Pin size={20} />}
+          label={
+            isPinned
+              ? t?.rooms?.videoCall?.videoTile?.unpinFromScreen ||
+                "Bỏ ghim khỏi màn hình"
+              : t?.rooms?.videoCall?.videoTile?.pinToScreen ||
+                "Ghim lên màn hình"
+          }
+        />
+      )}
+
+      {(targetAccountId || canPin) && (
         <div className="border-t border-border dark:border-[#3F3F3F] my-[2px]" />
       )}
 
@@ -853,8 +898,9 @@ export const ParticipantActionPopover = ({
         open={revokeCoHostConfirm}
         onClose={() => setRevokeCoHostConfirm(false)}
         onConfirm={async () => {
+          if (!apiRoomId) return
           try {
-            await revokeRoomCoHost(roomId).unwrap()
+            await revokeRoomCoHost(apiRoomId).unwrap()
             toast.success(t.rooms?.coHost?.revoked || "Co-host assignment revoked.")
             setRevokeCoHostConfirm(false)
           } catch (err) {
@@ -911,15 +957,16 @@ export const ParticipantActionPopover = ({
               const samePerson =
                 liveCoHost?.coHostAccountId != null &&
                 String(liveCoHost.coHostAccountId) === String(coHostAccountId)
+              if (!apiRoomId) return
               if (samePerson) {
-                await updateRoomCoHost({ id: roomId, permissions }).unwrap()
+                await updateRoomCoHost({ id: apiRoomId, permissions }).unwrap()
                 toast.success(
                   t.rooms?.coHost?.permissionsUpdated ||
                     "Co-host permissions updated.",
                 )
               } else {
                 await assignRoomCoHost({
-                  id: roomId,
+                  id: apiRoomId,
                   coHostAccountId: Number(coHostAccountId),
                   permissions,
                 }).unwrap()
@@ -943,5 +990,51 @@ export const ParticipantActionPopover = ({
         />
       )}
     </>
+  )
+}
+
+export const ParticipantActionPopover = ({
+  participant,
+  children,
+  className = "shrink-0",
+  triggerClassName = "shrink-0 inline-flex items-center justify-center",
+}) => {
+  const [activated, setActivated] = useState(false)
+
+  if (activated) {
+    return (
+      <ParticipantActionPopoverLoaded
+        participant={participant}
+        className={className}
+        triggerClassName={triggerClassName}
+        initialOpen
+      >
+        {children}
+      </ParticipantActionPopoverLoaded>
+    )
+  }
+
+  return (
+    <div className={className}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-haspopup="true"
+        aria-expanded={false}
+        onClick={(e) => {
+          e.stopPropagation()
+          setActivated(true)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            e.currentTarget.click()
+          }
+        }}
+        className={`cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-700/40 ${triggerClassName}`}
+      >
+        {children}
+      </div>
+    </div>
   )
 }

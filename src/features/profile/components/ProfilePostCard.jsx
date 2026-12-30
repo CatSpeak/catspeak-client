@@ -357,7 +357,11 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
             </div>
           )}
 
-          <PostMediaGallery media={post.media} isPublicPost={isPublicPost} />
+          <PostMediaGallery
+            media={post.media}
+            isPublicPost={isPublicPost}
+            onVisualMediaClick={() => setDetailModalPost(post)}
+          />
 
           {post.sharedPost && (
             <div className="rounded-xl border border-border p-3">
@@ -391,6 +395,9 @@ const ProfilePostCard = ({ post, isOwnProfile, searchKeyword = "", onHashtagClic
               <PostMediaGallery
                 media={post.sharedPost.media}
                 isPublicPost={isPublicSharedPost}
+                onVisualMediaClick={() =>
+                  setDetailModalPost(post.sharedPost)
+                }
               />
             </div>
           )}

@@ -15,20 +15,9 @@ import {
 } from "lucide-react"
 import { useRaiseHandMutation } from "@/store/api/livekitApi"
 import { useGetBreakoutStatusQuery } from "@/store/api/roomsApi"
-import {
-  useGetRoomCoHostQuery,
-  useGetRoomStateQuery,
-} from "@/store/api/roomsApi"
-import {
-  isBreakoutSupported,
-  isRoomHost,
-} from "@/features/video-call/utils/roomTypeHelpers"
-import {
-  normalizeCoHost,
-  hasCoHostPermission,
-  CO_HOST_PERMISSIONS,
-} from "@/features/co-host/constants"
+import { isBreakoutSupported } from "@/features/video-call/utils/roomTypeHelpers"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useMeetingMediaControls } from "@/features/video-call/hooks/useMeetingMediaControls"
 import ControlBarMoreMenu from "./ControlBarMoreMenu"
 import StopRecordingModal from "./StopRecordingModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -42,17 +31,11 @@ import { safeSetLiveKitMetadata } from "@/features/video-call/utils/livekitMetad
 const VideoCallControlBar = () => {
   const { t } = useLanguage()
   const {
-    micOn,
-    cameraOn,
     isLocalScreenShare,
-    isTogglingMic,
-    isTogglingCam,
     isTogglingScreenShare,
     canShareScreen = true,
     showBreakout,
     setShowBreakout,
-    handleToggleMic,
-    handleToggleCam,
     handleToggleScreenShare,
     handleLeaveSession,
     // Leave Call Modal
@@ -70,11 +53,7 @@ const VideoCallControlBar = () => {
     sessionId,
     room,
     lkRoom,
-    user,
     isAISession,
-    isHost: isHostFromContext,
-    id: roomId,
-    isVoiceRestricted,
     // RC-11: mobile chat toggle + unread badge
     showChat,
     setShowChat,
@@ -83,88 +62,21 @@ const VideoCallControlBar = () => {
   } = useVideoCallContext()
 
   const { isBreakoutActive, parentSessionId } = useSelector((s) => s.videoCall)
-  const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+  const {
+    micOn,
+    cameraOn,
+    isMicDisabled,
+    isCamDisabled,
+    micLabel,
+    camLabel,
+    handleToggleMic: handleMicWithGate,
+    handleToggleCam: handleCameraWithGate,
+    isHost,
+  } = useMeetingMediaControls()
 
   const { data: breakoutStatus } = useGetBreakoutStatusQuery(parentSessionId, {
     skip: !parentSessionId,
   })
-
-  // Ticket 02: gate tự bật mic — khi tắt, học viên đang mute không tự bật lại được.
-  // Host/co-host vẫn bật giùm được (qua popover + MUTE_PARTICIPANT muted=false).
-  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
-  })
-  // Ticket 01: policy comes from the room-state cache (single store). The
-  // cache key must be the canonical positive-integer apiRoomId so class rooms
-  // ("class-42") and string ids never split the cache. The context `id` is the
-  // canonical numeric id, so prefer it over room.id.
-  const rawRoomId = roomId ?? room?.id
-  const numericRoomId = Number(rawRoomId)
-  const apiRoomId =
-    Number.isInteger(numericRoomId) && numericRoomId > 0 ? numericRoomId : null
-  const { data: roomState } = useGetRoomStateQuery(apiRoomId, {
-    skip: !apiRoomId,
-  })
-  const roomStatePayload = roomState?.data ?? roomState
-  const allowSelfUnmute = roomStatePayload?.settings?.allowSelfUnmute ?? true
-  // Ticket 02: separate gate for the student self-camera toggle.
-  const allowSelfCamera = roomStatePayload?.settings?.allowSelfCamera ?? true
-  // Ticket 03: bypass the self-media lock by *permission*, never by co-host
-  // identity — a co-host only self-unmutes if granted allow_self_unmute.
-  const coHost = normalizeCoHost(coHostData)
-  const canSelfUnmute =
-    isHost ||
-    hasCoHostPermission(
-      coHost,
-      user?.accountId,
-      CO_HOST_PERMISSIONS.ALLOW_SELF_UNMUTE,
-    )
-  const canSelfCamera =
-    isHost ||
-    hasCoHostPermission(
-      coHost,
-      user?.accountId,
-      CO_HOST_PERMISSIONS.ALLOW_SELF_CAMERA,
-    )
-
-  const handleMicWithGate = async () => {
-    const tryingToUnmute = !micOn
-    // Ticket 02: voice-restricted users cannot re-enable their mic.
-    if (tryingToUnmute && isVoiceRestricted) {
-      toast.error(
-        t.rooms?.videoCall?.participantList?.voiceRestrictedBlocked ||
-          "Bạn đang bị hạn chế bật mic. Vui lòng chờ Host gỡ hạn chế.",
-      )
-      return
-    }
-    if (tryingToUnmute && !allowSelfUnmute && !canSelfUnmute) {
-      toast.error(
-        t.rooms?.videoCall?.participantList?.selfUnmuteBlocked ||
-          "Host đã tắt quyền tự bật mic. Vui lòng chờ host bật giùm.",
-      )
-      return
-    }
-    await handleToggleMic()
-  }
-
-  // RC-06: the mic control is locked when the host disabled self-unmute (and
-  // this user has no co-host grant) or when the user is voice-restricted.
-  const isMicLocked = (!allowSelfUnmute && !canSelfUnmute) || isVoiceRestricted
-
-  // Ticket 02: gate the camera self toggle the same way as the mic one. When
-  // the host turns off allow_self_camera, students can no longer turn it on;
-  // host/co-host can still turn it on for them via the participant popover.
-  const handleCameraWithGate = async () => {
-    const tryingToEnable = !cameraOn
-    if (tryingToEnable && !allowSelfCamera && !canSelfCamera) {
-      toast.error(
-        t.rooms?.videoCall?.participantList?.selfCameraBlocked ||
-          "Host đã tắt quyền tự bật camera. Vui lòng chờ host bật giùm.",
-      )
-      return
-    }
-    await handleToggleCam()
-  }
 
   const [raiseHand, { isLoading: isTogglingHand }] = useRaiseHandMutation()
   const [showMoreMenu, setShowMoreMenu] = useState(false)
@@ -193,25 +105,17 @@ const VideoCallControlBar = () => {
   }
 
   return (
-    <div className="relative w-full shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 py-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] border-t border-border dark:border-darkBorder">
+    <div className="relative flex h-16 w-full shrink-0 items-center bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white px-4 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))]">
       <div className="relative flex min-h-[48px] w-full items-center justify-center">
         {/* Centered call controls across the entire bar width */}
         <div className="flex items-center justify-center gap-1.5 sm:gap-2">
         <IconButton
           variant={micOn ? "controlActive" : "control"}
-          disabled={isTogglingMic || isMicLocked}
+          disabled={isMicDisabled}
           onClick={handleMicWithGate}
-          title={
-            isVoiceRestricted
-              ? t.rooms?.videoCall?.participantList?.voiceRestrictedBlocked ||
-                "Bạn đang bị hạn chế bật mic. Vui lòng chờ Host gỡ hạn chế."
-              : isMicLocked
-                ? t.rooms?.videoCall?.participantList?.selfUnmuteBlocked ||
-                  "Host đã tắt quyền tự bật mic. Vui lòng chờ Host bật giùm."
-                : micOn
-                  ? t.rooms?.videoCall?.controls?.micOff || "Turn microphone off"
-                  : t.rooms?.videoCall?.controls?.micOn || "Turn microphone on"
-          }
+          title={micLabel}
+          aria-label={micLabel}
+          aria-pressed={micOn}
           className="z-10"
         >
           {micOn ? <Mic /> : <MicOff />}
@@ -219,16 +123,11 @@ const VideoCallControlBar = () => {
 
         <IconButton
           variant={cameraOn ? "controlActive" : "control"}
-          disabled={isTogglingCam}
+          disabled={isCamDisabled}
           onClick={handleCameraWithGate}
-          title={
-            !allowSelfCamera && !canSelfCamera
-              ? t.rooms?.videoCall?.participantList?.selfCameraBlocked ||
-                "Host đã tắt quyền tự bật camera. Vui lòng chờ host bật giùm."
-              : cameraOn
-                ? t.rooms?.videoCall?.controls?.camOff || "Turn camera off"
-                : t.rooms?.videoCall?.controls?.camOn || "Turn camera on"
-          }
+          title={camLabel}
+          aria-label={camLabel}
+          aria-pressed={cameraOn}
         >
           {cameraOn ? <Video /> : <VideoOff />}
         </IconButton>

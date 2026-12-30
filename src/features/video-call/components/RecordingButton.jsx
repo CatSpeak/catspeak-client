@@ -17,8 +17,16 @@ const RecordingButton = ({
   const isRecording = propIsRecording ?? globalCall?.isRecording ?? false
   const isTogglingRecording =
     propIsTogglingRecording ?? globalCall?.isTogglingRecording ?? false
+  const isClassExempt = Boolean(
+    globalCall?.isClassExempt ??
+      globalCall?.recordingStatus?.isClassExempt ??
+      false,
+  )
   const hasPersonalRecordPrivilege =
-    globalCall?.hasPersonalRecordPrivilege ?? true
+    globalCall?.hasRecordPrivilege ??
+    globalCall?.hasPersonalRecordPrivilege ??
+    true
+  const showProLock = !isClassExempt && !hasPersonalRecordPrivilege
   const onToggleRecording =
     propOnToggleRecording ?? globalCall?.handleToggleRecording
 
@@ -54,14 +62,15 @@ const RecordingButton = ({
 
   const title = isRecording
     ? t.rooms?.videoCall?.controls?.recordOff || "Stop recording"
-    : !hasPersonalRecordPrivilege
+    : showProLock
       ? t.recordings?.errors?.proRequired ||
         "Recording is a Pro feature. Upgrade to Pro to record."
       : t.rooms?.videoCall?.controls?.recordOn || "Start recording"
 
   const lockBadge =
-    !isRecording && !hasPersonalRecordPrivilege ? (
+    !isRecording && showProLock ? (
       <span
+        data-testid="recording-pro-lock-badge"
         className="absolute -top-1 -right-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#990011] text-white ring-2 ring-white dark:ring-[#1A1A1A]"
         aria-hidden="true"
       >
@@ -112,44 +121,59 @@ const RecordingButton = ({
         </span>
       </button>
 
-      {/* Hover Popover (Storage Details) */}
+      {/* Hover Popover (Storage Details or Class Exemption) */}
       <div className="absolute bottom-full left-1/2 -translate-x-1/2 pb-3 z-50 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none group-hover:pointer-events-auto w-[360px]">
-        <div className="bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white border border-border dark:border-[#3F3F3F] rounded-xl p-4 shadow-xl flex flex-col">
-          <div className="text-xs flex items-center justify-between">
+        {isClassExempt ? (
+          <div
+            data-testid="recording-class-unlimited"
+            className="bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white border border-border dark:border-[#3F3F3F] rounded-xl px-4 py-3 shadow-xl flex items-center justify-between gap-2 text-xs"
+          >
             <span className="font-medium text-gray-700 dark:text-neutral-200">
-              {t?.recordings?.storage?.title || "Storage"}
+              {t?.recordings?.badge?.rec || "REC"} · {formattedTime}
             </span>
-
-            <span className="font-medium text-gray-600 dark:text-neutral-300">
-              {totalUsedMb.toFixed(1)}MB{" "}
-              {limitMb != null && limitMb > 0
-                ? `/ ${limitMb.toFixed(0)}MB`
-                : "(Unlimited)"}
+            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+              {t?.recordings?.storage?.classUnlimited ||
+                "Không giới hạn cho lớp học"}
             </span>
           </div>
+        ) : (
+          <div className="bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white border border-border dark:border-[#3F3F3F] rounded-xl p-4 shadow-xl flex flex-col">
+            <div className="text-xs flex items-center justify-between">
+              <span className="font-medium text-gray-700 dark:text-neutral-200">
+                {t?.recordings?.storage?.title || "Storage"}
+              </span>
 
-          <div className="w-full flex items-center">
-            <ProgressBar
-              progress={usagePercent}
-              heightClass="h-2"
-              trackColorClass="bg-primaryBg dark:bg-[#272727]"
-              colorClass={progressColor}
-            />
+              <span className="font-medium text-gray-600 dark:text-neutral-300">
+                {totalUsedMb.toFixed(1)}MB{" "}
+                {limitMb != null && limitMb > 0
+                  ? `/ ${limitMb.toFixed(0)}MB`
+                  : "(Unlimited)"}
+              </span>
+            </div>
+
+            <div className="w-full flex items-center">
+              <ProgressBar
+                progress={usagePercent}
+                heightClass="h-2"
+                trackColorClass="bg-primaryBg dark:bg-[#272727]"
+                colorClass={progressColor}
+              />
+            </div>
+
+            {isDanger && (
+              <div className="flex items-center gap-1 text-[11px] text-red-600 font-bold animate-pulse">
+                <AlertTriangle size={12} />
+                <span>Critical Space!</span>
+              </div>
+            )}
+            {isWarning && !isDanger && (
+              <div className="flex items-center gap-1 text-[11px] text-amber-600 font-semibold">
+                <AlertTriangle size={12} />
+                <span>Approaching Limit.</span>
+              </div>
+            )}
           </div>
-
-          {isDanger && (
-            <div className="flex items-center gap-1 text-[11px] text-red-600 font-bold animate-pulse">
-              <AlertTriangle size={12} />
-              <span>Critical Space!</span>
-            </div>
-          )}
-          {isWarning && !isDanger && (
-            <div className="flex items-center gap-1 text-[11px] text-amber-600 font-semibold">
-              <AlertTriangle size={12} />
-              <span>Approaching Limit.</span>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </div>
   )

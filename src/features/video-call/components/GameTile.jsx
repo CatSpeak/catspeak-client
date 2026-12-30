@@ -76,7 +76,7 @@ const GameTile = ({ isMain = true, onClick }) => {
       )}
 
       {/* Label giống ScreenShareTile — bottom-left */}
-      <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 bg-black/50 backdrop-blur-md rounded-full px-2.5 py-1 text-white max-w-[calc(100%-16px)] pointer-events-none shadow-sm">
+      <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 border border-white/15 bg-neutral-950/85 rounded-full px-2.5 py-1 text-white max-w-[calc(100%-16px)] pointer-events-none shadow-sm">
         <Gamepad2 size={14} className="shrink-0 text-white" />
         <span className="font-medium text-xs truncate">{labelText}</span>
         {roundText && (

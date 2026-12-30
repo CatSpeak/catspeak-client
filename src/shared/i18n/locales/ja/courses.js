@@ -1058,7 +1058,47 @@ export default {
     avatarDesc2: "最大サイズ5MB",
     editClass: "クラスを編集",
     scheduleLocked: "このクラスの授業スケジュールは変更できません。",
+    cannotChangeScheduleDirectly:
+      "すでに登録済みの生徒がいるため、スケジュールを直接変更できません。クラス詳細ページから各セッションを個別に調整してください。",
+    scheduleLockedNote:
+      "登録済みの生徒がいるか開講中のため、スケジュール・開始日・回数・言語はロックされています。",
+    enrollmentDateLockedNote:
+      "開講中のため、受付期間はロックされています。",
+    languageLocked:
+      "登録済みの生徒がいるか開講中のため、指導言語は変更できません。",
     levelsLocked: "このクラスのレベルは変更できません。",
+    totalSessionsLocked:
+      "登録済みの生徒がいるか開講中のため、総セッション数は変更できません。",
+    cannotChangeStartDate:
+      "登録済みの生徒がいるか開講中のため、開始日は変更できません。",
+    cannotChangeEnrollmentDate:
+      "開講中のため、受付期間は変更できません。",
+    cannotChangeCourse:
+      "クラス作成後に所属コースを変更することはできません。",
+    courseInheritanceViolation:
+      "クラスの言語は所属コースの言語と一致する必要があります。",
+    capacityBelowEnrolled:
+      "定員は登録済みの生徒数未満にできません。",
+    slotHoldViolation:
+      "定員は登録済みおよび決済保留中の合計枠数未満にできません。",
+    slotTierViolation:
+      "別の開講手数料ティアに定員を変更することはできません。現在のティア内で選択してください。",
+    capacityTierHint:
+      "現在のティアで許可される定員：{{min}}〜{{max}}名。",
+    capacityTierMinOnlyHint:
+      "許可される最小定員：{{min}}名。",
+    classArchived:
+      "このクラスは終了またはアーカイブされているため編集できません。",
+    archivedClassBanner:
+      "このクラスは終了またはアーカイブされています。変更を保存できません。",
+    invalidTuitionFee:
+      "受講料が無効か、最低金額を下回っています。",
+    invalidTimezone: "タイムゾーンが無効です。設定を確認してください。",
+    courseNotFound: "選択したコースが見つかりません。",
+    classNotFound: "クラスが見つかりません。",
+    forbiddenAction: "この操作を実行する権限がありません。",
+    rateLimitExceeded:
+      "操作が多すぎます。しばらく待ってから再試行してください。",
     priceLocked:
       "生徒がすでに登録または支払い済みのため、受講料を変更できません！",
     priceLockedNote:

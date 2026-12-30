@@ -29,12 +29,7 @@ vi.mock("react-hot-toast", () => ({
   },
 }))
 
-import { resolveCallPolicy } from "@/features/video-call/utils/callPolicy"
-import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
-import {
-  buildScreenSharePublishOptions,
-  useScreenShare,
-} from "./useScreenShare"
+import { useScreenShare } from "./useScreenShare"
 
 function createMockRoom({
   identity = "user_20",
@@ -112,65 +107,16 @@ afterEach(async () => {
   delete window.catspeakDesktop
 })
 
-describe("buildScreenSharePublishOptions", () => {
-  it("always forces videoCodec=vp8 (never vp9 SVC) with 2-layer simulcast for VN full", () => {
-    const policy = resolveCallPolicy("full", false)
-    const roomOpts = buildRoomOptions(policy, {
-      simulcast: true,
-      isMobile: false,
-    })
-    const publishOpts = buildScreenSharePublishOptions(
-      { options: roomOpts },
-      policy,
-    )
-
-    expect(publishOpts.videoCodec).toBe("vp8")
-    expect(publishOpts.scalabilityMode).toBeUndefined()
-    expect(publishOpts.backupCodec).toBe(false)
-    expect(publishOpts.simulcast).toBe(true)
-    expect(publishOpts.screenShareEncoding).toEqual({
-      maxBitrate: 1_500_000,
-      maxFramerate: 12,
-    })
-    expect(publishOpts.screenShareSimulcastLayers).toHaveLength(1)
-    expect(publishOpts.screenShareSimulcastLayers[0]).toBeInstanceOf(VideoPreset)
-  })
-
-  it("disables screen-share simulcast and caps to 700k@8fps for Foreign standard", () => {
-    const policy = resolveCallPolicy("standard", false)
-    const roomOpts = buildRoomOptions(policy, {
-      simulcast: true,
-      isMobile: false,
-    })
-    const publishOpts = buildScreenSharePublishOptions(
-      { options: roomOpts },
-      policy,
-    )
-
-    expect(publishOpts.videoCodec).toBe("vp8")
-    expect(publishOpts.simulcast).toBe(false)
-    expect(publishOpts.screenShareEncoding).toEqual({
-      maxBitrate: 700_000,
-      maxFramerate: 8,
-    })
-    expect(publishOpts.screenShareSimulcastLayers).toEqual([])
-  })
-})
-
-describe("useScreenShare — VP8 publish options & single active takeover", () => {
+describe("useScreenShare — VP8 2-layer publish options & single active takeover", () => {
   it("passes explicit VP8 publishOptions to setScreenShareEnabled in browser flow", async () => {
-    const policy = resolveCallPolicy("full", false)
-    const roomOpts = buildRoomOptions(policy, {
-      simulcast: true,
-      isMobile: false,
-    })
-    mocks.room = createMockRoom({ publishDefaults: roomOpts.publishDefaults })
+    mocks.room = createMockRoom()
 
     const getHook = await renderHook({
       roomData: { creatorId: 10 },
       user: { accountId: 20 },
       isHost: false,
-      callPolicy: policy,
+      screenShareVideoMode: false,
+      participantCount: 4,
       t: {},
     })
 
@@ -180,28 +126,26 @@ describe("useScreenShare — VP8 publish options & single active takeover", () =
 
     expect(mocks.room.localParticipant.setScreenShareEnabled).toHaveBeenCalledWith(
       true,
-      { audio: true, contentHint: "detail" },
+      {
+        audio: true,
+        resolution: { width: 1920, height: 1080, frameRate: 10 },
+        contentHint: "detail",
+      },
       expect.objectContaining({
         videoCodec: "vp8",
-        scalabilityMode: undefined,
         backupCodec: false,
-        simulcast: true,
-        screenShareEncoding: { maxBitrate: 1_500_000, maxFramerate: 12 },
+        screenShareEncoding: { maxBitrate: 1_500_000, maxFramerate: 10 },
+        videoEncoding: { maxBitrate: 1_500_000, maxFramerate: 10 },
+        screenShareSimulcastLayers: [expect.any(VideoPreset)],
       }),
     )
     expect(mocks.room.localParticipant.publishData).not.toHaveBeenCalled()
   })
 
   it("sends unicast SCREEN_SHARE_TAKEOVER after local browser share starts, and NOT if user cancels getDisplayMedia", async () => {
-    const policy = resolveCallPolicy("full", false)
-    const roomOpts = buildRoomOptions(policy, {
-      simulcast: true,
-      isMobile: false,
-    })
     mocks.room = createMockRoom({
       identity: "user_20",
       name: "Bob",
-      publishDefaults: roomOpts.publishDefaults,
     })
     mocks.tracks = [
       {
@@ -220,7 +164,6 @@ describe("useScreenShare — VP8 publish options & single active takeover", () =
       roomData: { creatorId: 10 },
       user: { accountId: 20 },
       isHost: false,
-      callPolicy: policy,
       t: {},
     })
 
@@ -261,15 +204,9 @@ describe("useScreenShare — VP8 publish options & single active takeover", () =
   })
 
   it("passes VP8 publishOptions and sends takeover only after desktop confirmScreenPicker succeeds", async () => {
-    const policy = resolveCallPolicy("standard", false)
-    const roomOpts = buildRoomOptions(policy, {
-      simulcast: true,
-      isMobile: false,
-    })
     mocks.room = createMockRoom({
       identity: "user_20",
       name: "Bob",
-      publishDefaults: roomOpts.publishDefaults,
     })
     mocks.tracks = [
       {
@@ -300,7 +237,8 @@ describe("useScreenShare — VP8 publish options & single active takeover", () =
       roomData: { creatorId: 10 },
       user: { accountId: 20 },
       isHost: false,
-      callPolicy: policy,
+      screenShareVideoMode: false,
+      participantCount: 30,
       t: {},
     })
 
@@ -330,12 +268,17 @@ describe("useScreenShare — VP8 publish options & single active takeover", () =
 
     expect(mocks.room.localParticipant.setScreenShareEnabled).toHaveBeenCalledWith(
       true,
-      { audio: true, contentHint: "detail" },
+      {
+        audio: true,
+        resolution: { width: 1920, height: 1080, frameRate: 8 },
+        contentHint: "detail",
+      },
       expect.objectContaining({
         videoCodec: "vp8",
-        simulcast: false,
-        screenShareEncoding: { maxBitrate: 700_000, maxFramerate: 8 },
-        screenShareSimulcastLayers: [],
+        backupCodec: false,
+        screenShareEncoding: { maxBitrate: 1_100_000, maxFramerate: 8 },
+        videoEncoding: { maxBitrate: 1_100_000, maxFramerate: 8 },
+        screenShareSimulcastLayers: [expect.any(VideoPreset)],
       }),
     )
     expect(mocks.room.localParticipant.publishData).toHaveBeenCalledTimes(1)

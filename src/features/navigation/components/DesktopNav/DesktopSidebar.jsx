@@ -39,6 +39,8 @@ const DockButton = ({ to, onClick, icon: Icon, label, isActive, activeSection })
     <Link
       to={to}
       onClick={onClick}
+      title={label}
+      aria-label={label}
       className={`w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer outline-none relative ${
         isActive
           ? "text-cath-red-700 dark:text-white"
@@ -112,7 +114,8 @@ const DesktopSidebar = () => {
       section = "aiTutor"
     } else if (pathname.includes("/cat-speak")) {
       section = "catSpeak"
-    } else if (pathname.includes("/workspace")) {
+    } else if (pathname.includes("/workspace") && activeDockSection !== "game") {
+      // Trang từ vựng thuộc menu game: không ghi làm trang cuối của Workspace.
       section = "workspace"
     } else if (pathname.includes("/ai-tutor")) {
       section = "aiTutor"
@@ -121,7 +124,7 @@ const DesktopSidebar = () => {
     if (section && lastSublinks?.[section] !== cleanPath) {
       setLastSublink(section, cleanPath)
     }
-  }, [pathname, lastSublinks, setLastSublink])
+  }, [pathname, activeDockSection, lastSublinks, setLastSublink])
 
   // Get current active section metadata
   const currentSectionData = navSections.find(

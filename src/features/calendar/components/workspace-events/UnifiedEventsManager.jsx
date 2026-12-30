@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { Calendar, Compass, Plus, Search, X } from "lucide-react"
+import { Calendar, Compass, Search, X } from "lucide-react"
 import { toast } from "react-hot-toast"
 
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -34,7 +34,6 @@ import {
   readEventsList,
   serializeListFilter,
 } from "../../utils/unifiedEventsList"
-import CreateEventPermissionModal from "../CreateEventPermissionModal"
 import EventDetailModal from "../EventDetailModal/index"
 import CancelRegistrationModal from "./CancelRegistrationModal"
 import EventFetcher from "./EventFetcher"
@@ -132,7 +131,6 @@ const UnifiedEventsManager = ({
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [cancelOccTarget, setCancelOccTarget] = useState(null)
   const [cancelRegTarget, setCancelRegTarget] = useState(null)
-  const [permissionOpen, setPermissionOpen] = useState(false)
 
   const isFilterControlled = typeof onFilterChange === "function"
   const isQueryControlled = typeof onQueryChange === "function"
@@ -217,6 +215,13 @@ const UnifiedEventsManager = ({
     setDetailTarget({
       eventId: getEventId(item),
       occurrenceId,
+      source: "workspace",
+      isSaved: item.source === "saved" || Boolean(item.isSaved),
+      registrationStatus: item.registrationStatus ?? item.status ?? null,
+      isRegistered:
+        item.source === "registered" ||
+        item.source === "waitlisted" ||
+        Boolean(item.isRegistered),
       ...(item.isRecurringGroup ? { isRecurringGroup: true, subOccurrences: item.subOccurrences } : {}),
     })
   }, [])
@@ -302,17 +307,6 @@ const UnifiedEventsManager = ({
             isTeacher={isTeacherUser}
             cal={cal}
           />
-
-          {!isTeacherUser && (
-            <button
-              type="button"
-              onClick={() => setPermissionOpen(true)}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-zinc-600 underline-offset-4 transition-colors hover:text-[var(--cath-red-accessible)] hover:underline dark:text-zinc-300 sm:ml-auto sm:text-sm ${FOCUS_RING}`}
-            >
-              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{cal.workspaceBecomeTeacher || "Trở thành giảng viên để tổ chức sự kiện"}</span>
-            </button>
-          )}
         </div>
       )}
 
@@ -414,7 +408,14 @@ const UnifiedEventsManager = ({
       )}
 
       {editFetch && <EventFetcher eventId={editFetch.eventId} onReady={handleFetchReady} onError={handleFetchError} />}
-      {detailTarget && <EventDetailModal event={detailTarget} onClose={() => setDetailTarget(null)} bookmarkController={bookmarkController} />}
+      {detailTarget && (
+        <EventDetailModal
+          event={detailTarget}
+          source="workspace"
+          onClose={() => setDetailTarget(null)}
+          bookmarkController={bookmarkController}
+        />
+      )}
       {registrationsTarget && (
         <RegistrationsModal
           occurrenceId={registrationsTarget.occurrenceId}
@@ -425,7 +426,6 @@ const UnifiedEventsManager = ({
       )}
       <ShareEventModal open={Boolean(shareTarget)} item={shareTarget} onClose={() => setShareTarget(null)} cal={cal} />
       <CancelRegistrationModal open={Boolean(cancelRegTarget)} event={cancelRegTarget} cal={cal} onClose={() => setCancelRegTarget(null)} />
-      <CreateEventPermissionModal open={permissionOpen} onClose={() => setPermissionOpen(false)} />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

@@ -54,7 +54,7 @@ const t = {
     themeLight: "Sáng",
     themeDark: "Tối",
     themeSystem: "Hệ thống",
-    becomeInstructor: "Đăng ký giảng viên",
+    becomeInstructor: "Đăng ký giáo viên",
     roleLoading: "Đang tải vai trò...",
   },
   header: {
@@ -63,7 +63,7 @@ const t = {
     language: "Ngôn ngữ",
     switchRole: "Vai trò",
     studentRole: "Học viên",
-    teacherRole: "Giảng viên",
+    teacherRole: "Giáo viên",
     tourGuide: "Hướng dẫn",
   },
   common: { close: "Đóng", back: "Quay lại" },
@@ -269,7 +269,7 @@ describe("[BA-BUG-12] instructor registration entry", () => {
     const container = render()
     clickAvatar(container)
 
-    expect(document.body.textContent).toContain("Đăng ký giảng viên")
+    expect(document.body.textContent).toContain("Đăng ký giáo viên")
 
     const settingsTrigger = [...document.querySelectorAll("button")].find(
       (button) => button.getAttribute("title") === "Cài đặt",
@@ -289,7 +289,7 @@ describe("[BA-BUG-12] instructor registration entry", () => {
     const container = render()
     clickAvatar(container)
 
-    expect(document.body.textContent).not.toContain("Đăng ký giảng viên")
+    expect(document.body.textContent).not.toContain("Đăng ký giáo viên")
 
     const settingsTrigger = [...document.querySelectorAll("button")].find(
       (button) => button.getAttribute("title") === "Cài đặt",
@@ -324,7 +324,7 @@ describe("[BA-BUG-08] role loading guard and teacher account display", () => {
     clickAvatar(container)
 
     expect(document.body.textContent).toContain("Đang tải vai trò...")
-    expect(document.body.textContent).not.toContain("Đăng ký giảng viên")
+    expect(document.body.textContent).not.toContain("Đăng ký giáo viên")
   })
 
   it("shows the role entry with the active role when hasTeacherAccount is true", () => {
@@ -335,8 +335,8 @@ describe("[BA-BUG-08] role loading guard and teacher account display", () => {
     clickAvatar(container)
 
     expect(document.body.textContent).toContain("Vai trò")
-    expect(document.body.textContent).toContain("Giảng viên")
-    expect(document.body.textContent).not.toContain("Đăng ký giảng viên")
+    expect(document.body.textContent).toContain("Giáo viên")
+    expect(document.body.textContent).not.toContain("Đăng ký giáo viên")
   })
 
   it("[TASK-194] uses the SunMoon icon for the system theme root item", () => {
@@ -367,7 +367,7 @@ describe("[BA-BUG-08] role loading guard and teacher account display", () => {
     })
 
     const teacherOption = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent?.includes("Giảng viên"),
+      (button) => button.textContent?.includes("Giáo viên"),
     )
     expect(teacherOption).toBeTruthy()
 

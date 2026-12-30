@@ -33,11 +33,85 @@ const PARTICIPANT_SYNC_EVENTS = [
   RoomEvent.ParticipantMetadataChanged,
   RoomEvent.ParticipantNameChanged,
   RoomEvent.ParticipantPermissionsChanged,
-  RoomEvent.ActiveSpeakersChanged,
   RoomEvent.LocalTrackPublished,
   RoomEvent.LocalTrackUnpublished,
   RoomEvent.LocalTrackSubscribed,
 ]
+
+const getParticipantPublications = (participant) => {
+  const publications = participant?.trackPublications
+  if (!publications) return []
+  if (Array.isArray(publications)) return publications
+  if (publications instanceof Map) return Array.from(publications.values())
+  if (typeof publications.values === "function") {
+    try {
+      return Array.from(publications.values())
+    } catch {
+      return []
+    }
+  }
+  if (typeof publications === "object") return Object.values(publications)
+  return []
+}
+
+const serializeParticipantForSignature = (participant) => {
+  if (!participant) return null
+  const permissions = participant.permissions ?? null
+  const canPublishSources = Array.isArray(permissions?.canPublishSources)
+    ? [...permissions.canPublishSources]
+    : (permissions?.canPublishSources ?? null)
+  const publications = getParticipantPublications(participant)
+    .map((publication) => {
+      if (!publication) return null
+      return [
+        publication.trackSid ?? "",
+        publication.source ?? "",
+        publication.kind ?? "",
+        publication.isMuted ? 1 : 0,
+        publication.isSubscribed ? 1 : 0,
+        publication.isEnabled ? 1 : 0,
+      ]
+    })
+    .filter(Boolean)
+    .sort((a, b) => {
+      const left = String(a[0])
+      const right = String(b[0])
+      return left < right ? -1 : left > right ? 1 : 0
+    })
+  return [
+    participant.identity ?? "",
+    participant.name ?? "",
+    participant.metadata ?? "",
+    permissions?.canPublish ? 1 : 0,
+    permissions?.canPublishData ? 1 : 0,
+    permissions?.canSubscribe ? 1 : 0,
+    permissions?.canUpdateMetadata ? 1 : 0,
+    permissions?.hidden ? 1 : 0,
+    canPublishSources,
+    publications,
+  ]
+}
+
+/**
+ * Builds a deterministic signature of structural participant/track state.
+ * Transient fields (isSpeaking, connectionQuality) are intentionally excluded
+ * so they do not force new participant array references.
+ */
+export function computeParticipantsSignature(local, remotes = []) {
+  const parts = []
+  const localPart = serializeParticipantForSignature(local)
+  if (localPart) parts.push(localPart)
+  const remoteList = Array.isArray(remotes)
+    ? remotes
+    : remotes && typeof remotes.values === "function"
+      ? Array.from(remotes.values())
+      : []
+  for (let i = 0; i < remoteList.length; i++) {
+    const part = serializeParticipantForSignature(remoteList[i])
+    if (part) parts.push(part)
+  }
+  return JSON.stringify(parts)
+}
 
 export function isLiveKitReconnectingState(connectionState) {
   return (
@@ -119,12 +193,10 @@ export function useLiveKitConnectionState(roomOverride) {
 export function useLiveKitParticipants(roomOverride) {
   const contextRoom = useMaybeRoomContext()
   const room = roomOverride ?? contextRoom ?? null
-  const revisionRef = useRef(0)
   const cacheRef = useRef({
     room: null,
-    revision: -1,
+    signature: "",
     local: null,
-    remoteIdsKey: "",
     snapshot: EMPTY_PARTICIPANTS,
   })
 
@@ -135,7 +207,6 @@ export function useLiveKitParticipants(roomOverride) {
       }
 
       const handleUpdate = () => {
-        revisionRef.current += 1
         onStoreChange()
       }
 
@@ -180,18 +251,12 @@ export function useLiveKitParticipants(roomOverride) {
       ? Array.from(room.remoteParticipants.values())
       : []
 
-    let remoteIdsKey = ""
-    for (let i = 0; i < remotes.length; i++) {
-      remoteIdsKey += (i > 0 ? "\0" : "") + (remotes[i]?.identity ?? "")
-    }
-
-    const rev = revisionRef.current
+    const signature = computeParticipantsSignature(local, remotes)
     const cached = cacheRef.current
     if (
       cached.room === room &&
-      cached.revision === rev &&
       cached.local === local &&
-      cached.remoteIdsKey === remoteIdsKey
+      cached.signature === signature
     ) {
       return cached.snapshot
     }
@@ -199,9 +264,8 @@ export function useLiveKitParticipants(roomOverride) {
     const nextSnapshot = local ? [local, ...remotes] : remotes
     cacheRef.current = {
       room,
-      revision: rev,
       local,
-      remoteIdsKey,
+      signature,
       snapshot: nextSnapshot,
     }
     return nextSnapshot

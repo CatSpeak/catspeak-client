@@ -95,9 +95,10 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
   })
 
   it("still hides teacher-only tabs from Students", () => {
-    for (const key of ["myCourses", "analytics", "schedule", "teachingTasks"]) {
+    for (const key of ["myCourses", "analytics", "teachingTasks"]) {
       expect(TEACHER_ONLY_TABS).toContain(key)
     }
+    expect(TEACHER_ONLY_TABS).not.toContain("schedule")
     expect(
       isNavItemVisible(
         { key: "teachingTasks", path: "/workspace/teaching-tasks" },
@@ -117,7 +118,6 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
       "myCourses",
       "teachingTasks",
       "selfStudy",
-      "classSchedule",
       "myEvents",
       "manageMaterials",
       "vouchers",
@@ -127,9 +127,7 @@ describe("ISS-12/ISS-61: workspace navigation and teacher-only tabs", () => {  i
     expect(
       group.items.find((item) => item.key === "teachingTasks").path,
     ).toBe("/workspace/teaching-tasks")
-    expect(group.items.find((item) => item.key === "classSchedule").path).toBe(
-      "/workspace/schedule",
-    )
+    expect(keys).not.toContain("classSchedule")
     expect(group.items.find((item) => item.key === "myEvents").path).toBe(
       "/workspace/events",
     )
@@ -161,17 +159,19 @@ describe("My Events navigation entry", () => {
     expect(studentEvents[0].indicator).toBe("hasUpcomingCalendar")
   })
 
-  it("exposes exactly one myEvents for Teachers", () => {
+  it("exposes exactly one myEvents with the upcoming-calendar indicator for Teachers", () => {
     const keys = teacherGroup.items.map((item) => item.key)
     const teacherEvents = teacherGroup.items.filter(
       (entry) => entry.key === "myEvents",
     )
 
-    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("classSchedule") + 1)
+    expect(keys).not.toContain("classSchedule")
+    expect(keys.indexOf("myEvents")).toBe(keys.indexOf("selfStudy") + 1)
     expect(teacherEvents).toHaveLength(1)
 
     const item = teacherEvents[0]
     expect(item.path).toBe("/workspace/events")
+    expect(item.indicator).toBe("hasUpcomingCalendar")
     expect(
       isNavItemVisible(item, {
         isAuthenticated: true,
@@ -305,7 +305,6 @@ describe("[BUG-10] workspace navigation for guests", () => {
   )
   const learnerItemKeys = [
     "myLearning",
-    "vocabularyGalaxy",
     "myEvents",
     "myRooms",
     "recordings",
@@ -372,6 +371,23 @@ describe("[BUG-10] workspace navigation for guests", () => {
     expect(getActiveDockSection("/ja/workspace/profile")).toBe("workspace")
     expect(getActiveDockSection("/ja")).toBe("community")
   })
+
+  it("lists the vocabulary galaxy in the game menu and lights the game dock on its page", () => {
+    const gameSection = navSections.find((section) => section.key === "game")
+    const galaxy = gameSection.items.find((item) => item.key === "vocabularyGalaxy")
+
+    expect(galaxy.path).toBe("/game/vocabulary-galaxy")
+    expect(galaxy.excludeLangs).toEqual(["vi"])
+    expect(getActiveDockSection("/en/game/vocabulary-galaxy")).toBe("game")
+    expect(getActiveDockSection("/en/workspace/vocabulary")).toBe("game")
+    expect(getActiveDockSection("/en/workspace/vocabulary-notes")).toBe("workspace")
+  })
+
+  it("places the game dock icon right below learning resources", () => {
+    const keys = dockNavGroups.find((group) => group.key === "secondary").items.map((item) => item.key)
+
+    expect(keys).toEqual(["exploreCourses", "learningResources", "game"])
+  })
 })
 
 describe("BA-TASK-04: grouped workspace navigation", () => {
@@ -418,11 +434,12 @@ describe("BA-TASK-04: grouped workspace navigation", () => {
     expect(byKey("teachingRooms")[0].indicator).toBe("hasActiveRoom")
     expect(byKey("recordings")[0].badge).toBe("recordingsCount")
     expect(byKey("sessionRecordings")[0].badge).toBe("recordingsCount")
-    expect(byKey("vocabularyGalaxy")).toHaveLength(1)
-    expect(byKey("vocabularyGalaxy")[0].badge).toBeUndefined()
+    expect(byKey("vocabularyGalaxy")).toHaveLength(0)
     expect(byKey("myCalendar")).toHaveLength(0)
+    expect(byKey("myEvents")).toHaveLength(2)
     expect(byKey("myEvents")[0].indicator).toBe("hasUpcomingCalendar")
-    expect(byKey("classSchedule")[0].indicator).toBe("hasUpcomingCalendar")
+    expect(byKey("myEvents")[1].indicator).toBe("hasUpcomingCalendar")
+    expect(byKey("classSchedule")).toHaveLength(0)
     expect(byKey("pointsAndOffers")).toHaveLength(0)
   })
 })

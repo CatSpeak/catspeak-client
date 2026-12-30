@@ -12,12 +12,15 @@ const ClassSessionDetailModal = ({
   classId,
   session,
   canManage = true,
+  timeZone,
 }) => {
   const { t } = useLanguage()
   const labels = t?.courses?.classSession || {}
   const [mode, setMode] = useState(null)
-  const normalized = normalizeSession(session)
-  const detailKey = open ? String(normalized.id ?? "session") : "closed"
+  const normalized = normalizeSession(session, timeZone)
+  const detailKey = open
+    ? `${normalized.id ?? "session"}:${normalized.timeZone}`
+    : "closed"
   const [detailFormKey, setDetailFormKey] = useState(detailKey)
 
   if (detailKey !== detailFormKey) {
@@ -25,7 +28,7 @@ const ClassSessionDetailModal = ({
     if (open) setMode(null)
   }
 
-  const past = isPastSession(normalized)
+  const past = isPastSession(normalized, timeZone)
   const canEdit = Boolean(
     canManage && normalized.id && !normalized.isCancelled && !past,
   )
@@ -118,8 +121,14 @@ const ClassSessionDetailModal = ({
             {normalized.isCancelled
               ? labels.viewOnlyCancelled ||
                 "Buổi học đã hủy nên chỉ có thể xem."
-              : labels.viewOnlyPast ||
-                "Buổi học đã diễn ra nên chỉ có thể xem."}
+              : past
+                ? labels.viewOnlyPast ||
+                  "Buổi học đã diễn ra nên chỉ có thể xem."
+                : !normalized.id
+                  ? labels.viewOnlyMissingId ||
+                    "Không tìm thấy mã buổi học để chỉnh sửa."
+                  : labels.viewOnly ||
+                    "Bạn chỉ có quyền xem buổi học này."}
           </p>
         ) : null}
       </div>

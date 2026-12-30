@@ -1,7 +1,7 @@
 export const en = {
   bugReport: {
     buttonTooltip: "Report an Issue",
-    modalTitle: "Report an Issue / Bug Feedback",
+    modalTitle: "Report an Issue",
     modalSubtitle: "Encountered a bug or broken layout? Let us know so our team can investigate and fix it promptly.",
     titleLabel: "Brief issue summary",
     titlePlaceholder: "E.g., Cannot load assignments, video call disconnection...",
@@ -52,6 +52,7 @@ export const en = {
     resolutionLabel: "Screen Resolution",
     timezoneLabel: "Timezone",
     urlLabel: "Page URL",
+    roomLabel: "Room",
     cancel: "Cancel",
     submit: "Submit Report",
     submitting: "Submitting...",

@@ -37,6 +37,11 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
   const count = overflowCount || overflowItems.length
   if (count <= 0) return null
 
+  const overflowLabel = (
+    t?.rooms?.videoCall?.changeLayout?.overflowParticipants ||
+    "+{{count}} người tham gia"
+  ).replace("{{count}}", String(count))
+
   const handleClick = () => {
     if (onClick) {
       onClick()
@@ -54,15 +59,15 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
   return (
     <div
       onClick={handleClick}
-      className="group relative h-full w-full min-h-[100px] overflow-hidden rounded-xl bg-neutral-900/90 border border-white/10 hover:border-white/25 hover:bg-neutral-800/90 transition-all duration-200 cursor-pointer shadow-lg backdrop-blur-md flex flex-col items-center justify-center p-3 select-none [container-type:inline-size]"
+      className="group relative h-full w-full min-h-[100px] overflow-hidden rounded-xl border border-white/10 bg-neutral-900/95 hover:bg-neutral-800/95 cursor-pointer shadow-lg flex flex-col items-center justify-center gap-2 p-3 select-none [container-type:inline-size]"
       title={t.rooms?.videoCall?.participantList?.title || "Participants"}
     >
       {/* Subtle radial glow background */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent opacity-50 group-hover:opacity-80 transition-opacity pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent opacity-50 group-hover:opacity-80 pointer-events-none" />
 
       {/* Stacked Avatar Previews */}
       {previewParticipants.length > 0 && (
-        <div className="flex items-center justify-center -space-x-3 mb-2 z-10">
+        <div className="flex items-center justify-center -space-x-3 z-10">
           {previewParticipants.map((p, idx) => {
             const meta = parseMetadata(p.metadata)
             const name = p.name || p.identity || "?"
@@ -72,15 +77,15 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
             return (
               <div
                 key={p.identity || idx}
-                className="relative rounded-full ring-2 ring-neutral-900 shadow-md transition-transform duration-200 group-hover:scale-105"
+                className="relative rounded-full ring-2 ring-neutral-900 shadow-md"
                 style={{ zIndex: previewParticipants.length - idx }}
               >
                 <Avatar
-                  size={36}
+                  size={40}
                   name={name}
                   src={avatarUrl}
                   speaking={false}
-                  className={`!w-8 !h-8 !text-xs ${theme.avatarClass}`}
+                  className={theme.avatarClass}
                 />
               </div>
             )
@@ -89,12 +94,9 @@ const OverflowTile = ({ overflowItems = [], overflowCount = 0, onClick }) => {
       )}
 
       {/* Count & Text */}
-      <div className="z-10 flex flex-col items-center text-center">
-        <span className="font-bold text-white text-[clamp(1.25rem,6cqi,2.25rem)] leading-none tracking-tight group-hover:scale-105 transition-transform">
-          +{count}
-        </span>
-        <span className="mt-1 text-xs sm:text-sm font-medium text-neutral-300 group-hover:text-white transition-colors truncate max-w-full px-2">
-          {t.rooms?.videoCall?.showMore || "Xem thêm"}
+      <div className="z-10 flex flex-col items-center text-center max-w-full">
+        <span className="text-sm font-medium text-white tabular-nums truncate max-w-full px-2">
+          {overflowLabel}
         </span>
       </div>
     </div>

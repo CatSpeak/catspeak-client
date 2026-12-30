@@ -1,14 +1,20 @@
 import React, { useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { ArrowLeft, X, SlidersHorizontal, Trash2 } from "lucide-react"
-import { motion as Motion } from "framer-motion"
+import { ArrowLeft, X, SlidersHorizontal, Trash2, SearchX } from "lucide-react"
+import {
+  AnimatePresence,
+  motion as Motion,
+  useReducedMotion,
+} from "framer-motion"
+import { M3_MOTION } from "@/shared/constants/motion"
 import CommunityRoomCard from "../CommunityRoomCard"
-import EmptyRoomState from "../EmptyRoomState"
+import EmptyState from "@/shared/components/ui/indicators/EmptyState"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { categoryFriendlyNames } from "../../config/communicateTabConfig"
 import Pagination from "@/shared/components/ui/navigation/Pagination"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
+import ChipFilter from "@/shared/components/ChipFilter"
 import RoomFilterModal from "../navigation/RoomFilterModal"
 
 const FilteredRoomsView = ({
@@ -22,6 +28,7 @@ const FilteredRoomsView = ({
   isLoading = false,
 }) => {
   const { t, language } = useLanguage()
+  const shouldReduceMotion = useReducedMotion()
   const [searchParams, setSearchParams] = useSearchParams()
   const [isFilterOpen, setIsFilterOpen] = useState(false)
 
@@ -52,9 +59,14 @@ const FilteredRoomsView = ({
           .join(", ")
       : null
 
-  // Show chips only when facet filters (categories, topics, levels) are active.
+  const isSingleCategoryTitle = !search && categoriesList.length === 1
+  const visibleCategories = isSingleCategoryTitle ? [] : categoriesList
+
+  // Show chips only when there are visible facet filters to display.
   const showChips =
-    categoriesList.length > 0 || topics.length > 0 || requiredLevels.length > 0
+    visibleCategories.length > 0 ||
+    topics.length > 0 ||
+    requiredLevels.length > 0
 
   const handleRemoveCategory = (catToRemove) => {
     const updated = categoriesList.filter((c) => c !== catToRemove)
@@ -90,33 +102,70 @@ const FilteredRoomsView = ({
 
   const handleClearAll = () => {
     const newParams = new URLSearchParams(searchParams)
-    newParams.delete("categories")
+    if (!isSingleCategoryTitle) {
+      newParams.delete("categories")
+    }
     newParams.delete("topics")
     newParams.delete("requiredLevels")
     newParams.set("page", "1")
     setSearchParams(newParams, { preventScrollReset: true })
-    if (!search && onBackToOverview) {
+    if (!search && !isSingleCategoryTitle && onBackToOverview) {
       onBackToOverview()
     }
   }
 
+  const activeFilterChips = [
+    ...visibleCategories.map((catKey) => ({
+      key: `category:${catKey}`,
+      label:
+        t.rooms?.filters?.categories?.[catKey.toLowerCase()] ||
+        categoryFriendlyNames[catKey] ||
+        catKey,
+      endIcon: <X />,
+      onRemove: () => handleRemoveCategory(catKey),
+    })),
+    ...topics.map((topic) => ({
+      key: `topic:${topic}`,
+      label: topic,
+      endIcon: <X />,
+      onRemove: () => handleRemoveTopic(topic),
+    })),
+    ...requiredLevels.map((lvl) => ({
+      key: `level:${lvl}`,
+      label: lvl,
+      endIcon: <X />,
+      onRemove: () => handleRemoveLevel(lvl),
+    })),
+  ]
+
+  const handleRemoveChip = (chipKey) => {
+    activeFilterChips.find((chip) => chip.key === chipKey)?.onRemove()
+  }
+
   const resultsCount = totalCount ?? rooms.length
-  const resultsCountText = isLoading ? (
-    <span className="inline-block w-24 h-4 bg-gray-200 dark:bg-[#272727] animate-pulse rounded mt-0.5" />
-  ) : t.header?.resultsFound ? (
-    t.header.resultsFound.replace("{{count}}", resultsCount)
-  ) : language === "en" ? (
-    `${resultsCount} ${resultsCount === 1 ? "room" : "rooms"} found`
-  ) : (
-    `Tìm thấy ${resultsCount} phòng`
-  )
+  const [displayCount, setDisplayCount] = useState(resultsCount)
+  const [hasLoaded, setHasLoaded] = useState(!isLoading)
+
+  React.useEffect(() => {
+    if (!isLoading) {
+      setDisplayCount(resultsCount)
+      setHasLoaded(true)
+    }
+  }, [isLoading, resultsCount])
+
+  const resultsTemplate = t.header?.resultsFound
+    ? t.header.resultsFound
+    : language === "en"
+      ? `{{count}} ${displayCount === 1 ? "room" : "rooms"} found`
+      : "Tìm thấy {{count}} phòng"
+  const [resultsPrefix, resultsSuffix] = resultsTemplate.split("{{count}}")
 
   return (
     <div className="w-full flex flex-col gap-4">
       {/* ── Search / Filter Header ── */}
-      <div className="flex flex-col gap-4">
-        {/* ── Context Title Row ── */}
-        <div className="flex items-center gap-4 min-w-0">
+      {/* ── Context Title Row ── */}
+      <div className="h-16 sm:h-auto flex sm:flex-col items-center sm:items-start gap-1 sm:gap-2 min-w-0 pl-1 pr-4 sm:px-4 sm:pl-0 sm:pr-0 sm:pt-0">
+        <div className="sm:pl-1 sm:pt-2">
           <IconButton
             variant="ghost"
             onClick={onBackToOverview}
@@ -126,34 +175,63 @@ const FilteredRoomsView = ({
           >
             <ArrowLeft className="text-gray-700 dark:text-[#AAAAAA]" />
           </IconButton>
-
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base font-bold dark:text-white truncate flex items-center gap-2">
-              {search ? (
-                <>
-                  <span>{t.rooms?.filters?.search || "Tìm kiếm"}:</span>
-                  <span className="text-cath-red-700 dark:text-red-400">
-                    &ldquo;{search}&rdquo;
-                  </span>
-                </>
-              ) : categoryTitle ? (
-                categoryTitle
-              ) : (
-                t.rooms?.filters?.title || "Danh sách phòng"
-              )}
-            </h2>
-            <p className="text-sm text-secondary dark:text-[#AAAAAA]">
-              {resultsCountText}
-            </p>
-          </div>
         </div>
 
-        {/* ── Action Toolbar Row: Filter button & Xoá tất cả ── */}
+        <div className="min-w-0 flex-1 sm:px-4 sm:gap-1 lg:gap-2 sm:flex sm:flex-col">
+          <h2 className="text-xl sm:text-3xl lg:text-4xl font-bold dark:text-white truncate flex items-center gap-2">
+            {search ? (
+              <>
+                <span>{t.rooms?.filters?.search || "Tìm kiếm"}:</span>
+                <span className="text-cath-red-700 dark:text-red-400">
+                  &ldquo;{search}&rdquo;
+                </span>
+              </>
+            ) : categoryTitle ? (
+              categoryTitle
+            ) : (
+              t.rooms?.filters?.title || "Danh sách phòng"
+            )}
+          </h2>
+
+          <p
+            className="text-xs sm:text-sm lg:text-base text-secondary"
+            aria-live="polite"
+          >
+            {resultsPrefix}
+            <span className="inline-flex relative overflow-hidden align-bottom tabular-nums">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <Motion.span
+                  key={displayCount}
+                  className="inline-block"
+                  initial={
+                    shouldReduceMotion ? false : { y: "100%", opacity: 0 }
+                  }
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={
+                    shouldReduceMotion ? undefined : { y: "-100%", opacity: 0 }
+                  }
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : M3_MOTION.standard.effects.fast
+                  }
+                >
+                  {displayCount}
+                </Motion.span>
+              </AnimatePresence>
+            </span>
+            {resultsSuffix}
+          </p>
+        </div>
+      </div>
+
+      {/* ── Filters Toolbar & Active Chips ── */}
+      <div className="flex flex-col gap-2 px-4">
         <div className="flex items-center gap-2 flex-wrap">
           <PillButton
             variant="secondary"
             onClick={() => setIsFilterOpen(true)}
-            startIcon={<SlidersHorizontal size={20} />}
+            startIcon={<SlidersHorizontal />}
             className="shrink-0"
           >
             <span>{t.rooms?.filters?.filterTooltip || "Bộ lọc"}</span>
@@ -163,7 +241,7 @@ const FilteredRoomsView = ({
             <PillButton
               variant="secondary"
               onClick={handleClearAll}
-              startIcon={<Trash2 size={20} />}
+              startIcon={<Trash2 />}
               className="shrink-0"
             >
               <span>{t.rooms?.filters?.clearAll || "Xoá tất cả"}</span>
@@ -171,70 +249,19 @@ const FilteredRoomsView = ({
           )}
         </div>
 
-        {/* ── Active Filter Chips Row (Only when chips exist, with wrapping) ── */}
-        {showChips && (
-          <div className="flex items-center gap-2 flex-wrap">
-            {categoriesList.map((catKey) => (
-              <span
-                key={catKey}
-                className="inline-flex items-center gap-2 pl-4 pr-2 h-8 rounded-md text-sm bg-gray-100 dark:bg-[#272727] text-gray-700 dark:text-gray-300 border border-border dark:border-[#3F3F3F]"
-              >
-                <span>
-                  {t.rooms?.filters?.categories?.[catKey.toLowerCase()] ||
-                    categoryFriendlyNames[catKey] ||
-                    catKey}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveCategory(catKey)}
-                  className="hover:text-cath-red-700 dark:hover:text-white transition-colors cursor-pointer"
-                  aria-label={`Remove ${catKey} category`}
-                >
-                  <X size={18} />
-                </button>
-              </span>
-            ))}
-
-            {topics.map((topic) => (
-              <span
-                key={topic}
-                className="inline-flex items-center gap-2 pl-4 pr-2 h-8 rounded-full text-sm bg-gray-100 dark:bg-[#272727] text-gray-700 dark:text-gray-300 border border-border dark:border-[#3F3F3F]"
-              >
-                <span>{topic}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveTopic(topic)}
-                  className="hover:text-cath-red-700 dark:hover:text-white transition-colors cursor-pointer"
-                  aria-label={`Remove ${topic} topic`}
-                >
-                  <X size={18} />
-                </button>
-              </span>
-            ))}
-
-            {requiredLevels.map((lvl) => (
-              <span
-                key={lvl}
-                className="inline-flex items-center gap-2 pl-4 pr-2 h-8 rounded-full text-sm bg-gray-100 dark:bg-[#272727] text-gray-700 dark:text-gray-300 border border-border dark:border-[#3F3F3F]"
-              >
-                <span>{lvl}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveLevel(lvl)}
-                  className="hover:text-cath-red-700 dark:hover:text-white transition-colors cursor-pointer"
-                  aria-label={`Remove ${lvl} level`}
-                >
-                  <X size={18} />
-                </button>
-              </span>
-            ))}
-          </div>
+        {(showChips || !shouldReduceMotion) && (
+          <ChipFilter
+            animateItems={!shouldReduceMotion}
+            options={activeFilterChips}
+            onChange={handleRemoveChip}
+            wrap
+          />
         )}
       </div>
 
       {/* ── Room Cards Grid ── */}
-      {isLoading && rooms.length === 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full">
+      {isLoading && !hasLoaded && rooms.length === 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-2 w-full px-4 pb-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={`room-skeleton-${idx}`}
@@ -259,7 +286,7 @@ const FilteredRoomsView = ({
         </div>
       ) : rooms.length > 0 ? (
         <div
-          className={`flex flex-col gap-6 transition-opacity duration-200 ${
+          className={`flex flex-col gap-4 px-4 pb-4 transition-opacity duration-200 ${
             isLoading ? "opacity-60 pointer-events-none" : "opacity-100"
           }`}
         >
@@ -290,12 +317,16 @@ const FilteredRoomsView = ({
         </div>
       ) : (
         <Motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="px-4 pb-4"
         >
-          <EmptyRoomState
-            message={t.rooms?.filters?.noRoomsFound || "Không tìm thấy phòng nào"}
+          <EmptyState
+            icon={SearchX}
+            message={
+              t.rooms?.filters?.noRoomsFound || "Không tìm thấy phòng phù hợp"
+            }
           />
         </Motion.div>
       )}
@@ -304,6 +335,7 @@ const FilteredRoomsView = ({
       <RoomFilterModal
         open={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
+        hideCategories={isSingleCategoryTitle}
       />
     </div>
   )

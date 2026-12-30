@@ -1,7 +1,9 @@
 import React from "react"
 import { AnimatePresence } from "framer-motion"
-import { LayoutGrid } from "lucide-react"
+import { LayoutGrid, X } from "lucide-react"
 import FluentAnimation from "@/shared/components/ui/animations/FluentAnimation"
+import { IconButton } from "@/shared/components/ui/buttons"
+import ListItem from "@/shared/components/ui/ListItem"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import MoreMenuMobileGeneralView from "./MoreMenuMobileGeneralView"
 import MoreMenuMobileSettingsView from "./MoreMenuMobileSettingsView"
@@ -13,18 +15,27 @@ const MoreMenuMobileView = ({
   setShowGameSetup,
   setShowGameHistory,
   setShowSubtitlePicker,
+  setShowThemePicker,
   setShowChooseLayout,
 }) => {
   const { t } = useLanguage()
 
   return (
-    <div className="flex md:hidden flex-col pt-2 w-full">
-      <div
-        className="w-full flex justify-center pb-4 px-4 cursor-pointer shrink-0"
-        onClick={() => setShowMoreMenu(false)}
-      >
-        <div className="w-10 h-1.5 bg-[#D9D9D9] dark:bg-white/20 rounded-full" />
-      </div>
+    <div className="flex md:hidden flex-col h-full w-full">
+      {!showMobileSettings && (
+        <div className="flex items-center justify-between min-h-16 pl-4 pr-1 shrink-0">
+          <h2 className="text-xl font-bold truncate">
+            {t?.rooms?.videoCall?.controls?.moreOptions || "Tùy chọn khác"}
+          </h2>
+          <IconButton
+            variant="ghost"
+            onClick={() => setShowMoreMenu(false)}
+            aria-label={t?.common?.close || "Close"}
+          >
+            <X />
+          </IconButton>
+        </div>
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
         {!showMobileSettings ? (
@@ -35,33 +46,31 @@ const MoreMenuMobileView = ({
             distance={15}
             exit={true}
             duration={0.2}
-            className="flex flex-col gap-3 px-4 pb-6"
+            className="flex flex-1 min-h-0 overflow-y-auto flex-col pb-4"
           >
             <MoreMenuMobileGeneralView
               setShowMoreMenu={setShowMoreMenu}
-              setShowMobileSettings={setShowMobileSettings}
+              setShowGameHistory={setShowGameHistory}
               setShowSubtitlePicker={setShowSubtitlePicker}
+              setShowThemePicker={setShowThemePicker}
             />
 
-            <button
-              type="button"
+            <ListItem
               onClick={() => {
                 setShowChooseLayout?.(true)
                 setShowMoreMenu(false)
               }}
+              hoverEffect={true}
+              leftContent={<LayoutGrid size={22} />}
               title={
                 t?.rooms?.videoCall?.changeLayout?.title || "Change layout"
               }
               aria-label={
                 t?.rooms?.videoCall?.changeLayout?.title || "Change layout"
               }
-              className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-[#F5F5F5] font-medium text-black transition-colors hover:bg-neutral-200 dark:bg-[#272727] dark:text-white dark:hover:bg-[#3D3D3D]"
             >
-              <LayoutGrid size={20} />
-              <span>
-                {t?.rooms?.videoCall?.changeLayout?.title || "Change layout"}
-              </span>
-            </button>
+              {t?.rooms?.videoCall?.changeLayout?.title || "Change layout"}
+            </ListItem>
           </FluentAnimation>
         ) : (
           <FluentAnimation
@@ -71,7 +80,7 @@ const MoreMenuMobileView = ({
             distance={15}
             exit={true}
             duration={0.2}
-            className="flex flex-col"
+            className="flex flex-1 min-h-0 flex-col"
           >
             <MoreMenuMobileSettingsView
               setShowMoreMenu={setShowMoreMenu}
@@ -88,4 +97,3 @@ const MoreMenuMobileView = ({
 }
 
 export default MoreMenuMobileView
-

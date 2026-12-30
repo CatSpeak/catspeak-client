@@ -1,10 +1,9 @@
-import React, { useState } from "react"
+import React from "react"
 import { Users, MessageSquare, LayoutGrid } from "lucide-react"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
-import ChooseLayoutModal from "./ChooseLayoutModal"
 
 const RightSideControls = ({ className = "" }) => {
   const { t } = useLanguage()
@@ -13,12 +12,12 @@ const RightSideControls = ({ className = "" }) => {
     setShowParticipants,
     showChat,
     setShowChat,
+    showLayout,
+    setShowLayout,
     participants,
     unreadRoomChat,
     unreadAiChat,
   } = useGlobalVideoCall()
-
-  const [isLayoutModalOpen, setIsLayoutModalOpen] = useState(false)
 
   const unreadMessages = (unreadRoomChat || 0) + (unreadAiChat || 0)
   const participantCount = participants?.length || 0
@@ -53,18 +52,13 @@ const RightSideControls = ({ className = "" }) => {
       </div>
 
       <IconButton
-        variant="control"
-        onClick={() => setIsLayoutModalOpen(true)}
+        variant={showLayout ? "controlActive" : "control"}
+        onClick={() => setShowLayout(!showLayout)}
         title={t.rooms?.videoCall?.changeLayout?.title || "Change layout"}
         aria-label={t.rooms?.videoCall?.changeLayout?.title || "Change layout"}
       >
         <LayoutGrid />
       </IconButton>
-
-      <ChooseLayoutModal
-        open={isLayoutModalOpen}
-        onClose={() => setIsLayoutModalOpen(false)}
-      />
     </div>
   )
 }

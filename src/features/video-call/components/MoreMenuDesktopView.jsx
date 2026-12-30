@@ -40,9 +40,31 @@ const MoreMenuDesktopView = ({
   setShowGameSetup,
   setShowGameHistory,
   setShowSubtitlePicker,
+  setShowThemePicker,
 }) => {
   const { t, language } = useLanguage()
-  const { theme, setTheme } = useTheme()
+  const { theme } = useTheme()
+
+  const themeOptions = [
+    {
+      key: "light",
+      icon: Sun,
+      label: t?.nav?.themeLight || "Sáng",
+    },
+    {
+      key: "dark",
+      icon: Moon,
+      label: t?.nav?.themeDark || "Tối",
+    },
+    {
+      key: "system",
+      icon: SunMoon,
+      label: t?.nav?.themeSystem || "Hệ thống",
+    },
+  ]
+  const activeThemeOption =
+    themeOptions.find((opt) => opt.key === theme) || themeOptions[2]
+  const ActiveThemeIcon = activeThemeOption.icon
   const {
     showParticipants,
     setShowParticipants,
@@ -66,6 +88,8 @@ const MoreMenuDesktopView = ({
     isRecording,
     isTogglingRecording,
     hasPersonalRecordPrivilege = true,
+    hasRecordPrivilege,
+    isClassExempt = false,
     handleToggleRecording,
     confirmStopRecording,
     recordingStatus,
@@ -196,13 +220,14 @@ const MoreMenuDesktopView = ({
             ) : (
               <span className="relative inline-flex">
                 <Circle size={20} />
-                {!hasPersonalRecordPrivilege && (
-                  <Lock
-                    size={11}
-                    className="absolute -top-1 -right-1 text-[#990011] dark:text-red-400"
-                    aria-hidden="true"
-                  />
-                )}
+                {!isClassExempt &&
+                  !(hasRecordPrivilege ?? hasPersonalRecordPrivilege) && (
+                    <Lock
+                      size={11}
+                      className="absolute -top-1 -right-1 text-[#990011] dark:text-red-400"
+                      aria-hidden="true"
+                    />
+                  )}
               </span>
             )
           }
@@ -214,51 +239,61 @@ const MoreMenuDesktopView = ({
           rightText={
             isRecording ? (
               <span className="font-semibold">{formattedTime}</span>
-            ) : !hasPersonalRecordPrivilege ? (
+            ) : !isClassExempt &&
+              !(hasRecordPrivilege ?? hasPersonalRecordPrivilege) ? (
               <span className="text-[11px] font-semibold text-[#990011] dark:text-red-400">
                 {t?.recordings?.proBadge || t?.billing?.pricing?.proBadge || "Pro"}
               </span>
             ) : undefined
           }
         />
-        {isRecording && (
-          <div className="px-4 py-2.5">
-            <div className="flex items-center justify-between text-xs text-secondary dark:text-[#AAAAAA] mb-1">
-              <span>{t?.recordings?.storage?.title || "Storage"}</span>
-              <span>
-                {totalUsedMb.toFixed(1)}MB{" "}
-                {limitMb != null && limitMb > 0
-                  ? `/ ${limitMb.toFixed(0)}MB`
-                  : "(Unlimited)"}
-              </span>
+        {isRecording &&
+          (isClassExempt ? (
+            <div
+              data-testid="more-menu-class-unlimited"
+              className="px-4 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+            >
+              {t?.recordings?.storage?.classUnlimited ||
+                "Không giới hạn cho lớp học"}
             </div>
+          ) : (
+            <div className="px-4 py-2.5">
+              <div className="flex items-center justify-between text-xs text-secondary dark:text-[#AAAAAA] mb-1">
+                <span>{t?.recordings?.storage?.title || "Storage"}</span>
+                <span>
+                  {totalUsedMb.toFixed(1)}MB{" "}
+                  {limitMb != null && limitMb > 0
+                    ? `/ ${limitMb.toFixed(0)}MB`
+                    : "(Unlimited)"}
+                </span>
+              </div>
 
-            <ProgressBar
-              progress={usagePercent}
-              heightClass="h-1"
-              trackColorClass="bg-primaryBg dark:bg-[#272727]"
-              colorClass={
-                isDanger
-                  ? "bg-red-500 animate-pulse motion-reduce:animate-none"
-                  : isWarning
-                    ? "bg-amber-500"
-                    : "bg-emerald-500"
-              }
-            />
-            {isDanger && (
-              <div className="flex items-center gap-1 text-xs text-red-600 font-bold mt-1 animate-pulse motion-reduce:animate-none">
-                <AlertTriangle size={18} />
-                <span>Critical Space!</span>
-              </div>
-            )}
-            {isWarning && !isDanger && (
-              <div className="flex items-center gap-1 text-xs text-amber-600 font-semibold mt-1">
-                <AlertTriangle size={18} />
-                <span>Approaching Limit.</span>
-              </div>
-            )}
-          </div>
-        )}
+              <ProgressBar
+                progress={usagePercent}
+                heightClass="h-1"
+                trackColorClass="bg-primaryBg dark:bg-[#272727]"
+                colorClass={
+                  isDanger
+                    ? "bg-red-500 animate-pulse motion-reduce:animate-none"
+                    : isWarning
+                      ? "bg-amber-500"
+                      : "bg-emerald-500"
+                }
+              />
+              {isDanger && (
+                <div className="flex items-center gap-1 text-xs text-red-600 font-bold mt-1 animate-pulse motion-reduce:animate-none">
+                  <AlertTriangle size={18} />
+                  <span>Critical Space!</span>
+                </div>
+              )}
+              {isWarning && !isDanger && (
+                <div className="flex items-center gap-1 text-xs text-amber-600 font-semibold mt-1">
+                  <AlertTriangle size={18} />
+                  <span>Approaching Limit.</span>
+                </div>
+              )}
+            </div>
+          ))}
       </div>
 
       {!isAISession && isExternalAgentSupported && (
@@ -385,63 +420,15 @@ const MoreMenuDesktopView = ({
 
       {/* Q10: troubleshoot đã move ra RoomHeader, xóa khỏi More menu */}
 
-      {/* RC-11: Dark / Light / System theme toggle directly inside the menu. */}
+      {/* RC-11: Dark / Light / System theme submenu row. */}
       <div className="border-t border-border dark:border-[#3F3F3F] my-[2px]"></div>
 
-      <div
-        className="px-4 py-2"
-        role="group"
-        aria-label={t?.nav?.themeTitle || "Giao diện"}
-      >
-        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-[#AAAAAA]">
-          {t?.nav?.themeTitle || "Giao diện"}
-        </div>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-[#272727]">
-          {[
-            {
-              key: "light",
-              icon: Sun,
-              label: t?.nav?.themeLight || "Sáng",
-              iconClass: "text-amber-500",
-            },
-            {
-              key: "dark",
-              icon: Moon,
-              label: t?.nav?.themeDark || "Tối",
-              iconClass: "text-amber-400",
-            },
-            {
-              key: "system",
-              icon: SunMoon,
-              label: t?.nav?.themeSystem || "Hệ thống",
-              iconClass: "text-slate-500 dark:text-neutral-400",
-            },
-          ].map((option) => {
-            const OptionIcon = option.icon
-            const isActive = theme === option.key
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => setTheme(option.key)}
-                aria-pressed={isActive}
-                className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-md px-1 text-[11px] font-semibold transition-colors ${
-                  isActive
-                    ? "bg-white text-neutral-900 shadow-sm dark:bg-[#3D3D3D] dark:text-white"
-                    : "text-neutral-600 hover:text-neutral-900 dark:text-[#AAAAAA] dark:hover:text-white"
-                }`}
-              >
-                <OptionIcon
-                  size={14}
-                  className={`shrink-0 ${option.iconClass}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{option.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <MenuItem
+        onClick={() => setShowThemePicker(true)}
+        icon={<ActiveThemeIcon size={20} />}
+        label={`${t?.nav?.themeTitle || "Giao diện"}: ${activeThemeOption.label}`}
+        hasSubmenu={true}
+      />
 
       <MenuItem
         onClick={() => {

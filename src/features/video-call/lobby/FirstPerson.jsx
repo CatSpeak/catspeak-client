@@ -60,7 +60,8 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
       }
       const chat = controls.current.show(scene, build, { copy, nav, rooms, ...assets })
       setLoaded({ scene, chat })
-    }).catch(() => {
+    }).catch((err) => {
+      console.error("[3D Lobby] Failed to initialize:", err)
       if (!cancelled) fail()
     })
     return () => { cancelled = true }

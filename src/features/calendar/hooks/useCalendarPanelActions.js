@@ -29,6 +29,7 @@ const useCalendarPanelActions = ({
   const [shareTarget, setShareTarget] = useState(null)
   const [cancelRegTarget, setCancelRegTarget] = useState(null)
   const [confirmTarget, setConfirmTarget] = useState(null)
+  const [activeSessionItem, setActiveSessionItem] = useState(null)
   const pendingConfirmRef = useRef(null)
 
   const bookmarkableEvents = useMemo(
@@ -83,11 +84,34 @@ const useCalendarPanelActions = ({
     const eventId = getEventId(item)
     if (!eventId) return
     const isSeriesGroup = item?.isRecurringGroup === true
+    const registrationStatus =
+      item?.registrationStatus ??
+      (item?.eventType === EVENT_TYPE_KEYS.WAITLISTED_EVENT ||
+      item?.source === "waitlisted"
+        ? "WAITLISTED"
+        : item?.eventType === EVENT_TYPE_KEYS.REGISTERED_EVENT ||
+            item?.source === "registered"
+          ? "CONFIRMED"
+          : null)
     setDetailTarget({
       eventId,
       occurrenceId: isSeriesGroup
         ? undefined
         : item?.occurrenceId ?? undefined,
+      source: "workspace",
+      isSaved: Boolean(
+        item?.isSaved ||
+          item?.source === "saved" ||
+          item?.eventType === EVENT_TYPE_KEYS.SAVED_EVENT,
+      ),
+      registrationStatus,
+      isRegistered: Boolean(
+        item?.isRegistered ||
+          item?.source === "registered" ||
+          item?.source === "waitlisted" ||
+          item?.eventType === EVENT_TYPE_KEYS.REGISTERED_EVENT ||
+          item?.eventType === EVENT_TYPE_KEYS.WAITLISTED_EVENT,
+      ),
       ...(isSeriesGroup
         ? { isRecurringGroup: true, subOccurrences: item.subOccurrences }
         : {}),
@@ -213,6 +237,15 @@ const useCalendarPanelActions = ({
     }
   }, [confirmTarget, handleCloseConfirm, handleConfirmDeleteOrCancel, isDeleting, cal])
 
+  const openSessionModal = useCallback((item) => {
+    if (!item || item.eventType !== EVENT_TYPE_KEYS.TEACHING_SCHEDULE) return
+    setActiveSessionItem(item)
+  }, [])
+
+  const closeSessionModal = useCallback(() => {
+    setActiveSessionItem(null)
+  }, [])
+
   const panelActions = useMemo(
     () => ({
       onEdit: handleEdit,
@@ -222,6 +255,7 @@ const useCalendarPanelActions = ({
       onShare: handleShare,
       onCancelRegistration: handleCancelRegistration,
       onDeleteOrCancel: handleDeleteOrCancel,
+      onManageSession: openSessionModal,
     }),
     [
       handleEdit,
@@ -230,6 +264,7 @@ const useCalendarPanelActions = ({
       handleShare,
       handleCancelRegistration,
       handleDeleteOrCancel,
+      openSessionModal,
     ],
   )
 
@@ -250,6 +285,9 @@ const useCalendarPanelActions = ({
     closeCancelRegTarget: useCallback(() => setCancelRegTarget(null), []),
     handleCancelledRegistration,
     confirmDialogProps,
+    activeSessionItem,
+    openSessionModal,
+    closeSessionModal,
   }
 }
 

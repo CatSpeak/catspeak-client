@@ -1,11 +1,10 @@
-import React, { useState } from "react"
+import React, { memo, useState } from "react"
 import { Reply, Globe, RotateCw, Copy, Check, Share2, Bot } from "lucide-react"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
 import YouTubeEmbed from "@/features/chat/components/messages/YouTubeEmbed"
 import LinkPreviewCard from "@/features/chat/components/messages/LinkPreviewCard"
-import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import Badge from "@/shared/components/ui/indicators/Badge"
 import IconButton from "@/shared/components/ui/buttons/IconButton"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
@@ -138,7 +137,7 @@ const StarterGreetingBubble = ({
 /**
  * Message Bubble component rendering chat messages, follow-up buttons, and exception warning labels
  */
-const MessageBubble = ({
+const MessageBubbleInner = ({
   msg,
   t,
   onReplyTo,
@@ -147,22 +146,16 @@ const MessageBubble = ({
   onSelectFollowUp,
   onRetryAi,
   onShareSummary,
-  canManageExternalAgent,
+  user = null,
+  canManageExternalAgent = false,
   isRetrying = false,
   isAnyRetrying = false,
   isUserTyping = false,
+  isGroupedWithPrev = false,
 }) => {
   const { formatTime } = useTimezone()
-  const {
-    user,
-    canManageExternalAgent: contextCanManageExternalAgent = false,
-  } = useGlobalVideoCall()
-  // Fail closed when neither the prop nor context explicitly grants permission.
-  const canShareExternalSummary = Boolean(
-    canManageExternalAgent !== undefined
-      ? canManageExternalAgent
-      : contextCanManageExternalAgent,
-  )
+  // Fail closed unless the prop explicitly grants permission.
+  const canShareExternalSummary = Boolean(canManageExternalAgent)
   const [copiedSummary, setCopiedSummary] = useState(false)
   const [isSharingSummary, setIsSharingSummary] = useState(false)
 
@@ -265,34 +258,36 @@ const MessageBubble = ({
 
   return (
     <div
-      className={`flex flex-col mb-2.5 ${isMe ? "items-end" : "items-start"}`}
+      className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
     >
       {/* Header Info: Sender Name, Exception Warning (FR-006) & Timestamp */}
-      <div className="flex items-center gap-1 mb-1 max-w-full">
-        {!isMe && isExternalAiAgent && (
-          <Bot size={14} className="shrink-0" aria-hidden="true" />
-        )}
-        <span
-          className={`font-bold text-xs ${isAi ? "text-gray-500 dark:text-[#AAAAAA]" : "text-gray-800 dark:text-neutral-100"} truncate shrink`}
-          title={displayName}
-        >
-          {displayName}
-        </span>
-
-        {msg.isPublic && (
-          <span className="flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400 font-semibold ml-0.5 shrink-0">
-            <Globe size={12} className="shrink-0" />
-            <span>
-              {t?.rooms?.chatBox?.aiPublicWarningBadge ||
-                "🌐 Công khai với phòng"}
-            </span>
+      {!isGroupedWithPrev && (
+        <div className="flex items-center gap-1 mb-1 max-w-full">
+          {!isMe && isExternalAiAgent && (
+            <Bot size={14} className="shrink-0" aria-hidden="true" />
+          )}
+          <span
+            className={`font-bold text-xs ${isAi ? "text-gray-500 dark:text-[#AAAAAA]" : "text-gray-800 dark:text-neutral-100"} truncate shrink`}
+            title={displayName}
+          >
+            {displayName}
           </span>
-        )}
 
-        <span className="text-xs text-[#606060] dark:text-[#AAAAAA] shrink-0">
-          {formatTime(msg.timestamp)}
-        </span>
-      </div>
+          {msg.isPublic && (
+            <span className="flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400 font-semibold ml-0.5 shrink-0">
+              <Globe size={12} className="shrink-0" />
+              <span>
+                {t?.rooms?.chatBox?.aiPublicWarningBadge ||
+                  "🌐 Công khai với phòng"}
+              </span>
+            </span>
+          )}
+
+          <span className="text-xs text-[#606060] dark:text-[#AAAAAA] shrink-0">
+            {formatTime(msg.timestamp)}
+          </span>
+        </div>
+      )}
 
       {msg.sharedBy && (
         <div className="text-[11px] text-gray-500 dark:text-[#AAAAAA] mb-1 truncate max-w-full">
@@ -569,5 +564,7 @@ const MessageBubble = ({
     </div>
   )
 }
+
+const MessageBubble = memo(MessageBubbleInner)
 
 export default MessageBubble

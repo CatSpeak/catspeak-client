@@ -141,9 +141,7 @@ const CalendarTab = ({
 
   return (
     <div
-      className={`bg-white dark:bg-[#1A1A1A] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col ${
-        viewType === "week" ? "flex-1 h-full min-h-0 overflow-hidden" : "h-auto"
-      }`}
+      className="bg-white dark:bg-[#1A1A1A] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col h-auto"
     >
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3 px-3 sm:px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 shrink-0">

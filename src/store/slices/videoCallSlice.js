@@ -1,5 +1,9 @@
 import { createSlice } from "@reduxjs/toolkit"
 import { logout } from "./authSlice"
+import {
+  DEFAULT_MEDIA_FLAGS,
+  normalizeMediaFlags,
+} from "@/features/video-call/utils/callPolicy"
 
 const initialState = {
   /** Whether a call is currently active (LiveKit connected) */
@@ -30,6 +34,10 @@ const initialState = {
     country: null,
     /** Room-level high-quality flag (ticket 04) */
     highQuality: false,
+    /** Server-resolved media feature flags (ticket 12) */
+    mediaFlags: DEFAULT_MEDIA_FLAGS,
+    /** Server-resolved telemetry config (ticket 12) */
+    telemetryConfig: null,
   },
   /** Breakout Rooms State */
   isBreakoutActive: false,
@@ -62,6 +70,8 @@ const videoCallSlice = createSlice({
         egressProfile,
         country,
         highQuality,
+        mediaFlags,
+        telemetryConfig,
       } = action.payload
 
       state.isInCall = true
@@ -84,6 +94,8 @@ const videoCallSlice = createSlice({
         egressProfile: egressProfile ?? null,
         country: country ?? null,
         highQuality: highQuality ?? false,
+        mediaFlags: normalizeMediaFlags(mediaFlags),
+        telemetryConfig: telemetryConfig ?? null,
       }
       state.isBreakoutActive = false
       state.breakoutRoomName = null
@@ -132,7 +144,13 @@ const videoCallSlice = createSlice({
      * Enter a breakout room and cache main room info.
      */
     enterBreakout(state, action) {
-      const { subSessionId, roomName, token } = action.payload
+      const {
+        subSessionId,
+        roomName,
+        token,
+        mediaFlags,
+        telemetryConfig,
+      } = action.payload
       if (!state.mainRoomCache && state.callInfo) {
         state.mainRoomCache = {
           livekitToken: state.livekitToken,
@@ -144,6 +162,14 @@ const videoCallSlice = createSlice({
       state.livekitToken = token
       if (state.callInfo) {
         state.callInfo.sessionId = subSessionId
+        // Preserve the parent's media flags/telemetry unless the breakout
+        // payload explicitly supplies its own override.
+        if (mediaFlags !== undefined) {
+          state.callInfo.mediaFlags = normalizeMediaFlags(mediaFlags)
+        }
+        if (telemetryConfig !== undefined) {
+          state.callInfo.telemetryConfig = telemetryConfig ?? null
+        }
       }
     },
 
@@ -177,7 +203,16 @@ const videoCallSlice = createSlice({
      * converged onto a newer active session for the same room).
      */
     updateLivekitSession(state, action) {
-      const { livekitToken, token, serverUrl, sessionId } = action.payload ?? {}
+      const {
+        livekitToken,
+        token,
+        serverUrl,
+        sessionId,
+        mediaFlags,
+        telemetryConfig,
+        initMicOn,
+        initCamOn,
+      } = action.payload ?? {}
       const resolvedToken = livekitToken ?? token
       if (resolvedToken) {
         state.livekitToken = resolvedToken
@@ -195,6 +230,29 @@ const videoCallSlice = createSlice({
         if (!state.isBreakoutActive) {
           state.parentSessionId = numericSessionId
         }
+      }
+      if (state.callInfo && mediaFlags !== undefined) {
+        state.callInfo.mediaFlags = normalizeMediaFlags(mediaFlags)
+      }
+      if (state.callInfo && telemetryConfig !== undefined) {
+        state.callInfo.telemetryConfig = telemetryConfig ?? null
+      }
+      if (state.callInfo && typeof initMicOn === "boolean") {
+        state.callInfo.initMicOn = initMicOn
+      }
+      if (state.callInfo && typeof initCamOn === "boolean") {
+        state.callInfo.initCamOn = initCamOn
+      }
+    },
+
+    setSessionMediaPreferences(state, action) {
+      if (!state.callInfo) return
+      const { initMicOn, initCamOn } = action.payload ?? {}
+      if (typeof initMicOn === "boolean") {
+        state.callInfo.initMicOn = initMicOn
+      }
+      if (typeof initCamOn === "boolean") {
+        state.callInfo.initCamOn = initCamOn
       }
     },
   },
@@ -215,6 +273,7 @@ export const {
   exitBreakout,
   updateLivekitToken,
   updateLivekitSession,
+  setSessionMediaPreferences,
 } = videoCallSlice.actions
 
 export default videoCallSlice.reducer

@@ -1,5 +1,6 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useSessionCountdown } from "../../context/videoCallHotContexts"
 import { useDominantSpeaker } from "@/features/video-call/hooks/useDominantSpeaker"
 import { useSessionTimer } from "@/features/video-call/hooks/useSessionTimer"
 import { useRaiseHandMutation } from "@/store/api/livekitApi"
@@ -19,7 +20,7 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
     localParticipant,
     session,
     room: roomData,
-    closingRemainingSeconds,
+    closingRemainingSeconds: fallbackClosingRemainingSeconds,
     micOn,
     cameraOn,
     handleToggleMic,
@@ -36,13 +37,18 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
     unreadAiChat,
     setUnreadRoomChat,
     setUnreadAiChat,
-    setShowChat,
     user,
     messages,
     handleSendMessage,
     isConnected,
     lkRoom,
+    isPiP,
+    reportLayoutSubscriptionState,
   } = useGlobalVideoCall()
+
+  const closingRemainingSeconds = useSessionCountdown({
+    closingRemainingSeconds: fallbackClosingRemainingSeconds ?? null,
+  })?.closingRemainingSeconds
 
   const [isPiPChatOpen, setIsPiPChatOpen] = useState(false)
 
@@ -82,7 +88,7 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
   const unreadMessages = unreadRoomChat + unreadAiChat
 
   const dominant = useDominantSpeaker(participants, localParticipant)
-  const { formattedElapsed, formattedRemaining, hasDuration } = useSessionTimer(
+  const { formattedRemaining, hasDuration } = useSessionTimer(
     roomData?.createDate || session?.createDate,
     roomData?.duration,
     closingRemainingSeconds,
@@ -95,6 +101,25 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
   // Screen share takes priority
   const activeScreenShare =
     screenShareTracks?.length > 0 ? screenShareTracks[0] : null
+
+  const visibleRemoteId =
+    !activeScreenShare && dominant && !dominant.isLocal && dominant.identity
+      ? dominant.identity
+      : null
+
+  useEffect(() => {
+    if (!isPiP || typeof reportLayoutSubscriptionState !== "function") return
+    const visibleParticipantIds = visibleRemoteId ? [visibleRemoteId] : []
+    reportLayoutSubscriptionState({
+      source: "pip",
+      visibleParticipantIds,
+      spotlightParticipantId: visibleRemoteId,
+      isStripCollapsed: false,
+    })
+    return () => {
+      reportLayoutSubscriptionState({ source: "pip", clear: true })
+    }
+  }, [isPiP, reportLayoutSubscriptionState, visibleRemoteId])
 
   return (
     <div className="flex flex-col w-full h-full bg-black relative group">

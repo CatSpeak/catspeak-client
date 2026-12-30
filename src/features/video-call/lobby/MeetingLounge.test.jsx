@@ -566,7 +566,7 @@ it("shows the global 3D count beside the Esc button, supports drilldown and open
   expect(roster.textContent).toContain("Phòng khóa học")
   expect(roster.textContent).toContain("Tạm vắng")
   // Drilldown flow for smaller screens
-  await act(async () => document.querySelector('button.md\\:hidden').click())
+  await act(async () => Array.from(document.querySelectorAll('button.md\\:hidden')).find(b => b.textContent.includes("Người trong 3D")).click())
   const drilldown = document.querySelector('[role="dialog"][aria-label="Người trong 3D"]')
   expect(drilldown).toBeTruthy()
   await act(async () => drilldown.querySelector('button[title="Xem hồ sơ của Alex"]').click())

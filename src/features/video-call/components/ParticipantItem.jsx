@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { useMemo, useContext } from "react"
 import { motion as Motion, useReducedMotion } from "framer-motion"
 import {
   Mic,
@@ -8,13 +8,16 @@ import {
   Hand,
   MessageSquareOff,
   ShieldAlert,
+  Pin,
 } from "lucide-react"
 import { useIsSpeaking } from "@livekit/components-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Avatar from "@/shared/components/ui/Avatar"
-import ListItem from "@/shared/components/ui/ListItem"
 import { ParticipantActionPopover } from "./ParticipantActionPopover"
+import NetworkQualityBadge from "./NetworkQualityBadge"
+import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
 
@@ -22,12 +25,15 @@ import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUt
  * A single row in the participant list.
  * Uses LiveKit Participant object properties directly.
  */
-const ParticipantItem = ({
+const ParticipantItem = React.memo(function ParticipantItem({
   participant,
   hostAccountId,
   coHostAccountId,
+  networkQuality,
+  isPinned: isPinnedProp,
+  showOnlyHand = false,
   location,
-}) => {
+}) {
   const { t } = useLanguage()
   const {
     micOn: localMicOn,
@@ -35,7 +41,12 @@ const ParticipantItem = ({
     user,
     restrictionByAccountId,
   } = useVideoCallContext()
+  const pinContext = useContext(VideoTilePinContext)
   const isSpeaking = useIsSpeaking(participant)
+  const effectiveQuality = useParticipantConnectionQuality(
+    participant,
+    networkQuality,
+  )
   const prefersReducedMotion = useReducedMotion()
   const pl = t.rooms.videoCall.participantList
 
@@ -59,6 +70,15 @@ const ParticipantItem = ({
   const accountId = meta.accountId || (isLocal ? user?.accountId : null)
   const isHandRaised = meta.handRaised === true
   const avatarUrl = sanitizeAvatarUrl(meta.avatarImageUrl)
+  const pinKey = participant.identity ?? accountId ?? null
+  const isPinned =
+    isPinnedProp !== undefined
+      ? Boolean(isPinnedProp)
+      : Boolean(
+          pinContext?.pinnedParticipantId != null &&
+            pinKey != null &&
+            String(pinContext.pinnedParticipantId) === String(pinKey),
+        )
 
   // Ticket 02: live chat/voice restriction badges.
   const restriction =
@@ -97,12 +117,22 @@ const ParticipantItem = ({
     </div>
   )
 
+  const hasRole = isThisHost || isThisCoHost
+  const roleLabel = [
+    isThisHost && (pl.hostBadge || "Chủ phòng"),
+    isThisCoHost && (pl.coHostBadge || "Co-host"),
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
+  const isThreeLine = hasRole
+
   const statusChip = (on, onTitle, offTitle, onIcon, offIcon) => {
     const icon = on ? onIcon : offIcon
     return (
       <span
         title={on ? onTitle : offTitle}
-        className={`flex items-center justify-center shrink-0 transition-colors ${
+        className={`flex items-center justify-center shrink-0 ${
           on
             ? "text-cath-red-700 dark:text-red-400"
             : "text-neutral-400 dark:text-[#AAAAAA]"
@@ -116,50 +146,58 @@ const ParticipantItem = ({
     )
   }
 
-  const rightContent = (
-    <div className="flex items-center gap-1 shrink-0">
+  const handIcon =
+    showOnlyHand && isHandRaised ? (
+      <Motion.div
+        animate={
+          prefersReducedMotion
+            ? undefined
+            : { rotate: [0, 20, -10, 20, -10, 0] }
+        }
+        transition={
+          prefersReducedMotion
+            ? undefined
+            : {
+                repeat: Infinity,
+                duration: 1.5,
+                ease: "easeInOut",
+                repeatDelay: 1,
+              }
+        }
+        style={{ originX: 0.7, originY: 0.7 }}
+        className="flex flex-shrink-0 items-center justify-center"
+      >
+        <Hand
+          size={18}
+          className="text-amber-500 dark:text-amber-400"
+          aria-hidden="true"
+        />
+      </Motion.div>
+    ) : null
+
+  const statusIconsRow = (
+    <div className="flex h-5 items-center gap-1">
       {isChatRestricted && (
         <span
           title={pl.chatRestrictedBadge || "Chat restricted"}
-          className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950/50 [&_svg]:!h-3.5 [&_svg]:!w-3.5"
+          className="flex shrink-0 items-center justify-center text-amber-600 dark:text-amber-400"
         >
-          <MessageSquareOff className="text-amber-600 dark:text-amber-400" />
+          <MessageSquareOff size={18} aria-hidden="true" />
+          <span className="sr-only">
+            {pl.chatRestrictedBadge || "Chat restricted"}
+          </span>
         </span>
       )}
       {isVoiceRestricted && (
         <span
           title={pl.voiceRestrictedBadge || "Voice restricted"}
-          className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950/50 [&_svg]:!h-3.5 [&_svg]:!w-3.5"
+          className="flex shrink-0 items-center justify-center text-amber-600 dark:text-amber-400"
         >
-          <ShieldAlert className="text-amber-600 dark:text-amber-400" />
+          <ShieldAlert size={18} aria-hidden="true" />
+          <span className="sr-only">
+            {pl.voiceRestrictedBadge || "Voice restricted"}
+          </span>
         </span>
-      )}
-      {isHandRaised && (
-        <Motion.div
-          animate={
-            prefersReducedMotion
-              ? undefined
-              : { rotate: [0, 20, -10, 20, -10, 0] }
-          }
-          transition={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  repeat: Infinity,
-                  duration: 1.5,
-                  ease: "easeInOut",
-                  repeatDelay: 1,
-                }
-          }
-          style={{ originX: 0.7, originY: 0.7 }}
-          className="flex flex-shrink-0 items-center justify-center"
-        >
-          <Hand
-            size={18}
-            className="text-amber-500 dark:text-amber-400"
-            aria-hidden="true"
-          />
-        </Motion.div>
       )}
       {statusChip(
         isMicOn,
@@ -175,6 +213,11 @@ const ParticipantItem = ({
         <Video size={18} />,
         <VideoOff size={18} />,
       )}
+      <NetworkQualityBadge
+        quality={effectiveQuality}
+        participantName={name}
+        className="ml-0.5"
+      />
     </div>
   )
 
@@ -184,46 +227,58 @@ const ParticipantItem = ({
       className="w-full block"
       triggerClassName="w-full block text-left"
     >
-      <ListItem
-        hoverEffect={true}
-        contentClassName="cursor-pointer active:bg-itemActiveHover dark:active:bg-[#3D3D3D]"
-        lines={1}
-        leftContent={leftContent}
-        rightContent={rightContent}
+      <div
+        className={`flex w-full gap-4 px-4 text-gray-900 dark:text-gray-100 hover:bg-neutral-100 dark:hover:bg-[#272727] cursor-pointer active:bg-itemActiveHover dark:active:bg-[#3D3D3D] ${
+          isThreeLine ? "items-start py-3" : "h-[72px] items-center"
+        }`}
       >
-        <div className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100 font-medium">
-            {name} {isLocal && pl.youSuffix}
-          </span>
-          {isThisHost && (
-            <span className="shrink-0 rounded-md bg-cath-red-700/10 dark:bg-red-500/20 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-cath-red-700 dark:text-red-400">
-              {pl.hostBadge || "Chủ phòng"}
-            </span>
+        {leftContent}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          {hasRole && (
+            <span className="truncate text-xs text-secondary">{roleLabel}</span>
           )}
-          {isThisCoHost && (
-            <span className="shrink-0 rounded-md bg-amber-100 dark:bg-amber-950/40 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-              {pl.coHostBadge || "Co-host"}
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100 font-medium">
+              {name} {isLocal && pl.youSuffix}
             </span>
-          )}
-          {location?.mode === "3d" ? (
-            <span
-              title={`3D${location.scene ? ` · ${location.scene}` : ""}`}
-              className="shrink-0 rounded-md bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-px text-[9px] font-semibold text-emerald-700 dark:text-emerald-300"
-            >
-              3D{location.scene ? ` · ${location.scene}` : ""}
-            </span>
-          ) : location?.mode === "2d" ? (
-            <span
-              title="2D"
-              className="shrink-0 rounded-md bg-neutral-100 dark:bg-neutral-800 px-1.5 py-px text-[9px] font-semibold text-neutral-600 dark:text-neutral-300"
-            >
-              2D
-            </span>
-          ) : null}
+            {isPinned && (
+              <span
+                data-testid="participant-pinned-badge"
+                title={t?.rooms?.videoCall?.videoTile?.pinned || "Đã ghim"}
+                className="inline-flex shrink-0 items-center justify-center rounded-full bg-cath-red-700/10 px-1.5 py-0.5 text-cath-red-700 dark:bg-red-500/20 dark:text-red-400"
+              >
+                <Pin size={12} className="fill-current" aria-hidden="true" />
+                <span className="sr-only">
+                  {t?.rooms?.videoCall?.videoTile?.pinned || "Đã ghim"}
+                </span>
+              </span>
+            )}
+            {location?.mode === "3d" ? (
+              <span
+                title={`3D${location.scene ? ` · ${location.scene}` : ""}`}
+                className="shrink-0 rounded-md bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-px text-[9px] font-semibold text-emerald-700 dark:text-emerald-300"
+              >
+                3D{location.scene ? ` · ${location.scene}` : ""}
+              </span>
+            ) : location?.mode === "2d" ? (
+              <span
+                title="2D"
+                className="shrink-0 rounded-md bg-neutral-100 dark:bg-neutral-800 px-1.5 py-px text-[9px] font-semibold text-neutral-600 dark:text-neutral-300"
+              >
+                2D
+              </span>
+            ) : null}
+          </div>
+          {statusIconsRow}
         </div>
-      </ListItem>
+
+        {handIcon}
+      </div>
     </ParticipantActionPopover>
   )
-}
+})
+
+ParticipantItem.displayName = "ParticipantItem"
 
 export default ParticipantItem

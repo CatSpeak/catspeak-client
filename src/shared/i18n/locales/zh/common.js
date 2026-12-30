@@ -181,6 +181,10 @@ export default {
     timezoneUpdateFailed: "时区更新失败。",
     emailNotifyOn: "已开启 CatSpeak 邮件通知与新闻。",
     emailNotifyOff: "已关闭 CatSpeak 邮件通知。",
+    emailNotifyUpdateFailed: "无法更新电子邮件通知设置，请重试。",
+    unsubMissingEmail: "缺少用于退订的电子邮件信息。",
+    unsubSuccess: "已成功退订电子邮件通知。",
+    unsubError: "目前无法退订，请稍后再试。",
     websites: "网站",
     test: "英语水平测试",
     platform: "综合学习平台",
@@ -291,6 +295,10 @@ export default {
     sending: "发送中...",
     closeDialog: "关闭对话框",
     imageLoadError: "无法加载图片",
+    showPassword: "显示密码",
+    hidePassword: "隐藏密码",
+    close: "关闭",
+    clearSearch: "清除搜索",
   },
   learnerDashboard: {
     purchases: {

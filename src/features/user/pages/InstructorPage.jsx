@@ -15,6 +15,7 @@ import {
 } from "@/store/api/instructorApi"
 import { parsePhoneData } from "@/shared/constants/countriesOptions"
 import { useGlobalTask } from "@/shared/hooks/useGlobalTask.jsx"
+import { SETTINGS_PAGE_SINGLE_COL } from "@/shared/constants/settingsTokens"
 
 import InstructorEmptyState from "@/features/user/components/instructor/InstructorEmptyState"
 import InstructorStatusBanner from "@/features/user/components/instructor/InstructorStatusBanner"
@@ -26,7 +27,6 @@ import InstructorIdentity from "@/features/user/components/instructor/Instructor
 import InstructorCredentials from "@/features/user/components/instructor/InstructorCredentials"
 import InstructorMedia from "@/features/user/components/instructor/InstructorMedia"
 import InstructorSubmitSection from "@/features/user/components/instructor/InstructorSubmitSection"
-import PageTitle from "@/shared/components/ui/PageTitle"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { PillButton } from "@/shared/components/ui/buttons"
 
@@ -246,36 +246,48 @@ const InstructorPage = () => {
 
   // Pre-fill form from user profile (new applications only)
   useEffect(() => {
+    const profile = userProfileData?.data ?? userProfileData
     if (
-      !hasPreFilled &&
-      showForm &&
-      !existingApplication &&
-      userProfileData?.data
+      hasPreFilled ||
+      !showForm ||
+      existingApplication ||
+      !profile ||
+      typeof profile !== "object" ||
+      Array.isArray(profile)
     ) {
-      const profile = userProfileData.data
-      setFormData((prev) => ({
-        ...prev,
-        fullName: profile.username || prev.fullName,
-        email: profile.email || prev.email,
-        address: profile.address || prev.address,
-        phoneNumber: parsePhoneData(profile.phoneNumber || prev.phoneNumber)
-          .phoneNumber,
-        phonePrefix: parsePhoneData(profile.phoneNumber || prev.phoneNumber)
-          .phonePrefix,
-        nationality: profile.country || prev.nationality,
-        dateOfBirth: profile.dateOfBirth
-          ? String(profile.dateOfBirth).split("T")[0]
-          : prev.dateOfBirth,
-      }))
-      setHasPreFilled(true)
-      // Capture the auto-filled state as the original for new applications
-      setTimeout(() => {
-        setFormData((current) => {
-          originalFormDataRef.current = current
-          return current
-        })
-      }, 0)
+      return
     }
+    setFormData((prev) => {
+      const parsedPhone = parsePhoneData(
+        profile.phoneNumber || prev.phoneNumber,
+      )
+      return {
+        ...prev,
+        // Only fill empty fields so user-typed values are never overwritten.
+        fullName: prev.fullName || profile.fullName || "",
+        email: prev.email || profile.email || "",
+        address: prev.address || profile.address || "",
+        phoneNumber: prev.phoneNumber || parsedPhone.phoneNumber || "",
+        phonePrefix: prev.phoneNumber
+          ? prev.phonePrefix
+          : parsedPhone.phonePrefix || prev.phonePrefix,
+        nationality:
+          prev.nationality || profile.country || profile.nationality || "",
+        dateOfBirth:
+          prev.dateOfBirth ||
+          (profile.dateOfBirth
+            ? String(profile.dateOfBirth).split("T")[0]
+            : ""),
+      }
+    })
+    setHasPreFilled(true)
+    // Capture the auto-filled state as the original for new applications
+    setTimeout(() => {
+      setFormData((current) => {
+        originalFormDataRef.current = current
+        return current
+      })
+    }, 0)
   }, [showForm, userProfileData, hasPreFilled, existingApplication])
 
   // File input refs
@@ -387,7 +399,7 @@ const InstructorPage = () => {
           ins.invalidDateOfBirth || "Ngày sinh không hợp lệ"
       } else if (age < 18) {
         newErrors.dateOfBirth =
-          ins.approvedDateOfBirthAge || "Giảng viên phải từ 18 tuổi trở lên"
+          ins.approvedDateOfBirthAge || "Giáo viên phải từ 18 tuổi trở lên"
       }
     }
 
@@ -680,13 +692,17 @@ const InstructorPage = () => {
     setIsSavingPersonalInfo(true)
     try {
       await updateInstructor(buildPayload()).unwrap()
-      toast.success("Cập nhật thông tin giảng viên thành công!")
+      toast.success(
+        ins.updateSuccess || "Cập nhật thông tin giáo viên thành công!",
+      )
       setIsEditingPersonalInfo(false)
       store.dispatch(instructorApi.util.invalidateTags(["InstructorProfile"]))
     } catch (err) {
       console.error("Failed to update personal info:", err)
       toast.error(
-        err?.data?.message || "Đã có lỗi xảy ra khi cập nhật thông tin.",
+        err?.data?.message ||
+          ins.updateError ||
+          "Đã có lỗi xảy ra khi cập nhật thông tin.",
       )
     } finally {
       setIsSavingPersonalInfo(false)
@@ -741,7 +757,7 @@ const InstructorPage = () => {
         setIsTaskSubmitting(true)
 
         startTask({
-          title: t?.uploadWidget?.instructorTaskTitle || "Gửi hồ sơ giảng viên",
+          title: t?.uploadWidget?.instructorTaskTitle || "Gửi hồ sơ giáo viên",
           taskType: "InstructorApplication",
           isUploadTask: true,
           url: "/InstructorProfile/apply",
@@ -765,6 +781,7 @@ const InstructorPage = () => {
             const msg =
               err?.message ||
               err?.data?.message ||
+              ins.submitError ||
               "Đã có lỗi xảy ra khi gửi đơn đăng ký."
             if (msg.toLowerCase().includes("email")) {
               setErrors((prev) => ({ ...prev, email: msg }))
@@ -783,6 +800,7 @@ const InstructorPage = () => {
       const msg =
         err?.data?.message ||
         err?.data?.title ||
+        ins.submitError ||
         "Đã có lỗi xảy ra khi gửi đơn đăng ký."
       if (msg.toLowerCase().includes("email")) {
         setErrors((prev) => ({ ...prev, email: msg }))
@@ -812,7 +830,9 @@ const InstructorPage = () => {
   const isWaitingForRole = !isRoleResolved && !hasRoleResolutionError
   if (isLoadingInstructor || isLoadingProfile || isWaitingForRole) {
     return (
-      <div className="flex items-center justify-center py-20">
+      <div
+        className={`${SETTINGS_PAGE_SINGLE_COL} flex items-center justify-center py-20`}
+      >
         <div className="w-8 h-8 border-3 border-cath-red-700 border-t-transparent rounded-full animate-spin" />
       </div>
     )
@@ -823,12 +843,11 @@ const InstructorPage = () => {
   const hasProfileError = profileError && !hasNotApplied && !rawApplication
   if (hasProfileError || hasRoleResolutionError) {
     return (
-      <div className="flex flex-col gap-4">
-        <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
+      <div className={`${SETTINGS_PAGE_SINGLE_COL} flex flex-col gap-4`}>
         <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/35 p-5">
-          <h3 className="text-sm font-bold text-red-800 dark:text-red-200">
-            {ins.loadErrorTitle || "Không tải được hồ sơ giảng viên"}
-          </h3>
+          <h2 className="text-sm font-bold text-red-800 dark:text-red-200">
+            {ins.loadErrorTitle || "Không tải được hồ sơ giáo viên"}
+          </h2>
           <p className="text-sm text-red-700 dark:text-red-300 mt-1">
             {ins.loadErrorDesc || "Vui lòng kiểm tra kết nối và thử lại."}
           </p>
@@ -858,8 +877,7 @@ const InstructorPage = () => {
   // on that teacher account — show a switch CTA instead of the "not applied" state.
   if ((hasNotApplied || isStudentWithLinkedTeacher) && !showForm) {
     return (
-      <div className="flex flex-col gap-4">
-        <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
+      <div className={`${SETTINGS_PAGE_SINGLE_COL} flex flex-col gap-4`}>
         {hasLinkedTeacherAccount ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800/80 dark:bg-emerald-950/35 p-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -868,12 +886,12 @@ const InstructorPage = () => {
                 <CheckCircle className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
 
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-emerald-800 dark:text-emerald-200">
+                  <h2 className="text-base font-bold text-emerald-800 dark:text-emerald-200">
                     {ins.switchToTeacherTitle || "Hồ sơ đã được duyệt"}
-                  </h3>
+                  </h2>
                   <p className="text-sm text-emerald-700 dark:text-emerald-300">
                     {ins.switchToTeacherDesc ||
-                      "Hồ sơ Giảng viên của bạn đã được phê duyệt. Chuyển sang tài khoản giáo viên để quản lý nội dung giảng dạy."}
+                      "Hồ sơ Giáo viên của bạn đã được phê duyệt. Chuyển sang tài khoản giáo viên để quản lý nội dung giảng dạy."}
                   </p>
                 </div>
               </div>
@@ -913,19 +931,14 @@ const InstructorPage = () => {
     isTaskSubmitting
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header row: title + Edit / Cancel / Save on the same line */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <PageTitle>{t.nav?.instructor || "Giảng viên"}</PageTitle>
-      </div>
-
+    <div className={`${SETTINGS_PAGE_SINGLE_COL} flex flex-col gap-6`}>
       {/* Task submitting banner */}
       {isTaskSubmitting && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 animate-pulse">
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 animate-pulse scroll-mt-24">
           <div className="w-5 h-5 border-2 border-amber-600 dark:border-amber-400 border-t-transparent rounded-full animate-spin" />
           <span className="font-medium">
             {t?.uploadWidget?.instructorSubmitting ||
-              "Đang gửi hồ sơ giảng viên, vui lòng chờ..."}
+              "Đang gửi hồ sơ giáo viên, vui lòng chờ..."}
           </span>
         </div>
       )}
@@ -934,7 +947,8 @@ const InstructorPage = () => {
           Approved shows only on first view (localStorage dismiss). */}
       {applicationStatus &&
         (applicationStatus !== "Approved" || showApprovedBanner) && (
-          <InstructorStatusBanner
+          <div className="scroll-mt-24">
+            <InstructorStatusBanner
             status={applicationStatus}
             rejectReason={
               rawApplication?.rejectReason || rawApplication?.RejectReason
@@ -954,10 +968,11 @@ const InstructorPage = () => {
                 ? handleDismissApprovedBanner
                 : undefined
             }
-          />
+            />
+          </div>
         )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch scroll-mt-24">
         {!isApproved && (
           <InstructorPersonalInfo
             formData={formData}
@@ -1083,8 +1098,8 @@ const InstructorPage = () => {
         }
         title={
           confirmDelete?.type === "credential"
-            ? ins.deleteCredentialTitle || "Xóa chứng chỉ"
-            : ins.deleteVideoTitle || "Xóa video giới thiệu"
+            ? ins.deleteCredentialTitle || "Xóa chứng chỉ?"
+            : ins.deleteVideoTitle || "Xóa video giới thiệu?"
         }
         message={
           confirmDelete?.type === "credential"
@@ -1094,6 +1109,7 @@ const InstructorPage = () => {
               "Xóa video giới thiệu? Thay đổi chỉ có hiệu lực sau khi bạn nhấn Lưu."
         }
         confirmText={ins.delete || "Xóa"}
+        cancelText={ins.cancel || "Hủy"}
       />
     </div>
   )

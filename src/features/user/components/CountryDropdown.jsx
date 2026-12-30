@@ -28,13 +28,14 @@ const CountryDropdown = ({ value, onChange, className = "" }) => {
 
   return (
     <Dropdown
+      fullWidth
       options={countryOptions}
       value={value}
       onChange={onChange}
       enableSearch={true}
       searchPlaceholder="Search country..."
       className={`relative ${className}`}
-      dropdownClassName="min-w-[200px] max-w-[280px]"
+      dropdownClassName="min-w-[200px]"
       trigger={(isOpen, selectedOption, toggleDropdown) => (
         <div
           onClick={(e) => {

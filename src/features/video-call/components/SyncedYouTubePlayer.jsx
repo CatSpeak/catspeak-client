@@ -381,7 +381,7 @@ const SyncedYouTubePlayer = forwardRef(
             type="button"
             onClick={onCenterPlay ?? undefined}
             aria-label={tapPlayLabel}
-            className="absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black/45 backdrop-blur-[1px] transition-colors hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
+            className="absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black/65 transition-colors hover:bg-black/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
           >
             <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-red-600 shadow-2xl ring-4 ring-white/20 transition-transform hover:scale-105 active:scale-95">
               <Play size={30} className="ml-1 text-white" fill="currentColor" />
@@ -401,7 +401,7 @@ const SyncedYouTubePlayer = forwardRef(
           <button
             type="button"
             onClick={onTapToSync ?? undefined}
-            className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-3 bg-black/65 px-6 text-center text-white backdrop-blur-[1px] transition-colors hover:bg-black/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
+            className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-3 bg-neutral-950/85 px-6 text-center text-white transition-colors hover:bg-neutral-900/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
           >
             <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-red-600 shadow-2xl ring-4 ring-white/20 transition-transform hover:scale-105 active:scale-95">
               <MousePointerClick size={30} />

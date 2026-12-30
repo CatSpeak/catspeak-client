@@ -8,6 +8,7 @@ import {
   SESSION_SCOPE,
   extractConflictDetails,
   extractConflictMessage,
+  localSessionToUtcPayload,
   normalizeSession,
 } from "./sessionModalUtils"
 
@@ -64,12 +65,16 @@ const EditClassSessionModal = ({ open, onClose, classId, session }) => {
     setError("")
     setConflict(null)
     try {
-      await updateSession({
-        classId,
-        sessionId: normalized.id,
+      const utcPayload = localSessionToUtcPayload(
         date,
         startTime,
         endTime,
+        normalized.timeZone,
+      )
+      await updateSession({
+        classId,
+        sessionId: normalized.id,
+        ...utcPayload,
         scope,
       }).unwrap()
       toast.success(labels.editSuccess || "Cập nhật buổi học thành công!")

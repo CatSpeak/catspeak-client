@@ -1,8 +1,8 @@
 import { useRef, useEffect, useMemo } from "react"
+import { motion as Motion } from "framer-motion"
 import { Track } from "livekit-client"
 import { useIsSpeaking } from "@livekit/components-react"
 import { MonitorUp, MicOff, VideoOff, Hand } from "lucide-react"
-import { motion } from "framer-motion"
 import Avatar from "@/shared/components/ui/Avatar"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUtils"
@@ -70,18 +70,10 @@ const DominantVideo = ({ participant }) => {
           style={{ background: theme.bg }}
         >
           {avatarUrl && (
-            <>
-              <div className="absolute inset-0 z-0 bg-neutral-900" />
-              <img
-                src={avatarUrl}
-                alt=""
-                className="absolute inset-0 z-0 h-full w-full object-cover blur-[40px] scale-125 opacity-60"
-                onError={(e) => {
-                  e.target.style.display = "none"
-                  e.target.previousSibling.style.display = "none"
-                }}
-              />
-            </>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-0 bg-gradient-to-br from-neutral-700 via-neutral-900 to-black"
+            />
           )}
           <div
             className={`${avatarUrl ? "relative z-10" : ""} flex items-center justify-center`}
@@ -120,8 +112,8 @@ const DominantVideo = ({ participant }) => {
 
         {/* Raised Hand Icon — compact so it never overlaps the name pill */}
         {isHandRaised && (
-          <div className="ml-1 flex shrink-0 h-7 w-7 items-center justify-center rounded-full bg-yellow-500/90 text-white shadow-md backdrop-blur-sm pointer-events-auto">
-            <motion.div
+          <div className="ml-1 flex shrink-0 h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-neutral-950/85 text-white shadow-md pointer-events-auto">
+            <Motion.div
               animate={{ rotate: [0, 20, -10, 20, -10, 0] }}
               transition={{
                 repeat: Infinity,
@@ -133,7 +125,7 @@ const DominantVideo = ({ participant }) => {
               className="flex flex-shrink-0 items-center justify-center"
             >
               <Hand size={14} />
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </div>

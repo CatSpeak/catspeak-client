@@ -1,17 +1,27 @@
-import { useState, useEffect, useRef } from "react"
-import { MonitorUp, Maximize, Minimize, Volume2, VolumeX, Pencil } from "lucide-react"
+import React, { useState, useEffect, useRef } from "react"
+import {
+  MonitorUp,
+  Maximize,
+  Maximize2,
+  Minimize,
+  Volume2,
+  VolumeX,
+  Pencil,
+  Film,
+  Presentation,
+} from "lucide-react"
 import Slider from "@/shared/components/ui/Slider"
 
 import { Track } from "livekit-client"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useMeetingMediaControls } from "@/features/video-call/hooks/useMeetingMediaControls"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
-import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
-import { useGetRoomCoHostQuery, useGetRoomStateQuery } from "@/store/api/roomsApi"
-import {
-  CO_HOST_PERMISSIONS,
-  normalizeCoHost,
-} from "@/features/co-host/constants"
+import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
+import NetworkQualityBadge from "./NetworkQualityBadge"
+import FullscreenMediaControls from "./FullscreenMediaControls"
+import { CO_HOST_PERMISSIONS } from "@/features/co-host/constants"
 import { useScreenAnnotation } from "@/features/video-call/hooks/useScreenAnnotation"
 import { useDesktopOverlay } from "@/features/video-call/hooks/useDesktopOverlay"
 import { shouldHideInAppCanvas } from "@/features/video-call/utils/desktopOverlay"
@@ -30,7 +40,7 @@ import AnnotationToolbar from "./annotation/AnnotationToolbar"
  * `readOnly` is the default so grid/sidebar/PiP copies can show annotations
  * but never take pointer input; the spotlight pass sets it to false.
  *
- * @param {{ trackRef: import('@livekit/components-react').TrackReferenceOrPlaceholder, presenterDisplayName: string, isLocal: boolean, readOnly?: boolean }} props
+ * @param {{ trackRef: import('@livekit/components-react').TrackReferenceOrPlaceholder, presenterDisplayName: string, isLocal: boolean, readOnly?: boolean, onExpandFocus?: (() => void) | null }} props
  */
 const ScreenShareTile = ({
   trackRef,
@@ -38,12 +48,59 @@ const ScreenShareTile = ({
   isLocal,
   onClick,
   readOnly = true,
+  onExpandFocus = null,
 }) => {
   const containerRef = useRef(null)
   const videoRef = useRef(null)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false)
+  const [isCssFullscreen, setIsCssFullscreen] = useState(false)
+  const isFullscreen = isNativeFullscreen || isCssFullscreen
+  const effectiveReadOnly = readOnly && !isFullscreen
   const [isHovered, setIsHovered] = useState(false)
+  const [isAdjustingVolume, setIsAdjustingVolume] = useState(false)
+  const [isVolumePopoverOpen, setIsVolumePopoverOpen] = useState(false)
   const [isAnnotating, setIsAnnotating] = useState(false)
+  const [tileWidth, setTileWidth] = useState(0)
+  const skipAnnotation =
+    effectiveReadOnly && tileWidth > 0 && tileWidth < 320
+  const volumeControlRef = useRef(null)
+  const isMobile = useMediaQuery("(max-width: 767px)")
+  const hasRoomForSlider = tileWidth >= 460
+  const hasRoomForLabelText = tileWidth === 0 || tileWidth >= 260
+  const showVolumePopover = !hasRoomForSlider && isVolumePopoverOpen
+
+  useEffect(() => {
+    if (!showVolumePopover) return
+    const handlePointerDown = (e) => {
+      if (!volumeControlRef.current?.contains(e.target)) {
+        setIsVolumePopoverOpen(false)
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [showVolumePopover])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    setTileWidth(el.clientWidth)
+    const observer = new ResizeObserver(([entry]) => {
+      setTileWidth(entry.contentRect.width)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!isAdjustingVolume) return
+    const stopAdjusting = () => setIsAdjustingVolume(false)
+    window.addEventListener("pointerup", stopAdjusting)
+    window.addEventListener("pointercancel", stopAdjusting)
+    return () => {
+      window.removeEventListener("pointerup", stopAdjusting)
+      window.removeEventListener("pointercancel", stopAdjusting)
+    }
+  }, [isAdjustingVolume])
   const [annotationTool, setAnnotationTool] = useState("mouse")
   const [annotationColor, setAnnotationColor] = useState(ANNOTATION_COLORS[0])
   const [annotationWidth, setAnnotationWidth] = useState(ANNOTATION_WIDTHS[1])
@@ -54,22 +111,16 @@ const ScreenShareTile = ({
     room,
     lkRoom,
     user,
-    isHost: isHostFromContext,
     isPiP,
-    id: roomId,
     screenShareSelection,
+    screenShareVideoMode = false,
+    setScreenShareVideoMode,
   } = useGlobalVideoCall()
-  const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
-
-  const { data: coHostData } = useGetRoomCoHostQuery(roomId, {
-    skip: !roomId,
-  })
-  const coHost = normalizeCoHost(coHostData)
-  // Ticket 04: the annotation policy arrives with the join snapshot and is
-  // patched in place by the SignalR RoomSettingsChanged handler.
-  const { data: roomStateData } = useGetRoomStateQuery(roomId, {
-    skip: !roomId,
-  })
+  const mediaControls = useMeetingMediaControls()
+  const { isHost, coHost, roomStateData } = mediaControls
+  const presenterQuality = useParticipantConnectionQuality(participant)
+  const isPresenterDegraded =
+    presenterQuality === "poor" || presenterQuality === "lost"
   const screenTrackSid = trackRef?.publication?.trackSid ?? null
   const isPresenter = Boolean(participant?.isLocal)
   const allowAnnotation = resolveAllowAnnotation(roomStateData)
@@ -87,16 +138,13 @@ const ScreenShareTile = ({
   const annotation = useScreenAnnotation({
     room: lkRoom,
     screenTrackSid,
-    enabled: !trackRef?.isMockScreen,
+    enabled: !skipAnnotation,
     isPrimary: !readOnly,
     isHost,
     isPresenter,
     coHost,
     accountId: user?.accountId,
-    authorName:
-      user?.fullName ||
-      user?.username ||
-      "Guest",
+    authorName: user?.fullName || user?.username || "Guest",
     allowAnnotation,
     moderatorAccountIds,
   })
@@ -109,8 +157,7 @@ const ScreenShareTile = ({
     annotation,
     trackSid: screenTrackSid,
     isPresenter: isPresenter && !readOnly,
-    isShareActive:
-      isPresenter && !readOnly && Boolean(screenTrackSid) && !trackRef?.isMockScreen,
+    isShareActive: isPresenter && !readOnly && Boolean(screenTrackSid),
     selection: screenShareSelection,
     tool: annotationTool,
     color: annotationColor,
@@ -132,7 +179,6 @@ const ScreenShareTile = ({
     isLocalPresenter: isPresenter,
     isFullDisplay: screenShareSelection?.isFullDisplay === true,
     trackSid: screenTrackSid,
-    isMock: trackRef?.isMockScreen === true,
   })
 
   // Volume state (0 to 1)
@@ -185,29 +231,67 @@ const ScreenShareTile = ({
     }
   }
 
-  // Handle Fullscreen
+  // Handle Fullscreen (with landscape lock attempt & CSS fallback for iOS Safari)
+  const enterFullscreen = () => {
+    const el = containerRef.current
+    setIsHovered(true)
+    scheduleAutoHide()
+
+    if (el?.requestFullscreen) {
+      el.requestFullscreen()
+        .then(() => {
+          if (isMobile) {
+            window.screen?.orientation?.lock?.("landscape")?.catch(() => {})
+          }
+        })
+        .catch(() => {
+          setIsCssFullscreen(true)
+        })
+    } else {
+      setIsCssFullscreen(true)
+    }
+  }
+
+  const exitFullscreen = () => {
+    window.screen?.orientation?.unlock?.()
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {})
+    }
+    setIsCssFullscreen(false)
+    if (readOnly) {
+      setIsAnnotating(false)
+      setAnnotationTool("mouse")
+    }
+  }
+
   const toggleFullscreen = (e) => {
     e.stopPropagation()
-    if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen().catch((err) => {
-        console.error("Error attempting to enable fullscreen:", err)
-      })
+    if (!isFullscreen) {
+      enterFullscreen()
     } else {
-      document.exitFullscreen()
+      exitFullscreen()
     }
   }
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement)
+      const active = document.fullscreenElement === containerRef.current
+      setIsNativeFullscreen(active)
+      if (!active) {
+        window.screen?.orientation?.unlock?.()
+        if (readOnly) {
+          setIsAnnotating(false)
+          setAnnotationTool("mouse")
+        }
+      }
     }
     document.addEventListener("fullscreenchange", handleFullscreenChange)
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange)
-  }, [])
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFullscreenChange)
+  }, [readOnly])
 
   // Auto-hide controls logic
-  const handleMouseMove = () => {
-    setIsHovered(true)
+  const scheduleAutoHide = () => {
     if (idleTimerRef.current) {
       clearTimeout(idleTimerRef.current)
     }
@@ -216,11 +300,35 @@ const ScreenShareTile = ({
     }, 2500)
   }
 
+  const handleMouseMove = () => {
+    if (isMobile) return
+    setIsHovered(true)
+    scheduleAutoHide()
+  }
+
   const handleMouseLeave = () => {
     setIsHovered(false)
     if (idleTimerRef.current) {
       clearTimeout(idleTimerRef.current)
     }
+  }
+
+  const handleTileClick = (e) => {
+    if (isMobile && !isPiP) {
+      if (!isFullscreen) {
+        e.stopPropagation()
+        enterFullscreen()
+        return
+      }
+      setIsHovered((prev) => {
+        const next = !prev
+        if (idleTimerRef.current) clearTimeout(idleTimerRef.current)
+        if (next) scheduleAutoHide()
+        return next
+      })
+      return
+    }
+    onClick?.(e)
   }
 
   useEffect(() => {
@@ -246,9 +354,18 @@ const ScreenShareTile = ({
   const { t } = useLanguage()
 
   const labelText = isLocal
-    ? t.rooms.videoCall.screenShareLabelYou?.replaceAll("{{name}}", () => presenterDisplayName) || `${presenterDisplayName}'s screen (You)`
-    : t.rooms.videoCall.screenShareLabel?.replaceAll("{{name}}", () => presenterDisplayName) || `${presenterDisplayName}'s screen`
+    ? t.rooms.videoCall.screenShareLabelYou?.replaceAll(
+        "{{name}}",
+        () => presenterDisplayName,
+      ) || `${presenterDisplayName}'s screen (You)`
+    : t.rooms.videoCall.screenShareLabel?.replaceAll(
+        "{{name}}",
+        () => presenterDisplayName,
+      ) || `${presenterDisplayName}'s screen`
   const annotationCopy = t.rooms?.videoCall?.annotation ?? {}
+  const expandFocusLabel =
+    t?.rooms?.videoCall?.changeLayout?.expandScreenShare ||
+    "Phóng to màn hình chia sẻ"
 
   const isMuted = volume <= 0.001
 
@@ -265,44 +382,35 @@ const ScreenShareTile = ({
   }
 
   const canShowAnnotationButton =
-    !readOnly &&
-    !isPiP &&
-    !trackRef?.isMockScreen &&
-    annotation.canAnnotate
+    !effectiveReadOnly && !isPiP && annotation.canAnnotate
 
   return (
     <div
       ref={containerRef}
-      onClick={onClick}
-      onMouseEnter={() => setIsHovered(true)}
+      onClick={handleTileClick}
+      onMouseEnter={() => {
+        if (!isMobile) setIsHovered(true)
+      }}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-neutral-900 shadow-sm ${
-        isFullscreen ? "" : "rounded-xl border border-border dark:border-darkBorder"
+      className={`flex items-center justify-center overflow-hidden bg-neutral-900 shadow-sm ${
+        isCssFullscreen
+          ? "fixed inset-0 z-50 h-screen w-screen"
+          : "relative h-full w-full"
+      } ${
+        isFullscreen
+          ? ""
+          : "rounded-xl border border-border dark:border-darkBorder"
       } ${!isHovered && isFullscreen ? "cursor-none" : onClick ? "cursor-pointer" : ""}`}
     >
-      {trackRef?.isMockScreen ? (
-        <div className="h-full w-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-950 via-slate-900 to-indigo-950 p-6 text-white text-center border border-white/10 select-none">
-          <div className="w-16 h-16 rounded-xl bg-indigo-600/30 flex items-center justify-center text-indigo-400 mb-3 border border-indigo-500/30 shadow-lg animate-pulse">
-            <MonitorUp size={32} />
-          </div>
-          <h3 className="font-semibold text-base text-neutral-200">
-            {labelText}
-          </h3>
-          <p className="text-xs text-neutral-400 mt-1 max-w-sm">
-            Màn hình trình chiếu demo (Mock Screen Share)
-          </p>
-        </div>
-      ) : (
-        <video
-          autoPlay
-          playsInline
-          muted
-          disablePictureInPicture
-          ref={videoRef}
-          className="h-full w-full object-contain"
-        />
-      )}
+      <video
+        autoPlay
+        playsInline
+        muted
+        disablePictureInPicture
+        ref={videoRef}
+        className="h-full w-full object-contain"
+      />
 
       {/*
        * Double-stroke prevention: while this machine presents a full display,
@@ -310,7 +418,7 @@ const ScreenShareTile = ({
        * content-protected, so the captured screen contains neither the native
        * strokes nor a second baked-in copy of the DataChannel vector layer.
        */}
-      {!trackRef?.isMockScreen && !hideLocalFullDisplayCanvas && (
+      {!hideLocalFullDisplayCanvas && !skipAnnotation && (
         <AnnotationCanvas
           containerRef={containerRef}
           videoRef={videoRef}
@@ -318,7 +426,7 @@ const ScreenShareTile = ({
           liveStrokes={annotation.liveStrokes}
           draftShape={annotation.draftShape}
           lasers={annotation.lasers}
-          readOnly={readOnly}
+          readOnly={effectiveReadOnly}
           canAnnotate={annotation.canAnnotate}
           tool={annotationTool}
           color={annotationColor}
@@ -336,11 +444,31 @@ const ScreenShareTile = ({
         />
       )}
 
+      {isPresenterDegraded && !isPiP && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="presenter-weak-network-badge"
+          className="pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-neutral-950/85 px-2.5 py-1 text-[11px] font-medium text-amber-200"
+        >
+          <NetworkQualityBadge
+            quality={presenterQuality}
+            participantName={presenterDisplayName}
+          />
+          <span>
+            {(
+              t.rooms?.videoCall?.network?.presenterWeak ||
+              "{{name}}'s connection is weak"
+            ).replace("{{name}}", presenterDisplayName)}
+          </span>
+        </div>
+      )}
+
       {desktopOverlay.active && (
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition-opacity duration-300 ${
+          className={`pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-neutral-950/85 px-2.5 py-1 text-[11px] font-semibold text-white ${
             isHovered ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -364,10 +492,28 @@ const ScreenShareTile = ({
         </div>
       )}
 
+      {typeof onExpandFocus === "function" && !isPiP && !isFullscreen && (
+        <button
+          type="button"
+          data-testid="screenshare-expand-focus"
+          onClick={(e) => {
+            e.stopPropagation()
+            onExpandFocus()
+          }}
+          aria-label={expandFocusLabel}
+          title={expandFocusLabel}
+          className={`pointer-events-auto absolute right-2 top-2 z-20 inline-flex h-10 min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border border-white/15 bg-neutral-900/90 text-xs font-medium text-white shadow-sm transition-colors hover:bg-neutral-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+            hasRoomForLabelText ? "px-3" : "w-10 px-0"
+          }`}
+        >
+          <Maximize2 size={15} aria-hidden="true" />
+          {hasRoomForLabelText && <span>{expandFocusLabel}</span>}
+        </button>
+      )}
+
       {desktopOverlay.suppressed &&
         isPresenter &&
-        screenShareSelection?.isFullDisplay === true &&
-        !trackRef?.isMockScreen && (
+        screenShareSelection?.isFullDisplay === true && (
           <button
             type="button"
             onClick={(event) => {
@@ -375,91 +521,223 @@ const ScreenShareTile = ({
               desktopOverlay.reopen()
             }}
             title={
-              annotationCopy.reopenOverlay ||
-              "Reopen full-screen annotation"
+              annotationCopy.reopenOverlay || "Reopen full-screen annotation"
             }
-            className="pointer-events-auto absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+            className="pointer-events-auto absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-neutral-950/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-neutral-900/95"
           >
             <MonitorUp size={13} />
             <span>
-              {annotationCopy.reopenOverlay ||
-                "Reopen full-screen annotation"}
+              {annotationCopy.reopenOverlay || "Reopen full-screen annotation"}
             </span>
           </button>
         )}
 
       {/* Control Overlay */}
       <div
-        className={`absolute bottom-2 left-2 right-2 z-20 flex items-center justify-between gap-1 transition-opacity duration-300 pointer-events-none ${
-          isHovered ? "opacity-100" : "opacity-0"
+        className={`absolute bottom-2 left-2 right-2 z-20 flex items-center justify-between gap-2 pointer-events-none focus-within:opacity-100 ${
+          (!isMobile || isFullscreen) &&
+          (isHovered || isAdjustingVolume || showVolumePopover)
+            ? "opacity-100"
+            : "opacity-0"
         }`}
       >
-        <div 
-          className="flex min-w-0 items-center gap-2 pointer-events-auto"
+        <div
+          className="flex min-w-0 flex-1 items-center gap-2 pointer-events-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex max-w-[90%] items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-white backdrop-blur-sm">
+          <div
+            className={`flex h-10 min-w-0 max-w-full items-center rounded-full border border-white/15 bg-neutral-950/85 text-white ${
+              hasRoomForLabelText ? "gap-2 px-4" : "w-10 justify-center px-0"
+            }`}
+          >
             <div className="flex flex-shrink-0 items-center gap-1">
-              <MonitorUp size={16} />
+              <MonitorUp size={18} />
             </div>
-            <div className="min-w-0 truncate font-medium text-sm">
-              {labelText}
-            </div>
+            {hasRoomForLabelText && (
+              <div className="min-w-0 truncate font-medium text-sm">
+                {labelText}
+              </div>
+            )}
           </div>
 
-          {!isLocal && (
-            <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-white backdrop-blur-sm">
-              <button onClick={handleToggleMute} className="shrink-0 hover:text-gray-300 transition-colors">
-                {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          {isLocal &&
+            !isPiP &&
+            typeof setScreenShareVideoMode === "function" && (
+              <button
+                type="button"
+                data-testid="screen-share-video-mode-toggle"
+                aria-pressed={Boolean(screenShareVideoMode)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setScreenShareVideoMode(!screenShareVideoMode)
+                }}
+                title={
+                  screenShareVideoMode
+                    ? t.rooms?.videoCall?.screenShareMode?.videoTooltip ||
+                      "Video mode (15 fps smooth motion)"
+                    : t.rooms?.videoCall?.screenShareMode?.slidesTooltip ||
+                      "Slides mode (8 fps crisp text)"
+                }
+                aria-label={
+                  screenShareVideoMode
+                    ? t.rooms?.videoCall?.screenShareMode?.videoLabel ||
+                      "Video (15 fps)"
+                    : t.rooms?.videoCall?.screenShareMode?.slidesLabel ||
+                      "Slides (8 fps)"
+                }
+                className={`inline-flex h-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/15 px-3 text-xs font-medium text-white transition-colors cursor-pointer ${
+                  screenShareVideoMode
+                    ? "bg-cath-red-600/90 hover:bg-cath-red-700"
+                    : "bg-neutral-950/85 hover:bg-neutral-900/95"
+                }`}
+              >
+                {screenShareVideoMode ? (
+                  <Film size={15} aria-hidden="true" />
+                ) : (
+                  <Presentation size={15} aria-hidden="true" />
+                )}
+                {hasRoomForLabelText && (
+                  <span>
+                    {screenShareVideoMode
+                      ? t.rooms?.videoCall?.screenShareMode?.videoLabel ||
+                        "Video (15 fps)"
+                      : t.rooms?.videoCall?.screenShareMode?.slidesLabel ||
+                        "Slides (8 fps)"}
+                  </span>
+                )}
               </button>
-              <div className="hidden w-16 md:block md:w-24">
-                <Slider
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  onChange={handleVolumeChange}
-                  className="!h-1.5"
-                />
+            )}
+
+          {!isLocal && (
+            <div ref={volumeControlRef} className="relative shrink-0">
+              {showVolumePopover && (
+                <div className="absolute bottom-full left-1/2 mb-2 flex w-10 -translate-x-1/2 flex-col items-center gap-3 rounded-full border border-white/15 bg-neutral-900/95 py-4 text-white">
+                  <span className="text-xs font-medium tabular-nums">
+                    {Math.round(volume * 100)}%
+                  </span>
+                  <div className="flex h-24 w-10 items-center justify-center">
+                    <div className="w-24 shrink-0 -rotate-90">
+                      <Slider
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={volume}
+                        onChange={handleVolumeChange}
+                        onPointerDown={() => setIsAdjustingVolume(true)}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    aria-label={isMuted ? "Unmute" : "Mute"}
+                    className="shrink-0 hover:text-gray-300"
+                  >
+                    {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                  </button>
+                </div>
+              )}
+
+              <div
+                className={`flex h-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-neutral-950/85 text-white ${
+                  hasRoomForSlider ? "gap-3 px-4" : "w-10 px-0"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (hasRoomForSlider) {
+                      handleToggleMute(e)
+                    } else {
+                      e.stopPropagation()
+                      setIsVolumePopoverOpen((prev) => !prev)
+                    }
+                  }}
+                  aria-label={
+                    hasRoomForSlider
+                      ? isMuted
+                        ? "Unmute"
+                        : "Mute"
+                      : "Volume"
+                  }
+                  aria-expanded={
+                    hasRoomForSlider ? undefined : isVolumePopoverOpen
+                  }
+                  className={`flex shrink-0 items-center justify-center hover:text-gray-300 ${
+                    hasRoomForSlider ? "" : "h-full w-full"
+                  }`}
+                >
+                  {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                </button>
+                {hasRoomForSlider && (
+                  <>
+                    <div className="w-16 md:w-24">
+                      <Slider
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={volume}
+                        onChange={handleVolumeChange}
+                        onPointerDown={() => setIsAdjustingVolume(true)}
+                      />
+                    </div>
+                    <span className="w-8 shrink-0 text-xs font-medium">
+                      {Math.round(volume * 100)}%
+                    </span>
+                  </>
+                )}
               </div>
-              <span className="hidden w-8 shrink-0 text-xs font-medium md:block">{Math.round(volume * 100)}%</span>
             </div>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div
+          className="flex shrink-0 items-center gap-2 pointer-events-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isFullscreen && !isPiP && (
+            <FullscreenMediaControls
+              mediaControls={mediaControls}
+              variant="overlay"
+            />
+          )}
+
           {canShowAnnotationButton && (
             <button
               type="button"
               onClick={toggleAnnotation}
               aria-pressed={isAnnotating}
               title={annotationCopy.button || "Chú thích"}
-              className={`pointer-events-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors sm:px-3 ${
+              className={`pointer-events-auto flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-white/15 text-sm font-medium text-white ${
+                hasRoomForSlider ? "px-4" : "w-10 px-0"
+              } ${
                 isAnnotating
                   ? "bg-cath-red-700 hover:bg-cath-red-800"
-                  : "bg-black/40 hover:bg-black/60"
+                  : "bg-neutral-950/85 hover:bg-neutral-900/95"
               }`}
             >
-              <Pencil size={16} />
-              <span className="hidden sm:inline">
-                {annotationCopy.button || "Chú thích"}
-              </span>
+              <Pencil size={18} />
+              {hasRoomForSlider && (
+                <span>{annotationCopy.button || "Chú thích"}</span>
+              )}
             </button>
           )}
 
           {!isPiP && (
             <button
+              type="button"
               onClick={toggleFullscreen}
-              className="shrink-0 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 backdrop-blur-sm transition-colors pointer-events-auto"
+              className="shrink-0 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-neutral-950/85 text-white hover:bg-neutral-900/95 pointer-events-auto"
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
-              {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+              {isFullscreen ? <Minimize /> : <Maximize />}
             </button>
           )}
         </div>
       </div>
 
-      {isAnnotating && !readOnly && !hideLocalFullDisplayCanvas && (
+      {isAnnotating && !effectiveReadOnly && !hideLocalFullDisplayCanvas && (
         <AnnotationToolbar
           tool={annotationTool}
           color={annotationColor}
@@ -484,4 +762,4 @@ const ScreenShareTile = ({
   )
 }
 
-export default ScreenShareTile
+export default React.memo(ScreenShareTile)

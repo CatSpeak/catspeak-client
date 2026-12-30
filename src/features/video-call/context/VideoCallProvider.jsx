@@ -9,7 +9,7 @@ import { useGetUserProfileQuery } from "@/store/api/userApi"
 import { useGetLivekitTokenMutation } from "@/store/api/livekitApi"
 import {
   useGetRoomByIdQuery,
-  WaitingScreen,
+  RoomLobbyScreen,
   useMediaPreview,
   useDeviceSelection,
 } from "@/features/rooms"
@@ -43,10 +43,15 @@ import VideoCallLoading from "../components/VideoCallLoading"
 import RoomNotFoundScreen from "../components/RoomNotFoundScreen"
 import PasswordScreen from "../components/PasswordScreen"
 import CallEndedScreen from "../components/CallEndedScreen"
-import { PreJoinWaitingGate } from "../components/waiting/WaitingScreen"
+import { PreJoinWaitingGate } from "../components/waiting/PreJoinWaitingGate"
 import VideoCallErrorBoundary from "@/shared/components/VideoCallErrorBoundary"
 import { isRoomExpired } from "@/shared/utils/dateUtils"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
+import {
+  extractEgressProfileFromJwt,
+  normalizeEgressProfile,
+  normalizeMediaFlags,
+} from "@/features/video-call/utils/callPolicy"
 import { useGlobalVideoCall } from "./videoCallContext"
 
 const formatRoomFull = (template, max) =>
@@ -56,7 +61,7 @@ const formatRoomFull = (template, max) =>
  * Phases:
  *  - "verifying"         : Checking if user has access to a private room
  *  - "password-required" : Private room, no grant — user must enter password
- *  - "waiting"           : Room loaded, showing WaitingScreen with media preview
+ *  - "waiting"           : Room loaded, showing RoomLobbyScreen with media preview
  *  - "joining"           : User clicked "Join Now", fetching LiveKit token
  *  - "in-call"           : Token acquired, delegated to GlobalVideoCallProvider
  */
@@ -278,6 +283,18 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     location.state?.sessionId ||
       new URLSearchParams(location.search).get("sessionId") ||
       null,
+  )
+  const learningPathEgressProfileRef = useRef(
+    location.state?.egressProfile ?? location.state?.egress_profile ?? null,
+  )
+  const learningPathHighQualityRef = useRef(
+    location.state?.highQuality ?? location.state?.high_quality ?? null,
+  )
+  const learningPathMediaFlagsRef = useRef(
+    location.state?.mediaFlags ?? location.state?.media_flags ?? null,
+  )
+  const learningPathTelemetryConfigRef = useRef(
+    location.state?.telemetryConfig ?? location.state?.telemetry_config ?? null,
   )
 
   // RC-08: signed invite links and legacy passwords must never stay in the
@@ -668,6 +685,8 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         activeSubSessionName,
         egressProfile,
         highQuality,
+        rawMediaFlags,
+        rawTelemetryConfig,
         roomState,
         tokenRoomId
 
@@ -684,6 +703,18 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         activeSubSessionName = tokenRes?.activeSubSessionName
         egressProfile = tokenRes?.egressProfile ?? tokenRes?.egress_profile
         highQuality = tokenRes?.highQuality ?? tokenRes?.high_quality
+        rawMediaFlags =
+          tokenRes?.mediaFlags ??
+          tokenRes?.media_flags ??
+          location.state?.mediaFlags ??
+          location.state?.media_flags ??
+          null
+        rawTelemetryConfig =
+          tokenRes?.telemetryConfig ??
+          tokenRes?.telemetry_config ??
+          location.state?.telemetryConfig ??
+          location.state?.telemetry_config ??
+          null
         // Ticket 02: the class-room gRPC join path now carries the governance
         // snapshot too (as JSON); parse it so class late joiners get the
         // correct media policies immediately, same as the token path.
@@ -719,6 +750,25 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           learningPathSessionIdRef.current ||
           location.state?.sessionId ||
           searchParams.get("sessionId")
+        egressProfile =
+          learningPathEgressProfileRef.current ??
+          location.state?.egressProfile ??
+          location.state?.egress_profile ??
+          searchParams.get("egressProfile")
+        highQuality =
+          learningPathHighQualityRef.current ??
+          location.state?.highQuality ??
+          location.state?.high_quality
+        rawMediaFlags =
+          learningPathMediaFlagsRef.current ??
+          location.state?.mediaFlags ??
+          location.state?.media_flags ??
+          null
+        rawTelemetryConfig =
+          learningPathTelemetryConfigRef.current ??
+          location.state?.telemetryConfig ??
+          location.state?.telemetry_config ??
+          null
       } else {
         // Fetch LiveKit token to validate connectivity and join
         const livekitTokenBody = {
@@ -739,8 +789,11 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
         tokenRoomId = tokenRes?.roomId
         activeSubSessionId = tokenRes?.activeSubSessionId
         activeSubSessionName = tokenRes?.activeSubSessionName
-        egressProfile = tokenRes?.egressProfile
-        highQuality = tokenRes?.highQuality
+        egressProfile = tokenRes?.egressProfile ?? tokenRes?.egress_profile
+        highQuality = tokenRes?.highQuality ?? tokenRes?.high_quality
+        rawMediaFlags = tokenRes?.mediaFlags ?? tokenRes?.media_flags ?? null
+        rawTelemetryConfig =
+          tokenRes?.telemetryConfig ?? tokenRes?.telemetry_config ?? null
         // Ticket 01: seed the RoomState cache from the join snapshot so the
         // correct policy (mic lock etc.) is known immediately, no handshake.
         roomState = tokenRes?.roomState
@@ -749,6 +802,32 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
       if (!token || typeof token !== "string") {
         throw new Error("Invalid LiveKit token received from backend")
       }
+
+      const resolvedEgressProfile = normalizeEgressProfile(
+        egressProfile ??
+          location.state?.egressProfile ??
+          location.state?.egress_profile ??
+          learningPathEgressProfileRef.current ??
+          extractEgressProfileFromJwt(token),
+      )
+      const resolvedHighQuality = Boolean(
+        highQuality ??
+          location.state?.highQuality ??
+          location.state?.high_quality ??
+          learningPathHighQualityRef.current ??
+          false,
+      )
+      const resolvedMediaFlags = normalizeMediaFlags(
+        rawMediaFlags ??
+          location.state?.mediaFlags ??
+          location.state?.media_flags ??
+          null,
+      )
+      const resolvedTelemetryConfig =
+        rawTelemetryConfig ??
+        location.state?.telemetryConfig ??
+        location.state?.telemetry_config ??
+        null
 
       // Defensive fallback: class detail may omit roomId (older payloads), but
       // the join/token response still carries the numeric room id.
@@ -801,8 +880,10 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
           initCamOn: cameraOn,
           isAISession: isAISession || isLearningPathRoom,
           isLearningPath: isLearningPathRoom || location.state?.isLearningPath,
-          egressProfile,
-          highQuality: highQuality ?? false,
+          egressProfile: resolvedEgressProfile,
+          highQuality: resolvedHighQuality,
+          mediaFlags: resolvedMediaFlags,
+          telemetryConfig: resolvedTelemetryConfig,
           country: user?.country,
         }),
       )
@@ -907,7 +988,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     }
   }
 
-  // --- Auto-join for queue-matched users or learning-path users (skip WaitingScreen) ---
+  // --- Auto-join for queue-matched users or learning-path users (skip RoomLobbyScreen) ---
   const autoJoinTriggered = useRef(false)
   const shouldAutoJoin =
     fromQueue ||
@@ -1049,7 +1130,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     return (
       <>
         {switchModal}
-        <WaitingScreen
+        <RoomLobbyScreen
           session={displaySession}
           room={room}
           participantCount={currentParticipantCount}
@@ -1093,7 +1174,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
   }
 
   // ---- PHASE: IN-CALL ----
-  // If Redux indicates the call has ended or was torn down, render WaitingScreen
+  // If Redux indicates the call has ended or was torn down, render RoomLobbyScreen
   // so user can choose to rejoin or exit cleanly.
   if (!isInCall) {
     const displaySession = {
@@ -1107,7 +1188,7 @@ const VideoCallProviderInner = ({ children, roomId, lang, isReconnecting = false
     return (
       <>
         {switchModal}
-        <WaitingScreen
+        <RoomLobbyScreen
           session={displaySession}
           room={room}
           participantCount={currentParticipantCount}

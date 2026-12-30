@@ -4,7 +4,7 @@ import {
   useLocalParticipant,
   useTracks,
 } from "@livekit/components-react"
-import { RoomEvent, Track } from "livekit-client"
+import { RoomEvent, Track, VideoPreset } from "livekit-client"
 import { toast } from "react-hot-toast"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
@@ -21,11 +21,7 @@ import {
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolvePresenterDisplayName } from "@/features/video-call/utils/screenShareTakeover"
-import {
-  EGRESS_PROFILE_FULL,
-  resolveCallPolicy,
-} from "@/features/video-call/utils/callPolicy"
-import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
+import { resolveScreenShareProfile } from "@/features/video-call/utils/callPolicy"
 import { extractParticipantAccountId } from "@/features/video-call/utils/moderationAuth"
 import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
 
@@ -33,97 +29,19 @@ const FALLBACK_TAKEN_OVER_MESSAGE =
   "{{name}} đã bắt đầu chia sẻ màn hình. Phần chia sẻ của bạn đã tự động dừng."
 
 /**
- * Builds explicit TrackPublishOptions for screen sharing so LiveKit never
- * inherits desktop VP9 SVC defaults (which force L1T3 + contentHint="motion").
- */
-export function buildScreenSharePublishOptions(room, callPolicy) {
-  const roomDefaults = room?.options?.publishDefaults ?? {}
-  const isMobileOrSimulcastOff = roomDefaults.simulcast === false
-
-  let screenShareEncoding
-  let screenShareSimulcastLayers
-  let simulcast
-
-  if (callPolicy?.publish) {
-    const built = buildRoomOptions(callPolicy, {
-      simulcast: !isMobileOrSimulcastOff,
-      isMobile: isMobileOrSimulcastOff,
-    }).publishDefaults
-    screenShareEncoding = built.screenShareEncoding
-    screenShareSimulcastLayers = built.screenShareSimulcastLayers ?? []
-    simulcast =
-      !isMobileOrSimulcastOff && screenShareSimulcastLayers.length > 0
-  } else if (
-    roomDefaults.screenShareEncoding ||
-    Array.isArray(roomDefaults.screenShareSimulcastLayers)
-  ) {
-    screenShareEncoding = roomDefaults.screenShareEncoding
-    screenShareSimulcastLayers = Array.isArray(
-      roomDefaults.screenShareSimulcastLayers,
-    )
-      ? roomDefaults.screenShareSimulcastLayers
-      : []
-    simulcast =
-      !isMobileOrSimulcastOff && screenShareSimulcastLayers.length > 0
-  } else {
-    const fallback = buildRoomOptions(
-      resolveCallPolicy(EGRESS_PROFILE_FULL, false),
-      {
-        simulcast: !isMobileOrSimulcastOff,
-        isMobile: isMobileOrSimulcastOff,
-      },
-    ).publishDefaults
-    screenShareEncoding = fallback.screenShareEncoding
-    screenShareSimulcastLayers = fallback.screenShareSimulcastLayers ?? []
-    simulcast =
-      !isMobileOrSimulcastOff && screenShareSimulcastLayers.length > 0
-  }
-
-  return {
-    videoCodec: "vp8",
-    scalabilityMode: undefined,
-    backupCodec: false,
-    simulcast,
-    screenShareEncoding,
-    screenShareSimulcastLayers,
-  }
-}
-
-/**
  * Encapsulates screen-share state & actions using LiveKit.
  *
  * - Detects active screen shares via useTracks(ScreenShare)
  * - Toggle via room.localParticipant.setScreenShareEnabled()
  */
-// Toggle mock screen share for testing Takeover Modal & Layouts (set to false to disable)
-const ENABLE_MOCK_SCREEN_SHARE = false
-
-const MOCK_SCREEN_TRACKS = ENABLE_MOCK_SCREEN_SHARE
-  ? [
-      {
-        source: Track.Source.ScreenShare,
-        participant: {
-          identity: "mock-presenter-1",
-          name: "Mock Presenter",
-          isLocal: false,
-          metadata: "{}",
-        },
-        publication: {
-          trackSid: "mock-screen-track-1",
-          isMuted: false,
-        },
-        isMockScreen: true,
-      },
-    ]
-  : []
-
 export const useScreenShare = ({
   roomData,
   user,
   isHost,
   coHost = null,
   allowStudentShare = true,
-  callPolicy = null,
+  screenShareVideoMode = false,
+  participantCount = 0,
   t,
 } = {}) => {
   const room = useRoomContext()
@@ -136,14 +54,14 @@ export const useScreenShare = ({
     Track.Source.ScreenShareAudio,
   ])
 
-  // Expose video tracks (hide mock screens if local user starts presenting)
-  const realScreenShareTracks = allScreenShareTracks.filter(
-    (t) => t.source === Track.Source.ScreenShare,
+  // Expose video tracks
+  const screenShareTracks = useMemo(
+    () =>
+      allScreenShareTracks.filter(
+        (t) => t.source === Track.Source.ScreenShare,
+      ),
+    [allScreenShareTracks],
   )
-
-  const screenShareTracks = isScreenShareEnabled
-    ? realScreenShareTracks
-    : [...realScreenShareTracks, ...MOCK_SCREEN_TRACKS]
 
   // Find the first active screen share (legacy support)
   const screenShareTrackRef =
@@ -363,6 +281,41 @@ export const useScreenShare = ({
     }
   }, [desktopBridge])
 
+  const buildScreenShareOptions = useCallback(
+    (requestAudio) => {
+      const profile = resolveScreenShareProfile({
+        screenShareVideoMode,
+        participantCount,
+      })
+
+      const captureOptions = {
+        audio: requestAudio,
+        resolution: profile.resolution,
+        contentHint: profile.contentHint,
+      }
+      // livekit-client v2.18 LocalParticipant.ts:1089-1105 overrides VP9 screen
+      // share scalabilityMode to 'L1T3' and forces contentHint='motion'. Use VP8
+      // with backupCodec disabled and an explicit 540p lower layer so the
+      // 2-layer 1080p+540p simulcast works and slides keep contentHint='detail'.
+      const publishOptions = {
+        videoCodec: profile.videoCodec,
+        backupCodec: profile.backupCodec,
+        screenShareSimulcastLayers: [
+          new VideoPreset(
+            profile.lowerLayer.width,
+            profile.lowerLayer.height,
+            profile.lowerLayer.maxBitrate,
+            profile.lowerLayer.maxFramerate,
+          ),
+        ],
+        screenShareEncoding: { ...profile.encoding },
+        videoEncoding: { ...profile.encoding },
+      }
+      return { captureOptions, publishOptions }
+    },
+    [screenShareVideoMode, participantCount],
+  )
+
   const confirmScreenPicker = useCallback(
     async (source) => {
       if (isStartingScreenShareRef.current) return
@@ -398,13 +351,11 @@ export const useScreenShare = ({
           return
         }
 
-        const publishOptions = buildScreenSharePublishOptions(room, callPolicy)
+        const { captureOptions, publishOptions } =
+          buildScreenShareOptions(requestAudio)
         await room.localParticipant.setScreenShareEnabled(
           true,
-          {
-            audio: requestAudio,
-            contentHint: "detail",
-          },
+          captureOptions,
           publishOptions,
         )
 
@@ -434,7 +385,7 @@ export const useScreenShare = ({
         setIsTogglingScreenShare(false)
       }
     },
-    [desktopBridge, room, callPolicy, sendTakeoverSignal],
+    [buildScreenShareOptions, desktopBridge, room, sendTakeoverSignal],
   )
 
   // Ticket 06 (G7): co-host screen-share capability follows share_screen.
@@ -447,13 +398,10 @@ export const useScreenShare = ({
   const startScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
     try {
-      const publishOptions = buildScreenSharePublishOptions(room, callPolicy)
+      const { captureOptions, publishOptions } = buildScreenShareOptions(true)
       await room.localParticipant.setScreenShareEnabled(
         true,
-        {
-          audio: true,
-          contentHint: "detail",
-        },
+        captureOptions,
         publishOptions,
       )
       const takeoverTarget = pendingTakeoverTargetRef.current
@@ -466,7 +414,7 @@ export const useScreenShare = ({
       setIsTogglingScreenShare(false)
       setShowTakeoverModal(false)
     }
-  }, [room, callPolicy, sendTakeoverSignal])
+  }, [buildScreenShareOptions, room, sendTakeoverSignal])
 
   const stopScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
@@ -565,30 +513,56 @@ export const useScreenShare = ({
     beginScreenShare,
   ])
 
-  return {
-    screenShareOn,
-    screenShareTrackRef, // Keep for backward compatibility/quick access
-    screenShareTracks,   // Expose all tracks
-    presenterId: presenter?.identity ?? null,
-    isLocalScreenShare,
-    isTogglingScreenShare,
-    canShareScreen,
-    toggleScreenShare,
-    presenterDisplayName,
-    showTakeoverModal,
-    setShowTakeoverModal,
-    confirmTakeoverScreenShare,
-    // Desktop picker (ticket 08). Ticket 09 reads the full-display metadata to
-    // decide whether to show the OS overlay.
-    showScreenPicker,
-    screenSources,
-    screenPermission,
-    isLoadingScreenSources,
-    screenPickerError,
-    screenShareSelection,
-    closeScreenPicker,
-    confirmScreenPicker,
-    refreshScreenSources: loadScreenSources,
-    openScreenPermissionSettings,
-  }
+  return useMemo(
+    () => ({
+      screenShareOn,
+      screenShareTrackRef, // Keep for backward compatibility/quick access
+      screenShareTracks,   // Expose all tracks
+      presenterId: presenter?.identity ?? null,
+      isLocalScreenShare,
+      isTogglingScreenShare,
+      canShareScreen,
+      toggleScreenShare,
+      presenterDisplayName,
+      showTakeoverModal,
+      setShowTakeoverModal,
+      confirmTakeoverScreenShare,
+      // Desktop picker (ticket 08). Ticket 09 reads the full-display metadata to
+      // decide whether to show the OS overlay.
+      showScreenPicker,
+      screenSources,
+      screenPermission,
+      isLoadingScreenSources,
+      screenPickerError,
+      screenShareSelection,
+      closeScreenPicker,
+      confirmScreenPicker,
+      refreshScreenSources: loadScreenSources,
+      openScreenPermissionSettings,
+    }),
+    [
+      screenShareOn,
+      screenShareTrackRef,
+      screenShareTracks,
+      presenter,
+      isLocalScreenShare,
+      isTogglingScreenShare,
+      canShareScreen,
+      toggleScreenShare,
+      presenterDisplayName,
+      showTakeoverModal,
+      setShowTakeoverModal,
+      confirmTakeoverScreenShare,
+      showScreenPicker,
+      screenSources,
+      screenPermission,
+      isLoadingScreenSources,
+      screenPickerError,
+      screenShareSelection,
+      closeScreenPicker,
+      confirmScreenPicker,
+      loadScreenSources,
+      openScreenPermissionSettings,
+    ],
+  )
 }

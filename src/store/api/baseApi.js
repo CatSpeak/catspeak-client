@@ -640,6 +640,7 @@ const baseQueryWithReauth = createReauthBaseQuery(
     const lowerUrl = url ? url.toLowerCase() : ""
 
     const isAiRoute =
+      !extraOptions?.coreApi &&
       lowerUrl &&
       (lowerUrl.includes("speaking-stats") ||
         lowerUrl.includes("speaking-analytics") ||
@@ -775,6 +776,8 @@ export const baseApi = createApi({
     "ExploreTeachers",
     "InstructorCompetency",
     "ClassRecordings",
+    "ClassRoomRecordings",
+    "StudentClassRecordings",
     "StudentDashboard",
     "PlacementSession",
     "PlacementResult",

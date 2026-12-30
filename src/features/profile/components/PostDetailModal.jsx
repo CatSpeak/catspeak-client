@@ -58,6 +58,7 @@ const StageMediaDisplay = ({
   position,
   isDragging,
   altText,
+  onClick,
 }) => {
   const [failedUrl, setFailedUrl] = useState(null)
   const rawUrl = media?.mediaUrl || media?.url || ""
@@ -125,8 +126,11 @@ const StageMediaDisplay = ({
         src={resolvedUrl}
         alt={media?.fileName || altText || "Post media"}
         onError={() => setFailedUrl(resolvedUrl)}
+        onClick={onClick}
         draggable={false}
         className={`relative z-10 max-h-full max-w-full object-contain select-none ${
+          onClick ? "cursor-pointer" : ""
+        } ${
           isDragging ? "transition-none" : "transition-transform duration-150 ease-out"
         }`}
         style={{
@@ -628,9 +632,25 @@ const PostDetailModal = ({
                 : ""
             }`}
           >
+            <div
+              className="absolute top-3 left-3 z-30"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <IconButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleRequestClose}
+                aria-label={t.common?.closeDialog || "Đóng"}
+                className="shrink-0 rounded-full border border-white/10 bg-black/60 text-white backdrop-blur-md hover:bg-black/80"
+              >
+                <X className="h-5 w-5" />
+              </IconButton>
+            </div>
+
             {/* Top-left: Media counter */}
             {stageMedia.length > 1 && (
-              <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+              <div className="absolute top-3 left-16 z-30 flex items-center gap-2">
                 <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
                   {safeMediaIndex + 1} / {stageMedia.length}
                 </span>
@@ -726,6 +746,7 @@ const PostDetailModal = ({
               position={position}
               isDragging={isDragging}
               altText={displayTitle}
+              onClick={sharedPost ? handleOpenOriginalPost : undefined}
             />
           </div>
         )}
@@ -739,39 +760,43 @@ const PostDetailModal = ({
           }
         >
           {/* Window Header Bar */}
-          <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 dark:border-[#2E2E2E]">
-            {!isRootView ? (
-              <button
-                type="button"
-                onClick={handleBackToSharedPost}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-cath-red-700 transition hover:bg-rose-50 dark:text-red-400 dark:hover:bg-red-950/30"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>
-                  {language === "vi"
-                    ? "Quay lại bài chia sẻ"
-                    : "Back to shared post"}
-                </span>
-              </button>
-            ) : (
-              <h2 className="truncate text-sm font-bold text-slate-900 dark:text-white sm:text-base">
-                {modalWindowTitle}
-              </h2>
-            )}
+          {(!hasStageMedia || !isRootView) && (
+            <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 dark:border-[#2E2E2E]">
+              {!isRootView ? (
+                <button
+                  type="button"
+                  onClick={handleBackToSharedPost}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-cath-red-700 transition hover:bg-rose-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>
+                    {language === "vi"
+                      ? "Quay lại bài chia sẻ"
+                      : "Back to shared post"}
+                  </span>
+                </button>
+              ) : (
+                <h2 className="truncate text-sm font-bold text-slate-900 dark:text-white sm:text-base">
+                  {modalWindowTitle}
+                </h2>
+              )}
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <IconButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleRequestClose}
-                aria-label={t.common?.closeDialog || "Đóng"}
-                className="shrink-0"
-              >
-                <X className="h-5 w-5" />
-              </IconButton>
+              {!hasStageMedia && (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleRequestClose}
+                    aria-label={t.common?.closeDialog || "Đóng"}
+                    className="shrink-0"
+                  >
+                    <X className="h-5 w-5" />
+                  </IconButton>
+                </div>
+              )}
             </div>
-          </div>
+          )}
 
           {/* Scrollable Post Content + Comments List + Sticky Bottom Comment Input */}
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3">

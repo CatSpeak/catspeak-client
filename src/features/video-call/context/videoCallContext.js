@@ -1,5 +1,4 @@
 import { createContext, useContext } from "react"
-import { MOCK_PARTICIPANTS } from "@/features/video-call/hooks/useParticipantList"
 
 export const IDLE_VALUE = {
   isInCall: false,
@@ -13,7 +12,7 @@ export const IDLE_VALUE = {
   promptLeaveCall: () => {},
   cancelLeaveCall: () => {},
 
-  participants: MOCK_PARTICIPANTS,
+  participants: [],
   messages: [],
   aiMessages: [],
   addOptimisticAiMessage: () => {},
@@ -40,6 +39,8 @@ export const IDLE_VALUE = {
   setShowChat: () => {},
   showParticipants: false,
   setShowParticipants: () => {},
+  showLayout: false,
+  setShowLayout: () => {},
   showVirtualBackground: false,
   setShowVirtualBackground: () => {},
   showAvatarPicker: false,
@@ -110,12 +111,38 @@ export const IDLE_VALUE = {
   setSpeakingAssistantEnabled: () => {},
   activeChatTab: "room",
   setActiveChatTab: () => {},
-  layoutMode: "grid",
+  layoutMode: "auto",
   setLayoutMode: () => {},
-  maxTiles: 16,
+  maxTiles: 9,
   setMaxTiles: () => {},
   hideEmptyTiles: false,
   setHideEmptyTiles: () => {},
+  reportLayoutSubscriptionState: () => {},
+  apiRoomId: null,
+  uplinkGuard: {
+    tier: 0,
+    rttMs: null,
+    uplinkStatus: "good",
+    downlinkStatus: "good",
+    uplinkNotice: false,
+    cpuConstrained: false,
+    cpuNotice: false,
+    cameraAutoPaused: false,
+    targetEffectMaxDim: null,
+    reEnableCamera: async () => {},
+    dismissCpuNotice: () => {},
+    disableVideoEffects: async () => {},
+  },
+  isDownlinkConstrained: false,
+  tabHiddenPaused: false,
+  isDataSaver: false,
+  setIsDataSaver: () => {},
+  toggleDataSaver: () => {},
+  rejoinExhausted: false,
+  manualRejoin: () => {},
+  screenShareVideoMode: false,
+  setScreenShareVideoMode: () => {},
+  disableVideoEffects: async () => {},
 
   showRoomSettings: false,
   setShowRoomSettings: () => {},
@@ -126,6 +153,10 @@ export const IDLE_VALUE = {
   setJoinLeaveSound: () => {},
   isRecording: false,
   isTogglingRecording: false,
+  hasPersonalRecordPrivilege: true,
+  hasRecordPrivilege: true,
+  isClassExempt: false,
+  recordingStartTime: null,
   handleToggleRecording: () => {},
   showStopModal: false,
   confirmStopRecording: () => {},
@@ -174,9 +205,27 @@ export const IDLE_VALUE = {
 
 export const GlobalVideoCallContext = createContext(IDLE_VALUE)
 
+export const VideoTilePinContext = createContext({
+  pinnedParticipantId: null,
+  setPinnedParticipantId: null,
+  togglePinParticipant: null,
+  pausedCameraIds: null,
+  pauseReason: null,
+})
+
 export const useGlobalVideoCall = () => {
   const ctx = useContext(GlobalVideoCallContext)
   return ctx || IDLE_VALUE
 }
 
 export { GlobalVideoCallContext as VideoCallContext }
+
+export {
+  CallUplinkStatsContext,
+  useCallUplinkStats,
+  CallActivityContext,
+  useCallActivity,
+  useActiveSpeakerIds,
+  SessionCountdownContext,
+  useSessionCountdown,
+} from "./videoCallHotContexts"

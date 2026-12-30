@@ -36,7 +36,7 @@ const clockwise = ["learningResources", "exploreCourses", "aiTutor", "workspace"
 
 export function dockRooms(options) {
   return dockNavGroups.flatMap(group => group.items)
-    .filter(item => isNavItemVisible(item, options))
+    .filter(item => clockwise.includes(item.key) && isNavItemVisible(item, options))
     .map(item => item.key)
     .sort((a, b) => clockwise.indexOf(a) - clockwise.indexOf(b))
 }
