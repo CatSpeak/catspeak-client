@@ -1,5 +1,7 @@
 import { RoomEvent } from "livekit-client"
 import { isHumanParticipant } from "../utils/participantIdentity"
+import { isValidScene } from "./registry"
+import { peekProximityVoiceManager } from "./proximity-voice/manager"
 
 export const poseTopic = "catspeak.lobby.pose.v2"
 const encoder = new TextEncoder()
@@ -13,7 +15,7 @@ function decode(bytes) {
     const [seq, scene, x, z, yaw, height, sit, lift, avatar] = packet
     if (!Number.isSafeInteger(seq) || seq < 1) return
     if (packet.length === 2 && (scene === "request" || scene === "leave")) return packet
-    if (!["lobby", "classroom", "studio"].includes(scene)) return
+    if (!isValidScene(scene)) return
     if (packet.length === 3 && x === "hands") return packet
     if (packet.length !== 9 && !(packet.length === 10 && packet[9] === "away")) return
     if (![x, z, yaw, height, sit, lift].every(Number.isFinite)) return
@@ -58,6 +60,7 @@ export function connectPresence(room, render, status, onGesture) {
 
   function remove(peer) {
     peers.delete(peer)
+    peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
     render(peer, null)
   }
 
@@ -95,6 +98,12 @@ export function connectPresence(room, render, status, onGesture) {
     entry.away = pose.at(-1) === "away"
     if (entry.away) pose.pop()
     entry.seen = scene === "leave" ? null : now
+    peekProximityVoiceManager(room)?.setRemotePose(
+      peer,
+      scene === "leave" ? null : scene,
+      scene === "leave" ? null : pose,
+      entry.away,
+    )
     render(peer, scene === current?.[0] ? pose : null)
   }
 
@@ -107,6 +116,7 @@ export function connectPresence(room, render, status, onGesture) {
     connected = false
     status(false)
     for (const peer of peers.keys()) remove(peer)
+    peekProximityVoiceManager(room)?.clearRemotePoses()
   }
 
   function online() {
@@ -126,6 +136,7 @@ export function connectPresence(room, render, status, onGesture) {
     for (const [peer, entry] of peers) {
       if (!entry.away && entry.seen !== null && performance.now() - entry.seen > 15000) {
         entry.seen = null
+        peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
         render(peer, null)
       }
     }
@@ -140,6 +151,7 @@ export function connectPresence(room, render, status, onGesture) {
       if (current && data.every((v, i) => v === current[i])) return
       const entering = current?.[0] !== data[0]
       current = data
+      peekProximityVoiceManager(room)?.setLocalPose(data)
       clearTimeout(finalTimer)
       const now = performance.now()
       if (entering) {

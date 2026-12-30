@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react"
+import { getProximityVoiceManager } from "./proximity-voice/manager"
 
 // A call can outlive the meeting route. Keep the room reference and local camera data for its lifetime.
 const activeVisits = new WeakMap()
@@ -21,6 +22,9 @@ export function useLoungeVisit(room) {
     if (room) {
       if (next) activeVisits.set(room, next)
       else activeVisits.delete(room)
+      getProximityVoiceManager(room)?.setLocalLocation(
+        next ? { mode: "3d", scene: next.scene } : { mode: "2d", scene: null },
+      )
     }
     setVisit(next)
   }, [room, visit])

@@ -128,3 +128,26 @@ it("keeps the local scene available without data grants", () => {
   expect(status).toHaveBeenCalledWith(false)
   expect(publish).toHaveBeenCalledTimes(2)
 })
+
+it("accepts all nine registered scenes and rejects unknown scenes", () => {
+  const allScenes = [
+    "lobby",
+    "classroom",
+    "studio",
+    "catSpeakRoom",
+    "resourcesRoom",
+    "coursesRoom",
+    "aiTutorRoom",
+    "workspaceRoom",
+    "communityRoom",
+  ]
+  let seq = 1
+  for (const scene of allScenes) {
+    session.update([scene, ...pose])
+    receive([seq++, scene, ...pose])
+    expect(render).toHaveBeenLastCalledWith(peer, pose)
+  }
+  render.mockClear()
+  receive([seq++, "unknownRoom", ...pose])
+  expect(render).not.toHaveBeenCalled()
+})

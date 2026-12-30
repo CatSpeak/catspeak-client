@@ -15,6 +15,12 @@ export const scenes = {
   communityRoom: () => import("./world/rooms/communityRoom"),
 }
 
+export const SCENE_IDS = Object.freeze(Object.keys(scenes))
+
+export function isValidScene(scene) {
+  return typeof scene === "string" && Object.hasOwn(scenes, scene)
+}
+
 export function resolveDestination(path, lang) {
   if (!path?.startsWith("/") || hasControlCharacter(path)) return null
   const code = ["en", "vi", "ja", "zh"].includes(lang) ? lang : getCommunityLang()
