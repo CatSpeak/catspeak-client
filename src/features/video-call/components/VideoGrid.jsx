@@ -30,7 +30,7 @@ const NOOP = () => {}
  *  - "spotlight" → PiPLayout
  *  - "sidebar"   → SpotlightLayout when >1 item, else NormalVideoLayout
  */
-const VideoGrid = () => {
+const VideoGrid = ({ children }) => {
   const {
     participants,
     screenShareTracks,
@@ -180,6 +180,8 @@ const VideoGrid = () => {
   )
 
   // ── Khi Game đang chạy: Tự động dùng SpotlightLayout để nhúng Game vào ô chính (trái) ──
+  if (children) return children
+
   if (isGameActive) {
     return (
       <SpotlightLayout

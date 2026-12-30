@@ -32,6 +32,7 @@ const ParticipantItem = React.memo(function ParticipantItem({
   networkQuality,
   isPinned: isPinnedProp,
   showOnlyHand = false,
+  location,
 }) {
   const { t } = useLanguage()
   const {
@@ -253,6 +254,21 @@ const ParticipantItem = React.memo(function ParticipantItem({
                 </span>
               </span>
             )}
+            {location?.mode === "3d" ? (
+              <span
+                title={`3D${location.scene ? ` · ${location.scene}` : ""}`}
+                className="shrink-0 rounded-md bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-px text-[9px] font-semibold text-emerald-700 dark:text-emerald-300"
+              >
+                3D{location.scene ? ` · ${location.scene}` : ""}
+              </span>
+            ) : location?.mode === "2d" ? (
+              <span
+                title="2D"
+                className="shrink-0 rounded-md bg-neutral-100 dark:bg-neutral-800 px-1.5 py-px text-[9px] font-semibold text-neutral-600 dark:text-neutral-300"
+              >
+                2D
+              </span>
+            ) : null}
           </div>
           {statusIconsRow}
         </div>

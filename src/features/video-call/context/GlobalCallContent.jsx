@@ -1755,6 +1755,9 @@ const GlobalCallContent = ({
       try {
         const decoded = new TextDecoder().decode(payload)
         const data = JSON.parse(decoded)
+        // Screen-share takeover is owned and authorized (including Host
+        // Protection) by useScreenShare on this topic.
+        if (data?.action === "SCREEN_SHARE_TAKEOVER") return
         if (
           !isAuthorizedModerationSender({
             participant,

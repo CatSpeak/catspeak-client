@@ -227,6 +227,7 @@ const RoomLobbyScreen = ({
               </PillButton>
             </div>
 
+
             {/* Long wait (> 5s): Progress indicator */}
             {isLongJoining && (
               <div className="w-full mt-3 animate-fadeIn">

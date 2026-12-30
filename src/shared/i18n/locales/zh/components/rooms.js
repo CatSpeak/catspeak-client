@@ -669,6 +669,7 @@ export default {
       takeoverConfirm: "替代共享",
       takeoverMessage: "{{name}} 正在共享屏幕。开始新的屏幕共享将停止 {{name}} 的演示。",
       hostProtected: "主持人正在演示。与会者不能覆盖主持人的演示。",
+      takenOverByOther: "{{name}} 已接管屏幕共享。",
       picker: {
         title: "选择要共享的内容",
         description: "选择一个屏幕或一个窗口。",
@@ -692,6 +693,10 @@ export default {
         windowHint: "共享窗口不会显示全屏覆盖层。",
       },
       error: "屏幕共享失败。",
+    },
+    lounge: {
+      cameraAutoPaused:
+        "已在 3D 空间自动暂停摄像头以节省带宽，您可随时重新开启。",
     },
     annotation: {
       button: "批注",

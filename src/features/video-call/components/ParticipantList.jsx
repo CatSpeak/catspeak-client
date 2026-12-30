@@ -25,6 +25,7 @@ import {
 import { normalizeWaitingQueue } from "./waiting/waitingUtils"
 
 import ParticipantItem from "./ParticipantItem"
+import { useProximityVoice } from "@/features/video-call/lobby/proximity-voice/useProximityVoice"
 
 import AdvancedModerationActions from "./AdvancedModerationActions"
 import InviteParticipantModal from "./InviteParticipantModal"
@@ -71,9 +72,11 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
     apiRoomId: contextApiRoomId,
     id: roomId,
     room,
+    lkRoom,
     user,
     isHost: isHostFromContext,
   } = useVideoCallContext()
+  const { locations: proximityLocations } = useProximityVoice(lkRoom)
   const { pinnedParticipantId } = useContext(VideoTilePinContext) || {}
   const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
 
@@ -468,6 +471,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               coHostAccountId={coHost?.coHostAccountId}
                               isPinned={isParticipantPinned(participant)}
                               showOnlyHand
+                              location={proximityLocations?.[participant.identity]}
                             />
                           </li>
                         ))}
@@ -492,6 +496,7 @@ const ParticipantList = ({ hideTitle, externalPending, onClose }) => {
                               hostAccountId={room?.creatorId}
                               coHostAccountId={coHost?.coHostAccountId}
                               isPinned={isParticipantPinned(participant)}
+                              location={proximityLocations?.[participant.identity]}
                             />
                           </li>
                         ))}

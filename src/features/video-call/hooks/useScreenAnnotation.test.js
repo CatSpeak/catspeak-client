@@ -1,4 +1,8 @@
-import { describe, expect, test } from "vitest"
+// @vitest-environment happy-dom
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
+import { RoomEvent } from "livekit-client"
+import { describe, expect, test, vi } from "vitest"
 
 import {
   ANNOTATION_POINT_BATCH_MS,
@@ -15,14 +19,18 @@ import {
   resetAnnotationStateForTrack,
   resolveAnnotationSenderAuthority,
   resolveSyncRequestResponse,
+  resolveSyncSnapshotTargets,
   shouldFlushPointBatch,
   takeRedoEntry,
   takeUndoEntry,
+  useScreenAnnotation,
 } from "./useScreenAnnotation.js"
 import {
+  ANNOTATION_TOPIC,
   MAX_ANNOTATION_ITEMS,
   MAX_LIVE_STROKES,
   MAX_STROKE_POINTS,
+  SYNC_REQUEST_FALLBACK_MS,
   buildClearPacket,
   buildErasePacket,
   buildLaserMovePacket,
@@ -32,10 +40,12 @@ import {
   buildStrokeEndPacket,
   buildStrokePointPacket,
   buildStrokeStartPacket,
+  buildSyncRequestPacket,
   buildSyncSnapshotChunks,
   buildTextCommitPacket,
   buildUndoPacket,
   createAnnotationSyncBuffers,
+  encodeAnnotationPacket,
 } from "../utils/annotationProtocol.js"
 import { LASER_TTL_MS } from "../utils/annotationRenderer.js"
 
@@ -508,6 +518,57 @@ describe("trusted annotation control packets", () => {
     expect(
       resolveSyncRequestResponse({ isPrimary: true, isHost: false }),
     ).toBe("ignore")
+  })
+
+  test("resolveSyncSnapshotTargets scopes snapshot to requester + remote moderators only", () => {
+    const remoteParticipants = new Map([
+      [
+        "user_1",
+        { identity: "user_1", metadata: JSON.stringify({ accountId: 1 }) },
+      ],
+      [
+        "user_2",
+        { identity: "user_2", metadata: JSON.stringify({ accountId: 2 }) },
+      ],
+      [
+        "user_3",
+        { identity: "user_3", metadata: JSON.stringify({ accountId: 3 }) },
+      ],
+      [
+        "user_50",
+        { identity: "user_50", metadata: JSON.stringify({ accountId: 50 }) },
+      ],
+      [
+        "ext-agent-1-1-a",
+        {
+          identity: "ext-agent-1-1-a",
+          metadata: JSON.stringify({ accountId: 1, is_external_agent: true }),
+        },
+      ],
+    ])
+
+    const targets = resolveSyncSnapshotTargets(
+      { remoteParticipants },
+      "user_50",
+      [1, 2],
+    )
+
+    expect(targets).toEqual(["user_50", "user_1", "user_2"])
+    expect(targets).not.toContain("user_3")
+    expect(targets).not.toContain("ext-agent-1-1-a")
+  })
+
+  test("resolveSyncSnapshotTargets deduplicates when requester is already a moderator", () => {
+    const remoteParticipants = new Map([
+      [
+        "user_1",
+        { identity: "user_1", metadata: JSON.stringify({ accountId: 1 }) },
+      ],
+    ])
+
+    expect(
+      resolveSyncSnapshotTargets({ remoteParticipants }, "user_1", [1]),
+    ).toEqual(["user_1"])
   })
 })
 
@@ -1007,5 +1068,212 @@ describe("laser expiry", () => {
     expect(Object.keys(pruneAnnotationLasers(lasers, 1000 + LASER_TTL_MS + 1))).toEqual([
       "b",
     ])
+  })
+})
+
+describe("sync-req unicast snapshot scoping (hook integration)", () => {
+  function createMockAnnotationRoom(remoteList = []) {
+    const listeners = new Map()
+    const publishData = vi.fn().mockResolvedValue(undefined)
+    const remoteParticipants = new Map(
+      remoteList.map((p) => [p.identity, p]),
+    )
+    return {
+      localParticipant: { identity: "user_10", publishData },
+      remoteParticipants,
+      on(evt, cb) {
+        if (!listeners.has(evt)) listeners.set(evt, new Set())
+        listeners.get(evt).add(cb)
+      },
+      off(evt, cb) {
+        listeners.get(evt)?.delete(cb)
+      },
+      emitAnnotation(packet, participant) {
+        const encoded = encodeAnnotationPacket(packet)
+        for (const cb of listeners.get(RoomEvent.DataReceived) || []) {
+          cb(encoded, participant, undefined, ANNOTATION_TOPIC)
+        }
+      },
+    }
+  }
+
+  test("presenter coalesces simultaneous sync-req packets and unicasts sync-snap only to requesters + moderators", async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    vi.useFakeTimers()
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    const host = {
+      identity: "user_1",
+      metadata: JSON.stringify({ accountId: 1 }),
+    }
+    const learnerA = {
+      identity: "user_50",
+      metadata: JSON.stringify({ accountId: 50 }),
+    }
+    const learnerB = {
+      identity: "user_51",
+      metadata: JSON.stringify({ accountId: 51 }),
+    }
+    const idleLearner = {
+      identity: "user_52",
+      metadata: JSON.stringify({ accountId: 52 }),
+    }
+
+    const room = createMockAnnotationRoom([
+      host,
+      learnerA,
+      learnerB,
+      idleLearner,
+    ])
+
+    function Harness() {
+      useScreenAnnotation({
+        room,
+        screenTrackSid: TRACK,
+        enabled: true,
+        isPrimary: true,
+        isPresenter: true,
+        accountId: 10,
+        authorName: "Presenter",
+        moderatorAccountIds: [1, 10],
+      })
+      return null
+    }
+
+    try {
+      await act(async () => {
+        root.render(React.createElement(Harness))
+      })
+
+      // Seed one committed stroke so buildSyncSnapshotChunks emits a snapshot
+      await act(async () => {
+        room.emitAnnotation(
+          buildStrokeEndPacket({ trackSid: TRACK, item: makeItem("s1", "1") }),
+          host,
+        )
+      })
+      room.localParticipant.publishData.mockClear()
+
+      await act(async () => {
+        room.emitAnnotation(
+          buildSyncRequestPacket({ trackSid: TRACK, requesterId: "50" }),
+          learnerA,
+        )
+        room.emitAnnotation(
+          buildSyncRequestPacket({ trackSid: TRACK, requesterId: "51" }),
+          learnerB,
+        )
+      })
+
+      await act(async () => {
+        vi.advanceTimersByTime(350)
+      })
+
+      expect(room.localParticipant.publishData).toHaveBeenCalledTimes(1)
+      const [, opts] = room.localParticipant.publishData.mock.calls[0]
+      expect(opts.topic).toBe(ANNOTATION_TOPIC)
+      expect(opts.reliable).toBe(true)
+      expect(opts.destinationIdentities).toEqual([
+        "user_50",
+        "user_1",
+        "user_51",
+      ])
+      expect(opts.destinationIdentities).not.toContain("user_52")
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+      vi.useRealTimers()
+    }
+  })
+
+  test("host fallback sends unicast sync-snap when presenter stays silent, and cancels when presenter answers first", async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    vi.useFakeTimers()
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    const presenter = {
+      identity: "user_10",
+      metadata: JSON.stringify({ accountId: 10 }),
+    }
+    const learner = {
+      identity: "user_50",
+      metadata: JSON.stringify({ accountId: 50 }),
+    }
+    const idleLearner = {
+      identity: "user_52",
+      metadata: JSON.stringify({ accountId: 52 }),
+    }
+
+    const room = createMockAnnotationRoom([presenter, learner, idleLearner])
+    room.localParticipant.identity = "user_1"
+
+    function Harness() {
+      useScreenAnnotation({
+        room,
+        screenTrackSid: TRACK,
+        enabled: true,
+        isPrimary: true,
+        isHost: true,
+        isPresenter: false,
+        accountId: 1,
+        authorName: "Host",
+        moderatorAccountIds: [1, 10],
+      })
+      return null
+    }
+
+    try {
+      await act(async () => {
+        root.render(React.createElement(Harness))
+      })
+      // Seed one committed stroke so fallback snapshot is non-empty
+      await act(async () => {
+        room.emitAnnotation(
+          buildStrokeEndPacket({ trackSid: TRACK, item: makeItem("s1", "10") }),
+          presenter,
+        )
+      })
+      // Initial mount triggers one late-joiner sync-req from the host tile
+      room.localParticipant.publishData.mockClear()
+
+      // Case 1: presenter answers before fallback window -> host stays silent
+      await act(async () => {
+        room.emitAnnotation(
+          buildSyncRequestPacket({ trackSid: TRACK, requesterId: "50" }),
+          learner,
+        )
+      })
+      const [presenterSnap] = buildSyncSnapshotChunks({
+        trackSid: TRACK,
+        items: [makeItem("s1", "10")],
+      })
+      await act(async () => {
+        room.emitAnnotation(presenterSnap, presenter)
+        vi.advanceTimersByTime(SYNC_REQUEST_FALLBACK_MS + 400)
+      })
+      expect(room.localParticipant.publishData).not.toHaveBeenCalled()
+
+      // Case 2: presenter does not answer -> host falls back with unicast targets
+      await act(async () => {
+        room.emitAnnotation(
+          buildSyncRequestPacket({ trackSid: TRACK, requesterId: "50" }),
+          learner,
+        )
+        vi.advanceTimersByTime(SYNC_REQUEST_FALLBACK_MS + 350)
+      })
+
+      expect(room.localParticipant.publishData).toHaveBeenCalledTimes(1)
+      const [, opts] = room.localParticipant.publishData.mock.calls[0]
+      expect(opts.destinationIdentities).toEqual(["user_50", "user_10"])
+      expect(opts.destinationIdentities).not.toContain("user_52")
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+      vi.useRealTimers()
+    }
   })
 })

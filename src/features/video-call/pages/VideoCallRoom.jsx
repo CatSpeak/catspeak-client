@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
+import { createPortal } from "react-dom"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock, AlertTriangle } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -37,7 +38,13 @@ import SpeakingTimeBalancePanel from "@/features/video-call/components/SpeakingT
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 
 import { VideoCallProvider } from "@/features/video-call/context/VideoCallProvider"
-import { GameProvider } from "@/features/games/context/GameContext"
+import { GameProvider, useGame } from "@/features/games/context/GameContext"
+import { CampusStage } from "../lobby/stageContext"
+import { LoungeToggle } from "../lobby/LoungeAccess"
+import { useLoungeVisit } from "../lobby/visit"
+import { getProximityVoiceManager } from "../lobby/proximity-voice/manager"
+import VoiceHud from "../lobby/proximity-voice/VoiceHud"
+import loungeStyles from "../lobby/lobby.module.css"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 import {
@@ -46,6 +53,7 @@ import {
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
 import { useBreakoutTimer } from "@/features/video-call/hooks/useBreakoutTimer"
+import { useLoungeCameraPause } from "@/features/video-call/hooks/useLoungeCameraPause"
 import { shouldShowCenterPlay } from "@/features/video-call/utils/watchPlayerVars"
 import { getWatchMediaUnitClass } from "@/features/video-call/utils/watchMediaLayout"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
@@ -78,10 +86,15 @@ const VideoCallRoomContent = () => {
     isConnected,
     // PiP controls
     enterPiP,
+    lkRoom,
+    isPiP,
+    localParticipant,
+    cameraOn: isCameraEnabled,
     // Room subtitles
     showRoomSubtitles,
     // Recording
     participants,
+    screenShareTracks,
     isHost: isHostFromContext,
     // Watch together (YouTube, client-sync)
     mediaActive,
@@ -106,6 +119,32 @@ const VideoCallRoomContent = () => {
   const { isBreakoutActive, breakoutRoomName, parentSessionId } = useSelector(
     (s) => s.videoCall,
   )
+  const { gameState, gameType } = useGame()
+  const [loungeVisit, toggleLounge] = useLoungeVisit(lkRoom)
+  const loungeBusy = Boolean(
+    (mediaActive && mediaVideoId) ||
+    screenShareTracks?.length ||
+    (gameState !== "idle" && gameType),
+  )
+  const canUseLounge = isConnected && !!lkRoom
+  const loungeVisible = canUseLounge && !!loungeVisit && !loungeBusy && !isPiP
+  useLoungeCameraPause({
+    loungeVisible,
+    localParticipant,
+    isCameraEnabled,
+    t,
+  })
+  useEffect(() => {
+    if (!lkRoom) return
+    // Track explicit 2D/3D membership from loungeVisit (NOT loungeVisible),
+    // so hiding the canvas during screen share / watch-together never moves
+    // the participant back into 2D audio.
+    getProximityVoiceManager(lkRoom)?.setLocalLocation(
+      loungeVisit
+        ? { mode: "3d", scene: loungeVisit.scene }
+        : { mode: "2d", scene: null },
+    )
+  }, [lkRoom, loungeVisit])
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)
   const isHost = isHostFromContext
@@ -213,6 +252,7 @@ const VideoCallRoomContent = () => {
   // keeps ≥ ~630px; smaller viewports (< 1024px) use the overlay/fullscreen
   // panel instead of squishing the grid into ~360px.
   const isMobile = useMediaQuery("(max-width: 1023px)")
+  const hasFinePointer = useMediaQuery("(pointer: fine)")
 
   // ISS-82: Escape closes the active side panel, unless a modal (invite,
   // confirmation, …) is stacked above it and owns the key.
@@ -477,7 +517,15 @@ const VideoCallRoomContent = () => {
         </div>
       )}
       {/* Top Bar */}
-      <RoomHeader />
+      <RoomHeader
+        loungeToggle={canUseLounge && (
+          <LoungeToggle
+            active={loungeVisible}
+            busy={loungeBusy}
+            onToggle={toggleLounge}
+          />
+        )}
+      />
 
       {/* Main Content Area — the only scrollable region; header above and
           control bar below stay pinned to the viewport */}
@@ -541,7 +589,12 @@ const VideoCallRoomContent = () => {
                 </div>
               </div>
             ) : (
-              <VideoGrid />
+              <VideoGrid>
+                {loungeVisible && (
+                  <CampusStage visit={loungeVisit} externalOpen={isSidePanelOpen}
+                    onExit={toggleLounge} />
+                )}
+              </VideoGrid>
             )}
 
           </div>
@@ -579,7 +632,7 @@ const VideoCallRoomContent = () => {
               }}
               exit={{ width: 0, marginLeft: 0 }}
               transition={{ duration: 0.15, ease: [0.32, 0.72, 0, 1] }}
-              className="flex flex-col overflow-hidden relative shrink-0"
+                className={`flex flex-col overflow-hidden relative shrink-0 ${loungeVisible ? "z-[22] mb-16" : ""}`}
             >
               <div className="w-[360px] min-w-[360px] h-full flex flex-col shrink-0 bg-white dark:bg-[#1A1A1A] text-foreground dark:text-white rounded-xl shadow-sm overflow-hidden">
                 {renderInlinePanelContent()}
@@ -659,7 +712,31 @@ const VideoCallRoomContent = () => {
         onClose={() => setShowTroubleshoot?.(false)}
       />
 
-      <VideoCallControlBar />
+      {loungeVisible ? (
+        hasFinePointer ? (
+          <VoiceHud />
+        ) : typeof document !== "undefined" ? (
+          createPortal(
+            <div
+              className={loungeStyles.callBar}
+              style={{
+                position: "fixed",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 50,
+              }}
+            >
+              <VideoCallControlBar />
+            </div>,
+            document.body,
+          )
+        ) : null
+      ) : (
+        <div className="contents">
+          <VideoCallControlBar />
+        </div>
+      )}
     </div>
   )
 }

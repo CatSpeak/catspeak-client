@@ -103,7 +103,7 @@ const RecordingIndicatorBadge = ({
   )
 }
 
-const RoomHeader = () => {
+const RoomHeader = ({ loungeToggle }) => {
   const { t } = useLanguage()
   const { lang, id: routeRoomId } = useParams()
   const {
@@ -235,8 +235,9 @@ const RoomHeader = () => {
         </div>
       </div>
 
-      {/* Right: live recording badge + live AI agent indicator + header actions */}
-      <div className="flex items-center shrink-0">
+      {/* Right: lounge toggle + live recording badge + live AI agent indicator + header actions */}
+      <div className="flex items-center gap-1 shrink-0">
+        {loungeToggle}
         <RecordingIndicatorBadge
           isRecording={Boolean(isRecording)}
           recordingStartTime={recordingStartTime}

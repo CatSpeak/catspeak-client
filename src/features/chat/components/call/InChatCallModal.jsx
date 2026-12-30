@@ -8,6 +8,8 @@ import {
 } from "@livekit/components-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import toast from "react-hot-toast"
+import { resolveCallPolicy } from "@/features/video-call/utils/callPolicy"
+import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
 import { resolveInChatLiveKitUrl } from "../../utils/inChatCallUrl"
 
 import ParticipantVideoTile from "./ParticipantVideoTile"
@@ -29,6 +31,7 @@ const CallControlsInner = ({
   isFullscreen,
   onToggleFullscreen,
   callSession,
+  roomOptions,
 }) => {
   const { t } = useLanguage()
   const participants = useParticipants()
@@ -73,7 +76,30 @@ const CallControlsInner = ({
   const toggleScreenShare = async () => {
     try {
       if (localParticipant) {
-        await localParticipant.setScreenShareEnabled(!isScreenShareEnabled)
+        if (!isScreenShareEnabled) {
+          const publishDefaults = roomOptions?.publishDefaults
+          const screenShareSimulcastLayers = Array.isArray(
+            publishDefaults?.screenShareSimulcastLayers,
+          )
+            ? publishDefaults.screenShareSimulcastLayers
+            : []
+          await localParticipant.setScreenShareEnabled(
+            true,
+            { audio: true, contentHint: "detail" },
+            {
+              videoCodec: "vp8",
+              scalabilityMode: undefined,
+              backupCodec: false,
+              simulcast:
+                publishDefaults?.simulcast !== false &&
+                screenShareSimulcastLayers.length > 0,
+              screenShareEncoding: publishDefaults?.screenShareEncoding,
+              screenShareSimulcastLayers,
+            },
+          )
+        } else {
+          await localParticipant.setScreenShareEnabled(false)
+        }
       }
     } catch (err) {
       console.error("Failed to toggle screen share:", err)
@@ -110,11 +136,9 @@ const CallControlsInner = ({
   // Track the most recent active remote speaker to avoid rapid switching during pauses
   const [lastSpeakerId, setLastSpeakerId] = useState(null)
   const activeRemoteSpeaker = remoteParticipants.find((p) => p.isSpeaking)
-  useEffect(() => {
-    if (activeRemoteSpeaker && lastSpeakerId !== activeRemoteSpeaker.identity) {
-      setLastSpeakerId(activeRemoteSpeaker.identity)
-    }
-  }, [activeRemoteSpeaker, lastSpeakerId])
+  if (activeRemoteSpeaker && lastSpeakerId !== activeRemoteSpeaker.identity) {
+    setLastSpeakerId(activeRemoteSpeaker.identity)
+  }
 
   // Determine single spotlight participant when minimized
   const spotlightParticipant = useMemo(() => {
@@ -234,6 +258,21 @@ const InChatCallModal = ({
   const [isMinimized, setIsMinimized] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
+  const egressProfile = callSession?.egressProfile
+  const highQuality = callSession?.highQuality ?? false
+  const isMobileDevice =
+    typeof window !== "undefined" &&
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+
+  const roomOptions = useMemo(() => {
+    const policy = resolveCallPolicy(egressProfile, highQuality, {
+      isMobile: isMobileDevice,
+    })
+    return buildRoomOptions(policy, {
+      isMobile: isMobileDevice,
+    })
+  }, [egressProfile, highQuality, isMobileDevice])
+
   if (!open || !callSession?.token) return null
 
   const livekitServerUrl = resolveInChatLiveKitUrl(callSession)
@@ -264,6 +303,7 @@ const InChatCallModal = ({
           connect={true}
           audio={true}
           video={false}
+          options={roomOptions}
           onDisconnected={onClose}
           className="w-full h-full flex flex-col"
         >
@@ -278,6 +318,7 @@ const InChatCallModal = ({
             conversation={callSession?.conversation || conversation}
             currentUser={currentUser}
             callSession={callSession}
+            roomOptions={roomOptions}
           />
         </LiveKitRoom>
       </div>

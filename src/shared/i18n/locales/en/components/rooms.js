@@ -712,6 +712,7 @@ export default {
       takeoverConfirm: "Share instead",
       takeoverMessage: "{{name}} is currently sharing their screen. Starting a new screen share will stop {{name}}'s presentation.",
       hostProtected: "Host is currently presenting. Participants cannot overwrite host presentations.",
+      takenOverByOther: "{{name}} has taken over screen sharing.",
       picker: {
         title: "Choose what to share",
         description: "Pick a screen or a single window.",
@@ -735,6 +736,10 @@ export default {
         windowHint: "Sharing a window does not show the full-screen overlay.",
       },
       error: "Failed to share screen.",
+    },
+    lounge: {
+      cameraAutoPaused:
+        "Camera paused in 3D space to save bandwidth. You can turn it back on anytime.",
     },
     annotation: {
       button: "Annotate",

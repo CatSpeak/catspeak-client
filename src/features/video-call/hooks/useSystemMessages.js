@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react"
+import { poseTopic } from "../lobby/presence"
 import { RoomEvent } from "livekit-client"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
@@ -46,7 +47,7 @@ export const useSystemMessages = (lkRoom, receiveSystemMessages = true) => {
     // )
 
     const handleData = (payload, participant, kind, topic) => {
-      if (EXTERNAL_AGENT_TOPICS.has(topic)) return
+      if (topic === poseTopic || EXTERNAL_AGENT_TOPICS.has(topic)) return
       if (participant && isExternalAiAgent(participant)) return
       const decoded = new TextDecoder().decode(payload)
       // console.log(

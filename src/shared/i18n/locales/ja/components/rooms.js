@@ -694,6 +694,7 @@ export default {
       takeoverMessage:
         "{{name}}さんが画面を共有中です。新しい画面共有を開始すると{{name}}さんのプレゼンを停止します。",
       hostProtected: "ホストがプレゼン中です。参加者はホストのプレゼンを上書きできません。",
+      takenOverByOther: "{{name}} が画面共有を引き継ぎました。",
       picker: {
         title: "共有する画面を選択",
         description: "画面またはウィンドウを1つ選択してください。",
@@ -717,6 +718,10 @@ export default {
         windowHint: "ウィンドウ共有では全画面オーバーレイは表示されません。",
       },
       error: "画面共有に失敗しました。",
+    },
+    lounge: {
+      cameraAutoPaused:
+        "帯域幅節約のため3D空間ではカメラを一時オフにしました。いつでも再オンにできます。",
     },
     annotation: {
       button: "注釈",

@@ -74,6 +74,7 @@ vi.mock("@/features/video-call/context/VideoCallProvider", () => ({
 
 vi.mock("@/features/games/context/GameContext", () => ({
   GameProvider: ({ children }) => children ?? null,
+  useGame: () => ({ gameState: "idle", gameType: null }),
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({

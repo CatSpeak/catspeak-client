@@ -55,6 +55,16 @@ import {
 import { resolveCoHostErrorMessage } from "@/features/co-host/errors"
 import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 
+const resolveParticipantVolume = (participant, myAccountId) => {
+  const saved = getSavedParticipantVolume(participant, myAccountId)
+  if (typeof saved === "number" && !isNaN(saved)) return saved
+  if (participant && typeof participant.getVolume === "function") {
+    const v = participant.getVolume()
+    if (typeof v === "number" && !isNaN(v)) return v
+  }
+  return 1
+}
+
 export const ParticipantVolumeSlider = ({
   participant,
   className = "",
@@ -66,35 +76,33 @@ export const ParticipantVolumeSlider = ({
   const myAccountId = currentUser?.accountId
 
   // Volume is 0 → 1
-  const [volume, setVolume] = useState(() => {
-    const saved = getSavedParticipantVolume(participant, myAccountId)
-    if (typeof saved === "number" && !isNaN(saved)) return saved
-    if (participant && typeof participant.getVolume === "function") {
-      const v = participant.getVolume()
-      if (typeof v === "number" && !isNaN(v)) return v
-    }
-    return 1
-  })
+  const [volume, setVolume] = useState(() =>
+    resolveParticipantVolume(participant, myAccountId),
+  )
   const [prevVolume, setPrevVolume] = useState(() => (volume > 0 ? volume : 1))
+  const [syncedTarget, setSyncedTarget] = useState(() => ({
+    participant,
+    myAccountId,
+  }))
 
-  // Initial load from participant / storage
+  if (
+    syncedTarget.participant !== participant ||
+    syncedTarget.myAccountId !== myAccountId
+  ) {
+    setSyncedTarget({ participant, myAccountId })
+    if (participant && !participant.isLocal) {
+      const nextVolume = resolveParticipantVolume(participant, myAccountId)
+      setVolume(nextVolume)
+      if (nextVolume > 0) setPrevVolume(nextVolume)
+    }
+  }
+
+  // Apply saved volume to the LiveKit participant when target changes
   useEffect(() => {
     if (!participant || participant.isLocal) return
     const saved = getSavedParticipantVolume(participant, myAccountId)
     if (typeof saved === "number" && !isNaN(saved)) {
-      setVolume(saved)
-      if (saved > 0) setPrevVolume(saved)
       applyParticipantVolume(participant, saved)
-      return
-    }
-
-    if (typeof participant.getVolume === "function") {
-      let v = participant.getVolume()
-      if (typeof v !== "number" || isNaN(v)) {
-        v = 1
-      }
-      setVolume(v)
-      if (v > 0) setPrevVolume(v)
     }
   }, [participant, myAccountId])
 
@@ -441,10 +449,17 @@ const ParticipantActionPopoverLoaded = ({
             senderIdentity: String(lkRoom.localParticipant.identity ?? ""),
           }),
         )
-        lkRoom.localParticipant.publishData(payload, {
+        const publishOptions = {
           topic: "moderation",
           reliable: true,
-        })
+        }
+        if (
+          participant?.identity != null &&
+          String(participant.identity) !== ""
+        ) {
+          publishOptions.destinationIdentities = [String(participant.identity)]
+        }
+        lkRoom.localParticipant.publishData(payload, publishOptions)
       } catch (e) {
         console.error("Failed to broadcast mute packet:", e)
       }
@@ -499,10 +514,17 @@ const ParticipantActionPopoverLoaded = ({
             banRejoin,
           }),
         )
-        lkRoom.localParticipant.publishData(payload, {
+        const publishOptions = {
           topic: "moderation",
           reliable: true,
-        })
+        }
+        if (
+          participant?.identity != null &&
+          String(participant.identity) !== ""
+        ) {
+          publishOptions.destinationIdentities = [String(participant.identity)]
+        }
+        lkRoom.localParticipant.publishData(payload, publishOptions)
       } catch (e) {
         console.error("Failed to broadcast kick packet:", e)
       }

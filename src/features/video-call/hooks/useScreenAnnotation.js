@@ -547,6 +547,38 @@ export const resolveSyncRequestResponse = ({
   return "ignore"
 }
 
+/**
+ * Resolves the minimal unicast target list for answering a `sync-req`:
+ * the requesting learner plus any remote moderators (host/co-host/presenter)
+ * so host fallback observes `lastSyncSnapAtRef` without broadcasting snapshots
+ * to every other viewer in the room.
+ */
+export const resolveSyncSnapshotTargets = (
+  room,
+  requesterIdentity,
+  moderatorAccountIds = [],
+) => {
+  const targets = new Set()
+  if (typeof requesterIdentity === "string" && requesterIdentity.trim()) {
+    targets.add(requesterIdentity)
+  }
+  const remoteParticipants = room?.remoteParticipants
+  if (remoteParticipants && typeof remoteParticipants.forEach === "function") {
+    remoteParticipants.forEach((remote) => {
+      if (!remote || isExternalAiAgent(remote)) return
+      const remoteAuthorId = participantAuthorId(remote)
+      if (
+        isAnnotationModerator(remoteAuthorId, moderatorAccountIds) &&
+        typeof remote.identity === "string" &&
+        remote.identity.trim()
+      ) {
+        targets.add(remote.identity)
+      }
+    })
+  }
+  return Array.from(targets)
+}
+
 const pointCoordinates = (point) =>
   Array.isArray(point) ? [point[0], point[1]] : [point?.x, point?.y]
 
@@ -608,6 +640,8 @@ export const useScreenAnnotation = ({
   const lastSyncSnapAtRef = useRef(0)
   const fallbackTimerRef = useRef(null)
   const snapshotTimerRef = useRef(null)
+  const pendingSnapshotTargetsRef = useRef(null)
+  const pendingFallbackRequestersRef = useRef(new Set())
   const strokeRef = useRef(null)
   const shapeRef = useRef(null)
   const historyRef = useRef(createAnnotationHistory())
@@ -659,6 +693,8 @@ export const useScreenAnnotation = ({
       clearTimeout(snapshotTimerRef.current)
       snapshotTimerRef.current = null
     }
+    pendingSnapshotTargetsRef.current = null
+    pendingFallbackRequestersRef.current.clear()
     if (strokeRef.current?.timer) clearTimeout(strokeRef.current.timer)
     strokeRef.current = null
     if (laserRef.current.timer) clearTimeout(laserRef.current.timer)
@@ -672,27 +708,37 @@ export const useScreenAnnotation = ({
     historyRef.current = createAnnotationHistory()
   }, [trackSid])
 
-  const publishPacket = useCallback((packet, reliable) => {
-    const current = latestRef.current
-    const local = current.room?.localParticipant
-    if (!local || !current.trackSid) return false
+  const publishPacket = useCallback(
+    (packet, reliable, destinationIdentities) => {
+      const current = latestRef.current
+      const local = current.room?.localParticipant
+      if (!local || !current.trackSid) return false
 
-    try {
-      const encoded = encodeAnnotationPacket({
-        ...packet,
-        v: 1,
-        trackSid: current.trackSid,
-      })
-      const result = local.publishData(encoded, {
-        topic: ANNOTATION_TOPIC,
-        reliable,
-      })
-      if (result && typeof result.catch === "function") result.catch(() => {})
-      return true
-    } catch {
-      return false
-    }
-  }, [])
+      try {
+        const encoded = encodeAnnotationPacket({
+          ...packet,
+          v: 1,
+          trackSid: current.trackSid,
+        })
+        const options = {
+          topic: ANNOTATION_TOPIC,
+          reliable,
+        }
+        if (
+          Array.isArray(destinationIdentities) &&
+          destinationIdentities.length > 0
+        ) {
+          options.destinationIdentities = destinationIdentities
+        }
+        const result = local.publishData(encoded, options)
+        if (result && typeof result.catch === "function") result.catch(() => {})
+        return true
+      } catch {
+        return false
+      }
+    },
+    [],
+  )
 
   const flushStrokePending = useCallback(
     (stroke) => {
@@ -719,23 +765,52 @@ export const useScreenAnnotation = ({
     [publishPacket],
   )
 
-  const sendSnapshot = useCallback(() => {
-    // Multiple viewer tiles may mount and ask at the same instant; coalesce
-    // them into one snapshot per 300 ms window for this track.
-    if (snapshotTimerRef.current) return
-    snapshotTimerRef.current = setTimeout(() => {
-      snapshotTimerRef.current = null
-      const current = latestRef.current
-      if (!current.trackSid) return
-      const chunks = buildSyncSnapshotChunks({
-        trackSid: current.trackSid,
-        items: stateRef.current.items,
-        snapId: createSnapshotId(),
-        presenterLocked: stateRef.current.presenterLocked,
-      })
-      chunks.forEach((chunk) => publishPacket(chunk, true))
-    }, 300)
-  }, [publishPacket])
+  const sendSnapshot = useCallback(
+    (destinationIdentities) => {
+      // Accumulate targets across coalesced requests so multiple simultaneous
+      // late joiners all receive the snapshot without broadcasting to the room.
+      if (
+        Array.isArray(destinationIdentities) &&
+        destinationIdentities.length > 0
+      ) {
+        if (pendingSnapshotTargetsRef.current !== "broadcast") {
+          if (!(pendingSnapshotTargetsRef.current instanceof Set)) {
+            pendingSnapshotTargetsRef.current = new Set()
+          }
+          destinationIdentities.forEach((id) => {
+            if (typeof id === "string" && id.trim()) {
+              pendingSnapshotTargetsRef.current.add(id)
+            }
+          })
+        }
+      } else {
+        pendingSnapshotTargetsRef.current = "broadcast"
+      }
+
+      // Multiple viewer tiles may mount and ask at the same instant; coalesce
+      // them into one snapshot per 300 ms window for this track.
+      if (snapshotTimerRef.current) return
+      snapshotTimerRef.current = setTimeout(() => {
+        snapshotTimerRef.current = null
+        const queuedTargets = pendingSnapshotTargetsRef.current
+        pendingSnapshotTargetsRef.current = null
+        const current = latestRef.current
+        if (!current.trackSid) return
+        const targets =
+          queuedTargets instanceof Set && queuedTargets.size > 0
+            ? Array.from(queuedTargets)
+            : undefined
+        const chunks = buildSyncSnapshotChunks({
+          trackSid: current.trackSid,
+          items: stateRef.current.items,
+          snapId: createSnapshotId(),
+          presenterLocked: stateRef.current.presenterLocked,
+        })
+        chunks.forEach((chunk) => publishPacket(chunk, true, targets))
+      }, 300)
+    },
+    [publishPacket],
+  )
 
   useEffect(() => {
     sendSnapshotRef.current = sendSnapshot
@@ -744,6 +819,7 @@ export const useScreenAnnotation = ({
   useEffect(() => {
     if (!enabled || !room || !trackSid) return
 
+    const pendingFallbackRequesters = pendingFallbackRequestersRef.current
     const handleData = (payload, participant, _kind, topic) => {
       if (topic !== ANNOTATION_TOPIC) return
       if (participant && isExternalAiAgent(participant)) return
@@ -767,15 +843,33 @@ export const useScreenAnnotation = ({
         const requestedAt = Date.now()
         const response = resolveSyncRequestResponse(latestRef.current)
         if (response === "snapshot") {
-          sendSnapshotRef.current()
+          const targets = resolveSyncSnapshotTargets(
+            latestRef.current.room,
+            participant?.identity,
+            latestRef.current.moderatorAccountIds,
+          )
+          sendSnapshotRef.current(targets)
           return
         }
         if (response !== "fallback") return
+        if (participant?.identity) {
+          pendingFallbackRequestersRef.current.add(participant.identity)
+        }
         if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current)
         fallbackTimerRef.current = setTimeout(() => {
           fallbackTimerRef.current = null
+          const requesters = Array.from(pendingFallbackRequestersRef.current)
+          pendingFallbackRequestersRef.current.clear()
           if (lastSyncSnapAtRef.current >= requestedAt) return
-          sendSnapshotRef.current()
+          const targetSet = new Set()
+          requesters.forEach((reqId) => {
+            resolveSyncSnapshotTargets(
+              latestRef.current.room,
+              reqId,
+              latestRef.current.moderatorAccountIds,
+            ).forEach((id) => targetSet.add(id))
+          })
+          sendSnapshotRef.current(Array.from(targetSet))
         }, SYNC_REQUEST_FALLBACK_MS)
         return
       }
@@ -793,6 +887,7 @@ export const useScreenAnnotation = ({
           clearTimeout(fallbackTimerRef.current)
           fallbackTimerRef.current = null
         }
+        pendingFallbackRequestersRef.current.clear()
         syncBuffersRef.current = handled.buffers
         if (handled.result.complete) {
           setState((prev) => applySyncSnapshotToState(prev, handled.result))
@@ -818,6 +913,7 @@ export const useScreenAnnotation = ({
         clearTimeout(fallbackTimerRef.current)
         fallbackTimerRef.current = null
       }
+      pendingFallbackRequesters.clear()
     }
   }, [room, enabled, trackSid])
 
