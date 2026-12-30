@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useRef } from "react"
+import { useMemo, useEffect, useRef, useState, useCallback } from "react"
 import { useDispatch } from "react-redux"
 import {
   conversationsApi,
@@ -19,6 +19,11 @@ export default function useChatConversations(selectedId) {
   const dispatch = useDispatch()
   const lastMarkedConvRef = useRef(null)
   const retriedConversationIdsRef = useRef(new Set())
+  const [unreadDividerState, setUnreadDividerState] = useState({
+    conversationId: null,
+    count: 0,
+    captured: false,
+  })
 
   // Real-time group governance updates
   const signalRHandlers = useMemo(
@@ -86,14 +91,55 @@ export default function useChatConversations(selectedId) {
 
   const [markConversationAsRead] = useMarkConversationAsReadMutation()
 
+  const rawConversationsList = useMemo(
+    () =>
+      Array.isArray(conversationsResponse)
+        ? conversationsResponse
+        : conversationsResponse?.data || [],
+    [conversationsResponse],
+  )
+
+  const selectedKey = selectedId != null ? String(selectedId) : null
+  if (selectedKey !== unreadDividerState.conversationId) {
+    const matched = selectedKey
+      ? rawConversationsList.find(
+          (c) =>
+            Number(c.conversationId ?? c.id) === Number(selectedKey) ||
+            String(c.conversationId ?? c.id) === selectedKey,
+        )
+      : null
+    setUnreadDividerState({
+      conversationId: selectedKey,
+      count: matched?.unreadCount > 0 ? matched.unreadCount : 0,
+      captured: Boolean(matched) || !selectedKey,
+    })
+  } else if (
+    selectedKey &&
+    !unreadDividerState.captured &&
+    rawConversationsList.length > 0
+  ) {
+    const matched = rawConversationsList.find(
+      (c) =>
+        Number(c.conversationId ?? c.id) === Number(selectedKey) ||
+        String(c.conversationId ?? c.id) === selectedKey,
+    )
+    setUnreadDividerState({
+      conversationId: selectedKey,
+      count: matched?.unreadCount > 0 ? matched.unreadCount : 0,
+      captured: true,
+    })
+  }
+
+  const clearUnreadDivider = useCallback(() => {
+    setUnreadDividerState((prev) =>
+      prev.count > 0 ? { ...prev, count: 0, captured: true } : prev,
+    )
+  }, [])
+
   const conversations = useMemo(() => {
-    const list = Array.isArray(conversationsResponse)
-      ? conversationsResponse
-      : conversationsResponse?.data || []
+    if (!selectedId) return rawConversationsList
 
-    if (!selectedId) return list
-
-    return list.map((c) => {
+    return rawConversationsList.map((c) => {
       const cId = c.conversationId ?? c.id
       if (
         Number(cId) === Number(selectedId) ||
@@ -103,7 +149,7 @@ export default function useChatConversations(selectedId) {
       }
       return c
     })
-  }, [conversationsResponse, selectedId])
+  }, [rawConversationsList, selectedId])
 
   // Automatically mark active conversation as read when selected or when new unread messages arrive for it
   useEffect(() => {
@@ -112,11 +158,7 @@ export default function useChatConversations(selectedId) {
       return
     }
 
-    const rawList = Array.isArray(conversationsResponse)
-      ? conversationsResponse
-      : conversationsResponse?.data || []
-
-    const currentCached = rawList.find(
+    const currentCached = rawConversationsList.find(
       (c) =>
         Number(c.conversationId ?? c.id) === Number(selectedId) ||
         String(c.conversationId ?? c.id) === String(selectedId),
@@ -150,7 +192,7 @@ export default function useChatConversations(selectedId) {
     }
   }, [
     selectedId,
-    conversationsResponse,
+    rawConversationsList,
     markConversationAsRead,
     dispatch,
   ])
@@ -196,7 +238,9 @@ export default function useChatConversations(selectedId) {
       type: activeConversationRaw.isGroup ? "group" : "direct",
       name: activeConversationRaw.isGroup
         ? activeConversationRaw.groupName
-        : activeConversationRaw.friend?.username || "Chat",
+        : activeConversationRaw.friend?.fullName ||
+          activeConversationRaw.friend?.username ||
+          "Chat",
       participants: activeConversationRaw.participants || [],
       unreadCount: activeConversationRaw.unreadCount || 0,
       typing: [], // Typing indicators are currently not supported by backend spec
@@ -216,5 +260,10 @@ export default function useChatConversations(selectedId) {
     conversationsError,
     refetchConversations,
     conversationsResponse,
+    unreadCountAtOpen:
+      unreadDividerState.conversationId === selectedKey
+        ? unreadDividerState.count
+        : 0,
+    clearUnreadDivider,
   }
 }

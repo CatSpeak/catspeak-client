@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, useRef } from "react"
+import { memo, useMemo, useState, useRef, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   X,
@@ -240,7 +240,7 @@ const ChatUserPanel = ({
     }
   }
 
-  const handleToggleMute = async () => {
+  const handleToggleMute = useCallback(async () => {
     if (!conversation?.id || isTogglingMute) return
     const nextMuted = !isMuted
     try {
@@ -263,7 +263,7 @@ const ChatUserPanel = ({
           "Không thể cập nhật cài đặt thông báo",
       )
     }
-  }
+  }, [conversation?.id, isTogglingMute, isMuted, setConversationMute, t])
 
   const handleConfirmDeleteConversation = async () => {
     if (!conversation?.id || isClearingChat) return
@@ -363,7 +363,7 @@ const ChatUserPanel = ({
     })
 
     return options
-  }, [isGroup, otherUser, isMuted, t])
+  }, [isGroup, otherUser, isMuted, t, handleToggleMute])
 
   if (!conversation) return null
 

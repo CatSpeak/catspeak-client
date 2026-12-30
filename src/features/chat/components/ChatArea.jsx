@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useCallback, useMemo, useState } from "react"
-import { ArrowDown } from "lucide-react"
+import { ArrowDown, ArrowUp, UploadCloud } from "lucide-react"
 import { AnimatePresence } from "framer-motion"
 import { FluentAnimation } from "@/shared/components/ui/animations"
 import { IconButton } from "@/shared/components/ui/buttons"
@@ -10,6 +10,8 @@ import ChatHeader from "./ChatHeader"
 import PinnedMessageBar from "./PinnedMessageBar"
 import ChatMessagesSkeleton from "./ChatMessagesSkeleton"
 import DateSeparator from "./messages/DateSeparator"
+import UnreadDivider from "./messages/UnreadDivider"
+import { TypingIndicatorBar } from "./messages/ChatBubbleTyping"
 import SystemMessage from "./messages/SystemMessage"
 import StoryInterestMessage from "./messages/StoryInterestMessage"
 import Skeleton from "@/shared/components/ui/indicators/Skeleton"
@@ -73,15 +75,26 @@ const ChatArea = ({
   onCancelUpload,
   onRetryFailedMessage,
   onDiscardFailedMessage,
+  unreadCountAtOpen = 0,
 }) => {
   const { t } = useLanguage()
   const { userTimeZone } = useTimezone()
   const scrollRef = useRef(null)
+  const chatInputRef = useRef(null)
+  const unreadDividerRef = useRef(null)
+  const dragDepthRef = useRef(0)
   const isPrependingRef = useRef(false)
   const prevScrollHeightRef = useRef(0)
   const prevMessagesLengthRef = useRef(0)
   const shouldScrollBottomRef = useRef(false)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
+  const [unreadBadgeDirection, setUnreadBadgeDirection] = useState("up")
+  const [isUnreadBannerDismissed, setIsUnreadBannerDismissed] = useState(false)
+  const [prevUnreadConvId, setPrevUnreadConvId] = useState(
+    propConversationId || conversation?.id || conversation?.conversationId,
+  )
+  const [isUnreadHighlighted, setIsUnreadHighlighted] = useState(false)
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false)
 
   // ── In-Chat LiveKit Calls ──────────────────────────────
   const { isCallModalOpen, startCall, joinCall } =
@@ -91,6 +104,12 @@ const ChatArea = ({
     propConversationId ||
     conversation?.id ||
     conversation?.conversationId
+
+  if (effectiveConversationId !== prevUnreadConvId) {
+    setPrevUnreadConvId(effectiveConversationId)
+    setIsUnreadBannerDismissed(false)
+    setUnreadBadgeDirection("up")
+  }
 
   // Fetch pinned messages to determine which messages in timeline are pinned
   const { data: rawPins = [] } = useGetPinnedMessagesQuery(
@@ -133,12 +152,117 @@ const ChatArea = ({
     conversation,
     isLoading,
     userTimeZone,
+    unreadCountAtOpen,
   })
+
+  const unreadDividerItem = useMemo(
+    () => groupedItems.find((item) => item.type === "unread-divider") || null,
+    [groupedItems],
+  )
+
+  const updateUnreadBadgeVisibility = useCallback(() => {
+    const container = scrollRef.current
+    const divider = unreadDividerRef.current
+    if (!container || !divider || !unreadDividerItem) return
+    const cRect = container.getBoundingClientRect()
+    const dRect = divider.getBoundingClientRect()
+    const nextDir = dRect.top > cRect.bottom ? "down" : "up"
+    setUnreadBadgeDirection((prev) => (prev === nextDir ? prev : nextDir))
+  }, [unreadDividerItem])
+
+  // Reset initial-scroll tracking when switching conversations
+  useEffect(() => {
+    prevMessagesLengthRef.current = 0
+  }, [effectiveConversationId])
+
+  useEffect(() => {
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(updateUnreadBadgeVisibility)
+    })
+    const timer = unreadDividerItem
+      ? setTimeout(updateUnreadBadgeVisibility, 300)
+      : null
+
+    const container = scrollRef.current
+    let ro = null
+    if (unreadDividerItem && container && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(updateUnreadBadgeVisibility)
+      ro.observe(container)
+    }
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      if (timer) clearTimeout(timer)
+      ro?.disconnect()
+    }
+  }, [groupedItems, unreadDividerItem, updateUnreadBadgeVisibility])
+
+  const handleJumpToUnread = useCallback(() => {
+    const container = scrollRef.current
+    const divider =
+      unreadDividerRef.current ||
+      container?.querySelector("[data-unread-divider='true']")
+    if (!container || !divider) return
+
+    const cRect = container.getBoundingClientRect()
+    const dRect = divider.getBoundingClientRect()
+    const targetTop =
+      container.scrollTop + (dRect.top - cRect.top) - Math.max(48, container.clientHeight * 0.25)
+
+    container.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: "smooth",
+    })
+    setIsUnreadHighlighted(true)
+    setIsUnreadBannerDismissed(true)
+    setTimeout(() => {
+      setIsUnreadHighlighted(false)
+    }, 1800)
+  }, [])
+
+  // Full-pane drag & drop handlers (drag depth counter prevents flicker on child nodes)
+  const hasDraggedFiles = (e) =>
+    Array.from(e.dataTransfer?.types || []).includes("Files")
+
+  const handlePaneDragEnter = useCallback((e) => {
+    if (!hasDraggedFiles(e)) return
+    e.preventDefault()
+    dragDepthRef.current += 1
+    setIsDraggingFiles(true)
+  }, [])
+
+  const handlePaneDragOver = useCallback((e) => {
+    if (!hasDraggedFiles(e)) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"
+  }, [])
+
+  const handlePaneDragLeave = useCallback((e) => {
+    if (!hasDraggedFiles(e)) return
+    e.preventDefault()
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFiles(false)
+    }
+  }, [])
+
+  const handlePaneDrop = useCallback((e) => {
+    e.preventDefault()
+    dragDepthRef.current = 0
+    setIsDraggingFiles(false)
+    if (e.dataTransfer?.files?.length) {
+      chatInputRef.current?.addFiles(e.dataTransfer.files)
+    }
+  }, [])
 
   // Trigger 2-directional scroll pagination (top = older, bottom = newer when viewing aroundId)
   const handleScroll = (e) => {
     const el = e.currentTarget
     if (!el || isLoading) return
+
+    updateUnreadBadgeVisibility()
 
     // Scroll near top: load older messages
     if (
@@ -253,7 +377,7 @@ const ChatArea = ({
       } else {
         toast(
           t?.chat?.olderMessagePrompt ||
-            "The message is older. Scroll up to load older messages.",
+          "The message is older. Scroll up to load older messages.",
           {
             icon: "📌",
           },
@@ -324,6 +448,16 @@ const ChatArea = ({
       if (item.type === "date") {
         return <DateSeparator key={item.id} timestamp={item.timestamp} />
       }
+      if (item.type === "unread-divider") {
+        return (
+          <UnreadDivider
+            key={item.id}
+            ref={unreadDividerRef}
+            count={item.count}
+            highlighted={isUnreadHighlighted}
+          />
+        )
+      }
       if (item.type === "system") {
         return <SystemMessage key={item.id} content={item.message.content} />
       }
@@ -371,7 +505,31 @@ const ChatArea = ({
   }
 
   return (
-    <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-white dark:bg-[#1A1A1A] lg:border lg:border-border dark:lg:border-[#3F3F3F] lg:rounded-xl">
+    <div
+      onDragEnter={handlePaneDragEnter}
+      onDragOver={handlePaneDragOver}
+      onDragLeave={handlePaneDragLeave}
+      onDrop={handlePaneDrop}
+      className="relative flex flex-col flex-1 min-w-0 overflow-hidden bg-white dark:bg-[#1A1A1A] lg:border lg:border-border dark:lg:border-[#3F3F3F] lg:rounded-xl"
+    >
+      {/* ── Full-Pane Drag & Drop Overlay (large, easy target for multi-file drops) ── */}
+      {isDraggingFiles && !isLoading && (
+        <div className="absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-[#990011] dark:border-red-400 bg-white/92 dark:bg-[#1A1A1A]/92 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-6 text-center pointer-events-none shadow-lg">
+          <div className="w-16 h-16 rounded-full bg-[#990011]/10 dark:bg-red-400/15 flex items-center justify-center">
+            <UploadCloud
+              size={34}
+              className="text-[#990011] dark:text-red-400 animate-bounce"
+            />
+          </div>
+          <p className="text-base font-bold text-[#990011] dark:text-red-400">
+            {t?.chat?.dropFilesTitle || "Thả ảnh hoặc tệp vào đây để đính kèm"}
+          </p>
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-xs">
+            {t?.chat?.dropFilesHint ||
+              "Hỗ trợ thả nhiều ảnh và tệp cùng lúc (tối đa 10 tệp · 25MB/tệp)"}
+          </p>
+        </div>
+      )}
       {/* ── Chat Header ────────────────────────────── */}
       <ChatHeader
         conversation={conversation}
@@ -402,6 +560,38 @@ const ChatArea = ({
         canUnpin={canPin}
       />
 
+      {/* ── Floating Jump-to-Unread Pill Button ────── */}
+      <div className="relative w-full flex justify-center pointer-events-none">
+        <AnimatePresence>
+          {unreadDividerItem && !isUnreadBannerDismissed && (
+            <FluentAnimation
+              direction={unreadBadgeDirection === "up" ? "down" : "up"}
+              distance={10}
+              exit="fade"
+              duration={0.2}
+              className="!absolute top-3 z-20 pointer-events-auto"
+            >
+              <button
+                type="button"
+                onClick={handleJumpToUnread}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#990011] dark:bg-cath-red-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-md hover:bg-[#7d000e] dark:hover:bg-red-700 transition-colors cursor-pointer"
+              >
+                {unreadBadgeDirection === "up" ? (
+                  <ArrowUp size={14} className="shrink-0" />
+                ) : (
+                  <ArrowDown size={14} className="shrink-0" />
+                )}
+                <span>
+                  {(
+                    t?.chat?.jumpToUnread || "{{count}} tin nhắn chưa đọc"
+                  ).replace("{{count}}", String(unreadDividerItem.count))}
+                </span>
+              </button>
+            </FluentAnimation>
+          )}
+        </AnimatePresence>
+      </div>
+
       {/* ── Messages ───────────────────────────────── */}
       <div
         ref={scrollRef}
@@ -429,36 +619,15 @@ const ChatArea = ({
                 onCancel={onCancelUpload}
               />
             )}
-
-            {typingUsers &&
-              typingUsers.map((u) => {
-                const participant = conversation?.participants?.find(
-                  (p) => Number(p.accountId || p.id) === Number(u.userId),
-                )
-                const avatar =
-                  participant?.avatarImageUrl ||
-                  participant?.avatar ||
-                  (conversation?.friend?.accountId === u.userId
-                    ? conversation.friend.avatarImageUrl
-                    : null)
-                return (
-                  <ChatBubble
-                    key={`typing-${u.userId}`}
-                    isTyping={true}
-                    isOwn={false}
-                    isFirstInGroup={true}
-                    isLastInGroup={true}
-                    sender={{
-                      username: u.username,
-                      accountId: u.userId,
-                      avatarImageUrl: avatar,
-                    }}
-                  />
-                )
-              })}
           </>
         )}
       </div>
+
+      {/* ── Compact Typing Indicator Bar (pinned above input, zero scroll bounce) ─ */}
+      <TypingIndicatorBar
+        typingUsers={typingUsers}
+        conversation={conversation}
+      />
 
       {/* ── Floating Jump to Bottom / Latest Button ─ */}
       <div className="relative w-full flex justify-center pointer-events-none">
@@ -491,6 +660,8 @@ const ChatArea = ({
 
       {/* ── Input ──────────────────────────────────── */}
       <ChatInput
+        ref={chatInputRef}
+        disableDropZone={true}
         value={inputValue}
         onChange={onInputChange}
         onSend={handleSendMessage}

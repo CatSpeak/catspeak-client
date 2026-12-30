@@ -9,6 +9,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { selectUnreadForConversation } from "@/store/slices/notificationSlice"
 import { useAuth } from "@/features/auth"
+import { useConversationDraft } from "../../utils/chatDraftStorage"
 
 const ConversationItem = ({
   conversation,
@@ -28,7 +29,8 @@ const ConversationItem = ({
   const isGroup = conversation?.isGroup
   const name = isGroup
     ? conversation.groupName || conversation.name
-    : conversation?.friend?.username ||
+    : conversation?.friend?.fullName ||
+      conversation?.friend?.username ||
       t?.chat?.unknownUser ||
       t?.messages?.unknownUser ||
       "Unknown User"
@@ -40,6 +42,10 @@ const ConversationItem = ({
     selectUnreadForConversation(conversation?.conversationId),
   )
   const unreadCount = conversation?.unreadCount ?? unreadCountRedux
+  const draftText = useConversationDraft(
+    conversation?.conversationId ?? conversation?.id,
+  )
+  const showDraftPreview = Boolean(draftText?.trim()) && !isSelected
 
   // Build last message preview string matching backend MessageType spec
   let preview = ""
@@ -70,7 +76,7 @@ const ConversationItem = ({
         (p) => Number(p.accountId || p.id) === senderId,
       )
       if (sender) {
-        senderName = sender.username || sender.name || ""
+        senderName = sender.fullName || sender.username || sender.name || ""
       }
     }
 
@@ -240,15 +246,26 @@ const ConversationItem = ({
       </span>
       <span
         className={`text-sm truncate ${
-          unreadCount > 0
-            ? "font-semibold text-[#990011] dark:text-red-400"
-            : "text-secondary dark:text-[#AAAAAA]"
+          showDraftPreview
+            ? "text-secondary dark:text-[#AAAAAA]"
+            : unreadCount > 0
+              ? "font-semibold text-[#990011] dark:text-red-400"
+              : "text-secondary dark:text-[#AAAAAA]"
         }`}
       >
-        {preview ||
+        {showDraftPreview ? (
+          <>
+            <span className="font-semibold text-[#990011] dark:text-red-400">
+              {t?.chat?.draftLabel || "Bản nháp"}:{" "}
+            </span>
+            {draftText.trim()}
+          </>
+        ) : (
+          preview ||
           t?.chat?.noMessages ||
           t?.messages?.noMessages ||
-          "No messages yet"}
+          "No messages yet"
+        )}
       </span>
     </ListItem>
   )

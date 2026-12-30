@@ -275,7 +275,7 @@ const GroupMemberList = ({
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="truncate font-medium text-neutral-900 dark:text-white group-hover:text-cath-red-700 dark:group-hover:text-red-400 transition-colors">
-            {participant.username}
+            {participant.fullName || participant.username}
             {isMe && (
               <span className="text-[#606060] dark:text-[#AAAAAA] font-normal">
                 {" "}

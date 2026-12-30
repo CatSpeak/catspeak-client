@@ -18,6 +18,11 @@ import useMessageSignalR from "@/features/chat/hooks/useMessageSignalR"
 import useChatMessageActions from "@/features/chat/hooks/useChatMessageActions"
 import useChatMessages from "@/features/chat/hooks/useChatMessages"
 import useChatConversations from "@/features/chat/hooks/useChatConversations"
+import {
+  getConversationDraft,
+  setConversationDraft,
+  clearConversationDraft,
+} from "../utils/chatDraftStorage"
 import { EmptyState } from "@/shared/components/ui/indicators"
 import useMediaQuery from "@/shared/hooks/useMediaQuery"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -64,9 +69,29 @@ const ChatPage = () => {
   const [searchQuery, setSearchQuery] = useState("")
   const [showInfoPanel, setShowInfoPanel] = useState(false)
   const [infoPanelView, setInfoPanelView] = useState("main")
-  const [inputValue, setInputValue] = useState("")
+  const [draftSyncConvId, setDraftSyncConvId] = useState(selectedId)
+  const [inputValue, setInputValue] = useState(() =>
+    getConversationDraft(selectedId),
+  )
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
   const [isQuickAddMembersOpen, setIsQuickAddMembersOpen] = useState(false)
+
+  // Restore saved draft immediately whenever active conversation changes
+  if (selectedId !== draftSyncConvId) {
+    setDraftSyncConvId(selectedId)
+    setInputValue(getConversationDraft(selectedId))
+  }
+
+  const handleInputChange = useCallback(
+    (nextVal) => {
+      const text = typeof nextVal === "string" ? nextVal : nextVal?.target?.value ?? ""
+      setInputValue(text)
+      if (selectedId) {
+        setConversationDraft(selectedId, text)
+      }
+    },
+    [selectedId],
+  )
 
   // ── Chat Custom Hooks ──────────────────────────────────
   const {
@@ -100,6 +125,8 @@ const ChatPage = () => {
     isFetchingConversations,
     isConversationsError,
     refetchConversations,
+    unreadCountAtOpen,
+    clearUnreadDivider,
   } = useChatConversations(queryId, accumulatedMessagesCount)
 
   const isConversationUnavailable =
@@ -180,7 +207,6 @@ const ChatPage = () => {
   const handleSelectConversation = useCallback(
     (convId) => {
       navigate(`/chat/${convId}`)
-      setInputValue("")
       setInfoPanelView("main")
       handleCancelReply()
     },
@@ -249,11 +275,14 @@ const ChatPage = () => {
       if (hasMoreAfter || isViewingAroundWindow) {
         resetToLatest()
       }
+      clearUnreadDivider()
 
-      // Media uploads use existing MediaUploadBubble flow
-      if (file) {
+      // Media uploads (single or multi-file array) use MediaUploadBubble progress flow
+      const hasFiles = Array.isArray(file) ? file.length > 0 : Boolean(file)
+      if (hasFiles) {
         const result = await sendAction(text, file, extraOptions)
         setInputValue("")
+        clearConversationDraft(selectedId)
         return result
       }
 
@@ -272,6 +301,7 @@ const ChatPage = () => {
         currentReply?.id || currentReply?.messageId || null
 
       setInputValue("")
+      clearConversationDraft(selectedId)
       handleCancelReply()
 
       addOptimisticMessage({
@@ -322,6 +352,7 @@ const ChatPage = () => {
       currentUser,
       resolveOptimisticMessage,
       failOptimisticMessage,
+      clearUnreadDivider,
     ],
   )
 
@@ -437,7 +468,8 @@ const ChatPage = () => {
           messages={activeMessages}
           currentUser={currentUser}
           inputValue={inputValue}
-          onInputChange={setInputValue}
+          onInputChange={handleInputChange}
+          unreadCountAtOpen={unreadCountAtOpen}
           onSend={handleSend}
           onSendVoice={handleSendVoice}
           onBack={handleBack}
@@ -585,7 +617,7 @@ const ChatPage = () => {
           onClose={() => setIsQuickAddMembersOpen(false)}
           conversationId={activeConversation.id}
           currentUser={currentUser}
-          existingMemberIds={(activeConversation.participants || []).map(
+          groupParticipantIds={(activeConversation.participants || []).map(
             (p) => p.accountId || p.id,
           )}
         />

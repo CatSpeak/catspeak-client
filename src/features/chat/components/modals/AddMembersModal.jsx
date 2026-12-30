@@ -3,6 +3,7 @@ import { useGetFriendsQuery } from "@/store/api/social/friendshipApi"
 import {
   useAddParticipantsMutation,
   useGetGroupInviteLinkQuery,
+  useGetConversationMembersQuery,
 } from "@/store/api/social/conversationsApi"
 import Modal from "@/shared/components/ui/Modal"
 import Avatar from "@/shared/components/ui/Avatar"
@@ -36,6 +37,11 @@ const AddMembersModal = ({
   const { data: inviteLinkData } = useGetGroupInviteLinkQuery(conversationId, {
     skip: !conversationId,
   })
+
+  const { data: membersResponse } = useGetConversationMembersQuery(
+    conversationId,
+    { skip: !conversationId || !open },
+  )
 
   const inviteCode = inviteLinkData?.inviteCode
   const isInviteEnabled = Boolean(inviteLinkData?.isEnabled)
@@ -81,25 +87,46 @@ const AddMembersModal = ({
   }, [onClose])
 
   // Get list of friends not already in the group chat
-  const addableFriends = useMemo(() => {
+  const existingMemberIdSet = useMemo(() => {
+    const ids = new Set(
+      (Array.isArray(groupParticipantIds) ? groupParticipantIds : [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id)),
+    )
+    const liveMembers = Array.isArray(membersResponse)
+      ? membersResponse
+      : membersResponse?.data || []
+    liveMembers.forEach((m) => {
+      const id = Number(m?.accountId ?? m?.id)
+      if (Number.isFinite(id)) ids.add(id)
+    })
+    return ids
+  }, [groupParticipantIds, membersResponse])
+
+  const allFriends = useMemo(() => {
     const arr = Array.isArray(friendsResponse)
       ? friendsResponse
       : friendsResponse?.data || []
 
-    // Filter out participants already in the group
-    return arr.filter((f) => !groupParticipantIds.includes(f.accountId))
-  }, [friendsResponse, groupParticipantIds])
+    // Sort unjoined friends first, already-joined friends after (shown with "Joined" badge)
+    return [...arr]
+      .map((f) => ({
+        ...f,
+        _isJoined: existingMemberIdSet.has(Number(f.accountId ?? f.id)),
+      }))
+      .sort((a, b) => Number(a._isJoined) - Number(b._isJoined))
+  }, [friendsResponse, existingMemberIdSet])
 
-  // Apply search query
+  // Apply search query across all friends (including already-joined ones)
   const filteredFriends = useMemo(() => {
-    if (!searchQuery.trim()) return addableFriends
+    if (!searchQuery.trim()) return allFriends
     const q = searchQuery.toLowerCase()
-    return addableFriends.filter(
+    return allFriends.filter(
       (f) =>
         f.username?.toLowerCase().includes(q) ||
         f.fullName?.toLowerCase().includes(q),
     )
-  }, [addableFriends, searchQuery])
+  }, [allFriends, searchQuery])
 
   const toggleSelectFriend = useCallback((friendId) => {
     setSelectedFriends((prev) =>
@@ -201,7 +228,7 @@ const AddMembersModal = ({
             variant="component"
             icon={Users}
             message={
-              addableFriends.length === 0
+              allFriends.length === 0
                 ? t?.chat?.modals?.allInGroup ||
                   "All of your friends are already in this group"
                 : t?.chat?.modals?.noFriendsFound ||
@@ -210,16 +237,23 @@ const AddMembersModal = ({
           />
         ) : (
           filteredFriends.map((friend) => {
-            const isChecked = selectedFriends.includes(friend.accountId)
+            const isJoined = Boolean(friend._isJoined)
+            const isChecked =
+              !isJoined && selectedFriends.includes(friend.accountId)
             const theme = getParticipantTheme(
               friend.accountId || friend.username || "",
             )
             return (
               <ListItem
                 key={friend.accountId}
-                onClick={() => toggleSelectFriend(friend.accountId)}
-                hoverEffect={true}
-                className="overflow-hidden cursor-pointer shrink-0"
+                as={isJoined ? "div" : undefined}
+                onClick={
+                  isJoined ? undefined : () => toggleSelectFriend(friend.accountId)
+                }
+                hoverEffect={!isJoined}
+                className={`overflow-hidden shrink-0 ${
+                  isJoined ? "cursor-default opacity-75" : "cursor-pointer"
+                }`}
                 contentClassName={`${isChecked ? "bg-primaryBg dark:bg-[#272727]" : ""}`}
                 lines={2}
                 leftContent={
@@ -231,7 +265,14 @@ const AddMembersModal = ({
                   />
                 }
                 rightContent={
-                  <Checkbox checked={isChecked} variant="large" as="div" />
+                  isJoined ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-[#2C2C2C] px-2.5 py-1 text-xs font-medium text-[#606060] dark:text-[#AAAAAA] shrink-0">
+                      <Check size={12} className="shrink-0" />
+                      {t?.chat?.modals?.joined || "Đã tham gia"}
+                    </span>
+                  ) : (
+                    <Checkbox checked={isChecked} variant="large" as="div" />
+                  )
                 }
               >
                 <p className="font-semibold text-gray-900 dark:text-white truncate">{friend.fullName || friend.username}</p>

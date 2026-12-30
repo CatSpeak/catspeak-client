@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo } from "react"
 import { FileText, Link2, Loader2, Pause, Play, Search, X } from "lucide-react"
 import {
   useGetConversationMediaQuery,
@@ -151,19 +151,22 @@ const SharedMediaGallery = ({
   }, [mode, t])
 
   const defaultTab = tabs[0]?.id || "images"
+  const scopeKey = `${mode}:${conversationId ?? ""}`
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey)
   const [activeTab, setActiveTab] = useState(defaultTab)
   const [searchQuery, setSearchQuery] = useState("")
   const [olderItems, setOlderItems] = useState([])
   const [hasMore, setHasMore] = useState(true)
   const [selectedMediaMessageId, setSelectedMediaMessageId] = useState(null)
 
-  useEffect(() => {
-    setActiveTab(tabs[0]?.id || "images")
+  if (scopeKey !== prevScopeKey) {
+    setPrevScopeKey(scopeKey)
+    setActiveTab(defaultTab)
     setSearchQuery("")
     setOlderItems([])
     setHasMore(true)
     setSelectedMediaMessageId(null)
-  }, [mode, conversationId, tabs])
+  }
 
   // Fetch initial page directly from RTK Query cache
   const {

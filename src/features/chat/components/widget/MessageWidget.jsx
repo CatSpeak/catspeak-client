@@ -40,6 +40,11 @@ import ConversationList from "./ConversationList"
 import ConversationDetail from "./ConversationDetail"
 import FileSizeLimitModal from "../modals/FileSizeLimitModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  getConversationDraft,
+  setConversationDraft,
+  clearConversationDraft,
+} from "../../utils/chatDraftStorage"
 
 const MessageWidget = () => {
   const dispatch = useDispatch()
@@ -53,9 +58,17 @@ const MessageWidget = () => {
     (state) => state.messageWidget,
   )
   const [input, setInput] = useState("")
+  const [draftSyncConvId, setDraftSyncConvId] = useState(null)
+  const [widgetUnreadAtOpen, setWidgetUnreadAtOpen] = useState(0)
   const [slideDirection, setSlideDirection] = useState(1)
   const [widgetSearch, setWidgetSearch] = useState("")
   const [widgetFilter, setWidgetFilter] = useState("all")
+
+  // Restore saved draft whenever active widget conversation changes
+  if (activeConversationId !== draftSyncConvId) {
+    setDraftSyncConvId(activeConversationId)
+    setInput(getConversationDraft(activeConversationId))
+  }
 
   // ── Chat Message Actions Hook ──────────────────────────
   const {
@@ -73,7 +86,6 @@ const MessageWidget = () => {
     handleRecall,
     handleEditMessage: editMessageAction,
     handleToggleReaction: toggleReactionAction,
-    isSending,
   } = useChatMessageActions(activeConversationId)
 
   const totalUnreadCountRedux = useSelector(selectTotalUnread)
@@ -132,7 +144,7 @@ const MessageWidget = () => {
       type: selected.isGroup ? "group" : "direct",
       name: selected.isGroup
         ? selected.groupName
-        : selected.friend?.username || "Chat",
+        : selected.friend?.fullName || selected.friend?.username || "Chat",
       participants: selected.participants || [],
       unreadCount: selected.unreadCount || 0,
       isMuted: Boolean(selected.isMuted),
@@ -219,6 +231,7 @@ const MessageWidget = () => {
   // Handle conversation selection
   const handleSelectConversation = (conv) => {
     setSlideDirection(1)
+    setWidgetUnreadAtOpen(conv.unreadCount > 0 ? conv.unreadCount : 0)
     dispatch(setActiveConversation(conv.conversationId))
     handleCancelReply()
     clearUnreadLogic(conv.conversationId)
@@ -274,12 +287,15 @@ const MessageWidget = () => {
     [optimisticToggleReaction, toggleReactionAction],
   )
 
-  // Handle send message (Optimistic UI for text messages)
+  // Handle send message (Optimistic UI for text messages, batch support for files)
   const handleSendMessage = async (text, file, extraOptions = {}) => {
     if (stopTyping) stopTyping()
-    if (file) {
+    setWidgetUnreadAtOpen(0)
+    const hasFiles = Array.isArray(file) ? file.length > 0 : Boolean(file)
+    if (hasFiles) {
       await sendAction(text, file, extraOptions)
       setInput("")
+      clearConversationDraft(activeConversationId)
       return
     }
 
@@ -297,6 +313,7 @@ const MessageWidget = () => {
       currentReply?.id || currentReply?.messageId || null
 
     setInput("")
+    clearConversationDraft(activeConversationId)
     handleCancelReply()
 
     addOptimisticMessage({
@@ -412,10 +429,11 @@ const MessageWidget = () => {
     if (widgetSearch.trim()) {
       const q = widgetSearch.toLowerCase().trim()
       result = result.filter((c) => {
-        const name = isGroupConv(c)
-          ? c.groupName || c.name || ""
-          : c.friend?.username || "Chat User"
-        return name.toLowerCase().includes(q)
+        if (isGroupConv(c)) {
+          return (c.groupName || c.name || "").toLowerCase().includes(q)
+        }
+        const hay = `${c.friend?.fullName || ""} ${c.friend?.username || ""}`.trim()
+        return (hay || "chat user").toLowerCase().includes(q)
       })
     }
 
@@ -493,16 +511,19 @@ const MessageWidget = () => {
                   const val =
                     typeof e === "string" ? e : (e?.target?.value ?? "")
                   setInput(val)
+                  if (activeConversationId) {
+                    setConversationDraft(activeConversationId, val)
+                  }
                   if (val.trim().length > 0) {
                     if (startTyping) startTyping()
                   } else {
                     if (stopTyping) stopTyping()
                   }
                 }}
+                unreadCountAtOpen={widgetUnreadAtOpen}
                 onSendMessage={handleSendMessage}
                 onSendVoice={handleSendVoice}
                 onKeyPress={handleKeyPress}
-                isSending={isSending}
                 typingUsers={typingUsers}
                 onStartTyping={startTyping}
                 onStopTyping={stopTyping}

@@ -1,4 +1,11 @@
-import { useState, useRef, useCallback } from "react"
+import {
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  forwardRef,
+  useImperativeHandle,
+} from "react"
 import { Paperclip, Smile, Send, Mic, UploadCloud, Plus } from "lucide-react"
 import { IconButton } from "@/shared/components/ui/buttons"
 import Popover from "@/shared/components/ui/Popover"
@@ -20,13 +27,14 @@ import { useSubmitLock } from "@/shared/hooks/useSubmitLock"
 import toast from "react-hot-toast"
 
 const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
+const MAX_ATTACHMENTS = 10
 
 /**
  * ChatInput — message input bar with auto-resizing textarea, file attachments,
  * reply preview, voice audio recording with live waveform visualizer,
  * drag-and-drop file upload, clipboard image pasting (Ctrl + V), and @mentions autocomplete.
  */
-const ChatInput = ({
+const ChatInput = forwardRef(({
   value = "",
   onChange,
   onSend,
@@ -44,15 +52,28 @@ const ChatInput = ({
   participants = [],
   compact = false,
   isWidget = false,
-}) => {
+  disableDropZone = false,
+}, ref) => {
   const isCompact = compact || isWidget
   const { t } = useLanguage()
   const textareaRef = useRef(null)
   const fileInputRef = useRef(null)
-  const [selectedFile, setSelectedFile] = useState(null)
-  const [filePreviewUrl, setFilePreviewUrl] = useState(null)
+  const [attachments, setAttachments] = useState([])
+  const attachmentsRef = useRef(attachments)
   const [isMultiline, setIsMultiline] = useState(false)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
+
+  useEffect(() => {
+    attachmentsRef.current = attachments
+  }, [attachments])
+
+  useEffect(() => {
+    return () => {
+      attachmentsRef.current.forEach((a) => {
+        if (a.previewUrl) URL.revokeObjectURL(a.previewUrl)
+      })
+    }
+  }, [])
 
   // ── Voice Recording Hook ──────────────────────────────
   const {
@@ -97,7 +118,7 @@ const ChatInput = ({
   })
   const { runLocked } = useSubmitLock()
 
-  const hasContent = value.trim().length > 0 || selectedFile !== null
+  const hasContent = value.trim().length > 0 || attachments.length > 0
 
   const [prevValue, setPrevValue] = useState(value)
   if (value !== prevValue) {
@@ -107,59 +128,107 @@ const ChatInput = ({
     }
   }
 
-  // ── File Management ────────────────────────────────────
-  const clearSelectedFile = useCallback(() => {
-    setSelectedFile(null)
-    if (filePreviewUrl) {
-      URL.revokeObjectURL(filePreviewUrl)
-      setFilePreviewUrl(null)
-    }
+  // ── Multi-File Management ──────────────────────────────
+  const clearAllAttachments = useCallback(() => {
+    setAttachments((prev) => {
+      prev.forEach((a) => {
+        if (a.previewUrl) URL.revokeObjectURL(a.previewUrl)
+      })
+      return []
+    })
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
-  }, [filePreviewUrl])
+  }, [])
 
-  const handleSelectedFile = useCallback(
-    (file) => {
-      if (!file) return false
-      const validation = validateUploadFile(file, {
-        maxBytes: MAX_CHAT_FILE_BYTES,
-      })
-      if (!validation.valid) {
-        if (validation.reason === "size") {
-          toast.error(
-            t?.chat?.fileTooLarge || "File size exceeds 25MB limit.",
-          )
-        } else {
-          toast.error(
-            t?.chat?.unsupportedFileType ||
-              "This file type is not allowed for security reasons.",
-          )
+  const removeAttachment = useCallback((id) => {
+    setAttachments((prev) => {
+      const target = prev.find((a) => a.id === id)
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl)
+      }
+      return prev.filter((a) => a.id !== id)
+    })
+  }, [])
+
+  const addSelectedFiles = useCallback(
+    (fileList) => {
+      const files = Array.from(fileList || []).filter(Boolean)
+      if (files.length === 0) return 0
+
+      const remainingSlots = MAX_ATTACHMENTS - attachmentsRef.current.length
+      if (remainingSlots <= 0) {
+        toast.error(
+          (
+            t?.chat?.maxFilesLimit ||
+            "Chỉ được đính kèm tối đa {{max}} tệp cùng lúc."
+          ).replace("{{max}}", String(MAX_ATTACHMENTS)),
+        )
+        if (fileInputRef.current) fileInputRef.current.value = ""
+        return 0
+      }
+
+      const toProcess = files.slice(0, remainingSlots)
+      if (files.length > remainingSlots) {
+        toast.error(
+          (
+            t?.chat?.maxFilesLimit ||
+            "Chỉ được đính kèm tối đa {{max}} tệp cùng lúc."
+          ).replace("{{max}}", String(MAX_ATTACHMENTS)),
+        )
+      }
+
+      const validItems = []
+      for (const file of toProcess) {
+        const validation = validateUploadFile(file, {
+          maxBytes: MAX_CHAT_FILE_BYTES,
+        })
+        if (!validation.valid) {
+          if (validation.reason === "size") {
+            toast.error(
+              t?.chat?.fileTooLarge || "File size exceeds 25MB limit.",
+            )
+          } else {
+            toast.error(
+              t?.chat?.unsupportedFileType ||
+                "This file type is not allowed for security reasons.",
+            )
+          }
+          continue
         }
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ""
-        }
-        return false
+        const previewUrl =
+          file.type.startsWith("image/") || file.type.startsWith("video/")
+            ? URL.createObjectURL(file)
+            : null
+        validItems.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          file,
+          previewUrl,
+        })
       }
-      if (filePreviewUrl) {
-        URL.revokeObjectURL(filePreviewUrl)
+
+      if (validItems.length > 0) {
+        setAttachments((prev) => [...prev, ...validItems])
       }
-      setSelectedFile(file)
-      if (file.type.startsWith("image/") || file.type.startsWith("video/")) {
-        const url = URL.createObjectURL(file)
-        setFilePreviewUrl(url)
-      } else {
-        setFilePreviewUrl(null)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
       }
-      return true
+      return validItems.length
     },
-    [filePreviewUrl, t],
+    [t],
   )
 
   const handleFileChange = (e) => {
-    const file = e.target.files?.[0]
-    handleSelectedFile(file)
+    addSelectedFiles(e.target.files)
   }
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      addFiles: (fileList) => addSelectedFiles(fileList),
+    }),
+    [addSelectedFiles],
+  )
 
   // ── Clipboard Paste (Ctrl + V) ─────────────────────────
   const handlePaste = useCallback(
@@ -167,6 +236,7 @@ const ChatInput = ({
       const clipboardData = e.clipboardData
       if (!clipboardData || !clipboardData.items) return
 
+      const pastedImages = []
       for (let i = 0; i < clipboardData.items.length; i++) {
         const item = clipboardData.items[i]
         if (
@@ -174,17 +244,18 @@ const ChatInput = ({
           (item.kind === "file" && item.type.startsWith("image/"))
         ) {
           const file = item.getAsFile()
-          if (file) {
-            e.preventDefault()
-            if (handleSelectedFile(file)) {
-              toast.success(t?.chat?.imagePasted || "Image pasted from clipboard")
-            }
-            return
-          }
+          if (file) pastedImages.push(file)
+        }
+      }
+
+      if (pastedImages.length > 0) {
+        e.preventDefault()
+        if (addSelectedFiles(pastedImages) > 0) {
+          toast.success(t?.chat?.imagePasted || "Image pasted from clipboard")
         }
       }
     },
-    [handleSelectedFile, t],
+    [addSelectedFiles, t],
   )
 
   // ── Drag & Drop ────────────────────────────────────────
@@ -208,23 +279,29 @@ const ChatInput = ({
       e.preventDefault()
       e.stopPropagation()
       setIsDraggingOver(false)
-      const file = e.dataTransfer.files?.[0]
-      if (file) {
-        handleSelectedFile(file)
+      if (e.dataTransfer?.files?.length) {
+        addSelectedFiles(e.dataTransfer.files)
       }
     },
-    [handleSelectedFile],
+    [addSelectedFiles],
   )
 
-  // ── Standard Send ──────────────────────────────────────
+  // ── Standard Send (supports 0, 1, or multiple attachments) ──
   const handleSend = useCallback(async () => {
     if (!hasContent || disabled) return
     await runLocked(async () => {
       stopTypingImmediately()
       try {
-        await onSend(value.trim(), selectedFile, { mentionedAccountIds })
+        const filePayload =
+          attachments.length === 0
+            ? null
+            : attachments.length === 1
+              ? attachments[0].file
+              : attachments.map((a) => a.file)
+
+        await onSend(value.trim(), filePayload, { mentionedAccountIds })
         resetMentions()
-        clearSelectedFile()
+        clearAllAttachments()
       } catch {
         // Error feedback & retry handled by caller; keep draft intact
       }
@@ -234,11 +311,11 @@ const ChatInput = ({
     disabled,
     runLocked,
     value,
-    selectedFile,
+    attachments,
     onSend,
     mentionedAccountIds,
     resetMentions,
-    clearSelectedFile,
+    clearAllAttachments,
     stopTypingImmediately,
   ])
 
@@ -295,9 +372,9 @@ const ChatInput = ({
 
   return (
     <div
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      onDragOver={disableDropZone ? undefined : handleDragOver}
+      onDragLeave={disableDropZone ? undefined : handleDragLeave}
+      onDrop={disableDropZone ? undefined : handleDrop}
       className="p-4 bg-transparent flex flex-col gap-4 relative"
     >
       {/* Mention Autocomplete Dropdown */}
@@ -309,8 +386,8 @@ const ChatInput = ({
         />
       )}
 
-      {/* Drag & Drop Overlay */}
-      {isDraggingOver && (
+      {/* Drag & Drop Overlay (fallback when parent does not provide full-pane drop zone) */}
+      {!disableDropZone && isDraggingOver && (
         <div className="absolute inset-x-4 inset-y-2 z-30 bg-primary/10 border-2 border-dashed border-primary rounded-3xl flex items-center justify-center gap-3 backdrop-blur-xs pointer-events-none transition-all">
           <UploadCloud className="text-primary animate-bounce" size={28} />
           <span className="font-semibold text-primary text-sm">
@@ -333,20 +410,22 @@ const ChatInput = ({
         />
       )}
 
-      {/* Selected Attachment preview */}
+      {/* Selected Attachments horizontal preview strip */}
       <ChatInputPreview
-        selectedFile={selectedFile}
-        filePreviewUrl={filePreviewUrl}
-        onClear={clearSelectedFile}
+        attachments={attachments}
+        onRemove={removeAttachment}
+        onAddMore={() => fileInputRef.current?.click()}
+        maxAttachments={MAX_ATTACHMENTS}
       />
 
-      {/* Hidden File Input */}
+      {/* Hidden File Input (multi-select enabled) */}
       <input
         type="file"
+        multiple
         ref={fileInputRef}
         onChange={handleFileChange}
         className="hidden"
-        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.zip"
+        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
       />
 
       {/* ── Main Input Box / Voice Recording Bar ── */}
@@ -549,6 +628,8 @@ const ChatInput = ({
       )}
     </div>
   )
-}
+})
+
+ChatInput.displayName = "ChatInput"
 
 export default ChatInput

@@ -62,12 +62,15 @@ const ChatSidebar = ({
     if (filter === "unread") result = result.filter((c) => c.unreadCount > 0)
     if (filter === "groups") result = result.filter((c) => isGroupConversation(c))
 
-    // Apply search
+    // Apply search (match both display fullName and username)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       result = result.filter((c) => {
-        const name = c.isGroup ? c.groupName : c.friend?.username || "Chat User"
-        return name.toLowerCase().includes(q)
+        if (c.isGroup) {
+          return (c.groupName || "").toLowerCase().includes(q)
+        }
+        const hay = `${c.friend?.fullName || ""} ${c.friend?.username || ""}`.trim()
+        return (hay || "chat user").toLowerCase().includes(q)
       })
     }
 

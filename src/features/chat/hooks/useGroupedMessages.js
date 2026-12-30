@@ -23,6 +23,7 @@ export const useGroupedMessages = ({
   conversation,
   isLoading,
   userTimeZone: propTz = null,
+  unreadCountAtOpen = 0,
 }) => {
   const { userTimeZone: hookTz } = useTimezone()
   const userTimeZone = propTz || hookTz
@@ -56,6 +57,31 @@ export const useGroupedMessages = ({
       }
     }
 
+    // Locate the first unread incoming message when opening a conversation with unread messages
+    let firstUnreadIndex = -1
+    let resolvedUnreadCount = 0
+    if (unreadCountAtOpen > 0 && messages.length > 0) {
+      const myIdCheck = Number(currentUser?.id)
+      const sourceIdCheck =
+        currentUser?.sourceAccountId != null
+          ? Number(currentUser.sourceAccountId)
+          : null
+      let incomingFound = 0
+      for (let i = messages.length - 1; i >= 0; i--) {
+        const m = messages[i]
+        if (getMessageTypeStr(m) === "system") continue
+        const sId = m.senderId ?? m.sender?.accountId
+        const isMine =
+          Number(sId) === myIdCheck ||
+          (sourceIdCheck != null && Number(sId) === sourceIdCheck)
+        if (isMine) break
+        incomingFound++
+        firstUnreadIndex = i
+        if (incomingFound >= unreadCountAtOpen) break
+      }
+      resolvedUnreadCount = incomingFound
+    }
+
     for (let i = 0; i < messages.length; i++) {
       const msg = messages[i]
       const msgTimestamp = msg.timestamp || msg.createDate
@@ -79,6 +105,17 @@ export const useGroupedMessages = ({
           timestamp: msgTimestamp,
         })
         prevDate = msgDate
+      }
+
+      // Unread messages divider right before the first unread incoming message
+      const isAtUnreadBoundary =
+        firstUnreadIndex !== -1 && i === firstUnreadIndex && resolvedUnreadCount > 0
+      if (isAtUnreadBoundary) {
+        groupedItems.push({
+          type: "unread-divider",
+          id: "unread-divider",
+          count: resolvedUnreadCount,
+        })
       }
 
       const msgTypeStr = getMessageTypeStr(msg)
@@ -111,14 +148,14 @@ export const useGroupedMessages = ({
         const siSender = siIsOwn
           ? {
               id: currentUser?.id || currentUser?.accountId,
-              name: currentUser?.name || currentUser?.username,
+              name: currentUser?.fullName || currentUser?.name || currentUser?.username,
               avatar: currentUser?.avatar || currentUser?.avatarImageUrl,
               ...msg.sender,
             }
           : !isGroup && otherUser && otherUser.accountId === siSenderId
             ? {
                 id: otherUser.accountId,
-                name: otherUser.username,
+                name: otherUser.fullName || otherUser.username,
                 avatar: otherUser.avatarImageUrl,
                 ...msg.sender,
               }
@@ -130,13 +167,13 @@ export const useGroupedMessages = ({
                 return p
                   ? {
                       id: p.accountId || p.id,
-                      name: p.username || p.name,
+                      name: p.fullName || p.username || p.name,
                       avatar: p.avatarImageUrl || p.avatar,
                       ...msg.sender,
                     }
                   : {
                       id: msg.sender?.accountId || siSenderId,
-                      name: msg.sender?.username || msg.sender?.name || "User",
+                      name: msg.sender?.fullName || msg.sender?.username || msg.sender?.name || "User",
                       avatar: msg.sender?.avatarImageUrl || msg.sender?.avatar,
                       ...msg.sender,
                     }
@@ -170,7 +207,7 @@ export const useGroupedMessages = ({
         getDateKeyInTz(msgTimestamp, userTimeZone) ===
           getDateKeyInTz(nextTimestamp, userTimeZone)
 
-      const isFirstInGroup = !isSameSenderAsPrev
+      const isFirstInGroup = !isSameSenderAsPrev || isAtUnreadBoundary
       const isLastInGroup = !isSameSenderAsNext
       const myId = Number(currentUser?.id)
       const sourceId =
@@ -186,14 +223,14 @@ export const useGroupedMessages = ({
       const sender = isOwn
         ? {
             id: currentUser?.id || currentUser?.accountId,
-            name: currentUser?.name || currentUser?.username,
+            name: currentUser?.fullName || currentUser?.name || currentUser?.username,
             avatar: currentUser?.avatar || currentUser?.avatarImageUrl || msg.sender?.avatarImageUrl,
             ...msg.sender,
           }
         : !isGroup && otherUser && otherUser.accountId === msgSenderId
           ? {
               id: otherUser.accountId,
-              name: otherUser.username,
+              name: otherUser.fullName || otherUser.username,
               avatar: otherUser.avatarImageUrl,
               ...msg.sender,
             }
@@ -204,13 +241,13 @@ export const useGroupedMessages = ({
               return p
                 ? {
                     id: p.accountId || p.id,
-                    name: p.username || p.name,
+                    name: p.fullName || p.username || p.name,
                     avatar: p.avatarImageUrl || p.avatar,
                     ...msg.sender,
                   }
                 : {
                     id: msg.sender?.accountId || msgSenderId,
-                    name: msg.sender?.username || msg.sender?.name || "User",
+                    name: msg.sender?.fullName || msg.sender?.username || msg.sender?.name || "User",
                     avatar: msg.sender?.avatarImageUrl || msg.sender?.avatar,
                     ...msg.sender,
                   }
@@ -288,6 +325,13 @@ export const useGroupedMessages = ({
     }
 
     return groupedItems
-  }, [messages, currentUser, conversation, initialMessageIds, userTimeZone])
+  }, [
+    messages,
+    currentUser,
+    conversation,
+    initialMessageIds,
+    userTimeZone,
+    unreadCountAtOpen,
+  ])
 }
 

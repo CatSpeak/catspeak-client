@@ -19,7 +19,10 @@ const ConversationDetailHeader = ({ conversation, onBack, onClose }) => {
   const friendId = otherUser?.accountId || otherUser?.id
   const name = isGroup
     ? conversation.groupName || conversation.name
-    : otherUser?.username || t?.messages?.unknownUser || "Unknown User"
+    : otherUser?.fullName ||
+      otherUser?.username ||
+      t?.messages?.unknownUser ||
+      "Unknown User"
 
   const memberCount = conversation.participants?.length || 0
   const statusText = isGroup
