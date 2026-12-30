@@ -8,6 +8,14 @@ const contextState = vi.hoisted(() => ({
   value: null,
   coHostArgs: [],
   roomStateArgs: [],
+  coHostData: undefined,
+  roomStateData: { settings: {} },
+  toastError: vi.fn(),
+}))
+
+vi.mock("react-hot-toast", () => ({
+  default: { error: (...args) => contextState.toastError(...args) },
+  toast: { error: (...args) => contextState.toastError(...args) },
 }))
 
 vi.mock("react-redux", () => ({
@@ -28,11 +36,11 @@ vi.mock("@/store/api/roomsApi", () => ({
   useGetBreakoutStatusQuery: () => ({ data: undefined }),
   useGetRoomCoHostQuery: (arg, opts) => {
     contextState.coHostArgs.push({ arg, opts })
-    return { data: undefined }
+    return { data: contextState.coHostData }
   },
   useGetRoomStateQuery: (arg, opts) => {
     contextState.roomStateArgs.push({ arg, opts })
-    return { data: { settings: {} } }
+    return { data: contextState.roomStateData }
   },
 }))
 
@@ -72,6 +80,9 @@ describe("ControlBar layout", () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     contextState.coHostArgs = []
     contextState.roomStateArgs = []
+    contextState.coHostData = undefined
+    contextState.roomStateData = { settings: {} }
+    contextState.toastError.mockClear()
     contextState.value = {
       micOn: false,
       cameraOn: false,
@@ -179,5 +190,59 @@ describe("ControlBar layout", () => {
     expect(
       container.querySelector('[data-testid="network-status-trigger"]'),
     ).toBeNull()
+  })
+
+  it("enforces allowSelfUnmute, allowSelfCamera, isVoiceRestricted, and host/co-host override via shared hook", () => {
+    contextState.roomStateData = {
+      settings: { allowSelfUnmute: false, allowSelfCamera: false },
+    }
+    contextState.coHostData = { coHostAccountId: 10, permissions: [] }
+
+    act(() => {
+      root.render(<ControlBar />)
+    })
+
+    const micBtn = container.querySelector('button[aria-pressed]')
+    const buttons = Array.from(container.querySelectorAll('button[aria-pressed]'))
+    expect(buttons.length).toBeGreaterThanOrEqual(2)
+    const [micButton, camButton] = buttons
+    expect(micButton).toBe(micBtn)
+    expect(micButton.disabled).toBe(true)
+
+    act(() => {
+      camButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(contextState.toastError).toHaveBeenCalledTimes(1)
+    expect(contextState.value.handleToggleCam).not.toHaveBeenCalled()
+
+    // Co-host with allow_self_unmute + allow_self_camera bypasses both locks
+    contextState.coHostData = {
+      coHostAccountId: 10,
+      permissions: ["allow_self_unmute", "allow_self_camera"],
+    }
+    act(() => {
+      root.render(<ControlBar />)
+    })
+    const [unlockedMic, unlockedCam] = Array.from(
+      container.querySelectorAll('button[aria-pressed]'),
+    )
+    expect(unlockedMic.disabled).toBe(false)
+
+    act(() => {
+      unlockedMic.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      unlockedCam.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(contextState.value.handleToggleMic).toHaveBeenCalledTimes(1)
+    expect(contextState.value.handleToggleCam).toHaveBeenCalledTimes(1)
+
+    // Voice restriction still blocks mic even with allow_self_unmute
+    contextState.value.isVoiceRestricted = true
+    act(() => {
+      root.render(<ControlBar />)
+    })
+    const [restrictedMic] = Array.from(
+      container.querySelectorAll('button[aria-pressed]'),
+    )
+    expect(restrictedMic.disabled).toBe(true)
   })
 })

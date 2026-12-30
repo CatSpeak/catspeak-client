@@ -65,6 +65,23 @@ export const recordingsApi = baseApi.injectEndpoints({
       query: (sessionId) => `/livekit/recordings/session/${sessionId}`,
       providesTags: ["Recordings"],
     }),
+    getClassRoomRecordings: builder.query({
+      query: (roomId) => `/livekit/rooms/${roomId}/class-recordings`,
+      providesTags: (r, e, roomId) => [
+        { type: "ClassRoomRecordings", id: roomId },
+      ],
+    }),
+    deleteClassRoomRecording: builder.mutation({
+      query: ({ roomId, recordingId }) => ({
+        url: `/livekit/rooms/${roomId}/class-recordings/${recordingId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (r, e, { roomId }) => [
+        { type: "ClassRoomRecordings", id: roomId },
+        "ClassRecordings",
+        "StudentClassRecordings",
+      ],
+    }),
     getRecordingStreamUrl: builder.query({
       query: (recordingId) => `/livekit/recordings/${recordingId}/stream-url`,
       keepUnusedDataFor: 60,
@@ -143,6 +160,8 @@ export const {
   useDeleteRecordingMutation,
   useGetStorageQuery,
   useGetRecordingsBySessionQuery,
+  useGetClassRoomRecordingsQuery,
+  useDeleteClassRoomRecordingMutation,
   useGetRecordingStreamUrlQuery,
   useLazyGetRecordingDownloadUrlQuery,
   useUpdateRecordingTitleMutation,

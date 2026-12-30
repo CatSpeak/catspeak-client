@@ -625,6 +625,13 @@ const GlobalCallContent = ({
   const [isRecording, setIsRecording] = useState(false)
   const [egressId, setEgressId] = useState(null)
   const [startedByAccountId, setStartedByAccountId] = useState(null)
+  const [recordingStartTime, setRecordingStartTime] = useState(null)
+  const isRecordingRef = useRef(isRecording)
+  const notifiedRecordingStartKeysRef = useRef(new Set())
+
+  useEffect(() => {
+    isRecordingRef.current = isRecording
+  }, [isRecording])
 
   const { data: sessionRecordings } = useGetRecordingsBySessionQuery(
     sessionId,
@@ -644,9 +651,28 @@ const GlobalCallContent = ({
           "[GlobalCallContent] Found active recording on load:",
           activeRec,
         )
+        const wasAlreadyRecording = isRecordingRef.current
         setIsRecording(true)
-        setEgressId(activeRec.egressId)
-        setStartedByAccountId(activeRec.startedByAccountId)
+        setEgressId(activeRec.egressId ?? null)
+        setStartedByAccountId(activeRec.startedByAccountId ?? null)
+        setRecordingStartTime(activeRec.createdAt ?? null)
+
+        const dedupKey = activeRec.egressId || `${sessionId}-started`
+        const isStarter =
+          user?.accountId != null &&
+          activeRec.startedByAccountId != null &&
+          String(activeRec.startedByAccountId) === String(user.accountId)
+        if (
+          !notifiedRecordingStartKeysRef.current.has(dedupKey) &&
+          !(wasAlreadyRecording && isStarter)
+        ) {
+          notifiedRecordingStartKeysRef.current.add(dedupKey)
+          toast.info(
+            t.recordings?.actions?.lateJoinRecordingNotice ||
+              "Cuộc họp này đang được ghi hình.",
+            { id: `recording-active-${dedupKey}`, duration: 4000 },
+          )
+        }
       } else {
         // No active recording, check if there are completed or partially completed recordings in this session
         // that we haven't notified the user about yet.
@@ -674,7 +700,7 @@ const GlobalCallContent = ({
         }
       }
     }
-  }, [sessionRecordings, t])
+  }, [sessionRecordings, sessionId, user?.accountId, t])
 
   const {
     isConnected: isSignalRConnected,
@@ -836,8 +862,34 @@ const GlobalCallContent = ({
       if (event === "RecordingStatusChanged") {
         const isActive = data.status === "started" || data.status === "active"
         setIsRecording(isActive)
-        setEgressId(isActive ? data.egressId : null)
-        setStartedByAccountId(isActive ? data.startedByAccountId : null)
+        setEgressId(isActive ? (data.egressId ?? null) : null)
+        setStartedByAccountId(isActive ? (data.startedByAccountId ?? null) : null)
+        setRecordingStartTime((prev) =>
+          isActive ? (data.createdAt ?? prev ?? new Date().toISOString()) : null,
+        )
+
+        if (isActive) {
+          const dedupKey = data.egressId || `${sessionId}-started`
+          const isAuto = data.reason === "auto_class_start"
+          const isLocalStarter =
+            user?.accountId != null &&
+            data.startedByAccountId != null &&
+            String(data.startedByAccountId) === String(user.accountId)
+          if (
+            !notifiedRecordingStartKeysRef.current.has(dedupKey) &&
+            (isAuto || !isLocalStarter)
+          ) {
+            notifiedRecordingStartKeysRef.current.add(dedupKey)
+            toast.info(
+              isAuto
+                ? t.recordings?.actions?.autoRecordStartedNotice ||
+                    "Lớp học đang được tự động ghi hình."
+                : t.recordings?.actions?.recordingStartedNotice ||
+                    "Buổi họp đã bắt đầu ghi hình.",
+              { id: `recording-active-${dedupKey}`, duration: 4000 },
+            )
+          }
+        }
 
         if (data.status === "Partial Completed") {
           if (data.reason === "storage_exceeded") {
@@ -1511,6 +1563,7 @@ const GlobalCallContent = ({
     setEgressId,
     startedByAccountId,
     setStartedByAccountId,
+    setRecordingStartTime,
     sessionId,
     roomId: currentRoomId,
     room: roomData,
@@ -1533,7 +1586,13 @@ const GlobalCallContent = ({
     isRecording,
     recordingState.confirmStopRecording,
     sessionId,
-    { isRecordingStarter },
+    {
+      isRecordingStarter,
+      recordingStartTime,
+      isClassRoom: recordingState.isClassRoom,
+      isHost: isHostUser,
+      canSharedRecord: recordingState.canSharedRecord,
+    },
   )
 
   const subtitleControls = useSubtitleControls({
@@ -2297,6 +2356,11 @@ const GlobalCallContent = ({
       isRecording: isRecording,
       isTogglingRecording: recordingState.isTogglingRecording,
       hasPersonalRecordPrivilege: recordingState.hasPersonalRecordPrivilege,
+      hasRecordPrivilege:
+        recordingState.hasRecordPrivilege ??
+        recordingState.hasPersonalRecordPrivilege,
+      isClassExempt: Boolean(recordingStatus?.isClassExempt),
+      recordingStartTime,
       handleToggleRecording: recordingState.handleToggleRecording,
       showStopModal: recordingState.showStopModal,
       confirmStopRecording: recordingState.confirmStopRecording,
@@ -2398,6 +2462,7 @@ const GlobalCallContent = ({
       watchTogether,
       showWatchTogether,
       isRecording,
+      recordingStartTime,
       recordingState,
       egressId,
       startedByAccountId,

@@ -188,4 +188,45 @@ describe("RoomHeader & NetworkStatusPopover", () => {
     })
     expect(harness.context.toggleDataSaver).toHaveBeenCalledTimes(1)
   })
+
+  it("renders REC badge with live elapsed timer anchored to recordingStartTime only while recording", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-30T05:00:05.000Z"))
+
+    try {
+      act(() => {
+        root.render(<RoomHeader />)
+      })
+      expect(
+        container.querySelector('[data-testid="room-header-rec-badge"]'),
+      ).toBeNull()
+
+      harness.context.isRecording = true
+      harness.context.recordingStartTime = "2026-12-30T04:58:00.000Z"
+
+      await act(async () => {
+        root.render(<RoomHeader />)
+        await Promise.resolve()
+      })
+
+      const badge = container.querySelector(
+        '[data-testid="room-header-rec-badge"]',
+      )
+      const timer = container.querySelector(
+        '[data-testid="room-header-rec-timer"]',
+      )
+      expect(badge).not.toBeNull()
+      expect(badge.getAttribute("role")).toBe("status")
+      expect(badge.getAttribute("aria-live")).toBe("off")
+      expect(badge.textContent).toContain("REC")
+      expect(timer.textContent).toBe("02:05")
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000)
+      })
+      expect(timer.textContent).toBe("02:07")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

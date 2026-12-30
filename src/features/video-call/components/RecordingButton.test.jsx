@@ -100,4 +100,49 @@ describe("RecordingButton media edge case", () => {
     expect(toastMock.error).not.toHaveBeenCalled()
     expect(handleToggleRecording).toHaveBeenCalledTimes(1)
   })
+
+  it("hides Pro lock badge and MB quota bar when isClassExempt is true, keeping them for personal recordings", async () => {
+    await renderButton(vi.fn(), {
+      isRecording: false,
+      hasPersonalRecordPrivilege: false,
+      isClassExempt: false,
+    })
+    expect(
+      mounted.container.querySelector('[data-testid="recording-pro-lock-badge"]'),
+    ).not.toBeNull()
+
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+    mounted = null
+
+    await renderButton(vi.fn(), {
+      isRecording: false,
+      hasPersonalRecordPrivilege: false,
+      isClassExempt: true,
+    })
+    expect(
+      mounted.container.querySelector('[data-testid="recording-pro-lock-badge"]'),
+    ).toBeNull()
+
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+    mounted = null
+
+    await renderButton(vi.fn(), {
+      isRecording: true,
+      isClassExempt: true,
+      recordingStatus: {
+        formattedTime: "01:23",
+        totalUsedMb: 0,
+        limitMb: null,
+        usagePercent: 0,
+        isDanger: false,
+        isWarning: false,
+      },
+    })
+    expect(
+      mounted.container.querySelector('[data-testid="recording-class-unlimited"]'),
+    ).not.toBeNull()
+    expect(mounted.container.textContent).not.toContain("0.0MB")
+  })
 })

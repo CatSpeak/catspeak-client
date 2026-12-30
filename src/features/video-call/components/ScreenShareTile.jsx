@@ -16,19 +16,12 @@ import { Track } from "livekit-client"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useMeetingMediaControls } from "@/features/video-call/hooks/useMeetingMediaControls"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
-import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
-import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import NetworkQualityBadge from "./NetworkQualityBadge"
-import {
-  useGetRoomCoHostQuery,
-  useGetRoomStateQuery,
-} from "@/store/api/roomsApi"
-import {
-  CO_HOST_PERMISSIONS,
-  normalizeCoHost,
-} from "@/features/co-host/constants"
+import FullscreenMediaControls from "./FullscreenMediaControls"
+import { CO_HOST_PERMISSIONS } from "@/features/co-host/constants"
 import { useScreenAnnotation } from "@/features/video-call/hooks/useScreenAnnotation"
 import { useDesktopOverlay } from "@/features/video-call/hooks/useDesktopOverlay"
 import { shouldHideInAppCanvas } from "@/features/video-call/utils/desktopOverlay"
@@ -118,29 +111,16 @@ const ScreenShareTile = ({
     room,
     lkRoom,
     user,
-    isHost: isHostFromContext,
     isPiP,
-    apiRoomId: contextApiRoomId,
-    id: roomId,
     screenShareSelection,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
   } = useGlobalVideoCall()
-  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
-  const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+  const mediaControls = useMeetingMediaControls()
+  const { isHost, coHost, roomStateData } = mediaControls
   const presenterQuality = useParticipantConnectionQuality(participant)
   const isPresenterDegraded =
     presenterQuality === "poor" || presenterQuality === "lost"
-
-  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
-    skip: !apiRoomId,
-  })
-  const coHost = normalizeCoHost(coHostData)
-  // Ticket 04: the annotation policy arrives with the join snapshot and is
-  // patched in place by the SignalR RoomSettingsChanged handler.
-  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
-    skip: !apiRoomId,
-  })
   const screenTrackSid = trackRef?.publication?.trackSid ?? null
   const isPresenter = Boolean(participant?.isLocal)
   const allowAnnotation = resolveAllowAnnotation(roomStateData)
@@ -711,7 +691,17 @@ const ScreenShareTile = ({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          className="flex shrink-0 items-center gap-2 pointer-events-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isFullscreen && !isPiP && (
+            <FullscreenMediaControls
+              mediaControls={mediaControls}
+              variant="overlay"
+            />
+          )}
+
           {canShowAnnotationButton && (
             <button
               type="button"
@@ -735,8 +725,10 @@ const ScreenShareTile = ({
 
           {!isPiP && (
             <button
+              type="button"
               onClick={toggleFullscreen}
               className="shrink-0 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-neutral-950/85 text-white hover:bg-neutral-900/95 pointer-events-auto"
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
               {isFullscreen ? <Minimize /> : <Maximize />}

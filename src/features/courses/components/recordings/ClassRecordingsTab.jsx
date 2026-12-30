@@ -1,40 +1,41 @@
-import React, { useState, useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import {
   useGetClassRecordingsQuery,
-  useUpdateRecordingPublishStatusMutation,
   useDeleteClassRecordingMutation,
-  useCreateClassRecordingMutation
 } from "@/store/api/social/teacherRecordingApi"
-import { useGetMyRecordingsQuery } from "@/store/api/recordingsApi"
+import {
+  useGetClassRoomRecordingsQuery,
+  useDeleteClassRoomRecordingMutation,
+} from "@/store/api/recordingsApi"
+import { useLanguage } from "@/shared/context/LanguageContext"
 import { toast } from "react-hot-toast"
 import {
   Video,
   Play,
   Trash2,
-  Plus,
   Search,
-  LayoutGrid,
-  List,
   Calendar,
   Clock,
   HardDrive,
   CheckCircle2,
-  FileText,
   AlertCircle,
-  Eye,
-  EyeOff,
+  Send,
+  Film,
 } from "lucide-react"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
-import Switch from "@/shared/components/ui/inputs/Switch"
 import ConfirmationModal from "@/shared/components/ui/ConfirmationModal"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
-import { toLocalDateString } from "@/shared/utils/dateUtils"
 import RecordingPlayerModal from "./RecordingPlayerModal"
 import SaveOrPublishRecordingModal from "./SaveOrPublishRecordingModal"
+import { resolveRecordingSessionLabel } from "./sessionBadgeLabel"
 
-/**
- * Format số giây thành chuỗi thời gian: hh:mm:ss hoặc mm:ss
- */
+const DATE_LOCALES = {
+  vi: "vi-VN",
+  en: "en-US",
+  ja: "ja-JP",
+  zh: "zh-CN",
+}
+
 const formatDuration = (seconds) => {
   if (!seconds || seconds <= 0) return "--:--"
   const h = Math.floor(seconds / 3600)
@@ -46,9 +47,6 @@ const formatDuration = (seconds) => {
   return `${m}m ${s}s`
 }
 
-/**
- * Format bytes thành MB hoặc GB
- */
 const formatFileSize = (bytes) => {
   if (!bytes || bytes <= 0) return "--"
   const mb = bytes / (1024 * 1024)
@@ -58,211 +56,198 @@ const formatFileSize = (bytes) => {
   return `${mb.toFixed(1)} MB`
 }
 
+const formatDisplayDate = (recording, language) => {
+  const raw = recording?.createdAt || recording?.sessionDate
+  if (!raw) return ""
+  const parsed = new Date(raw)
+  if (Number.isNaN(parsed.getTime())) return ""
+  return parsed.toLocaleDateString(DATE_LOCALES[language] || "vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+}
+
+const getSessionSortTime = (session) => {
+  const raw = session?.date || session?.Date || session?.dateOnly || session?.startTime
+  if (raw) {
+    const ms = Date.parse(String(raw))
+    if (Number.isFinite(ms)) return ms
+  }
+  return Number(session?.sessionNumber ?? 0)
+}
+
 const ClassRecordingsTab = ({ classId, classData }) => {
+  const { t, language } = useLanguage() || {}
+  const tc = t?.recordings?.teacherClass || {}
+  const roomId = classData?.roomId ?? null
+
   // ── Queries & Mutations ──────────────────────────────────────────────
   const {
-    data: recordings = [],
-    isLoading: isClassLoading,
-    error: classError,
-    refetch: refetchClassRecordings,
+    data: publishedRaw = [],
+    isLoading: isPublishedLoading,
+    error: publishedError,
+    refetch: refetchPublished,
   } = useGetClassRecordingsQuery(classId, { skip: !classId })
 
   const {
-    data: myRecordings = [],
-    isLoading: isMyLoading,
-    error: myError,
-    refetch: refetchMyRecordings,
-  } = useGetMyRecordingsQuery()
+    data: roomRecordingsRaw,
+    isLoading: isRoomLoading,
+    error: roomError,
+    refetch: refetchRoomRecordings,
+  } = useGetClassRoomRecordingsQuery(roomId, { skip: !roomId })
 
-  const isLoading = isClassLoading || isMyLoading
-  const error = classError || myError
-
-  const [updatePublishStatus] = useUpdateRecordingPublishStatusMutation()
-  const [deleteRecording, { isLoading: isDeleting }] =
+  const [deleteClassRecording, { isLoading: isDeletingPublished }] =
     useDeleteClassRecordingMutation()
-  const [createClassRecording] = useCreateClassRecordingMutation()
+  const [deleteClassRoomRecording, { isLoading: isDeletingUnposted }] =
+    useDeleteClassRoomRecordingMutation()
 
-  // ── Local States ────────────────────────────────────────────────────
+  const isLoading = isPublishedLoading || (Boolean(roomId) && isRoomLoading)
+  const error = publishedError || roomError
+  const isDeleting = isDeletingPublished || isDeletingUnposted
+
+  // ── Local UI State ───────────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all") // "all" | "published" | "draft"
-  const [viewMode, setViewMode] = useState("grid") // "grid" | "table"
-
-  // Modals state
+  const [statusFilter, setStatusFilter] = useState("all") // "all" | "published" | "unposted"
   const [selectedVideoToPlay, setSelectedVideoToPlay] = useState(null)
-  const [videoToDelete, setVideoToDelete] = useState(null)
-  const [updatingId, setUpdatingId] = useState(null)
-  const [showAddModal, setShowAddModal] = useState(false)
+  const [recordingToPublish, setRecordingToPublish] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null) // { kind: "published" | "unposted", item }
 
-  // ── Auto Merge Logic ────────────────────────────────────────────────
-  const allRecordings = useMemo(() => {
-    if (!classId) return []
+  // ── Normalized Sessions & Lists ──────────────────────────────────────
+  const sessions = useMemo(() => {
+    const raw = classData?.sessions || classData?.classSessions || []
+    if (!Array.isArray(raw)) return []
+    return [...raw].sort((a, b) => getSessionSortTime(a) - getSessionSortTime(b))
+  }, [classData])
 
-    const classSessions = classData?.classSessions || []
+  const { publishedList, unpostedList } = useMemo(() => {
+    const pub = Array.isArray(publishedRaw) ? publishedRaw : []
+    const publishedSorted = [...pub]
+      .map((item) => ({ ...item, isPublished: true }))
+      .sort((a, b) => {
+        const tA = Date.parse(a?.createdAt || a?.sessionDate || 0) || 0
+        const tB = Date.parse(b?.createdAt || b?.sessionDate || 0) || 0
+        return tB - tA
+      })
 
-    // Lấy các video quay trong phòng của lớp học này
-    const roomRecordings = myRecordings.filter(
-      (r) => String(r.roomId) === String(classData?.roomId)
+    const publishedRecordingIds = new Set(
+      publishedSorted
+        .filter((item) => item?.recordingId != null)
+        .map((item) => String(item.recordingId)),
     )
 
-    // Tạo map để tra cứu video đã được gán vào lớp
-    const savedRecordingsMap = new Map(
-      recordings.map((r) => [r.recordingId, r])
-    )
+    const roomList = Array.isArray(roomRecordingsRaw)
+      ? roomRecordingsRaw
+      : Array.isArray(roomRecordingsRaw?.data)
+        ? roomRecordingsRaw.data
+        : Array.isArray(roomRecordingsRaw?.recordings)
+          ? roomRecordingsRaw.recordings
+          : []
 
-    const merged = roomRecordings.map((raw) => {
-      const saved = savedRecordingsMap.get(raw.recordingId)
-      if (saved) {
-        return {
-          ...raw,
-          ...saved,
-          isNewRaw: false, // đã có trong DB của lớp học
-        }
-      }
-
-      // Auto-map session dựa vào ngày
-      const dateStr = raw.createdAt ? toLocalDateString(raw.createdAt) : null
-
-      const matchedSession = dateStr
-        ? classSessions.find((s) => {
-            const sDate = s.date || s.Date || s.dateOnly
-            if (!sDate) return false
-            return sDate.split("T")[0] === dateStr
-          })
-        : null
-
-      return {
-        ...raw,
-        id: `raw-${raw.recordingId}`, // id tạm
-        title: `Video bài giảng ${dateStr || ""}`,
-        sessionNumber: matchedSession ? matchedSession.sessionNumber : null,
-        classSessionId: matchedSession ? matchedSession.id || matchedSession.Id : null,
-        sessionDate: dateStr,
+    const unpostedSorted = roomList
+      .filter((item) => {
+        if (item?.recordingId == null) return false
+        if (publishedRecordingIds.has(String(item.recordingId))) return false
+        const status = String(item?.status || "").toLowerCase()
+        return !status || status === "completed" || status === "partial completed"
+      })
+      .map((item) => ({
+        ...item,
         isPublished: false,
-        isNewRaw: true, // chưa có trong DB lớp học
-      }
-    })
+        videoUrl: item.videoUrl || item.streamUrl || item.fileUrl,
+      }))
+      .sort((a, b) => {
+        const tA = Date.parse(a?.createdAt || 0) || 0
+        const tB = Date.parse(b?.createdAt || 0) || 0
+        return tB - tA
+      })
 
-    // Ghép thêm những video đã save nhưng không có trong myRecordings (phòng hờ)
-    const rawIds = new Set(roomRecordings.map((r) => r.recordingId))
-    recordings.forEach((saved) => {
-      if (!rawIds.has(saved.recordingId)) {
-        merged.push({
-          ...saved,
-          isNewRaw: false,
-        })
-      }
-    })
-
-    // Sắp xếp video mới nhất lên đầu
-    return merged.sort((a, b) => {
-      const timeA = new Date(a.createdAt || a.sessionDate || 0).getTime()
-      const timeB = new Date(b.createdAt || b.sessionDate || 0).getTime()
-      return timeB - timeA
-    })
-  }, [myRecordings, recordings, classId, classData])
-
-
-  // ── Filtered Recordings ─────────────────────────────────────────────
-  const filteredRecordings = useMemo(() => {
-    return allRecordings.filter((item) => {
-      // Filter theo trạng thái
-      if (statusFilter === "published" && !item.isPublished) return false
-      if (statusFilter === "draft" && item.isPublished) return false
-
-      // Filter theo tìm kiếm
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim()
-        const titleMatch = item.title?.toLowerCase().includes(q)
-        const sessionMatch = String(item.sessionNumber ?? "").includes(q)
-        const dateMatch = item.sessionDate?.toLowerCase().includes(q)
-        return titleMatch || sessionMatch || dateMatch
-      }
-
-      return true
-    })
-  }, [allRecordings, statusFilter, searchQuery])
-
-  // ── Thống kê ────────────────────────────────────────────────────────
-  const stats = useMemo(() => {
-    const total = allRecordings.length
-    const published = allRecordings.filter((r) => r.isPublished).length
-    const draft = total - published
-    const totalSeconds = allRecordings.reduce(
-      (sum, r) => sum + (r.durationSeconds || 0),
-      0,
-    )
-    return { total, published, draft, totalSeconds }
-  }, [allRecordings])
-
-  // ── Handlers ────────────────────────────────────────────────────────
-  const handleTogglePublish = async (recording) => {
-    const nextStatus = !recording.isPublished
-    setUpdatingId(recording.recordingId)
-    try {
-      if (recording.isNewRaw) {
-        // Tạo mới
-        await createClassRecording({
-          classId,
-          classSessionId: recording.classSessionId,
-          recordingId: recording.recordingId,
-          title: recording.title,
-          isPublished: nextStatus,
-          videoUrl: recording.fileUrl || recording.videoUrl,
-          durationSeconds: recording.durationSeconds,
-          fileSizeBytes: recording.fileSizeBytes,
-        }).unwrap()
-      } else {
-        // Cập nhật
-        await updatePublishStatus({
-          classId,
-          id: recording.id,
-          isPublished: nextStatus,
-        }).unwrap()
-      }
-
-      toast.success(
-        nextStatus
-          ? "Đã đăng video lên Giảng đường thành công!"
-          : "Đã chuyển video về kho lưu nháp!",
-      )
-    } catch (err) {
-      const msg =
-        err?.data?.message || err?.data || "Không thể cập nhật trạng thái video."
-      toast.error(typeof msg === "string" ? msg : JSON.stringify(msg))
-    } finally {
-      setUpdatingId(null)
+    return {
+      publishedList: publishedSorted,
+      unpostedList: unpostedSorted,
     }
+  }, [publishedRaw, roomRecordingsRaw])
+
+  const matchesSearch = (item) => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return true
+    const titleMatch = item.title?.toLowerCase().includes(q)
+    const sessionTitleMatch = item.sessionTitle?.toLowerCase().includes(q)
+    const sessionMatch = String(item.sessionNumber ?? "").includes(q)
+    const dateMatch = formatDisplayDate(item, language).toLowerCase().includes(q)
+    return Boolean(titleMatch || sessionTitleMatch || sessionMatch || dateMatch)
+  }
+
+  const filteredPublished = useMemo(
+    () => publishedList.filter(matchesSearch),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [publishedList, searchQuery, language],
+  )
+  const filteredUnposted = useMemo(
+    () => unpostedList.filter(matchesSearch),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [unpostedList, searchQuery, language],
+  )
+
+  const totalCount = publishedList.length + unpostedList.length
+  const totalSeconds = useMemo(
+    () =>
+      [...publishedList, ...unpostedList].reduce(
+        (sum, item) => sum + (item.durationSeconds || 0),
+        0,
+      ),
+    [publishedList, unpostedList],
+  )
+
+  const handleRefetch = () => {
+    refetchPublished?.()
+    if (roomId) refetchRoomRecordings?.()
+  }
+
+  const getSessionBadgeText = (item) =>
+    resolveRecordingSessionLabel(item, {
+      sessions,
+      sessionBadgeTemplate: tc.sessionBadge || "Buổi {{number}}",
+      unassignedSessionText:
+        tc.unassignedSession || "Buổi học bổ sung / ngoài lịch",
+      language,
+    })
+
+  const resolveDisplayTitle = (item) => {
+    if (item?.title && String(item.title).trim()) return item.title
+    return getSessionBadgeText(item)
   }
 
   const handleDeleteConfirm = async () => {
-    if (!videoToDelete) return
+    if (!deleteTarget) return
+    const { kind, item } = deleteTarget
     try {
-      if (!videoToDelete.isNewRaw) {
-        await deleteRecording({
-          classId,
-          id: videoToDelete.id,
+      if (kind === "published") {
+        await deleteClassRecording({ classId, id: item.id }).unwrap()
+      } else {
+        await deleteClassRoomRecording({
+          roomId,
+          recordingId: item.recordingId,
         }).unwrap()
       }
-      toast.success("Đã xóa video bài giảng khỏi danh sách lớp học!")
-      setVideoToDelete(null)
+      toast.success(tc.deleteSuccess || "Đã xóa vĩnh viễn video bài giảng!")
+      setDeleteTarget(null)
     } catch (err) {
-      const msg = err?.data?.message || err?.data || "Không thể xóa video."
-      toast.error(typeof msg === "string" ? msg : JSON.stringify(msg))
+      const msg =
+        typeof err?.data?.message === "string" && err.data.message.trim()
+          ? err.data.message.trim()
+          : tc.deleteError || "Không thể xóa video bài giảng."
+      toast.error(msg)
     }
   }
 
-  const handleRefetch = () => {
-    refetchClassRecordings()
-    refetchMyRecordings()
-  }
-
-  // ── Render Loading & Error ──────────────────────────────────────────
+  // ── Loading & Error States ───────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[300px] gap-3 py-12">
+      <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 py-12">
         <LoadingSpinner />
-        <span className="text-sm text-neutral-500 dark:text-neutral-400 font-medium">
-          Đang tải danh sách video bài giảng...
+        <span className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
+          {tc.loading || "Đang tải danh sách video bài giảng..."}
         </span>
       </div>
     )
@@ -270,465 +255,416 @@ const ClassRecordingsTab = ({ classId, classData }) => {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[260px] p-6 bg-red-50/50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 rounded-2xl text-center gap-3">
-        <AlertCircle className="w-10 h-10 text-red-500" />
+      <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border border-red-200 bg-red-50/60 p-6 text-center dark:border-red-900/40 dark:bg-red-950/30">
+        <AlertCircle className="h-10 w-10 text-red-600 dark:text-red-400" />
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-semibold text-red-900 dark:text-red-300">
-            Không thể tải danh sách video bài giảng
+          <p className="text-sm font-semibold text-red-900 dark:text-red-200">
+            {tc.errorTitle || "Không thể tải danh sách video bài giảng"}
           </p>
-          <p className="text-xs text-red-600 dark:text-red-400">
-            {error?.data?.message ||
-              "Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau."}
+          <p className="text-xs text-red-700 dark:text-red-300">
+            {typeof error?.data?.message === "string"
+              ? error.data.message
+              : tc.errorDesc ||
+                "Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau."}
           </p>
         </div>
-        <PillButton variant="secondary" onClick={handleRefetch} className="mt-2 text-xs">
-          Thử lại
+        <PillButton
+          variant="secondary"
+          onClick={handleRefetch}
+          className="mt-2 min-h-[44px] text-xs"
+        >
+          {tc.retry || "Thử lại"}
         </PillButton>
       </div>
     )
   }
 
+  const renderCard = (item, kind) => {
+    const isPublished = kind === "published"
+    const titleDisplay = resolveDisplayTitle(item)
+    const dateDisplay = formatDisplayDate(item, language)
+    const key = isPublished
+      ? `pub-${item.id ?? item.recordingId}`
+      : `raw-${item.recordingId}`
+
+    return (
+      <article
+        key={key}
+        data-testid={
+          isPublished ? "published-recording-card" : "unposted-recording-card"
+        }
+        className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm transition-all duration-200 hover:border-neutral-300 hover:shadow-md dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:hover:border-neutral-500"
+      >
+        <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-neutral-900">
+          <button
+            type="button"
+            onClick={() => setSelectedVideoToPlay(item)}
+            aria-label={`${isPublished ? tc.watchAction || "Xem" : tc.previewAction || "Xem trước"}: ${titleDisplay}`}
+            title={isPublished ? tc.watchAction || "Xem" : tc.previewAction || "Xem trước"}
+            className="relative z-10 flex h-12 w-12 min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full bg-[#990011] text-white shadow-lg transition-transform duration-200 hover:bg-[#80000e] group-hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+          </button>
+
+          <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center justify-between gap-1.5">
+            <span
+              data-testid="recording-session-badge"
+              title={getSessionBadgeText(item)}
+              className="max-w-[220px] truncate rounded-md border border-white/15 bg-black/70 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm"
+            >
+              {getSessionBadgeText(item)}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold backdrop-blur-sm ${
+                isPublished
+                  ? "border-emerald-400/50 bg-emerald-700/90 text-white"
+                  : "border-white/20 bg-neutral-800/90 text-white"
+              }`}
+            >
+              {isPublished ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Film className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {isPublished
+                  ? tc.badgePublished || "Đã đăng"
+                  : tc.badgeUnposted || "Chưa đăng"}
+              </span>
+            </span>
+          </div>
+
+          {item.durationSeconds != null && item.durationSeconds > 0 && (
+            <div className="absolute bottom-2.5 right-2.5 z-10 rounded bg-black/80 px-2 py-0.5 font-mono text-[11px] font-medium text-white">
+              {formatDuration(item.durationSeconds)}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-1 flex-col gap-3 p-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h3
+              className="line-clamp-2 text-sm font-bold text-neutral-900 dark:text-white"
+              title={titleDisplay}
+            >
+              {titleDisplay}
+            </h3>
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-600 dark:text-neutral-300">
+              {dateDisplay && (
+                <span className="flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
+                  {dateDisplay}
+                </span>
+              )}
+              {item.fileSizeBytes != null && item.fileSizeBytes > 0 && (
+                <span className="flex items-center gap-1">
+                  <HardDrive className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
+                  {formatFileSize(item.fileSizeBytes)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3 dark:border-[#333333]">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedVideoToPlay(item)}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-50 dark:border-[#3F3F3F] dark:bg-[#222222] dark:text-neutral-100 dark:hover:bg-[#2D2D2D]"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                <span>
+                  {isPublished
+                    ? tc.watchAction || "Xem"
+                    : tc.previewAction || "Xem trước"}
+                </span>
+              </button>
+
+              {!isPublished && (
+                <button
+                  type="button"
+                  onClick={() => setRecordingToPublish(item)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#990011] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#80000e]"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{tc.publishAction || "Đăng"}</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDeleteTarget({ kind, item })}
+              aria-label={`${tc.deleteAction || "Xóa"}: ${titleDisplay}`}
+              title={tc.deleteAction || "Xóa"}
+              className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl text-neutral-600 transition-colors hover:bg-red-50 hover:text-red-700 dark:text-neutral-300 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </article>
+    )
+  }
+
+  const showPublishedSection =
+    statusFilter === "all" || statusFilter === "published"
+  const showUnpostedSection =
+    statusFilter === "all" || statusFilter === "unposted"
+  const hasAnyFiltered =
+    (showPublishedSection && filteredPublished.length > 0) ||
+    (showUnpostedSection && filteredUnposted.length > 0)
+
+  const deleteTitle =
+    deleteTarget?.kind === "published"
+      ? tc.deletePublishedTitle || "Xác nhận xóa vĩnh viễn video bài giảng"
+      : tc.deleteUnpostedTitle || "Xác nhận xóa vĩnh viễn bản ghi chưa đăng"
+
+  const deleteMessage = (
+    deleteTarget?.kind === "published"
+      ? tc.deletePublishedMessage ||
+        'Bạn có chắc chắn muốn xóa "{{title}}"? Cả bản ghi trong lớp học và tệp video gốc trên hệ thống lưu trữ sẽ bị xóa vĩnh viễn và không thể khôi phục.'
+      : tc.deleteUnpostedMessage ||
+        'Bạn có chắc chắn muốn xóa "{{title}}"? Tệp video trên hệ thống lưu trữ sẽ bị xóa vĩnh viễn và không thể khôi phục.'
+  ).replace("{{title}}", resolveDisplayTitle(deleteTarget?.item))
+
   return (
     <div className="flex flex-col gap-6">
-      {/* ── Header & Banner Thống Kê ───────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl shadow-sm">
+      {/* Banner */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A] md:flex-row md:items-center">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-[#990011]/10 dark:bg-[#FF6B6B]/10 rounded-xl text-[#990011] dark:text-[#FF6B6B]">
-              <Video className="w-5 h-5" />
+            <div className="rounded-xl bg-[#990011]/10 p-2 text-[#990011] dark:bg-[#FF6B6B]/10 dark:text-[#FF6B6B]">
+              <Video className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
-              Quản lý Video Bài Giảng
+              {tc.bannerTitle || "Video Bài Giảng Lớp Học"}
             </h2>
           </div>
-          <p className="text-xs text-neutral-500 dark:text-gray-400 ml-1">
-            Lưu trữ, phát trực tiếp và xuất bản các video ghi hình buổi dạy cho học viên
+          <p className="ml-1 text-xs text-neutral-600 dark:text-neutral-300">
+            {tc.bannerDesc ||
+              "Xem trước, đăng bài giảng cho học viên và quản lý các bản ghi của lớp học."}
           </p>
         </div>
+      </div>
 
-        <PillButton
-          variant="primary"
-          bgColor="#990011"
-          icon={<Plus className="w-4 h-4" />}
-          onClick={() => setShowAddModal(true)}
-          className="shadow-sm self-start md:self-auto shrink-0"
+      {!roomId && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
         >
-          Thêm video bài giảng
-        </PillButton>
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {tc.missingRoomNotice ||
+              "Lớp học chưa có phòng họp liên kết để tải bản ghi chưa đăng."}
+          </span>
+        </div>
+      )}
+
+      {/* KPI Summary (No Draft card) */}
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <div className="flex flex-col rounded-xl border border-neutral-200/70 bg-white p-4 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+          <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">
+            {tc.statsTotal || "Tổng bản ghi"}
+          </span>
+          <span className="mt-1 text-xl font-bold text-neutral-900 dark:text-white">
+            {totalCount}
+          </span>
+        </div>
+        <div className="flex flex-col rounded-xl border border-neutral-200/70 bg-white p-4 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+          <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {tc.statsPublished || "Đã đăng"}
+          </span>
+          <span className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-400">
+            {publishedList.length}
+          </span>
+        </div>
+        <div className="flex flex-col rounded-xl border border-neutral-200/70 bg-white p-4 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+          <span className="flex items-center gap-1 text-xs font-medium text-neutral-700 dark:text-neutral-200">
+            <Film className="h-3.5 w-3.5" aria-hidden="true" />
+            {tc.statsUnposted || "Chưa đăng"}
+          </span>
+          <span className="mt-1 text-xl font-bold text-neutral-900 dark:text-white">
+            {unpostedList.length}
+          </span>
+        </div>
+        <div className="flex flex-col rounded-xl border border-neutral-200/70 bg-white p-4 shadow-sm dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+          <span className="flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-300">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+            {tc.statsDuration || "Tổng thời lượng"}
+          </span>
+          <span className="mt-1 text-xl font-bold text-neutral-900 dark:text-white">
+            {formatDuration(totalSeconds)}
+          </span>
+        </div>
       </div>
 
-      {/* ── Thống kê nhanh ─────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
-          <span className="text-xs text-neutral-500 dark:text-gray-400 font-medium">Tổng video</span>
-          <span className="text-xl font-bold text-neutral-900 dark:text-white mt-1">
-            {stats.total}
-          </span>
-        </div>
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
-          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Đã đăng
-          </span>
-          <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">
-            {stats.published}
-          </span>
-        </div>
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
-          <span className="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5" /> Bản nháp
-          </span>
-          <span className="text-xl font-bold text-amber-700 dark:text-amber-400 mt-1">
-            {stats.draft}
-          </span>
-        </div>
-        <div className="flex flex-col p-4 bg-white dark:bg-[#1A1A1A] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl shadow-sm">
-          <span className="text-xs text-neutral-500 dark:text-gray-400 font-medium flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" /> Tổng thời lượng
-          </span>
-          <span className="text-xl font-bold text-neutral-800 dark:text-white mt-1">
-            {formatDuration(stats.totalSeconds)}
-          </span>
-        </div>
-      </div>
-
-      {/* ── Thanh Công Cụ & Bộ Lọc ─────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-neutral-50/70 dark:bg-[#222222] border border-neutral-200/70 dark:border-[#3F3F3F] rounded-xl">
-        {/* Tìm kiếm */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col items-stretch justify-between gap-3 rounded-xl border border-neutral-200/70 bg-neutral-50/70 p-3 dark:border-[#3F3F3F] dark:bg-[#222222] lg:flex-row lg:items-center">
+        <div className="relative w-full lg:flex-1 lg:max-w-md">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tiêu đề, buổi số hoặc ngày học..."
-            className="w-full pl-9 pr-3 py-2 bg-white dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#3F3F3F] rounded-lg text-xs sm:text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-[#990011]/20 focus:border-[#990011] transition-all placeholder:text-neutral-400"
+            placeholder={
+              tc.searchPlaceholder || "Tìm theo tiêu đề, buổi số hoặc ngày học..."
+            }
+            className="min-h-[44px] w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-3 text-xs text-neutral-900 transition-all placeholder:text-neutral-400 focus:border-[#990011] focus:outline-none focus:ring-2 focus:ring-[#990011]/20 dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:text-neutral-100 sm:text-sm"
           />
         </div>
 
-        {/* Lọc trạng thái & Chuyển View */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          {/* Filter Pills */}
-          <div className="flex items-center bg-white dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#3F3F3F] p-0.5 rounded-lg text-xs">
-            <button
-              type="button"
-              onClick={() => setStatusFilter("all")}
-              className={`px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
-                statusFilter === "all"
-                  ? "bg-[#990011] dark:bg-[#b20a1c] text-white shadow-sm"
-                  : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              Tất cả ({allRecordings.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("published")}
-              className={`px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
-                statusFilter === "published"
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              Đã đăng ({stats.published})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("draft")}
-              className={`px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
-                statusFilter === "draft"
-                  ? "bg-amber-600 text-white shadow-sm"
-                  : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              Bản nháp ({stats.draft})
-            </button>
-          </div>
-
-          {/* View toggle */}
-          <div className="flex items-center bg-white dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#3F3F3F] p-0.5 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setViewMode("grid")}
-              title="Xem dạng Lưới"
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === "grid"
-                  ? "bg-neutral-100 dark:bg-[#2A2A2A] text-neutral-900 dark:text-white"
-                  : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("table")}
-              title="Xem dạng Bảng"
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === "table"
-                  ? "bg-neutral-100 dark:bg-[#2A2A2A] text-neutral-900 dark:text-white"
-                  : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
-              }`}
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-neutral-200 bg-white p-1 text-xs dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`min-h-[44px] cursor-pointer rounded-md px-3 py-2 font-medium transition-all ${
+              statusFilter === "all"
+                ? "bg-[#990011] text-white shadow-sm"
+                : "text-neutral-700 hover:text-neutral-950 dark:text-neutral-200 dark:hover:text-white"
+            }`}
+          >
+            {(tc.filterAll || "Tất cả ({{count}})").replace(
+              "{{count}}",
+              String(totalCount),
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("published")}
+            className={`min-h-[44px] cursor-pointer rounded-md px-3 py-2 font-medium transition-all ${
+              statusFilter === "published"
+                ? "bg-emerald-700 text-white shadow-sm"
+                : "text-neutral-700 hover:text-neutral-950 dark:text-neutral-200 dark:hover:text-white"
+            }`}
+          >
+            {(tc.filterPublished || "Đã đăng ({{count}})").replace(
+              "{{count}}",
+              String(publishedList.length),
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("unposted")}
+            className={`min-h-[44px] cursor-pointer rounded-md px-3 py-2 font-medium transition-all ${
+              statusFilter === "unposted"
+                ? "bg-neutral-800 text-white shadow-sm dark:bg-neutral-700"
+                : "text-neutral-700 hover:text-neutral-950 dark:text-neutral-200 dark:hover:text-white"
+            }`}
+          >
+            {(tc.filterUnposted || "Chưa đăng ({{count}})").replace(
+              "{{count}}",
+              String(unpostedList.length),
+            )}
+          </button>
         </div>
       </div>
 
-      {/* ── Danh Sách Video ────────────────────────────────────────── */}
-      {filteredRecordings.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-[#1A1A1A] border border-dashed border-neutral-300 dark:border-[#3F3F3F] rounded-2xl text-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-neutral-100 dark:bg-[#2A2A2A] flex items-center justify-center text-neutral-400">
-            <Video className="w-7 h-7" />
+      {/* Sections */}
+      {!hasAnyFiltered ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-neutral-300 bg-white p-12 text-center dark:border-[#3F3F3F] dark:bg-[#1A1A1A]">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-400 dark:bg-[#2A2A2A]">
+            <Video className="h-7 w-7" aria-hidden="true" />
           </div>
-          <div className="flex flex-col gap-1 max-w-md">
+          <div className="flex max-w-md flex-col gap-1">
             <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
               {searchQuery || statusFilter !== "all"
-                ? "Không tìm thấy video nào phù hợp"
-                : "Chưa có video bài giảng nào"}
+                ? tc.emptySearchTitle || "Không tìm thấy video phù hợp"
+                : tc.emptyTitle || "Chưa có video bài giảng nào"}
             </h3>
-            <p className="text-xs text-neutral-500 dark:text-gray-400">
+            <p className="text-xs text-neutral-600 dark:text-neutral-300">
               {searchQuery || statusFilter !== "all"
-                ? "Thử thay đổi từ khóa tìm kiếm hoặc bỏ bộ lọc trạng thái để xem lại."
-                : "Các buổi dạy khi kết thúc ghi hình sẽ tự động hiển thị tại đây để bạn đăng tải cho học viên."}
+                ? tc.emptySearchDesc ||
+                  "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc để xem lại."
+                : tc.emptyDesc ||
+                  "Các buổi học sau khi hoàn tất ghi hình sẽ tự động hiển thị tại đây để bạn xem trước và đăng cho học viên."}
             </p>
           </div>
         </div>
-      ) : viewMode === "grid" ? (
-        /* ── Grid Cards View ── */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredRecordings.map((recording) => {
-            const isToggling = updatingId === recording.recordingId
-            const titleDisplay =
-              recording.title ||
-              (recording.sessionNumber
-                ? `Buổi ${recording.sessionNumber}${recording.sessionDate ? ` - ${recording.sessionDate}` : ""}`
-                : "Video bài giảng")
-            
-            // Format time correctly
-            let formattedDate = recording.sessionDate || "";
-            if (recording.createdAt) {
-               const d = new Date(recording.createdAt);
-               formattedDate = d.toLocaleString('vi-VN', {
-                  day: '2-digit', month: '2-digit', year: 'numeric',
-                  hour: '2-digit', minute: '2-digit'
-               });
-            }
-
-            return (
-              <div
-                key={recording.id}
-                className="group flex flex-col bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] hover:border-neutral-300 dark:hover:border-neutral-500 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200"
-              >
-                {/* Thumbnail Preview Area */}
-                <div className="relative aspect-video bg-neutral-900 flex items-center justify-center overflow-hidden">
-                  <div className="absolute inset-0 bg-radial from-neutral-800 to-black opacity-80" />
-                  
-                  {/* Play Button Overlay */}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedVideoToPlay(recording)}
-                    className="relative z-10 w-12 h-12 rounded-full bg-[#990011] hover:bg-[#b00014] text-white flex items-center justify-center shadow-lg transition-transform duration-200 group-hover:scale-110 active:scale-95 cursor-pointer"
-                    title="Xem video"
-                  >
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
-                  </button>
-
-                  {/* Top Badges */}
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
-                    {recording.sessionNumber != null && (
-                      <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-sm border border-white/10">
-                        Buổi {recording.sessionNumber}
-                      </span>
-                    )}
-
-                    <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold backdrop-blur-sm flex items-center gap-1 border ${
-                        recording.isPublished
-                          ? "bg-emerald-500/90 text-white border-emerald-400"
-                          : "bg-amber-500/90 text-white border-amber-400"
-                      }`}
-                    >
-                      {recording.isPublished ? (
-                        <>
-                          <Eye className="w-3.5 h-3.5" /> Đã đăng
-                        </>
-                      ) : (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" /> Bản nháp
-                        </>
-                      )}
-                    </span>
-                  </div>
-
-                  {/* Bottom Duration Badge */}
-                  {recording.durationSeconds != null && recording.durationSeconds > 0 && (
-                    <div className="absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-black/75 text-white backdrop-blur-sm">
-                      {formatDuration(recording.durationSeconds)}
-                    </div>
-                  )}
-                </div>
-
-                {/* Content Area */}
-                <div className="p-4 flex flex-col flex-1 gap-3">
-                  <div className="flex flex-col gap-1">
-                    <h3
-                      className="font-bold text-neutral-900 dark:text-white text-sm line-clamp-1 group-hover:text-[#990011] dark:group-hover:text-[#FF6B6B] transition-colors"
-                      title={titleDisplay}
-                    >
-                      {titleDisplay}
-                    </h3>
-
-                    {/* Metadata tags */}
-                    <div className="flex flex-col gap-1 mt-1 text-xs text-neutral-500 dark:text-gray-400">
-                      {classData?.name && (
-                         <span className="flex items-center gap-1 font-medium text-[#990011] dark:text-[#FF6B6B]">
-                           Lớp: {classData.name} ({classId})
-                         </span>
-                      )}
-                      <div className="flex flex-wrap items-center gap-3 mt-1">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                          {formattedDate}
-                        </span>
-                        {recording.fileSizeBytes != null && recording.fileSizeBytes > 0 && (
-                          <span className="flex items-center gap-1">
-                            <HardDrive className="w-3.5 h-3.5 text-neutral-400" />
-                            {formatFileSize(recording.fileSizeBytes)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action Bar */}
-                  <div className="mt-auto pt-3 border-t border-neutral-100 dark:border-[#333333] flex items-center justify-between gap-2">
-                    {/* Switch Publish */}
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        size="sm"
-                        checked={recording.isPublished}
-                        onChange={() => handleTogglePublish(recording)}
-                        disabled={isToggling || (!recording.classSessionId && recording.isNewRaw)}
-                      />
-                      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">
-                        {recording.isPublished ? "Đăng giảng đường" : "Lưu nháp"}
-                      </span>
-                    </div>
-
-                    {/* Delete button */}
-                    {!recording.isNewRaw && (
-                       <button
-                         type="button"
-                         onClick={() => setVideoToDelete(recording)}
-                         className="p-1.5 rounded-lg text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
-                         title="Xóa video khỏi danh sách"
-                       >
-                         <Trash2 className="w-4 h-4" />
-                       </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
       ) : (
-        /* ── Table View ── */
-        <div className="bg-white dark:bg-[#1A1A1A] border border-neutral-200/80 dark:border-[#3F3F3F] rounded-2xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-neutral-700 dark:text-neutral-200">
-              <thead className="bg-neutral-50/80 dark:bg-[#222222] border-b border-neutral-200 dark:border-[#3F3F3F] text-xs font-semibold text-neutral-600 dark:text-neutral-300 uppercase">
-                <tr>
-                  <th className="px-4 py-3.5">Lớp học</th>
-                  <th className="px-4 py-3.5">Buổi</th>
-                  <th className="px-4 py-3.5">Tiêu đề bài giảng</th>
-                  <th className="px-4 py-3.5">Ngày giờ học</th>
-                  <th className="px-4 py-3.5">Thời lượng</th>
-                  <th className="px-4 py-3.5">Dung lượng</th>
-                  <th className="px-4 py-3.5">Trạng thái</th>
-                  <th className="px-4 py-3.5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 dark:divide-[#2A2A2A]">
-                {filteredRecordings.map((recording) => {
-                  const isToggling = updatingId === recording.recordingId
-                  const titleDisplay =
-                    recording.title ||
-                    `Buổi ${recording.sessionNumber || "N/A"}`
-                  
-                  let formattedDate = recording.sessionDate || "";
-                  if (recording.createdAt) {
-                     const d = new Date(recording.createdAt);
-                     formattedDate = d.toLocaleString('vi-VN', {
-                        day: '2-digit', month: '2-digit', year: 'numeric',
-                        hour: '2-digit', minute: '2-digit'
-                     });
-                  }
+        <div className="flex flex-col gap-8">
+          {showPublishedSection && (
+            <section aria-label={tc.sectionPublished || "Đã đăng"} className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-base font-bold text-neutral-900 dark:text-white">
+                  <CheckCircle2
+                    className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>{tc.sectionPublished || "Đã đăng"}</span>
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    {filteredPublished.length}
+                  </span>
+                </h3>
+              </div>
+              {filteredPublished.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-neutral-200 bg-white px-4 py-6 text-center text-xs text-neutral-600 dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:text-neutral-300">
+                  {tc.emptyPublished || "Chưa có video nào được đăng cho học viên."}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {filteredPublished.map((item) => renderCard(item, "published"))}
+                </div>
+              )}
+            </section>
+          )}
 
-                  return (
-                    <tr
-                      key={recording.id}
-                      className="hover:bg-neutral-50/50 dark:hover:bg-[#222222] transition-colors"
-                    >
-                      <td className="px-4 py-3 text-neutral-900 dark:text-white max-w-xs truncate text-xs">
-                        <span className="font-semibold text-[#990011] dark:text-[#FF6B6B] block truncate" title={classData?.name}>{classData?.name}</span>
-                        <span className="text-neutral-500 dark:text-gray-400 text-[10px]">ID: {classId}</span>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-neutral-900 dark:text-white whitespace-nowrap">
-                        Buổi {recording.sessionNumber ?? "--"}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-neutral-900 dark:text-white max-w-xs truncate">
-                        {titleDisplay}
-                      </td>
-                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-300 text-xs whitespace-nowrap">
-                        {formattedDate}
-                      </td>
-                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-300 text-xs whitespace-nowrap font-mono">
-                        {formatDuration(recording.durationSeconds)}
-                      </td>
-                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-300 text-xs whitespace-nowrap">
-                        {formatFileSize(recording.fileSizeBytes)}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            size="sm"
-                            checked={recording.isPublished}
-                            onChange={() => handleTogglePublish(recording)}
-                            disabled={isToggling || (!recording.classSessionId && recording.isNewRaw)}
-                          />
-                          <span
-                            className={`text-xs font-medium ${
-                              recording.isPublished
-                                ? "text-emerald-700 dark:text-emerald-400 font-semibold"
-                                : "text-amber-700 dark:text-amber-400"
-                            }`}
-                          >
-                            {recording.isPublished ? "Đã đăng" : "Nháp"}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedVideoToPlay(recording)}
-                            className="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-300 hover:text-[#990011] dark:hover:text-[#FF6B6B] hover:bg-neutral-100 dark:hover:bg-[#2A2A2A] transition-colors cursor-pointer"
-                            title="Phát video"
-                          >
-                            <Play className="w-4 h-4 fill-current" />
-                          </button>
-                          {!recording.isNewRaw && (
-                            <button
-                              type="button"
-                              onClick={() => setVideoToDelete(recording)}
-                              className="p-1.5 rounded-lg text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
-                              title="Xóa video"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          {showUnpostedSection && (
+            <section aria-label={tc.sectionUnposted || "Bản ghi chưa đăng"} className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-base font-bold text-neutral-900 dark:text-white">
+                  <Film
+                    className="h-4 w-4 text-neutral-700 dark:text-neutral-200"
+                    aria-hidden="true"
+                  />
+                  <span>{tc.sectionUnposted || "Bản ghi chưa đăng"}</span>
+                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-800 dark:bg-[#2A2A2A] dark:text-neutral-200">
+                    {filteredUnposted.length}
+                  </span>
+                </h3>
+              </div>
+              {filteredUnposted.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-neutral-200 bg-white px-4 py-6 text-center text-xs text-neutral-600 dark:border-[#3F3F3F] dark:bg-[#1A1A1A] dark:text-neutral-300">
+                  {tc.emptyUnposted || "Không còn bản ghi chưa đăng nào trong phòng học."}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {filteredUnposted.map((item) => renderCard(item, "unposted"))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
 
-      {/* ── Modals ─────────────────────────────────────────────────── */}
-
-      {/* Video Player Modal */}
+      {/* Modals */}
       <RecordingPlayerModal
         open={Boolean(selectedVideoToPlay)}
         onClose={() => setSelectedVideoToPlay(null)}
         recording={selectedVideoToPlay}
       />
 
-      {/* Confirmation Modal khi Xóa */}
-      <ConfirmationModal
-        open={Boolean(videoToDelete)}
-        onClose={() => setVideoToDelete(null)}
-        onConfirm={handleDeleteConfirm}
-        isPending={isDeleting}
-        title="Xác nhận xóa video bài giảng"
-        message={`Bạn có chắc chắn muốn xóa video "${
-          videoToDelete?.title || `Buổi ${videoToDelete?.sessionNumber || ""}`
-        }" khỏi danh sách lớp học? Thao tác này sẽ ẩn video khỏi giảng đường.`}
-        confirmText="Xác nhận xóa"
-        cancelText="Hủy"
-        confirmVariant="destructive"
+      <SaveOrPublishRecordingModal
+        open={Boolean(recordingToPublish)}
+        onClose={() => setRecordingToPublish(null)}
+        classId={classId}
+        recording={recordingToPublish}
+        sessions={sessions}
+        onPublished={handleRefetch}
       />
 
-      {/* Save or Publish Modal */}
-      <SaveOrPublishRecordingModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        classId={classId}
-        onSuccess={handleRefetch}
+      <ConfirmationModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        isPending={isDeleting}
+        title={deleteTitle}
+        message={deleteMessage}
+        confirmText={tc.deleteConfirm || "Xóa vĩnh viễn"}
+        cancelText={tc.deleteCancel || "Hủy"}
+        confirmVariant="destructive"
       />
     </div>
   )

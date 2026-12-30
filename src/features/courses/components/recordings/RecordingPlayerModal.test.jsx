@@ -24,8 +24,8 @@ vi.mock("@/shared/context/LanguageContext", () => ({
           retry: "Retry",
           browserNotSupported: "Browser does not support video.",
           sessionBadge: "Session {{number}}",
-          publishedBadge: "Published to Lecture Hall",
-          draftBadge: "Draft (Unpublished)",
+          publishedBadge: "Published",
+          draftBadge: "Unposted",
         },
       },
     },
@@ -206,5 +206,38 @@ describe("P3 Media URLs: RecordingPlayerModal", () => {
     const reopenedVideo = container.querySelector("video")
     expect(reopenedVideo).toBeTruthy()
     expect(reopenedVideo.getAttribute("src")).toBe("http://127.0.0.1:5199/reopen.webm")
+  })
+
+  it("resolves streamUrl and fileUrl fallbacks and renders stream-only <video controlsList=nodownload>", () => {
+    const c1 = mount({
+      id: 5,
+      title: "Unposted streamUrl",
+      streamUrl: "http://127.0.0.1:5199/stream.mp4",
+      isPublished: false,
+    })
+    const v1 = c1.querySelector("video")
+    expect(v1).toBeTruthy()
+    expect(v1.getAttribute("src")).toBe("http://127.0.0.1:5199/stream.mp4")
+    expect(v1.getAttribute("controlsList")).toBe("nodownload")
+    expect(c1.textContent).toContain("Unposted")
+    expect(c1.textContent).not.toContain("Lecture Hall")
+
+    act(() => root.unmount())
+    root = null
+    document.body.innerHTML = ""
+
+    const c2 = mount({
+      id: 6,
+      title: "Fallback fileUrl",
+      fileUrl: "recordings/fallback.mp4",
+      isPublished: true,
+    })
+    const v2 = c2.querySelector("video")
+    expect(v2).toBeTruthy()
+    expect(v2.getAttribute("src")).toBe(
+      `${IMAGE_BASE_URL}/recordings/fallback.mp4`,
+    )
+    expect(v2.getAttribute("controlsList")).toBe("nodownload")
+    expect(c2.textContent).toContain("Published")
   })
 })

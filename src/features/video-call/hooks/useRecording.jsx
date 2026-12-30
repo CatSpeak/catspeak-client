@@ -38,6 +38,7 @@ export function useRecording(lkRoom = null, syncState = {}) {
     setEgressId,
     startedByAccountId,
     setStartedByAccountId,
+    setRecordingStartTime,
     sessionId,
   } = syncState
 
@@ -50,24 +51,34 @@ export function useRecording(lkRoom = null, syncState = {}) {
     usePlanFeatures()
 
   const room = syncState?.room ?? null
+  const isHost = Boolean(syncState?.isHost)
+  const coHost = syncState?.coHost ?? null
+  const localAccountId = syncState?.accountId ?? user?.accountId
   const isClassRoom =
     isSpeakingTimeBalanceSupported(room) ||
     String(room?.roomType || "").toLowerCase() === "class"
-  const isTeacher = user?.accountType === "Teacher"
   const isPro =
     Boolean(user?.isPro || user?.tier?.toLowerCase() === "pro") ||
     Boolean(isPlanPro)
-  // Personal recording privilege (Pro / ALLOW_RECORDING / Teacher in class).
-  // A Group/Temporary room host does NOT gain recording rights from `isHost`.
-  // While the plan query is still loading we fail open to the server check
-  // instead of flashing a false "upgrade" prompt.
+  const canCoHostRecord = hasCoHostPermission(
+    coHost,
+    localAccountId,
+    CO_HOST_PERMISSIONS.RECORD,
+  )
+  const canSharedRecord = isHost || canCoHostRecord
+
+  // Personal recording privilege (Pro / ALLOW_RECORDING).
+  // Never granted from user.accountType === "Teacher" alone.
   const hasPersonalRecordPrivilege = isPlanLoading
     ? true
-    : Boolean(
-        isPro ||
-          hasFeature(PLAN_FEATURES.ALLOW_RECORDING) ||
-          (isTeacher && isClassRoom),
-      )
+    : Boolean(isPro || hasFeature(PLAN_FEATURES.ALLOW_RECORDING))
+
+  // Class rooms grant recording privilege to the owning host or a co-host with
+  // Record permission even without a Pro plan; visiting non-owner teachers
+  // without Record permission rely on personal Pro privilege.
+  const hasRecordPrivilege = isPlanLoading
+    ? true
+    : Boolean(hasPersonalRecordPrivilege || (isClassRoom && canSharedRecord))
 
   const showProUpgradeToast = useCallback(() => {
     const message =
@@ -110,13 +121,9 @@ export function useRecording(lkRoom = null, syncState = {}) {
       return
     }
 
-    const isHost = syncState?.isHost
-    const coHost = syncState?.coHost ?? null
-    const localAccountId = syncState?.accountId
-
-    // ISS-81: Free users (including Group/Temporary room hosts) must never hit
-    // POST /start-recording; short-circuit with a Pro upgrade prompt instead.
-    if (!isRecording && !hasPersonalRecordPrivilege) {
+    // ISS-81: Free users (including Group/Temporary room hosts and visiting
+    // teachers without Record permission) short-circuit with Pro upgrade prompt.
+    if (!isRecording && !hasRecordPrivilege) {
       showProUpgradeToast()
       return
     }
@@ -125,11 +132,6 @@ export function useRecording(lkRoom = null, syncState = {}) {
     // (passed in via syncState). Host or co-host with record always bypass
     // (shared recording); anyone else may record only while the gate is open.
     const allowMemberRecording = syncState?.allowMemberRecording ?? true
-    const canSharedRecord =
-      isHost ||
-      isTeacher ||
-      isPro ||
-      hasCoHostPermission(coHost, localAccountId, CO_HOST_PERMISSIONS.RECORD)
 
     if (!isRecording && !canSharedRecord && !allowMemberRecording) {
       toast.error(
@@ -210,6 +212,9 @@ export function useRecording(lkRoom = null, syncState = {}) {
           setStartedByAccountId(
             syncState?.accountId ?? lkRoom?.localParticipant?.identity,
           )
+        if (setRecordingStartTime) {
+          setRecordingStartTime(result?.createdAt ?? new Date().toISOString())
+        }
 
         toast.success(
           t.recordings?.actions?.startSuccess || "Recording started",
@@ -303,9 +308,10 @@ export function useRecording(lkRoom = null, syncState = {}) {
     startedByAccountId,
     syncState,
     t,
-    hasPersonalRecordPrivilege,
-    isPro,
-    isTeacher,
+    hasRecordPrivilege,
+    canSharedRecord,
+    localAccountId,
+    setRecordingStartTime,
     showProUpgradeToast,
   ])
   const confirmStopRecording = useCallback(async () => {
@@ -326,6 +332,27 @@ export function useRecording(lkRoom = null, syncState = {}) {
       if (setEgressId) setEgressId(null)
       if (setIsRecording) setIsRecording(false)
       if (setStartedByAccountId) setStartedByAccountId(null)
+      if (setRecordingStartTime) setRecordingStartTime(null)
+
+      const resolvedClassId =
+        room?.classId ??
+        (typeof room?.id === "string" && room.id.startsWith("class-")
+          ? room.id.replace("class-", "")
+          : null)
+      const isClassTarget = Boolean(
+        resolvedClassId && (room?.classId || room?.isClassRoom),
+      )
+      const destination = isClassTarget
+        ? `/workspace/courses/class/${resolvedClassId}?tab=recordings`
+        : "/workspace/recordings"
+      const stopMessage = isClassTarget
+        ? t.recordings?.actions?.classStopSuccess ||
+          "Đã dừng ghi hình — đang xử lý video bài giảng..."
+        : t.recordings?.actions?.stopSuccess ||
+          "Recording saved in My Workspace"
+      const actionLabel = isClassTarget
+        ? t.recordings?.actions?.viewClassRecordings || "Xem video bài giảng"
+        : t.recordings?.actions?.viewRecordings || "View Recordings"
 
       toast(
         (tToast) => {
@@ -335,21 +362,20 @@ export function useRecording(lkRoom = null, syncState = {}) {
               <span className="mt-0.5">⏹️</span>
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-gray-900 dark:text-white">
-                  {t.recordings?.actions?.stopSuccess ||
-                    "Recording saved in My Workspace"}
+                  {stopMessage}
                 </span>
                 <PillButton
                   variant="snackbar"
                   onClick={() => {
                     dispatch(setPiP(true))
                     if (navigate) {
-                      navigate("/workspace/recordings")
+                      navigate(destination)
                     }
                     toast.dismiss(tToast.id)
                   }}
                   className="mt-1"
                 >
-                  {t.recordings?.actions?.viewRecordings || "View Recordings"}
+                  {actionLabel}
                 </PillButton>
               </div>
             </div>
@@ -375,6 +401,8 @@ export function useRecording(lkRoom = null, syncState = {}) {
     setEgressId,
     setIsRecording,
     setStartedByAccountId,
+    setRecordingStartTime,
+    room,
     dispatch,
     t,
   ])
@@ -387,6 +415,9 @@ export function useRecording(lkRoom = null, syncState = {}) {
     isRecording,
     isTogglingRecording,
     hasPersonalRecordPrivilege,
+    hasRecordPrivilege,
+    canSharedRecord,
+    isClassRoom,
     handleToggleRecording,
     showStopModal,
     confirmStopRecording,

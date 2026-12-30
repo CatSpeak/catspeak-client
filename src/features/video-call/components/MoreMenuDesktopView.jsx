@@ -88,6 +88,8 @@ const MoreMenuDesktopView = ({
     isRecording,
     isTogglingRecording,
     hasPersonalRecordPrivilege = true,
+    hasRecordPrivilege,
+    isClassExempt = false,
     handleToggleRecording,
     confirmStopRecording,
     recordingStatus,
@@ -218,13 +220,14 @@ const MoreMenuDesktopView = ({
             ) : (
               <span className="relative inline-flex">
                 <Circle size={20} />
-                {!hasPersonalRecordPrivilege && (
-                  <Lock
-                    size={11}
-                    className="absolute -top-1 -right-1 text-[#990011] dark:text-red-400"
-                    aria-hidden="true"
-                  />
-                )}
+                {!isClassExempt &&
+                  !(hasRecordPrivilege ?? hasPersonalRecordPrivilege) && (
+                    <Lock
+                      size={11}
+                      className="absolute -top-1 -right-1 text-[#990011] dark:text-red-400"
+                      aria-hidden="true"
+                    />
+                  )}
               </span>
             )
           }
@@ -236,51 +239,61 @@ const MoreMenuDesktopView = ({
           rightText={
             isRecording ? (
               <span className="font-semibold">{formattedTime}</span>
-            ) : !hasPersonalRecordPrivilege ? (
+            ) : !isClassExempt &&
+              !(hasRecordPrivilege ?? hasPersonalRecordPrivilege) ? (
               <span className="text-[11px] font-semibold text-[#990011] dark:text-red-400">
                 {t?.recordings?.proBadge || t?.billing?.pricing?.proBadge || "Pro"}
               </span>
             ) : undefined
           }
         />
-        {isRecording && (
-          <div className="px-4 py-2.5">
-            <div className="flex items-center justify-between text-xs text-secondary dark:text-[#AAAAAA] mb-1">
-              <span>{t?.recordings?.storage?.title || "Storage"}</span>
-              <span>
-                {totalUsedMb.toFixed(1)}MB{" "}
-                {limitMb != null && limitMb > 0
-                  ? `/ ${limitMb.toFixed(0)}MB`
-                  : "(Unlimited)"}
-              </span>
+        {isRecording &&
+          (isClassExempt ? (
+            <div
+              data-testid="more-menu-class-unlimited"
+              className="px-4 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+            >
+              {t?.recordings?.storage?.classUnlimited ||
+                "Không giới hạn cho lớp học"}
             </div>
+          ) : (
+            <div className="px-4 py-2.5">
+              <div className="flex items-center justify-between text-xs text-secondary dark:text-[#AAAAAA] mb-1">
+                <span>{t?.recordings?.storage?.title || "Storage"}</span>
+                <span>
+                  {totalUsedMb.toFixed(1)}MB{" "}
+                  {limitMb != null && limitMb > 0
+                    ? `/ ${limitMb.toFixed(0)}MB`
+                    : "(Unlimited)"}
+                </span>
+              </div>
 
-            <ProgressBar
-              progress={usagePercent}
-              heightClass="h-1"
-              trackColorClass="bg-primaryBg dark:bg-[#272727]"
-              colorClass={
-                isDanger
-                  ? "bg-red-500 animate-pulse motion-reduce:animate-none"
-                  : isWarning
-                    ? "bg-amber-500"
-                    : "bg-emerald-500"
-              }
-            />
-            {isDanger && (
-              <div className="flex items-center gap-1 text-xs text-red-600 font-bold mt-1 animate-pulse motion-reduce:animate-none">
-                <AlertTriangle size={18} />
-                <span>Critical Space!</span>
-              </div>
-            )}
-            {isWarning && !isDanger && (
-              <div className="flex items-center gap-1 text-xs text-amber-600 font-semibold mt-1">
-                <AlertTriangle size={18} />
-                <span>Approaching Limit.</span>
-              </div>
-            )}
-          </div>
-        )}
+              <ProgressBar
+                progress={usagePercent}
+                heightClass="h-1"
+                trackColorClass="bg-primaryBg dark:bg-[#272727]"
+                colorClass={
+                  isDanger
+                    ? "bg-red-500 animate-pulse motion-reduce:animate-none"
+                    : isWarning
+                      ? "bg-amber-500"
+                      : "bg-emerald-500"
+                }
+              />
+              {isDanger && (
+                <div className="flex items-center gap-1 text-xs text-red-600 font-bold mt-1 animate-pulse motion-reduce:animate-none">
+                  <AlertTriangle size={18} />
+                  <span>Critical Space!</span>
+                </div>
+              )}
+              {isWarning && !isDanger && (
+                <div className="flex items-center gap-1 text-xs text-amber-600 font-semibold mt-1">
+                  <AlertTriangle size={18} />
+                  <span>Approaching Limit.</span>
+                </div>
+              )}
+            </div>
+          ))}
       </div>
 
       {!isAISession && isExternalAgentSupported && (
