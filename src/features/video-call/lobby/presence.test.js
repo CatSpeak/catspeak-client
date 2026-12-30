@@ -5,7 +5,7 @@ import { connectPresence, poseTopic } from "./presence"
 
 const pose = [1, 2, 0, 0, 0, 0, "blue"]
 const peer = { identity: "student" }
-let onGesture, room, publish, render, status, session, events
+let onEmote, onGesture, room, publish, render, status, session, events
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -21,7 +21,8 @@ beforeEach(() => {
   render = vi.fn()
   status = vi.fn()
   onGesture = vi.fn()
-  session = connectPresence(room, render, status, onGesture)
+  onEmote = vi.fn()
+  session = connectPresence(room, render, status, onGesture, onEmote)
   session.update(["lobby", ...pose])
 })
 
@@ -127,4 +128,78 @@ it("keeps the local scene available without data grants", () => {
   vi.advanceTimersByTime(5000)
   expect(status).toHaveBeenCalledWith(false)
   expect(publish).toHaveBeenCalledTimes(2)
+})
+
+it("targets a single lossy event to active peers in the same registered scene", () => {
+  session.update(["communityRoom", ...pose])
+  publish.mockClear()
+  session.emote(0)
+  expect(publish).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(2500)
+  for (const [identity, scene, flags] of [["other", "studio", []], ["idle", "communityRoom", ["away"]]]) {
+    const other = { identity }
+    room.remoteParticipants.set(identity, other)
+    receive([1, scene, ...pose, ...flags], other)
+  }
+  receive([1, "communityRoom", ...pose])
+  session.emote(-1)
+  session.emote(5)
+  session.emote(2)
+  expect(publish).toHaveBeenCalledTimes(1)
+  const [bytes, options] = publish.mock.lastCall
+  expect(options).toEqual({ reliable: false, topic: poseTopic, destinationIdentities: ["student"] })
+  expect(JSON.parse(new TextDecoder().decode(bytes))).toEqual([5, "communityRoom", "emote", 5])
+})
+
+it("filters invalid, replayed, rapid and cross-scene emotes independently of motion", () => {
+  receive([1, "lobby", "emote", 1])
+  receive([2, "lobby", ...pose])
+  receive([3, "lobby", "emote", 6])
+  receive([4, "lobby", "emote", "1"])
+  receive([5, "studio", "emote", 1])
+  receive([7, "lobby", ...pose])
+  receive([6, "lobby", "emote", 0])
+  receive([8, "lobby", "emote", 1])
+  vi.advanceTimersByTime(2500)
+  receive([8, "lobby", "emote", 1])
+  receive([9, "studio", ...pose])
+  receive([10, "lobby", "emote", 2])
+  expect(onEmote).toHaveBeenCalledExactlyOnceWith(peer, 0)
+})
+
+it("reports concurrent players across all 3D rooms with inRoom, scene, away, avatar and accountId", () => {
+  const onPlayers = vi.fn()
+  const roomSession = connectPresence(room, render, status, onGesture, onEmote, onPlayers)
+  try {
+    roomSession.update(["coursesRoom", ...pose])
+    expect(onPlayers.mock.lastCall[0]).toEqual([
+      { id: "local", name: "", scene: "coursesRoom", inRoom: true, avatar: "blue", accountId: 0, mine: true, away: false },
+    ])
+    const alex = { identity: "user_42", name: "Alex" }
+    const other = { identity: "99", name: "Other Room" }
+    room.remoteParticipants.set(alex.identity, alex)
+    room.remoteParticipants.set(other.identity, other)
+    receive([1, "coursesRoom", 1, 2, 0, 0, 0, 0, "pink", "away"], alex)
+    receive([1, "lobby", ...pose], other)
+    expect(onPlayers.mock.lastCall[0]).toEqual([
+      { id: "local", name: "", scene: "coursesRoom", inRoom: true, avatar: "blue", accountId: 0, mine: true, away: false },
+      { id: "user_42", name: "Alex", scene: "coursesRoom", inRoom: true, avatar: "pink", accountId: 42, mine: false, away: true },
+      { id: "99", name: "Other Room", scene: "lobby", inRoom: false, avatar: "blue", accountId: 99, mine: false, away: false },
+    ])
+    roomSession.update(["lobby", ...pose])
+    expect(onPlayers.mock.lastCall[0]).toEqual([
+      { id: "local", name: "", scene: "lobby", inRoom: true, avatar: "blue", accountId: 0, mine: true, away: false },
+      { id: "99", name: "Other Room", scene: "lobby", inRoom: true, avatar: "blue", accountId: 99, mine: false, away: false },
+      { id: "user_42", name: "Alex", scene: "coursesRoom", inRoom: false, avatar: "pink", accountId: 42, mine: false, away: true },
+    ])
+    events.get(RoomEvent.ParticipantDisconnected)(other)
+    expect(onPlayers.mock.lastCall[0]).toEqual([
+      { id: "local", name: "", scene: "lobby", inRoom: true, avatar: "blue", accountId: 0, mine: true, away: false },
+      { id: "user_42", name: "Alex", scene: "coursesRoom", inRoom: false, avatar: "pink", accountId: 42, mine: false, away: true },
+    ])
+    events.get(RoomEvent.Reconnecting)()
+    expect(onPlayers.mock.lastCall[0]).toEqual([])
+  } finally {
+    roomSession.dispose()
+  }
 })

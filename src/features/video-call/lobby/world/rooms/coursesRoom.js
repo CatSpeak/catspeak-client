@@ -25,22 +25,23 @@ const palette = {
   hullLit: "#62538c",
 }
 
-// Flared amphitheater hull (22 m deep, 10.4 -> 15.2 m wide) with TRUE outward-stepped
-// rectangular north & south side wings housing Classes, My Learning, Teachers & Schedule!
+// Symmetric rectangular amphitheater hall (22 m × 12.8 m) with chamfered far ends
+// and 4 axis-aligned outward alcove wings (2.2 m deep each) so walls, beams, signs,
+// counters, floor mats, ceiling lights, desks & stage all align cleanly at 0°/90°.
 const outline = [
-  [-11, -4.4], [-9.2, -5.2], [-6.2, -5.7],
-  [-6.2, -8.2], [-1.0, -8.2], [-1.0, -6.5], [-0.4, -6.6],
-  [-0.4, -9.0], [5.2, -9.0], [5.2, -7.2],
-  [9.2, -7.7], [11, -6.2], [11, 6.2], [9.2, 7.7],
-  [5.2, 7.2], [5.2, 9.0], [-0.4, 9.0], [-0.4, 6.6],
-  [-1.0, 6.5], [-1.0, 8.2], [-6.2, 8.2], [-6.2, 5.7],
-  [-9.2, 5.2], [-11, 4.4],
+  [-11, -5.0], [-9.4, -6.4], [-6.2, -6.4],
+  [-6.2, -8.6], [-1.0, -8.6], [-1.0, -6.4], [-0.4, -6.4],
+  [-0.4, -8.6], [5.2, -8.6], [5.2, -6.4],
+  [9.4, -6.4], [11, -5.0], [11, 5.0], [9.4, 6.4],
+  [5.2, 6.4], [5.2, 8.6], [-0.4, 8.6], [-0.4, 6.4],
+  [-1.0, 6.4], [-1.0, 8.6], [-6.2, 8.6], [-6.2, 6.4],
+  [-9.4, 6.4], [-11, 5.0],
 ]
 const skylightPoly = [
-  [-7.8, -3.2], [6.6, -4.6], [8.2, -3.4], [8.2, 3.4], [6.6, 4.6], [-7.8, 3.2],
+  [-7.8, -3.6], [7.8, -3.6], [8.8, -2.6], [8.8, 2.6], [7.8, 3.6], [-7.8, 3.6],
 ]
 const oculusPoly = [
-  [-4.6, -1.8], [4.2, -2.6], [5.2, -1.8], [5.2, 1.8], [4.2, 2.6], [-4.6, 1.8],
+  [-4.6, -2.0], [4.6, -2.0], [5.4, -1.3], [5.4, 1.3], [4.6, 2.0], [-4.6, 2.0],
 ]
 
 export const shape = createWingedShape({
@@ -53,8 +54,8 @@ export const shadowBounds = { minX: -17.5, maxX: 13.0, minZ: -10.6, maxZ: 10.6 }
 export const roomLights = [
   { name: "skylight", pos: [1, 8.4, 0], color: "#bed9ff", intensity: 1.15, radius: 19 },
   { name: "stageMain", pos: [8.4, 4.3, 0], color: "#ffdf9e", intensity: 1.05, radius: 9.5 },
-  { name: "wingN", pos: [0, 3.8, -7.6], color: "#ffda99", intensity: .85, radius: 9.5 },
-  { name: "wingS", pos: [0, 3.8, 7.6], color: "#ffda99", intensity: .85, radius: 9.5 },
+  { name: "wingN", pos: [0, 3.8, -7.5], color: "#ffda99", intensity: .85, radius: 9.5 },
+  { name: "wingS", pos: [0, 3.8, 7.5], color: "#ffda99", intensity: .85, radius: 9.5 },
   { name: "lectern", pos: [2.5, 3.2, 0], color: "#ffe7b8", intensity: .65, radius: 6.5 },
   { name: "spawnCeiling", pos: [shape.entryCenterX, 4.35, 0], color: "#ffe2b8", intensity: .68, radius: 5.8 },
   { name: "teleporter", pos: [shape.entryCenterX, .65, 0], color: "#ffbf47", intensity: .52, radius: 4.2 },
@@ -76,10 +77,10 @@ function sconceOnWall([ax, az], [bx, bz], inset = .06) {
 }
 
 const sconceDefs = [
-  sconceOnWall([-9.2, -5.2], [-6.2, -5.7]),
-  sconceOnWall([5.2, -7.2], [9.2, -7.7]),
-  sconceOnWall([-6.2, 5.7], [-9.2, 5.2]),
-  sconceOnWall([9.2, 7.7], [5.2, 7.2]),
+  sconceOnWall([-9.4, -6.4], [-6.2, -6.4]),
+  sconceOnWall([5.2, -6.4], [9.4, -6.4]),
+  sconceOnWall([-6.2, 6.4], [-9.4, 6.4]),
+  sconceOnWall([9.4, 6.4], [5.2, 6.4]),
 ]
 
 function stageBoard({ box }) {
@@ -122,13 +123,14 @@ function cardLectern({ add, box }) {
 }
 
 function wingBeam(b, batch, text, x, z, width, yaw, plaqueW) {
+  const depth = .2
   batch.furnish(null, [x, z, 0, 0, yaw], ({ box }) => {
-    box(palette.woodDark, 0, 3.48, 0, width, .6, .24)
-    box(palette.gold, 0, 3.18, 0, width, .05, .28)
-    box(palette.gold, 0, 3.78, 0, width, .05, .28)
+    box(palette.woodDark, 0, 3.48, 0, width, .6, depth)
+    box(palette.gold, 0, 3.18, .02, width, .05, depth + .02)
+    box(palette.gold, 0, 3.78, .02, width, .05, depth + .02)
   })
   signPlaque(b, batch, text, [x, z, yaw], {
-    y: 3.48, w: plaqueW, h: .46, zOff: .16, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .1,
+    y: 3.48, w: plaqueW, h: .46, zOff: depth / 2 + .04, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .1,
   })
 }
 
@@ -138,7 +140,7 @@ function furnish(b, batch, obstacles, copy) {
     return batch.furnish(action, footprint, draw)
   }
 
-  floorMat(batch, [9.0, 0], 3.2, 9.0, "#58446c", palette.gold)
+  floorMat(batch, [9.0, 0], 3.2, 8.2, "#58446c", palette.gold)
   place("courses", [10.45, 0, 3.0, .9, -Math.PI / 2], stageBoard)
   b.sign(copy.courses, 0, 2.3, -.118, 3.4, .65, palette.cream)
   obstacles.push([9.3, 0, .46, .33, -Math.PI / 2])
@@ -148,17 +150,17 @@ function furnish(b, batch, obstacles, copy) {
     y: .68, w: .88, h: .32, zOff: .29, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .08,
   })
 
-  // Real furniture tucked INSIDE the four outward-extruded wings.
-  place("myLearning", [-3.6, -7.2, 1.85, .58, 0], wingCounter(palette.teal, "#7adfd0", 3.6))
-  place("classes", [2.4, -8.0, 1.95, .58, 0], wingCounter(palette.gold, "#6ec6e6", 3.8))
-  place("classSchedule", [-3.6, 7.2, 1.85, .58, Math.PI], wingCounter(palette.teal, "#ffcf8a", 3.6))
-  place("teachers", [2.4, 8.0, 1.95, .58, Math.PI], wingCounter(palette.gold, "#ff9e7d", 3.8))
+  // Real furniture tucked flush inside the four square outward-extruded wings.
+  place("myLearning", [-3.6, -7.6, 1.85, .58, 0], wingCounter(palette.teal, "#7adfd0", 3.6))
+  place("classes", [2.4, -7.6, 1.95, .58, 0], wingCounter(palette.gold, "#6ec6e6", 3.8))
+  place("classSchedule", [-3.6, 7.6, 1.85, .58, Math.PI], wingCounter(palette.teal, "#ffcf8a", 3.6))
+  place("teachers", [2.4, 7.6, 1.95, .58, Math.PI], wingCounter(palette.gold, "#ff9e7d", 3.8))
 
-  // Wall-to-wall wing mouth fascia header beams carrying framed sign plaques.
-  wingBeam(b, batch, "My Learning", -3.6, -6.64, 5.36, 0, 3.0)
-  wingBeam(b, batch, "Classes", 2.4, -7.34, 5.76, 0, 2.6)
-  wingBeam(b, batch, "Schedule", -3.6, 6.64, 5.36, Math.PI, 2.6)
-  wingBeam(b, batch, "Teachers", 2.4, 7.34, 5.76, Math.PI, 2.6)
+  // Wall-to-wall wing mouth fascia header beams sitting flush at z = ±6.40.
+  wingBeam(b, batch, "My Learning", -3.6, -6.5, 5.2, 0, 3.0)
+  wingBeam(b, batch, "Classes", 2.4, -6.5, 5.6, 0, 2.6)
+  wingBeam(b, batch, "Schedule", -3.6, 6.5, 5.2, Math.PI, 2.6)
+  wingBeam(b, batch, "Teachers", 2.4, 6.5, 5.6, Math.PI, 2.6)
 
   // Two symmetric seminar desk rows aligned square to the stage & wing walls.
   const rows = [[-2.0, 2.85], [2.6, 2.85]]
@@ -174,7 +176,7 @@ function furnish(b, batch, obstacles, copy) {
     }
   }
 
-  for (const [px, pz] of [[-8.6, -3.9], [-8.6, 3.9], [8.6, -6.0], [8.6, 6.0]]) {
+  for (const [px, pz] of [[-8.6, -4.8], [-8.6, 4.8], [8.6, -4.8], [8.6, 4.8]]) {
     place(null, [px, pz, .34, .34, 0, "circle"], pottedPlant(palette))
   }
   for (const [sx, sz, yaw] of sconceDefs) {
@@ -204,17 +206,17 @@ export function build({ copy, shadows = null }) {
     palette, shadowBounds,
     sconces: sconceDefs.map(([, , , wx, wz]) => [wx, wz]),
     wingLights: [
-      [-3.6, -6.8, 2.2, .45], [2.4, -7.6, 2.4, .45],
-      [-3.6, 6.8, 2.2, .45], [2.4, 7.6, 2.4, .45],
+      [-3.6, -7.5, 2.2, .45], [2.4, -7.5, 2.4, .45],
+      [-3.6, 7.5, 2.2, .45], [2.4, 7.5, 2.4, .45],
     ],
-    gridXs: [[-6, -4.8, 4.8], [0, -5.6, 5.6], [6, -6.2, 6.2]],
+    gridXs: [[-6, -6.2, 6.2], [0, -6.2, 6.2], [6, -6.2, 6.2]],
     gridZs: [[-2.0, -9.8, 9.8], [2.0, -9.8, 9.8]],
     pools: [
       [8.6, 0, "#ffdf9e", .24, 15],
-      [2.4, -7.6, "#ffda99", .18, 10],
-      [2.4, 7.6, "#ffda99", .18, 10],
-      [-3.6, -6.8, "#7adfd0", .16, 10],
-      [-3.6, 6.8, "#7adfd0", .16, 10],
+      [2.4, -7.5, "#ffda99", .18, 10],
+      [2.4, 7.5, "#ffda99", .18, 10],
+      [-3.6, -7.5, "#7adfd0", .16, 10],
+      [-3.6, 7.5, "#7adfd0", .16, 10],
     ],
   }, glass)
   rugShadows(b, obstacles)

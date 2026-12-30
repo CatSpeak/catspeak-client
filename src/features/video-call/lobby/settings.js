@@ -5,13 +5,14 @@ export const cm360 = (dpi, sensitivity) => 914.4 / (dpi * sensitivity * yaw)
 export const bindings = {
   forward: "KeyW", left: "KeyA", backstep: "KeyS", right: "KeyD",
   jump: "Space", sprint: "ShiftLeft",
-  interact: "KeyF", settings: "KeyO",
+  interact: "KeyF", settings: "KeyO", nearby: "KeyT", emote: "Tab",
 }
 
-export const hasShortcutModifier = event => event.ctrlKey || event.altKey || event.metaKey
+export const hasShortcutModifier = event => event.ctrlKey || event.altKey || event.metaKey ||
+  (event.code === "Tab" && event.shiftKey)
 export const keyLabel = code => code.replace(/^Key|^Digit/, "").replace(/(Left|Right)$/, " $1")
 export const validCode = code => typeof code === "string" &&
-  /^(Key[A-Z]|Digit[0-9]|Space|Arrow(Up|Down|Right|Left)|Shift(Left|Right))$/.test(code)
+  /^(Key[A-Z]|Digit[0-9]|Space|Tab|Arrow(Up|Down|Right|Left)|Shift(Left|Right))$/.test(code)
 
 export function rebind(keys, action, code) {
   if (!validCode(code)) return keys
@@ -37,6 +38,9 @@ export function readSettings() {
     const saved = JSON.parse(localStorage.getItem(key))
     // Previous saves included untouched defaults along with user changes.
     if (!saved?.version && saved?.sensitivity === 1) saved.sensitivity = defaults.sensitivity
+    if ((saved?.version ?? 0) < 5 && saved?.bindings?.emote === "KeyG") {
+      saved.bindings.emote = bindings.emote
+    }
     if ((saved?.version ?? 0) < 4 && saved?.bindings?.interact === "KeyE" &&
       !Object.values(saved.bindings).includes(bindings.interact)) {
       saved.bindings.interact = bindings.interact
@@ -63,7 +67,7 @@ export function readSettings() {
 
 export function saveSettings(values) {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...values, version: 4 }))
+    localStorage.setItem(key, JSON.stringify({ ...values, version: 5 }))
   } catch {
     // Settings still work for this visit when storage is unavailable.
   }

@@ -1,5 +1,6 @@
 import { PerspectiveCamera, WebGLRenderer } from "three"
 import { connectPresence } from "../../presence"
+import { connectLobbyChat } from "../../nearby-chat/chat"
 import { createPeers } from "../avatar/peers"
 import { nearby } from "./nearby"
 import { createBody } from "../avatar/body"
@@ -11,7 +12,7 @@ const direction = {
   forward: [0, 1], backstep: [0, -1], left: [-1, 0], right: [1, 0],
 }
 
-export function explore(canvas, open, fail, label, visit, status) {
+export function explore(canvas, open, fail, label, visit, status, onPlayers) {
   const touch = window.matchMedia("(pointer: coarse)").matches
   const renderer = new WebGLRenderer({ canvas, antialias: !touch })
   const maxRatio = Math.min(window.devicePixelRatio, touch ? 1 : 1.4)
@@ -19,11 +20,15 @@ export function explore(canvas, open, fail, label, visit, status) {
   let slowFrames = 0
   let world = null
   let peers
+  let chat
+  let announced = false
   const presence = visit.room && connectPresence(
-    visit.room, (peer, pose) => peers?.receive(peer, pose), status, peer => peers?.gesture(peer),
+    visit.room, (peer, pose) => {
+      if (announced) peers.receive(peer, pose)
+    }, status, peer => peers?.gesture(peer), (peer, id) => peers?.emote(peer, id), onPlayers,
   )
   const feet = { x: 0, z: 0 }
-  const { mesh: body, pose, select, gesture } = createBody()
+  const { mesh: body, pose, select, gesture, emote: playEmote } = createBody()
   const camera = new PerspectiveCamera(64, 1, .08, 280)
   camera.rotation.order = "YXZ"
   const keys = new Set()
@@ -112,15 +117,16 @@ export function explore(canvas, open, fail, label, visit, status) {
     camera.updateMatrixWorld()
     world.updateVisibility?.(camera)
     world.clock?.update(request)
-    const next = paused ? null : seat ? stand : nearby(world, camera)
+    peers?.draw(now, dt, camera)
+    const next = paused ? null : seat ? stand : nearby(world, camera, peers?.profiles)
     if (next !== target) {
       target = next
-      world.highlight(target)
-      label(target?.name ?? null)
+      world.highlight(target?.profile ? null : target)
+      label(target?.profile ?? target?.name ?? null)
     }
     const yaw = body.rotation.y
+    announced = true
     presence?.update([visit.scene, x, z, Math.atan2(Math.sin(yaw), Math.cos(yaw)), height, sit, lift, settings.avatar])
-    peers?.draw(now, dt, camera)
     renderer.render(world.scene, camera)
   }
 
@@ -148,8 +154,9 @@ export function explore(canvas, open, fail, label, visit, status) {
     request()
   }
 
-  function interact(name = target?.name) {
-    if (paused || !target || name !== target.name) return
+  function interact(action = target?.profile ?? target?.name) {
+    if (paused || !target || action !== (target.profile ?? target.name)) return
+    if (target.profile && !peers.profiles.has(target)) return
     const choice = target
     stop()
     if (choice.seat || seat) {
@@ -161,7 +168,7 @@ export function explore(canvas, open, fail, label, visit, status) {
       request()
       return
     }
-    open(name)
+    open(action)
   }
 
   function handleClick() {
@@ -181,7 +188,8 @@ export function explore(canvas, open, fail, label, visit, status) {
   canvas.addEventListener("keydown", event => {
     if (!world || paused || hasShortcutModifier(event)) return
     const action = actionFor(settings.bindings, event.code)
-    if (!action) return
+    // The React overlay owns these shortcuts, including Tab focus navigation.
+    if (!action || action === "emote" || action === "nearby") return
     event.preventDefault()
     if (event.repeat) return
     if (seat && action !== "interact") return
@@ -238,6 +246,7 @@ export function explore(canvas, open, fail, label, visit, status) {
     stop()
     if (!world) return
     visit.poses[visit.scene] = { ...feet, yaw: camera.rotation.y, pitch: camera.rotation.x }
+    announced = false
     peers?.dispose()
     world.scene.remove(body)
     world.dispose()
@@ -252,7 +261,10 @@ export function explore(canvas, open, fail, label, visit, status) {
       unload()
       label(null)
       world = build(options)
-      if (presence) peers = createPeers(world, request)
+      if (presence) {
+        peers = createPeers(world, request)
+        chat ??= connectLobbyChat(visit.room)
+      }
       visit.scene = id
       world.scene.add(body)
       const [x, z] = world.plan.spawn
@@ -266,6 +278,7 @@ export function explore(canvas, open, fail, label, visit, status) {
       camera.rotation.set(saved?.pitch ?? world.plan.pitch ?? -.015, saved?.yaw ?? world.plan.yaw ?? 0, 0)
       camera.updateMatrixWorld()
       resize()
+      return chat
     },
     configure(values, suspended) {
       select(values.avatar)
@@ -273,6 +286,11 @@ export function explore(canvas, open, fail, label, visit, status) {
       paused = suspended
       if (paused) stop()
       resize()
+    },
+    emote(id) {
+      playEmote(id)
+      presence?.emote(id)
+      request()
     },
     interact,
     steer(x, y) {
@@ -282,6 +300,7 @@ export function explore(canvas, open, fail, label, visit, status) {
     },
     dispose() {
       unload()
+      chat?.dispose()
       presence?.dispose()
       events.abort()
       observer.disconnect()

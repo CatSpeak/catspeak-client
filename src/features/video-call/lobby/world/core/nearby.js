@@ -48,7 +48,7 @@ function distanceTo(station) {
   return distance
 }
 
-export function nearby({ stations, blockers }, camera) {
+export function nearby({ stations, blockers }, camera, profiles) {
   ray.origin.copy(camera.position)
   camera.getWorldDirection(ray.direction)
   let best = Infinity
@@ -68,6 +68,16 @@ export function nearby({ stations, blockers }, camera) {
     if (distance < best) {
       best = distance
       target = station
+    }
+  }
+  if (profiles) {
+    for (const player of profiles) {
+      if (!inReach(player, ray.origin) || !ray.intersectBox(player.bounds, hit)) continue
+      const distance = ray.origin.distanceToSquared(hit)
+      if (distance < best) {
+        best = distance
+        target = player
+      }
     }
   }
   if (!target && !closestSeat) return null

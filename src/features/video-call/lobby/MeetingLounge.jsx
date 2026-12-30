@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/features/auth"
 import { useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, Menu, Play, Maximize, Minimize, Settings, Smartphone, X } from "lucide-react"
-import { getCommunityLang } from "@/shared/utils/navigation"
+import { ArrowLeft, ChevronRight, Menu, Play, Maximize, Minimize, Settings, Smartphone, Users, X } from "lucide-react"
+import { getCommunityLang, getProfilePath } from "@/shared/utils/navigation"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import CardDeck from "./CardDeck"
 import Destinations from "./Destinations"
+import RoomPlayers from "./RoomPlayers"
 import { actions, resolveDestination, scenes } from "./registry"
 import { createVisit } from "./visit"
 import LanguageSwitcher from "@/shared/components/ui/LanguageSwitcher"
@@ -29,9 +30,13 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
   const copy = lobbyCopy[language] ?? lobbyCopy.en
   const [panel, setPanel] = useState(null)
   const menuOpen = panel === "destinations"
+  const chatting = panel === "nearby"
+  const aiming = panel === "aim"
+  if (aiming && (externalOpen || browsing || hidden)) setPanel(null)
   const [group, setGroup] = useState(null)
   const [failed, setFailed] = useState(false)
   const [settings, setSettings] = useState(readSettings)
+  const [players, setPlayers] = useState([])
   const showMenu = useCallback(() => {
     setGroup(null)
     setPanel("destinations")
@@ -47,6 +52,7 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
 
   const fail = useCallback(() => {
     release()
+    setPanel(null)
     setFailed(true)
   }, [release])
 
@@ -70,6 +76,10 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
   }
 
   function select(id) {
+    if (Number.isSafeInteger(id?.accountId) && id.accountId > 0) {
+      openPage(getProfilePath(id.accountId))
+      return
+    }
     if (Object.hasOwn(scenes, id)) {
       setScene(id)
       resume()
@@ -83,12 +93,14 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
 
   useEffect(() => {
     function handleKey(event) {
-      if (externalOpen || (failed && !panel) || hasShortcutModifier(event)) return
+      if (externalOpen || (failed && !panel) || hasShortcutModifier(event) || event.isComposing) return
       if (event.key === "Escape") {
+        if (panel === "nearby" || panel === "emote") return
         event.stopPropagation()
         if (event.repeat) return
         event.preventDefault()
-        if (panel) resume()
+        if (aiming) setPanel(null)
+        else if (panel) resume()
         else open("destinations")
         return
       }
@@ -101,12 +113,15 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
     }
     window.addEventListener("keydown", handleKey, true)
     return () => window.removeEventListener("keydown", handleKey, true)
-  }, [canvas, externalOpen, failed, open, panel, resume, settings.bindings])
+  }, [aiming, canvas, externalOpen, failed, open, panel, resume, settings.bindings])
 
   return (
     <section className={styles.meeting} hidden={hidden} inert={!!browsing} data-exploring={!paused && !failed} aria-label={copy.title}>
       {!failed && (
         <FirstPerson nav={t.nav} lang={lang} canvas={canvas} copy={copy} open={select} fail={fail} scene={scene} visit={visit}
+          emoting={panel === "emote" && !externalOpen} openEmotes={() => open("emote")} resume={resume}
+          aiming={aiming} startAim={() => setPanel("aim")} stopAim={() => setPanel(null)}
+          chatting={chatting && !externalOpen} openChat={() => open("nearby")} onPlayers={setPlayers}
           settings={settings} blocked={!!panel || !!externalOpen} paused={paused} mode={mode} enter={enter} />
       )}
       {!failed && !externalOpen && !panel && (
@@ -120,7 +135,7 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
           <button type="button" className="min-h-11 underline" onClick={onExit}>{copy.exit}</button>
         </div>
       )}
-      {browsing ? null : failed && !panel ? (
+      {browsing || chatting || aiming || panel === "emote" ? null : failed && !panel ? (
         <div className={styles.error} role="alert">
           <p>{copy.no3d}</p>
           <button className={styles.action} onClick={() => open("destinations")}>{copy.destinations}</button>
@@ -129,7 +144,7 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
         </div>
       ) : panel ? (
         <div className={styles.shade}>
-          <div key={panel} className={styles.panel} role="dialog" aria-label={copy[panel]}>
+          <div key={panel} className={`${styles.panel} ${menuOpen && !failed ? styles.panelWide : ""}`} role="dialog" aria-label={copy[panel]}>
             <header>
               {!menuOpen && (
                 <button type="button" aria-label={copy.menu} onClick={() => open("destinations")}>
@@ -143,20 +158,59 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
               </button>
             </header>
             {menuOpen && (
-              <>
-                {!failed && <div className={styles.quick}>
-                  <button type="button" onClick={() => open("settings")}><Settings size={17}/>{copy.settings}</button>
-                  {document.fullscreenEnabled && (
-                    <button type="button" onClick={toggleFullscreen}>
-                      {fullscreen ? <Minimize size={17}/> : <Maximize size={17}/>}
-                      {fullscreen ? copy.exitFull : copy.full}
+              <div className={!failed ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_280px] md:gap-5" : ""}>
+                <div className="min-w-0">
+                  {!failed && <div className={styles.quick}>
+                    <button type="button" onClick={() => open("settings")}><Settings size={17}/>{copy.settings}</button>
+                    {document.fullscreenEnabled && (
+                      <button type="button" onClick={toggleFullscreen}>
+                        {fullscreen ? <Minimize size={17}/> : <Maximize size={17}/>}
+                        {fullscreen ? copy.exitFull : copy.full}
+                      </button>
+                    )}
+                    <button type="button" onClick={onExit}><X size={17}/>{copy.exit}</button>
+                  </div>}
+                  {!failed && (
+                    <button
+                      type="button"
+                      onClick={() => open("players")}
+                      className="mb-3 flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#c4d0ff24] bg-[#1f2338] px-3 py-2 text-sm font-semibold text-[#eef1ff] transition-colors hover:border-[#c4d0ff57] hover:bg-[#2a304d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ffd27d] md:hidden"
+                    >
+                      <Users size={17} className="text-[#ffd27d]" aria-hidden="true" />
+                      <span>{copy.players}</span>
+                      <span className="ml-auto rounded-full bg-[#2a304d] px-2 py-0.5 text-xs font-bold text-[#ffd27d]">
+                        {players.length || 1}
+                      </span>
+                      <ChevronRight size={17} className="text-[#b8c2e0]" aria-hidden="true" />
                     </button>
                   )}
-                  <button type="button" onClick={onExit}><X size={17}/>{copy.exit}</button>
-                </div>}
-                <Destinations copy={copy} scene={scene} failed={failed}
-                  select={select} group={group} lang={lang} openPage={openPage}/>
-              </>
+                  <Destinations copy={copy} scene={scene} failed={failed}
+                    select={select} group={group} lang={lang} openPage={openPage}/>
+                </div>
+                {!failed && (
+                  <aside className="hidden min-h-0 flex-col border-l border-[#c4d0ff1f] pl-5 md:flex">
+                    <RoomPlayers
+                      players={players}
+                      scene={scene}
+                      roomName={copy[scene]}
+                      avatar={settings.avatar}
+                      copy={copy}
+                      onSelect={select}
+                    />
+                  </aside>
+                )}
+              </div>
+            )}
+            {panel === "players" && (
+              <RoomPlayers
+                players={players}
+                scene={scene}
+                roomName={copy[scene]}
+                avatar={settings.avatar}
+                copy={copy}
+                onSelect={select}
+                hideHeader
+              />
             )}
             {panel === "settings" && (
               <ViewSettings shared={!!visit.room} copy={copy} values={settings} fallback={fallback} change={changeSettings} />
@@ -172,8 +226,14 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
       ) : (
         <div className={styles.tools}>
           <button type="button" aria-label={copy.destinations} aria-haspopup="dialog" onClick={() => open("destinations")}>
-            <Menu size={19} /> {copy[scene]} <kbd>{copy.menu} · Esc</kbd>
+            <Menu size={19} /> {copy[scene]} <kbd>Esc</kbd>
           </button>
+          {visit.room && players.length > 0 && (
+            <span className={styles.playerCount} aria-label={`${copy.players}: ${players.length}`} title={copy.players}>
+              <Users size={16} aria-hidden="true" />
+              {players.length}
+            </span>
+          )}
         </div>
       )}
       <span className="sr-only">{visit.room ? copy.shared : copy.local}</span>

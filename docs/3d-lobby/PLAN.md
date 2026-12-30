@@ -1,6 +1,6 @@
 # CatSpeak 3D campus
 
-**Decision** — Use the 3D campus to reach CatSpeak pages, learning tools and other spaces. Each caller can choose their own environment or return to video. Changing scenes never joins a meeting, changes audio access or moves other participants. Everyone in the same call can still hear each other.
+**Current behavior** — Each caller can explore the 3D campus or return to video. Everyone in the same call can still hear each other. The [two-developer proximity plan](PROXIMITY.md) supersedes the shared-audio assumptions below for the next in-call pilot. The separate Community entry remains deferred.
 
 The current frontend supports in-call movement and a local two-browser LiveKit test on `feature/3d-lobby`. A future shared Community entry depends on a reusable meeting and existing LiveKit permissions. See the [backend handoff](backend/README.md) for the checks. Capacity and frame rates below are pilot targets to validate.
 

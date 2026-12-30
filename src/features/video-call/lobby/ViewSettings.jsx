@@ -57,7 +57,7 @@ export default function ViewSettings({ shared, copy, values, change, fallback })
               update("bindings", rebind(values.bindings, action, event.code))
               listen(null)
             }}>
-            {copy[action]} <kbd>{listening === action ? copy.press : keyLabel(code)}</kbd>
+            {action === "nearby" ? copy.nearby.title : copy[action]} <kbd>{listening === action ? copy.press : keyLabel(code)}</kbd>
           </button>
         ))}
       </div>
@@ -65,6 +65,7 @@ export default function ViewSettings({ shared, copy, values, change, fallback })
         <button className={styles.action} onClick={() => change(defaults)}>{copy.reset}</button>
       </div>
       <p>{copy.look}</p>
+      {shared && <p>{copy.holdEmote(keyLabel(values.bindings.emote))}</p>}
       <p>{shared ? copy.shared : copy.local}</p>
     </div>
   )

@@ -1,13 +1,17 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Loader2, Move } from "lucide-react"
-import { keyLabel } from "./settings"
+import { Loader2, Move, Smile } from "lucide-react"
+import { actionFor, hasShortcutModifier, keyLabel } from "./settings"
+import EmoteWheel from "./EmoteWheel"
+import { emotes, emoteDuration } from "./emotes"
+import NearbyChat from "./nearby-chat/NearbyChat"
 import { useRoleOverride } from "@/features/courses/components/RoleSwitcher"
 import { dockRooms } from "./directory"
 import { scenes } from "./registry"
 import styles from "./lobby.module.css"
 
-export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, open, fail, settings, blocked, paused, mode, enter, scene, visit }) {
+export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, open, fail, settings, blocked, paused, mode, enter, scene, visit,
+  chatting, openChat, emoting, openEmotes, aiming, startAim, stopAim, resume, onPlayers }) {
   // Reuse the dock labels on interior signs and nearby actions as well.
   const copy = useMemo(() => ({
     ...interfaceCopy,
@@ -19,11 +23,20 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   }), [interfaceCopy, nav])
   const [available, setAvailable] = useState(true)
   const [target, label] = useState(null)
+  const prompt = target?.accountId ? copy.viewProfile(target.name) : copy[target]
+  const [reaction, setReaction] = useState(null)
+  useEffect(() => {
+    if (reaction === null) return
+    const timer = setTimeout(() => setReaction(null), emoteDuration)
+    return () => clearTimeout(timer)
+  }, [reaction])
   const controls = useRef(null)
   const [loaded, setLoaded] = useState(null)
-  const ready = loaded === scene
+  const ready = loaded?.scene === scene
+  const chat = ready && loaded.chat
   const { isStudent } = useRoleOverride()
   const activate = useEffectEvent(open)
+  const updatePlayers = useEffectEvent(list => onPlayers?.(list))
 
   useEffect(() => {
     let cancelled = false
@@ -32,9 +45,9 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
       if (cancelled) return
       const assets = await loadAssets?.(rooms)
       if (cancelled) return assets?.shadows?.dispose()
-      controls.current ??= explore(canvas.current, name => activate(name), fail, label, visit, setAvailable)
-      controls.current.show(scene, build, { copy, nav, rooms, ...assets })
-      setLoaded(scene)
+      controls.current ??= explore(canvas.current, name => activate(name), fail, label, visit, setAvailable, updatePlayers)
+      const chat = controls.current.show(scene, build, { copy, nav, rooms, ...assets })
+      setLoaded({ scene, chat })
     }).catch(() => {
       if (!cancelled) fail()
     })
@@ -63,12 +76,44 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
 
   return (
     <div className={styles.world}>
-      <canvas ref={canvas} aria-label={copy.look} tabIndex={blocked ? -1 : 0}
+      <canvas ref={canvas} aria-label={copy.look} tabIndex={blocked && !aiming ? -1 : 0}
+        onKeyDown={event => {
+          if (!chat || event.nativeEvent.isComposing || hasShortcutModifier(event)) return
+          const action = actionFor(settings.bindings, event.code)
+          if (action !== "nearby" && action !== "emote") return
+          if (blocked && !aiming) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (aiming || event.repeat || (action === "emote" && reaction !== null)) return
+          if (action === "nearby") openChat()
+          else startAim()
+        }}
         onClick={() => {
           // A returning click can restore window focus after pointerdown.
           if (!blocked && (paused || mode === "drag")) enter()
         }}
       />
+      {chat && <NearbyChat key={scene} chat={chat} copy={copy.nearby} open={chatting}
+        shortcut={keyLabel(settings.bindings.nearby)}
+        hidden={blocked && !chatting} onOpen={openChat} onClose={resume}>
+        <button type="button" aria-label={copy.emote} aria-haspopup="dialog" disabled={reaction !== null}
+          aria-keyshortcuts={keyLabel(settings.bindings.emote)} title={copy.holdEmote(keyLabel(settings.bindings.emote))} onClick={openEmotes}
+          className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center gap-2 rounded-full border border-white/25 bg-[#10152bd9] px-3 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:p-0 text-white hover:text-[#ffd27d] focus-visible:outline-[#ffd27d]">
+          {reaction !== null ? <span role="status" className="text-2xl">{emotes[reaction]}</span> : <Smile size={21} />}
+          <kbd aria-hidden="true" className="text-sm font-bold text-[#ffd27d] [@media(pointer:coarse)]:hidden">{keyLabel(settings.bindings.emote)}</kbd>
+        </button>
+      </NearbyChat>}
+      {chat && (emoting || aiming) && (
+        <EmoteWheel copy={copy} heldKey={aiming ? settings.bindings.emote : null}
+          finish={id => {
+            if (id != null) {
+              controls.current.emote(id)
+              setReaction(id)
+            }
+            if (aiming) stopAim()
+            else resume()
+          }} />
+      )}
       {!available && <p role="status" className="absolute top-20 left-1/2 -translate-x-1/2 rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white">{copy.localOnly}</p>}
       {!ready && <Loader2 role="status" className="absolute left-1/2 top-1/2 animate-spin" />}
       {ready && !paused && !blocked && <span className={styles.reticle} aria-hidden="true" />}
@@ -76,9 +121,9 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
         <div className={styles.target} aria-live="polite">
           <div>
             {mode === "touch" ? (
-              <button type="button" onClick={() => controls.current?.interact(target)}>{copy[target]}</button>
+              <button type="button" onClick={() => controls.current?.interact(target)}>{prompt}</button>
             ) : (
-              <><kbd>{keyLabel(settings.bindings.interact)}</kbd> {copy[target]}</>
+              <><kbd>{keyLabel(settings.bindings.interact)}</kbd> {prompt}</>
             )}
           </div>
         </div>

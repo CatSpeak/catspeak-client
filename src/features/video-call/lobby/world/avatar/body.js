@@ -1,4 +1,5 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three"
+import { emoteMotion } from "./emoteMotion"
 
 export const paints = { blue: "#368cf2", pink: "#ff669e" }
 const segments = 16
@@ -60,6 +61,7 @@ function bodyGeometry(kind, remote) {
   const paint = new Color(paints[kind])
   const positions = [], colors = [], indices = []
   const swing = [], left = [], right = [], reach = [], arc = [], sit = [], lift = [], kneeArc = []
+  const leftReach = [], leftArc = [], gather = [], wave = []
 
   // Build a single indexed mesh. All poses are relative offsets, blended
   // on the GPU so walking, sitting and hand gestures can overlap.
@@ -110,13 +112,30 @@ function bodyGeometry(kind, remote) {
           const mid = halfway[row]
           const dy = end.height - end.sin * z - y
           const dz = end.depth + end.cos * z - center - z
-          reach.push(-side * (pink ? .14 : .038) * wrist, dy, dz)
+          const inward = pink ? .14 : .038
+          const armReach = side > 0 ? reach : leftReach
+          const armArc = side > 0 ? arc : leftArc
+          armReach.push(-side * inward * wrist, dy, dz)
           // Correct the midpoint of the linear blend so the elbow keeps its volume.
-          arc.push(0, mid.height - mid.sin * z - y - dy / 2,
+          armArc.push(0, mid.height - mid.sin * z - y - dy / 2,
             mid.depth + mid.cos * z - center - z - dz / 2)
+          // Bend from the elbows. At full closure the hand surfaces just meet.
+          const forearm = Math.min(1, Math.max(0, (1.13 - y) / .368))
+          const contact = offset - inward * wrist - (pink ? .054 : .069)
+          gather.push(-side * contact * forearm, 0, .09 * forearm)
+          const sweep = side > 0 ? forearm : 0
+          wave.push(.19 * sweep, .07 * sweep, .06 * sweep)
         } else {
+          gather.push(0, 0, 0)
+          wave.push(0, 0, 0)
+        }
+        if (!arm || side < 0) {
           reach.push(0, 0, 0)
           arc.push(0, 0, 0)
+        }
+        if (!arm || side > 0) {
+          leftReach.push(0, 0, 0)
+          leftArc.push(0, 0, 0)
         }
         if (row) {
           const a = base + j
@@ -158,7 +177,9 @@ function bodyGeometry(kind, remote) {
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3))
   geometry.morphTargetsRelative = true
-  geometry.morphAttributes.position = [swing, left, right, reach, arc, sit, lift, kneeArc].map(values => new Float32BufferAttribute(values, 3))
+  geometry.morphAttributes.position = [
+    swing, left, right, reach, arc, sit, lift, kneeArc, leftReach, leftArc, gather, wave,
+  ].map(values => new Float32BufferAttribute(values, 3))
   return geometry
 }
 
@@ -169,6 +190,7 @@ export function createBody({ remote = false } = {}) {
   let phase = 0
   let stride = 0
   let gestureTime = 1
+  let reaction = null
   mesh.frustumCulled = false
 
   function select(next) {
@@ -180,12 +202,18 @@ export function createBody({ remote = false } = {}) {
   }
 
   function gesture() {
-    if (reduced.matches || gestureTime < 1) return false
+    if (reduced.matches || gestureTime < 1 || reaction) return false
     gestureTime = 0
     return true
   }
 
-  function pose(distance, dt, seated = 0, seatLift = 0) {
+  function emote(id) {
+    if (reduced.matches) return
+    gestureTime = 1
+    reaction = { id, start: performance.now() }
+  }
+
+  function pose(distance, dt, seated = 0, seatLift = 0, head) {
     phase += distance * 3.7
     const moving = !reduced.matches && distance > 0
     stride += ((moving ? 1 : 0) - stride) * Math.min(1, dt * 16)
@@ -193,17 +221,22 @@ export function createBody({ remote = false } = {}) {
     gestureTime = Math.min(1, gestureTime + dt / .72)
     const hands = gestureTime < 1 ? Math.sin(gestureTime * Math.PI) ** 2 : 0
     const weights = mesh.morphTargetInfluences
-    weights[0] = Math.sin(phase) * stride * (1 - hands)
+    weights[0] = reaction ? 0 : Math.sin(phase) * stride * (1 - hands)
     const step = Math.cos(phase) * stride
     weights[1] = Math.max(0, -step)
     weights[2] = Math.max(0, step)
-    weights[3] = hands
-    weights[4] = 4 * hands * (1 - hands)
+    weights[3] = weights[8] = hands
+    weights[4] = weights[9] = 4 * hands * (1 - hands)
+    weights[10] = weights[11] = 0
+    if (reaction) {
+      const elapsed = (performance.now() - reaction.start) / 1000
+      if (reduced.matches || !emoteMotion(reaction.id, elapsed, weights, head)) reaction = null
+    }
     weights[5] = seated
     weights[6] = seatLift
     weights[7] = 4 * seated * (1 - seated)
-    return (!moving && stride > 0) || gestureTime < 1
+    return (!moving && stride > 0) || gestureTime < 1 || !!reaction
   }
 
-  return { mesh, pose, select, gesture }
+  return { mesh, pose, select, gesture, emote }
 }

@@ -1,6 +1,46 @@
-# 3D lobby handoff · 2026-12-25
+# 3D lobby handoff · 2026-12-28
 
 Read this first. Inspect only relevant files under `src/features/video-call/lobby/`. Keep replies short and end each with the recommended thinking effort for the next prompt. See [PLAN.md](PLAN.md) only for design details.
+
+## Room player roster & courses wing alignment · 2026-12-30
+
+- Switched the roster to a global 3D count across all registered scenes (`presence.js`, `RoomPlayers.jsx`, `copy.js`), grouped into **This room** and **Other rooms** with room badges and clickable profile links for remote players with positive `accountId`.
+- Cleaned up the top-right HUD: removed `Menu` text and nested `<kbd>` border from the Esc button, and moved the global player icon + count outside to the right of the button.
+- Widened the Escape menu on desktop (`940px`) into a 2-column grid with `RoomPlayers` on the right; smaller screens use a drilldown button opening `panel === "players"` with back navigation.
+- Squared off `coursesRoom.js` to a symmetric `22 × 12.8 m` chamfered rectangular hall with 4 equal `2.2 m`-deep `0°`/`90°` wings (`z = ±6.4` mouths, `z = ±8.6` back walls) and re-baked `shadows-courses.png` to match so all walls, fascia beams, signs, counters, mats, ceiling lights, desks, and stage align cleanly.
+- Polished Escape menu clarity and contrast (`lobby.module.css`, `RoomPlayers.jsx`, `MeetingLounge.jsx`): exact 3×3 room grid eliminating the stretched 9th button, left-aligned icon + label cards, cool `#141726` / `#1f2338` surface hierarchy with `#0f766e` / `#5eead4` active state and `#b8c2e0` muted text, subtle danger hover on Close lounge, and themed thin scrollbar.
+- All 103 lobby tests and targeted ESLint (0 errors/warnings across all 7 touched files) passed (`../scripts/verify.ps1` absent). Production build skipped per user instruction (manual verification pending).
+- Next: visually verify the squared `coursesRoom` wings, clean top-right HUD, 2-column desktop Escape menu, and mobile drilldown with two accounts.
+
+## Player profiles · 2026-12-30
+
+- Aim at a nearby avatar while standing. F or tap opens the existing profile route in CampusShell. Uses positive account IDs from LiveKit identities, the 1.5 m interaction range and existing blockers. No extra LiveKit packets.
+- Targeted lint, simulated F selection, stale target rejection, mobile prompt and return to the same canvas passed. Build and all 101 lobby tests passed. Direct checks (verify.ps1 absent) found 3,127 passing tests and 16 baseline failures outside video calls. Lint unchanged at 315 errors and 22 warnings. Audit unchanged at 7 moderate, 9 high and 3 critical.
+- Next verify desktop and touch with two live accounts. Browser host unavailable.
+
+## Emotes · 2026-12-30
+
+- Hold Tab on the canvas, move the mouse to highlight a reaction and release to send. Center cancels. Rebind in settings. Tap the smiley for touch selection. Round touch buttons, chat badge counts incoming messages across scenes until the drawer opens.
+- Six 1.6 s avatar motions run locally on the existing mesh. Reduced motion keeps icons only. Icon and cooldown last 2.5 s. Same-scene presence uses the nine registered scenes. One lossy targeted packet per emote (21–29 sample bytes before transport), none solo.
+- 99 lobby tests and targeted lint passed, including simulated clients, one-packet clap, seated avatars, reduced motion and unread count. Checked projected poses on both meshes, production build and touch CSS. Direct checks (verify.ps1 absent) found 3,125 passing tests and 16 baseline failures outside video calls, 315 lint errors and 22 warnings. Audit unchanged at 7 moderate, 9 high and 3 critical.
+- Next verify pointer lock, touch clearance and live traffic with two accounts. Browser host unavailable.
+
+## 3D Chat · 2026-12-29
+
+- Removed nearby.module.css. Tailwind handles layout including viewport offsets, keyboard and touch clearance. Verified generated responsive styles. Drawer opens and closes with a 150 ms M3 opacity fade. Reduced motion skips fades.
+- T or tap opens the last 50 messages across scenes. Only X closes the drawer and resumes movement. Escape and sending keep it open. Successful sends clear the input, failed sends preserve drafts. Five floating lines expire after 10 s.
+- Supersedes the distance rule in [Nearby](PROXIMITY.md). Global 3D chat uses reliable join/leave signals on catspeak.lobby.chat.members.v1 and targeted text on catspeak.lobby.chat.v1. Solo messages stay local. Voice and ordinary meeting chat unchanged. Consolidate with the shared mode roster when available.
+- 88 lobby tests and targeted lint passed including cross-scene delivery, 2D exclusion and reconnect in simulated rooms. UI tests use reduced motion. Desktop and touch visual checks remain pending.
+- Direct checks (sibling script absent) — build passed, 3,114 tests passed, 16 baseline failures outside video calls. Full lint matched baseline at 315 errors and 22 warnings outside the lobby. Audit unchanged at 7 moderate, 9 high and 3 critical.
+- Next verify [two local accounts](LOCAL-MULTIPLAYER.md) with mics off in lobby, classroom and studio, then measure live traffic under load. Browser host unavailable. Client-reported positions are not a privacy guarantee.
+
+## Proximity chat · planning baseline (2026-12-28)
+
+- **Agreed scope** — 2D participants talk separately. Only nearby players in the same 3D scene should hear one another. Target 10 simultaneous players, with headroom. In-world screen sharing comes later.
+- **Checked** — the current LiveKit room already carries movement at up to 8 Hz. `presence.js` accepts only 3 of 9 registered scenes. Audio is rendered call-wide and the existing subscription policy only controls video. Screen sharing currently hides the 3D view. No runtime changes or load tests.
+- **Baseline** — ran checks directly because `../scripts/verify.ps1` is absent. Build passed with a chunk size warning. Vitest had 3,102 passes and 16 failures outside video calls. Lint reported 315 errors and 22 warnings. Audit found 7 moderate, 9 high and 3 critical issues.
+- **Next** — follow the [two independent features](PROXIMITY.md) from `feature/3d-lobby`. A owns Nearby text chat end to end. B owns proximity voice end to end and submits the nine-scene presence fix separately. Either feature can merge first. Start in the three supported scenes. Restrict legacy meeting chat to 2D before the combined pilot. No API changes expected for the pilot.
+- **Plan checks** — verified the new plan's local links, both proposed Git branch names and whitespace. Some older screenshot and source links elsewhere in the handoff are stale. Only documentation changed since the baseline above.
 
 ## Current behavior
 

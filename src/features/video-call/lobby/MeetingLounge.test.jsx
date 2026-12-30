@@ -10,10 +10,18 @@ import VideoCallRoom from "../pages/VideoCallRoom"
 import MeetingLounge from "./MeetingLounge"
 import CampusShell from "./CampusShell"
 import { readSettings, saveSettings, defaults } from "./settings"
+import { scenes } from "./registry"
+import styles from "./lobby.module.css"
+import NearbyChat from "./nearby-chat/NearbyChat"
+import { lobbyCopy } from "./copy"
 
-vi.mock("./world/core/explore", () => ({
-  explore: () => ({ show: vi.fn(), configure: vi.fn(), dispose: vi.fn() }),
+const renderer = vi.hoisted(() => ({ interact: vi.fn(), emote: vi.fn(), show: vi.fn(), configure: vi.fn(), dispose: vi.fn() }))
+vi.mock("framer-motion", async importOriginal => ({
+  ...(await importOriginal()),
+  useReducedMotion: () => true,
 }))
+const explore = vi.hoisted(() => vi.fn(() => renderer))
+vi.mock("./world/core/explore", () => ({ explore }))
 
 vi.mock("@/shared/components/ui/Modal", () => ({
   default: ({ open, children }) => open ? <div role="dialog">{children}</div> : null,
@@ -43,6 +51,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root
 afterEach(() => {
   act(() => root?.unmount())
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.replaceChildren()
 })
@@ -69,8 +78,103 @@ function mount(path = "/", call = {}) {
   }
 }
 
+function testChat(messages, unread = 0) {
+  const snapshot = { messages, unread }
+  return { getSnapshot: () => snapshot, subscribe: () => () => {}, setReading: vi.fn() }
+}
+
 const button = label => Array.from(document.querySelectorAll("button"))
   .find(node => node.textContent.trim() === label)
+
+it("clears only visible call controls while opening chat", async () => {
+  const bar = document.createElement("div")
+  bar.className = styles.callBar
+  document.body.appendChild(bar)
+  const bottom = window.innerHeight
+  const messages = []
+  const chat = testChat(messages, 3)
+  vi.spyOn(document, "elementFromPoint").mockReturnValue(document.body)
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+    if (this === bar) return new DOMRect(0, bottom - 64, 800, 64)
+    if (this.getAttribute("role") === "dialog") return new DOMRect(16, bottom - 496, 400, 480)
+    return new DOMRect(16, bottom - 64, 80, 48)
+  })
+  const render = mount()
+  const show = open => render(<NearbyChat open={open} chat={chat} copy={lobbyCopy.en} shortcut="T" />)
+  await show(false)
+  const launcher = document.querySelector('[aria-keyshortcuts="T"]')
+  expect(launcher.querySelector("span").textContent).toBe("3")
+  expect(launcher.parentElement.style.getPropertyValue("--controls")).toBe("0px")
+  await show(true)
+  expect(chat.setReading).toHaveBeenCalledWith(true)
+  document.elementFromPoint.mockReturnValue(bar)
+  window.dispatchEvent(new Event("resize"))
+  expect(document.querySelector('[role="dialog"]').style.getPropertyValue("--controls")).toBe("64px")
+})
+
+it("keeps chat open after send and Escape, resuming only with the close button", async () => {
+  const receivedAt = performance.now()
+  const messages = Array.from({ length: 5 }, (_, id) => ({ id, name: "Alex", text: "line " + id, receivedAt }))
+  messages.push({ id: 5, name: "Alex", text: "<img src=x>", receivedAt })
+  const send = vi.fn().mockResolvedValueOnce("failed").mockResolvedValueOnce(undefined)
+  vi.spyOn(scenes, "lobby").mockResolvedValue({ build: vi.fn() })
+  renderer.show.mockReturnValueOnce({ ...testChat(messages), send })
+  await mount()(<MeetingLounge onExit={vi.fn()} />)
+  await act(async () => vi.dynamicImportSettled())
+  expect(document.querySelector('[role="log"]').children).toHaveLength(5)
+  expect(document.querySelector('[role="log"]').textContent).toContain("Alex <img src=x>")
+  const canvas = document.querySelector("canvas")
+  const key = (node, key, code = key) =>
+    act(() => node.dispatchEvent(new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true })))
+  key(canvas, "Enter")
+  expect(document.querySelector("input")).toBeNull()
+  key(canvas, "t", "KeyT")
+  expect(document.querySelector('[role="dialog"] h2').textContent).toBe("Trò chuyện 3D")
+  expect(document.querySelector('[role="dialog"] header > svg')).toBeNull()
+  const row = document.querySelector('[role="log"]').lastElementChild
+  expect(row.querySelector("strong").textContent).toBe("Alex")
+  expect(row.querySelector("p").textContent).toBe("Alex <img src=x>")
+  expect(row.querySelector('[aria-hidden="true"]')).toBeNull()
+  expect(document.querySelector('[role="log"]').children).toHaveLength(6)
+  const input = document.querySelector("input")
+  expect(document.activeElement).toBe(input)
+  expect(renderer.configure).toHaveBeenLastCalledWith(expect.anything(), true)
+  expect(document.querySelector('[role="log"]').textContent).toContain("<img src=x>")
+  expect(document.querySelector('[role="log"] img')).toBeNull()
+  for (const code of ["KeyW", "KeyF", "KeyO", "Space"]) key(input, "w", code)
+  expect(document.querySelector('[role="dialog"] input')).toBe(input)
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "wasd")
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  await act(async () => document.querySelector('button[type="submit"]').click())
+  expect(send).toHaveBeenCalledWith("wasd")
+  expect(input.value).toBe("wasd")
+  expect(document.querySelector('[role="status"]').textContent).toBe(lobbyCopy.vi.nearby.failed)
+  vi.spyOn(performance, "now").mockReturnValue(receivedAt + 11000)
+  await act(async () => document.querySelector('button[type="submit"]').click())
+  expect(input.value).toBe("")
+  expect(document.activeElement).toBe(input)
+  key(input, "Escape")
+  expect(document.querySelector('[role="dialog"] input')).toBe(input)
+  expect(renderer.configure).toHaveBeenLastCalledWith(expect.anything(), true)
+  const close = () => act(() => document.querySelector('[role="dialog"] header button').click())
+  close()
+  expect(document.querySelector('[role="log"]').children).toHaveLength(0)
+  expect(document.querySelector("input")).toBeNull()
+  expect(document.querySelector('[aria-haspopup="dialog"][aria-keyshortcuts="T"] kbd').textContent).toBe("T")
+  expect(document.activeElement).toBe(canvas)
+  expect(renderer.configure).toHaveBeenLastCalledWith(expect.anything(), false)
+  key(canvas, "t", "KeyT")
+  expect(document.querySelector("input").value).toBe("")
+  expect(document.querySelector('[role="log"]').children).toHaveLength(6)
+  close()
+  expect(document.activeElement).toBe(canvas)
+  act(() => document.querySelector('[aria-keyshortcuts="T"]').click())
+  expect(document.querySelector("input")).toBeTruthy()
+  close()
+  expect(document.activeElement).toBe(canvas)
+})
 
 it("leaves modified settings shortcuts to the browser on the lobby canvas", async () => {
   await mount()(<MeetingLounge onExit={vi.fn()} />)
@@ -291,4 +395,143 @@ it("shares movement in an admitted call and keeps the call controls mounted", as
   await render(<VideoCallRoom />)
   await act(async () => button("Video").click())
   expect(document.body.textContent).toContain("Camera tiles")
+})
+
+it("opens the wheel by tap, cancels and restores play after a single reaction", async () => {
+  const messages = []
+  vi.spyOn(scenes, "lobby").mockResolvedValue({ build: vi.fn() })
+  renderer.show.mockReturnValueOnce({ ...testChat(messages) })
+  await mount()(<MeetingLounge onExit={vi.fn()} />)
+  await act(async () => vi.dynamicImportSettled())
+  const launcher = () => document.querySelector('[aria-keyshortcuts="Tab"]')
+  act(() => launcher().click())
+  expect(document.querySelectorAll("dialog button")).toHaveLength(7)
+  expect(renderer.configure).toHaveBeenLastCalledWith(expect.anything(), true)
+  act(() => document.querySelector("dialog button:last-child").click())
+  expect(renderer.emote).not.toHaveBeenCalled()
+  const open = () => act(() => launcher().click())
+  open()
+  act(() => document.querySelector("dialog button").click())
+  expect(renderer.emote).toHaveBeenCalledExactlyOnceWith(0)
+  expect(renderer.configure).toHaveBeenLastCalledWith(expect.anything(), false)
+  expect(launcher().disabled).toBe(true)
+  open()
+  expect(document.querySelector("dialog")).toBeNull()
+})
+
+it("aims by relative mouse motion with Tab held and cancels at center or on blur", async () => {
+  vi.spyOn(scenes, "lobby").mockResolvedValue({ build: vi.fn() })
+  renderer.show.mockReturnValueOnce(testChat([]))
+  renderer.emote.mockClear()
+  await mount()(<MeetingLounge onExit={vi.fn()} />)
+  await act(async () => vi.dynamicImportSettled())
+  const canvas = document.querySelector("canvas")
+  canvas.focus()
+  const tab = (type, options) => {
+    const event = new KeyboardEvent(type, { code: "Tab", bubbles: true, cancelable: true, ...options })
+    act(() => canvas.dispatchEvent(event))
+    return event
+  }
+  const move = (movementX, movementY) => act(() => {
+    const event = new MouseEvent("mousemove", { bubbles: true })
+    Object.defineProperties(event, { movementX: { value: movementX }, movementY: { value: movementY } })
+    canvas.dispatchEvent(event)
+  })
+  expect(tab("keydown", { shiftKey: true }).defaultPrevented).toBe(false)
+  expect(tab("keydown").defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(canvas)
+  expect(renderer.configure).toHaveBeenLastCalledWith(expect.anything(), true)
+  move(0, -40)
+  expect(document.querySelector("[data-selected]").textContent).toBe("👋")
+  move(0, 37)
+  tab("keyup")
+  expect(document.querySelector("dialog")).toBeNull()
+  tab("keydown")
+  move(0, 50)
+  act(() => window.dispatchEvent(new Event("blur")))
+  tab("keyup")
+  expect(renderer.emote).not.toHaveBeenCalled()
+  tab("keydown")
+  move(-60, 35)
+  tab("keydown", { repeat: true })
+  tab("keyup")
+  expect(renderer.emote).toHaveBeenCalledExactlyOnceWith(4)
+  expect(document.querySelector("dialog")).toBeNull()
+})
+
+it("updates old G defaults to Tab and preserves explicit rebindings", () => {
+  const key = "catspeak.lounge.view.v1"
+  try {
+    localStorage.setItem(key, JSON.stringify({ version: 4, bindings: { emote: "KeyG" } }))
+    expect(readSettings().bindings.emote).toBe("Tab")
+    localStorage.setItem(key, JSON.stringify({ version: 4, bindings: { emote: "KeyH" } }))
+    expect(readSettings().bindings.emote).toBe("KeyH")
+    saveSettings({ ...defaults, bindings: { ...defaults.bindings, emote: "KeyG" } })
+    expect(readSettings().bindings.emote).toBe("KeyG")
+  } finally {
+    localStorage.removeItem(key)
+  }
+})
+
+it("opens the tapped player's profile over the call and returns to the same canvas", async () => {
+  vi.stubGlobal("matchMedia", query => Object.assign(new EventTarget(), { matches: query === "(pointer: coarse)" }))
+  vi.spyOn(scenes, "lobby").mockResolvedValue({ build: vi.fn() })
+  const lkRoom = { localParticipant: { identity: "1" }, remoteParticipants: new Map() }
+  const render = mount("/vi/meet/4", { isConnected: true, lkRoom })
+  await render(
+    <Routes>
+      <Route path="/:lang/meet/:id" element={<VideoCallRoom />} />
+      <Route path="/workspace/profile/42" element={<h1>Alex profile</h1>} />
+    </Routes>,
+  )
+  await act(async () => button("3D").click())
+  await act(async () => vi.dynamicImportSettled())
+  const canvas = document.querySelector("canvas")
+  const [, open, , label] = explore.mock.lastCall
+  const profile = { accountId: 42, name: "Alex" }
+  renderer.interact.mockImplementationOnce(open)
+  act(() => label(profile))
+  await act(async () => button("Xem hồ sơ của Alex").click())
+  expect(renderer.interact).toHaveBeenCalledWith(profile)
+  expect(document.querySelector("h1").textContent).toBe("Alex profile")
+  expect(canvas.closest("[inert]")).toBeTruthy()
+  await act(async () => button("Về 3D").click())
+  expect(document.querySelector("canvas")).toBe(canvas)
+  expect(canvas.closest("[inert]")).toBeNull()
+})
+
+it("shows the global 3D count beside the Esc button, supports drilldown and opens a remote profile", async () => {
+  vi.spyOn(scenes, "lobby").mockResolvedValue({ build: vi.fn() })
+  const lkRoom = { localParticipant: { identity: "1", name: "Me" }, remoteParticipants: new Map() }
+  const render = mount("/vi/meet/4", { isConnected: true, lkRoom })
+  await render(
+    <Routes>
+      <Route path="/:lang/meet/:id" element={<VideoCallRoom />} />
+      <Route path="/workspace/profile/42" element={<h1>Alex profile</h1>} />
+    </Routes>,
+  )
+  await act(async () => button("3D").click())
+  await act(async () => vi.dynamicImportSettled())
+  const onPlayers = explore.mock.lastCall[6]
+  act(() => onPlayers([
+    { id: "1", name: "Me", scene: "lobby", inRoom: true, avatar: "blue", accountId: 0, mine: true, away: false },
+    { id: "user_42", name: "Alex", scene: "coursesRoom", inRoom: false, avatar: "pink", accountId: 42, mine: false, away: true },
+  ]))
+  const escBtn = document.querySelector('button[aria-label="Điểm đến"]')
+  expect(escBtn.textContent).not.toContain("Menu")
+  expect(escBtn.textContent).not.toContain("2")
+  expect(escBtn.nextElementSibling?.textContent).toBe("2")
+  act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))
+  const roster = document.querySelector('aside section[aria-label="Người trong 3D (2)"]')
+  expect(roster).toBeTruthy()
+  expect(roster.textContent).toContain("Phòng này")
+  expect(roster.textContent).toContain("Phòng khác")
+  expect(roster.textContent).toContain("Phòng khóa học")
+  expect(roster.textContent).toContain("Tạm vắng")
+  // Drilldown flow for smaller screens
+  await act(async () => document.querySelector('button.md\\:hidden').click())
+  const drilldown = document.querySelector('[role="dialog"][aria-label="Người trong 3D"]')
+  expect(drilldown).toBeTruthy()
+  await act(async () => drilldown.querySelector('button[title="Xem hồ sơ của Alex"]').click())
+  expect(document.querySelector("h1").textContent).toBe("Alex profile")
 })

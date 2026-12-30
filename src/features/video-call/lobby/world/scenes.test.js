@@ -9,7 +9,10 @@ import { ringRadius, routeTo } from "./lobby/loungeShell"
 import { createBody } from "./avatar/body"
 import { createPlan } from "./lobby/loungePlan"
 import { nearby } from "./core/nearby"
-import { PerspectiveCamera, Vector3 } from "three"
+import { Box3, PerspectiveCamera, Vector3 } from "three"
+import { RoomEvent } from "livekit-client"
+import { EventEmitter } from "events"
+import { poseTopic } from "../presence"
 import { advance, canStand } from "./core/walk"
 import { explore } from "./core/explore"
 
@@ -507,4 +510,59 @@ it("gestures on click, leaves browser shortcuts alone, uses F only nearby and re
   expect(camera.position.equals(standing)).toBe(true)
   controls.dispose()
   expect(frame).toBeFalsy()
+})
+
+it("targets the nearest visible account with F and rejects stale touch prompts", async () => {
+  const canvas = document.createElement("canvas")
+  Object.defineProperties(canvas, { clientWidth: { value: 800 }, clientHeight: { value: 450 } })
+  let frame
+  vi.stubGlobal("requestAnimationFrame", fn => { frame = fn; return 1 })
+  vi.stubGlobal("cancelAnimationFrame", () => { frame = null })
+  const draw = () => frame(performance.now() + 200)
+  const room = Object.assign(new EventEmitter(), {
+    state: "connected", remoteParticipants: new Map(),
+    localParticipant: { identity: "1", publishData: vi.fn().mockResolvedValue() },
+  })
+  const label = vi.fn(), open = vi.fn()
+  const controls = explore(canvas, open, vi.fn(), label, createVisit(room), vi.fn())
+  const { build } = await scenes.lobby()
+  const world = build({ copy, rooms })
+  const [x, z] = world.plan.spawn
+  const send = (identity, distance, seq = 1) => {
+    const peer = room.remoteParticipants.get(identity) ?? { identity, name: "Alex", metadata: '{"accountId":99}' }
+    room.remoteParticipants.set(identity, peer)
+    const packet = [seq, "lobby", x, z - distance, 0, 0, 0, 0, "blue"]
+    room.emit(RoomEvent.DataReceived, new TextEncoder().encode(JSON.stringify(packet)), peer, 0, poseTopic)
+    return peer
+  }
+  try {
+    controls.show("lobby", () => world, {})
+    controls.configure(defaults, false)
+    draw()
+    send("../123", 1)
+    send("7", 2.5)
+    draw()
+    expect(label).toHaveBeenLastCalledWith(null)
+    send("7", 1.5, 2)
+    const alex = send("user_42", 1)
+    draw()
+    const [profile] = label.mock.lastCall
+    expect(profile).toEqual({ accountId: 42, name: "Alex" })
+    const packets = room.localParticipant.publishData.mock.calls.length
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF" }))
+    expect(open).toHaveBeenCalledExactlyOnceWith(profile)
+    expect(room.localParticipant.publishData).toHaveBeenCalledTimes(packets)
+    room.emit(RoomEvent.ParticipantDisconnected, alex)
+    controls.interact(profile)
+    draw()
+    expect(label).toHaveBeenLastCalledWith({ accountId: 7, name: "Alex" })
+    controls.interact(profile)
+    expect(open).toHaveBeenCalledOnce()
+    world.blockers.push(new Box3(new Vector3(x - 1, 0, z - .6), new Vector3(x + 1, 3, z - .5)))
+    controls.configure(defaults, false)
+    draw()
+    expect(label).toHaveBeenLastCalledWith(null)
+  } finally {
+    controls.dispose()
+  }
 })
