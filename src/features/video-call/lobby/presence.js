@@ -1,6 +1,7 @@
 import { RoomEvent } from "livekit-client"
 import { isHumanParticipant } from "../utils/participantIdentity"
 import { scenes } from "./registry"
+import { peekProximityVoiceManager } from "./proximity-voice/manager"
 
 export const SCENE_LIST = Object.keys(scenes)
 const SCENE_INDEX = new Map(SCENE_LIST.map((name, index) => [name, index]))
@@ -428,6 +429,7 @@ export function connectPresence(room, render, status, onGesture, options = {}) {
     const entry = peers.get(peer)
     clearPendingReply(peer.identity)
     peers.delete(peer)
+    peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
     render(peer, null)
     if (entry && entry.seen !== null) {
       emitPeerChange("leave", peer.identity, peer)
@@ -529,6 +531,7 @@ export function connectPresence(room, render, status, onGesture, options = {}) {
       entry.pose = null
       entry.away = false
       entry.updatedAt = now
+      peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
       render(peer, null)
       if (wasActive) emitPeerChange("leave", peer.identity, peer)
       return
@@ -564,6 +567,7 @@ export function connectPresence(room, render, status, onGesture, options = {}) {
     entry.away = packet.away
     entry.seen = now
     entry.updatedAt = now
+    peekProximityVoiceManager(room)?.setRemotePose(peer, packet.scene, packet.pose, packet.away)
     render(peer, packet.scene === current?.[0] ? packet.pose : null)
     const changeType = !wasActive ? "join" : prevScene !== packet.scene ? "scene-change" : "update"
     emitPeerChange(changeType, peer.identity, peer)
@@ -641,6 +645,7 @@ export function connectPresence(room, render, status, onGesture, options = {}) {
     clearAllPendingReplies()
     status?.(false)
     for (const peer of [...peers.keys()]) remove(peer)
+    peekProximityVoiceManager(room)?.clearRemotePoses()
   }
 
   function online() {
@@ -673,6 +678,7 @@ export function connectPresence(room, render, status, onGesture, options = {}) {
         entry.seen = null
         entry.scene = null
         entry.pose = null
+        peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
         render(peer, null)
         emitPeerChange("leave", peer.identity, peer)
       }
@@ -694,6 +700,7 @@ export function connectPresence(room, render, status, onGesture, options = {}) {
       const entering = prevScene !== data[0]
       current = data
       clearSettleTimers()
+      peekProximityVoiceManager(room)?.setLocalPose(data)
       const now = performance.now()
       if (entering) {
         sentNear = now
