@@ -162,20 +162,35 @@ function bodyGeometry(kind, remote) {
   return geometry
 }
 
+const remoteGeometries = { blue: null, pink: null }
+
+function getRemoteGeometry(kind) {
+  const key = kind === "pink" ? "pink" : "blue"
+  if (!remoteGeometries[key]) {
+    const geometry = bodyGeometry(key, true)
+    geometry.computeBoundingSphere()
+    geometry.boundingSphere.radius = Math.max(geometry.boundingSphere.radius * 1.5, 2.2)
+    remoteGeometries[key] = geometry
+  }
+  return remoteGeometries[key]
+}
+
 export function createBody({ remote = false } = {}) {
   let kind = "blue"
-  const mesh = new Mesh(bodyGeometry(kind, remote), new MeshBasicMaterial({ vertexColors: true }))
+  const initialGeometry = remote ? getRemoteGeometry(kind) : bodyGeometry(kind, false)
+  const mesh = new Mesh(initialGeometry, new MeshBasicMaterial({ vertexColors: true }))
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
   let phase = 0
   let stride = 0
   let gestureTime = 1
-  mesh.frustumCulled = false
+  mesh.frustumCulled = remote
 
   function select(next) {
-    if (next === kind) return
-    mesh.geometry.dispose()
-    kind = next
-    mesh.geometry = bodyGeometry(kind, remote)
+    const normalized = next === "pink" ? "pink" : "blue"
+    if (normalized === kind) return
+    if (!remote) mesh.geometry.dispose()
+    kind = normalized
+    mesh.geometry = remote ? getRemoteGeometry(kind) : bodyGeometry(kind, false)
     mesh.updateMorphTargets()
   }
 

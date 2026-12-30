@@ -2,6 +2,7 @@ export const EGRESS_PROFILE_STANDARD = "standard"
 export const EGRESS_PROFILE_FULL = "full"
 
 export const MAX_FOREIGN_VIDEO_TILES = 2
+export const FULL_GRID_LOW_QUALITY_THRESHOLD = 6
 
 export const TRACK_SOURCE_CAMERA = "camera"
 export const TRACK_SOURCE_SCREEN_SHARE = "screen_share"
@@ -32,20 +33,37 @@ export function resolveCallPolicy(egressProfile, highQuality = false) {
     adaptiveStream: true,
     dynacast: true,
     publish: {
+      audioPreset: "speech",
+      dtx: true,
+      red: !capped,
       cameraPreset: publishCapped ? "h360" : "h720",
       simulcastPresets: publishCapped
         ? ["h180", "h360"]
         : ["h180", "h360", "h720"],
       videoEncoding: publishCapped
-        ? null
+        ? { maxBitrate: 450_000, maxFramerate: 20 }
         : { maxBitrate: 1_000_000, maxFramerate: 24 },
+      vp9VideoEncoding: publishCapped
+        ? { maxBitrate: 360_000, maxFramerate: 20 }
+        : { maxBitrate: 800_000, maxFramerate: 24 },
       screenShareEncoding: publishCapped
-        ? { maxBitrate: 1_200_000, maxFramerate: 12 }
-        : null,
+        ? { maxBitrate: 700_000, maxFramerate: 8 }
+        : { maxBitrate: 1_500_000, maxFramerate: 12 },
+      screenShareSimulcastPresets: publishCapped
+        ? []
+        : [
+            {
+              width: 1280,
+              height: 720,
+              maxBitrate: 700_000,
+              maxFramerate: 8,
+              priority: "medium",
+            },
+          ],
     },
     subscribe: {
       maxVideoTiles: capped ? MAX_FOREIGN_VIDEO_TILES : null,
-      videoQuality: capped ? "low" : null,
+      videoQuality: capped ? VIDEO_QUALITY_LOW : null,
     },
   }
 }
@@ -73,6 +91,15 @@ export function resolveSubscriptionPlan(
     essentialParticipantIds.push(candidate)
   }
 
+  let remoteCameraCount = 0
+  for (const publication of list) {
+    if (!publication.isLocal && publication.source === TRACK_SOURCE_CAMERA) {
+      remoteCameraCount += 1
+    }
+  }
+  const capFullGridNonEssential =
+    !isStandard && remoteCameraCount > FULL_GRID_LOW_QUALITY_THRESHOLD
+
   return list.map((publication) => {
     const decision = {
       trackSid: publication.trackSid,
@@ -86,7 +113,11 @@ export function resolveSubscriptionPlan(
     if (publication.isLocal) return decision
 
     if (publication.source === TRACK_SOURCE_SCREEN_SHARE) {
-      // Keep screen share sharp across profiles so text/slides stay readable.
+      // Standard (foreign) viewers receive the 720p@8fps@700k LOW simulcast
+      // layer so slides remain readable while protecting international pipe.
+      if (isStandard) {
+        decision.quality = VIDEO_QUALITY_LOW
+      }
       return decision
     }
 
@@ -99,6 +130,8 @@ export function resolveSubscriptionPlan(
     if (isStandard) {
       decision.subscribed = decision.essential
       if (decision.subscribed) decision.quality = VIDEO_QUALITY_LOW
+    } else if (capFullGridNonEssential && !decision.essential) {
+      decision.quality = VIDEO_QUALITY_LOW
     }
 
     return decision
@@ -146,13 +179,9 @@ export function resolveEffectiveSubscriptionPlan(connectionQuality, basePlan) {
       return { ...decision, subscribed: false, quality: null }
     }
 
-    // On POOR, degrade cameras to LOW but keep screen share subscribed and readable
-    // (including when recovering from LOST -> POOR).
-    if (decision.source === TRACK_SOURCE_SCREEN_SHARE) {
-      if (decision.subscribed && decision.quality === null) return decision
-      return { ...decision, subscribed: true, quality: null }
-    }
-
+    // On POOR, keep essential video (active speaker, pinned camera, and screen
+    // share) subscribed at LOW (720p@8fps@700k for screen share) so slides stay
+    // readable without saturating degraded links or upgrading foreign viewers.
     if (decision.subscribed && decision.quality === VIDEO_QUALITY_LOW) {
       return decision
     }

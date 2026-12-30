@@ -242,8 +242,25 @@ describe("useExternalAiAgents", () => {
         null,
       )
     })
-    expect(mocks.toastInfo).toHaveBeenCalled()
-    expect(mocks.refetchList).toHaveBeenCalled()
+    expect(mocks.toastInfo).toHaveBeenCalledTimes(1)
+    expect(mocks.refetchList).toHaveBeenCalledTimes(1)
+
+    // Backend emits `agent_added` as well — must also trigger refetch & toast
+    await act(async () => {
+      lkRoom.emitData(
+        "external-agent-control",
+        {
+          action: "agent_added",
+          agent_id: "b3",
+          agent_name: "Summary Bot",
+          owner_name: "Lan",
+          owner_account_id: 31,
+        },
+        null,
+      )
+    })
+    expect(mocks.toastInfo).toHaveBeenCalledTimes(2)
+    expect(mocks.refetchList).toHaveBeenCalledTimes(2)
   })
 
   it("drops spoofed external-agent-control packets with non-null participant and accepts server packets", async () => {

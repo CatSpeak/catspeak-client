@@ -8,6 +8,7 @@ import {
   CONNECTION_QUALITY_POOR,
   EGRESS_PROFILE_FULL,
   EGRESS_PROFILE_STANDARD,
+  FULL_GRID_LOW_QUALITY_THRESHOLD,
   MAX_FOREIGN_VIDEO_TILES,
   TRACK_SOURCE_CAMERA,
   TRACK_SOURCE_SCREEN_SHARE,
@@ -19,6 +20,10 @@ import {
   resolveSubscriptionPlan,
 } from "./callPolicy.js"
 
+test("exports FULL_GRID_LOW_QUALITY_THRESHOLD = 6", () => {
+  assert.equal(FULL_GRID_LOW_QUALITY_THRESHOLD, 6)
+})
+
 test("standard profile caps publish and subscription settings", () => {
   const policy = resolveCallPolicy("standard", false)
 
@@ -26,13 +31,24 @@ test("standard profile caps publish and subscription settings", () => {
   assert.equal(policy.isForeign, true)
   assert.equal(policy.adaptiveStream, true)
   assert.equal(policy.dynacast, true)
+  assert.equal(policy.publish.audioPreset, "speech")
+  assert.equal(policy.publish.dtx, true)
+  assert.equal(policy.publish.red, false)
   assert.equal(policy.publish.cameraPreset, "h360")
   assert.deepEqual(policy.publish.simulcastPresets, ["h180", "h360"])
-  assert.equal(policy.publish.videoEncoding, null)
-  assert.deepEqual(policy.publish.screenShareEncoding, {
-    maxBitrate: 1_200_000,
-    maxFramerate: 12,
+  assert.deepEqual(policy.publish.videoEncoding, {
+    maxBitrate: 450_000,
+    maxFramerate: 20,
   })
+  assert.deepEqual(policy.publish.vp9VideoEncoding, {
+    maxBitrate: 360_000,
+    maxFramerate: 20,
+  })
+  assert.deepEqual(policy.publish.screenShareEncoding, {
+    maxBitrate: 700_000,
+    maxFramerate: 8,
+  })
+  assert.deepEqual(policy.publish.screenShareSimulcastPresets, [])
   assert.equal(policy.subscribe.maxVideoTiles, MAX_FOREIGN_VIDEO_TILES)
   assert.equal(policy.subscribe.videoQuality, "low")
 })
@@ -42,13 +58,32 @@ test("full profile keeps full-quality publish and subscription settings", () => 
 
   assert.equal(policy.egressProfile, EGRESS_PROFILE_FULL)
   assert.equal(policy.isForeign, false)
+  assert.equal(policy.publish.audioPreset, "speech")
+  assert.equal(policy.publish.dtx, true)
+  assert.equal(policy.publish.red, true)
   assert.equal(policy.publish.cameraPreset, "h720")
   assert.deepEqual(policy.publish.simulcastPresets, ["h180", "h360", "h720"])
   assert.deepEqual(policy.publish.videoEncoding, {
     maxBitrate: 1_000_000,
     maxFramerate: 24,
   })
-  assert.equal(policy.publish.screenShareEncoding, null)
+  assert.deepEqual(policy.publish.vp9VideoEncoding, {
+    maxBitrate: 800_000,
+    maxFramerate: 24,
+  })
+  assert.deepEqual(policy.publish.screenShareEncoding, {
+    maxBitrate: 1_500_000,
+    maxFramerate: 12,
+  })
+  assert.deepEqual(policy.publish.screenShareSimulcastPresets, [
+    {
+      width: 1280,
+      height: 720,
+      maxBitrate: 700_000,
+      maxFramerate: 8,
+      priority: "medium",
+    },
+  ])
   assert.equal(policy.subscribe.maxVideoTiles, null)
   assert.equal(policy.subscribe.videoQuality, null)
 })
@@ -58,10 +93,15 @@ test("kill switch off (full profile) removes all caps", () => {
 
   assert.equal(policy.isForeign, false)
   assert.equal(policy.egressProfile, EGRESS_PROFILE_FULL)
+  assert.equal(policy.publish.red, true)
   assert.equal(policy.publish.cameraPreset, "h720")
   assert.deepEqual(policy.publish.simulcastPresets, ["h180", "h360", "h720"])
   assert.deepEqual(policy.publish.videoEncoding, {
     maxBitrate: 1_000_000,
+    maxFramerate: 24,
+  })
+  assert.deepEqual(policy.publish.vp9VideoEncoding, {
+    maxBitrate: 800_000,
     maxFramerate: 24,
   })
   assert.equal(policy.subscribe.maxVideoTiles, null)
@@ -70,18 +110,28 @@ test("kill switch off (full profile) removes all caps", () => {
 test("high-quality room lifts the publish cap but never the foreign subscription cap", () => {
   const foreign = resolveCallPolicy("standard", true)
   assert.equal(foreign.highQuality, true)
+  assert.equal(foreign.publish.red, false)
   assert.equal(foreign.publish.cameraPreset, "h720")
   assert.deepEqual(foreign.publish.simulcastPresets, ["h180", "h360", "h720"])
   assert.deepEqual(foreign.publish.videoEncoding, {
     maxBitrate: 1_000_000,
     maxFramerate: 24,
   })
-  assert.equal(foreign.publish.screenShareEncoding, null)
+  assert.deepEqual(foreign.publish.vp9VideoEncoding, {
+    maxBitrate: 800_000,
+    maxFramerate: 24,
+  })
+  assert.deepEqual(foreign.publish.screenShareEncoding, {
+    maxBitrate: 1_500_000,
+    maxFramerate: 12,
+  })
+  assert.equal(foreign.publish.screenShareSimulcastPresets.length, 1)
   assert.equal(foreign.subscribe.maxVideoTiles, MAX_FOREIGN_VIDEO_TILES)
   assert.equal(foreign.subscribe.videoQuality, "low")
 
   const domestic = resolveCallPolicy("full", true)
   assert.equal(domestic.highQuality, true)
+  assert.equal(domestic.publish.red, true)
   assert.equal(domestic.publish.cameraPreset, "h720")
   assert.equal(domestic.subscribe.maxVideoTiles, null)
   assert.equal(domestic.subscribe.videoQuality, null)
@@ -287,7 +337,7 @@ test("standard plan never exceeds the camera tile cap", () => {
   assert.equal(cameraSubscriptions(sameTile).length, 1)
 })
 
-test("standard plan keeps screen shares and audio fully subscribed", () => {
+test("standard plan subscribes screen shares at LOW and keeps audio untouched", () => {
   const publications = [
     camera("alice"),
     screenShare("bob"),
@@ -309,7 +359,7 @@ test("standard plan keeps screen shares and audio fully subscribed", () => {
 
   const screen = decisionOf(plan, "TR_SS_bob")
   assert.equal(screen.subscribed, true)
-  assert.equal(screen.quality, null)
+  assert.equal(screen.quality, VIDEO_QUALITY_LOW)
 
   const mic = decisionOf(plan, "TR_mic_alice")
   assert.equal(mic.subscribed, true)
@@ -507,7 +557,11 @@ test("POOR keeps essentials at LOW and drops non-essential video for every profi
 
   const screen = decisionOf(plan, "TR_SS_erin")
   assert.equal(screen.subscribed, true, "TR_SS_erin stays subscribed")
-  assert.equal(screen.quality, null, "TR_SS_erin stays readable on POOR")
+  assert.equal(
+    screen.quality,
+    VIDEO_QUALITY_LOW,
+    "TR_SS_erin degrades to 720p@700k LOW layer on POOR",
+  )
 
   for (const trackSid of ["TR_alice", "TR_dave"]) {
     const decision = decisionOf(plan, trackSid)
@@ -660,9 +714,74 @@ test("high-quality foreign plan still caps at two low-quality camera tiles", () 
   assert.equal(decisionOf(plan, "TR_alice").subscribed, false)
   assert.equal(decisionOf(plan, "TR_dave").subscribed, false)
 
-  // Screen shares stay subscribed at full readability, audio is untouched.
+  // Screen shares stay subscribed at the 720p@8fps@700k LOW layer for foreign viewers.
   assert.equal(decisionOf(plan, "TR_SS_carol").subscribed, true)
-  assert.equal(decisionOf(plan, "TR_SS_carol").quality, null)
+  assert.equal(decisionOf(plan, "TR_SS_carol").quality, VIDEO_QUALITY_LOW)
+})
+
+test("full profile caps non-essential remote cameras to LOW when count exceeds FULL_GRID_LOW_QUALITY_THRESHOLD", () => {
+  const sixRemote = Array.from({ length: FULL_GRID_LOW_QUALITY_THRESHOLD }, (_, i) =>
+    camera(`p${i + 1}`),
+  )
+  const localCam = {
+    trackSid: "TR_local",
+    participantId: "me",
+    source: TRACK_SOURCE_CAMERA,
+    isLocal: true,
+  }
+
+  // At exactly threshold (6 remote cameras + 1 local), every tile stays at adaptiveStream auto (null)
+  const atThreshold = resolveSubscriptionPlan(
+    [localCam, ...sixRemote, screenShare("p1")],
+    "p1",
+    "p2",
+    null,
+    EGRESS_PROFILE_FULL,
+  )
+  assert.ok(
+    atThreshold.every((d) => d.subscribed === true && d.quality === null),
+    "<= 6 remote cameras keeps all tiles at auto quality",
+  )
+
+  // Above threshold (7 remote cameras), non-essential cameras cap to LOW while
+  // active speaker, pinned, local, and screen share stay at auto (null)
+  const sevenRemote = [...sixRemote, camera("p7")]
+  const aboveThreshold = resolveSubscriptionPlan(
+    [localCam, ...sevenRemote, screenShare("p3")],
+    "p1",
+    "p2",
+    null,
+    EGRESS_PROFILE_FULL,
+  )
+  assert.ok(
+    aboveThreshold.every((d) => d.subscribed === true),
+    "all tiles stay subscribed in full profile",
+  )
+  assert.equal(decisionOf(aboveThreshold, "TR_local").quality, null)
+  assert.equal(decisionOf(aboveThreshold, "TR_p1").quality, null)
+  assert.equal(decisionOf(aboveThreshold, "TR_p2").quality, null)
+  assert.equal(decisionOf(aboveThreshold, "TR_SS_p3").quality, null)
+  for (const sid of ["TR_p3", "TR_p4", "TR_p5", "TR_p6", "TR_p7"]) {
+    assert.equal(
+      decisionOf(aboveThreshold, sid).quality,
+      VIDEO_QUALITY_LOW,
+      `${sid} capped to LOW in large full grid`,
+    )
+  }
+})
+
+test("POOR keeps standard screen share at LOW (never upgrades to null)", () => {
+  const publications = [camera("alice"), screenShare("bob")]
+  const base = resolveSubscriptionPlan(
+    publications,
+    "alice",
+    null,
+    MAX_FOREIGN_VIDEO_TILES,
+    EGRESS_PROFILE_STANDARD,
+  )
+  const poor = resolveEffectiveSubscriptionPlan(CONNECTION_QUALITY_POOR, base)
+  assert.equal(decisionOf(poor, "TR_SS_bob").subscribed, true)
+  assert.equal(decisionOf(poor, "TR_SS_bob").quality, VIDEO_QUALITY_LOW)
 })
 
 test("high-quality domestic plan keeps the full grid", () => {

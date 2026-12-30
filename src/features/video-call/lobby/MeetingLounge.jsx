@@ -107,7 +107,7 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
     <section className={styles.meeting} hidden={hidden} inert={!!browsing} data-exploring={!paused && !failed} aria-label={copy.title}>
       {!failed && (
         <FirstPerson nav={t.nav} lang={lang} canvas={canvas} copy={copy} open={select} fail={fail} scene={scene} visit={visit}
-          settings={settings} blocked={!!panel || !!externalOpen} paused={paused} mode={mode} enter={enter} />
+          settings={settings} blocked={!!panel || !!externalOpen} paused={paused} suspended={!!browsing} mode={mode} enter={enter} />
       )}
       {!failed && !externalOpen && !panel && (
         <div className={styles.rotate}>

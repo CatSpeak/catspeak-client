@@ -192,13 +192,13 @@ function furnish(b, batch, obstacles, copy) {
   signPlaque(b, batch, copy.messages, [-2.7, -7.82, 0], {
     y: 3.55, w: 2.5, h: .48, zOff: .04, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .1,
   })
-  signPlaque(b, batch, "Pricing", [2.7, -7.82, 0], {
+  signPlaque(b, batch, copy.pricing, [2.7, -7.82, 0], {
     y: 3.55, w: 2.4, h: .48, zOff: .04, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .1,
   })
-  signPlaque(b, batch, "Help", [-2.7, 7.82, Math.PI], {
+  signPlaque(b, batch, copy.help, [-2.7, 7.82, Math.PI], {
     y: 3.55, w: 2.2, h: .48, zOff: .04, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .1,
   })
-  signPlaque(b, batch, "Profile", [2.7, 7.82, Math.PI], {
+  signPlaque(b, batch, copy.profile, [2.7, 7.82, Math.PI], {
     y: 3.55, w: 2.3, h: .48, zOff: .04, bg: palette.slate, frame: palette.gold, ink: palette.cream, depth: .1,
   })
 

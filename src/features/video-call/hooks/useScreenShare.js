@@ -4,7 +4,7 @@ import {
   useLocalParticipant,
   useTracks,
 } from "@livekit/components-react"
-import { Track } from "livekit-client"
+import { RoomEvent, Track } from "livekit-client"
 import { toast } from "react-hot-toast"
 import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
@@ -21,6 +21,73 @@ import {
   CO_HOST_PERMISSIONS,
 } from "@/features/co-host/constants"
 import { resolvePresenterDisplayName } from "@/features/video-call/utils/screenShareTakeover"
+import {
+  EGRESS_PROFILE_FULL,
+  resolveCallPolicy,
+} from "@/features/video-call/utils/callPolicy"
+import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
+import { extractParticipantAccountId } from "@/features/video-call/utils/moderationAuth"
+import { isExternalAiAgent } from "@/features/video-call/utils/participantIdentity"
+
+const FALLBACK_TAKEN_OVER_MESSAGE =
+  "{{name}} đã bắt đầu chia sẻ màn hình. Phần chia sẻ của bạn đã tự động dừng."
+
+/**
+ * Builds explicit TrackPublishOptions for screen sharing so LiveKit never
+ * inherits desktop VP9 SVC defaults (which force L1T3 + contentHint="motion").
+ */
+export function buildScreenSharePublishOptions(room, callPolicy) {
+  const roomDefaults = room?.options?.publishDefaults ?? {}
+  const isMobileOrSimulcastOff = roomDefaults.simulcast === false
+
+  let screenShareEncoding
+  let screenShareSimulcastLayers
+  let simulcast
+
+  if (callPolicy?.publish) {
+    const built = buildRoomOptions(callPolicy, {
+      simulcast: !isMobileOrSimulcastOff,
+      isMobile: isMobileOrSimulcastOff,
+    }).publishDefaults
+    screenShareEncoding = built.screenShareEncoding
+    screenShareSimulcastLayers = built.screenShareSimulcastLayers ?? []
+    simulcast =
+      !isMobileOrSimulcastOff && screenShareSimulcastLayers.length > 0
+  } else if (
+    roomDefaults.screenShareEncoding ||
+    Array.isArray(roomDefaults.screenShareSimulcastLayers)
+  ) {
+    screenShareEncoding = roomDefaults.screenShareEncoding
+    screenShareSimulcastLayers = Array.isArray(
+      roomDefaults.screenShareSimulcastLayers,
+    )
+      ? roomDefaults.screenShareSimulcastLayers
+      : []
+    simulcast =
+      !isMobileOrSimulcastOff && screenShareSimulcastLayers.length > 0
+  } else {
+    const fallback = buildRoomOptions(
+      resolveCallPolicy(EGRESS_PROFILE_FULL, false),
+      {
+        simulcast: !isMobileOrSimulcastOff,
+        isMobile: isMobileOrSimulcastOff,
+      },
+    ).publishDefaults
+    screenShareEncoding = fallback.screenShareEncoding
+    screenShareSimulcastLayers = fallback.screenShareSimulcastLayers ?? []
+    simulcast =
+      !isMobileOrSimulcastOff && screenShareSimulcastLayers.length > 0
+  }
+
+  return {
+    videoCodec: "vp8",
+    scalabilityMode: undefined,
+    backupCodec: false,
+    simulcast,
+    screenShareEncoding,
+    screenShareSimulcastLayers,
+  }
+}
 
 /**
  * Encapsulates screen-share state & actions using LiveKit.
@@ -56,6 +123,7 @@ export const useScreenShare = ({
   isHost,
   coHost = null,
   allowStudentShare = true,
+  callPolicy = null,
   t,
 } = {}) => {
   const room = useRoomContext()
@@ -113,6 +181,120 @@ export const useScreenShare = ({
   const [screenPickerError, setScreenPickerError] = useState(null)
   const [screenShareSelection, setScreenShareSelection] = useState(null)
   const isStartingScreenShareRef = useRef(false)
+  const pendingTakeoverTargetRef = useRef(null)
+  const isScreenShareEnabledRef = useRef(isScreenShareEnabled)
+  const isHostRef = useRef(Boolean(isHost))
+  const roomDataRef = useRef(roomData)
+  const tRef = useRef(t)
+
+  useEffect(() => {
+    isScreenShareEnabledRef.current = isScreenShareEnabled
+    isHostRef.current = Boolean(isHost)
+    roomDataRef.current = roomData
+    tRef.current = t
+  }, [isScreenShareEnabled, isHost, roomData, t])
+
+  const sendTakeoverSignal = useCallback(
+    (targetIdentity) => {
+      if (!targetIdentity || !room?.localParticipant?.publishData) return
+      const localIdentity =
+        room.localParticipant.identity != null
+          ? String(room.localParticipant.identity)
+          : ""
+      if (String(targetIdentity) === localIdentity) return
+
+      try {
+        const payload = new TextEncoder().encode(
+          JSON.stringify({
+            action: "SCREEN_SHARE_TAKEOVER",
+            targetIdentity: String(targetIdentity),
+            newPresenterIdentity: localIdentity,
+            newPresenterName: room.localParticipant.name || "",
+          }),
+        )
+        const result = room.localParticipant.publishData(payload, {
+          topic: "moderation",
+          reliable: true,
+          destinationIdentities: [String(targetIdentity)],
+        })
+        if (result && typeof result.catch === "function") {
+          result.catch(() => {})
+        }
+      } catch (err) {
+        console.warn("[useScreenShare] Failed to send takeover signal:", err)
+      }
+    },
+    [room],
+  )
+
+  useEffect(() => {
+    if (!room || typeof room.on !== "function") return undefined
+
+    const handleTakeoverData = (payload, participant, _kind, topic) => {
+      if (topic !== "moderation") return
+      if (!participant || isExternalAiAgent(participant)) return
+
+      try {
+        const decoded = new TextDecoder().decode(payload)
+        const data = JSON.parse(decoded)
+        if (data?.action !== "SCREEN_SHARE_TAKEOVER") return
+
+        const localIdentity =
+          room.localParticipant?.identity != null
+            ? String(room.localParticipant.identity)
+            : null
+        if (
+          !localIdentity ||
+          data.targetIdentity == null ||
+          String(data.targetIdentity) !== localIdentity
+        ) {
+          return
+        }
+
+        if (!isScreenShareEnabledRef.current) return
+
+        // Host Protection: a non-host can never stop the host's screen share.
+        if (isHostRef.current) {
+          const senderAccountId = extractParticipantAccountId(participant)
+          if (!isRoomHost(roomDataRef.current, senderAccountId)) {
+            return
+          }
+        }
+
+        try {
+          Promise.resolve(
+            room.localParticipant.setScreenShareEnabled(false),
+          ).catch(() => {})
+        } catch {
+          /* ignore stop errors */
+        }
+
+        const safeName =
+          (typeof data.newPresenterName === "string" &&
+            data.newPresenterName.trim()) ||
+          resolvePresenterDisplayName(participant) ||
+          "Participant"
+
+        const template =
+          tRef.current?.rooms?.videoCall?.screenShare?.takenOverByOther ||
+          FALLBACK_TAKEN_OVER_MESSAGE
+
+        toast.info(template.replaceAll("{{name}}", () => safeName), {
+          id: "screen-share-taken-over",
+        })
+      } catch (err) {
+        console.warn(
+          "[useScreenShare] Failed to handle screen-share takeover packet:",
+          err,
+        )
+      }
+    }
+
+    room.on(RoomEvent.DataReceived, handleTakeoverData)
+    return () => {
+      room.off?.(RoomEvent.DataReceived, handleTakeoverData)
+    }
+  }, [room])
 
   const clearScreenShareSelection = useCallback(() => {
     setScreenShareSelection(null)
@@ -153,6 +335,7 @@ export const useScreenShare = ({
   }, [loadScreenSources])
 
   const closeScreenPicker = useCallback(() => {
+    pendingTakeoverTargetRef.current = null
     setShowScreenPicker(false)
     setScreenSources([])
     setScreenPermission(null)
@@ -189,6 +372,7 @@ export const useScreenShare = ({
       const requestAudio = shouldRequestDesktopShareAudio(desktopBridge?.platform)
       const payload = toSelectSourcePayload(source, { audio: requestAudio })
       if (!payload) {
+        pendingTakeoverTargetRef.current = null
         setScreenPickerError("INVALID_SOURCE")
         return
       }
@@ -202,20 +386,33 @@ export const useScreenShare = ({
           !desktopBridge ||
           typeof desktopBridge.selectScreenSource !== "function"
         ) {
+          pendingTakeoverTargetRef.current = null
           setScreenPickerError("BRIDGE_UNAVAILABLE")
           return
         }
 
         const selection = await desktopBridge.selectScreenSource(payload)
         if (!selection || selection.ok !== true) {
+          pendingTakeoverTargetRef.current = null
           setScreenPickerError(selection?.error || "SELECT_FAILED")
           return
         }
 
-        await room.localParticipant.setScreenShareEnabled(true, {
-          audio: requestAudio,
-          contentHint: "detail",
-        })
+        const publishOptions = buildScreenSharePublishOptions(room, callPolicy)
+        await room.localParticipant.setScreenShareEnabled(
+          true,
+          {
+            audio: requestAudio,
+            contentHint: "detail",
+          },
+          publishOptions,
+        )
+
+        const takeoverTarget = pendingTakeoverTargetRef.current
+        pendingTakeoverTargetRef.current = null
+        if (takeoverTarget) {
+          sendTakeoverSignal(takeoverTarget)
+        }
 
         const metadata = screenShareSelectionMetadata(source)
         setScreenShareSelection(metadata)
@@ -225,6 +422,7 @@ export const useScreenShare = ({
         setShowTakeoverModal(false)
       } catch {
         // Never leave the picker spinning or a pending main-process selection.
+        pendingTakeoverTargetRef.current = null
         setScreenPickerError("SCREEN_SHARE_FAILED")
         try {
           await desktopBridge?.clearScreenSource?.()
@@ -236,7 +434,7 @@ export const useScreenShare = ({
         setIsTogglingScreenShare(false)
       }
     },
-    [desktopBridge, room],
+    [desktopBridge, room, callPolicy, sendTakeoverSignal],
   )
 
   // Ticket 06 (G7): co-host screen-share capability follows share_screen.
@@ -249,15 +447,26 @@ export const useScreenShare = ({
   const startScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
     try {
-      await room.localParticipant.setScreenShareEnabled(true, {
-        audio: true,
-        contentHint: "detail",
-      })
+      const publishOptions = buildScreenSharePublishOptions(room, callPolicy)
+      await room.localParticipant.setScreenShareEnabled(
+        true,
+        {
+          audio: true,
+          contentHint: "detail",
+        },
+        publishOptions,
+      )
+      const takeoverTarget = pendingTakeoverTargetRef.current
+      pendingTakeoverTargetRef.current = null
+      if (takeoverTarget) {
+        sendTakeoverSignal(takeoverTarget)
+      }
     } finally {
+      pendingTakeoverTargetRef.current = null
       setIsTogglingScreenShare(false)
       setShowTakeoverModal(false)
     }
-  }, [room])
+  }, [room, callPolicy, sendTakeoverSignal])
 
   const stopScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
@@ -286,6 +495,16 @@ export const useScreenShare = ({
 
     await startScreenShare()
   }, [hasDesktopScreenPicker, openScreenPicker, startScreenShare])
+
+  const remotePresenterIdentity =
+    presenter && !presenter.isLocal && presenter.identity != null
+      ? String(presenter.identity)
+      : null
+
+  const confirmTakeoverScreenShare = useCallback(async () => {
+    pendingTakeoverTargetRef.current = remotePresenterIdentity
+    await beginScreenShare()
+  }, [remotePresenterIdentity, beginScreenShare])
 
   const toggleScreenShare = useCallback(async () => {
     if (isTogglingScreenShare) return
@@ -329,6 +548,7 @@ export const useScreenShare = ({
     }
 
     // Otherwise, start screen share directly
+    pendingTakeoverTargetRef.current = null
     await beginScreenShare()
   }, [
     isTogglingScreenShare,
@@ -357,7 +577,7 @@ export const useScreenShare = ({
     presenterDisplayName,
     showTakeoverModal,
     setShowTakeoverModal,
-    confirmTakeoverScreenShare: beginScreenShare,
+    confirmTakeoverScreenShare,
     // Desktop picker (ticket 08). Ticket 09 reads the full-display metadata to
     // decide whether to show the OS overlay.
     showScreenPicker,

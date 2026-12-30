@@ -42,6 +42,10 @@ const en = {
   mic: "Microphone", camera: "Camera", search: "Search learning resources",
   empty: "No matching resources", flip: "Flip card", next: "Next card",
   external: "Opens in a new tab", back: "Back to Community",
+  practiceTests: "Practice Tests", listening: "Listening", grammar: "Grammar", vocabulary: "Vocabulary",
+  reading: "Reading", platforms: "Platforms", games: "Games", forKids: "For Kids",
+  profile: "Profile",
+  crowded: "Room is crowded (30+ players here). Spread across rooms or keep camera off for best smoothness.",
 }
 
 export const lobbyCopy = {
@@ -90,6 +94,10 @@ export const lobbyCopy = {
     mic: "Micrô", camera: "Máy ảnh", search: "Tìm tài nguyên học tập",
     empty: "Không có kết quả", flip: "Lật thẻ", next: "Thẻ tiếp",
     external: "Mở trong thẻ mới", back: "Về cộng đồng",
+    practiceTests: "Bài kiểm tra", listening: "Luyện nghe", grammar: "Ngữ pháp", vocabulary: "Từ vựng",
+    reading: "Luyện đọc", platforms: "Nền tảng", games: "Trò chơi", forKids: "Dành cho trẻ em",
+    profile: "Hồ sơ",
+    crowded: "Khu vực đang đông (30+ người). Hãy di chuyển sang phòng khác hoặc giữ tắt camera để mượt hơn.",
   },
   zh: {
     return3d: "返回 3D", find: "查找页面", all: "全部", community: "社区", courses: "课程",
@@ -135,6 +143,10 @@ export const lobbyCopy = {
     mic: "麦克风", camera: "摄像头", search: "搜索学习资源",
     empty: "没有匹配的资源", flip: "翻面", next: "下一张",
     external: "在新标签页中打开", back: "返回社区",
+    practiceTests: "模拟考试", listening: "听力训练", grammar: "语法学习", vocabulary: "词汇积累",
+    reading: "阅读训练", platforms: "学习平台", games: "游戏", forKids: "少儿学习",
+    profile: "个人资料",
+    crowded: "当前区域人数较多（30+ 人）。建议分散到其他房间或保持关闭摄像头以获得更流畅体验。",
   },
   ja: {
     return3d: "3D に戻る", find: "ページを検索", all: "すべて", community: "コミュニティ", courses: "コース",
@@ -180,5 +192,9 @@ export const lobbyCopy = {
     mic: "マイク", camera: "カメラ", search: "学習資料を検索",
     empty: "該当する資料はありません", flip: "めくる", next: "次のカード",
     external: "新しいタブで開く", back: "コミュニティに戻る",
+    practiceTests: "練習テスト", listening: "リスニング", grammar: "文法", vocabulary: "語彙",
+    reading: "リーディング", platforms: "プラットフォーム", games: "ゲーム", forKids: "子ども向け",
+    profile: "プロフィール",
+    crowded: "このエリアは混雑しています（30人以上）。別の部屋へ移動するか、カメラをオフにすると快適です。",
   },
 }

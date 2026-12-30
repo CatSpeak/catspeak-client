@@ -95,6 +95,20 @@ import { formatScreenShareTakeoverMessage } from "@/features/video-call/utils/sc
 const roomParticipantsList = (draft) =>
   Array.isArray(draft) ? draft : Array.isArray(draft?.data) ? draft.data : null
 
+const PUBLISH_DEFAULT_KEYS = [
+  "simulcast",
+  "videoSimulcastLayers",
+  "videoEncoding",
+  "screenShareEncoding",
+  "screenShareSimulcastLayers",
+  "audioPreset",
+  "red",
+  "dtx",
+  "videoCodec",
+  "scalabilityMode",
+  "backupCodec",
+]
+
 // Writes one restriction snapshot into the cached participant list, creating
 // the row when the list has not seen that account yet. Returns the flags it
 // replaced — the previous state a notice is derived from.
@@ -358,15 +372,16 @@ const GlobalCallContent = ({
     roomHighQualityRef.current = roomHighQuality
   }, [roomHighQuality])
 
+  const egressProfile = callInfo?.egressProfile
   const callPolicy = React.useMemo(
-    () => resolveCallPolicy(callInfo?.egressProfile, roomHighQuality),
-    [callInfo?.egressProfile, roomHighQuality],
+    () => resolveCallPolicy(egressProfile, roomHighQuality),
+    [egressProfile, roomHighQuality],
   )
 
   // Ticket 02: cap remote video subscriptions for standard (foreign) profiles
   useSubscriptionPolicy({
     room: lkRoom,
-    egressProfile: callInfo?.egressProfile,
+    egressProfile,
     highQuality: roomHighQuality,
     pinnedParticipantId,
   })
@@ -381,15 +396,26 @@ const GlobalCallContent = ({
     const preset = VideoPresets[callPolicy.publish.cameraPreset]
     if (!preset?.resolution) return
 
-    const { videoCaptureDefaults, publishDefaults } =
-      buildRoomOptions(callPolicy)
-    lkRoom.options.videoCaptureDefaults.resolution =
-      videoCaptureDefaults.resolution
-    if (publishDefaults.videoSimulcastLayers) {
-      lkRoom.options.publishDefaults.videoSimulcastLayers =
-        publishDefaults.videoSimulcastLayers
-    } else {
-      delete lkRoom.options.publishDefaults.videoSimulcastLayers
+    const isMobileDevice =
+      typeof window !== "undefined" &&
+      /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+
+    const { videoCaptureDefaults, publishDefaults } = buildRoomOptions(
+      callPolicy,
+      { simulcast: !isMobileDevice, isMobile: isMobileDevice },
+    )
+    if (lkRoom.options?.videoCaptureDefaults) {
+      lkRoom.options.videoCaptureDefaults.resolution =
+        videoCaptureDefaults.resolution
+    }
+    if (lkRoom.options?.publishDefaults) {
+      for (const key of PUBLISH_DEFAULT_KEYS) {
+        if (publishDefaults[key] !== undefined) {
+          lkRoom.options.publishDefaults[key] = publishDefaults[key]
+        } else {
+          delete lkRoom.options.publishDefaults[key]
+        }
+      }
     }
 
     const publication = localParticipant.getTrackPublication(
@@ -847,6 +873,7 @@ const GlobalCallContent = ({
     isHost: isHostUser,
     coHost: liveCoHost,
     allowStudentShare,
+    callPolicy,
     t,
   })
   const watchTogether = useWatchTogether({
@@ -1056,6 +1083,9 @@ const GlobalCallContent = ({
       try {
         const decoded = new TextDecoder().decode(payload)
         const data = JSON.parse(decoded)
+        // Screen-share takeover is owned and authorized (including Host
+        // Protection) by useScreenShare on this topic.
+        if (data?.action === "SCREEN_SHARE_TAKEOVER") return
         if (
           !isAuthorizedModerationSender({
             participant,

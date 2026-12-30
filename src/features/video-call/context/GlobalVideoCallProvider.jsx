@@ -273,17 +273,20 @@ export const GlobalVideoCallProvider = ({ children }) => {
     typeof window !== "undefined" &&
     /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
+  const egressProfile = callInfo?.egressProfile
+  const highQuality = callInfo?.highQuality ?? false
+
   const callPolicy = useMemo(
-    () =>
-      resolveCallPolicy(
-        callInfo?.egressProfile,
-        callInfo?.highQuality ?? false,
-      ),
-    [callInfo?.egressProfile, callInfo?.highQuality],
+    () => resolveCallPolicy(egressProfile, highQuality),
+    [egressProfile, highQuality],
   )
 
   const roomOptions = useMemo(
-    () => buildRoomOptions(callPolicy, { simulcast: !isMobileDevice }),
+    () =>
+      buildRoomOptions(callPolicy, {
+        simulcast: !isMobileDevice,
+        isMobile: isMobileDevice,
+      }),
     [callPolicy, isMobileDevice],
   )
 

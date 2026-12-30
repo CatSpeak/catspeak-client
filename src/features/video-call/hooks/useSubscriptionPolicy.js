@@ -15,16 +15,22 @@ const VIDEO_QUALITY_VALUES = {
 /**
  * Applies the egress subscription policy to remote video publications.
  *
- * Only participants whose resolved egress profile is "standard" are capped
- * (active speaker + pinned camera tiles at LOW, screen share at LOW). Audio
- * publications and the local self-view are never touched; "full" participants
- * keep LiveKit's default full-grid behavior.
+ * - "standard" (foreign) participants keep at most 2 remote camera tiles
+ *   (pinned + active speaker) at LOW and receive screen share at LOW
+ *   (720p@8fps@700k simulcast layer).
+ * - "full" participants stay subscribed to every tile; when total remote
+ *   cameras exceed FULL_GRID_LOW_QUALITY_THRESHOLD (6), non-essential remote
+ *   cameras are capped to LOW while active speaker, pinned camera, and screen
+ *   share remain on adaptiveStream auto (quality: undefined).
+ *
+ * Audio publications and the local self-view are never touched. Remote video
+ * tracks are managed exclusively via setSubscribed / setVideoQuality — never
+ * setEnabled(false/true), which would disable LiveKit's adaptiveStream pausing.
  *
  * Independently of the egress profile, the local participant's connection
  * quality degrades every remote video subscription: POOR drops non-essential
- * tiles and lowers the rest to LOW, LOST switches to audio-only, and both
- * recover automatically once quality improves. This applies to every
- * participant regardless of country.
+ * tiles and lowers remaining essentials (including screen share) to LOW, LOST
+ * switches to audio-only, and both recover automatically once quality improves.
  */
 export const useSubscriptionPolicy = ({
   room,
@@ -97,7 +103,7 @@ export const useSubscriptionPolicy = ({
       })
     })
 
-    const activeSpeaker = room.activeSpeakers.find(
+    const activeSpeaker = room.activeSpeakers?.find(
       (participant) => !participant.isLocal,
     )
 
@@ -127,6 +133,7 @@ export const useSubscriptionPolicy = ({
       }
 
       if (!decision.subscribed) return
+      if (typeof publication.setVideoQuality !== "function") return
 
       const quality = VIDEO_QUALITY_VALUES[decision.quality]
       if (quality !== undefined) {
