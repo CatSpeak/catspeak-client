@@ -10,7 +10,10 @@ import { dockRooms } from "./directory"
 import { scenes } from "./registry"
 import styles from "./lobby.module.css"
 
-export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, open, fail, settings, blocked, paused, mode, enter, scene, visit,
+const CROWDED_THRESHOLD = 30
+const DEFAULT_CROWDED_WARNING = "Room is crowded (30+ players here). Spread across rooms or keep camera off for best smoothness."
+
+export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, open, fail, settings, blocked, paused, suspended = false, mode, enter, scene, visit,
   chatting, openChat, emoting, openEmotes, aiming, startAim, stopAim, resume, onPlayers }) {
   // Reuse the dock labels on interior signs and nearby actions as well.
   const copy = useMemo(() => ({
@@ -24,6 +27,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   const [available, setAvailable] = useState(true)
   const [target, label] = useState(null)
   const prompt = target?.accountId ? copy.viewProfile(target.name) : copy[target]
+  const [sameSceneCount, setSameSceneCount] = useState(0)
   const [reaction, setReaction] = useState(null)
   useEffect(() => {
     if (reaction === null) return
@@ -31,6 +35,7 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
     return () => clearTimeout(timer)
   }, [reaction])
   const controls = useRef(null)
+  const peerUnsubRef = useRef(null)
   const [loaded, setLoaded] = useState(null)
   const ready = loaded?.scene === scene
   const chat = ready && loaded.chat
@@ -45,7 +50,14 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
       if (cancelled) return
       const assets = await loadAssets?.(rooms)
       if (cancelled) return assets?.shadows?.dispose()
-      controls.current ??= explore(canvas.current, name => activate(name), fail, label, visit, setAvailable, updatePlayers)
+      if (!controls.current) {
+        controls.current = explore(canvas.current, name => activate(name), fail, label, visit, setAvailable, updatePlayers)
+        peerUnsubRef.current?.()
+        peerUnsubRef.current = controls.current.onPeerChange?.(({ sameSceneCount: nextCount }) => {
+          setSameSceneCount(nextCount)
+        }) ?? null
+        setSameSceneCount(controls.current.getSameSceneCount?.() ?? 0)
+      }
       const chat = controls.current.show(scene, build, { copy, nav, rooms, ...assets })
       setLoaded({ scene, chat })
     }).catch(() => {
@@ -55,6 +67,8 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   }, [canvas, copy, fail, isStudent, lang, nav, scene, visit])
 
   useEffect(() => () => {
+    peerUnsubRef.current?.()
+    peerUnsubRef.current = null
     controls.current?.dispose()
     controls.current = null
   }, [])
@@ -62,6 +76,10 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
   useEffect(() => {
     controls.current?.configure(settings, paused || blocked || !ready)
   }, [ready, settings, paused, blocked])
+
+  useEffect(() => {
+    controls.current?.setSuspended?.(suspended)
+  }, [ready, suspended])
 
   function steer(event) {
     const pad = event.currentTarget
@@ -114,9 +132,18 @@ export default function FirstPerson({ nav, lang, canvas, copy: interfaceCopy, op
             else resume()
           }} />
       )}
+      {!suspended && sameSceneCount + 1 > CROWDED_THRESHOLD && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute top-4 left-1/2 z-10 max-w-[min(90vw,34rem)] -translate-x-1/2 rounded-full border border-amber-400/35 bg-neutral-950/80 px-3.5 py-1.5 text-center text-xs font-medium text-amber-200 shadow-lg backdrop-blur-sm"
+        >
+          {copy.crowded || DEFAULT_CROWDED_WARNING}
+        </p>
+      )}
       {!available && <p role="status" className="absolute top-20 left-1/2 -translate-x-1/2 rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white">{copy.localOnly}</p>}
       {!ready && <Loader2 role="status" className="absolute left-1/2 top-1/2 animate-spin" />}
-      {ready && !paused && !blocked && <span className={styles.reticle} aria-hidden="true" />}
+      {ready && !paused && !blocked && mode !== "drag" && <span className={styles.reticle} aria-hidden="true" />}
       {ready && target && !paused && !blocked && (
         <div className={styles.target} aria-live="polite">
           <div>

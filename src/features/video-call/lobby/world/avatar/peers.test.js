@@ -5,9 +5,14 @@ import { createBody, paints } from "./body"
 import { emotes } from "../../emotes"
 import { createPeers } from "./peers"
 
-it("keeps one plain sphere and name tag through avatar changes and removes both on leave", () => {
+function mockCanvasContext() {
   const context = { roundRect: vi.fn(), fill: vi.fn(), fillText: vi.fn() }
-  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context)
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context)
+  return { context, restore: () => spy.mockRestore() }
+}
+
+it("keeps one plain sphere and name tag through avatar changes and removes both on leave", () => {
+  const { context, restore } = mockCanvasContext()
   const scene = new Scene()
   const peers = createPeers({ scene, plan: { bounds: [-5, 5, -5, 5] } }, vi.fn())
   const peer = { name: "Player 2" }
@@ -37,7 +42,136 @@ it("keeps one plain sphere and name tag through avatar changes and removes both 
     expect(scene.children).toHaveLength(0)
   } finally {
     peers.dispose()
-    canvas.mockRestore()
+    restore()
+  }
+})
+
+it("shares singleton blue/pink body geometries and padded bounding spheres across remote avatars without disposing them", () => {
+  const { restore } = mockCanvasContext()
+  const localBody = createBody({ remote: false })
+  const remoteA = createBody({ remote: true })
+  const remoteB = createBody({ remote: true })
+
+  expect(localBody.mesh.frustumCulled).toBe(false)
+  expect(remoteA.mesh.frustumCulled).toBe(true)
+  expect(remoteB.mesh.frustumCulled).toBe(true)
+  expect(remoteA.mesh.geometry).toBe(remoteB.mesh.geometry)
+  expect(remoteA.mesh.geometry).not.toBe(localBody.mesh.geometry)
+  expect(remoteA.mesh.geometry.boundingSphere.radius).toBeGreaterThanOrEqual(2.2)
+
+  const blueGeo = remoteA.mesh.geometry
+  const blueDispose = vi.spyOn(blueGeo, "dispose")
+  remoteA.select("pink")
+  const pinkGeo = remoteA.mesh.geometry
+  const pinkDispose = vi.spyOn(pinkGeo, "dispose")
+  expect(pinkGeo).not.toBe(blueGeo)
+  expect(pinkGeo.boundingSphere.radius).toBeGreaterThanOrEqual(2.2)
+  expect(blueDispose).not.toHaveBeenCalled()
+
+  remoteB.select("pink")
+  expect(remoteB.mesh.geometry).toBe(pinkGeo)
+  remoteA.select("blue")
+  expect(remoteA.mesh.geometry).toBe(blueGeo)
+  expect(pinkDispose).not.toHaveBeenCalled()
+
+  // Verify peers.js shares head geometry and never disposes shared body or head geometry on peer leave
+  const scene = new Scene()
+  const peers = createPeers({ scene, plan: { bounds: [-20, 20, -20, 20] } }, vi.fn())
+  const p1 = { identity: "p1", name: "One" }
+  const p2 = { identity: "p2", name: "Two" }
+  try {
+    peers.receive(p1, [1, 2, 0, 0, 0, 0, "blue"])
+    peers.receive(p2, [3, 4, 0, 0, 0, 0, "blue"])
+    const [mesh1, mesh2] = scene.children
+    const head1 = mesh1.children[0]
+    const head2 = mesh2.children[0]
+    expect(head1.geometry).toBe(head2.geometry)
+    expect(head1.geometry.parameters).toMatchObject({ radius: .17, widthSegments: 16, heightSegments: 12 })
+
+    const headDispose = vi.spyOn(head1.geometry, "dispose")
+    const matDispose = vi.spyOn(mesh1.material, "dispose")
+    peers.receive(p1, null)
+    expect(blueDispose).not.toHaveBeenCalled()
+    expect(headDispose).not.toHaveBeenCalled()
+    expect(matDispose).toHaveBeenCalledOnce()
+  } finally {
+    peers.dispose()
+    localBody.mesh.geometry.dispose()
+    localBody.mesh.material.dispose()
+    remoteA.mesh.material.dispose()
+    remoteB.mesh.material.dispose()
+    restore()
+  }
+})
+
+it("avoids idle GPU frame requests when identical poses arrive within epsilon", () => {
+  const { restore } = mockCanvasContext()
+  const scene = new Scene()
+  const request = vi.fn()
+  const peers = createPeers({ scene, plan: { bounds: [-10, 10, -10, 10] } }, request)
+  const peer = { identity: "idle-peer", name: "Idle" }
+  try {
+    peers.receive(peer, [1, 2, 0.5, 0, 0, 0, "blue"])
+    expect(request).toHaveBeenCalledTimes(1)
+
+    // Exact duplicate and sub-epsilon jitter should not schedule a frame
+    peers.receive(peer, [1, 2, 0.5, 0, 0, 0, "blue"])
+    peers.receive(peer, [1.0004, 1.9995, 0.5004, 0, 0, 0, "blue"])
+    expect(request).toHaveBeenCalledTimes(1)
+
+    // Meaningful move or avatar switch schedules a frame
+    peers.receive(peer, [1.05, 2, 0.5, 0, 0, 0, "blue"])
+    expect(request).toHaveBeenCalledTimes(2)
+    peers.receive(peer, [1.05, 2, 0.5, 0, 0, 0, "pink"])
+    expect(request).toHaveBeenCalledTimes(3)
+  } finally {
+    peers.dispose()
+    restore()
+  }
+})
+
+it("rejects poses outside world.plan.inside and caps visible nametags to 15 nearest avatars", () => {
+  const { restore } = mockCanvasContext()
+  const scene = new Scene()
+  const request = vi.fn()
+  const plan = {
+    bounds: [-40, 40, -40, 40],
+    inside: (x, z) => Math.hypot(x, z) <= 30,
+  }
+  const peers = createPeers({ scene, plan }, request)
+  const camera = new PerspectiveCamera()
+  camera.position.set(0, 1.68, 0)
+
+  try {
+    // Reject out-of-floor spoofed pose
+    const spoofed = { identity: "spoofed", name: "WallHacker" }
+    peers.receive(spoofed, [35, 0, 0, 0, 0, 0, "blue"])
+    expect(scene.children).toHaveLength(0)
+
+    // Spawn 20 valid peers at distances 2..21m from camera
+    const list = []
+    for (let i = 1; i <= 20; i++) {
+      const p = { identity: `p-${i}`, name: `Player ${i}` }
+      list.push(p)
+      peers.receive(p, [i + 1, 0, 0, 0, 0, 0, "blue"])
+    }
+    expect(scene.children).toHaveLength(20)
+
+    peers.draw(performance.now() + 200, .016, camera)
+    const labelsByIndex = scene.children.map(mesh => mesh.children[0].children[0].visible)
+    expect(labelsByIndex.filter(Boolean)).toHaveLength(15)
+    // First 15 (closest: x=2..16) are visible; last 5 (x=17..21) are hidden
+    expect(labelsByIndex.slice(0, 15).every(Boolean)).toBe(true)
+    expect(labelsByIndex.slice(15).every(v => !v)).toBe(true)
+
+    // Dropping below 15 restores visibility for all remaining peers
+    for (let i = 0; i < 6; i++) peers.receive(list[i], null)
+    peers.draw(performance.now() + 400, .016, camera)
+    expect(scene.children).toHaveLength(14)
+    expect(scene.children.every(mesh => mesh.children[0].children[0].visible)).toBe(true)
+  } finally {
+    peers.dispose()
+    restore()
   }
 })
 

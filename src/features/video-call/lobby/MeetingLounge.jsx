@@ -122,7 +122,7 @@ export default function MeetingLounge({ onExit, externalOpen, visit: activeVisit
           emoting={panel === "emote" && !externalOpen} openEmotes={() => open("emote")} resume={resume}
           aiming={aiming} startAim={() => setPanel("aim")} stopAim={() => setPanel(null)}
           chatting={chatting && !externalOpen} openChat={() => open("nearby")} onPlayers={setPlayers}
-          settings={settings} blocked={!!panel || !!externalOpen} paused={paused} mode={mode} enter={enter} />
+          settings={settings} blocked={!!panel || !!externalOpen} paused={paused} suspended={!!browsing} mode={mode} enter={enter} />
       )}
       {!failed && !externalOpen && !panel && (
         <div className={styles.rotate}>

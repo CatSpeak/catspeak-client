@@ -27,6 +27,7 @@ export function explore(canvas, open, fail, label, visit, status, onPlayers) {
       if (announced) peers.receive(peer, pose)
     }, status, peer => peers?.gesture(peer), (peer, id) => peers?.emote(peer, id), onPlayers,
   )
+  if (presence) visit.presence = presence
   const feet = { x: 0, z: 0 }
   const { mesh: body, pose, select, gesture, emote: playEmote } = createBody()
   const camera = new PerspectiveCamera(64, 1, .08, 280)
@@ -256,7 +257,9 @@ export function explore(canvas, open, fail, label, visit, status, onPlayers) {
   }
 
   return {
+    presence: presence ?? null,
     show(id, build, options) {
+      const wasSameScene = Boolean(world) && visit.scene === id
       const seated = visit.scene === id ? seat : null
       unload()
       label(null)
@@ -278,6 +281,7 @@ export function explore(canvas, open, fail, label, visit, status, onPlayers) {
       camera.rotation.set(saved?.pitch ?? world.plan.pitch ?? -.015, saved?.yaw ?? world.plan.yaw ?? 0, 0)
       camera.updateMatrixWorld()
       resize()
+      if (wasSameScene) presence?.resync()
       return chat
     },
     configure(values, suspended) {
@@ -292,6 +296,18 @@ export function explore(canvas, open, fail, label, visit, status, onPlayers) {
       presence?.emote(id)
       request()
     },
+    resync() {
+      presence?.resync()
+    },
+    setSuspended(flag) {
+      presence?.setSuspended(flag)
+    },
+    onPeerChange(cb) {
+      return presence ? presence.onPeerChange(cb) : () => {}
+    },
+    getSameSceneCount() {
+      return presence ? presence.getSameSceneCount() : 0
+    },
     interact,
     steer(x, y) {
       if (!world || paused || seat) return
@@ -302,6 +318,7 @@ export function explore(canvas, open, fail, label, visit, status, onPlayers) {
       unload()
       chat?.dispose()
       presence?.dispose()
+      if (presence && visit.presence === presence) visit.presence = null
       events.abort()
       observer.disconnect()
       body.geometry.dispose()

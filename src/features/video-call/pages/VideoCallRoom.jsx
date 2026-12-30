@@ -49,6 +49,7 @@ import {
   isSpeakingTimeBalanceSupported,
 } from "@/features/video-call/utils/roomTypeHelpers"
 import { useBreakoutTimer } from "@/features/video-call/hooks/useBreakoutTimer"
+import { useLoungeCameraPause } from "@/features/video-call/hooks/useLoungeCameraPause"
 import { shouldShowCenterPlay } from "@/features/video-call/utils/watchPlayerVars"
 import { getWatchMediaUnitClass } from "@/features/video-call/utils/watchMediaLayout"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
@@ -81,6 +82,8 @@ const VideoCallRoomContent = () => {
     enterPiP,
     lkRoom,
     isPiP,
+    localParticipant,
+    cameraOn: isCameraEnabled,
     // Room subtitles
     showRoomSubtitles,
     // Recording
@@ -117,6 +120,12 @@ const VideoCallRoomContent = () => {
   )
   const canUseLounge = isConnected && !!lkRoom
   const loungeVisible = canUseLounge && !!loungeVisit && !loungeBusy && !isPiP
+  useLoungeCameraPause({
+    loungeVisible,
+    localParticipant,
+    isCameraEnabled,
+    t,
+  })
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)
   const isHost = isHostFromContext

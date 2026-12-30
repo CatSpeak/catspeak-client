@@ -22,9 +22,9 @@ export default function CampusShell({ children }) {
   // Keep the same canvas while the real router outlet handles the entire page,
   // including nested links, loaders and guards. Never cover another meeting.
   const atHome = stage?.home.pathname === pathname
-  const browsing = stage?.browsing && !atHome
-  if (stage?.browsing && (stage.session !== session ||
-    (browsing && matchPath("/:lang/meet/*", pathname)))) {
+  const browsing = Boolean(stage?.browsing && !atHome)
+  const onMeetRoute = Boolean(matchPath("/:lang/meet/*", pathname) || matchPath("/meet/*", pathname))
+  if (stage?.browsing && (stage.session !== session || (browsing && onMeetRoute))) {
     setStage(null)
   }
 
@@ -40,8 +40,8 @@ export default function CampusShell({ children }) {
       </div>
       {stage && (
         <Suspense fallback={null}>
-          <MeetingLounge key={stage.visit?.room?.localParticipant?.sid} visit={stage.visit} lang={stage.lang} onExit={stage.onExit}
-            externalOpen={stage.externalOpen || stage.browsing} browsing={stage.browsing} hidden={stage.browsing && atHome} onNavigate={openPage} />
+          <MeetingLounge visit={stage.visit} lang={stage.lang} onExit={stage.onExit}
+            externalOpen={stage.externalOpen || browsing} browsing={browsing} hidden={Boolean(stage.browsing && atHome)} onNavigate={openPage} />
           {browsing && (
             <Suspense fallback={null}>
               <PageBar inCall={!!stage.visit} onReturn={() => navigate(stage.home, { replace: true })} />

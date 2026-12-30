@@ -15,12 +15,48 @@ import styles from "./lobby.module.css"
 import NearbyChat from "./nearby-chat/NearbyChat"
 import { lobbyCopy } from "./copy"
 
-const renderer = vi.hoisted(() => ({ interact: vi.fn(), emote: vi.fn(), show: vi.fn(), configure: vi.fn(), dispose: vi.fn() }))
+const exploreSpy = vi.hoisted(() => ({
+  listeners: new Set(),
+  sameSceneCount: 0,
+  lastControls: null,
+  reset() {
+    this.listeners.clear()
+    this.sameSceneCount = 0
+    this.lastControls = null
+  },
+  emitPeerCount(count) {
+    this.sameSceneCount = count
+    for (const cb of this.listeners) {
+      cb({ type: "join", identity: "peer", peer: { identity: "peer" }, sameSceneCount: count })
+    }
+  },
+}))
+const renderer = vi.hoisted(() => ({
+  interact: vi.fn(),
+  emote: vi.fn(),
+  show: vi.fn(),
+  configure: vi.fn(),
+  setSuspended: vi.fn(),
+  resync: vi.fn(),
+  onPeerChange: vi.fn(cb => {
+    exploreSpy.listeners.add(cb)
+    return () => exploreSpy.listeners.delete(cb)
+  }),
+  getSameSceneCount: vi.fn(() => exploreSpy.sameSceneCount),
+  dispose: vi.fn(),
+}))
 vi.mock("framer-motion", async importOriginal => ({
   ...(await importOriginal()),
   useReducedMotion: () => true,
 }))
-const explore = vi.hoisted(() => vi.fn(() => renderer))
+vi.mock("./world/lobby/lobby", () => ({
+  build: vi.fn(),
+  loadAssets: vi.fn().mockResolvedValue({}),
+}))
+const explore = vi.hoisted(() => vi.fn(() => {
+  exploreSpy.lastControls = renderer
+  return renderer
+}))
 vi.mock("./world/core/explore", () => ({ explore }))
 
 vi.mock("@/shared/components/ui/Modal", () => ({
@@ -52,6 +88,7 @@ let root
 afterEach(() => {
   act(() => root?.unmount())
   vi.restoreAllMocks()
+  exploreSpy.reset()
   vi.unstubAllGlobals()
   document.body.replaceChildren()
 })
@@ -534,4 +571,59 @@ it("shows the global 3D count beside the Esc button, supports drilldown and open
   expect(drilldown).toBeTruthy()
   await act(async () => drilldown.querySelector('button[title="Xem hồ sơ của Alex"]').click())
   expect(document.querySelector("h1").textContent).toBe("Alex profile")
+})
+
+it("suspends presence while browsing, closes stage on unprefixed /meet/* routes, and preserves canvas across participant sid changes", async () => {
+  const lkRoom = {
+    localParticipant: { identity: "one", sid: "PA_initial" },
+    remoteParticipants: new Map([["two", { identity: "two" }]]),
+  }
+  const render = mount("/vi/meet/4", { lkRoom, isConnected: true })
+  const routes = (
+    <Routes>
+      <Route path="/:lang/meet/:id" element={<VideoCallRoom />} />
+      <Route path="/vi/cat-speak/news" element={<Link to="/meet/99">Other meeting</Link>} />
+      <Route path="/meet/:id" element={<h1>Other meeting page</h1>} />
+    </Routes>
+  )
+  await render(routes)
+  await act(async () => button("3D").click())
+  await act(async () => { await import("./MeetingLounge") })
+  const canvas = document.querySelector("canvas")
+  expect(canvas).toBeTruthy()
+  expect(exploreSpy.lastControls.setSuspended).toHaveBeenLastCalledWith(false)
+
+  // LiveKit reconnect mutating localParticipant.sid must NOT unmount/remount the 3D canvas
+  lkRoom.localParticipant = { identity: "one", sid: "PA_reconnected" }
+  await render(routes)
+  expect(document.querySelector("canvas")).toBe(canvas)
+
+  // Navigating to a site page suspends presence
+  await act(async () => document.querySelector('button[aria-label="Điểm đến"]').click())
+  await act(async () => button("Tin CatSpeak").click())
+  await act(async () => { await import("./PageBar") })
+  expect(exploreSpy.lastControls.setSuspended).toHaveBeenLastCalledWith(true)
+
+  // Navigating to an unprefixed /meet/* route closes the browsing 3D stage
+  await act(async () => document.querySelector("a").click())
+  expect(document.querySelector("h1").textContent).toBe("Other meeting page")
+  expect(document.querySelector("canvas")).toBeNull()
+})
+
+it("shows a subtle non-blocking crowded warning pill only when total players in the same scene exceed 30", async () => {
+  await mount()(<MeetingLounge onExit={vi.fn()} />)
+  // 29 remote peers + 1 local = 30 -> no warning yet
+  act(() => exploreSpy.emitPeerCount(29))
+  expect(document.querySelector('p[role="status"]')).toBeNull()
+
+  // 30 remote peers + 1 local = 31 (> 30) -> subtle non-blocking warning pill appears
+  act(() => exploreSpy.emitPeerCount(30))
+  const pill = document.querySelector('p[role="status"]')
+  expect(pill).toBeTruthy()
+  expect(pill.className).toContain("pointer-events-none")
+  expect(pill.textContent).toMatch(/30\+/)
+
+  // Dropping back to 29 hides it
+  act(() => exploreSpy.emitPeerCount(29))
+  expect(document.querySelector('p[role="status"]')).toBeNull()
 })

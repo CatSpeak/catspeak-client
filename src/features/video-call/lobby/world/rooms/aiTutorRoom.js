@@ -193,11 +193,11 @@ function furnish(b, batch, obstacles, copy) {
   const faceIn = (x, z) => Math.atan2(-x, -z)
 
   const specs = [
-    [-2.12, 1.95, "levelAssessment", "Assessment", diagnosticDesk, palette.cyan, 1.55, .62],
-    [-1.05, 2.05, "learningPath", "Learning Path", roadmapBoard, "#c29eff", 1.7, .62],
+    [-2.12, 1.95, "levelAssessment", copy.levelAssessment, diagnosticDesk, palette.cyan, 1.55, .62],
+    [-1.05, 2.05, "learningPath", copy.learningPath, roadmapBoard, "#c29eff", 1.7, .62],
     [0, 2.0, "cards", copy.cards, loungeBench, palette.gold, 1.65, .72],
-    [1.05, 1.95, "speakingRoom", "Speaking Room", speakingBooth, palette.woodLit, 1.65, .72],
-    [2.12, 1.95, "vocabularyNotebook", "Vocab Notebook", vocabDesk, palette.gold, 1.55, .62],
+    [1.05, 1.95, "speakingRoom", copy.speakingRoom, speakingBooth, palette.woodLit, 1.65, .72],
+    [2.12, 1.95, "vocabularyNotebook", copy.vocabularyNotebook, vocabDesk, palette.gold, 1.55, .62],
   ]
   for (const [a, bayHw, action, label, draw, accent, hw, hd] of specs) {
     const [x, z] = posAt(a)

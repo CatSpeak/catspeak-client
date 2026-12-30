@@ -60,6 +60,7 @@ import zhPointsAndOffers from "@/features/points-and-offers/i18n/zh"
 import jaPointsAndOffers from "@/features/points-and-offers/i18n/ja"
 import { billingTranslations } from "@/features/billing/i18n"
 import { profileTranslations } from "@/features/profile/i18n"
+import { lobbyCopy } from "@/features/video-call/lobby/copy"
 
 const dicts = {
   rooms: { vi: viRooms, en: enRooms, zh: zhRooms, ja: jaRooms },
@@ -733,6 +734,112 @@ describe("Teacher profile & personal bio i18n parity", () => {
     ]
     for (const bundle of allBundles) {
       expect(JSON.stringify(bundle)).not.toContain("\uFFFD")
+    }
+  })
+})
+
+describe("3D lobbyCopy & lounge/screenShare i18n parity", () => {
+  const locales = ["en", "vi", "zh", "ja"]
+
+  it("lobbyCopy has identical keys, non-empty string values, and zero UTF-8 replacement chars across en, vi, zh, ja", () => {
+    const baseKeys = Object.keys(lobbyCopy.en).sort()
+    expect(baseKeys.length).toBeGreaterThan(0)
+
+    for (const lang of locales) {
+      expect(lobbyCopy[lang], `lobbyCopy.${lang}`).toBeDefined()
+      expect(
+        Object.keys(lobbyCopy[lang]).sort(),
+        `lobbyCopy.${lang} keys`,
+      ).toEqual(baseKeys)
+
+      for (const key of baseKeys) {
+        const value = lobbyCopy[lang][key]
+        expect(typeof value, `lobbyCopy.${lang}.${key}`).toBe("string")
+        expect(
+          value.trim().length,
+          `lobbyCopy.${lang}.${key}`,
+        ).toBeGreaterThan(0)
+        expect(value, `lobbyCopy.${lang}.${key}`).not.toContain("\uFFFD")
+      }
+    }
+
+    const requiredLobbyKeys = [
+      "crowded",
+      "practiceTests",
+      "listening",
+      "grammar",
+      "vocabulary",
+      "reading",
+      "platforms",
+      "games",
+      "forKids",
+      "profile",
+      "dashboard",
+      "myRooms",
+      "recordings",
+      "workspaceReels",
+      "myLearning",
+      "vocabularyGalaxy",
+      "myEvents",
+      "myCourses",
+      "teachingTasks",
+      "classSchedule",
+      "manageMaterials",
+      "vouchers",
+      "analytics",
+      "trustScore",
+      "classes",
+      "teachers",
+      "levelAssessment",
+      "learningPath",
+      "speakingRoom",
+      "vocabularyNotebook",
+      "pricing",
+      "help",
+      "messages",
+    ]
+    for (const lang of locales) {
+      for (const key of requiredLobbyKeys) {
+        expect(
+          lobbyCopy[lang][key]?.trim().length,
+          `lobbyCopy.${lang}.${key}`,
+        ).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it("rooms.videoCall.lounge.cameraAutoPaused and screenShare.takenOverByOther exist in vi, en, zh, ja", () => {
+    for (const lang of locales) {
+      const vc = dicts.rooms[lang].videoCall
+      expect(
+        typeof vc.lounge?.cameraAutoPaused,
+        `${lang}.rooms.videoCall.lounge.cameraAutoPaused`,
+      ).toBe("string")
+      expect(
+        vc.lounge.cameraAutoPaused.trim().length,
+        `${lang}.rooms.videoCall.lounge.cameraAutoPaused`,
+      ).toBeGreaterThan(0)
+      expect(
+        vc.lounge.cameraAutoPaused,
+        `${lang}.rooms.videoCall.lounge.cameraAutoPaused`,
+      ).not.toContain("\uFFFD")
+
+      expect(
+        typeof vc.screenShare?.takenOverByOther,
+        `${lang}.rooms.videoCall.screenShare.takenOverByOther`,
+      ).toBe("string")
+      expect(
+        vc.screenShare.takenOverByOther.trim().length,
+        `${lang}.rooms.videoCall.screenShare.takenOverByOther`,
+      ).toBeGreaterThan(0)
+      expect(
+        vc.screenShare.takenOverByOther,
+        `${lang}.rooms.videoCall.screenShare.takenOverByOther`,
+      ).toContain("{{name}}")
+      expect(
+        vc.screenShare.takenOverByOther,
+        `${lang}.rooms.videoCall.screenShare.takenOverByOther`,
+      ).not.toContain("\uFFFD")
     }
   })
 })

@@ -35,7 +35,7 @@ function join(identity, x = 0, scene = "lobby") {
   if (!scene) return client
   const world = { scene: new Scene(), plan: { bounds: [-10, 10, -10, 10] } }
   const peers = createPeers(world, vi.fn())
-  const presence = connectPresence(room, peers.receive, vi.fn(), peers.gesture, peers.emote)
+  const presence = connectPresence(room, peers.receive, vi.fn(), peers.gesture, peers.emote, undefined, { jitterMs: 0 })
   const position = new Vector3(x, 0, 0)
   const chat = connectLobbyChat(room)
   const move = next => {

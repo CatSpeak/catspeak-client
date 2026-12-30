@@ -54,16 +54,16 @@ export const roomLights = [
 ]
 
 const northBays = [
-  [-7.5, "Practice Tests", "desk"],
-  [-2.5, "Listening", "desk"],
-  [2.5, "Grammar", "desk"],
-  [7.5, "Vocabulary", "cards"],
+  [-7.5, "practiceTests", "desk"],
+  [-2.5, "listening", "desk"],
+  [2.5, "grammar", "desk"],
+  [7.5, "vocabulary", "cards"],
 ]
 const southBays = [
-  [-7.5, "Reading", "resources"],
-  [-2.5, "Platforms", "resources"],
-  [2.5, "Games", "resources"],
-  [7.5, "For Kids", "resources"],
+  [-7.5, "reading", "resources"],
+  [-2.5, "platforms", "resources"],
+  [2.5, "games", "resources"],
+  [7.5, "forKids", "resources"],
 ]
 
 function bayDivider({ box }) {
@@ -108,13 +108,13 @@ function furnish(b, batch, obstacles, copy) {
   // Real bookshelves tucked flush against the North & South wing back walls (z = ±7.4)
   // separated by solid structural wing dividers spanning the wing opening.
   const baySpans = [[-10.25, -5.01], [-4.99, -.01], [.01, 4.99], [5.01, 10.25]]
-  northBays.forEach(([x, title, action], i) => {
+  northBays.forEach(([x, titleKey, action], i) => {
     place(action, [x, -7.0, 1.65, .45, 0], shelfBay(palette, palette.coral, 3.3))
-    bayFascia(b, batch, x, -5.2, 0, title, baySpans[i][0], baySpans[i][1])
+    bayFascia(b, batch, x, -5.2, 0, copy[titleKey], baySpans[i][0], baySpans[i][1])
   })
-  southBays.forEach(([x, title, action], i) => {
+  southBays.forEach(([x, titleKey, action], i) => {
     place(action, [x, 7.0, 1.65, .45, Math.PI], shelfBay(palette, palette.coral, 3.3))
-    bayFascia(b, batch, x, 5.2, Math.PI, title, baySpans[i][0], baySpans[i][1])
+    bayFascia(b, batch, x, 5.2, Math.PI, copy[titleKey], baySpans[i][0], baySpans[i][1])
   })
   // Structural dividers separating the 4 bays inside each wing.
   for (const dx of [-5, 0, 5]) {

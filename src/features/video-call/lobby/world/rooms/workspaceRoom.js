@@ -56,22 +56,22 @@ export const roomLights = [
 
 // All 14 workspace sub-menus — symmetric 7 north + 7 south, ALL with chairs and readable signs!
 const northBays = [
-  [bayX[0], "myRooms", "My Rooms", "#21a397"],
-  [bayX[1], "recordings", "Recordings", "#49a9cb"],
-  [bayX[2], "workspaceReels", "Reels", "#ff6454"],
-  [bayX[3], "myLearning", "My Learning", "#5eb885"],
-  [bayX[4], "myCourses", "My Courses", "#ffad19"],
-  [bayX[5], "classSchedule", "Schedule", "#7adfd0"],
-  [bayX[6], "analytics", "Analytics", "#8962ce"],
+  [bayX[0], "myRooms", "#21a397"],
+  [bayX[1], "recordings", "#49a9cb"],
+  [bayX[2], "workspaceReels", "#ff6454"],
+  [bayX[3], "myLearning", "#5eb885"],
+  [bayX[4], "myCourses", "#ffad19"],
+  [bayX[5], "classSchedule", "#7adfd0"],
+  [bayX[6], "analytics", "#8962ce"],
 ]
 const southBays = [
-  [bayX[0], "dashboard", "Dashboard", "#21a397"],
-  [bayX[1], "vocabularyGalaxy", "Vocab Galaxy", "#a37cf0"],
-  [bayX[2], "myEvents", "My Events", "#ffca63"],
-  [bayX[3], "teachingTasks", "Tasks", "#ef775e"],
-  [bayX[4], "manageMaterials", "Materials", "#49a9cb"],
-  [bayX[5], "vouchers", "Vouchers", "#ffbf36"],
-  [bayX[6], "trustScore", "Trust Score", "#5eb885"],
+  [bayX[0], "dashboard", "#21a397"],
+  [bayX[1], "vocabularyGalaxy", "#a37cf0"],
+  [bayX[2], "myEvents", "#ffca63"],
+  [bayX[3], "teachingTasks", "#ef775e"],
+  [bayX[4], "manageMaterials", "#49a9cb"],
+  [bayX[5], "vouchers", "#ffbf36"],
+  [bayX[6], "trustScore", "#5eb885"],
 ]
 
 // Cubicle divider + chamfered teal portal frame inside the real outward wings.
@@ -128,24 +128,24 @@ function commandDeck({ box }) {
   box(palette.woodLit, 0, 1.03, .65, 4.65, .1, 1.12)
 }
 
-function furnish(b, batch, obstacles) {
+function furnish(b, batch, obstacles, copy) {
   function place(action, footprint, draw) {
     obstacles.push(footprint)
     return batch.furnish(action, footprint, draw)
   }
 
-  northBays.forEach(([x, action, label, accent], i) => {
+  northBays.forEach(([x, action, accent], i) => {
     const span0 = i === 0 ? -13.34 : x - 1.89
     const span1 = i === northBays.length - 1 ? 13.34 : x + 1.89
     place(action, [x, -6.52, 1.45, .52, 0], cubicleDesk(accent))
-    cubicleFascia(b, batch, x, -4.6, 0, label, span0, span1)
+    cubicleFascia(b, batch, x, -4.6, 0, copy[action], span0, span1)
     place(null, [x, -5.42, .32, .32, 0, "circle"], stoolChair(palette, palette.cream))
   })
-  southBays.forEach(([x, action, label, accent], i) => {
+  southBays.forEach(([x, action, accent], i) => {
     const span0 = i === 0 ? -13.34 : x - 1.89
     const span1 = i === southBays.length - 1 ? 13.34 : x + 1.89
     place(action, [x, 6.52, 1.45, .52, Math.PI], cubicleDesk(accent, action === "vocabularyGalaxy"))
-    cubicleFascia(b, batch, x, 4.6, Math.PI, label, span0, span1)
+    cubicleFascia(b, batch, x, 4.6, Math.PI, copy[action], span0, span1)
     place(null, [x, 5.42, .32, .32, Math.PI, "circle"], stoolChair(palette, palette.cream))
   })
   // Solid dividing walls separating every adjacent cubicle inside both extruded wings.
@@ -156,7 +156,7 @@ function furnish(b, batch, obstacles) {
 
   // Far east panoramic Command Deck overview wall.
   place("dashboard", [15.4, 0, 2.8, .75, -Math.PI / 2], commandDeck)
-  b.sign("Dashboard", 0, 3.3, .11, 3.3, .4, palette.cream)
+  b.sign(copy.dashboard, 0, 3.3, .11, 3.3, .4, palette.cream)
 
   // Three evenly spaced ceiling pendants along the central glass spine.
   for (const lx of [-7.6, 0, 7.6]) {
@@ -182,7 +182,7 @@ export async function loadAssets() {
   return { shadows }
 }
 
-export function build({ shadows = null }) {
+export function build({ copy, shadows = null }) {
   const b = createBuilder({ sky: "#0b1128", compact: true, baked: true })
   b.shadows = shadows
   spaceBackdrop(b, { planetCenter: [112, 62, -20], planetRadius: 21 })
@@ -190,7 +190,7 @@ export function build({ shadows = null }) {
   const shade = makeRoomShade(roomLights, 0xc8eeff, 0x6a8a98, 1.78)
   const batch = furnitureBatch(b, [0, 8.0, 0], shade)
   const obstacles = []
-  furnish(b, batch, obstacles)
+  furnish(b, batch, obstacles, copy)
   batch.flush()
   buildWingedShell(b, shape, {
     palette, shadowBounds,

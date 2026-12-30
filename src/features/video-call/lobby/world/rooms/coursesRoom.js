@@ -157,10 +157,10 @@ function furnish(b, batch, obstacles, copy) {
   place("teachers", [2.4, 7.6, 1.95, .58, Math.PI], wingCounter(palette.gold, "#ff9e7d", 3.8))
 
   // Wall-to-wall wing mouth fascia header beams sitting flush at z = ±6.40.
-  wingBeam(b, batch, "My Learning", -3.6, -6.5, 5.2, 0, 3.0)
-  wingBeam(b, batch, "Classes", 2.4, -6.5, 5.6, 0, 2.6)
-  wingBeam(b, batch, "Schedule", -3.6, 6.5, 5.2, Math.PI, 2.6)
-  wingBeam(b, batch, "Teachers", 2.4, 6.5, 5.6, Math.PI, 2.6)
+  wingBeam(b, batch, copy.myLearning, -3.6, -6.5, 5.2, 0, 3.0)
+  wingBeam(b, batch, copy.classes, 2.4, -6.5, 5.6, 0, 2.6)
+  wingBeam(b, batch, copy.classSchedule, -3.6, 6.5, 5.2, Math.PI, 2.6)
+  wingBeam(b, batch, copy.teachers, 2.4, 6.5, 5.6, Math.PI, 2.6)
 
   // Two symmetric seminar desk rows aligned square to the stage & wing walls.
   const rows = [[-2.0, 2.85], [2.6, 2.85]]

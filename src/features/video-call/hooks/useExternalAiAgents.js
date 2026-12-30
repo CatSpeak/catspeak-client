@@ -142,7 +142,10 @@ export const useExternalAiAgents = ({
         const json = JSON.parse(decoded)
         const copy = tRef.current?.rooms?.videoCall?.externalAiAgent || {}
 
-        if (json.action === "agent_registered") {
+        if (
+          json.action === "agent_added" ||
+          json.action === "agent_registered"
+        ) {
           setLocalAgentsOverride(null)
           refetch?.()
           if (
