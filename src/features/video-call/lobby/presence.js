@@ -3,6 +3,7 @@ import { isHumanParticipant } from "../utils/participantIdentity"
 import { extractParticipantAccountId } from "../utils/moderationAuth"
 import { scenes } from "./registry"
 import { emoteDuration, validEmote } from "./emotes"
+import { peekProximityVoiceManager } from "./proximity-voice/manager"
 
 export const SCENE_LIST = Object.keys(scenes)
 const SCENE_INDEX = new Map(SCENE_LIST.map((name, index) => [name, index]))
@@ -59,7 +60,7 @@ function clamp(value, min, max) {
 
 function nextSequence(local) {
   const prev = sequences.get(local) ?? 0
-  const next = (prev % 0xFFFF) + 1
+  const next = (prev % 0xffff) + 1
   sequences.set(local, next)
   return next
 }
@@ -67,16 +68,17 @@ function nextSequence(local) {
 function isNewerSeq(seq, prev) {
   if (!Number.isSafeInteger(seq) || seq < 1) return false
   if (prev === 0) return true
-  if (seq > 0xFFFF || prev > 0xFFFF) return seq > prev
-  const diff = (seq - prev) & 0xFFFF
+  if (seq > 0xffff || prev > 0xffff) return seq > prev
+  const diff = (seq - prev) & 0xffff
   return diff > 0 && diff < 0x8000
 }
 
 function advanceTrailingWatermark(currentSeq, trackedSeq) {
-  if (trackedSeq === 0 || currentSeq > 0xFFFF || trackedSeq > 0xFFFF) return trackedSeq
-  const gap = (currentSeq - trackedSeq) & 0xFFFF
+  if (trackedSeq === 0 || currentSeq > 0xffff || trackedSeq > 0xffff)
+    return trackedSeq
+  const gap = (currentSeq - trackedSeq) & 0xffff
   if (gap > 0x4000 && gap < 0x8000) {
-    return ((((currentSeq - 1 - 64) % 0xFFFF) + 0xFFFF) % 0xFFFF) + 1
+    return ((((currentSeq - 1 - 64) % 0xffff) + 0xffff) % 0xffff) + 1
   }
   return trackedSeq
 }
@@ -89,18 +91,23 @@ export function encodePoseV3(packet) {
   if (!packet || typeof packet !== "object") {
     throw new TypeError("encodePoseV3 expects a packet object")
   }
-  const typeCode = typeof packet.type === "number"
-    ? packet.type
-    : TYPE_CODES[packet.type ?? "pose"]
-  if (!Number.isInteger(typeCode) || typeCode < 0 || typeCode >= TYPE_NAMES.length) {
+  const typeCode =
+    typeof packet.type === "number"
+      ? packet.type
+      : TYPE_CODES[packet.type ?? "pose"]
+  if (
+    !Number.isInteger(typeCode) ||
+    typeCode < 0 ||
+    typeCode >= TYPE_NAMES.length
+  ) {
     throw new RangeError(`Invalid v3 packet type: ${packet.type}`)
   }
   const seq = packet.seq
-  if (!Number.isInteger(seq) || seq < 1 || seq > 0xFFFF) {
+  if (!Number.isInteger(seq) || seq < 1 || seq > 0xffff) {
     throw new RangeError(`Invalid v3 sequence number: ${seq}`)
   }
 
-  let sceneId = 0xFF
+  let sceneId = 0xff
   if (packet.scene != null) {
     const resolved = SCENE_INDEX.get(packet.scene)
     if (resolved === undefined) {
@@ -108,12 +115,14 @@ export function encodePoseV3(packet) {
     }
     sceneId = resolved
   } else if (typeCode !== V3_TYPE.REQUEST && typeCode !== V3_TYPE.LEAVE) {
-    throw new RangeError(`Scene is required for v3 type ${TYPE_NAMES[typeCode]}`)
+    throw new RangeError(
+      `Scene is required for v3 type ${TYPE_NAMES[typeCode]}`,
+    )
   }
 
   const bytes = new Uint8Array(V3_PACKET_SIZE)
   const view = new DataView(bytes.buffer)
-  view.setUint8(0, (V3_VERSION << 4) | (typeCode & 0x0F))
+  view.setUint8(0, (V3_VERSION << 4) | (typeCode & 0x0f))
   view.setUint8(1, sceneId)
   view.setUint16(2, seq, true)
 
@@ -130,7 +139,8 @@ export function encodePoseV3(packet) {
     view.setUint16(10, Math.round(Math.max(0, height) * 1000), true)
     view.setUint16(12, Math.round(Math.max(0, sit) * 1000), true)
     view.setInt16(14, Math.round(lift * 1000), true)
-    const flags = (packet.avatar === "pink" ? 0x01 : 0) | (packet.away ? 0x02 : 0)
+    const flags =
+      (packet.avatar === "pink" ? 0x01 : 0) | (packet.away ? 0x02 : 0)
     view.setUint8(16, flags)
   }
 
@@ -150,8 +160,8 @@ export function decodePoseV3(input) {
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const header = view.getUint8(0)
-  if ((header >> 4) !== V3_VERSION) return null
-  const typeCode = header & 0x0F
+  if (header >> 4 !== V3_VERSION) return null
+  const typeCode = header & 0x0f
   const type = TYPE_NAMES[typeCode]
   if (!type) return null
 
@@ -160,8 +170,8 @@ export function decodePoseV3(input) {
   if (seq < 1) return null
 
   if (typeCode === V3_TYPE.REQUEST || typeCode === V3_TYPE.LEAVE) {
-    if (sceneId !== 0xFF && sceneId >= SCENE_LIST.length) return null
-    const scene = sceneId === 0xFF ? null : SCENE_LIST[sceneId]
+    if (sceneId !== 0xff && sceneId >= SCENE_LIST.length) return null
+    const scene = sceneId === 0xff ? null : SCENE_LIST[sceneId]
     return { version: V3_VERSION, type, typeCode, seq, scene }
   }
 
@@ -184,15 +194,17 @@ export function decodePoseV3(input) {
     Math.abs(x) > 64 ||
     Math.abs(z) > 64 ||
     Math.abs(rawYaw) > Math.PI + 0.001 ||
-    height < 0 || height > 2 ||
-    sit < 0 || sit > 1 ||
+    height < 0 ||
+    height > 2 ||
+    sit < 0 ||
+    sit > 1 ||
     Math.abs(lift) > 1
   ) {
     return null
   }
 
   const yaw = normalizeZero(clamp(rawYaw, -Math.PI, Math.PI))
-  const avatar = (flags & 0x01) ? "pink" : "blue"
+  const avatar = flags & 0x01 ? "pink" : "blue"
   const away = Boolean(flags & 0x02)
   return {
     version: V3_VERSION,
@@ -247,14 +259,17 @@ function decodePoseV2(bytes) {
         scene,
       }
     }
-    if (packet.length !== 9 && !(packet.length === 10 && packet[9] === "away")) return null
+    if (packet.length !== 9 && !(packet.length === 10 && packet[9] === "away"))
+      return null
     if (![x, z, yaw, height, sit, lift].every(Number.isFinite)) return null
     if (
       Math.abs(x) > 64 ||
       Math.abs(z) > 64 ||
       Math.abs(yaw) > Math.PI ||
-      height < 0 || height > 2 ||
-      sit < 0 || sit > 1 ||
+      height < 0 ||
+      height > 2 ||
+      sit < 0 ||
+      sit > 1 ||
       Math.abs(lift) > 1 ||
       !["blue", "pink"].includes(avatar)
     ) {
@@ -283,7 +298,15 @@ function decodePoseV2(bytes) {
 }
 
 // One listener per mounted renderer. Sequence numbers survive scene remounts.
-export function connectPresence(room, render, status, onGesture, onEmote, onPlayers, options = {}) {
+export function connectPresence(
+  room,
+  render,
+  status,
+  onGesture,
+  onEmote,
+  onPlayers,
+  options = {},
+) {
   const local = room.localParticipant
   const jitterMs = options.jitterMs ?? DEFAULT_REQUEST_JITTER_MS
   const peers = new Map()
@@ -320,7 +343,12 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
         away: false,
       })
       for (const [peer, entry] of peers) {
-        if (entry.seen === null || !entry.scene || !Object.hasOwn(scenes, entry.scene)) continue
+        if (
+          entry.seen === null ||
+          !entry.scene ||
+          !Object.hasOwn(scenes, entry.scene)
+        )
+          continue
         players.push({
           id: peer.identity,
           name: (peer.name || peer.identity).slice(0, 32),
@@ -339,7 +367,12 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
         return a.name.localeCompare(b.name)
       })
     }
-    const key = players.map(p => `${p.id}:${p.name}:${p.scene}:${p.avatar}:${p.away ? 1 : 0}:${p.mine ? 1 : 0}`).join("|")
+    const key = players
+      .map(
+        (p) =>
+          `${p.id}:${p.name}:${p.scene}:${p.avatar}:${p.away ? 1 : 0}:${p.mine ? 1 : 0}`,
+      )
+      .join("|")
     if (key === rosterKey) return
     rosterKey = key
     onPlayers(players)
@@ -431,13 +464,20 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     if (local.permissions?.canPublishData === false) return status?.(false)
     const seq = nextSequence(local)
     const bytes = encodePoseV3({ ...packet, seq })
-    local.publishData(bytes, {
-      reliable,
-      topic: poseTopicV3,
-      destinationIdentities: destinationIdentities?.length ? destinationIdentities : undefined,
-    })
-      .then(() => { if (!closed && connected) status?.(true) })
-      .catch(() => { if (!closed) status?.(false) })
+    local
+      .publishData(bytes, {
+        reliable,
+        topic: poseTopicV3,
+        destinationIdentities: destinationIdentities?.length
+          ? destinationIdentities
+          : undefined,
+      })
+      .then(() => {
+        if (!closed && connected) status?.(true)
+      })
+      .catch(() => {
+        if (!closed) status?.(false)
+      })
   }
 
   function sendV2(data, reliable = true, destinationIdentities) {
@@ -445,9 +485,14 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     if (local.permissions?.canPublishData === false) return status?.(false)
     const seq = nextSequence(local)
     const bytes = encoder.encode(JSON.stringify([seq, ...data]))
-    local.publishData(bytes, { reliable, topic: poseTopic, destinationIdentities })
-      .then(() => { if (!closed && connected) status?.(true) })
-      .catch(() => { if (!closed) status?.(false) })
+    local
+      .publishData(bytes, { reliable, topic: poseTopic, destinationIdentities })
+      .then(() => {
+        if (!closed && connected) status?.(true)
+      })
+      .catch(() => {
+        if (!closed) status?.(false)
+      })
   }
 
   function buildPosePacket(data, away = false) {
@@ -499,6 +544,7 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     const entry = peers.get(peer)
     clearPendingReply(peer.identity)
     peers.delete(peer)
+    peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
     render(peer, null)
     if (entry && entry.seen !== null) {
       emitPeerChange("leave", peer.identity, peer)
@@ -531,10 +577,20 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
   }
 
   function receive(bytes, peer, kind, topic) {
-    if ((topic !== poseTopicV3 && topic !== poseTopic) || !connected || !peer || !bytes) return
+    if (
+      (topic !== poseTopicV3 && topic !== poseTopic) ||
+      !connected ||
+      !peer ||
+      !bytes
+    )
+      return
     if (topic === poseTopicV3 && bytes.byteLength !== V3_PACKET_SIZE) return
     if (topic === poseTopic && bytes.byteLength > 256) return
-    if (room.remoteParticipants.get(peer.identity) !== peer || !isHumanParticipant(peer)) return
+    if (
+      room.remoteParticipants.get(peer.identity) !== peer ||
+      !isHumanParticipant(peer)
+    )
+      return
 
     const now = performance.now()
     let entry = peers.get(peer)
@@ -569,7 +625,8 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     }
     if (++globalRateCount > GLOBAL_MAX_PACKETS_PER_SEC) return
 
-    const packet = topic === poseTopicV3 ? decodePoseV3(bytes) : decodePoseV2(bytes)
+    const packet =
+      topic === poseTopicV3 ? decodePoseV3(bytes) : decodePoseV2(bytes)
     if (!packet) return
 
     if (packet.type === "emote") {
@@ -593,7 +650,11 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     if (packet.type === "hands") {
       if (!isNewerSeq(packet.seq, entry.gestureSeq)) return
       entry.gestureSeq = packet.seq
-      if (packet.scene === current?.[0] && entry.seen !== null && entry.scene === packet.scene) {
+      if (
+        packet.scene === current?.[0] &&
+        entry.seen !== null &&
+        entry.scene === packet.scene
+      ) {
         onGesture?.(peer)
       }
       return
@@ -617,12 +678,14 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
 
     if (packet.type === "leave") {
       const wasActive = entry.seen !== null
-      if (isNewerSeq(packet.seq, entry.gestureSeq)) entry.gestureSeq = packet.seq
+      if (isNewerSeq(packet.seq, entry.gestureSeq))
+        entry.gestureSeq = packet.seq
       entry.seen = null
       entry.scene = null
       entry.pose = null
       entry.away = false
       entry.updatedAt = now
+      peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
       render(peer, null)
       if (wasActive) {
         emitPeerChange("leave", peer.identity, peer)
@@ -634,10 +697,16 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     if (packet.type === "scene") {
       const wasActive = entry.seen !== null
       const prevScene = entry.scene
-      if (packet.scene !== current?.[0] && isNewerSeq(packet.seq, entry.gestureSeq)) {
+      if (
+        packet.scene !== current?.[0] &&
+        isNewerSeq(packet.seq, entry.gestureSeq)
+      ) {
         entry.gestureSeq = packet.seq
       }
-      if (packet.scene !== entry.scene && isNewerSeq(packet.seq, entry.emoteSeq)) {
+      if (
+        packet.scene !== entry.scene &&
+        isNewerSeq(packet.seq, entry.emoteSeq)
+      ) {
         entry.emoteSeq = packet.seq
       }
       entry.scene = packet.scene
@@ -663,10 +732,16 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     const prevScene = entry.scene
     const prevAvatar = entry.avatar
     const prevAway = entry.away
-    if (packet.scene !== current?.[0] && isNewerSeq(packet.seq, entry.gestureSeq)) {
+    if (
+      packet.scene !== current?.[0] &&
+      isNewerSeq(packet.seq, entry.gestureSeq)
+    ) {
       entry.gestureSeq = packet.seq
     }
-    if (packet.scene !== entry.scene && isNewerSeq(packet.seq, entry.emoteSeq)) {
+    if (
+      packet.scene !== entry.scene &&
+      isNewerSeq(packet.seq, entry.emoteSeq)
+    ) {
       entry.emoteSeq = packet.seq
     }
     entry.scene = packet.scene
@@ -675,10 +750,25 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     entry.away = packet.away
     entry.seen = now
     entry.updatedAt = now
+    peekProximityVoiceManager(room)?.setRemotePose(
+      peer,
+      packet.scene,
+      packet.pose,
+      packet.away,
+    )
     render(peer, packet.scene === current?.[0] ? packet.pose : null)
-    const changeType = !wasActive ? "join" : prevScene !== packet.scene ? "scene-change" : "update"
+    const changeType = !wasActive
+      ? "join"
+      : prevScene !== packet.scene
+        ? "scene-change"
+        : "update"
     emitPeerChange(changeType, peer.identity, peer)
-    if (!wasActive || prevScene !== packet.scene || prevAvatar !== packet.avatar || prevAway !== packet.away) {
+    if (
+      !wasActive ||
+      prevScene !== packet.scene ||
+      prevAvatar !== packet.avatar ||
+      prevAway !== packet.away
+    ) {
       emitPlayers()
     }
   }
@@ -692,7 +782,11 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
         sentNear = now
         sentMid = now
         sentFar = now
-        sendPacket(buildPosePacket(current, false), false, sameScene.map(([peer]) => peer.identity))
+        sendPacket(
+          buildPosePacket(current, false),
+          false,
+          sameScene.map(([peer]) => peer.identity),
+        )
       }
       return
     }
@@ -707,7 +801,9 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     const midIds = []
     const farIds = []
     for (const [peer, entry] of sameScene) {
-      const d = entry.pose ? Math.hypot(entry.pose[0] - lx, entry.pose[1] - lz) : 0
+      const d = entry.pose
+        ? Math.hypot(entry.pose[0] - lx, entry.pose[1] - lz)
+        : 0
       if (d < NEAR_DISTANCE) nearIds.push(peer.identity)
       else if (d <= MID_DISTANCE) midIds.push(peer.identity)
       else farIds.push(peer.identity)
@@ -736,7 +832,8 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     for (const delay of STOP_SETTLE_DELAYS_MS) {
       const id = setTimeout(() => {
         settleTimers.delete(id)
-        if (closed || !connected || document.hidden || suspended || !current) return
+        if (closed || !connected || document.hidden || suspended || !current)
+          return
         const targets = getSameSceneIdentities()
         if (targets.length === 0) return
         const now = performance.now()
@@ -756,6 +853,7 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     status?.(false)
     for (const peer of [...peers.keys()]) remove(peer)
     emitPlayers()
+    peekProximityVoiceManager(room)?.clearRemotePoses()
   }
 
   function online() {
@@ -778,7 +876,12 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
   const maintenanceTimer = setInterval(() => {
     const now = performance.now()
     keepaliveTick += 1
-    if (keepaliveTick % KEEPALIVE_TICKS === 0 && !document.hidden && !suspended && current) {
+    if (
+      keepaliveTick % KEEPALIVE_TICKS === 0 &&
+      !document.hidden &&
+      !suspended &&
+      current
+    ) {
       const targets = getSameSceneIdentities()
       if (targets.length > 0) {
         sendPacket(buildPosePacket(current, false), false, targets)
@@ -786,10 +889,15 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
     }
     let expired = false
     for (const [peer, entry] of peers) {
-      if (!entry.away && entry.seen !== null && now - entry.seen > STALE_TIMEOUT_MS) {
+      if (
+        !entry.away &&
+        entry.seen !== null &&
+        now - entry.seen > STALE_TIMEOUT_MS
+      ) {
         entry.seen = null
         entry.scene = null
         entry.pose = null
+        peekProximityVoiceManager(room)?.setRemotePose(peer, null, null)
         render(peer, null)
         emitPeerChange("leave", peer.identity, peer)
         expired = true
@@ -803,13 +911,22 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
   return {
     emote(id) {
       const now = performance.now()
-      if (!current || document.hidden || suspended || !validEmote(id) || now - lastEmote < emoteDuration) return
+      if (
+        !current ||
+        document.hidden ||
+        suspended ||
+        !validEmote(id) ||
+        now - lastEmote < emoteDuration
+      )
+        return
       lastEmote = now
       const recipients = []
       for (const [peer, entry] of peers) {
-        if (entry.scene === current[0] && entry.seen !== null && !entry.away) recipients.push(peer.identity)
+        if (entry.scene === current[0] && entry.seen !== null && !entry.away)
+          recipients.push(peer.identity)
       }
-      if (recipients.length) sendV2([current[0], "emote", id], false, recipients)
+      if (recipients.length)
+        sendV2([current[0], "emote", id], false, recipients)
     },
     gesture() {
       if (!current || document.hidden || suspended) return
@@ -818,13 +935,19 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
       sendPacket({ type: "hands", scene: current[0] }, true, targets)
     },
     update(data) {
-      if (current && data.length === current.length && data.every((v, i) => v === current[i])) return
+      if (
+        current &&
+        data.length === current.length &&
+        data.every((v, i) => v === current[i])
+      )
+        return
       const prevScene = current?.[0]
       const entering = prevScene !== data[0]
       const recolored = current?.[7] !== data[7]
       current = data
       if (entering || recolored) emitPlayers()
       clearSettleTimers()
+      peekProximityVoiceManager(room)?.setLocalPose(data)
       const now = performance.now()
       if (entering) {
         sentNear = now
@@ -897,7 +1020,10 @@ export function connectPresence(room, render, status, onGesture, onEmote, onPlay
       const knownIds = getKnown3dIdentities()
       if (knownIds.length > 0) {
         sendPacket({ type: "leave" }, true, knownIds)
-      } else if (performance.now() - lastAnnouncedAt < 1000 && room.remoteParticipants.size > 0) {
+      } else if (
+        performance.now() - lastAnnouncedAt < 1000 &&
+        room.remoteParticipants.size > 0
+      ) {
         sendPacket({ type: "leave" }, true)
       }
       closed = true

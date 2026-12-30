@@ -22,7 +22,12 @@ import { sanitizeAvatarUrl } from "@/features/video-call/utils/livekitMetadataUt
  * A single row in the participant list.
  * Uses LiveKit Participant object properties directly.
  */
-const ParticipantItem = ({ participant, hostAccountId, coHostAccountId }) => {
+const ParticipantItem = ({
+  participant,
+  hostAccountId,
+  coHostAccountId,
+  location,
+}) => {
   const { t } = useLanguage()
   const {
     micOn: localMicOn,
@@ -200,6 +205,21 @@ const ParticipantItem = ({ participant, hostAccountId, coHostAccountId }) => {
               {pl.coHostBadge || "Co-host"}
             </span>
           )}
+          {location?.mode === "3d" ? (
+            <span
+              title={`3D${location.scene ? ` · ${location.scene}` : ""}`}
+              className="shrink-0 rounded-md bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-px text-[9px] font-semibold text-emerald-700 dark:text-emerald-300"
+            >
+              3D{location.scene ? ` · ${location.scene}` : ""}
+            </span>
+          ) : location?.mode === "2d" ? (
+            <span
+              title="2D"
+              className="shrink-0 rounded-md bg-neutral-100 dark:bg-neutral-800 px-1.5 py-px text-[9px] font-semibold text-neutral-600 dark:text-neutral-300"
+            >
+              2D
+            </span>
+          ) : null}
         </div>
       </ListItem>
     </ParticipantActionPopover>

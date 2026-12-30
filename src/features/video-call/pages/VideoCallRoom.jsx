@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
+import { createPortal } from "react-dom"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -40,6 +41,8 @@ import { GameProvider, useGame } from "@/features/games/context/GameContext"
 import { CampusStage } from "../lobby/stageContext"
 import { LoungeToggle } from "../lobby/LoungeAccess"
 import { useLoungeVisit } from "../lobby/visit"
+import { getProximityVoiceManager } from "../lobby/proximity-voice/manager"
+import VoiceHud from "../lobby/proximity-voice/VoiceHud"
 import loungeStyles from "../lobby/lobby.module.css"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
@@ -126,6 +129,17 @@ const VideoCallRoomContent = () => {
     isCameraEnabled,
     t,
   })
+  useEffect(() => {
+    if (!lkRoom) return
+    // Track explicit 2D/3D membership from loungeVisit (NOT loungeVisible),
+    // so hiding the canvas during screen share / watch-together never moves
+    // the participant back into 2D audio.
+    getProximityVoiceManager(lkRoom)?.setLocalLocation(
+      loungeVisit
+        ? { mode: "3d", scene: loungeVisit.scene }
+        : { mode: "2d", scene: null },
+    )
+  }, [lkRoom, loungeVisit])
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)
   const isHost = isHostFromContext
@@ -232,6 +246,7 @@ const VideoCallRoomContent = () => {
   const isDesktop = useMediaQuery("(min-width: 1024px)")
   const isMobile = useMediaQuery("(max-width: 767px)")
   const isTablet = !isDesktop && !isMobile
+  const hasFinePointer = useMediaQuery("(pointer: fine)")
 
   // ISS-82: Escape closes the active side panel, unless a modal (invite,
   // confirmation, …) is stacked above it and owns the key.
@@ -650,9 +665,31 @@ const VideoCallRoomContent = () => {
         )}
       </AnimatePresence>
 
-      <div className={loungeVisible ? loungeStyles.callBar : "contents"}>
-        <VideoCallControlBar />
-      </div>
+      {loungeVisible ? (
+        hasFinePointer ? (
+          <VoiceHud />
+        ) : typeof document !== "undefined" ? (
+          createPortal(
+            <div
+              className={loungeStyles.callBar}
+              style={{
+                position: "fixed",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 50,
+              }}
+            >
+              <VideoCallControlBar />
+            </div>,
+            document.body,
+          )
+        ) : null
+      ) : (
+        <div className="contents">
+          <VideoCallControlBar />
+        </div>
+      )}
     </div>
   )
 }
