@@ -6,6 +6,7 @@ import {
   isAnomalySession, normalizeCodec, normalizeTelemetryConfig,
   pickWorstIceType, sanitizeTelemetrySnapshot,
 } from "@/features/video-call/utils/callTelemetryUtils"
+import { checkAndStartCallHeartbeat, collectDomMediaMetrics, computeActiveFeaturesMask, computeDeviceTier, createBurstRafSampler, markCallHeartbeatCleanLeave, readDeviceHardwareInfo, readJsHeapMb, touchCallHeartbeat } from "@/features/video-call/utils/callPerfMetrics"
 
 const ICE_TYPES = ["direct_udp", "direct_tcp", "relay_udp", "relay_tcp_tls", "unknown"]
 const TRACK_KINDS = ["cam_out", "cam_in", "screen_out", "screen_in", "audio_out", "audio_in"]
@@ -23,6 +24,11 @@ const createEmptyLatestStats = () => ({
   qLimitBwMs: 0, qLimitCpuMs: 0, qLimitReason: "none", cameraCodec: null, screenCodec: null,
   trackKind: null, longTaskCount: 0, maxLongTaskMs: null, subscriberPausedCount: 0,
   uplinkTier: 0, connectionQuality: "good",
+  encodeMsPerFrame: null, decodeMsPerFrame: null, hwEncoder: null, hwDecoder: null,
+  droppedVideoFrameRatio: null, audioConcealmentRatio: null, audioConcealmentEventsDelta: 0, audioJitterBufferDelayMs: null,
+  inpMs: null, uiFps: null, longTaskTimeMs: 0, sampleWindowMs: 0, jsHeapMb: null,
+  activeVideoElements: 0, activeCanvasElements: 0, abnormalReloadDelta: 0,
+  deviceTier: "unknown", osFamily: null, browserFamily: null, activeFeaturesMask: 0,
 })
 const toSessionId = (value) => { const num = typeof value === "number" ? value : Number(value); return Number.isInteger(num) && num > 0 ? num : null }
 const firstFinite = (...values) => { for (const value of values) if (typeof value === "number" && Number.isFinite(value)) return value; return null }
@@ -49,6 +55,8 @@ export function useCallTelemetry({
   room, sessionId, authToken, telemetryConfig, participantCount = 0,
   uplinkMetricsRef, effectsTimingRef, hasBeauty = false, hasVirtualBg = false,
   subscriberPausedCountRef, joinMetricsRef, enabled = true, fetchImpl = null,
+  isNativePiP = false, isWatchTogether = false, watchTogetherActiveRef = null,
+  isScreenSharing = false, isAnnotating = false, isLowPower = false, isDataSaver = false,
 }) {
   const normalizedConfig = normalizeTelemetryConfig(telemetryConfig)
   const sid = toSessionId(sessionId)
@@ -57,10 +65,12 @@ export function useCallTelemetry({
   propsRef.current = {
     room, sessionId, authToken, telemetryConfig, participantCount, uplinkMetricsRef,
     effectsTimingRef, hasBeauty, hasVirtualBg, subscriberPausedCountRef, joinMetricsRef,
-    enabled, fetchImpl,
+    enabled, fetchImpl, isNativePiP, isWatchTogether, watchTogetherActiveRef,
+    isScreenSharing, isAnnotating, isLowPower, isDataSaver,
   }
   const configRef = useRef(normalizedConfig)
   configRef.current = normalizedConfig
+  const isSamplingPaused = () => isDocumentHidden() && !propsRef.current.isNativePiP
 
   const sessionRef = useRef({ sessionId: null, room: null, joinStartedAt: null })
   const sampledInRef = useRef(false)
@@ -84,6 +94,9 @@ export function useCallTelemetry({
   const prevIceStateRef = useRef(null)
   const boundIcePcRef = useRef(null)
   const boundIceHandlerRef = useRef(null)
+  const hardwareRef = useRef(null), playbackMapRef = useRef(null), inpMsRef = useRef(null), longTaskTimeMsRef = useRef(0)
+  const uiFpsRef = useRef(null), lastSampleAtRef = useRef(Date.now()), abnormalReloadDeltaRef = useRef(0), hasAnnotationCanvasRef = useRef(false)
+  const pageHidingRef = useRef(false), syncSamplingRef = useRef(null)
 
   const evaluateAnomaly = useCallback((overrides = {}) => {
     const props = propsRef.current, acc = uplinkAccumRef.current, latest = latestStatsRef.current
@@ -94,6 +107,9 @@ export function useCallTelemetry({
       pubIceType: overrides.pubIceType ?? latest.pubIceType,
       subIceType: overrides.subIceType ?? latest.subIceType,
       participantCount: overrides.participantCount ?? props.participantCount,
+      deviceTier: overrides.deviceTier ?? latest.deviceTier, uiFps: overrides.uiFps ?? latest.uiFps,
+      droppedVideoFrameRatio: overrides.droppedVideoFrameRatio ?? latest.droppedVideoFrameRatio, audioConcealmentRatio: overrides.audioConcealmentRatio ?? latest.audioConcealmentRatio,
+      abnormalReloadCount: overrides.abnormalReloadCount ?? abnormalReloadDeltaRef.current, abnormalReloadDelta: overrides.abnormalReloadDelta ?? abnormalReloadDeltaRef.current,
     })
     if (anomaly) forceReportRef.current = true
     return anomaly
@@ -159,9 +175,13 @@ export function useCallTelemetry({
     const beautyAvg = firstFinite(effects?.beautyAvgMs, uplink?.beautyAvgMs)
     const longTaskCount = longTaskCountRef.current
     const maxLongTaskMs = maxLongTaskMsRef.current
+    const longTaskTimeMs = longTaskTimeMsRef.current
+    const inpMs = inpMsRef.current
+    const abnormalReloadDelta = abnormalReloadDeltaRef.current
+    abnormalReloadDeltaRef.current = 0
     if (drainLongTasks) {
-      longTaskCountRef.current = 0
-      maxLongTaskMsRef.current = null
+      longTaskCountRef.current = 0; maxLongTaskMsRef.current = null
+      longTaskTimeMsRef.current = 0; inpMsRef.current = null
     }
     return {
       iceType: latest.iceType ?? "unknown",
@@ -195,6 +215,15 @@ export function useCallTelemetry({
       qLimitReason: latest.qLimitReason ?? "none",
       trackKind: acc.trackKind ?? latest.trackKind ?? null,
       longTaskCount, maxLongTaskMs,
+      encodeMsPerFrame: stats ? firstFinite(s.encodeMsPerFrame) : null, decodeMsPerFrame: stats ? firstFinite(s.decodeMsPerFrame) : null,
+      hwEncoder: s.hwEncoder ?? latest.hwEncoder ?? null, hwDecoder: s.hwDecoder ?? latest.hwDecoder ?? null,
+      droppedVideoFrameRatio: firstFinite(s.droppedVideoFrameRatio, latest.droppedVideoFrameRatio),
+      audioConcealmentRatio: stats ? firstFinite(s.audioConcealmentRatio) : null,
+      audioConcealmentEventsDelta: stats ? safeInt(s.audioConcealmentEventsDelta) : 0,
+      audioJitterBufferDelayMs: stats ? firstFinite(s.audioJitterBufferDelayMs) : null,
+      inpMs, uiFps: uiFpsRef.current, longTaskTimeMs, sampleWindowMs: firstFinite(latest.sampleWindowMs) ?? 0,
+      jsHeapMb: firstFinite(latest.jsHeapMb), activeVideoElements: firstFinite(latest.activeVideoElements) ?? 0, activeCanvasElements: firstFinite(latest.activeCanvasElements) ?? 0,
+      abnormalReloadDelta,
       effectsSegP95Ms: segP95, effectsBeautyAvgMs: beautyAvg,
       subscriberPausedCount: Number(props.subscriberPausedCountRef?.current ?? 0),
       uplinkTier: acc.uplinkTier ?? latest.uplinkTier ?? 0,
@@ -205,6 +234,14 @@ export function useCallTelemetry({
     const acc = uplinkAccumRef.current
     const latest = latestStatsRef.current
     const join = props.joinMetricsRef?.current ?? {}
+    const hw = hardwareRef.current ?? {}
+    const activeFeaturesMask = computeActiveFeaturesMask({
+      isAnnotating: Boolean(props.isAnnotating) || hasAnnotationCanvasRef.current,
+      isWatchTogether: Boolean(props.isWatchTogether || props.watchTogetherActiveRef?.current),
+      isFloatingCallWindow: Boolean(props.isNativePiP), hasVirtualBg: Boolean(props.hasVirtualBg),
+      hasBeauty: Boolean(props.hasBeauty), isScreenSharing: Boolean(props.isScreenSharing),
+      isLowPower: Boolean(props.isLowPower), isDataSaver: Boolean(props.isDataSaver),
+    })
     return buildTelemetryBatchPayload({
       sessionId: active.sessionId,
       clientInstanceId: getOrCreateClientInstanceId(),
@@ -219,6 +256,11 @@ export function useCallTelemetry({
       reconnectCount: reconnectCountRef.current,
       iceRestartCount: iceRestartCountRef.current,
       autoRejoinCount: firstFinite(join.autoRejoinCount) ?? 0,
+      deviceTier: latest.deviceTier ?? "unknown",
+      osFamily: latest.osFamily ?? hw.osFamily ?? null,
+      browserFamily: latest.browserFamily ?? hw.browserFamily ?? null,
+      hwEncoder: latest.hwEncoder ?? null, hwDecoder: latest.hwDecoder ?? null,
+      activeFeaturesMask,
       snapshots,
     })
   }, [])
@@ -231,7 +273,7 @@ export function useCallTelemetry({
       const cfg = normalizeTelemetryConfig(props.telemetryConfig)
       if (!props.enabled || !cfg.enabled) return
       const active = sessionRef.current
-      if (!active?.sessionId || !active?.room || isDocumentHidden()) return
+      if (!active?.sessionId || !active?.room || isSamplingPaused()) return
       if (disabled403Ref.current || Date.now() < backoffUntilRef.current) return
       evaluateAnomaly()
       if (!sampledInRef.current && !forceReportRef.current) return
@@ -255,12 +297,13 @@ export function useCallTelemetry({
     } catch { /* telemetry network errors must never surface to callers */ }
   }, [buildPayloadFromSnapshots, evaluateAnomaly])
 
-  const performFinalFlush = useCallback(async ({ keepalive = true } = {}) => {
+  const performFinalFlush = useCallback(async ({ keepalive = true, cleanLeave = false } = {}) => {
     try {
       const props = propsRef.current
       const cfg = normalizeTelemetryConfig(props.telemetryConfig)
-      if (!props.enabled || !cfg.enabled) return
       const active = sessionRef.current
+      if (cleanLeave && !pageHidingRef.current && active?.sessionId) markCallHeartbeatCleanLeave(active.sessionId)
+      if (!props.enabled || !cfg.enabled) return
       if (!active?.sessionId || !active?.room || disabled403Ref.current || finalFlushedRef.current || finalFlushInFlightRef.current) return
       evaluateAnomaly()
       if (!sampledInRef.current && !forceReportRef.current) return
@@ -299,7 +342,7 @@ export function useCallTelemetry({
 
   const ingestUplinkSample = useCallback((sample) => {
     if (!sample || typeof sample !== "object") return
-    if (isDocumentHidden()) return
+    if (isSamplingPaused()) return
     const props = propsRef.current
     if (!props.enabled || !configRef.current.enabled) return
     const active = sessionRef.current
@@ -336,7 +379,7 @@ export function useCallTelemetry({
   }, [checkIceRestartTransition, evaluateAnomaly])
 
   const flushNow = useCallback(
-    (options = {}) => performFinalFlush({ keepalive: options?.keepalive !== false }),
+    (options = {}) => performFinalFlush({ keepalive: options?.keepalive !== false, cleanLeave: options?.cleanLeave !== false }),
     [performFinalFlush],
   )
   const getLatestStats = useCallback(() => latestStatsRef.current, [])
@@ -358,6 +401,15 @@ export function useCallTelemetry({
     longTaskCountRef.current = 0; maxLongTaskMsRef.current = null
     disabled403Ref.current = false; backoffUntilRef.current = 0
     finalFlushedRef.current = false; finalFlushInFlightRef.current = false; disconnectedRef.current = false; forceReportRef.current = false; prevIceStateRef.current = null
+    inpMsRef.current = null; longTaskTimeMsRef.current = 0; uiFpsRef.current = null
+    playbackMapRef.current = new WeakMap(); hasAnnotationCanvasRef.current = false; pageHidingRef.current = false
+    lastSampleAtRef.current = Date.now()
+    const { abnormalReload } = checkAndStartCallHeartbeat(sid)
+    abnormalReloadDeltaRef.current = abnormalReload ? 1 : 0
+    if (abnormalReload) forceReportRef.current = true
+    hardwareRef.current = readDeviceHardwareInfo()
+    const hw = hardwareRef.current
+    latestStatsRef.current = { ...latestStatsRef.current, deviceTier: computeDeviceTier({ ...hw, hwEncoder: null, hwDecoder: null }), osFamily: hw.osFamily, browserFamily: hw.browserFamily }
     sampledInRef.current = Math.random() < configRef.current.sampleRate
     evaluateAnomaly()
     syncIceListener()
@@ -395,15 +447,18 @@ export function useCallTelemetry({
     }
     const onDisconnected = () => {
       disconnectedRef.current = true
-      try { void performFinalFlush({ keepalive: true }) } catch { /* ignore */ }
+      try { void performFinalFlush({ keepalive: true, cleanLeave: !pageHidingRef.current }) } catch { /* ignore */ }
     }
-    const onPageHide = () => { try { void performFinalFlush({ keepalive: true }) } catch { /* ignore */ } }
+    const onBeforeUnload = () => { pageHidingRef.current = true }
+    const onPageHide = (event) => { if (event?.persisted) return; pageHidingRef.current = true; try { void performFinalFlush({ keepalive: true, cleanLeave: false }) } catch { /* ignore */ } }
+    const onPageShow = () => { pageHidingRef.current = false }
+    const winListeners = [["beforeunload", onBeforeUnload], ["pagehide", onPageHide], ["pageshow", onPageShow]]
     on(RoomEvent.Reconnecting, onReconnecting)
     on(RoomEvent.TrackSubscribed, onTrackSubscribed)
     on(RoomEvent.ConnectionQualityChanged, onConnectionQualityChanged)
     on(RoomEvent.Disconnected, onDisconnected)
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.addEventListener("pagehide", onPageHide)
+      for (const [ev, fn] of winListeners) window.addEventListener(ev, fn, true)
     }
     return () => {
       for (const [event, handler] of subscriptions) {
@@ -412,100 +467,120 @@ export function useCallTelemetry({
           else if (typeof room.removeListener === "function") room.removeListener(event, handler)
         } catch { /* ignore listener cleanup errors */ }
       }
-      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("pagehide", onPageHide)
-      try { void performFinalFlush({ keepalive: true }) } catch { /* ignore */ }
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        for (const [ev, fn] of winListeners) window.removeEventListener(ev, fn, true)
+      }
+      try { void performFinalFlush({ keepalive: true, cleanLeave: false }) } catch { /* ignore */ }
     }
   }, [room, sid, evaluateAnomaly, performFinalFlush])
 
-  // 10s stats sampling + longtask observer, paused while document is hidden.
+  // 10s stats sampling + observers, paused while hidden unless native PiP.
   useEffect(() => {
     if (!room || !sid || !enabled || !normalizedConfig.enabled) return undefined
     const sampleIntervalMs = normalizedConfig.sampleIntervalMs
-    let disposed = false
-    let sampleTimer = null
-    let observer = null
-    const disconnectObserver = () => { if (!observer) return; try { observer.disconnect() } catch { /* ignore */ }; observer = null }
+    let disposed = false, sampleTimer = null, observer = null, eventObserver = null
+    const stopObserver = (obs) => { if (obs) { try { obs.disconnect() } catch { /* ignore */ } } }
+    const disconnectObserver = () => { stopObserver(observer); observer = null }
+    const disconnectEventObserver = () => { stopObserver(eventObserver); eventObserver = null }
+    const readEntries = (list) => (typeof list?.getEntries === "function" ? list.getEntries() : Array.isArray(list) ? list : [])
+    const startEventObserver = () => {
+      if (eventObserver || typeof PerformanceObserver === "undefined") return
+      try {
+        const obs = new PerformanceObserver((list) => {
+          try {
+            for (const entry of readEntries(list)) {
+              if (!(Number(entry?.interactionId) > 0)) continue
+              const duration = Number(entry?.duration); if (!Number.isFinite(duration) || duration < 0) continue
+              const capped = Math.min(duration, 60000), prev = inpMsRef.current
+              inpMsRef.current = prev == null ? capped : Math.max(prev, capped)
+            }
+          } catch { /* ignore */ }
+        })
+        obs.observe({ type: "event", durationThreshold: 40, buffered: false })
+        eventObserver = obs
+      } catch { eventObserver = null }
+    }
     const startObserver = () => {
       if (observer || typeof PerformanceObserver === "undefined") return
       try {
         const obs = new PerformanceObserver((list) => {
           try {
-            const entries = typeof list?.getEntries === "function"
-              ? list.getEntries() : Array.isArray(list) ? list : []
-            for (const entry of entries) {
+            for (const entry of readEntries(list)) {
               longTaskCountRef.current += 1
-              const duration = Number(entry?.duration)
-              if (Number.isFinite(duration)) {
-                const capped = Math.min(Math.max(duration, 0), 60000)
-                const prevMax = maxLongTaskMsRef.current
-                maxLongTaskMsRef.current = prevMax == null ? capped : Math.max(prevMax, capped)
-              }
+              const duration = Number(entry?.duration); if (!Number.isFinite(duration)) continue
+              const capped = Math.min(Math.max(duration, 0), 60000), prevMax = maxLongTaskMsRef.current
+              maxLongTaskMsRef.current = prevMax == null ? capped : Math.max(prevMax, capped)
+              longTaskTimeMsRef.current = Math.min(600000, longTaskTimeMsRef.current + capped)
             }
-          } catch { /* ignore observer callback errors */ }
+          } catch { /* ignore */ }
         })
         obs.observe({ type: "longtask", buffered: false })
         observer = obs
       } catch { observer = null }
     }
+    const sampler = createBurstRafSampler({
+      getHostWindow: () => {
+        if (isDocumentHidden() && propsRef.current.isNativePiP) { try { const pipWin = window.documentPictureInPicture?.window; if (pipWin) return pipWin } catch { /* ignore */ } }
+        return typeof window !== "undefined" ? window : globalThis
+      },
+      onResult: (fps) => { if (!disposed) uiFpsRef.current = fps },
+    })
     const stopTimer = () => { if (sampleTimer != null) { clearInterval(sampleTimer); sampleTimer = null } }
     const runSample = async () => {
-      if (disposed || disconnectedRef.current || isDocumentHidden()) return
-      const props = propsRef.current
-      const cfg = normalizeTelemetryConfig(props.telemetryConfig)
-      if (!props.enabled || !cfg.enabled) return
+      if (disposed || disconnectedRef.current || isSamplingPaused()) return
+      const props = propsRef.current, cfg = normalizeTelemetryConfig(props.telemetryConfig); if (!props.enabled || !cfg.enabled) return
       const active = sessionRef.current
       if (!active?.sessionId || active.sessionId !== sid || !active.room) return
       checkIceRestartTransition()
-      let summary = null
-      try { summary = await collectRoomStatsSnapshot(active.room, prevStatsStateRef.current) } catch { summary = null }
-      if (disposed || disconnectedRef.current || isDocumentHidden() || sessionRef.current !== active) return
+      let summary = null; try { summary = await collectRoomStatsSnapshot(active.room, prevStatsStateRef.current) } catch { summary = null }
+      if (disposed || disconnectedRef.current || isSamplingPaused() || sessionRef.current !== active) return
       const stats = summary && typeof summary === "object" ? summary : {}
       if (stats.nextState && typeof stats.nextState === "object") prevStatsStateRef.current = stats.nextState
       const pubIceType = normalizeIceLocal(stats.pubIceType ?? stats.publisher?.iceType ?? "unknown")
-      const subIceType = normalizeIceLocal(stats.subIceType ?? stats.subscriber?.iceType ?? "unknown")
-      const iceType = pickWorstIceType(pubIceType, subIceType)
+      const subIceType = normalizeIceLocal(stats.subIceType ?? stats.subscriber?.iceType ?? "unknown"); const iceType = pickWorstIceType(pubIceType, subIceType)
       const latest = latestStatsRef.current
-      const statsSummary = { ...stats }
-      delete statsSummary.publisher
-      delete statsSummary.subscriber
-      delete statsSummary.nextState
-      const longTaskCount = longTaskCountRef.current
-      const maxLongTaskMs = maxLongTaskMsRef.current
+      const statsSummary = { ...stats }; delete statsSummary.publisher; delete statsSummary.subscriber; delete statsSummary.nextState
+      const longTaskCount = longTaskCountRef.current, maxLongTaskMs = maxLongTaskMsRef.current
       const subscriberPausedCount = Number(props.subscriberPausedCountRef?.current ?? 0)
+      const now = Date.now(), sampleWindowMs = Math.round(Math.min(600000, Math.max(0, now - (lastSampleAtRef.current ?? now)))); lastSampleAtRef.current = now
+      const dom = collectDomMediaMetrics(typeof document !== "undefined" ? document : null, playbackMapRef.current)
+      playbackMapRef.current = dom.nextPlaybackMap; hasAnnotationCanvasRef.current = Boolean(dom.hasAnnotationCanvas)
+      const jsHeapMb = readJsHeapMb(); touchCallHeartbeat(sid); pageHidingRef.current = false
+      const hw = hardwareRef.current ?? {}
+      const hwEncoder = statsSummary.hwEncoder ?? latest.hwEncoder ?? null, hwDecoder = statsSummary.hwDecoder ?? latest.hwDecoder ?? null
+      const deviceTier = computeDeviceTier({ ...hw, hwEncoder, hwDecoder }), uiFps = uiFpsRef.current
       latestStatsRef.current = {
         ...latest, ...statsSummary, pubIceType, subIceType, iceType,
-        cameraCodec: statsSummary.cameraCodec ?? latest.cameraCodec,
-        screenCodec: statsSummary.screenCodec ?? latest.screenCodec,
-        uplinkTier: uplinkAccumRef.current.uplinkTier ?? 0,
-        longTaskCount, maxLongTaskMs, subscriberPausedCount,
+        cameraCodec: statsSummary.cameraCodec ?? latest.cameraCodec, screenCodec: statsSummary.screenCodec ?? latest.screenCodec,
+        uplinkTier: uplinkAccumRef.current.uplinkTier ?? 0, longTaskCount, maxLongTaskMs, subscriberPausedCount,
+        longTaskTimeMs: longTaskTimeMsRef.current, inpMs: inpMsRef.current, droppedVideoFrameRatio: dom.droppedVideoFrameRatio, jsHeapMb, activeVideoElements: dom.activeVideoElements,
+        activeCanvasElements: dom.activeCanvasElements, sampleWindowMs, hwEncoder, hwDecoder, deviceTier, osFamily: hw.osFamily ?? null, browserFamily: hw.browserFamily ?? null, uiFps, abnormalReloadDelta: abnormalReloadDeltaRef.current,
       }
-      evaluateAnomaly({ iceType, pubIceType, subIceType })
-      const snapshot = sanitizeTelemetrySnapshot(composeSnapshotRaw(stats, true))
+      evaluateAnomaly({
+        iceType, pubIceType, subIceType, deviceTier, uiFps, droppedVideoFrameRatio: dom.droppedVideoFrameRatio,
+        audioConcealmentRatio: statsSummary.audioConcealmentRatio ?? latest.audioConcealmentRatio, abnormalReloadDelta: abnormalReloadDeltaRef.current,
+      })
+      const snapshot = sanitizeTelemetrySnapshot(composeSnapshotRaw(summary, true))
       snapshotsRef.current = [...snapshotsRef.current, snapshot].slice(-MAX_BATCH_SNAPSHOTS)
       finalFlushedRef.current = false
       const acc = uplinkAccumRef.current
       acc.qLimitBwMs = 0; acc.qLimitCpuMs = 0; acc.nackDelta = 0
+      sampler.startBurst()
     }
-    const startTimer = () => {
-      if (disposed || isDocumentHidden() || sampleTimer != null) return
-      sampleTimer = setInterval(() => { void runSample() }, sampleIntervalMs)
-    }
-    const handleVisibility = () => {
-      if (isDocumentHidden()) { stopTimer(); disconnectObserver() }
-      else { startTimer(); startObserver(); void runSample() }
-    }
-    if (!isDocumentHidden()) { startTimer(); startObserver() }
-    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-      document.addEventListener("visibilitychange", handleVisibility)
-    }
+    const startTimer = () => { if (disposed || isSamplingPaused() || sampleTimer != null) return; sampleTimer = setInterval(() => { void runSample() }, sampleIntervalMs) }
+    const startSampling = () => { startEventObserver(); startObserver(); startTimer(); if (!sampler.isRunning()) sampler.startBurst() }
+    const syncSampling = () => { if (disposed) return; if (isSamplingPaused()) { stopTimer(); disconnectObserver(); disconnectEventObserver(); sampler.cancel() } else startSampling() }
+    syncSamplingRef.current = syncSampling
+    const handleVisibility = () => { syncSampling(); if (!isSamplingPaused()) void runSample() }
+    if (!isSamplingPaused()) startSampling()
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", handleVisibility)
     return () => {
-      disposed = true; stopTimer(); disconnectObserver()
+      disposed = true; stopTimer(); disconnectObserver(); disconnectEventObserver(); sampler.cancel()
+      if (syncSamplingRef.current === syncSampling) syncSamplingRef.current = null
       if (typeof document !== "undefined" && typeof document.removeEventListener === "function") document.removeEventListener("visibilitychange", handleVisibility)
     }
-  }, [
-    room, sid, enabled, normalizedConfig.enabled, normalizedConfig.sampleIntervalMs,
-    checkIceRestartTransition, composeSnapshotRaw, evaluateAnomaly,
-  ])
+  }, [room, sid, enabled, normalizedConfig.enabled, normalizedConfig.sampleIntervalMs, checkIceRestartTransition, composeSnapshotRaw, evaluateAnomaly])
+  useEffect(() => { syncSamplingRef.current?.() }, [isNativePiP])
 
   // 30s periodic batch flush.
   useEffect(() => {

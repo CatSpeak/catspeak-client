@@ -759,8 +759,8 @@ describe("extractRtcStatsSummary simulcast aggregation", () => {
 })
 
 describe("buildTelemetryBatchPayload byte cap", () => {
-  it("enforces <= 4096 bytes and drops oldest snapshots under a tighter cap", () => {
-    expect(MAX_PAYLOAD_BYTES).toBe(4096)
+  it("enforces <= 8192 bytes and drops oldest snapshots under a tighter cap", () => {
+    expect(MAX_PAYLOAD_BYTES).toBe(8192)
     const batchArgs = {
       sessionId: 42, clientInstanceId: "client-ABC_12345", platform: "web", roomTier: "small",
       snapshots: [{ camOutKbps: 1 }, { camOutKbps: 2 }, { camOutKbps: 3 }],

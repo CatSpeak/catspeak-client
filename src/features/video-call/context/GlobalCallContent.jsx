@@ -1185,6 +1185,7 @@ const GlobalCallContent = ({
     (value) => typeof value === "number" && value > 0,
   )
   const hasVirtualBg = Boolean(videoCallState?.hasVirtualBg)
+  const watchTogetherActiveRef = useRef(false)
   const callTelemetry = useCallTelemetry({
     room: lkRoom,
     sessionId: callInfo?.sessionId || localMetadata?.sessionId,
@@ -1197,12 +1198,16 @@ const GlobalCallContent = ({
     hasVirtualBg,
     subscriberPausedCountRef: subscriptionPolicyState.subscriberPausedCountRef,
     joinMetricsRef,
+    isNativePiP: Boolean(isPiP && !pipFallbackMode),
+    isScreenSharing: isLocalScreenSharing,
+    isDataSaver,
+    watchTogetherActiveRef,
   })
   const handleAutoRejoinTelemetry = useCallback(() => {
     joinMetricsRef.current.autoRejoinCount += 1
   }, [])
   const handleBeforeLeaveTelemetry = useCallback(() => {
-    callTelemetry.flushNow({ keepalive: true })
+    callTelemetry.flushNow({ keepalive: true, cleanLeave: true })
   }, [callTelemetry])
 
   const uplinkGuard = useUplinkGuard({
@@ -1567,6 +1572,7 @@ const GlobalCallContent = ({
     t,
     lkRoom,
   })
+  watchTogetherActiveRef.current = Boolean(watchTogether?.isMediaActive)
   const recordingState = useRecording(lkRoom, {
     isRecording,
     setIsRecording,

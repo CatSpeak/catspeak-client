@@ -1,6 +1,7 @@
 import { isCatspeakDesktop } from "./desktopBridge.js"
+import { ALLOWED_BROWSER_FAMILIES, ALLOWED_DEVICE_TIERS, ALLOWED_OS_FAMILIES, extractPerfStatsFromEntry, isPerfAnomaly, mergePerfStats, sanitizePerfSnapshotFields } from "./callPerfMetrics.js"
 export const MAX_BATCH_SNAPSHOTS = 3
-export const MAX_PAYLOAD_BYTES = 4096
+export const MAX_PAYLOAD_BYTES = 8192
 const CLIENT_INSTANCE_KEY = "catspeak_rtc_client_instance_id"
 const CLIENT_INSTANCE_RE = /^[A-Za-z0-9_-]{8,64}$/
 const ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
@@ -24,6 +25,7 @@ const clampNullable = (v, min, max, digits = 2) => { const n = toFiniteNumber(v)
 const clampNullableInt = (v, min, max) => { const n = toFiniteNumber(v); return n === null ? null : Math.round(clamp(n, min, max)) }
 const clampIntDefault = (v, min, max, fallback = 0) => { const n = toFiniteNumber(v); return n === null ? fallback : Math.round(clamp(n, min, max)) }
 const normalizeAllowed = (v, allowed, fallback) => { if (typeof v !== "string") return fallback; const lower = v.trim().toLowerCase(); return allowed.has(lower) ? lower : fallback }
+const normalizeNullableAllowed = (v, allowed) => { if (typeof v !== "string") return null; const lower = v.trim().toLowerCase(); return allowed.has(lower) ? lower : null }
 const normalizeTrackKindValue = (v) => { if (typeof v !== "string") return null; const lower = v.trim().toLowerCase(); return ALLOWED_TRACK_KINDS.has(lower) ? lower : null }
 const normalizeNullableCodec = (v) => { if (typeof v !== "string" || !v.trim()) return null; const codec = normalizeCodec(v); return ALLOWED_CODECS.has(codec) ? codec : "other" }
 const utf8ByteLength = (str) => {
@@ -114,7 +116,7 @@ export function pickWorstIceType(pubIce, subIce) {
   const b = normalizeAllowed(subIce, ALLOWED_ICE_TYPES, "unknown")
   return (ICE_RANK[a] ?? 0) >= (ICE_RANK[b] ?? 0) ? a : b
 }
-export function isAnomalySession({ uplinkTier, connectionQuality, iceType, pubIceType, subIceType, participantCount } = {}) {
+export function isAnomalySession({ uplinkTier, connectionQuality, iceType, pubIceType, subIceType, participantCount, deviceTier, uiFps, droppedVideoFrameRatio, audioConcealmentRatio, abnormalReloadCount, abnormalReloadDelta } = {}) {
   const tier = toFiniteNumber(uplinkTier)
   if (tier !== null && tier >= 1) return true
   if (typeof connectionQuality === "string") {
@@ -126,6 +128,7 @@ export function isAnomalySession({ uplinkTier, connectionQuality, iceType, pubIc
     const lower = ice.trim().toLowerCase()
     if (lower === "relay_udp" || lower === "relay_tcp_tls") return true
   }
+  if (isPerfAnomaly({ deviceTier, uiFps, droppedVideoFrameRatio, audioConcealmentRatio, abnormalReloadCount, abnormalReloadDelta })) return true
   const count = toFiniteNumber(participantCount)
   return count !== null && count > 25
 }
@@ -190,7 +193,10 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
     camFreezeCountDelta: 0, camFreezeDurMsDelta: 0, screenFreezeCountDelta: 0, screenFreezeDurMsDelta: 0,
     nackDelta: 0, pliDelta: 0,
     qLimitBwMs: 0, qLimitCpuMs: 0, qLimitReason: "none", cameraCodec: null, screenCodec: null,
+    encodeMsPerFrame: null, decodeMsPerFrame: null, hwEncoder: null, hwDecoder: null,
+    audioConcealmentRatio: null, audioConcealmentEventsDelta: 0, audioJitterBufferDelayMs: null,
   }
+  const perf = { encTime: 0, encFrames: 0, hwEncoder: null, decTime: 0, decFrames: 0, hwDecoder: null, concealed: 0, totalSamples: 0, concealmentEvents: 0, jbDelay: 0, jbEmitted: 0 }
   const roleState = { camOutSeen: false, screenOutSeen: false, camInSeen: false, screenInSeen: false }
   const pickVideoRole = (dir, stat) => {
     const allowed = dir === "out" ? ["cam_out", "screen_out"] : ["cam_in", "screen_in"]
@@ -262,6 +268,15 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
     const bytes = toFiniteNumber(stat[byteField]), prevBytes = toFiniteNumber(p?.[byteField])
     const kbps = dtMs > 0 && bytes !== null && prevBytes !== null ? roundTo(Math.max(0, ((bytes - prevBytes) * 8) / dtMs), 2) : null
     const storedBytes = bytes ?? prevBytes ?? null
+    const perfEntry = { ...(p ?? {}) }
+    const perfDelta = extractPerfStatsFromEntry(stat, p, isOut, isAudio, perfEntry)
+    if (perfDelta.encFramesDelta > 0) { perf.encTime += perfDelta.encTimeDelta; perf.encFrames += perfDelta.encFramesDelta }
+    if (perfDelta.decFramesDelta > 0) { perf.decTime += perfDelta.decTimeDelta; perf.decFrames += perfDelta.decFramesDelta }
+    if (perfDelta.totalSamplesDelta > 0) { perf.concealed += perfDelta.concealedDelta; perf.totalSamples += perfDelta.totalSamplesDelta }
+    if (perfDelta.concealmentEventsDelta > 0) perf.concealmentEvents += perfDelta.concealmentEventsDelta
+    if (perfDelta.jbEmittedDelta > 0) { perf.jbDelay += perfDelta.jbDelayDelta; perf.jbEmitted += perfDelta.jbEmittedDelta }
+    if (perfDelta.hwEncoder !== null) perf.hwEncoder = perf.hwEncoder === false ? false : perfDelta.hwEncoder
+    if (perfDelta.hwDecoder !== null) perf.hwDecoder = perf.hwDecoder === false ? false : perfDelta.hwDecoder
     const lost = toFiniteNumber(stat.packetsLost), recv = toFiniteNumber(stat.packetsReceived)
     const deltaLoss = () => {
       if (lost === null || recv === null || !p) return null
@@ -279,7 +294,7 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
         if (jitter !== null) out.audioJitterMs = roundTo(clamp(jitter * 1000, 0, 5000), 1)
         addLoss(deltaLoss())
       }
-      nextState[key] = { ...(p ?? {}), ts, [byteField]: storedBytes, packetsLost: lost ?? toFiniteNumber(p?.packetsLost) ?? null, packetsReceived: recv ?? toFiniteNumber(p?.packetsReceived) ?? null }
+      nextState[key] = { ...perfEntry, ts, [byteField]: storedBytes, packetsLost: lost ?? toFiniteNumber(p?.packetsLost) ?? null, packetsReceived: recv ?? toFiniteNumber(p?.packetsReceived) ?? null }
       continue
     }
     const role = pickVideoRole(isOut ? "out" : "in", stat)
@@ -322,7 +337,7 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
       if (codec) out.cameraCodec = codec
     }
     if (!isOut) addLoss(deltaLoss())
-    const nextEntry = { ...(p ?? {}), ts, [byteField]: storedBytes, [framesField]: frames ?? toFiniteNumber(p?.[framesField]) ?? null }
+    const nextEntry = { ...perfEntry, ts, [byteField]: storedBytes, [framesField]: frames ?? toFiniteNumber(p?.[framesField]) ?? null }
     if (isOut) {
       const reasonRaw = typeof stat.qualityLimitationReason === "string" ? stat.qualityLimitationReason.trim().toLowerCase() : ""
       if (reasonRaw === "bandwidth" || reasonRaw === "cpu" || reasonRaw === "other") {
@@ -367,6 +382,13 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
     nextEntry.pliCount = toFiniteNumber(stat.pliCount) ?? toFiniteNumber(p?.pliCount) ?? null
     nextState[key] = nextEntry
   }
+  out.encodeMsPerFrame = perf.encFrames > 0 ? roundTo(clamp((perf.encTime / perf.encFrames) * 1000, 0, 5000), 2) : null
+  out.decodeMsPerFrame = perf.decFrames > 0 ? roundTo(clamp((perf.decTime / perf.decFrames) * 1000, 0, 5000), 2) : null
+  out.hwEncoder = perf.hwEncoder
+  out.hwDecoder = perf.hwDecoder
+  out.audioConcealmentRatio = perf.totalSamples > 0 ? roundTo(clamp((perf.concealed / perf.totalSamples) * 100, 0, 100), 2) : null
+  out.audioConcealmentEventsDelta = Math.max(0, Math.min(100000, Math.round(perf.concealmentEvents)))
+  out.audioJitterBufferDelayMs = perf.jbEmitted > 0 ? roundTo(clamp((perf.jbDelay / perf.jbEmitted) * 1000, 0, 10000), 2) : null
   out.iceType = normalizeAllowed(out.iceType, ALLOWED_ICE_TYPES, "unknown")
   out.nextState = nextState
   return out
@@ -394,6 +416,7 @@ export function sanitizeTelemetrySnapshot(raw) {
     effectsBeautyAvgMs: clampNullable(r.effectsBeautyAvgMs, 0, 10000, 1),
     subscriberPausedCount: clampIntDefault(r.subscriberPausedCount, 0, 500),
     uplinkTier: clampIntDefault(r.uplinkTier, 0, 3),
+    ...sanitizePerfSnapshotFields(r, { clampNullable, clampIntDefault }),
   }
 }
 export function buildTelemetryBatchPayload(batch, maxBytes = MAX_PAYLOAD_BYTES) {
@@ -413,6 +436,12 @@ export function buildTelemetryBatchPayload(batch, maxBytes = MAX_PAYLOAD_BYTES) 
     joinMs: clampNullableInt(b.joinMs, 0, 300000), firstRemoteVideoMs: clampNullableInt(b.firstRemoteVideoMs, 0, 300000),
     reconnectCount: clampIntDefault(b.reconnectCount, 0, 1000), iceRestartCount: clampIntDefault(b.iceRestartCount, 0, 1000),
     autoRejoinCount: clampIntDefault(b.autoRejoinCount, 0, 1000),
+    deviceTier: normalizeAllowed(b.deviceTier, ALLOWED_DEVICE_TIERS, "unknown"),
+    osFamily: normalizeNullableAllowed(b.osFamily, ALLOWED_OS_FAMILIES),
+    browserFamily: normalizeNullableAllowed(b.browserFamily, ALLOWED_BROWSER_FAMILIES),
+    hwEncoder: typeof b.hwEncoder === "boolean" ? b.hwEncoder : null,
+    hwDecoder: typeof b.hwDecoder === "boolean" ? b.hwDecoder : null,
+    activeFeaturesMask: clampIntDefault(b.activeFeaturesMask, 0, 1023),
   }
   const limit = typeof maxBytes === "number" && Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : MAX_PAYLOAD_BYTES
   while (snapshots.length > 0) {
@@ -505,6 +534,7 @@ const mergeSummaries = (pub, sub) => {
     qLimitBwMs: (p.qLimitBwMs ?? 0) + (s.qLimitBwMs ?? 0), qLimitCpuMs: (p.qLimitCpuMs ?? 0) + (s.qLimitCpuMs ?? 0),
     qLimitReason: (QLIMIT_RANK[p.qLimitReason] ?? 0) > 0 ? p.qLimitReason : s.qLimitReason ?? "none",
     cameraCodec: p.cameraCodec ?? s.cameraCodec ?? null, screenCodec: p.screenCodec ?? s.screenCodec ?? null,
+    ...mergePerfStats(p, s),
   }
 }
 /** Safe duck-typed stats reader shared by useCallTelemetry and StatsForNerdsPanel. */

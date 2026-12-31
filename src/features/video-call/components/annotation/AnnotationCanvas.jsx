@@ -441,6 +441,7 @@ const AnnotationCanvas = ({
     <>
       <canvas
         ref={canvasRef}
+        data-annotation-canvas="true"
         aria-hidden="true"
         width={Math.max(1, Math.round(rect.width * dpr))}
         height={Math.max(1, Math.round(rect.height * dpr))}
