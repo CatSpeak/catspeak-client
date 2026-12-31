@@ -6,6 +6,7 @@ import { handleMediaError } from "@/shared/utils/mediaErrorUtils";
 import { useMaskTextMutation } from "@/store/api/moderationApi";
 import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi";
 import { getCommunityPath } from "@/shared/utils/navigation";
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge";
 import { copyRoomLink } from "@/shared/utils/shareUtils";
 import {
   setPiP as setPiPAction,
@@ -81,17 +82,6 @@ export const useCallActions = ({
       handleMediaError(err, "camera", t, { isToggle: true });
     }
   }, [toggleVideoFn, t]);
-
-  const handleToggleScreenShare = useCallback(() => {
-    try {
-      screenShareState.toggleScreenShare();
-    } catch (err) {
-      console.error("[useCallActions] Screen share error:", err);
-      toast.error(
-        t?.rooms?.videoCall?.screenShare?.error ?? "Failed to share screen.",
-      );
-    }
-  }, [screenShareState, t]);
 
   // ── Chat ──
 
@@ -195,13 +185,14 @@ export const useCallActions = ({
   }, [])
 
   const enterPiP = useCallback(
-    async (navigateTo) => {
+    async (navigateTo, { silent = false } = {}) => {
       const navigate = getNavigate();
       const explicitTarget =
         typeof navigateTo === "string" && navigateTo ? navigateTo : null;
 
       // In-app fallback: never silently no-op, never leave isPiP=true invisible.
       const enterInAppFallback = (reason) => {
+        if (silent) return;
         console.warn("[PiP] Falling back to in-app floating widget:", reason);
         if (navigate) {
           dispatch(setPipFallbackMode(true));
@@ -242,17 +233,21 @@ export const useCallActions = ({
           dispatch(setPiPAction(true));
           setActiveSidePanel(null);
           if (explicitTarget && navigate) navigate(explicitTarget);
-          toast.success(
-            t?.rooms?.videoCall?.pipActivated ||
-              "Picture-in-Picture activated",
-            { icon: "🪟", duration: 4000 },
-          );
+          if (!silent) {
+            toast.success(
+              t?.rooms?.videoCall?.pipActivated ||
+                "Picture-in-Picture activated",
+              { icon: "🪟", duration: 4000 },
+            );
+          }
           return;
         } catch (err) {
           enterInAppFallback(err);
           return;
         }
       }
+
+      if (silent) return;
 
       // 2. Native Video Picture-in-Picture Fallback (iOS Safari / Standard Video PiP)
       const videos = Array.from(document.querySelectorAll("video"));
@@ -314,6 +309,31 @@ export const useCallActions = ({
       navigate(callInfo.callPath);
     }
   }, [dispatch, callInfo]);
+
+  const handleToggleScreenShare = useCallback(async () => {
+    const wasSharing = Boolean(screenShareState.isLocalScreenShare);
+    try {
+      const started = await screenShareState.toggleScreenShare();
+      if (
+        !wasSharing &&
+        started === true &&
+        !isPiP &&
+        typeof window !== "undefined" &&
+        "documentPictureInPicture" in window &&
+        !isCatspeakDesktop()
+      ) {
+        await enterPiP(undefined, { silent: true });
+      }
+    } catch (err) {
+      if (err?.name === "NotAllowedError" || err?.name === "AbortError") {
+        return;
+      }
+      console.error("[useCallActions] Screen share error:", err);
+      toast.error(
+        t?.rooms?.videoCall?.screenShare?.error ?? "Failed to share screen.",
+      );
+    }
+  }, [screenShareState, isPiP, enterPiP, t]);
 
   return useMemo(
     () => ({

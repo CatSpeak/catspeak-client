@@ -270,11 +270,12 @@ export const useScreenShare = ({
     setIsTogglingScreenShare(true)
     try {
       const { captureOptions, publishOptions } = buildScreenShareOptions(true)
-      await room.localParticipant.setScreenShareEnabled(
+      const publication = await room.localParticipant.setScreenShareEnabled(
         true,
         captureOptions,
         publishOptions,
       )
+      return Boolean(publication)
     } finally {
       setIsTogglingScreenShare(false)
       setShowTakeoverModal(false)
@@ -303,19 +304,19 @@ export const useScreenShare = ({
   const beginScreenShare = useCallback(async () => {
     if (hasDesktopScreenPicker) {
       openScreenPicker()
-      return
+      return false
     }
 
-    await startScreenShare()
+    return await startScreenShare()
   }, [hasDesktopScreenPicker, openScreenPicker, startScreenShare])
 
   const toggleScreenShare = useCallback(async () => {
-    if (isTogglingScreenShare) return
+    if (isTogglingScreenShare) return false
 
     // If local user is currently sharing, stop it directly
     if (isScreenShareEnabled) {
       await stopScreenShare()
-      return
+      return false
     }
 
     // Ticket 05: self-share gate — host bypasses; co-host needs
@@ -326,13 +327,13 @@ export const useScreenShare = ({
         t?.rooms?.videoCall?.participantList?.shareDeniedNoPerm ||
           "Bạn không có quyền chia sẻ màn hình."
       )
-      return
+      return false
     } else if (!isHost && !isSelfCoHost && !allowStudentShare) {
       toast.error(
         t?.rooms?.videoCall?.participantList?.studentShareBlocked ||
           "Host đã tắt quyền chia sẻ màn hình của học viên."
       )
-      return
+      return false
     }
 
     // If someone else is currently sharing screen
@@ -343,15 +344,15 @@ export const useScreenShare = ({
           t?.rooms?.videoCall?.screenShare?.hostProtected ||
             "Chủ phòng đang thuyết trình. Bạn không thể ghi đè màn hình của chủ phòng.",
         )
-        return
+        return false
       }
 
       setShowTakeoverModal(true)
-      return
+      return false
     }
 
     // Otherwise, start screen share directly
-    await beginScreenShare()
+    return await beginScreenShare()
   }, [
     isTogglingScreenShare,
     isScreenShareEnabled,

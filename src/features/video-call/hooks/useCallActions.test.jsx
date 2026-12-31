@@ -40,7 +40,7 @@ const t = {
   },
 }
 
-const makeCover = () => {
+const makeCover = (screenShareOverrides = {}) => {
   const capture = vi.fn()
   const Probe = () => {
     const actions = useCallActions({
@@ -51,7 +51,11 @@ const makeCover = () => {
       toggleAudioFn: vi.fn(),
       toggleVideoFn: vi.fn(),
       leaveMeetingFn: vi.fn(),
-      screenShareState: { toggleScreenShare: vi.fn() },
+      screenShareState: {
+        isLocalScreenShare: false,
+        toggleScreenShare: vi.fn(),
+        ...screenShareOverrides,
+      },
       chatSend: vi.fn(),
       setActiveSidePanel: vi.fn(),
     })
@@ -89,8 +93,8 @@ describe("ISS-85: enterPiP never silently no-ops", () => {
     delete window.__activePipWindow
   })
 
-  const renderHook = async () => {
-    const { capture, Probe } = makeCover()
+  const renderHook = async (screenShareOverrides = {}) => {
+    const { capture, Probe } = makeCover(screenShareOverrides)
     await act(async () => {
       root.render(<Probe />)
     })
@@ -162,5 +166,53 @@ describe("ISS-85: enterPiP never silently no-ops", () => {
       t.rooms.videoCall.pipActivated,
       expect.any(Object),
     )
+  })
+
+  it("auto-opens Document PiP silently without navigation or toast when screen share starts", async () => {
+    const pipWin = { closed: false }
+    window.documentPictureInPicture = {
+      requestWindow: vi.fn().mockResolvedValue(pipWin),
+    }
+    const toggleScreenShare = vi.fn().mockResolvedValue(true)
+    const actions = await renderHook({
+      isLocalScreenShare: false,
+      toggleScreenShare,
+    })
+
+    await act(async () => {
+      await actions.handleToggleScreenShare()
+    })
+
+    expect(toggleScreenShare).toHaveBeenCalledTimes(1)
+    expect(window.documentPictureInPicture.requestWindow).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "setPipFallbackMode",
+      payload: false,
+    })
+    expect(dispatch).toHaveBeenCalledWith({ type: "setPiP", payload: true })
+    expect(navigate).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it("stays silent without fallback navigation or toast when auto-PiP requestWindow rejects", async () => {
+    window.documentPictureInPicture = {
+      requestWindow: vi.fn().mockRejectedValue(new Error("user activation expired")),
+    }
+    const toggleScreenShare = vi.fn().mockResolvedValue(true)
+    const actions = await renderHook({
+      isLocalScreenShare: false,
+      toggleScreenShare,
+    })
+
+    await act(async () => {
+      await actions.handleToggleScreenShare()
+    })
+
+    expect(window.documentPictureInPicture.requestWindow).toHaveBeenCalledTimes(1)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
   })
 })

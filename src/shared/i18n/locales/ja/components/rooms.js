@@ -694,11 +694,13 @@ export default {
       takeoverMessage:
         "{{name}}さんが画面を共有中です。新しい画面共有を開始すると{{name}}さんのプレゼンを停止します。",
       hostProtected: "ホストがプレゼン中です。参加者はホストのプレゼンを上書きできません。",
-      presentingTitle: "画面を共有中です",
-      presentingHint: "画面の多重表示やカーソル残像を防ぐため、プレビューを非表示にしています。",
-      showPreview: "プレビューを表示",
-      hidePreview: "プレビューを非表示",
-      stopSharing: "共有を停止",
+      presentingBadge: "プレゼン中",
+      stopPresenting: "プレゼンを停止",
+      collapsePreview: "プレゼンを折りたたむ",
+      expandPreview: "プレゼンを展開",
+      pipScreenShareTitle: "画面共有中のためピクチャーインピクチャーを開いています",
+      pipScreenShareHint: "画面を共有しながら通話の参加者を確認できます。",
+      pipBringCallBack: "通話をこのウィンドウに戻す",
       picker: {
         title: "共有する画面を選択",
         description: "画面またはウィンドウを1つ選択してください。",

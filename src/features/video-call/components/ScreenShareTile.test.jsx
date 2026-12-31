@@ -24,6 +24,7 @@ const harness = vi.hoisted(() => ({
   handleToggleMic: vi.fn(),
   handleToggleCam: vi.fn(),
   handleToggleScreenShare: vi.fn(),
+  annotationItems: [],
   coHostData: null,
   roomStateData: null,
   toastError: vi.fn(),
@@ -64,7 +65,7 @@ vi.mock("@/features/video-call/hooks/useScreenAnnotation", () => ({
   useScreenAnnotation: (args) => {
     harness.annotationArgs = args
     return {
-      items: [],
+      items: harness.annotationItems,
       liveStrokes: [],
       draftShape: null,
       lasers: [],
@@ -136,12 +137,10 @@ vi.mock("@/shared/context/LanguageContext", () => ({
             videoTooltip: "Video mode (15 fps smooth motion)",
           },
           screenShare: {
-            presentingTitle: "You are sharing your screen",
-            presentingHint:
-              "Preview is hidden to prevent infinite mirror and cursor trails.",
-            showPreview: "Show preview",
-            hidePreview: "Hide preview",
-            stopSharing: "Stop sharing",
+            presentingBadge: "You are presenting",
+            stopPresenting: "Stop presenting",
+            collapsePreview: "Minimize presentation",
+            expandPreview: "Expand presentation",
           },
           network: {
             presenterWeak: "{{name}}'s connection is weak",
@@ -233,6 +232,7 @@ afterEach(async () => {
   harness.handleToggleMic = vi.fn()
   harness.handleToggleCam = vi.fn()
   harness.handleToggleScreenShare = vi.fn()
+  harness.annotationItems = []
   harness.coHostData = null
   harness.roomStateData = null
   harness.toastError = vi.fn()
@@ -378,7 +378,7 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
     expect(harness.setScreenShareVideoMode).toHaveBeenCalledWith(true)
   })
 
-  it("hides local self-preview video, canvas, and fullscreen button by default to prevent infinite mirror and cursor trails", async () => {
+  it("shows local preview by default without fullscreen, supports presenting bar stop and collapse/expand toggle", async () => {
     const attach = vi.fn()
     const detach = vi.fn()
     const localWithTrack = {
@@ -388,16 +388,15 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
 
     mounted = await renderTile(localWithTrack)
 
-    expect(
-      mounted.container.querySelector('[data-testid="local-screen-share-placeholder"]'),
-    ).not.toBeNull()
-    expect(mounted.container.querySelector("video")).toBeNull()
+    expect(mounted.container.querySelector("video")).not.toBeNull()
+    expect(attach).toHaveBeenCalledTimes(1)
     expect(mounted.container.querySelector('button[title="Fullscreen"]')).toBeNull()
-    expect(attach).not.toHaveBeenCalled()
-    expect(harness.canvasRenderCount).toBe(0)
+    expect(
+      mounted.container.querySelector('[data-testid="local-presenting-bar"]'),
+    ).not.toBeNull()
 
     const stopBtn = mounted.container.querySelector(
-      '[data-testid="stop-local-screen-share"]',
+      '[data-testid="stop-presenting-button"]',
     )
     expect(stopBtn).not.toBeNull()
     await act(async () => {
@@ -405,26 +404,24 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
     })
     expect(harness.handleToggleScreenShare).toHaveBeenCalledTimes(1)
 
-    const toggleBtn = mounted.container.querySelector(
-      '[data-testid="toggle-local-screen-preview"]',
+    const collapseBtn = mounted.container.querySelector(
+      '[data-testid="toggle-local-preview-collapse"]',
     )
+    expect(collapseBtn).not.toBeNull()
     await act(async () => {
-      toggleBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    })
-    expect(mounted.container.querySelector("video")).not.toBeNull()
-    expect(mounted.container.querySelector('button[title="Fullscreen"]')).not.toBeNull()
-    expect(attach).toHaveBeenCalledTimes(1)
-    expect(harness.canvasRenderCount).toBeGreaterThan(0)
-
-    const hideBtn = mounted.container.querySelector(
-      '[data-testid="toggle-local-screen-preview"]',
-    )
-    await act(async () => {
-      hideBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      collapseBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
     expect(mounted.container.querySelector("video")).toBeNull()
+    expect(
+      mounted.container.querySelector('[data-testid="local-screen-share-collapsed"]'),
+    ).not.toBeNull()
     expect(detach).toHaveBeenCalledTimes(1)
-    expect(mounted.container.querySelector('button[title="Fullscreen"]')).toBeNull()
+
+    await act(async () => {
+      collapseBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(mounted.container.querySelector("video")).not.toBeNull()
+    expect(attach).toHaveBeenCalledTimes(2)
   })
 
   it("skips annotation for small read-only tiles and re-enables it at >= 320px", async () => {
@@ -444,6 +441,18 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
       const observer = observers.at(-1)
       expect(observer).toBeTruthy()
 
+      // Idle lazy-mount: no AnnotationCanvas even when tile >= 320px without items.
+      harness.canvasRenderCount = 0
+      await act(async () => {
+        observer.callback([{ contentRect: { width: 640 } }])
+      })
+      expect(harness.annotationArgs.enabled).toBe(true)
+      expect(harness.canvasRenderCount).toBe(0)
+
+      // Once annotations exist, < 320px skips and >= 320px mounts AnnotationCanvas.
+      harness.annotationItems = [
+        { id: "s1", kind: "stroke", pts: [[0.1, 0.1], [0.2, 0.2]] },
+      ]
       harness.canvasRenderCount = 0
       await act(async () => {
         observer.callback([{ contentRect: { width: 240 } }])
