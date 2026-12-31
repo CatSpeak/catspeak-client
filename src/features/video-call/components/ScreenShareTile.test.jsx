@@ -137,10 +137,7 @@ vi.mock("@/shared/context/LanguageContext", () => ({
             videoTooltip: "Video mode (15 fps smooth motion)",
           },
           screenShare: {
-            presentingBadge: "You are presenting",
-            stopPresenting: "Stop presenting",
-            collapsePreview: "Minimize presentation",
-            expandPreview: "Expand presentation",
+            monitorFullscreenHint: "Monitor fullscreen hint",
           },
           network: {
             presenterWeak: "{{name}}'s connection is weak",
@@ -378,7 +375,7 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
     expect(harness.setScreenShareVideoMode).toHaveBeenCalledWith(true)
   })
 
-  it("shows local preview by default without fullscreen, supports presenting bar stop and collapse/expand toggle", async () => {
+  it("always renders local preview with fullscreen button and removes presenting bar and collapse toggle", async () => {
     const attach = vi.fn()
     const detach = vi.fn()
     const localWithTrack = {
@@ -390,38 +387,111 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
 
     expect(mounted.container.querySelector("video")).not.toBeNull()
     expect(attach).toHaveBeenCalledTimes(1)
-    expect(mounted.container.querySelector('button[title="Fullscreen"]')).toBeNull()
-    expect(
-      mounted.container.querySelector('[data-testid="local-presenting-bar"]'),
-    ).not.toBeNull()
+    expect(mounted.container.querySelector('button[title="Fullscreen"]')).not.toBeNull()
+    expect(mounted.container.querySelector('[data-testid="local-presenting-bar"]')).toBeNull()
+    expect(mounted.container.querySelector('[data-testid="toggle-local-preview-collapse"]')).toBeNull()
+    expect(mounted.container.querySelector('[data-testid="local-screen-share-collapsed"]')).toBeNull()
+  })
 
-    const stopBtn = mounted.container.querySelector(
-      '[data-testid="stop-presenting-button"]',
+  it("shows monitor fullscreen hint inside tile once per trackSid on local entire-screen share", async () => {
+    const localMonitorTrack = {
+      ...trackRef,
+      publication: {
+        trackSid: "TR_monitor_1",
+        track: {
+          attach: vi.fn(),
+          detach: vi.fn(),
+          mediaStreamTrack: { getSettings: () => ({ displaySurface: "monitor" }) },
+        },
+      },
+    }
+
+    mounted = await renderTile(localMonitorTrack)
+    const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+    expect(fsBtn).not.toBeNull()
+
+    await act(async () => {
+      fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(mounted.container.firstElementChild.className).toContain("fixed inset-0 z-50")
+    const hint = mounted.container.querySelector(
+      '[data-testid="local-monitor-fullscreen-hint"]',
     )
-    expect(stopBtn).not.toBeNull()
-    await act(async () => {
-      stopBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    })
-    expect(harness.handleToggleScreenShare).toHaveBeenCalledTimes(1)
+    expect(hint).not.toBeNull()
+    expect(hint.textContent).toContain("Monitor fullscreen hint")
 
-    const collapseBtn = mounted.container.querySelector(
-      '[data-testid="toggle-local-preview-collapse"]',
-    )
-    expect(collapseBtn).not.toBeNull()
+    const exitBtn = mounted.container.querySelector('button[title="Exit Fullscreen"]')
+    expect(exitBtn).not.toBeNull()
     await act(async () => {
-      collapseBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      exitBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
-    expect(mounted.container.querySelector("video")).toBeNull()
     expect(
-      mounted.container.querySelector('[data-testid="local-screen-share-collapsed"]'),
-    ).not.toBeNull()
-    expect(detach).toHaveBeenCalledTimes(1)
+      mounted.container.querySelector('[data-testid="local-monitor-fullscreen-hint"]'),
+    ).toBeNull()
 
     await act(async () => {
-      collapseBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      mounted.container
+        .querySelector('button[title="Fullscreen"]')
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
-    expect(mounted.container.querySelector("video")).not.toBeNull()
-    expect(attach).toHaveBeenCalledTimes(2)
+    expect(mounted.container.firstElementChild.className).toContain("fixed inset-0 z-50")
+    expect(
+      mounted.container.querySelector('[data-testid="local-monitor-fullscreen-hint"]'),
+    ).toBeNull()
+  })
+
+  it("enters fullscreen on local window share without monitor hint and falls back when requestFullscreen no-ops", async () => {
+    const localWindowTrack = {
+      ...trackRef,
+      publication: {
+        trackSid: "TR_window_1",
+        track: {
+          attach: vi.fn(),
+          detach: vi.fn(),
+          mediaStreamTrack: { getSettings: () => ({ displaySurface: "window" }) },
+        },
+      },
+    }
+
+    mounted = await renderTile(localWindowTrack)
+    const rootEl = mounted.container.firstElementChild
+    rootEl.requestFullscreen = vi.fn().mockResolvedValue(undefined)
+
+    const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+    expect(fsBtn).not.toBeNull()
+
+    await act(async () => {
+      fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+    expect(rootEl.requestFullscreen).toHaveBeenCalledTimes(1)
+    expect(rootEl.className).toContain("fixed inset-0 z-50")
+    expect(
+      mounted.container.querySelector('[data-testid="local-monitor-fullscreen-hint"]'),
+    ).toBeNull()
+  })
+
+  it("falls back to CSS fullscreen if requestFullscreen stays pending past 300ms", async () => {
+    vi.useFakeTimers()
+    try {
+      mounted = await renderTile(trackRef)
+      const rootEl = mounted.container.firstElementChild
+      rootEl.requestFullscreen = vi.fn(() => new Promise(() => {}))
+
+      const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+      await act(async () => {
+        fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      })
+      expect(rootEl.requestFullscreen).toHaveBeenCalledTimes(1)
+      expect(rootEl.className).not.toContain("fixed inset-0 z-50")
+
+      await act(async () => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(rootEl.className).toContain("fixed inset-0 z-50")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("skips annotation for small read-only tiles and re-enables it at >= 320px", async () => {

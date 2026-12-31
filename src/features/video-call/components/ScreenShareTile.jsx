@@ -4,12 +4,13 @@ import {
   Maximize,
   Maximize2,
   Minimize,
-  Minimize2,
   Volume2,
   VolumeX,
   Pencil,
   Film,
   Presentation,
+  Info,
+  X,
 } from "lucide-react"
 import Slider from "@/shared/components/ui/Slider"
 
@@ -55,9 +56,11 @@ const ScreenShareTile = ({
   const videoRef = useRef(null)
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false)
   const [isCssFullscreen, setIsCssFullscreen] = useState(false)
-  const [isLocalCollapsed, setIsLocalCollapsed] = useState(false)
+  const [showMonitorFullscreenHint, setShowMonitorFullscreenHint] = useState(false)
   const isFullscreen = isNativeFullscreen || isCssFullscreen
-  const isCollapsedLocal = Boolean(isLocal) && isLocalCollapsed
+  const warnedMonitorTrackSidRef = useRef(null)
+  const monitorHintTimerRef = useRef(null)
+  const fullscreenFallbackTimerRef = useRef(null)
   const effectiveReadOnly = readOnly && !isFullscreen
   const [isHovered, setIsHovered] = useState(false)
   const [isAdjustingVolume, setIsAdjustingVolume] = useState(false)
@@ -119,7 +122,6 @@ const ScreenShareTile = ({
     screenShareSelection,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
-    handleToggleScreenShare,
   } = useGlobalVideoCall()
   const mediaControls = useMeetingMediaControls()
   const { isHost, coHost, roomStateData } = mediaControls
@@ -236,20 +238,70 @@ const ScreenShareTile = ({
     }
   }
 
+  const clearFullscreenFallbackTimer = () => {
+    if (fullscreenFallbackTimerRef.current) {
+      clearTimeout(fullscreenFallbackTimerRef.current)
+      fullscreenFallbackTimerRef.current = null
+    }
+  }
+
+  const dismissMonitorFullscreenHint = () => {
+    if (monitorHintTimerRef.current) {
+      clearTimeout(monitorHintTimerRef.current)
+      monitorHintTimerRef.current = null
+    }
+    setShowMonitorFullscreenHint(false)
+  }
+
   // Handle Fullscreen (with landscape lock attempt & CSS fallback for iOS Safari)
   const enterFullscreen = () => {
+    if (isLocal) {
+      const displaySurface =
+        trackRef?.publication?.track?.mediaStreamTrack?.getSettings?.()
+          ?.displaySurface
+      const trackKey = screenTrackSid || "local-monitor"
+      if (
+        displaySurface === "monitor" &&
+        warnedMonitorTrackSidRef.current !== trackKey
+      ) {
+        warnedMonitorTrackSidRef.current = trackKey
+        setShowMonitorFullscreenHint(true)
+        if (monitorHintTimerRef.current) {
+          clearTimeout(monitorHintTimerRef.current)
+        }
+        monitorHintTimerRef.current = setTimeout(() => {
+          setShowMonitorFullscreenHint(false)
+          monitorHintTimerRef.current = null
+        }, 6000)
+      }
+    }
+
     const el = containerRef.current
     setIsHovered(true)
     scheduleAutoHide()
+    clearFullscreenFallbackTimer()
 
-    if (el?.requestFullscreen) {
+    if (document.fullscreenEnabled !== false && el?.requestFullscreen) {
+      fullscreenFallbackTimerRef.current = setTimeout(() => {
+        fullscreenFallbackTimerRef.current = null
+        if (document.fullscreenElement !== el) {
+          setIsCssFullscreen(true)
+        }
+      }, 300)
+
       el.requestFullscreen()
         .then(() => {
+          clearFullscreenFallbackTimer()
+          if (document.fullscreenElement !== el) {
+            setIsCssFullscreen(true)
+            return
+          }
           if (isMobile) {
             window.screen?.orientation?.lock?.("landscape")?.catch(() => {})
           }
         })
         .catch(() => {
+          clearFullscreenFallbackTimer()
           setIsCssFullscreen(true)
         })
     } else {
@@ -258,11 +310,13 @@ const ScreenShareTile = ({
   }
 
   const exitFullscreen = () => {
+    clearFullscreenFallbackTimer()
     window.screen?.orientation?.unlock?.()
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {})
     }
     setIsCssFullscreen(false)
+    dismissMonitorFullscreenHint()
     if (readOnly) {
       setIsAnnotating(false)
       setAnnotationTool("mouse")
@@ -282,8 +336,12 @@ const ScreenShareTile = ({
     const handleFullscreenChange = () => {
       const active = document.fullscreenElement === containerRef.current
       setIsNativeFullscreen(active)
-      if (!active) {
+      if (active) {
+        clearFullscreenFallbackTimer()
+        setIsCssFullscreen(false)
+      } else {
         window.screen?.orientation?.unlock?.()
+        dismissMonitorFullscreenHint()
         if (readOnly) {
           setIsAnnotating(false)
           setAnnotationTool("mouse")
@@ -342,6 +400,8 @@ const ScreenShareTile = ({
   useEffect(() => {
     return () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current)
+      if (monitorHintTimerRef.current) clearTimeout(monitorHintTimerRef.current)
+      clearFullscreenFallbackTimer()
     }
   }, [])
 
@@ -350,14 +410,14 @@ const ScreenShareTile = ({
     const el = videoRef.current
     const track = trackRef?.publication?.track
 
-    if (!el || !track || isCollapsedLocal) return
+    if (!el || !track) return
 
     track.attach(el)
 
     return () => {
       track.detach(el)
     }
-  }, [trackRef?.publication?.track, isCollapsedLocal])
+  }, [trackRef?.publication?.track])
 
   const { t } = useLanguage()
 
@@ -375,10 +435,6 @@ const ScreenShareTile = ({
   const expandFocusLabel =
     t?.rooms?.videoCall?.changeLayout?.expandScreenShare ||
     "Phóng to màn hình chia sẻ"
-  const presenterInitial = (presenterDisplayName || user?.fullName || "?")
-    .trim()
-    .charAt(0)
-    .toUpperCase()
   const hasActiveAnnotations =
     isAnnotating ||
     (annotation.items?.length ?? 0) > 0 ||
@@ -386,7 +442,6 @@ const ScreenShareTile = ({
     (annotation.lasers?.length ?? 0) > 0 ||
     Boolean(annotation.draftShape)
   const shouldRenderAnnotationCanvas =
-    !isCollapsedLocal &&
     !hideLocalFullDisplayCanvas &&
     !skipAnnotation &&
     hasActiveAnnotations
@@ -427,25 +482,14 @@ const ScreenShareTile = ({
           : "rounded-xl border border-border dark:border-darkBorder"
       } ${!isHovered && isFullscreen ? "cursor-none" : onClick ? "cursor-pointer" : ""}`}
     >
-      {isCollapsedLocal ? (
-        <div
-          data-testid="local-screen-share-collapsed"
-          className="flex h-full w-full items-center justify-center bg-neutral-900 text-white"
-        >
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-teal-700 text-3xl font-semibold text-white shadow-md">
-            {presenterInitial}
-          </div>
-        </div>
-      ) : (
-        <video
-          autoPlay
-          playsInline
-          muted
-          disablePictureInPicture
-          ref={videoRef}
-          className="h-full w-full object-contain"
-        />
-      )}
+      <video
+        autoPlay
+        playsInline
+        muted
+        disablePictureInPicture
+        ref={videoRef}
+        className="h-full w-full object-contain"
+      />
 
       {/*
        * Double-stroke prevention: while this machine presents a full display,
@@ -477,6 +521,33 @@ const ScreenShareTile = ({
           onErase={annotation.eraseAt}
           onToolChange={setAnnotationTool}
         />
+      )}
+
+      {showMonitorFullscreenHint && isFullscreen && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="local-monitor-fullscreen-hint"
+          onClick={(e) => e.stopPropagation()}
+          className="pointer-events-auto absolute left-1/2 top-3 z-30 flex max-w-[min(92%,560px)] -translate-x-1/2 items-center gap-2 rounded-xl border border-white/15 bg-neutral-950/95 px-3.5 py-2 text-xs font-medium text-white shadow-lg"
+        >
+          <Info size={15} className="shrink-0 text-blue-300" aria-hidden="true" />
+          <span className="leading-snug">
+            {screenShareCopy.monitorFullscreenHint ||
+              "Đang chia sẻ Toàn màn hình. Chọn chia sẻ Cửa sổ hoặc Tab nếu thấy lặp hình hoặc vệt chuột."}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              dismissMonitorFullscreenHint()
+            }}
+            aria-label="Close"
+            className="ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       {isPresenterDegraded && !isPiP && (
@@ -543,65 +614,6 @@ const ScreenShareTile = ({
         >
           <Maximize2 size={15} aria-hidden="true" />
           {hasRoomForLabelText && <span>{expandFocusLabel}</span>}
-        </button>
-      )}
-
-      {isLocal &&
-        !isPiP &&
-        !desktopOverlay.suppressed &&
-        typeof onExpandFocus !== "function" &&
-        hasRoomForLabelText && (
-          <div
-            data-testid="local-presenting-bar"
-            onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto absolute right-2 top-2 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-neutral-950/90 py-1 pl-3 pr-1.5 text-xs font-medium text-white shadow-sm"
-          >
-            <MonitorUp size={14} aria-hidden="true" />
-            <span>{screenShareCopy.presentingBadge || "Bạn đang trình bày"}</span>
-            {typeof handleToggleScreenShare === "function" && (
-              <button
-                type="button"
-                data-testid="stop-presenting-button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleToggleScreenShare()
-                }}
-                className="inline-flex min-h-[28px] items-center justify-center rounded-full bg-white/10 px-2.5 text-xs font-medium text-blue-300 transition-colors hover:bg-white/20 hover:text-blue-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                {screenShareCopy.stopPresenting || "Dừng trình bày"}
-              </button>
-            )}
-          </div>
-        )}
-
-      {isLocal && !isPiP && (
-        <button
-          type="button"
-          data-testid="toggle-local-preview-collapse"
-          onClick={(e) => {
-            e.stopPropagation()
-            setIsLocalCollapsed((prev) => !prev)
-          }}
-          aria-pressed={isCollapsedLocal}
-          aria-label={
-            isCollapsedLocal
-              ? screenShareCopy.expandPreview || "Mở rộng bản trình bày"
-              : screenShareCopy.collapsePreview || "Thu gọn bản trình bày"
-          }
-          title={
-            isCollapsedLocal
-              ? screenShareCopy.expandPreview || "Mở rộng bản trình bày"
-              : screenShareCopy.collapsePreview || "Thu gọn bản trình bày"
-          }
-          className={`pointer-events-auto absolute left-1/2 z-20 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-white/20 bg-neutral-950/90 text-white shadow-sm transition-colors hover:bg-neutral-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-            isCollapsedLocal ? "bottom-3" : "bottom-14"
-          }`}
-        >
-          {isCollapsedLocal ? (
-            <Maximize2 size={16} aria-hidden="true" />
-          ) : (
-            <Minimize2 size={16} aria-hidden="true" />
-          )}
         </button>
       )}
 
@@ -817,7 +829,7 @@ const ScreenShareTile = ({
             </button>
           )}
 
-          {!isPiP && !isLocal && (
+          {!isPiP && (
             <button
               type="button"
               onClick={toggleFullscreen}
