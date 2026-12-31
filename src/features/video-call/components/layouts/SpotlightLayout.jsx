@@ -533,7 +533,7 @@ const SpotlightLayout = ({
       {/* Main spotlight tile */}
       <Motion.div
         ref={mainContainerRef}
-        layout={enableLayoutAnim}
+        layout={enableLayoutAnim && spotlightItem?.type !== "screen"}
         transition={
           prefersReducedMotion
             ? { duration: 0 }

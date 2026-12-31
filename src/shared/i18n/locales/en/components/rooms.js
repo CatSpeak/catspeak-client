@@ -712,6 +712,11 @@ export default {
       takeoverConfirm: "Share instead",
       takeoverMessage: "{{name}} is currently sharing their screen. Starting a new screen share will stop {{name}}'s presentation.",
       hostProtected: "Host is currently presenting. Participants cannot overwrite host presentations.",
+      presentingTitle: "You are sharing your screen",
+      presentingHint: "Preview is hidden to prevent infinite mirror and cursor trails.",
+      showPreview: "Show preview",
+      hidePreview: "Hide preview",
+      stopSharing: "Stop sharing",
       picker: {
         title: "Choose what to share",
         description: "Pick a screen or a single window.",

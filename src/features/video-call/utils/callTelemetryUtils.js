@@ -546,7 +546,9 @@ export async function collectRoomStatsSnapshot(room, prevState = {}) {
     ? pubIceType
     : normalizeAllowed(subSummary?.iceType, ALLOWED_ICE_TYPES, "unknown")
   const merged = mergeSummaries(pubSummary, subSummary)
-  if (merged.screenInW > 0 && merged.screenSourceW == null && inRoles.screenSourceW > 0) {
+  if (merged.screenInW > 0 && inRoles.screenSourceW > 0) {
+    // Prefer incoming remote source width over local outgoing screen_out width
+    // when both participants share simultaneously (e.g. 1920 out vs 1726 in).
     merged.screenSourceW = inRoles.screenSourceW
   }
   return {

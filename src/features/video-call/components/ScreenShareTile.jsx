@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from "react"
 import {
+  Eye,
+  EyeOff,
+  MonitorOff,
   MonitorUp,
   Maximize,
   Maximize2,
@@ -54,7 +57,9 @@ const ScreenShareTile = ({
   const videoRef = useRef(null)
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false)
   const [isCssFullscreen, setIsCssFullscreen] = useState(false)
+  const [showLocalPreview, setShowLocalPreview] = useState(false)
   const isFullscreen = isNativeFullscreen || isCssFullscreen
+  const hideLocalPreview = Boolean(isLocal) && !showLocalPreview
   const effectiveReadOnly = readOnly && !isFullscreen
   const [isHovered, setIsHovered] = useState(false)
   const [isAdjustingVolume, setIsAdjustingVolume] = useState(false)
@@ -105,6 +110,7 @@ const ScreenShareTile = ({
   const [annotationColor, setAnnotationColor] = useState(ANNOTATION_COLORS[0])
   const [annotationWidth, setAnnotationWidth] = useState(ANNOTATION_WIDTHS[1])
   const idleTimerRef = useRef(null)
+  const lastMouseMoveAtRef = useRef(0)
 
   const participant = trackRef?.participant
   const {
@@ -115,6 +121,7 @@ const ScreenShareTile = ({
     screenShareSelection,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
+    handleToggleScreenShare,
   } = useGlobalVideoCall()
   const mediaControls = useMeetingMediaControls()
   const { isHost, coHost, roomStateData } = mediaControls
@@ -302,6 +309,9 @@ const ScreenShareTile = ({
 
   const handleMouseMove = () => {
     if (isMobile) return
+    const now = Date.now()
+    if (now - lastMouseMoveAtRef.current < 150 && idleTimerRef.current) return
+    lastMouseMoveAtRef.current = now
     setIsHovered(true)
     scheduleAutoHide()
   }
@@ -337,19 +347,20 @@ const ScreenShareTile = ({
     }
   }, [])
 
-  // Attach/detach the screen share track
+  // Attach/detach the screen share track (skipped while local self-preview is hidden
+  // to prevent infinite mirror and cursor trails).
   useEffect(() => {
     const el = videoRef.current
     const track = trackRef?.publication?.track
 
-    if (!el || !track) return
+    if (!el || !track || hideLocalPreview) return
 
     track.attach(el)
 
     return () => {
       track.detach(el)
     }
-  }, [trackRef?.publication?.track])
+  }, [trackRef?.publication?.track, hideLocalPreview])
 
   const { t } = useLanguage()
 
@@ -363,9 +374,22 @@ const ScreenShareTile = ({
         () => presenterDisplayName,
       ) || `${presenterDisplayName}'s screen`
   const annotationCopy = t.rooms?.videoCall?.annotation ?? {}
+  const screenShareCopy = t.rooms?.videoCall?.screenShare ?? {}
   const expandFocusLabel =
     t?.rooms?.videoCall?.changeLayout?.expandScreenShare ||
     "Phóng to màn hình chia sẻ"
+  const isCompactPlaceholder = tileWidth > 0 && tileWidth < 260
+
+  const handleToggleLocalPreview = (event) => {
+    event.stopPropagation()
+    setShowLocalPreview((prev) => {
+      const next = !prev
+      if (!next && isFullscreen) {
+        exitFullscreen()
+      }
+      return next
+    })
+  }
 
   const isMuted = volume <= 0.001
 
@@ -403,14 +427,73 @@ const ScreenShareTile = ({
           : "rounded-xl border border-border dark:border-darkBorder"
       } ${!isHovered && isFullscreen ? "cursor-none" : onClick ? "cursor-pointer" : ""}`}
     >
-      <video
-        autoPlay
-        playsInline
-        muted
-        disablePictureInPicture
-        ref={videoRef}
-        className="h-full w-full object-contain"
-      />
+      {hideLocalPreview ? (
+        <div
+          data-testid="local-screen-share-placeholder"
+          className="flex h-full w-full flex-col items-center justify-center gap-3 bg-neutral-900 px-4 text-center text-white"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-neutral-800 text-white">
+            <MonitorUp size={22} aria-hidden="true" />
+          </div>
+          {!isCompactPlaceholder && (
+            <div className="max-w-md space-y-1">
+              <p className="text-sm font-semibold">
+                {screenShareCopy.presentingTitle || "Bạn đang chia sẻ màn hình"}
+              </p>
+              <p className="text-xs text-neutral-400">
+                {screenShareCopy.presentingHint ||
+                  "Bản xem trước được ẩn để tránh lặp màn hình và vệt chuột."}
+              </p>
+            </div>
+          )}
+          <div
+            className="flex flex-wrap items-center justify-center gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              data-testid="toggle-local-screen-preview"
+              onClick={handleToggleLocalPreview}
+              aria-pressed={showLocalPreview}
+              aria-label={screenShareCopy.showPreview || "Hiện xem trước"}
+              title={screenShareCopy.showPreview || "Hiện xem trước"}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-white/15 bg-neutral-800 px-3.5 text-xs font-medium text-white transition-colors hover:bg-neutral-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Eye size={15} aria-hidden="true" />
+              {!isCompactPlaceholder && (
+                <span>{screenShareCopy.showPreview || "Hiện xem trước"}</span>
+              )}
+            </button>
+            {!isPiP && typeof handleToggleScreenShare === "function" && (
+              <button
+                type="button"
+                data-testid="stop-local-screen-share"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleToggleScreenShare()
+                }}
+                aria-label={screenShareCopy.stopSharing || "Dừng chia sẻ"}
+                title={screenShareCopy.stopSharing || "Dừng chia sẻ"}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-red-400/30 bg-cath-red-600 px-3.5 text-xs font-medium text-white transition-colors hover:bg-cath-red-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <MonitorOff size={15} aria-hidden="true" />
+                {!isCompactPlaceholder && (
+                  <span>{screenShareCopy.stopSharing || "Dừng chia sẻ"}</span>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <video
+          autoPlay
+          playsInline
+          muted
+          disablePictureInPicture
+          ref={videoRef}
+          className="h-full w-full object-contain"
+        />
+      )}
 
       {/*
        * Double-stroke prevention: while this machine presents a full display,
@@ -418,7 +501,7 @@ const ScreenShareTile = ({
        * content-protected, so the captured screen contains neither the native
        * strokes nor a second baked-in copy of the DataChannel vector layer.
        */}
-      {!hideLocalFullDisplayCanvas && !skipAnnotation && (
+      {!hideLocalPreview && !hideLocalFullDisplayCanvas && !skipAnnotation && (
         <AnnotationCanvas
           containerRef={containerRef}
           videoRef={videoRef}
@@ -723,7 +806,26 @@ const ScreenShareTile = ({
             </button>
           )}
 
-          {!isPiP && (
+          {isLocal && showLocalPreview && !isPiP && (
+            <button
+              type="button"
+              data-testid="toggle-local-screen-preview"
+              onClick={handleToggleLocalPreview}
+              aria-pressed={showLocalPreview}
+              aria-label={screenShareCopy.hidePreview || "Ẩn xem trước"}
+              title={screenShareCopy.hidePreview || "Ẩn xem trước"}
+              className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-neutral-950/85 text-xs font-medium text-white transition-colors hover:bg-neutral-900/95 cursor-pointer ${
+                hasRoomForSlider ? "px-3" : "w-10 px-0"
+              }`}
+            >
+              <EyeOff size={15} aria-hidden="true" />
+              {hasRoomForSlider && (
+                <span>{screenShareCopy.hidePreview || "Ẩn xem trước"}</span>
+              )}
+            </button>
+          )}
+
+          {!isPiP && !hideLocalPreview && (
             <button
               type="button"
               onClick={toggleFullscreen}

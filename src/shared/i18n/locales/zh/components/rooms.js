@@ -669,6 +669,11 @@ export default {
       takeoverConfirm: "替代共享",
       takeoverMessage: "{{name}} 正在共享屏幕。开始新的屏幕共享将停止 {{name}} 的演示。",
       hostProtected: "主持人正在演示。与会者不能覆盖主持人的演示。",
+      presentingTitle: "你正在共享屏幕",
+      presentingHint: "已隐藏预览以避免镜像循环和鼠标拖影。",
+      showPreview: "显示预览",
+      hidePreview: "隐藏预览",
+      stopSharing: "停止共享",
       picker: {
         title: "选择要共享的内容",
         description: "选择一个屏幕或一个窗口。",

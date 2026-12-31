@@ -27,6 +27,7 @@ import {
   setUserPref,
 } from "@/features/video-call/utils/userPreferences"
 import { useVideoCallAuthHeartbeat } from "@/features/video-call/hooks/useVideoCallAuthHeartbeat"
+import { setAppInActiveCall } from "@/shared/utils/appVersion"
 import {
   GlobalVideoCallContext,
   IDLE_VALUE,
@@ -526,6 +527,11 @@ export const GlobalVideoCallProvider = ({ children }) => {
   }, [])
 
   const callActive = Boolean(isInCall && livekitToken)
+
+  useEffect(() => {
+    setAppInActiveCall(callActive)
+    return () => setAppInActiveCall(false)
+  }, [callActive])
 
   const isMobileDevice =
     typeof window !== "undefined" &&

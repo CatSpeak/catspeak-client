@@ -690,6 +690,11 @@ export default {
       takeoverConfirm: "Chia sẻ thay thế",
       takeoverMessage: "{{name}} đang chia sẻ màn hình. Bắt đầu chia sẻ màn hình mới sẽ dừng phần trình bày của {{name}}.",
       hostProtected: "Chủ phòng đang thuyết trình. Bạn không thể ghi đè màn hình của chủ phòng.",
+      presentingTitle: "Bạn đang chia sẻ màn hình",
+      presentingHint: "Bản xem trước được ẩn để tránh lặp màn hình và vệt chuột.",
+      showPreview: "Hiện xem trước",
+      hidePreview: "Ẩn xem trước",
+      stopSharing: "Dừng chia sẻ",
       picker: {
         title: "Chọn nội dung chia sẻ",
         description: "Chọn một màn hình hoặc một cửa sổ.",

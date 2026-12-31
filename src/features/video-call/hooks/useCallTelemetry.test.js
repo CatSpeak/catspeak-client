@@ -667,6 +667,41 @@ describe("extractRtcStatsSummary simulcast aggregation", () => {
     expect(snap1.pubIceType).toBe("direct_udp")
     expect(snap1.subIceType).toBe("direct_udp")
 
+    // Simultaneous outgoing 1920x1032 + incoming 1726x1080 screen share:
+    // screenSourceW must reflect the incoming remote track (1726), not local out (1920).
+    const dualShareStats = [
+      { id: "codec-vp8", type: "codec", mimeType: "video/VP8" },
+      {
+        id: "out-screen", type: "outbound-rtp", kind: "video", trackIdentifier: "ss-out-sid", codecId: "codec-vp8",
+        timestamp: 2000, bytesSent: 90000, framesSent: 10, frameWidth: 1920, frameHeight: 1032, framesPerSecond: 10,
+      },
+      {
+        id: "in-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "ss-in-sid", codecId: "codec-vp8",
+        timestamp: 2000, bytesReceived: 80000, framesDecoded: 10, frameWidth: 1726, frameHeight: 1080, framesPerSecond: 10,
+      },
+    ]
+    const dualShareRoom = {
+      engine: { pcManager: { publisher: { getStats: vi.fn(async () => makeStats(dualShareStats)) } } },
+      localParticipant: {
+        getTrackPublication: (src) => (src === "screen_share" ? { trackSid: "ss-out-sid", source: "screen_share" } : null),
+        videoTrackPublications: new Map([["ss-out-sid", { trackSid: "ss-out-sid", source: "screen_share" }]]),
+      },
+      remoteParticipants: new Map([
+        ["r1", {
+          trackPublications: new Map([
+            ["ss-in-sid", {
+              trackSid: "ss-in-sid", source: "screen_share", isSubscribed: true,
+              dimensions: { width: 1726, height: 1080 },
+            }],
+          ]),
+        }],
+      ]),
+    }
+    const dualSnap = await collectRoomStatsSnapshot(dualShareRoom, {})
+    expect(dualSnap.screenInW).toBe(1726)
+    expect(dualSnap.screenOutW).toBe(1920)
+    expect(dualSnap.screenSourceW).toBe(1726)
+
     // Both remote camera and remote screen share on single PC: no cross-contamination
     pubStats.push({
       id: "in-cam", type: "inbound-rtp", kind: "video", trackIdentifier: "cam-in-sid", codecId: "codec-h264",

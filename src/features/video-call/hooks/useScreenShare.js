@@ -172,6 +172,7 @@ export const useScreenShare = ({
         audio: requestAudio,
         resolution: profile.resolution,
         contentHint: profile.contentHint,
+        ...(!hasDesktopScreenPicker ? { selfBrowserSurface: "exclude" } : {}),
       }
       // livekit-client v2.18 LocalParticipant.ts:1089-1105 overrides VP9 screen
       // share scalabilityMode to 'L1T3' and forces contentHint='motion'. Use VP8
@@ -193,7 +194,7 @@ export const useScreenShare = ({
       }
       return { captureOptions, publishOptions }
     },
-    [screenShareVideoMode, participantCount],
+    [screenShareVideoMode, participantCount, hasDesktopScreenPicker],
   )
 
   const confirmScreenPicker = useCallback(

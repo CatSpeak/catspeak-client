@@ -86,6 +86,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 10 },
       contentHint: "detail",
+      selfBrowserSurface: "exclude",
     })
     expect(publishOptions.videoCodec).toBe("vp8")
     expect(publishOptions.backupCodec).toBe(false)
@@ -133,6 +134,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 20 },
       contentHint: "motion",
+      selfBrowserSurface: "exclude",
     })
     expect(videoPublish.videoCodec).toBe("vp8")
     expect(videoPublish.backupCodec).toBe(false)
@@ -210,6 +212,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 8 },
       contentHint: "detail",
+      selfBrowserSurface: "exclude",
     })
     expect(largeSlidesPublish.videoCodec).toBe("vp8")
     expect(largeSlidesPublish.backupCodec).toBe(false)
@@ -242,6 +245,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 15 },
       contentHint: "motion",
+      selfBrowserSurface: "exclude",
     })
     expect(largeVideoPublish.screenShareEncoding).toEqual({
       maxBitrate: 1_600_000,

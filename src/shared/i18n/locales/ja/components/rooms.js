@@ -694,6 +694,11 @@ export default {
       takeoverMessage:
         "{{name}}さんが画面を共有中です。新しい画面共有を開始すると{{name}}さんのプレゼンを停止します。",
       hostProtected: "ホストがプレゼン中です。参加者はホストのプレゼンを上書きできません。",
+      presentingTitle: "画面を共有中です",
+      presentingHint: "画面の多重表示やカーソル残像を防ぐため、プレビューを非表示にしています。",
+      showPreview: "プレビューを表示",
+      hidePreview: "プレビューを非表示",
+      stopSharing: "共有を停止",
       picker: {
         title: "共有する画面を選択",
         description: "画面またはウィンドウを1つ選択してください。",
