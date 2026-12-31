@@ -109,7 +109,14 @@ const ServerSpeakingPage = () => {
   )
   const failedCard = failed && (
     <section role="alert" className={`${PANEL} flex flex-col items-start gap-3 p-4`}>
-      <p className="text-sm">{serverErrorKind(failed.error) === "offline" ? x.serverOffline : x.serverFailed}</p>
+      <p className="text-sm">
+        {/* Quá 45 giây là AI chấm chậm chứ không phải mất mạng: server vẫn nhận, gửi lại lượt đó sẽ ghi đè. */}
+        {failed.error?.status === "TIMEOUT_ERROR"
+          ? x.serverSlow
+          : serverErrorKind(failed.error) === "offline"
+            ? x.serverOffline
+            : x.serverFailed}
+      </p>
       <button type="button" className={BTN_SECONDARY} onClick={failed.retry}>
         {x.retry}
       </button>

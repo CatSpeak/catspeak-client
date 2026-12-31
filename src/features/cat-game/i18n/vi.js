@@ -1218,6 +1218,7 @@ export default {
       },
       exercise: {
         serverOffline: "Mất kết nối mạng. Kiểm tra mạng rồi thử lại.",
+        serverSlow: "AI chấm lâu hơn bình thường nên chưa nhận được kết quả. Bấm Thử lại nhé.",
         serverFailed: "Server đang gặp lỗi, chưa lưu được. Thử lại sau giây lát.",
         draftQueued: "Mất mạng, đã lưu nháp: {n} câu đang chờ chấm. Bạn cứ làm tiếp, có mạng web sẽ tự gửi.",
         draftResumed: "Đã mở lại bài đang làm dở.",

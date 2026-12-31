@@ -1214,6 +1214,7 @@ export default {
       },
       exercise: {
         serverOffline: "网络已断开，请检查网络后重试。",
+        serverSlow: "AI 评分比平时慢，暂未收到结果。请点击重试。",
         serverFailed: "服务器出错，尚未保存。请稍后重试。",
         draftQueued: "网络已断开，已保存草稿：{n} 题等待批改。继续做题即可，联网后会自动发送。",
         draftResumed: "已恢复未完成的课程。",
