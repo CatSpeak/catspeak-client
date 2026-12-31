@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useCallback, useMemo, useState } from "react"
-import { ArrowDown, ArrowUp, UploadCloud } from "lucide-react"
+import { ArrowDown, ArrowUp, UploadCloud, Ban } from "lucide-react"
 import { AnimatePresence } from "framer-motion"
 import { FluentAnimation } from "@/shared/components/ui/animations"
 import { IconButton } from "@/shared/components/ui/buttons"
@@ -22,6 +22,7 @@ import ActiveCallBanner from "./call/ActiveCallBanner"
 import {
   useGetPinnedMessagesQuery,
   useGetConversationMembersQuery,
+  useUnblockConversationPeerMutation,
 } from "@/store/api/social/conversationsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import toast from "react-hot-toast"
@@ -110,6 +111,31 @@ const ChatArea = ({
     setIsUnreadBannerDismissed(false)
     setUnreadBadgeDirection("up")
   }
+
+  const [unblockPeer, { isLoading: isUnblocking }] =
+    useUnblockConversationPeerMutation()
+
+  const isBlockedByMe =
+    !conversation?.isGroup && Boolean(conversation?.isBlockedByMe)
+  const isBlockedByPeer =
+    !conversation?.isGroup && Boolean(conversation?.isBlockedByPeer)
+  const isBlocked = isBlockedByMe || isBlockedByPeer
+
+  const handleQuickUnblock = useCallback(async () => {
+    if (!effectiveConversationId || isUnblocking) return
+    try {
+      await unblockPeer(effectiveConversationId).unwrap()
+      toast.success(
+        t?.chat?.userPanel?.unblockSuccess || "Đã bỏ chặn người dùng",
+      )
+    } catch (err) {
+      toast.error(
+        err?.data?.message ||
+          t?.chat?.userPanel?.unblockFailed ||
+          "Không thể bỏ chặn người dùng",
+      )
+    }
+  }, [effectiveConversationId, isUnblocking, unblockPeer, t])
 
   // Fetch pinned messages to determine which messages in timeline are pinned
   const { data: rawPins = [] } = useGetPinnedMessagesQuery(
@@ -538,7 +564,7 @@ const ChatArea = ({
         onToggleInfo={onToggleInfo}
         onToggleSearch={onToggleSearch}
         onAddMembers={onAddMembers}
-        onStartCall={startCall}
+        onStartCall={isBlocked ? undefined : startCall}
         isSearchOpen={isSearchOpen}
         friendOnlineStatus={friendOnlineStatus}
       />
@@ -658,23 +684,48 @@ const ChatArea = ({
         </AnimatePresence>
       </div>
 
-      {/* ── Input ──────────────────────────────────── */}
-      <ChatInput
-        ref={chatInputRef}
-        disableDropZone={true}
-        value={inputValue}
-        onChange={onInputChange}
-        onSend={handleSendMessage}
-        onSendVoice={handleSendVoiceMessage}
-        onStartTyping={onStartTyping}
-        onStopTyping={onStopTyping}
-        replyingTo={replyingTo}
-        onCancelReply={onCancelReply}
-        disabled={isLoading}
-        conversationId={conversation?.id}
-        isGroup={conversation?.isGroup}
-        participants={conversation?.participants || []}
-      />
+      {/* ── Input (or Blocked Banner for 1-1 chats) ── */}
+      {isBlocked ? (
+        <div className="px-4 py-3.5 border-t border-border dark:border-[#3F3F3F] bg-gray-50 dark:bg-[#1E1E1E] flex flex-wrap items-center justify-center gap-3 text-sm shrink-0">
+          <div className="inline-flex items-center gap-2 text-[#606060] dark:text-[#AAAAAA]">
+            <Ban size={16} className="shrink-0 text-[#990011] dark:text-red-400" />
+            <span>
+              {isBlockedByMe
+                ? t?.chat?.userPanel?.youBlockedBanner ||
+                  "Bạn đã chặn người dùng này."
+                : t?.chat?.userPanel?.blockedByPeerBanner ||
+                  "Không thể gửi tin nhắn trong cuộc trò chuyện này."}
+            </span>
+          </div>
+          {isBlockedByMe && (
+            <button
+              type="button"
+              disabled={isUnblocking}
+              onClick={handleQuickUnblock}
+              className="rounded-full border border-[#990011] dark:border-red-400 px-3.5 py-1 text-xs font-semibold text-[#990011] dark:text-red-400 hover:bg-[#990011]/5 dark:hover:bg-red-400/10 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {t?.chat?.userPanel?.unblockUser || "Bỏ chặn"}
+            </button>
+          )}
+        </div>
+      ) : (
+        <ChatInput
+          ref={chatInputRef}
+          disableDropZone={true}
+          value={inputValue}
+          onChange={onInputChange}
+          onSend={handleSendMessage}
+          onSendVoice={handleSendVoiceMessage}
+          onStartTyping={onStartTyping}
+          onStopTyping={onStopTyping}
+          replyingTo={replyingTo}
+          onCancelReply={onCancelReply}
+          disabled={isLoading}
+          conversationId={conversation?.id}
+          isGroup={conversation?.isGroup}
+          participants={conversation?.participants || []}
+        />
+      )}
     </div>
   )
 }

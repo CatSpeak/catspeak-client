@@ -148,6 +148,8 @@ const MessageWidget = () => {
       participants: selected.participants || [],
       unreadCount: selected.unreadCount || 0,
       isMuted: Boolean(selected.isMuted),
+      isBlockedByMe: Boolean(selected.isBlockedByMe),
+      isBlockedByPeer: Boolean(selected.isBlockedByPeer),
       createdById: selected.createdById,
       friend: selected.friend,
       isGroup: selected.isGroup,

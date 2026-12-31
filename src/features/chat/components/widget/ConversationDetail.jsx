@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react"
-import { Loader2, ArrowUp, ArrowDown, UploadCloud } from "lucide-react"
+import { Loader2, ArrowUp, ArrowDown, UploadCloud, Ban } from "lucide-react"
+import { useUnblockConversationPeerMutation } from "@/store/api/social/conversationsApi"
+import toast from "react-hot-toast"
 import ChatBubble from "../messages/ChatBubble"
 import MediaUploadBubble from "../messages/MediaUploadBubble"
 import ChatInput from "../ChatInput"
@@ -71,6 +73,32 @@ const ConversationDetail = ({
     userTimeZone,
     unreadCountAtOpen,
   })
+
+  const [unblockPeer, { isLoading: isUnblocking }] =
+    useUnblockConversationPeerMutation()
+
+  const isBlockedByMe =
+    !conversation?.isGroup && Boolean(conversation?.isBlockedByMe)
+  const isBlockedByPeer =
+    !conversation?.isGroup && Boolean(conversation?.isBlockedByPeer)
+  const isBlocked = isBlockedByMe || isBlockedByPeer
+
+  const convId = conversation?.id
+  const handleQuickUnblock = useCallback(async () => {
+    if (!convId || isUnblocking) return
+    try {
+      await unblockPeer(convId).unwrap()
+      toast.success(
+        t?.chat?.userPanel?.unblockSuccess || "Đã bỏ chặn người dùng",
+      )
+    } catch (err) {
+      toast.error(
+        err?.data?.message ||
+          t?.chat?.userPanel?.unblockFailed ||
+          "Không thể bỏ chặn người dùng",
+      )
+    }
+  }, [convId, isUnblocking, unblockPeer, t])
 
   const unreadDividerItem = useMemo(
     () => groupedItems.find((item) => item.type === "unread-divider") || null,
@@ -333,30 +361,55 @@ const ConversationDetail = ({
         conversation={conversation}
       />
 
-      {/* ── Chat Input ─────────────────────────────────── */}
+      {/* ── Chat Input (or Blocked Banner for 1-1 chats) ── */}
       <div className="border-t border-border dark:border-[#3F3F3F]">
-        <ChatInput
-          ref={chatInputRef}
-          disableDropZone={true}
-          value={input}
-          compact={true}
-          onChange={(val) => {
-            if (typeof val === "string") {
-              onInputChange(val)
-            } else {
-              onInputChange(val?.target?.value ?? "")
-            }
-          }}
-          onSend={onSendMessage}
-          onSendVoice={onSendVoice}
-          onStartTyping={onStartTyping}
-          onStopTyping={onStopTyping}
-          replyingTo={replyingTo}
-          onCancelReply={onCancelReply}
-          disabled={isLoading}
-          conversationId={conversation?.id}
-          isGroup={conversation?.isGroup}
-        />
+        {isBlocked ? (
+          <div className="px-3 py-3 bg-gray-50 dark:bg-[#1E1E1E] flex flex-col items-center gap-2 text-center text-xs">
+            <div className="inline-flex items-center gap-1.5 text-[#606060] dark:text-[#AAAAAA]">
+              <Ban size={14} className="shrink-0 text-[#990011] dark:text-red-400" />
+              <span>
+                {isBlockedByMe
+                  ? t?.chat?.userPanel?.youBlockedBanner ||
+                    "Bạn đã chặn người dùng này."
+                  : t?.chat?.userPanel?.blockedByPeerBanner ||
+                    "Không thể gửi tin nhắn trong cuộc trò chuyện này."}
+              </span>
+            </div>
+            {isBlockedByMe && (
+              <button
+                type="button"
+                disabled={isUnblocking}
+                onClick={handleQuickUnblock}
+                className="rounded-full border border-[#990011] dark:border-red-400 px-3 py-1 text-[11px] font-semibold text-[#990011] dark:text-red-400 hover:bg-[#990011]/5 dark:hover:bg-red-400/10 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {t?.chat?.userPanel?.unblockUser || "Bỏ chặn"}
+              </button>
+            )}
+          </div>
+        ) : (
+          <ChatInput
+            ref={chatInputRef}
+            disableDropZone={true}
+            value={input}
+            compact={true}
+            onChange={(val) => {
+              if (typeof val === "string") {
+                onInputChange(val)
+              } else {
+                onInputChange(val?.target?.value ?? "")
+              }
+            }}
+            onSend={onSendMessage}
+            onSendVoice={onSendVoice}
+            onStartTyping={onStartTyping}
+            onStopTyping={onStopTyping}
+            replyingTo={replyingTo}
+            onCancelReply={onCancelReply}
+            disabled={isLoading}
+            conversationId={conversation?.id}
+            isGroup={conversation?.isGroup}
+          />
+        )}
       </div>
     </div>
   )

@@ -16,6 +16,8 @@ import {
   Bell,
   BellOff,
   Flag,
+  Ban,
+  ShieldCheck,
 } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
 import GroupAvatar from "./GroupAvatar"
@@ -27,6 +29,8 @@ import {
   useSetConversationMuteMutation,
   useClearConversationMutation,
   useReportConversationMutation,
+  useBlockConversationPeerMutation,
+  useUnblockConversationPeerMutation,
 } from "@/store/api/social/conversationsApi"
 import Avatar from "@/shared/components/ui/Avatar"
 import Modal from "@/shared/components/ui/Modal"
@@ -95,6 +99,10 @@ const ChatUserPanel = ({
     useClearConversationMutation()
   const [reportConversation, { isLoading: isReporting }] =
     useReportConversationMutation()
+  const [blockPeer, { isLoading: isBlocking }] =
+    useBlockConversationPeerMutation()
+  const [unblockPeer, { isLoading: isUnblocking }] =
+    useUnblockConversationPeerMutation()
   const avatarInputRef = useRef(null)
 
   const [currentView, setCurrentView] = useState(initialView || "main")
@@ -105,6 +113,8 @@ const ChatUserPanel = ({
   const [isShareContactOpen, setIsShareContactOpen] = useState(false)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false)
   const [isDeleteChatModalOpen, setIsDeleteChatModalOpen] = useState(false)
+  const [isBlockModalOpen, setIsBlockModalOpen] = useState(false)
+  const [isMuteModalOpen, setIsMuteModalOpen] = useState(false)
   const [transferTargetMember, setTransferTargetMember] = useState(null)
 
   // Sync when initialView changes externally (e.g. from ChatHeader search button)
@@ -123,6 +133,26 @@ const ChatUserPanel = ({
 
   const isGroup = Boolean(conversation?.isGroup)
   const isMuted = Boolean(conversation?.isMuted)
+  const mutedUntilUtc = conversation?.mutedUntilUtc || null
+  const isBlockedByMe = Boolean(conversation?.isBlockedByMe)
+
+  const muteSubtitle = useMemo(() => {
+    if (!isMuted) return null
+    if (!mutedUntilUtc) {
+      return t?.chat?.userPanel?.mutedForeverLabel || "Đang tắt thông báo"
+    }
+    const d = new Date(mutedUntilUtc)
+    if (Number.isNaN(d.getTime())) {
+      return t?.chat?.userPanel?.mutedForeverLabel || "Đang tắt thông báo"
+    }
+    const timeStr = d.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    return (
+      t?.chat?.userPanel?.mutedUntilLabel || "Đang tắt đến {{time}}"
+    ).replace("{{time}}", timeStr)
+  }, [isMuted, mutedUntilUtc, t])
 
   const { data: membersResponse = [] } = useGetConversationMembersQuery(
     conversation?.id,
@@ -240,20 +270,47 @@ const ChatUserPanel = ({
     }
   }
 
+  const convId = conversation?.id
+  const handleSelectMuteDuration = useCallback(
+    async (durationMinutes) => {
+      if (!convId || isTogglingMute) return
+      try {
+        await setConversationMute({
+          conversationId: convId,
+          isMuted: true,
+          durationMinutes,
+        }).unwrap()
+        setIsMuteModalOpen(false)
+        toast.success(
+          t?.chat?.userPanel?.mutedSuccess ||
+            "Đã tắt thông báo cuộc trò chuyện",
+        )
+      } catch (err) {
+        console.error("Failed to mute conversation:", err)
+        toast.error(
+          err?.data?.message ||
+            t?.chat?.userPanel?.muteFailed ||
+            "Không thể cập nhật cài đặt thông báo",
+        )
+      }
+    },
+    [convId, isTogglingMute, setConversationMute, t],
+  )
+
   const handleToggleMute = useCallback(async () => {
-    if (!conversation?.id || isTogglingMute) return
-    const nextMuted = !isMuted
+    if (!convId || isTogglingMute) return
+    if (!isMuted) {
+      setIsMuteModalOpen(true)
+      return
+    }
     try {
       await setConversationMute({
-        conversationId: conversation.id,
-        isMuted: nextMuted,
+        conversationId: convId,
+        isMuted: false,
       }).unwrap()
       toast.success(
-        nextMuted
-          ? t?.chat?.userPanel?.mutedSuccess ||
-              "Đã tắt thông báo cuộc trò chuyện"
-          : t?.chat?.userPanel?.unmutedSuccess ||
-              "Đã bật thông báo cuộc trò chuyện",
+        t?.chat?.userPanel?.unmutedSuccess ||
+          "Đã bật thông báo cuộc trò chuyện",
       )
     } catch (err) {
       console.error("Failed to toggle mute:", err)
@@ -263,7 +320,7 @@ const ChatUserPanel = ({
           "Không thể cập nhật cài đặt thông báo",
       )
     }
-  }, [conversation?.id, isTogglingMute, isMuted, setConversationMute, t])
+  }, [convId, isTogglingMute, isMuted, setConversationMute, t])
 
   const handleConfirmDeleteConversation = async () => {
     if (!conversation?.id || isClearingChat) return
@@ -299,6 +356,39 @@ const ChatUserPanel = ({
     }).unwrap()
   }
 
+  const handleConfirmBlock = async () => {
+    if (!conversation?.id || isBlocking) return
+    try {
+      await blockPeer(conversation.id).unwrap()
+      toast.success(t?.chat?.userPanel?.blockSuccess || "Đã chặn người dùng")
+      setIsBlockModalOpen(false)
+    } catch (err) {
+      console.error("Failed to block user:", err)
+      toast.error(
+        err?.data?.message ||
+          t?.chat?.userPanel?.blockFailed ||
+          "Không thể chặn người dùng",
+      )
+    }
+  }
+
+  const handleUnblock = useCallback(async () => {
+    if (!conversation?.id || isUnblocking) return
+    try {
+      await unblockPeer(conversation.id).unwrap()
+      toast.success(
+        t?.chat?.userPanel?.unblockSuccess || "Đã bỏ chặn người dùng",
+      )
+    } catch (err) {
+      console.error("Failed to unblock user:", err)
+      toast.error(
+        err?.data?.message ||
+          t?.chat?.userPanel?.unblockFailed ||
+          "Không thể bỏ chặn người dùng",
+      )
+    }
+  }, [conversation?.id, isUnblocking, unblockPeer, t])
+
   const navOptions = useMemo(() => {
     const options = []
 
@@ -327,6 +417,7 @@ const ChatUserPanel = ({
       title: isMuted
         ? t?.chat?.userPanel?.unmuteNotifications || "Bật thông báo"
         : t?.chat?.userPanel?.muteNotifications || "Tắt thông báo",
+      subtitle: muteSubtitle,
       hasChevron: false,
       onClick: handleToggleMute,
     })
@@ -362,8 +453,22 @@ const ChatUserPanel = ({
       onClick: () => setIsReportModalOpen(true),
     })
 
+    if (!isGroup && otherUser) {
+      options.push({
+        id: "block",
+        icon: isBlockedByMe ? ShieldCheck : Ban,
+        title: isBlockedByMe
+          ? t?.chat?.userPanel?.unblockUser || "Bỏ chặn"
+          : t?.chat?.userPanel?.blockUser || "Chặn người dùng",
+        hasChevron: false,
+        onClick: isBlockedByMe
+          ? handleUnblock
+          : () => setIsBlockModalOpen(true),
+      })
+    }
+
     return options
-  }, [isGroup, otherUser, isMuted, t, handleToggleMute])
+  }, [isGroup, otherUser, isMuted, muteSubtitle, isBlockedByMe, t, handleToggleMute, handleUnblock])
 
   if (!conversation) return null
 
@@ -606,7 +711,14 @@ const ChatUserPanel = ({
                     >
                       <div className="flex items-center gap-3.5 min-w-0 mr-2">
                         <Icon size={18} className="shrink-0 text-gray-700 dark:text-neutral-300" />
-                        <p className="truncate">{opt.title}</p>
+                        <div className="min-w-0">
+                          <p className="truncate">{opt.title}</p>
+                          {opt.subtitle && (
+                            <p className="truncate text-[11px] text-[#606060] dark:text-[#AAAAAA]">
+                              {opt.subtitle}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       {opt.hasChevron !== false && (
                         <ChevronRight size={18} className="shrink-0 text-gray-400" />
@@ -758,6 +870,105 @@ const ChatUserPanel = ({
         title={t?.chat?.userPanel?.reportTitle}
         question={t?.chat?.userPanel?.reportQuestion}
       />
+
+      {/* Mute Duration Modal (30m · 1h · 4h · Forever) */}
+      <Modal
+        open={isMuteModalOpen}
+        onClose={() => {
+          if (!isTogglingMute) setIsMuteModalOpen(false)
+        }}
+        title={
+          t?.chat?.userPanel?.muteModalTitle || "Tắt thông báo cuộc trò chuyện"
+        }
+        className="md:max-w-sm w-full"
+        bodyClassName="px-2 py-2"
+        footer={
+          <div className="flex justify-end px-4 pb-3">
+            <PillButton
+              variant="secondary"
+              size="sm"
+              disabled={isTogglingMute}
+              onClick={() => setIsMuteModalOpen(false)}
+            >
+              {t?.chat?.cancel || "Hủy"}
+            </PillButton>
+          </div>
+        }
+      >
+        <div className="flex flex-col">
+          {[
+            {
+              key: "30m",
+              minutes: 30,
+              label: t?.chat?.userPanel?.muteDuration30m || "Trong 30 phút",
+            },
+            {
+              key: "1h",
+              minutes: 60,
+              label: t?.chat?.userPanel?.muteDuration1h || "Trong 1 giờ",
+            },
+            {
+              key: "4h",
+              minutes: 240,
+              label: t?.chat?.userPanel?.muteDuration4h || "Trong 4 giờ",
+            },
+            {
+              key: "forever",
+              minutes: null,
+              label:
+                t?.chat?.userPanel?.muteDurationForever ||
+                "Cho đến khi tôi bật lại",
+            },
+          ].map((choice) => (
+            <button
+              key={choice.key}
+              type="button"
+              disabled={isTogglingMute}
+              onClick={() => handleSelectMuteDuration(choice.minutes)}
+              className="w-full flex items-center justify-between px-4 h-12 rounded-xl text-sm font-medium text-gray-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#272727] transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <span>{choice.label}</span>
+              <ChevronRight size={16} className="text-neutral-400" />
+            </button>
+          ))}
+        </div>
+      </Modal>
+
+      {/* Block 1-1 User Confirmation Modal */}
+      <Modal
+        open={isBlockModalOpen}
+        onClose={() => {
+          if (!isBlocking) setIsBlockModalOpen(false)
+        }}
+        title={t?.chat?.userPanel?.blockConfirmTitle || "Chặn người dùng này?"}
+        className="md:max-w-sm w-full"
+        bodyClassName="px-6 py-4"
+        footer={
+          <div className="flex justify-end gap-2.5 px-4 pb-3">
+            <PillButton
+              variant="secondary"
+              size="sm"
+              disabled={isBlocking}
+              onClick={() => setIsBlockModalOpen(false)}
+            >
+              {t?.chat?.cancel || "Hủy"}
+            </PillButton>
+            <PillButton
+              variant="primary"
+              size="sm"
+              loading={isBlocking}
+              onClick={handleConfirmBlock}
+            >
+              {t?.chat?.userPanel?.blockUser || "Chặn người dùng"}
+            </PillButton>
+          </div>
+        }
+      >
+        <p className="text-sm text-gray-600 dark:text-neutral-300 leading-relaxed">
+          {t?.chat?.userPanel?.blockConfirmDesc ||
+            "Hai bạn sẽ không thể nhắn tin, gọi điện 1–1 hoặc xem trang cá nhân của nhau. Nếu học chung nhóm lớp, tin nhắn trong nhóm vẫn hiển thị bình thường."}
+        </p>
+      </Modal>
 
       {/* Delete / Clear 1-1 Conversation Confirmation Modal */}
       <Modal

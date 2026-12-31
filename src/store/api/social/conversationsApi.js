@@ -528,25 +528,52 @@ export const conversationsApi = socialApi.injectEndpoints({
       invalidatesTags: ["Conversations"],
     }),
 
-    // PUT /api/chat/conversations/{conversationId}/mute — Mute or unmute notifications
+    // PUT /api/chat/conversations/{conversationId}/mute — Mute (optionally timed) or unmute notifications
     setConversationMute: builder.mutation({
-      query: ({ conversationId, isMuted }) => ({
+      query: ({ conversationId, isMuted, durationMinutes = null }) => ({
         url: `/chat/conversations/${conversationId}/mute`,
         method: "PUT",
-        body: { isMuted },
+        body: {
+          isMuted,
+          ...(isMuted && durationMinutes ? { durationMinutes } : {}),
+        },
       }),
-      async onQueryStarted({ conversationId, isMuted }, { dispatch, queryFulfilled }) {
+      async onQueryStarted(
+        { conversationId, isMuted, durationMinutes = null },
+        { dispatch, queryFulfilled },
+      ) {
+        const optimisticUntil =
+          isMuted && durationMinutes
+            ? new Date(Date.now() + durationMinutes * 60_000).toISOString()
+            : null
         const patchResult = dispatch(
           conversationsApi.util.updateQueryData("getConversations", undefined, (draft) => {
             const list = Array.isArray(draft) ? draft : draft?.data || []
             const target = list.find(
               (c) => String(c.conversationId ?? c.id) === String(conversationId),
             )
-            if (target) target.isMuted = isMuted
+            if (target) {
+              target.isMuted = isMuted
+              target.mutedUntilUtc = optimisticUntil
+            }
           }),
         )
         try {
-          await queryFulfilled
+          const { data } = await queryFulfilled
+          if (data && "mutedUntilUtc" in data) {
+            dispatch(
+              conversationsApi.util.updateQueryData("getConversations", undefined, (draft) => {
+                const list = Array.isArray(draft) ? draft : draft?.data || []
+                const target = list.find(
+                  (c) => String(c.conversationId ?? c.id) === String(conversationId),
+                )
+                if (target) {
+                  target.isMuted = Boolean(data.isMuted)
+                  target.mutedUntilUtc = data.mutedUntilUtc || null
+                }
+              }),
+            )
+          }
         } catch {
           patchResult.undo()
         }
@@ -574,6 +601,68 @@ export const conversationsApi = socialApi.injectEndpoints({
         method: "POST",
         body,
       }),
+    }),
+
+    // POST /api/chat/conversations/{conversationId}/block — Block 1-on-1 peer
+    blockConversationPeer: builder.mutation({
+      query: (conversationId) => ({
+        url: `/chat/conversations/${conversationId}/block`,
+        method: "POST",
+      }),
+      async onQueryStarted(conversationId, { dispatch, queryFulfilled }) {
+        const patchResult = dispatch(
+          conversationsApi.util.updateQueryData(
+            "getConversations",
+            undefined,
+            (draft) => {
+              const target = draft.find(
+                (c) =>
+                  Number(c.conversationId ?? c.id) === Number(conversationId),
+              )
+              if (target) {
+                target.isBlockedByMe = true
+              }
+            },
+          ),
+        )
+        try {
+          await queryFulfilled
+        } catch {
+          patchResult.undo()
+        }
+      },
+      invalidatesTags: ["Conversations", "Friendship", "Friend"],
+    }),
+
+    // DELETE /api/chat/conversations/{conversationId}/block — Unblock 1-on-1 peer
+    unblockConversationPeer: builder.mutation({
+      query: (conversationId) => ({
+        url: `/chat/conversations/${conversationId}/block`,
+        method: "DELETE",
+      }),
+      async onQueryStarted(conversationId, { dispatch, queryFulfilled }) {
+        const patchResult = dispatch(
+          conversationsApi.util.updateQueryData(
+            "getConversations",
+            undefined,
+            (draft) => {
+              const target = draft.find(
+                (c) =>
+                  Number(c.conversationId ?? c.id) === Number(conversationId),
+              )
+              if (target) {
+                target.isBlockedByMe = false
+              }
+            },
+          ),
+        )
+        try {
+          await queryFulfilled
+        } catch {
+          patchResult.undo()
+        }
+      },
+      invalidatesTags: ["Conversations", "Friendship", "Friend"],
     }),
   }),
 })
@@ -630,4 +719,6 @@ export const {
   useSetConversationMuteMutation,
   useClearConversationMutation,
   useReportConversationMutation,
+  useBlockConversationPeerMutation,
+  useUnblockConversationPeerMutation,
 } = conversationsApi
