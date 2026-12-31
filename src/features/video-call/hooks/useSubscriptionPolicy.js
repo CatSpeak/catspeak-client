@@ -87,10 +87,14 @@ export const useSubscriptionPolicy = ({
   raisedHandIds = null,
   isDataSaver = false,
   isInAppPiP = false,
+  isNativePiP = false,
   autoSpeakerDwellMs = AUTO_SPEAKER_DWELL_MS,
   enforceRoomSizeGuard = false,
 }) => {
   const [tabHiddenPaused, setTabHiddenPaused] = useState(false)
+  if (isNativePiP && tabHiddenPaused) {
+    setTabHiddenPaused(false)
+  }
   const [pausedState, setPausedState] = useState({
     ids: [],
     pauseReason: null,
@@ -149,6 +153,7 @@ export const useSubscriptionPolicy = ({
     raisedHandIds,
     isDataSaver,
     isInAppPiP,
+    isNativePiP,
     autoSpeakerDwellMs,
     enforceRoomSizeGuard,
   })
@@ -168,6 +173,7 @@ export const useSubscriptionPolicy = ({
       raisedHandIds,
       isDataSaver,
       isInAppPiP,
+      isNativePiP,
       autoSpeakerDwellMs,
       enforceRoomSizeGuard,
     }
@@ -186,6 +192,7 @@ export const useSubscriptionPolicy = ({
     raisedHandIds,
     isDataSaver,
     isInAppPiP,
+    isNativePiP,
     autoSpeakerDwellMs,
     enforceRoomSizeGuard,
   ])
@@ -736,6 +743,7 @@ export const useSubscriptionPolicy = ({
     raisedHandIds,
     isDataSaver,
     isInAppPiP,
+    isNativePiP,
     autoSpeakerDwellMs,
     enforceRoomSizeGuard,
     reconcileSubscriptions,
@@ -779,17 +787,34 @@ export const useSubscriptionPolicy = ({
       }
     }
 
+    const startHiddenTimer = () => {
+      clearHiddenTimer()
+      const delay =
+        typeof hiddenTabPauseMs === "number" && hiddenTabPauseMs >= 0
+          ? hiddenTabPauseMs
+          : 7000
+      hiddenTimerRef.current = setTimeout(() => {
+        hiddenTimerRef.current = null
+        setTabHiddenPaused(true)
+      }, delay)
+    }
+
+    // WHY (2026-12-31 / ADR-0025): Native Document PiP renders remote video
+    // live while the main meeting tab is backgrounded, so pause exemption must
+    // stay active until PiP closes.
+    if (isNativePiP) {
+      clearHiddenTimer()
+    } else if (document.visibilityState === "hidden") {
+      startHiddenTimer()
+    }
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        clearHiddenTimer()
-        const delay =
-          typeof hiddenTabPauseMs === "number" && hiddenTabPauseMs >= 0
-            ? hiddenTabPauseMs
-            : 7000
-        hiddenTimerRef.current = setTimeout(() => {
-          hiddenTimerRef.current = null
-          setTabHiddenPaused(true)
-        }, delay)
+        if (isNativePiP) {
+          clearHiddenTimer()
+          return
+        }
+        startHiddenTimer()
       } else {
         clearHiddenTimer()
         setTabHiddenPaused((prev) => (prev ? false : prev))
@@ -801,7 +826,7 @@ export const useSubscriptionPolicy = ({
       document.removeEventListener("visibilitychange", handleVisibilityChange)
       clearHiddenTimer()
     }
-  }, [hiddenTabPauseMs])
+  }, [hiddenTabPauseMs, isNativePiP])
 
   // Dev-only QA handle: __catspeakSimulateScenario("subscriber-bandwidth", bps)
   useEffect(() => {

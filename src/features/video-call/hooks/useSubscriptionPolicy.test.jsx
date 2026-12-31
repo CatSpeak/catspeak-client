@@ -1006,4 +1006,60 @@ describe("useSubscriptionPolicy", () => {
       TrackPublication.SubscriptionStatus.Unsubscribed,
     )
   })
+
+  it("exempts active native Document PiP from hidden-tab pause and starts timer when PiP closes while hidden", async () => {
+    vi.useFakeTimers()
+    const room = createFakeRoom()
+    const camPub = createVideoPub("TR_cam", Track.Source.Camera)
+    room.remoteParticipants.set("10", {
+      identity: "10",
+      trackPublications: new Map([["TR_cam", camPub]]),
+    })
+
+    const stateRef = { current: null }
+    function Harness({ isNativePiP }) {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        hiddenTabPauseMs: 7000,
+        isNativePiP,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness isNativePiP={true} />)
+    })
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      vi.advanceTimersByTime(10000)
+    })
+
+    expect(stateRef.current.tabHiddenPaused).toBe(false)
+    expect(camPub.subscriptionStatus).toBe(
+      TrackPublication.SubscriptionStatus.Subscribed,
+    )
+
+    // Closing native PiP while tab is still hidden starts the pause timer
+    await act(async () => {
+      root.render(<Harness isNativePiP={false} />)
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(false)
+
+    await act(async () => {
+      vi.advanceTimersByTime(7000)
+    })
+    expect(stateRef.current.tabHiddenPaused).toBe(true)
+    expect(camPub.setSubscribed).toHaveBeenCalledWith(false)
+  })
 })

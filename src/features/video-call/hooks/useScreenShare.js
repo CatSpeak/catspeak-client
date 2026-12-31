@@ -266,21 +266,67 @@ export const useScreenShare = ({
     !isSelfCoHost ||
     hasCoHostPermission(coHost, user?.accountId, CO_HOST_PERMISSIONS.SHARE_SCREEN)
 
-  const startScreenShare = useCallback(async () => {
-    setIsTogglingScreenShare(true)
-    try {
-      const { captureOptions, publishOptions } = buildScreenShareOptions(true)
-      const publication = await room.localParticipant.setScreenShareEnabled(
-        true,
-        captureOptions,
-        publishOptions,
-      )
-      return Boolean(publication)
-    } finally {
-      setIsTogglingScreenShare(false)
-      setShowTakeoverModal(false)
-    }
-  }, [buildScreenShareOptions, room])
+  const startScreenShare = useCallback(
+    async ({ onCaptureReady } = {}) => {
+      if (isStartingScreenShareRef.current) return false
+      isStartingScreenShareRef.current = true
+      setIsTogglingScreenShare(true)
+      try {
+        const { captureOptions, publishOptions } = buildScreenShareOptions(true)
+        const localParticipant = room?.localParticipant
+
+        if (
+          typeof localParticipant?.createScreenTracks === "function" &&
+          typeof localParticipant?.publishTrack === "function"
+        ) {
+          const localTracks =
+            await localParticipant.createScreenTracks(captureOptions)
+          if (!Array.isArray(localTracks) || localTracks.length === 0) {
+            return false
+          }
+
+          // WHY (2026-12-31 / ADR-0025): Open Document PiP immediately after
+          // OS source selection while transient user activation is still fresh
+          // and run WebRTC/SDP publishing in parallel.
+          try {
+            onCaptureReady?.()
+          } catch {
+            /* ignore */
+          }
+
+          try {
+            const published = await Promise.all(
+              localTracks.map((tr) =>
+                localParticipant.publishTrack(tr, publishOptions),
+              ),
+            )
+            return Boolean(published?.[0])
+          } catch (err) {
+            localTracks.forEach((tr) => {
+              try {
+                tr?.stop?.()
+              } catch {
+                /* ignore */
+              }
+            })
+            throw err
+          }
+        }
+
+        const publication = await localParticipant.setScreenShareEnabled(
+          true,
+          captureOptions,
+          publishOptions,
+        )
+        return Boolean(publication)
+      } finally {
+        isStartingScreenShareRef.current = false
+        setIsTogglingScreenShare(false)
+        setShowTakeoverModal(false)
+      }
+    },
+    [buildScreenShareOptions, room],
+  )
 
   const stopScreenShare = useCallback(async () => {
     setIsTogglingScreenShare(true)
@@ -301,72 +347,78 @@ export const useScreenShare = ({
   // Desktop opens the picker; the browser keeps its native getDisplayMedia
   // flow byte-for-byte. A desktop build without the bridge falls back to the
   // browser flow instead of opening an unusable modal.
-  const beginScreenShare = useCallback(async () => {
-    if (hasDesktopScreenPicker) {
-      openScreenPicker()
-      return false
-    }
+  const beginScreenShare = useCallback(
+    async (options) => {
+      if (hasDesktopScreenPicker) {
+        openScreenPicker()
+        return false
+      }
 
-    return await startScreenShare()
-  }, [hasDesktopScreenPicker, openScreenPicker, startScreenShare])
+      return await startScreenShare(options)
+    },
+    [hasDesktopScreenPicker, openScreenPicker, startScreenShare],
+  )
 
-  const toggleScreenShare = useCallback(async () => {
-    if (isTogglingScreenShare) return false
+  const toggleScreenShare = useCallback(
+    async (options) => {
+      if (isTogglingScreenShare) return false
 
-    // If local user is currently sharing, stop it directly
-    if (isScreenShareEnabled) {
-      await stopScreenShare()
-      return false
-    }
+      // If local user is currently sharing, stop it directly
+      if (isScreenShareEnabled) {
+        await stopScreenShare()
+        return false
+      }
 
-    // Ticket 05: self-share gate — host bypasses; co-host needs
-    // share_screen; students share by default while the student-share
-    // gate is open (host/co-host always bypass that gate).
-    if (!isHost && !canShareScreen) {
-      toast.error(
-        t?.rooms?.videoCall?.participantList?.shareDeniedNoPerm ||
-          "Bạn không có quyền chia sẻ màn hình."
-      )
-      return false
-    } else if (!isHost && !isSelfCoHost && !allowStudentShare) {
-      toast.error(
-        t?.rooms?.videoCall?.participantList?.studentShareBlocked ||
-          "Host đã tắt quyền chia sẻ màn hình của học viên."
-      )
-      return false
-    }
-
-    // If someone else is currently sharing screen
-    if (screenShareOn && !isLocalScreenShare) {
-      // Host Protection Rule: If presenter is the Room Creator / Host and local user is NOT the host, block takeover
-      if (isPresenterHost && !isHost) {
+      // Ticket 05: self-share gate — host bypasses; co-host needs
+      // share_screen; students share by default while the student-share
+      // gate is open (host/co-host always bypass that gate).
+      if (!isHost && !canShareScreen) {
         toast.error(
-          t?.rooms?.videoCall?.screenShare?.hostProtected ||
-            "Chủ phòng đang thuyết trình. Bạn không thể ghi đè màn hình của chủ phòng.",
+          t?.rooms?.videoCall?.participantList?.shareDeniedNoPerm ||
+            "Bạn không có quyền chia sẻ màn hình."
+        )
+        return false
+      } else if (!isHost && !isSelfCoHost && !allowStudentShare) {
+        toast.error(
+          t?.rooms?.videoCall?.participantList?.studentShareBlocked ||
+            "Host đã tắt quyền chia sẻ màn hình của học viên."
         )
         return false
       }
 
-      setShowTakeoverModal(true)
-      return false
-    }
+      // If someone else is currently sharing screen
+      if (screenShareOn && !isLocalScreenShare) {
+        // Host Protection Rule: If presenter is the Room Creator / Host and local user is NOT the host, block takeover
+        if (isPresenterHost && !isHost) {
+          toast.error(
+            t?.rooms?.videoCall?.screenShare?.hostProtected ||
+              "Chủ phòng đang thuyết trình. Bạn không thể ghi đè màn hình của chủ phòng.",
+          )
+          return false
+        }
 
-    // Otherwise, start screen share directly
-    return await beginScreenShare()
-  }, [
-    isTogglingScreenShare,
-    isScreenShareEnabled,
-    screenShareOn,
-    isLocalScreenShare,
-    isPresenterHost,
-    isHost,
-    isSelfCoHost,
-    canShareScreen,
-    allowStudentShare,
-    t,
-    stopScreenShare,
-    beginScreenShare,
-  ])
+        setShowTakeoverModal(true)
+        return false
+      }
+
+      // Otherwise, start screen share directly
+      return await beginScreenShare(options)
+    },
+    [
+      isTogglingScreenShare,
+      isScreenShareEnabled,
+      screenShareOn,
+      isLocalScreenShare,
+      isPresenterHost,
+      isHost,
+      isSelfCoHost,
+      canShareScreen,
+      allowStudentShare,
+      t,
+      stopScreenShare,
+      beginScreenShare,
+    ],
+  )
 
   return useMemo(
     () => ({

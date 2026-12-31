@@ -83,7 +83,6 @@ const VideoCallRoomContent = () => {
     handleSendMessage,
     isConnected,
     // PiP controls
-    enterPiP,
     exitPiP,
     isLocalScreenShare,
     // Room subtitles
@@ -178,43 +177,6 @@ const VideoCallRoomContent = () => {
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isHost, isBreakoutActive, t])
-
-  // ── Automatic Picture-in-Picture on browser tab switch (Google Meet style) ──
-  useEffect(() => {
-    if (!isConnected || !enterPiP) return
-    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
-      console.warn(
-        "[Auto-PiP] navigator.mediaSession not supported in this browser.",
-      )
-      return
-    }
-
-    try {
-      navigator.mediaSession.playbackState = "playing"
-      console.log(
-        "[Auto-PiP] Registered 'enterpictureinpicture' MediaSession action handler",
-      )
-      navigator.mediaSession.setActionHandler("enterpictureinpicture", () => {
-        console.log(
-          "[Auto-PiP] Browser fired 'enterpictureinpicture' action handler!",
-        )
-        enterPiP()
-      })
-    } catch (err) {
-      console.warn(
-        "[Auto-PiP] enterpictureinpicture action handler not supported:",
-        err,
-      )
-    }
-
-    return () => {
-      try {
-        navigator.mediaSession.setActionHandler("enterpictureinpicture", null)
-      } catch {
-        /* ignore unsupported action handler */
-      }
-    }
-  }, [isConnected, enterPiP])
 
   const isSidePanelOpen = activeSidePanel !== null
 

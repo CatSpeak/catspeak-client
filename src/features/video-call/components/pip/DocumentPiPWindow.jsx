@@ -5,8 +5,12 @@ import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCal
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getCommunityPath } from "@/shared/utils/navigation"
 import { getNavigate } from "@/features/video-call/hooks/useNavigateRef"
+import {
+  prepareDocumentPipWindow,
+  syncDocumentPipTheme,
+} from "@/features/video-call/utils/documentPipStyles"
 import { store } from "@store"
-import { setPipFallbackMode } from "@/store/slices/videoCallSlice"
+import { setPiP, setPipFallbackMode } from "@/store/slices/videoCallSlice"
 
 /**
  * Manages the native OS Document Picture-in-Picture window.
@@ -14,15 +18,20 @@ import { setPipFallbackMode } from "@/store/slices/videoCallSlice"
  */
 const DocumentPiPWindow = ({ children }) => {
   const [pipWindow, setPipWindow] = useState(null)
-  const { returnToCall } = useGlobalVideoCall()
+  const { returnToCall, exitPiP, dismissShareAutoPiP } = useGlobalVideoCall()
   const { t, language } = useLanguage()
   const tRef = useRef(t)
   const languageRef = useRef(language)
+  const actionsRef = useRef({ returnToCall, exitPiP, dismissShareAutoPiP })
 
   useEffect(() => {
     tRef.current = t
     languageRef.current = language
   }, [t, language])
+
+  useEffect(() => {
+    actionsRef.current = { returnToCall, exitPiP, dismissShareAutoPiP }
+  }, [returnToCall, exitPiP, dismissShareAutoPiP])
 
   useEffect(() => {
     let activePipWindow = null
@@ -51,63 +60,49 @@ const DocumentPiPWindow = ({ children }) => {
           window.__activePipWindow = newPipWindow
         }
 
-        if (!newPipWindow) {
+        if (!newPipWindow || newPipWindow.closed) {
           // Never leave the user in an invisible PiP state.
+          window.__activePipWindow = null
+          window.__pipWindow = null
           store.dispatch(setPipFallbackMode(true))
           return
         }
 
-        if (!isMounted && !store.getState().videoCall.isPiP) {
+        if (!isMounted && !store.getState().videoCall?.isPiP) {
           newPipWindow.close()
           window.__activePipWindow = null
+          window.__pipWindow = null
           return
         }
 
         openedAt = Date.now()
 
-        // Copy styles from main document to PiP document using cloneNode
-        const styleElements = document.querySelectorAll(
-          'link[rel="stylesheet"], style',
-        )
-        styleElements.forEach((el) => {
-          try {
-            newPipWindow.document.head.appendChild(el.cloneNode(true))
-          } catch (e) {
-            console.warn("Failed to copy style element to PiP window:", e)
-          }
+        prepareDocumentPipWindow(newPipWindow)
+
+        themeObserver = new MutationObserver(() => {
+          syncDocumentPipTheme(newPipWindow)
         })
-
-        // Copy tailwind dark mode classes or other classes on body/html
-        const syncTheme = () => {
-          if (!newPipWindow || newPipWindow.closed) return
-  
-          newPipWindow.document.documentElement.className = document.documentElement.className
-          newPipWindow.document.documentElement.style.colorScheme =
-            document.documentElement.style.colorScheme
-          newPipWindow.document.body.className = document.body.className
-          const isDark = document.documentElement.classList.contains("dark")
-          newPipWindow.document.body.style.backgroundColor = isDark
-            ? "#1A1A1A"
-            : "#FFFFFF"
-        }
-        syncTheme()
-
-        themeObserver = new MutationObserver(syncTheme)
         themeObserver.observe(document.documentElement, {
           attributes: true,
           attributeFilter: ["class", "style"],
         })
 
-
-
         // Listen for user closing the OS window
         const handlePageHide = () => {
           if (!isMounted) return
-          // A window that dies right after opening means the browser/WebView
-          // refused Document PiP. Do not silently return to the call page —
-          // surface the in-app widget and leave /meet if we are still there.
+          const trigger = store.getState().videoCall?.pipTrigger ?? "manual"
           const livedMs = Date.now() - openedAt
           if (livedMs < 500) {
+            if (trigger === "auto-tab" || trigger === "auto-share") {
+              // WHY (2026-12-31 / ADR-0025): Browser-rejected auto-PiP resets silently
+              // without forcing the in-app fallback, navigating off /meet/, or toasting.
+              store.dispatch(setPiP(false))
+              window.__activePipWindow = null
+              window.__pipWindow = null
+              return
+            }
+            // A manual window that dies right after opening means the browser/WebView
+            // refused Document PiP. Surface the in-app widget and leave /meet.
             store.dispatch(setPipFallbackMode(true))
             window.__activePipWindow = null
             window.__pipWindow = null
@@ -122,8 +117,18 @@ const DocumentPiPWindow = ({ children }) => {
             )
             return
           }
-          // If the user manually closes the window from OS (X button), return them to call
-          returnToCall()
+
+          if (trigger === "auto-share") {
+            actionsRef.current.dismissShareAutoPiP?.()
+          }
+          if (
+            window.location.pathname.includes("/meet/") &&
+            typeof actionsRef.current.exitPiP === "function"
+          ) {
+            actionsRef.current.exitPiP()
+          } else {
+            actionsRef.current.returnToCall?.()
+          }
         }
         newPipWindow.addEventListener("pagehide", handlePageHide)
 
@@ -131,6 +136,8 @@ const DocumentPiPWindow = ({ children }) => {
         setPipWindow(newPipWindow)
       } catch (err) {
         console.error("Failed to open Document PiP window:", err)
+        window.__activePipWindow = null
+        window.__pipWindow = null
         // Document PiP blocked/failed → switch to the in-app floating widget.
         store.dispatch(setPipFallbackMode(true))
       }
@@ -141,11 +148,11 @@ const DocumentPiPWindow = ({ children }) => {
     return () => {
       isMounted = false
       themeObserver?.disconnect()
-      
+
       // Check current Redux state to see if we actually want to exit PiP
       // This prevents React 18 StrictMode from instantly closing the window on remount
-      const isPiPActive = store.getState().videoCall.isPiP
-      
+      const isPiPActive = store.getState().videoCall?.isPiP
+
       if (!isPiPActive) {
         if (window.documentPictureInPicture?.window) {
           window.documentPictureInPicture.window.close()
@@ -153,9 +160,10 @@ const DocumentPiPWindow = ({ children }) => {
           activePipWindow.close()
         }
         window.__activePipWindow = null
+        window.__pipWindow = null
       }
     }
-  }, [returnToCall])
+  }, [])
 
   if (!pipWindow) return null
 

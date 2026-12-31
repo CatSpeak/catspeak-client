@@ -109,6 +109,7 @@ import {
 import { isAuthorizedModerationSender } from "@/features/video-call/utils/moderationAuth"
 import { buildRoomOptions } from "@/features/video-call/utils/roomOptions"
 import { formatScreenShareTakeoverMessage } from "@/features/video-call/utils/screenShareTakeover"
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge"
 import {
   LAYOUT_MODES,
   readLayoutSettingsFromStorage,
@@ -227,6 +228,8 @@ const GlobalCallContent = ({
   setReceiveSystemMsgs,
   joinLeaveSound,
   setJoinLeaveSound,
+  autoPiP = true,
+  setAutoPiP,
   panelState,
   speakingAssistantEnabled,
   setSpeakingAssistantEnabled,
@@ -240,8 +243,15 @@ const GlobalCallContent = ({
 }) => {
   const { t, language } = useLanguage()
   const dispatch = useDispatch()
-  const { isInCall, isPiP, callInfo, isBreakoutActive, parentSessionId } =
-    useSelector((s) => s.videoCall)
+  const {
+    isInCall,
+    isPiP,
+    pipFallbackMode,
+    pipTrigger,
+    callInfo,
+    isBreakoutActive,
+    parentSessionId,
+  } = useSelector((s) => s.videoCall)
   const { roomData, user } = callInfo ?? {}
   // Class rooms keep "class-{id}" as the URL roomId but carry the numeric
   // cath-api room id separately (callInfo.apiRoomId). Every room-governance
@@ -1121,6 +1131,7 @@ const GlobalCallContent = ({
     raisedHandIds,
     isDataSaver,
     isInAppPiP: Boolean(isPiP),
+    isNativePiP: Boolean(isPiP && !pipFallbackMode),
     enforceRoomSizeGuard: true,
   })
 
@@ -1718,6 +1729,14 @@ const GlobalCallContent = ({
     panelState,
   })
 
+  const shareAutoPipDismissedRef = useRef(false)
+  const dismissShareAutoPiP = useCallback(() => {
+    shareAutoPipDismissedRef.current = true
+  }, [])
+  const clearShareAutoPiP = useCallback(() => {
+    shareAutoPipDismissedRef.current = false
+  }, [])
+
   // ── Action handlers ──
   const actions = useCallActions({
     t,
@@ -1730,7 +1749,123 @@ const GlobalCallContent = ({
     screenShareState,
     chatSend,
     setActiveSidePanel: panelState.setActiveSidePanel,
+    autoPiP,
+    pipTrigger,
+    onDismissShareAutoPiP: dismissShareAutoPiP,
+    onClearShareAutoPiP: clearShareAutoPiP,
   })
+
+  const { enterPiP, exitPiP } = actions
+  const isPiPRef = useRef(isPiP)
+  isPiPRef.current = isPiP
+  const isLocalScreenShareRef = useRef(screenShareState.isLocalScreenShare)
+  isLocalScreenShareRef.current = screenShareState.isLocalScreenShare
+
+  // Sync MediaSession metadata & hardware state cleanly without dummy tracks
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return undefined
+    }
+
+    const ms = navigator.mediaSession
+    try {
+      ms.playbackState = isConnected ? "playing" : "none"
+    } catch {
+      /* ignore */
+    }
+
+    if (isConnected && typeof MediaMetadata === "function") {
+      try {
+        ms.metadata = new MediaMetadata({
+          title: roomData?.name || callInfo?.session?.name || "CatSpeak Meeting",
+          artist: "CatSpeak",
+        })
+      } catch {
+        /* ignore */
+      }
+    }
+
+    try {
+      ms.setMicrophoneActive?.(Boolean(videoCallState.micOn))
+    } catch {
+      /* ignore */
+    }
+    try {
+      ms.setCameraActive?.(Boolean(videoCallState.cameraOn))
+    } catch {
+      /* ignore */
+    }
+
+    return () => {
+      try {
+        ms.playbackState = "none"
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [
+    isConnected,
+    roomData?.name,
+    callInfo?.session?.name,
+    videoCallState.micOn,
+    videoCallState.cameraOn,
+  ])
+
+  // Browser-compliant tab-switch Automatic Picture-in-Picture
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return undefined
+    }
+
+    const ms = navigator.mediaSession
+    if (!isConnected || !autoPiP || isCatspeakDesktop()) {
+      try {
+        ms.setActionHandler("enterpictureinpicture", null)
+      } catch {
+        /* ignore unsupported action handler */
+      }
+      return undefined
+    }
+
+    try {
+      ms.setActionHandler("enterpictureinpicture", () => {
+        if (isPiPRef.current) return
+        if (isLocalScreenShareRef.current && shareAutoPipDismissedRef.current) {
+          return
+        }
+        enterPiP(undefined, { silent: true, trigger: "auto-tab" })
+      })
+    } catch {
+      /* ignore unsupported action handler */
+    }
+
+    return () => {
+      try {
+        ms.setActionHandler("enterpictureinpicture", null)
+      } catch {
+        /* ignore unsupported action handler */
+      }
+    }
+  }, [isConnected, autoPiP, enterPiP])
+
+  // Auto-close tab-switch PiP when returning to the visible meeting tab
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        isPiP &&
+        pipTrigger === "auto-tab" &&
+        !pipFallbackMode
+      ) {
+        exitPiP()
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
+  }, [isPiP, pipTrigger, pipFallbackMode, exitPiP])
 
   const [showLeaveModal, setShowLeaveModal] = useState(false)
   const [showWatchTogether, setShowWatchTogether] = useState(false)
@@ -2163,6 +2298,10 @@ const GlobalCallContent = ({
       // Call lifecycle
       isInCall,
       isPiP,
+      pipTrigger,
+      autoPiP,
+      setAutoPiP,
+      dismissShareAutoPiP,
       enterPiP: actions.enterPiP,
       exitPiP: actions.exitPiP,
       returnToCall: actions.returnToCall,
@@ -2391,6 +2530,10 @@ const GlobalCallContent = ({
     [
       isInCall,
       isPiP,
+      pipTrigger,
+      autoPiP,
+      setAutoPiP,
+      dismissShareAutoPiP,
       showLeaveModal,
       isConnected,
       currentRoomId,
@@ -2764,7 +2907,10 @@ const GlobalCallContent = ({
       <ConfirmationModal
         open={screenShareState.showTakeoverModal}
         onClose={() => screenShareState.setShowTakeoverModal(false)}
-        onConfirm={screenShareState.confirmTakeoverScreenShare}
+        onConfirm={
+          actions.handleConfirmTakeoverScreenShare ||
+          screenShareState.confirmTakeoverScreenShare
+        }
         title={
           t.rooms?.videoCall?.screenShare?.takeoverTitle ||
           "Chia sẻ màn hình thay thế?"

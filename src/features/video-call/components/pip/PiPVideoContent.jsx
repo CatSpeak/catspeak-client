@@ -14,7 +14,7 @@ import {
 
 // ─── Dominant Speaker Video ─────────────────────────────────────────────────
 
-const DominantVideo = ({ participant }) => {
+const DominantVideo = ({ participant, isLocalScreenShare = false }) => {
   const videoRef = useRef(null)
   const isSpeaking = useIsSpeaking(participant)
   const { t } = useLanguage()
@@ -91,6 +91,15 @@ const DominantVideo = ({ participant }) => {
         </div>
       )}
 
+      {isLocalScreenShare && isLocal && (
+        <div className="absolute top-2 left-2 z-20 pointer-events-none inline-flex items-center gap-1 rounded-full bg-neutral-950/85 text-white border border-white/15 px-2 py-0.5 text-[11px] font-medium shadow-sm">
+          <MonitorUp size={12} />
+          <span>
+            {t?.rooms?.videoCall?.screenShare?.pipSharingBadge || "Đang chia sẻ"}
+          </span>
+        </div>
+      )}
+
       {/* Bottom Controls Overlay */}
       <div className={getVideoTileOverlayBarClass()}>
         {/* Status icons and Name */}
@@ -137,14 +146,19 @@ const DominantVideo = ({ participant }) => {
 
 const ScreenShareVideo = ({ trackRef }) => {
   const videoRef = useRef(null)
+  const isLocal = Boolean(trackRef?.participant?.isLocal)
 
   useEffect(() => {
     const el = videoRef.current
     const track = trackRef?.publication?.track
-    if (!el || !track) return
+    // WHY (2026-12-31 / ROOM-02): Belt-and-suspenders guard so local screen-share
+    // tracks can never attach inside the Floating Call Window.
+    if (!el || !track || isLocal) return
     track.attach(el)
     return () => track.detach(el)
-  }, [trackRef?.publication?.track])
+  }, [trackRef?.publication?.track, isLocal])
+
+  if (isLocal) return null
 
   return (
     <>
@@ -176,13 +190,22 @@ const ScreenShareVideo = ({ trackRef }) => {
  *
  * Priority: screen share → dominant speaker → avatar fallback
  */
-const PiPVideoContent = ({ activeScreenShare, dominant }) => {
+const PiPVideoContent = ({
+  activeScreenShare,
+  dominant,
+  isLocalScreenShare = false,
+}) => {
   if (activeScreenShare) {
     return <ScreenShareVideo trackRef={activeScreenShare} />
   }
 
   if (dominant) {
-    return <DominantVideo participant={dominant} />
+    return (
+      <DominantVideo
+        participant={dominant}
+        isLocalScreenShare={isLocalScreenShare}
+      />
+    )
   }
 
   const theme = getParticipantTheme("", "?")

@@ -20,14 +20,24 @@ export const getNavigate = () => navigateRef.current
 export const getLocation = () => locationRef.current
 
 /**
- * Subscribe to router location updates for components rendered outside the
- * RouterProvider (e.g. CompletionReviewPrompt). Returns an unsubscribe fn.
+ * Subscribe to router location updates (and browser popstate) for components
+ * rendered outside the RouterProvider. Returns an unsubscribe fn.
  */
-export const subscribeToLocation = (listener) => {
+export const subscribeLocation = (listener) => {
   if (typeof listener !== "function") return () => {}
   locationListeners.add(listener)
+  if (typeof window !== "undefined") {
+    const onPopState = () => listener(locationRef.current)
+    window.addEventListener("popstate", onPopState)
+    return () => {
+      locationListeners.delete(listener)
+      window.removeEventListener("popstate", onPopState)
+    }
+  }
   return () => locationListeners.delete(listener)
 }
+
+export const subscribeToLocation = subscribeLocation
 
 const notifyLocationListeners = () => {
   for (const listener of locationListeners) {
