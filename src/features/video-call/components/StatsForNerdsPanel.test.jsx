@@ -481,4 +481,70 @@ describe("StatsForNerdsPanel & NetworkStatusPopover", () => {
       container.querySelector('[data-testid="stats-row-platform"]').textContent,
     ).toContain("desktop")
   })
+
+  it("maps remote screen share and matching ICE types on a single PeerConnection", async () => {
+    let call = 0
+    const pubGetStats = vi.fn(async () => {
+      call += 1
+      const ts = call * 1000
+      return new Map([
+        ["lc", { id: "lc", type: "local-candidate", candidateType: "host", protocol: "udp" }],
+        ["pair", { id: "pair", type: "candidate-pair", nominated: true, state: "succeeded", localCandidateId: "lc", currentRoundTripTime: 0.015 }],
+        ["codec-vp8", { id: "codec-vp8", type: "codec", mimeType: "video/VP8" }],
+        ["in-screen", {
+          id: "in-screen",
+          type: "inbound-rtp",
+          kind: "video",
+          trackIdentifier: "single-pc-screen",
+          codecId: "codec-vp8",
+          timestamp: ts,
+          bytesReceived: call * 100000,
+          framesDecoded: call * 10,
+          framesPerSecond: 10,
+          frameWidth: 1920,
+          frameHeight: 1080,
+        }],
+      ])
+    })
+
+    harness.context = {
+      ...harness.context,
+      lkRoom: {
+        engine: { pcManager: { publisher: { getStats: pubGetStats } } },
+        localParticipant: { getTrackPublication: () => null, videoTrackPublications: new Map() },
+        remoteParticipants: new Map([
+          ["r-screen", {
+            trackPublications: new Map([
+              ["single-pc-screen", {
+                trackSid: "single-pc-screen",
+                source: "screen_share",
+                kind: "video",
+                isSubscribed: true,
+                dimensions: { width: 1920, height: 1080 },
+              }],
+            ]),
+          }],
+        ]),
+      },
+    }
+
+    renderPopover()
+    await act(async () => {
+      container.querySelector('[data-testid="network-status-trigger"]').click()
+    })
+    await act(async () => {
+      container.querySelector('[data-testid="stats-for-nerds-toggle"]').click()
+    })
+    await flushMicrotasks()
+
+    const panel = container.querySelector('[data-testid="stats-for-nerds-panel"]')
+    const rowText = (key) =>
+      panel.querySelector(`[data-testid="stats-row-${key}"]`)?.textContent || ""
+
+    expect(rowText("recvScreen")).toContain("1920×1080")
+    expect(rowText("recvScreen")).toContain("10 fps")
+    expect(rowText("recvCam")).toContain("—")
+    expect(rowText("ice")).toContain("pub direct_udp / sub direct_udp")
+    expect(rowText("codec")).toContain("vp8")
+  })
 })

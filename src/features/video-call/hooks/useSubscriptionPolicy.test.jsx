@@ -206,7 +206,8 @@ describe("useSubscriptionPolicy", () => {
     const camPub = createVideoPub("TR_cam", Track.Source.Camera)
     const ssPub = createVideoPub("TR_ss", Track.Source.ScreenShare)
     camPub.videoQuality = VideoQuality.LOW
-    ssPub.videoQuality = undefined
+    // Keep ssPub.videoQuality at VideoQuality.HIGH (matches livekit-client@2.26.3
+    // getter default when requestedMaxQuality is unset).
     room.remoteParticipants.set("presenter", {
       identity: "presenter",
       trackPublications: new Map([
@@ -231,7 +232,82 @@ describe("useSubscriptionPolicy", () => {
 
     expect(ssPub.setVideoQuality).toHaveBeenCalledWith(VideoQuality.HIGH)
     expect(ssPub.setVideoQuality).not.toHaveBeenCalledWith(undefined)
+    expect(ssPub.setVideoQuality).toHaveBeenCalledTimes(1)
     expect(camPub.setVideoQuality).toHaveBeenCalledWith(undefined)
+
+    // Re-reconciling unrelated state should not redundantly re-pin HIGH
+    room.activeSpeakers = [{ identity: "presenter", isLocal: false }]
+    await act(async () => {
+      room.emit(RoomEvent.ActiveSpeakersChanged)
+    })
+    expect(ssPub.setVideoQuality).toHaveBeenCalledTimes(1)
+  })
+
+  it("re-pins screen share HIGH across HIGH->LOW->HIGH and Unsubscribed->Subscribed even when getter reports HIGH", async () => {
+    const room = createFakeRoom()
+    const ssPub = createVideoPub("TR_ss", Track.Source.ScreenShare)
+    // Simulate real livekit-client getter returning VideoQuality.HIGH when unset
+    let requestedQuality
+    Object.defineProperty(ssPub, "videoQuality", {
+      configurable: true,
+      get: () => requestedQuality ?? VideoQuality.HIGH,
+      set: (v) => {
+        requestedQuality = v
+      },
+    })
+    ssPub.setVideoQuality = vi.fn((q) => {
+      requestedQuality = q
+    })
+    room.remoteParticipants.set("presenter", {
+      identity: "presenter",
+      trackPublications: new Map([["TR_ss", ssPub]]),
+    })
+
+    function Harness() {
+      useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+    expect(ssPub.setVideoQuality).toHaveBeenLastCalledWith(VideoQuality.HIGH)
+    expect(ssPub.setVideoQuality).toHaveBeenCalledTimes(1)
+
+    room.localParticipant.connectionQuality = "poor"
+    await act(async () => {
+      room.emit(RoomEvent.ConnectionQualityChanged, "poor", room.localParticipant)
+    })
+    expect(ssPub.setVideoQuality).toHaveBeenLastCalledWith(VideoQuality.LOW)
+    expect(ssPub.setVideoQuality).toHaveBeenCalledTimes(2)
+
+    room.localParticipant.connectionQuality = "excellent"
+    await act(async () => {
+      room.emit(RoomEvent.ConnectionQualityChanged, "excellent", room.localParticipant)
+    })
+    expect(ssPub.setVideoQuality).toHaveBeenLastCalledWith(VideoQuality.HIGH)
+    expect(ssPub.setVideoQuality).toHaveBeenCalledTimes(3)
+
+    // LOST unsubscribes and clears applied quality so re-subscribing re-pins HIGH
+    room.localParticipant.connectionQuality = "lost"
+    await act(async () => {
+      room.emit(RoomEvent.ConnectionQualityChanged, "lost", room.localParticipant)
+    })
+    expect(ssPub.setSubscribed).toHaveBeenLastCalledWith(false)
+    requestedQuality = undefined
+
+    room.localParticipant.connectionQuality = "excellent"
+    await act(async () => {
+      room.emit(RoomEvent.ConnectionQualityChanged, "excellent", room.localParticipant)
+    })
+    expect(ssPub.setSubscribed).toHaveBeenLastCalledWith(true)
+    expect(ssPub.setVideoQuality).toHaveBeenLastCalledWith(VideoQuality.HIGH)
+    expect(ssPub.setVideoQuality).toHaveBeenCalledTimes(4)
   })
 
   it("POOR during screen share pauses PiP cameras and steps screen share to LOW (540p); LOST pauses all video", async () => {

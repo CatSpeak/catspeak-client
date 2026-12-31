@@ -100,6 +100,7 @@ export const useSubscriptionPolicy = ({
   // Stored in a ref so telemetry reads it without re-rendering.
   const subscriberPausedCountRef = useRef(0)
   const lastSignatureRef = useRef({ room: null, signature: null })
+  const appliedQualityBySidRef = useRef(new Map())
   const speakerDwellRef = useRef(new Map())
   const dwellTimerRef = useRef(null)
   const dwellBypassSignatureRef = useRef(false)
@@ -250,6 +251,7 @@ export const useSubscriptionPolicy = ({
     if (!activeRoom) {
       clearResumeWaves()
       lastSignatureRef.current = { room: null, signature: null }
+      appliedQualityBySidRef.current.clear()
       subscriberPausedCountRef.current = 0
       speakerDwellRef.current.clear()
       if (dwellTimerRef.current !== null) {
@@ -364,9 +366,13 @@ export const useSubscriptionPolicy = ({
     ) {
       return
     }
+    if (last.room !== activeRoom) {
+      appliedQualityBySidRef.current.clear()
+    }
     lastSignatureRef.current = { room: activeRoom, signature }
 
     if (activeTabHiddenPaused) {
+      appliedQualityBySidRef.current.clear()
       let pausedCount = 0
       const nextPausedCameraIds = []
       publicationBySid.forEach((publication, trackSid) => {
@@ -549,6 +555,12 @@ export const useSubscriptionPolicy = ({
       }
     }
 
+    appliedQualityBySidRef.current.forEach((_val, sid) => {
+      if (!publicationBySid.has(sid)) {
+        appliedQualityBySidRef.current.delete(sid)
+      }
+    })
+
     let policyPausedCount = 0
     const nextPausedCameraIds = []
     let networkPausedAnyCamera = false
@@ -574,20 +586,37 @@ export const useSubscriptionPolicy = ({
 
       if (effectiveSubscribed === isUnsubscribed) {
         publication.setSubscribed(effectiveSubscribed)
+        if (effectiveSubscribed) {
+          appliedQualityBySidRef.current.delete(decision.trackSid)
+        }
       }
 
-      if (!effectiveSubscribed) return
+      if (!effectiveSubscribed) {
+        appliedQualityBySidRef.current.delete(decision.trackSid)
+        return
+      }
 
       const quality = VIDEO_QUALITY_VALUES[decision.quality]
-      if (quality !== undefined) {
-        // Explicitly pin resolved qualities (including HIGH for the healthy
-        // 2-layer VP8 screen share on HiDPI displays) instead of resetting to
-        // adaptive.
-        if (publication.videoQuality !== quality) {
-          publication.setVideoQuality(quality)
+      if (typeof publication.setVideoQuality === "function") {
+        const appliedMap = appliedQualityBySidRef.current
+        const hasApplied = appliedMap.has(decision.trackSid)
+        const prevApplied = appliedMap.get(decision.trackSid)
+        if (quality !== undefined) {
+          // Explicitly pin resolved qualities (including HIGH for the healthy
+          // 2-layer VP8 screen share on HiDPI displays). Do not gate on
+          // `publication.videoQuality !== quality` because livekit-client's
+          // getter defaults to VideoQuality.HIGH when requestedMaxQuality is unset.
+          if (!hasApplied || prevApplied !== quality) {
+            publication.setVideoQuality(quality)
+            appliedMap.set(decision.trackSid, quality)
+          }
+        } else if (
+          (hasApplied && prevApplied !== undefined) ||
+          (!hasApplied && publication.videoQuality !== VideoQuality.HIGH)
+        ) {
+          publication.setVideoQuality(undefined)
+          appliedMap.set(decision.trackSid, undefined)
         }
-      } else if (publication.videoQuality !== VideoQuality.HIGH) {
-        publication.setVideoQuality(undefined)
       }
     })
     subscriberPausedCountRef.current = policyPausedCount
