@@ -28,7 +28,8 @@ import {
   Gamepad2,
   Dumbbell,
   ShoppingBag,
-  UserRound,
+  IdCard,
+  PawPrint,
   Cat,
   ShieldCheck,
 } from "lucide-react"
@@ -67,7 +68,7 @@ const gameNavItems = [
   { 
     key: "gameHome", 
     path: "/game/home", 
-    icon: Home, 
+    icon: PawPrint, 
     excludeLangs: GAME_EXCLUDE_LANGS 
   },
   {
@@ -107,7 +108,7 @@ const gameNavItems = [
   {
     key: "gameProfile",
     path: "/game/profile",
-    icon: UserRound,
+    icon: IdCard,
     excludeLangs: GAME_EXCLUDE_LANGS,
   },
 ]
