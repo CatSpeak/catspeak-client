@@ -61,7 +61,7 @@ describe("Bug 3 recording quota estimation & auto-stop guards — useRecordingSt
     vi.restoreAllMocks()
   })
 
-  it("estimates storage growth matching 2628 kbps Egress encoding (~0.3208 MB/s)", async () => {
+  it("estimates storage growth matching 1628 kbps Egress encoding (~0.1987 MB/s)", async () => {
     vi.useFakeTimers()
     const onStop = vi.fn()
 
@@ -80,9 +80,9 @@ describe("Bug 3 recording quota estimation & auto-stop guards — useRecordingSt
       await vi.advanceTimersByTimeAsync(100_000)
     })
 
-    // 2628 kbps = 328.5 KB/s ~= 0.3208 MB/s -> 100s ~= 32.08 MB
-    expect(resultBox.current.totalUsedMb).toBeGreaterThanOrEqual(30)
-    expect(resultBox.current.totalUsedMb).toBeLessThanOrEqual(35)
+    // 1628 kbps = 203.5 KB/s ~= 0.1987 MB/s -> 100s ~= 19.87 MB
+    expect(resultBox.current.totalUsedMb).toBeGreaterThanOrEqual(18)
+    expect(resultBox.current.totalUsedMb).toBeLessThanOrEqual(22)
     expect(onStop).not.toHaveBeenCalled()
   })
 
@@ -139,5 +139,116 @@ describe("Bug 3 recording quota estimation & auto-stop guards — useRecordingSt
     })
 
     expect(onStop).toHaveBeenCalledTimes(1)
+  })
+
+  it("anchors elapsed timer to recordingStartTime including HH:MM:SS formatting", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-30T05:00:05.000Z"))
+
+    await act(async () => {
+      root.render(
+        <Harness
+          isRecording={true}
+          onStopRecording={vi.fn()}
+          sessionId={100}
+          options={{
+            isRecordingStarter: false,
+            recordingStartTime: "2026-12-30T04:58:00.000Z",
+          }}
+        />,
+      )
+    })
+
+    expect(resultBox.current.elapsedSeconds).toBe(125)
+    expect(resultBox.current.formattedTime).toBe("02:05")
+
+    await act(async () => {
+      root.render(
+        <Harness
+          isRecording={true}
+          onStopRecording={vi.fn()}
+          sessionId={100}
+          options={{
+            isRecordingStarter: false,
+            recordingStartTime: "2026-12-30T04:00:00.000Z",
+          }}
+        />,
+      )
+    })
+
+    expect(resultBox.current.elapsedSeconds).toBe(3605)
+    expect(resultBox.current.formattedTime).toBe("01:00:05")
+  })
+
+  it("disables auto-stop and quota warnings when server marks session isClassExempt/isUnlimited", async () => {
+    vi.useFakeTimers()
+    storageState.data = {
+      usedMb: 500,
+      limitMb: 500,
+      isClassExempt: true,
+      isUnlimited: true,
+    }
+    const onStop = vi.fn()
+
+    await act(async () => {
+      root.render(
+        <Harness
+          isRecording={true}
+          onStopRecording={onStop}
+          sessionId={100}
+          options={{
+            isRecordingStarter: true,
+            isClassRoom: true,
+            isHost: true,
+          }}
+        />,
+      )
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+
+    expect(resultBox.current.isClassExempt).toBe(true)
+    expect(resultBox.current.isDanger).toBe(false)
+    expect(resultBox.current.isWarning).toBe(false)
+    expect(resultBox.current.totalUsedMb).toBe(0)
+    expect(onStop).not.toHaveBeenCalled()
+  })
+
+  it("grants pre-storage class exemption only to class host/Record co-host, never visiting teacher alone", async () => {
+    await act(async () => {
+      root.render(
+        <Harness
+          isRecording={false}
+          onStopRecording={vi.fn()}
+          sessionId={100}
+          options={{
+            isRecordingStarter: false,
+            isClassRoom: true,
+            isHost: false,
+            canSharedRecord: false,
+          }}
+        />,
+      )
+    })
+    expect(resultBox.current.isClassExempt).toBe(false)
+
+    await act(async () => {
+      root.render(
+        <Harness
+          isRecording={false}
+          onStopRecording={vi.fn()}
+          sessionId={100}
+          options={{
+            isRecordingStarter: false,
+            isClassRoom: true,
+            isHost: false,
+            canSharedRecord: true,
+          }}
+        />,
+      )
+    })
+    expect(resultBox.current.isClassExempt).toBe(true)
   })
 })

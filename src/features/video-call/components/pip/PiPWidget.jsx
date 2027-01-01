@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo } from "react"
+import React, { useEffect, useMemo, useSyncExternalStore } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { useMaybeRoomContext } from "@livekit/components-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
 
 import { usePiPDrag } from "@/features/video-call/hooks/usePiPDrag"
 import { useGlobalVideoCall } from "@/features/video-call/context/videoCallContext"
+import {
+  getLocation,
+  subscribeLocation,
+} from "@/features/video-call/hooks/useNavigateRef"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { setPipFallbackMode } from "@/store/slices/videoCallSlice"
 
@@ -51,6 +55,14 @@ const PiPWidget = () => {
     )
   }, [])
 
+  const currentPathname = useSyncExternalStore(
+    subscribeLocation,
+    () =>
+      getLocation()?.pathname ??
+      (typeof window !== "undefined" ? window.location.pathname : ""),
+    () => "",
+  )
+
   if (!shouldRender) return null
 
   return (
@@ -60,7 +72,7 @@ const PiPWidget = () => {
           <DocumentPiPWindow>
             <PiPWidgetContent isNativeWindow={true} />
           </DocumentPiPWindow>
-          <ReturnToRoomBanner />
+          {!currentPathname.includes("/meet/") && <ReturnToRoomBanner />}
         </>
       ) : (
         <FallbackPiPWidget />

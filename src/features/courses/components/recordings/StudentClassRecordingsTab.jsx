@@ -16,6 +16,7 @@ import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { LoadingSpinner } from "@/shared/components/ui/indicators"
 import RecordingPlayerModal from "./RecordingPlayerModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { resolveRecordingSessionLabel } from "./sessionBadgeLabel"
 
 const DATE_LOCALES = {
   vi: "vi-VN",
@@ -94,9 +95,10 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
     if (!query) return recordings
     return recordings.filter((item) => {
       const titleMatch = item.title?.toLowerCase().includes(query)
+      const sessionTitleMatch = item.sessionTitle?.toLowerCase().includes(query)
       const sessionMatch = String(item.sessionNumber ?? "").includes(query)
       const dateMatch = item.sessionDate?.toLowerCase().includes(query)
-      return titleMatch || sessionMatch || dateMatch
+      return titleMatch || sessionTitleMatch || sessionMatch || dateMatch
     })
   }, [recordings, searchQuery])
 
@@ -196,20 +198,33 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredRecordings.map((recording) => {
+            const sessionBadgeText = resolveRecordingSessionLabel(recording, {
+              sessions: classData?.sessions || classData?.classSessions || [],
+              sessionBadgeTemplate: r.sessionBadge || "Session {{number}}",
+              unassignedSessionText: r.unassignedSession || r.lectureFallback,
+              language,
+            })
+
             const titleDisplay =
               recording.title ||
-              (recording.sessionNumber
-                ? `${(r.sessionBadge || "").replace("{{number}}", recording.sessionNumber)}${recording.sessionDate ? ` - ${recording.sessionDate}` : ""}`
-                : r.lectureFallback)
+              (recording.sessionNumber != null
+                ? `${sessionBadgeText}${recording.sessionDate ? ` - ${recording.sessionDate}` : ""}`
+                : sessionBadgeText)
 
-            let formattedDate = recording.sessionDate || ""
-            if (recording.createdAt) {
-              const d = new Date(recording.createdAt)
-              formattedDate = d.toLocaleDateString(DATE_LOCALES[language] || "vi-VN", {
-                day: "2-digit",
-                month: "2-digit",
-                year: "numeric",
-              })
+            let formattedDate = ""
+            const rawDate = recording.createdAt || recording.sessionDate
+            if (rawDate) {
+              const parsed = new Date(rawDate)
+              if (!Number.isNaN(parsed.getTime())) {
+                formattedDate = parsed.toLocaleDateString(
+                  DATE_LOCALES[language] || "vi-VN",
+                  {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  },
+                )
+              }
             }
 
             return (
@@ -229,11 +244,13 @@ const StudentClassRecordingsTab = ({ classId, classData }) => {
 
                   {/* Top Badges */}
                   <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
-                    {recording.sessionNumber != null && (
-                      <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-sm border border-white/10">
-                        {(r.sessionBadge || "").replace("{{number}}", recording.sessionNumber)}
-                      </span>
-                    )}
+                    <span
+                      data-testid="student-recording-session-badge"
+                      title={sessionBadgeText}
+                      className="max-w-[220px] truncate px-2.5 py-1 rounded-md text-xs font-bold bg-black/60 text-white backdrop-blur-sm border border-white/10"
+                    >
+                      {sessionBadgeText}
+                    </span>
                   </div>
 
                   {/* Bottom Duration Badge */}

@@ -1,6 +1,12 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Navigate, useParams } from "react-router-dom"
-import { ChevronRight, Loader2, Clock, AlertTriangle } from "lucide-react"
+import {
+  ChevronRight,
+  Loader2,
+  Clock,
+  AlertTriangle,
+  PictureInPicture2,
+} from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
 import { ConnectionState } from "livekit-client"
 import { useLiveKitConnectionState } from "@/features/video-call/hooks/useLiveKitRoomState"
@@ -77,7 +83,8 @@ const VideoCallRoomContent = () => {
     handleSendMessage,
     isConnected,
     // PiP controls
-    enterPiP,
+    exitPiP,
+    isLocalScreenShare,
     // Room subtitles
     showRoomSubtitles,
     // Recording
@@ -103,9 +110,13 @@ const VideoCallRoomContent = () => {
     manualRejoin,
   } = useVideoCallContext()
 
-  const { isBreakoutActive, breakoutRoomName, parentSessionId } = useSelector(
-    (s) => s.videoCall,
-  )
+  const {
+    isBreakoutActive,
+    breakoutRoomName,
+    parentSessionId,
+    isPiP,
+    pipFallbackMode,
+  } = useSelector((s) => s.videoCall)
   const authUser = useSelector(selectCurrentUser)
   const callUser = useSelector((s) => s.videoCall?.callInfo?.user)
   const isHost = isHostFromContext
@@ -166,43 +177,6 @@ const VideoCallRoomContent = () => {
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isHost, isBreakoutActive, t])
-
-  // ── Automatic Picture-in-Picture on browser tab switch (Google Meet style) ──
-  useEffect(() => {
-    if (!isConnected || !enterPiP) return
-    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
-      console.warn(
-        "[Auto-PiP] navigator.mediaSession not supported in this browser.",
-      )
-      return
-    }
-
-    try {
-      navigator.mediaSession.playbackState = "playing"
-      console.log(
-        "[Auto-PiP] Registered 'enterpictureinpicture' MediaSession action handler",
-      )
-      navigator.mediaSession.setActionHandler("enterpictureinpicture", () => {
-        console.log(
-          "[Auto-PiP] Browser fired 'enterpictureinpicture' action handler!",
-        )
-        enterPiP()
-      })
-    } catch (err) {
-      console.warn(
-        "[Auto-PiP] enterpictureinpicture action handler not supported:",
-        err,
-      )
-    }
-
-    return () => {
-      try {
-        navigator.mediaSession.setActionHandler("enterpictureinpicture", null)
-      } catch {
-        /* ignore unsupported action handler */
-      }
-    }
-  }, [isConnected, enterPiP])
 
   const isSidePanelOpen = activeSidePanel !== null
 
@@ -539,6 +513,38 @@ const VideoCallRoomContent = () => {
                   </div>
                   <MediaParticipantStrip participants={participants} />
                 </div>
+              </div>
+            ) : isPiP && !pipFallbackMode ? (
+              <div
+                data-testid="pip-active-stage-placeholder"
+                className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-xl bg-neutral-950 px-6 text-center text-white"
+              >
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-neutral-900 text-white shadow-sm">
+                  <PictureInPicture2 size={28} aria-hidden="true" />
+                </div>
+                <div className="max-w-md space-y-1.5">
+                  <h2 className="text-lg font-semibold">
+                    {isLocalScreenShare
+                      ? t?.rooms?.videoCall?.screenShare?.pipScreenShareTitle ||
+                        "Chế độ hình trong hình đang mở vì bạn đang chia sẻ màn hình"
+                      : t?.rooms?.videoCall?.pipReturnBanner ||
+                        "Bạn đang xem phòng trong cửa sổ nổi."}
+                  </h2>
+                  <p className="text-sm text-neutral-400">
+                    {t?.rooms?.videoCall?.screenShare?.pipScreenShareHint ||
+                      "Tính năng hình trong hình giúp bạn nhìn thấy mọi người trong cuộc gọi khi đang chia sẻ màn hình."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="pip-bring-call-back"
+                  onClick={() => exitPiP?.()}
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-blue-300 transition-colors hover:bg-white/15 hover:text-blue-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {t?.rooms?.videoCall?.screenShare?.pipBringCallBack ||
+                    t?.rooms?.videoCall?.pipReturnToRoom ||
+                    "Đưa cuộc gọi về lại cửa sổ này"}
+                </button>
               </div>
             ) : (
               <VideoGrid />

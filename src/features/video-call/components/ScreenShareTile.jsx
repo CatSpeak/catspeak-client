@@ -9,6 +9,8 @@ import {
   Pencil,
   Film,
   Presentation,
+  Info,
+  X,
 } from "lucide-react"
 import Slider from "@/shared/components/ui/Slider"
 
@@ -16,19 +18,12 @@ import { Track } from "livekit-client"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { useMeetingMediaControls } from "@/features/video-call/hooks/useMeetingMediaControls"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
-import { isRoomHost } from "@/features/video-call/utils/roomTypeHelpers"
-import { resolveNumericRoomId } from "@/features/video-call/utils/roomId"
 import { useParticipantConnectionQuality } from "@/features/video-call/hooks/useParticipantConnectionQualities"
 import NetworkQualityBadge from "./NetworkQualityBadge"
-import {
-  useGetRoomCoHostQuery,
-  useGetRoomStateQuery,
-} from "@/store/api/roomsApi"
-import {
-  CO_HOST_PERMISSIONS,
-  normalizeCoHost,
-} from "@/features/co-host/constants"
+import FullscreenMediaControls from "./FullscreenMediaControls"
+import { CO_HOST_PERMISSIONS } from "@/features/co-host/constants"
 import { useScreenAnnotation } from "@/features/video-call/hooks/useScreenAnnotation"
 import { useDesktopOverlay } from "@/features/video-call/hooks/useDesktopOverlay"
 import { shouldHideInAppCanvas } from "@/features/video-call/utils/desktopOverlay"
@@ -61,7 +56,11 @@ const ScreenShareTile = ({
   const videoRef = useRef(null)
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false)
   const [isCssFullscreen, setIsCssFullscreen] = useState(false)
+  const [showMonitorFullscreenHint, setShowMonitorFullscreenHint] = useState(false)
   const isFullscreen = isNativeFullscreen || isCssFullscreen
+  const warnedMonitorTrackSidRef = useRef(null)
+  const monitorHintTimerRef = useRef(null)
+  const fullscreenFallbackTimerRef = useRef(null)
   const effectiveReadOnly = readOnly && !isFullscreen
   const [isHovered, setIsHovered] = useState(false)
   const [isAdjustingVolume, setIsAdjustingVolume] = useState(false)
@@ -112,35 +111,23 @@ const ScreenShareTile = ({
   const [annotationColor, setAnnotationColor] = useState(ANNOTATION_COLORS[0])
   const [annotationWidth, setAnnotationWidth] = useState(ANNOTATION_WIDTHS[1])
   const idleTimerRef = useRef(null)
+  const lastMouseMoveAtRef = useRef(0)
 
   const participant = trackRef?.participant
   const {
     room,
     lkRoom,
     user,
-    isHost: isHostFromContext,
     isPiP,
-    apiRoomId: contextApiRoomId,
-    id: roomId,
     screenShareSelection,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
   } = useGlobalVideoCall()
-  const apiRoomId = resolveNumericRoomId(contextApiRoomId, roomId)
-  const isHost = isHostFromContext || isRoomHost(room, user?.accountId)
+  const mediaControls = useMeetingMediaControls()
+  const { isHost, coHost, roomStateData } = mediaControls
   const presenterQuality = useParticipantConnectionQuality(participant)
   const isPresenterDegraded =
     presenterQuality === "poor" || presenterQuality === "lost"
-
-  const { data: coHostData } = useGetRoomCoHostQuery(apiRoomId, {
-    skip: !apiRoomId,
-  })
-  const coHost = normalizeCoHost(coHostData)
-  // Ticket 04: the annotation policy arrives with the join snapshot and is
-  // patched in place by the SignalR RoomSettingsChanged handler.
-  const { data: roomStateData } = useGetRoomStateQuery(apiRoomId, {
-    skip: !apiRoomId,
-  })
   const screenTrackSid = trackRef?.publication?.trackSid ?? null
   const isPresenter = Boolean(participant?.isLocal)
   const allowAnnotation = resolveAllowAnnotation(roomStateData)
@@ -251,20 +238,70 @@ const ScreenShareTile = ({
     }
   }
 
+  const clearFullscreenFallbackTimer = () => {
+    if (fullscreenFallbackTimerRef.current) {
+      clearTimeout(fullscreenFallbackTimerRef.current)
+      fullscreenFallbackTimerRef.current = null
+    }
+  }
+
+  const dismissMonitorFullscreenHint = () => {
+    if (monitorHintTimerRef.current) {
+      clearTimeout(monitorHintTimerRef.current)
+      monitorHintTimerRef.current = null
+    }
+    setShowMonitorFullscreenHint(false)
+  }
+
   // Handle Fullscreen (with landscape lock attempt & CSS fallback for iOS Safari)
   const enterFullscreen = () => {
+    if (isLocal) {
+      const displaySurface =
+        trackRef?.publication?.track?.mediaStreamTrack?.getSettings?.()
+          ?.displaySurface
+      const trackKey = screenTrackSid || "local-monitor"
+      if (
+        displaySurface === "monitor" &&
+        warnedMonitorTrackSidRef.current !== trackKey
+      ) {
+        warnedMonitorTrackSidRef.current = trackKey
+        setShowMonitorFullscreenHint(true)
+        if (monitorHintTimerRef.current) {
+          clearTimeout(monitorHintTimerRef.current)
+        }
+        monitorHintTimerRef.current = setTimeout(() => {
+          setShowMonitorFullscreenHint(false)
+          monitorHintTimerRef.current = null
+        }, 6000)
+      }
+    }
+
     const el = containerRef.current
     setIsHovered(true)
     scheduleAutoHide()
+    clearFullscreenFallbackTimer()
 
-    if (el?.requestFullscreen) {
+    if (document.fullscreenEnabled !== false && el?.requestFullscreen) {
+      fullscreenFallbackTimerRef.current = setTimeout(() => {
+        fullscreenFallbackTimerRef.current = null
+        if (document.fullscreenElement !== el) {
+          setIsCssFullscreen(true)
+        }
+      }, 300)
+
       el.requestFullscreen()
         .then(() => {
+          clearFullscreenFallbackTimer()
+          if (document.fullscreenElement !== el) {
+            setIsCssFullscreen(true)
+            return
+          }
           if (isMobile) {
             window.screen?.orientation?.lock?.("landscape")?.catch(() => {})
           }
         })
         .catch(() => {
+          clearFullscreenFallbackTimer()
           setIsCssFullscreen(true)
         })
     } else {
@@ -273,11 +310,13 @@ const ScreenShareTile = ({
   }
 
   const exitFullscreen = () => {
+    clearFullscreenFallbackTimer()
     window.screen?.orientation?.unlock?.()
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {})
     }
     setIsCssFullscreen(false)
+    dismissMonitorFullscreenHint()
     if (readOnly) {
       setIsAnnotating(false)
       setAnnotationTool("mouse")
@@ -297,8 +336,12 @@ const ScreenShareTile = ({
     const handleFullscreenChange = () => {
       const active = document.fullscreenElement === containerRef.current
       setIsNativeFullscreen(active)
-      if (!active) {
+      if (active) {
+        clearFullscreenFallbackTimer()
+        setIsCssFullscreen(false)
+      } else {
         window.screen?.orientation?.unlock?.()
+        dismissMonitorFullscreenHint()
         if (readOnly) {
           setIsAnnotating(false)
           setAnnotationTool("mouse")
@@ -322,6 +365,9 @@ const ScreenShareTile = ({
 
   const handleMouseMove = () => {
     if (isMobile) return
+    const now = Date.now()
+    if (now - lastMouseMoveAtRef.current < 150 && idleTimerRef.current) return
+    lastMouseMoveAtRef.current = now
     setIsHovered(true)
     scheduleAutoHide()
   }
@@ -354,6 +400,8 @@ const ScreenShareTile = ({
   useEffect(() => {
     return () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current)
+      if (monitorHintTimerRef.current) clearTimeout(monitorHintTimerRef.current)
+      clearFullscreenFallbackTimer()
     }
   }, [])
 
@@ -383,9 +431,20 @@ const ScreenShareTile = ({
         () => presenterDisplayName,
       ) || `${presenterDisplayName}'s screen`
   const annotationCopy = t.rooms?.videoCall?.annotation ?? {}
+  const screenShareCopy = t.rooms?.videoCall?.screenShare ?? {}
   const expandFocusLabel =
     t?.rooms?.videoCall?.changeLayout?.expandScreenShare ||
     "Phóng to màn hình chia sẻ"
+  const hasActiveAnnotations =
+    isAnnotating ||
+    (annotation.items?.length ?? 0) > 0 ||
+    (annotation.liveStrokes?.length ?? 0) > 0 ||
+    (annotation.lasers?.length ?? 0) > 0 ||
+    Boolean(annotation.draftShape)
+  const shouldRenderAnnotationCanvas =
+    !hideLocalFullDisplayCanvas &&
+    !skipAnnotation &&
+    hasActiveAnnotations
 
   const isMuted = volume <= 0.001
 
@@ -438,7 +497,7 @@ const ScreenShareTile = ({
        * content-protected, so the captured screen contains neither the native
        * strokes nor a second baked-in copy of the DataChannel vector layer.
        */}
-      {!hideLocalFullDisplayCanvas && !skipAnnotation && (
+      {shouldRenderAnnotationCanvas && (
         <AnnotationCanvas
           containerRef={containerRef}
           videoRef={videoRef}
@@ -462,6 +521,33 @@ const ScreenShareTile = ({
           onErase={annotation.eraseAt}
           onToolChange={setAnnotationTool}
         />
+      )}
+
+      {showMonitorFullscreenHint && isFullscreen && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="local-monitor-fullscreen-hint"
+          onClick={(e) => e.stopPropagation()}
+          className="pointer-events-auto absolute left-1/2 top-3 z-30 flex max-w-[min(92%,560px)] -translate-x-1/2 items-center gap-2 rounded-xl border border-white/15 bg-neutral-950/95 px-3.5 py-2 text-xs font-medium text-white shadow-lg"
+        >
+          <Info size={15} className="shrink-0 text-blue-300" aria-hidden="true" />
+          <span className="leading-snug">
+            {screenShareCopy.monitorFullscreenHint ||
+              "Đang chia sẻ Toàn màn hình. Chọn chia sẻ Cửa sổ hoặc Tab nếu thấy lặp hình hoặc vệt chuột."}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              dismissMonitorFullscreenHint()
+            }}
+            aria-label="Close"
+            className="ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       {isPresenterDegraded && !isPiP && (
@@ -711,7 +797,17 @@ const ScreenShareTile = ({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          className="flex shrink-0 items-center gap-2 pointer-events-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isFullscreen && !isPiP && (
+            <FullscreenMediaControls
+              mediaControls={mediaControls}
+              variant="overlay"
+            />
+          )}
+
           {canShowAnnotationButton && (
             <button
               type="button"
@@ -735,8 +831,10 @@ const ScreenShareTile = ({
 
           {!isPiP && (
             <button
+              type="button"
               onClick={toggleFullscreen}
               className="shrink-0 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-neutral-950/85 text-white hover:bg-neutral-900/95 pointer-events-auto"
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
               {isFullscreen ? <Minimize /> : <Maximize />}

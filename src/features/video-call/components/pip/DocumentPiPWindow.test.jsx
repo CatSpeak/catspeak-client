@@ -6,19 +6,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const storeMock = vi.hoisted(() => ({
+  state: { videoCall: { isPiP: true } },
   dispatch: vi.fn(),
-  getState: () => ({ videoCall: { isPiP: true } }),
+  getState: () => storeMock.state,
 }))
 const returnToCall = vi.hoisted(() => vi.fn())
+const exitPiP = vi.hoisted(() => vi.fn())
+const dismissShareAutoPiP = vi.hoisted(() => vi.fn())
 const navigate = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
+const prepareDocumentPipWindow = vi.hoisted(() => vi.fn())
+const syncDocumentPipTheme = vi.hoisted(() => vi.fn())
 
 vi.mock("@store", () => ({ store: storeMock }))
 vi.mock("@/store/slices/videoCallSlice", () => ({
+  setPiP: (value) => ({ type: "setPiP", payload: value }),
   setPipFallbackMode: (value) => ({ type: "setPipFallbackMode", payload: value }),
 }))
+vi.mock("@/features/video-call/utils/documentPipStyles", () => ({
+  prepareDocumentPipWindow,
+  syncDocumentPipTheme,
+}))
 vi.mock("@/features/video-call/context/GlobalVideoCallProvider", () => ({
-  useGlobalVideoCall: () => ({ returnToCall }),
+  useGlobalVideoCall: () => ({ returnToCall, exitPiP, dismissShareAutoPiP }),
 }))
 vi.mock("@/features/video-call/hooks/useNavigateRef", () => ({
   getNavigate: () => navigate,
@@ -64,12 +74,18 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
   let pipWin
 
   beforeEach(() => {
+    storeMock.state = { videoCall: { isPiP: true } }
     storeMock.dispatch.mockClear()
     returnToCall.mockClear()
+    exitPiP.mockClear()
+    dismissShareAutoPiP.mockClear()
     navigate.mockClear()
     toastSuccess.mockClear()
+    prepareDocumentPipWindow.mockClear()
+    syncDocumentPipTheme.mockClear()
     delete window.__pipWindowPromise
     delete window.__activePipWindow
+    delete window.__pipWindow
 
     pipWin = makePipWindow()
     window.documentPictureInPicture = {
@@ -105,6 +121,7 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
   it("shows the in-app fallback and leaves /meet when the OS window closes immediately", async () => {
     window.history.replaceState(null, "", "/en/meet/room-1")
     await renderPiP()
+    expect(prepareDocumentPipWindow).toHaveBeenCalledWith(pipWin)
     expect(pipWin.listeners.pagehide).toBeTypeOf("function")
 
     pipWin.closed = true
@@ -125,6 +142,7 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
   })
 
   it("returns to the call when the user closes a window that was working", async () => {
+    window.history.replaceState(null, "", "/en/community")
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
     await renderPiP()
@@ -143,15 +161,11 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
-  it("supports Electron window PiP without documentPictureInPicture, resolves stylesheet URLs, and returns once", async () => {
+  it("supports Electron window PiP without documentPictureInPicture, prepares styles, and returns once", async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
     delete window.documentPictureInPicture
     window.catspeakDesktop = { isDesktop: true, supportsWindowPiP: true }
-    const link = document.createElement("link")
-    link.rel = "stylesheet"
-    link.setAttribute("href", "/assets/app.css")
-    document.head.appendChild(link)
 
     const desktopPipWin = makePipWindow()
     const openSpy = vi.spyOn(window, "open").mockReturnValue(desktopPipWin)
@@ -163,8 +177,7 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
       "catspeak-pip",
       "width=400,height=300",
     )
-    const clonedLink = desktopPipWin.document.head.querySelector('link[rel="stylesheet"]')
-    expect(clonedLink?.getAttribute("href")).toBe(link.href)
+    expect(prepareDocumentPipWindow).toHaveBeenCalledWith(desktopPipWin)
     expect(desktopPipWin.listeners.beforeunload).toBeTypeOf("function")
     expect(desktopPipWin.listeners.pagehide).toBeTypeOf("function")
 
@@ -176,6 +189,72 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
     })
 
     expect(returnToCall).toHaveBeenCalledTimes(1)
-    link.remove()
+  })
+
+  it("resets silently via setPiP(false) without fallback/navigate/toast when auto-tab closes <500ms", async () => {
+    storeMock.state = { videoCall: { isPiP: true, pipTrigger: "auto-tab" } }
+    window.history.replaceState(null, "", "/en/meet/room-1")
+    await renderPiP()
+
+    pipWin.closed = true
+    act(() => {
+      pipWin.listeners.pagehide()
+    })
+
+    expect(storeMock.dispatch).toHaveBeenCalledWith({
+      type: "setPiP",
+      payload: false,
+    })
+    expect(storeMock.dispatch).not.toHaveBeenCalledWith({
+      type: "setPipFallbackMode",
+      payload: true,
+    })
+    expect(navigate).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(returnToCall).not.toHaveBeenCalled()
+    expect(window.__activePipWindow).toBeNull()
+    expect(window.__pipWindow).toBeNull()
+  })
+
+  it("resets silently via setPiP(false) without fallback/navigate/toast when auto-share closes <500ms", async () => {
+    storeMock.state = { videoCall: { isPiP: true, pipTrigger: "auto-share" } }
+    window.history.replaceState(null, "", "/en/meet/room-1")
+    await renderPiP()
+
+    pipWin.closed = true
+    act(() => {
+      pipWin.listeners.pagehide()
+    })
+
+    expect(storeMock.dispatch).toHaveBeenCalledWith({
+      type: "setPiP",
+      payload: false,
+    })
+    expect(storeMock.dispatch).not.toHaveBeenCalledWith({
+      type: "setPipFallbackMode",
+      payload: true,
+    })
+    expect(navigate).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(returnToCall).not.toHaveBeenCalled()
+    expect(dismissShareAutoPiP).not.toHaveBeenCalled()
+  })
+
+  it("calls dismissShareAutoPiP and exitPiP without returnToCall on normal auto-share close while on /meet/", async () => {
+    storeMock.state = { videoCall: { isPiP: true, pipTrigger: "auto-share" } }
+    window.history.replaceState(null, "", "/en/meet/room-1")
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
+    await renderPiP()
+
+    vi.setSystemTime(new Date("2026-01-01T00:00:02Z"))
+    pipWin.closed = true
+    act(() => {
+      pipWin.listeners.pagehide()
+    })
+
+    expect(dismissShareAutoPiP).toHaveBeenCalledTimes(1)
+    expect(exitPiP).toHaveBeenCalledTimes(1)
+    expect(returnToCall).not.toHaveBeenCalled()
   })
 })

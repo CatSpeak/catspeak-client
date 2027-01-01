@@ -1,6 +1,7 @@
 import "@/shared/utils/polyfills.js"
 import { initConsoleLogger } from "@/shared/utils/telemetry/consoleLogger"
 import { initNetworkLogger } from "@/shared/utils/telemetry/networkLogger"
+import { initAppVersionGuard } from "@/shared/utils/appVersion"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import "@styles/index.css"
@@ -14,6 +15,7 @@ import {
 // Initialize telemetry loggers to capture console & network diagnostics
 initConsoleLogger()
 initNetworkLogger()
+initAppVersionGuard()
 
 // TASK-185: only wrap the app when Google Sign-In is actually configured.
 export { isGoogleAuthEnabled }

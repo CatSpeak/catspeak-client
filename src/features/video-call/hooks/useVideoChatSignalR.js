@@ -70,13 +70,14 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
 
     connection.on(
       "RecordingStatusChanged",
-      (sessId, status, egressId, startedByAccountId, reason) => {
+      (sessId, status, egressId, startedByAccountId, reason, createdAt) => {
         console.log("[VideoChatSignalR] Received RecordingStatusChanged:", {
           sessId,
           status,
           egressId,
           startedByAccountId,
           reason,
+          createdAt,
         })
         if (Number(sessId) === Number(sessionId)) {
           if (onEventReceivedRef.current) {
@@ -85,6 +86,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
               egressId,
               startedByAccountId,
               reason,
+              createdAt,
             })
           }
         }

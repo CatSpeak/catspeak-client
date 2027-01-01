@@ -58,11 +58,22 @@ function AuthenticatedBackgroundFeatures() {
       <GlobalSignalRHandler />
       <CompletionReviewPrompt />
       <TrustFeedbackGlobalPrompt />
-      <PiPWidget />
       <GlobalTaskProgressWidget />
       <RecordingPoller />
       <GlobalTaskSync />
       <AutoCrashReporterSync />
+    </Suspense>
+  )
+}
+
+// WHY (2026-12-31 / ADR-0025): Mount PiP based on active call state rather than
+// auth token so unauthenticated meeting guests also receive Floating Call Window support.
+function ActiveCallPiPMount() {
+  const isInCall = useSelector((s) => Boolean(s.videoCall?.isInCall))
+  if (!isInCall) return null
+  return (
+    <Suspense fallback={null}>
+      <PiPWidget />
     </Suspense>
   )
 }
@@ -86,6 +97,7 @@ function App() {
                     <GlobalVideoCallProvider>
                       <AppRouter />
                       <AuthenticatedBackgroundFeatures />
+                      <ActiveCallPiPMount />
                     </GlobalVideoCallProvider>
                     <Suspense fallback={null}>
                       <HelpWidget />

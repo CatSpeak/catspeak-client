@@ -8,29 +8,56 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const harness = vi.hoisted(() => ({
   annotationArgs: null,
+  room: { creatorId: 7, roomType: "Class" },
   user: null,
+  isHost: true,
   apiRoomId: 42,
   id: 42,
   lkRoom: {},
   screenShareVideoMode: false,
   setScreenShareVideoMode: vi.fn(),
+  micOn: false,
+  cameraOn: false,
+  isTogglingMic: false,
+  isTogglingCam: false,
+  isVoiceRestricted: false,
+  handleToggleMic: vi.fn(),
+  handleToggleCam: vi.fn(),
+  handleToggleScreenShare: vi.fn(),
+  annotationItems: [],
+  coHostData: null,
+  roomStateData: null,
+  toastError: vi.fn(),
   coHostArgs: [],
   roomStateArgs: [],
   canvasRenderCount: 0,
 }))
 
+vi.mock("react-hot-toast", () => ({
+  default: { error: (...args) => harness.toastError(...args) },
+  toast: { error: (...args) => harness.toastError(...args) },
+}))
+
 vi.mock("@/features/video-call/context/GlobalVideoCallProvider", () => ({
   useGlobalVideoCall: () => ({
-    room: { creatorId: 7 },
+    room: harness.room,
     lkRoom: harness.lkRoom,
     user: harness.user,
-    isHost: true,
+    isHost: harness.isHost,
     isPiP: false,
     apiRoomId: harness.apiRoomId,
     id: harness.id,
     screenShareSelection: null,
     screenShareVideoMode: harness.screenShareVideoMode,
     setScreenShareVideoMode: harness.setScreenShareVideoMode,
+    micOn: harness.micOn,
+    cameraOn: harness.cameraOn,
+    isTogglingMic: harness.isTogglingMic,
+    isTogglingCam: harness.isTogglingCam,
+    isVoiceRestricted: harness.isVoiceRestricted,
+    handleToggleMic: harness.handleToggleMic,
+    handleToggleCam: harness.handleToggleCam,
+    handleToggleScreenShare: harness.handleToggleScreenShare,
   }),
 }))
 
@@ -38,7 +65,7 @@ vi.mock("@/features/video-call/hooks/useScreenAnnotation", () => ({
   useScreenAnnotation: (args) => {
     harness.annotationArgs = args
     return {
-      items: [],
+      items: harness.annotationItems,
       liveStrokes: [],
       draftShape: null,
       lasers: [],
@@ -76,11 +103,11 @@ vi.mock("@/features/video-call/hooks/useDesktopOverlay", () => ({
 vi.mock("@/store/api/roomsApi", () => ({
   useGetRoomCoHostQuery: (arg, opts) => {
     harness.coHostArgs.push({ arg, opts })
-    return { data: null }
+    return { data: harness.coHostData }
   },
   useGetRoomStateQuery: (arg, opts) => {
     harness.roomStateArgs.push({ arg, opts })
-    return { data: null }
+    return { data: harness.roomStateData }
   },
 }))
 
@@ -92,11 +119,25 @@ vi.mock("@/shared/context/LanguageContext", () => ({
           screenShareLabel: "{{name}}'s screen",
           screenShareLabelYou: "{{name}}'s screen (You)",
           annotation: {},
+          controls: {
+            micOn: "Turn microphone on",
+            micOff: "Turn microphone off",
+            camOn: "Turn camera on",
+            camOff: "Turn camera off",
+          },
+          participantList: {
+            selfUnmuteBlocked: "Host disabled self-unmute.",
+            selfCameraBlocked: "Host disabled self-camera.",
+            voiceRestrictedBlocked: "You are voice-restricted.",
+          },
           screenShareMode: {
             slidesLabel: "Slides (8 fps)",
             videoLabel: "Video (15 fps)",
             slidesTooltip: "Slides mode (8 fps crisp text)",
             videoTooltip: "Video mode (15 fps smooth motion)",
+          },
+          screenShare: {
+            monitorFullscreenHint: "Monitor fullscreen hint",
           },
           network: {
             presenterWeak: "{{name}}'s connection is weak",
@@ -131,7 +172,21 @@ const trackRef = {
   isMockScreen: false,
 }
 
-const renderTile = async (overrideTrackRef = trackRef, { readOnly = false } = {}) => {
+const remoteTrackRef = {
+  participant: {
+    isLocal: false,
+    identity: "remote-1",
+    metadata: "{}",
+    audioTrackPublications: [],
+  },
+  publication: { trackSid: "TR_screen_remote_1", track: null },
+  isMockScreen: false,
+}
+
+const renderTile = async (
+  overrideTrackRef = trackRef,
+  { readOnly = false, onClick = undefined } = {},
+) => {
   const container = document.createElement("div")
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -142,6 +197,7 @@ const renderTile = async (overrideTrackRef = trackRef, { readOnly = false } = {}
         presenterDisplayName="Presenter"
         isLocal={overrideTrackRef.participant.isLocal}
         readOnly={readOnly}
+        onClick={onClick}
       />,
     )
   })
@@ -157,11 +213,26 @@ afterEach(async () => {
   }
   mounted = null
   harness.annotationArgs = null
+  harness.room = { creatorId: 7, roomType: "Class" }
+  harness.user = null
+  harness.isHost = true
   harness.apiRoomId = 42
   harness.id = 42
   harness.lkRoom = {}
   harness.screenShareVideoMode = false
   harness.setScreenShareVideoMode = vi.fn()
+  harness.micOn = false
+  harness.cameraOn = false
+  harness.isTogglingMic = false
+  harness.isTogglingCam = false
+  harness.isVoiceRestricted = false
+  harness.handleToggleMic = vi.fn()
+  harness.handleToggleCam = vi.fn()
+  harness.handleToggleScreenShare = vi.fn()
+  harness.annotationItems = []
+  harness.coHostData = null
+  harness.roomStateData = null
+  harness.toastError = vi.fn()
   harness.coHostArgs = []
   harness.roomStateArgs = []
   harness.canvasRenderCount = 0
@@ -304,6 +375,125 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
     expect(harness.setScreenShareVideoMode).toHaveBeenCalledWith(true)
   })
 
+  it("always renders local preview with fullscreen button and removes presenting bar and collapse toggle", async () => {
+    const attach = vi.fn()
+    const detach = vi.fn()
+    const localWithTrack = {
+      ...trackRef,
+      publication: { trackSid: "TR_screen_1", track: { attach, detach } },
+    }
+
+    mounted = await renderTile(localWithTrack)
+
+    expect(mounted.container.querySelector("video")).not.toBeNull()
+    expect(attach).toHaveBeenCalledTimes(1)
+    expect(mounted.container.querySelector('button[title="Fullscreen"]')).not.toBeNull()
+    expect(mounted.container.querySelector('[data-testid="local-presenting-bar"]')).toBeNull()
+    expect(mounted.container.querySelector('[data-testid="toggle-local-preview-collapse"]')).toBeNull()
+    expect(mounted.container.querySelector('[data-testid="local-screen-share-collapsed"]')).toBeNull()
+  })
+
+  it("shows monitor fullscreen hint inside tile once per trackSid on local entire-screen share", async () => {
+    const localMonitorTrack = {
+      ...trackRef,
+      publication: {
+        trackSid: "TR_monitor_1",
+        track: {
+          attach: vi.fn(),
+          detach: vi.fn(),
+          mediaStreamTrack: { getSettings: () => ({ displaySurface: "monitor" }) },
+        },
+      },
+    }
+
+    mounted = await renderTile(localMonitorTrack)
+    const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+    expect(fsBtn).not.toBeNull()
+
+    await act(async () => {
+      fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(mounted.container.firstElementChild.className).toContain("fixed inset-0 z-50")
+    const hint = mounted.container.querySelector(
+      '[data-testid="local-monitor-fullscreen-hint"]',
+    )
+    expect(hint).not.toBeNull()
+    expect(hint.textContent).toContain("Monitor fullscreen hint")
+
+    const exitBtn = mounted.container.querySelector('button[title="Exit Fullscreen"]')
+    expect(exitBtn).not.toBeNull()
+    await act(async () => {
+      exitBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(
+      mounted.container.querySelector('[data-testid="local-monitor-fullscreen-hint"]'),
+    ).toBeNull()
+
+    await act(async () => {
+      mounted.container
+        .querySelector('button[title="Fullscreen"]')
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(mounted.container.firstElementChild.className).toContain("fixed inset-0 z-50")
+    expect(
+      mounted.container.querySelector('[data-testid="local-monitor-fullscreen-hint"]'),
+    ).toBeNull()
+  })
+
+  it("enters fullscreen on local window share without monitor hint and falls back when requestFullscreen no-ops", async () => {
+    const localWindowTrack = {
+      ...trackRef,
+      publication: {
+        trackSid: "TR_window_1",
+        track: {
+          attach: vi.fn(),
+          detach: vi.fn(),
+          mediaStreamTrack: { getSettings: () => ({ displaySurface: "window" }) },
+        },
+      },
+    }
+
+    mounted = await renderTile(localWindowTrack)
+    const rootEl = mounted.container.firstElementChild
+    rootEl.requestFullscreen = vi.fn().mockResolvedValue(undefined)
+
+    const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+    expect(fsBtn).not.toBeNull()
+
+    await act(async () => {
+      fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      await Promise.resolve()
+    })
+    expect(rootEl.requestFullscreen).toHaveBeenCalledTimes(1)
+    expect(rootEl.className).toContain("fixed inset-0 z-50")
+    expect(
+      mounted.container.querySelector('[data-testid="local-monitor-fullscreen-hint"]'),
+    ).toBeNull()
+  })
+
+  it("falls back to CSS fullscreen if requestFullscreen stays pending past 300ms", async () => {
+    vi.useFakeTimers()
+    try {
+      mounted = await renderTile(trackRef)
+      const rootEl = mounted.container.firstElementChild
+      rootEl.requestFullscreen = vi.fn(() => new Promise(() => {}))
+
+      const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+      await act(async () => {
+        fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      })
+      expect(rootEl.requestFullscreen).toHaveBeenCalledTimes(1)
+      expect(rootEl.className).not.toContain("fixed inset-0 z-50")
+
+      await act(async () => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(rootEl.className).toContain("fixed inset-0 z-50")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("skips annotation for small read-only tiles and re-enables it at >= 320px", async () => {
     const originalResizeObserver = globalThis.ResizeObserver
     const observers = []
@@ -317,10 +507,22 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
     }
 
     try {
-      mounted = await renderTile(trackRef, { readOnly: true })
+      mounted = await renderTile(remoteTrackRef, { readOnly: true })
       const observer = observers.at(-1)
       expect(observer).toBeTruthy()
 
+      // Idle lazy-mount: no AnnotationCanvas even when tile >= 320px without items.
+      harness.canvasRenderCount = 0
+      await act(async () => {
+        observer.callback([{ contentRect: { width: 640 } }])
+      })
+      expect(harness.annotationArgs.enabled).toBe(true)
+      expect(harness.canvasRenderCount).toBe(0)
+
+      // Once annotations exist, < 320px skips and >= 320px mounts AnnotationCanvas.
+      harness.annotationItems = [
+        { id: "s1", kind: "stroke", pts: [[0.1, 0.1], [0.2, 0.2]] },
+      ]
       harness.canvasRenderCount = 0
       await act(async () => {
         observer.callback([{ contentRect: { width: 240 } }])
@@ -340,5 +542,173 @@ describe("ScreenShareTile annotation identity & ADR-0022", () => {
         globalThis.ResizeObserver = originalResizeObserver
       }
     }
+  })
+})
+
+describe("ScreenShareTile fullscreen mic & camera controls", () => {
+  it("hides media controls inline and shows them in CSS fallback and native fullscreen across all room types with stopPropagation", async () => {
+    for (const roomType of ["Class", "Custom", "OneToOne", "Group"]) {
+      harness.room = { creatorId: 7, roomType }
+      harness.isHost = true
+      const onTileClick = vi.fn()
+      mounted = await renderTile(remoteTrackRef, { onClick: onTileClick })
+
+      expect(
+        mounted.container.querySelector('[data-testid="fullscreen-media-controls"]'),
+      ).toBeNull()
+
+      const fsBtn = mounted.container.querySelector(
+        'button[title="Fullscreen"]',
+      )
+      expect(fsBtn).not.toBeNull()
+
+      await act(async () => {
+        fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      })
+
+      expect(mounted.container.firstElementChild.className).toContain(
+        "fixed inset-0 z-50",
+      )
+      const micBtn = mounted.container.querySelector(
+        '[data-testid="fullscreen-mic-toggle"]',
+      )
+      const camBtn = mounted.container.querySelector(
+        '[data-testid="fullscreen-cam-toggle"]',
+      )
+      expect(micBtn).not.toBeNull()
+      expect(camBtn).not.toBeNull()
+      expect(micBtn.className).toContain("min-h-[44px]")
+      expect(micBtn.className).toContain("min-w-[44px]")
+      expect(onTileClick).not.toHaveBeenCalled()
+
+      await act(async () => {
+        micBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+        camBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      })
+      expect(harness.handleToggleMic).toHaveBeenCalledTimes(1)
+      expect(harness.handleToggleCam).toHaveBeenCalledTimes(1)
+      expect(onTileClick).not.toHaveBeenCalled()
+
+      await act(async () => mounted.root.unmount())
+      mounted.container.remove()
+      mounted = null
+      harness.handleToggleMic.mockClear()
+      harness.handleToggleCam.mockClear()
+    }
+
+    // Native Fullscreen API path
+    mounted = await renderTile(remoteTrackRef)
+    const rootEl = mounted.container.firstElementChild
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      get: () => rootEl,
+    })
+    try {
+      await act(async () => {
+        document.dispatchEvent(new Event("fullscreenchange"))
+      })
+      expect(
+        mounted.container.querySelector('[data-testid="fullscreen-media-controls"]'),
+      ).not.toBeNull()
+    } finally {
+      delete document.fullscreenElement
+      await act(async () => {
+        document.dispatchEvent(new Event("fullscreenchange"))
+      })
+    }
+    expect(
+      mounted.container.querySelector('[data-testid="fullscreen-media-controls"]'),
+    ).toBeNull()
+  })
+
+  it("enforces host/co-host locks and allows host/co-host override bypass", async () => {
+    harness.room = { creatorId: 7, roomType: "Custom" }
+    harness.user = { accountId: 99 }
+    harness.isHost = false
+    harness.roomStateData = {
+      settings: { allowSelfUnmute: false, allowSelfCamera: false },
+    }
+    harness.coHostData = { coHostAccountId: 99, permissions: [] }
+
+    mounted = await renderTile(remoteTrackRef)
+    const fsBtn = mounted.container.querySelector('button[title="Fullscreen"]')
+    await act(async () => {
+      fsBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    let micBtn = mounted.container.querySelector(
+      '[data-testid="fullscreen-mic-toggle"]',
+    )
+    let camBtn = mounted.container.querySelector(
+      '[data-testid="fullscreen-cam-toggle"]',
+    )
+    expect(micBtn.disabled).toBe(true)
+    expect(micBtn.getAttribute("data-locked")).toBe("true")
+    expect(
+      mounted.container.querySelector(
+        '[data-testid="fullscreen-mic-lock-indicator"]',
+      ),
+    ).not.toBeNull()
+    expect(camBtn.getAttribute("data-locked")).toBe("true")
+    expect(
+      mounted.container.querySelector(
+        '[data-testid="fullscreen-cam-lock-indicator"]',
+      ),
+    ).not.toBeNull()
+
+    await act(async () => {
+      camBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(harness.toastError).toHaveBeenCalledWith("Host disabled self-camera.")
+    expect(harness.handleToggleCam).not.toHaveBeenCalled()
+
+    // Grant co-host allow_self_unmute + allow_self_camera -> bypasses lock
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+    mounted = null
+
+    harness.coHostData = {
+      coHostAccountId: 99,
+      permissions: ["allow_self_unmute", "allow_self_camera"],
+    }
+    mounted = await renderTile(remoteTrackRef)
+    await act(async () => {
+      mounted.container
+        .querySelector('button[title="Fullscreen"]')
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    micBtn = mounted.container.querySelector(
+      '[data-testid="fullscreen-mic-toggle"]',
+    )
+    camBtn = mounted.container.querySelector(
+      '[data-testid="fullscreen-cam-toggle"]',
+    )
+    expect(micBtn.disabled).toBe(false)
+    expect(micBtn.getAttribute("data-locked")).toBe("false")
+    expect(camBtn.getAttribute("data-locked")).toBe("false")
+
+    await act(async () => {
+      micBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      camBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    expect(harness.handleToggleMic).toHaveBeenCalledTimes(1)
+    expect(harness.handleToggleCam).toHaveBeenCalledTimes(1)
+
+    // Voice restriction still locks mic
+    await act(async () => mounted.root.unmount())
+    mounted.container.remove()
+    mounted = null
+    harness.isVoiceRestricted = true
+    mounted = await renderTile(remoteTrackRef)
+    await act(async () => {
+      mounted.container
+        .querySelector('button[title="Fullscreen"]')
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    micBtn = mounted.container.querySelector(
+      '[data-testid="fullscreen-mic-toggle"]',
+    )
+    expect(micBtn.disabled).toBe(true)
+    expect(micBtn.getAttribute("aria-label")).toBe("You are voice-restricted.")
   })
 })

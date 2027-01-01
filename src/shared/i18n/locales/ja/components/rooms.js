@@ -694,6 +694,13 @@ export default {
       takeoverMessage:
         "{{name}}さんが画面を共有中です。新しい画面共有を開始すると{{name}}さんのプレゼンを停止します。",
       hostProtected: "ホストがプレゼン中です。参加者はホストのプレゼンを上書きできません。",
+      monitorFullscreenHint: "画面全体を共有中。多重表示や残像が出る場合はウィンドウまたはタブを選択してください。",
+      pipScreenShareTitle: "画面共有中のためピクチャーインピクチャーを開いています",
+      pipScreenShareHint: "画面を共有しながら通話の参加者を確認できます。",
+      pipBringCallBack: "通話をこのウィンドウに戻す",
+      pipGestureExpiredHint: "画面共有を開始しました。クリックしてフローティングウィンドウを開いてください。",
+      openPipButton: "フローティングウィンドウを開く",
+      pipSharingBadge: "共有中",
       picker: {
         title: "共有する画面を選択",
         description: "画面またはウィンドウを1つ選択してください。",
@@ -836,6 +843,9 @@ export default {
       privateAiDisabledByHost: "ホストがメンバー向けプライベートAIチャットを無効にしました。",
       allowMemberPrivateAiOn: "メンバーはプライベートAIチャットを利用できるようになりました。",
       allowMemberPrivateAiOff: "メンバーはプライベートAIチャットを利用できなくなりました。",
+      autoPiP: "タブ切り替え時や画面共有時にフローティングウィンドウ（PiP）を自動で開く",
+      autoPiPDesc: "別のタブに切り替えたときや画面共有を開始したときに、通話のフローティングウィンドウを自動で開きます。",
+      autoPiPPermissionDenied: "タブ切り替え時の自動 PiP がブラウザでブロックされています。ブラウザのサイト設定で許可し直してください。",
     },
     copyLink: "会議リンクをコピー",
     linkCopied: "リンクをコピーしました！",

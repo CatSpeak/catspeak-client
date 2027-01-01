@@ -12,6 +12,8 @@ const initialState = {
   isPiP: false,
   /** In-app draggable PiP widget (Document PiP unavailable/blocked) */
   pipFallbackMode: false,
+  /** How current PiP session was opened ("manual" | "auto-tab" | "auto-share" | null) */
+  pipTrigger: null,
   /** LiveKit token for the active connection */
   livekitToken: null,
   /** LiveKit WebSocket server URL */
@@ -76,6 +78,7 @@ const videoCallSlice = createSlice({
 
       state.isInCall = true
       state.isPiP = false
+      state.pipTrigger = null
       state.livekitToken = livekitToken
       state.livekitServerUrl = livekitServerUrl ?? state.livekitServerUrl
       state.callInfo = {
@@ -122,6 +125,7 @@ const videoCallSlice = createSlice({
       state.isPiP = action.payload
       if (!action.payload) {
         state.pipFallbackMode = false
+        state.pipTrigger = null
       }
     },
 
@@ -131,6 +135,13 @@ const videoCallSlice = createSlice({
      */
     setPipFallbackMode(state, action) {
       state.pipFallbackMode = Boolean(action.payload)
+    },
+
+    /**
+     * Track what triggered the current PiP window ("manual" | "auto-tab" | "auto-share" | null).
+     */
+    setPipTrigger(state, action) {
+      state.pipTrigger = action.payload ?? null
     },
 
     /**
@@ -268,6 +279,7 @@ export const {
   enterCall,
   setPiP,
   setPipFallbackMode,
+  setPipTrigger,
   leaveCall,
   enterBreakout,
   exitBreakout,

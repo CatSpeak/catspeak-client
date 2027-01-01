@@ -74,6 +74,7 @@ const RecordingVideoViewport = ({
     <video
       src={resolvedVideoUrl}
       controls
+      controlsList="nodownload"
       autoPlay
       playsInline
       onError={() => setHasPlaybackError(true)}
@@ -101,7 +102,8 @@ const RecordingPlayerModal = ({ open, onClose, recording }) => {
     }
   }
 
-  const videoUrl = recording?.videoUrl
+  const videoUrl =
+    recording?.videoUrl || recording?.streamUrl || recording?.fileUrl
   const safeVideoUrl = useMemo(() => getSafeMediaUrl(videoUrl), [videoUrl])
 
   if (!recording) return null
@@ -204,8 +206,8 @@ const RecordingPlayerModal = ({ open, onClose, recording }) => {
           }`}
         >
           {isPublished
-            ? rp.publishedBadge || "Đã đăng lên giảng đường"
-            : rp.draftBadge || "Bản nháp (Chưa đăng)"}
+            ? rp.publishedBadge || "Đã đăng"
+            : rp.draftBadge || "Chưa đăng"}
         </span>
       </div>
     </Modal>

@@ -27,6 +27,7 @@ import {
   setUserPref,
 } from "@/features/video-call/utils/userPreferences"
 import { useVideoCallAuthHeartbeat } from "@/features/video-call/hooks/useVideoCallAuthHeartbeat"
+import { setAppInActiveCall } from "@/shared/utils/appVersion"
 import {
   GlobalVideoCallContext,
   IDLE_VALUE,
@@ -63,6 +64,7 @@ const GlobalCallContent = lazy(() => import("./GlobalCallContent"))
 const PREF_KEYS = {
   RECEIVE_SYSTEM_MSGS: "receiveSystemMsgs",
   JOIN_LEAVE_SOUND: "joinLeaveSound",
+  AUTO_PIP: "autoPiP",
 }
 
 const EMPTY_CALL_SNAPSHOT = { room: null, value: null, sessionId: null }
@@ -165,6 +167,9 @@ const readPrefs = (accountId) => ({
   // it is off by default (previously a host-controlled room policy).
   joinLeaveSound: getUserPref(accountId, PREF_KEYS.JOIN_LEAVE_SOUND, {
     defaultValue: false,
+  }),
+  autoPiP: getUserPref(accountId, PREF_KEYS.AUTO_PIP, {
+    defaultValue: true,
   }),
 })
 
@@ -393,6 +398,7 @@ export const GlobalVideoCallProvider = ({ children }) => {
   const [joinLeaveSound, setJoinLeaveSound] = useState(
     initialPrefs.joinLeaveSound,
   )
+  const [autoPiP, setAutoPiP] = useState(initialPrefs.autoPiP)
 
   // Reload preferences when the signed-in account changes (shared browser).
   // Render-time adjustment, the React-recommended alternative to an effect.
@@ -402,6 +408,7 @@ export const GlobalVideoCallProvider = ({ children }) => {
     const next = readPrefs(accountId)
     setReceiveSystemMsgs(next.receiveSystemMsgs)
     setJoinLeaveSound(next.joinLeaveSound)
+    setAutoPiP(next.autoPiP)
   }
 
   const [speakingAssistantEnabled, setSpeakingAssistantEnabled] = useState(() => {
@@ -423,6 +430,10 @@ export const GlobalVideoCallProvider = ({ children }) => {
   useEffect(() => {
     setUserPref(accountId, PREF_KEYS.JOIN_LEAVE_SOUND, joinLeaveSound)
   }, [accountId, joinLeaveSound])
+
+  useEffect(() => {
+    setUserPref(accountId, PREF_KEYS.AUTO_PIP, autoPiP)
+  }, [accountId, autoPiP])
 
   // Cross-tab call state broadcast listener
   useEffect(() => {
@@ -452,13 +463,15 @@ export const GlobalVideoCallProvider = ({ children }) => {
       setSpeakingAssistantEnabled,
       joinLeaveSound,
       setJoinLeaveSound,
+      autoPiP,
+      setAutoPiP,
       isDataSaver: false,
       setIsDataSaver: () => {},
       toggleDataSaver: () => {},
       rejoinExhausted: false,
       manualRejoin: () => {},
     }),
-    [receiveSystemMsgs, speakingAssistantEnabled, joinLeaveSound],
+    [receiveSystemMsgs, speakingAssistantEnabled, joinLeaveSound, autoPiP],
   )
 
   // Stable bridge + stable callbacks: publishing (lkRoom, value) never calls
@@ -526,6 +539,11 @@ export const GlobalVideoCallProvider = ({ children }) => {
   }, [])
 
   const callActive = Boolean(isInCall && livekitToken)
+
+  useEffect(() => {
+    setAppInActiveCall(callActive)
+    return () => setAppInActiveCall(false)
+  }, [callActive])
 
   const isMobileDevice =
     typeof window !== "undefined" &&
@@ -601,6 +619,8 @@ export const GlobalVideoCallProvider = ({ children }) => {
               setReceiveSystemMsgs={setReceiveSystemMsgs}
               joinLeaveSound={joinLeaveSound}
               setJoinLeaveSound={setJoinLeaveSound}
+              autoPiP={autoPiP}
+              setAutoPiP={setAutoPiP}
               panelState={panelState}
               speakingAssistantEnabled={speakingAssistantEnabled}
               setSpeakingAssistantEnabled={setSpeakingAssistantEnabled}

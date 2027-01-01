@@ -120,6 +120,21 @@ function selfHostMediaPipePlugin() {
   }
 }
 
+function appVersionPlugin(buildId) {
+  return {
+    name: "catspeak-app-version",
+    closeBundle() {
+      const distDir = path.resolve(__dirname, "dist")
+      fs.mkdirSync(distDir, { recursive: true })
+      fs.writeFileSync(
+        path.join(distDir, "version.json"),
+        JSON.stringify({ build: buildId }),
+        "utf-8",
+      )
+    },
+  }
+}
+
 const toOrigin = (rawUrl, fallback) => {
   try {
     return rawUrl && /^https?:\/\//i.test(rawUrl) ? new URL(rawUrl).origin : fallback
@@ -164,6 +179,10 @@ export default defineConfig(({ mode }) => {
   // `npm run dev:mock` (or VITE_MOCK_API=true): answer /api and /hubs from the
   // local mock server before they reach the proxy rules below.
   const useMockApi = mode === "mock" || env.VITE_MOCK_API === "true"
+  const appBuildId =
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.VITE_APP_BUILD ||
+    String(Date.now())
   const mockApiPlugin = {
     name: "catspeak-mock-api",
     configureServer(server) {
@@ -187,6 +206,7 @@ export default defineConfig(({ mode }) => {
       react(),
       selfHostTinyMcePlugin(),
       selfHostMediaPipePlugin(),
+      ...(mode === "production" ? [appVersionPlugin(appBuildId)] : []),
       ...(useMockApi ? [mockApiPlugin] : []),
     ],
     optimizeDeps: {
@@ -207,6 +227,7 @@ export default defineConfig(({ mode }) => {
     },
     define: {
       global: "globalThis",
+      __APP_BUILD__: JSON.stringify(mode === "production" ? appBuildId : ""),
     },
     server: {
       proxy: {

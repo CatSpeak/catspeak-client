@@ -9,14 +9,15 @@ export const useDesktopWindowPiP = ({
   isInCall = false,
   isCallReady = false,
   isPiP = false,
+  autoPiP = true,
   enterPiP,
   exitPiP,
   scope = typeof window !== "undefined" ? window : null,
 } = {}) => {
-  const latestRef = useRef({ isInCall, isCallReady, isPiP, enterPiP, exitPiP })
+  const latestRef = useRef({ isInCall, isCallReady, isPiP, autoPiP, enterPiP, exitPiP })
 
   useEffect(() => {
-    latestRef.current = { isInCall, isCallReady, isPiP, enterPiP, exitPiP }
+    latestRef.current = { isInCall, isCallReady, isPiP, autoPiP, enterPiP, exitPiP }
   })
 
   const bridge = scope?.catspeakDesktop ?? null
@@ -30,7 +31,7 @@ export const useDesktopWindowPiP = ({
       if (!payload || typeof payload !== "object") return
 
       if (payload.minimized === true) {
-        if (current.isInCall && current.isCallReady && !current.isPiP) {
+        if (current.autoPiP && current.isInCall && current.isCallReady && !current.isPiP) {
           current.enterPiP?.(null, { silent: true })
         }
         return

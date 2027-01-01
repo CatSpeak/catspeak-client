@@ -1,11 +1,13 @@
-import React from "react"
+import React, { useEffect } from "react"
 import { useNavigate, useParams, useRouteError } from "react-router-dom"
 import { AlertTriangle, CloudOff, RefreshCw } from "lucide-react"
+import {
+  isChunkLoadError,
+  reloadForNewVersion,
+} from "@/shared/utils/appVersion"
 
-const isChunkError = (error) =>
-  /dynamically imported module|Loading chunk|Importing a module script failed|Failed to fetch/i.test(
-    String(error?.message || error || ""),
-  )
+const isNetworkFetchError = (error) =>
+  /Failed to fetch/i.test(String(error?.message || error || ""))
 
 /**
  * Lỗi ở các màn Sổ tay từ vựng (CHK-098): mất mạng khi chuyển màn thì module của màn
@@ -23,7 +25,16 @@ const FlashcardRouteError = () => {
     (typeof localStorage !== "undefined" &&
       localStorage.getItem("communityLanguage")) ||
     "zh"
-  const offline = (typeof navigator !== "undefined" && navigator.onLine === false) || isChunkError(error)
+  const isBrowserOffline =
+    typeof navigator !== "undefined" && navigator.onLine === false
+  const chunkError = !isBrowserOffline && isChunkLoadError(error)
+  const offline = isBrowserOffline || (!chunkError && isNetworkFetchError(error))
+
+  useEffect(() => {
+    if (chunkError) {
+      reloadForNewVersion("preload")
+    }
+  }, [chunkError])
 
   return (
     <div role="alert" className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
@@ -31,12 +42,18 @@ const FlashcardRouteError = () => {
         {offline ? <CloudOff className="h-7 w-7" /> : <AlertTriangle className="h-7 w-7" />}
       </div>
       <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-        {offline ? "Bạn đang offline" : "Sổ tay từ vựng gặp sự cố"}
+        {chunkError
+          ? "Đã có phiên bản mới"
+          : offline
+            ? "Bạn đang offline"
+            : "Sổ tay từ vựng gặp sự cố"}
       </h2>
       <p className="text-sm text-slate-500 dark:text-neutral-400">
-        {offline
-          ? "Không tải được màn này vì mất kết nối mạng. Kết quả ôn đã lưu trên máy vẫn an toàn và sẽ đồng bộ khi có mạng lại."
-          : "Có lỗi khi hiển thị màn này. Bạn tải lại trang hoặc quay về Sổ tay từ vựng nhé."}
+        {chunkError
+          ? "Ứng dụng vừa được cập nhật. Vui lòng tải lại trang để tiếp tục."
+          : offline
+            ? "Không tải được màn này vì mất kết nối mạng. Kết quả ôn đã lưu trên máy vẫn an toàn và sẽ đồng bộ khi có mạng lại."
+            : "Có lỗi khi hiển thị màn này. Bạn tải lại trang hoặc quay về Sổ tay từ vựng nhé."}
       </p>
       <div className="flex flex-wrap justify-center gap-2 pt-1">
         <button

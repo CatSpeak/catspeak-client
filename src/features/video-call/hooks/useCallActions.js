@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { createElement, useCallback, useEffect, useMemo, useRef } from "react";
 import { useDispatch } from "react-redux";
 import { toast } from "react-hot-toast";
 
@@ -6,14 +6,16 @@ import { handleMediaError } from "@/shared/utils/mediaErrorUtils";
 import { useMaskTextMutation } from "@/store/api/moderationApi";
 import { useCreateRoomInviteLinkMutation } from "@/store/api/roomsApi";
 import { getCommunityPath } from "@/shared/utils/navigation";
+import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge";
+import { prepareDocumentPipWindow } from "@/features/video-call/utils/documentPipStyles";
 import { copyRoomLink } from "@/shared/utils/shareUtils";
 import {
   setPiP as setPiPAction,
   setPipFallbackMode,
+  setPipTrigger,
   leaveCall as leaveCallAction,
 } from "@/store/slices/videoCallSlice";
 import { getNavigate } from "./useNavigateRef";
-import { isCatspeakDesktop } from "@/features/video-call/utils/desktopBridge";
 
 const DESKTOP_PIP_FRAME_NAME = "catspeak-pip";
 
@@ -47,6 +49,10 @@ export const useCallActions = ({
   screenShareState,
   chatSend,
   setActiveSidePanel,
+  autoPiP = true,
+  pipTrigger = null,
+  onDismissShareAutoPiP,
+  onClearShareAutoPiP,
 }) => {
   const dispatch = useDispatch();
 
@@ -84,17 +90,6 @@ export const useCallActions = ({
       handleMediaError(err, "camera", t, { isToggle: true });
     }
   }, [toggleVideoFn, t]);
-
-  const handleToggleScreenShare = useCallback(() => {
-    try {
-      screenShareState.toggleScreenShare();
-    } catch (err) {
-      console.error("[useCallActions] Screen share error:", err);
-      toast.error(
-        t?.rooms?.videoCall?.screenShare?.error ?? "Failed to share screen.",
-      );
-    }
-  }, [screenShareState, t]);
 
   // ── Chat ──
 
@@ -198,15 +193,55 @@ export const useCallActions = ({
     )
   }, [])
 
+  const enterPiPRef = useRef(null);
+
+  const showExpiredSharePipToast = useCallback(() => {
+    if (typeof toast.custom !== "function") return;
+    const hint =
+      t?.rooms?.videoCall?.screenShare?.pipGestureExpiredHint ||
+      "Nhấn để mở cửa sổ nổi (PiP)";
+    const btnLabel =
+      t?.rooms?.videoCall?.screenShare?.openPipButton || "Mở PiP";
+    toast.custom(
+      (toastObj) =>
+        createElement(
+          "div",
+          {
+            className:
+              "pointer-events-auto flex items-center gap-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#1E1E1E] px-3.5 py-2.5 text-sm text-neutral-900 dark:text-neutral-100 shadow-lg",
+          },
+          createElement("span", null, hint),
+          createElement(
+            "button",
+            {
+              type: "button",
+              onClick: () => {
+                toast.dismiss?.(toastObj?.id ?? "pip-gesture-expired");
+                enterPiPRef.current?.(undefined, {
+                  silent: false,
+                  trigger: "auto-share",
+                });
+              },
+              className:
+                "rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90",
+            },
+            btnLabel,
+          ),
+        ),
+      { id: "pip-gesture-expired", duration: 8000 },
+    );
+  }, [t]);
+
   const enterPiP = useCallback(
-    async (navigateTo, options = {}) => {
-      const silent = options?.silent === true;
+    async (navigateTo, { silent = false, trigger = "manual" } = {}) => {
       const navigate = getNavigate();
       const explicitTarget =
         typeof navigateTo === "string" && navigateTo ? navigateTo : null;
+      const isAuto = trigger === "auto-share" || trigger === "auto-tab";
 
       // In-app fallback: never silently no-op, never leave isPiP=true invisible.
       const enterInAppFallback = (reason) => {
+        if (silent || isAuto) return;
         console.warn("[PiP] Falling back to in-app floating widget:", reason);
         if (navigate) {
           dispatch(setPipFallbackMode(true));
@@ -250,10 +285,12 @@ export const useCallActions = ({
             );
           if (!pipWin || pipWin.closed) {
             enterInAppFallback("desktop PiP window was blocked or closed");
-            return;
+            return false;
           }
+          prepareDocumentPipWindow(pipWin);
           window.__pipWindow = pipWin;
           window.__activePipWindow = pipWin;
+          dispatch(setPipTrigger(trigger));
           dispatch(setPipFallbackMode(false));
           dispatch(setPiPAction(true));
           setActiveSidePanel(null);
@@ -264,10 +301,13 @@ export const useCallActions = ({
               { icon: "🪟", duration: 4000 },
             );
           }
-          return;
+          return true;
         } catch (err) {
+          if (trigger === "auto-tab" || silent) {
+            return false;
+          }
           enterInAppFallback(err);
-          return;
+          return false;
         }
       }
 
@@ -281,25 +321,43 @@ export const useCallActions = ({
           });
           if (!pipWin || pipWin.closed) {
             enterInAppFallback("requestWindow returned no usable window");
-            return;
+            return false;
           }
+          prepareDocumentPipWindow(pipWin);
           window.__pipWindow = pipWin;
           window.__activePipWindow = pipWin;
+          dispatch(setPipTrigger(trigger));
           dispatch(setPipFallbackMode(false));
           dispatch(setPiPAction(true));
           setActiveSidePanel(null);
           if (explicitTarget && navigate) navigate(explicitTarget);
-          toast.success(
-            t?.rooms?.videoCall?.pipActivated ||
-              "Picture-in-Picture activated",
-            { icon: "🪟", duration: 4000 },
-          );
-          return;
+          if (!silent) {
+            toast.success(
+              t?.rooms?.videoCall?.pipActivated ||
+                "Picture-in-Picture activated",
+              { icon: "🪟", duration: 4000 },
+            );
+          }
+          return true;
         } catch (err) {
+          if (trigger === "auto-share") {
+            const isGestureError =
+              err?.name === "NotAllowedError" ||
+              /activation|gesture/i.test(err?.message || "");
+            if (isGestureError) {
+              showExpiredSharePipToast();
+            }
+            return false;
+          }
+          if (trigger === "auto-tab" || silent) {
+            return false;
+          }
           enterInAppFallback(err);
-          return;
+          return false;
         }
       }
+
+      if (silent || isAuto) return false;
 
       // 2. Native Video Picture-in-Picture Fallback (iOS Safari / Standard Video PiP)
       const videos = Array.from(document.querySelectorAll("video"));
@@ -318,7 +376,7 @@ export const useCallActions = ({
               t?.rooms?.videoCall?.pipActivated ||
                 "Picture-in-Picture activated",
             );
-            return;
+            return true;
           } catch (err) {
             console.error("Failed iOS Safari webkitSetPresentationMode:", err);
           }
@@ -335,7 +393,7 @@ export const useCallActions = ({
               t?.rooms?.videoCall?.pipActivated ||
                 "Picture-in-Picture activated",
             );
-            return;
+            return true;
           } catch (err) {
             console.error("Failed requestPictureInPicture:", err);
           }
@@ -344,14 +402,22 @@ export const useCallActions = ({
 
       // 3. Nothing native worked → in-app floating widget + navigate away
       enterInAppFallback("no native PiP support");
+      return false;
     },
-    [dispatch, setActiveSidePanel, t, language],
+    [dispatch, setActiveSidePanel, t, language, showExpiredSharePipToast],
   );
 
+  useEffect(() => {
+    enterPiPRef.current = enterPiP;
+  }, [enterPiP]);
+
   const exitPiP = useCallback(() => {
+    if (isPiP && pipTrigger === "auto-share") {
+      onDismissShareAutoPiP?.();
+    }
     dispatch(setPipFallbackMode(false));
     dispatch(setPiPAction(false));
-  }, [dispatch]);
+  }, [dispatch, isPiP, pipTrigger, onDismissShareAutoPiP]);
 
   const returnToCall = useCallback(() => {
     const navigate = getNavigate();
@@ -381,11 +447,147 @@ export const useCallActions = ({
     }
   }, [dispatch, callInfo]);
 
+  const startShareWithAutoPip = useCallback(
+    async (runner) => {
+      const wasSharing = Boolean(screenShareState.isLocalScreenShare);
+      const shouldAutoPip =
+        !wasSharing &&
+        !isPiP &&
+        Boolean(autoPiP) &&
+        typeof window !== "undefined" &&
+        "documentPictureInPicture" in window &&
+        !isCatspeakDesktop();
+
+      let pipPromise = null;
+      let pipOpened = false;
+
+      const closeOrphanPip = () => {
+        try {
+          const activeWin =
+            window.documentPictureInPicture?.window || window.__activePipWindow;
+          if (activeWin && !activeWin.closed) {
+            activeWin.close?.();
+          }
+        } catch {
+          /* ignore */
+        }
+        window.__activePipWindow = null;
+        window.__pipWindow = null;
+        dispatch(setPipFallbackMode(false));
+        dispatch(setPiPAction(false));
+      };
+
+      const onCaptureReady = shouldAutoPip
+        ? () => {
+            if (pipPromise) return;
+            // WHY (2026-12-31 / ADR-0025): Trigger requestWindow() without
+            // awaiting so track publishing starts concurrently while user
+            // activation from the picker is still fresh.
+            pipPromise = enterPiP(undefined, {
+              silent: true,
+              trigger: "auto-share",
+            }).then((ok) => {
+              pipOpened = Boolean(ok);
+              return pipOpened;
+            });
+          }
+        : undefined;
+
+      try {
+        const started = await runner({ onCaptureReady });
+        if (pipPromise) {
+          await pipPromise;
+          if (started !== true) {
+            toast.dismiss?.("pip-gesture-expired");
+            if (pipOpened) {
+              closeOrphanPip();
+            }
+          }
+        } else if (!wasSharing && started === true && shouldAutoPip) {
+          await enterPiP(undefined, {
+            silent: true,
+            trigger: "auto-share",
+          });
+        }
+        return started;
+      } catch (err) {
+        toast.dismiss?.("pip-gesture-expired");
+        if (pipPromise) {
+          try {
+            await pipPromise;
+            if (pipOpened) {
+              closeOrphanPip();
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+        if (err?.name === "NotAllowedError" || err?.name === "AbortError") {
+          return false;
+        }
+        console.error("[useCallActions] Screen share error:", err);
+        toast.error(
+          t?.rooms?.videoCall?.screenShare?.error ?? "Failed to share screen.",
+        );
+        return false;
+      }
+    },
+    [
+      screenShareState.isLocalScreenShare,
+      isPiP,
+      autoPiP,
+      enterPiP,
+      dispatch,
+      t,
+    ],
+  );
+
+  const handleToggleScreenShare = useCallback(
+    () =>
+      startShareWithAutoPip((opts) =>
+        screenShareState.toggleScreenShare(opts),
+      ),
+    [startShareWithAutoPip, screenShareState],
+  );
+
+  const handleConfirmTakeoverScreenShare = useCallback(
+    () =>
+      startShareWithAutoPip((opts) =>
+        screenShareState.confirmTakeoverScreenShare?.(opts),
+      ),
+    [startShareWithAutoPip, screenShareState],
+  );
+
+  const prevLocalScreenShareRef = useRef(
+    Boolean(screenShareState?.isLocalScreenShare),
+  );
+  useEffect(() => {
+    const isSharingNow = Boolean(screenShareState?.isLocalScreenShare);
+    const wasSharing = prevLocalScreenShareRef.current;
+    prevLocalScreenShareRef.current = isSharingNow;
+
+    if (wasSharing && !isSharingNow) {
+      toast.dismiss?.("pip-gesture-expired");
+      onClearShareAutoPiP?.();
+      if (isPiP && pipTrigger === "auto-share") {
+        dispatch(setPipFallbackMode(false));
+        dispatch(setPiPAction(false));
+      }
+    }
+  }, [
+    screenShareState?.isLocalScreenShare,
+    isPiP,
+    pipTrigger,
+    dispatch,
+    onClearShareAutoPiP,
+  ]);
+
   return useMemo(
     () => ({
       handleToggleMic,
       handleToggleCam,
       handleToggleScreenShare,
+      handleConfirmTakeoverScreenShare,
       handleSendMessage,
       handleLeaveSession,
       handleCopyLink,
@@ -398,6 +600,7 @@ export const useCallActions = ({
       handleToggleMic,
       handleToggleCam,
       handleToggleScreenShare,
+      handleConfirmTakeoverScreenShare,
       handleSendMessage,
       handleLeaveSession,
       handleCopyLink,

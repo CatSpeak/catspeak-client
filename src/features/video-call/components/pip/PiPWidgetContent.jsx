@@ -98,13 +98,26 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
   const roomName =
     session?.name || session?.roomName || roomData?.name || "General"
 
-  // Screen share takes priority
-  const activeScreenShare =
-    screenShareTracks?.length > 0 ? screenShareTracks[0] : null
+  // WHY (2026-12-31 / ADR-0025 / ROOM-02): Never attach the local user's screen
+  // share track inside the Floating Call Window. Prioritize remote screen shares;
+  // during local screen share, focus a remote speaker (or local cam when alone).
+  const activeRemoteScreenShare =
+    screenShareTracks?.find((tr) => !tr?.participant?.isLocal) ?? null
+
+  const displayParticipant = activeRemoteScreenShare
+    ? dominant || localParticipant
+    : isLocalScreenShare && (!dominant || dominant.isLocal)
+      ? participants?.find((p) => p && !p.isLocal) ||
+        dominant ||
+        localParticipant
+      : dominant || localParticipant
 
   const visibleRemoteId =
-    !activeScreenShare && dominant && !dominant.isLocal && dominant.identity
-      ? dominant.identity
+    !activeRemoteScreenShare &&
+    displayParticipant &&
+    !displayParticipant.isLocal &&
+    displayParticipant.identity
+      ? displayParticipant.identity
       : null
 
   useEffect(() => {
@@ -137,8 +150,9 @@ const PiPWidgetContent = ({ isNativeWindow }) => {
           </div>
         ) : (
           <PiPVideoContent
-            activeScreenShare={activeScreenShare}
-            dominant={dominant}
+            activeScreenShare={activeRemoteScreenShare}
+            dominant={displayParticipant}
+            isLocalScreenShare={isLocalScreenShare}
           />
         )}
 

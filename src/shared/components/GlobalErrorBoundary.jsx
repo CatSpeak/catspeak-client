@@ -3,6 +3,10 @@ import { AlertTriangle, RefreshCw, Home, Bug } from "lucide-react"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import BugReportModal from "@/features/bug-report/components/BugReportModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  isChunkLoadError,
+  reloadForNewVersion,
+} from "@/shared/utils/appVersion"
 
 function GlobalErrorFallback({ error, errorInfo }) {
   const [isReportOpen, setIsReportOpen] = useState(false)
@@ -82,6 +86,9 @@ export class GlobalErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    if (isChunkLoadError(error) && reloadForNewVersion("preload")) {
+      return
+    }
     console.error("Critical Global App Crash Caught by GlobalErrorBoundary:", error, errorInfo)
     this.setState({ errorInfo })
   }

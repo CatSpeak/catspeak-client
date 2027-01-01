@@ -8,12 +8,18 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mocks = vi.hoisted(() => ({
   setScreenShareEnabled: vi.fn(async () => {}),
+  createScreenTracks: null,
+  publishTrack: null,
 }))
 
 vi.mock("@livekit/components-react", () => ({
   useRoomContext: () => ({
     localParticipant: {
       setScreenShareEnabled: mocks.setScreenShareEnabled,
+      ...(mocks.createScreenTracks
+        ? { createScreenTracks: mocks.createScreenTracks }
+        : {}),
+      ...(mocks.publishTrack ? { publishTrack: mocks.publishTrack } : {}),
     },
   }),
   useLocalParticipant: () => ({
@@ -34,6 +40,8 @@ describe("useScreenShare", () => {
 
   beforeEach(() => {
     mocks.setScreenShareEnabled.mockClear()
+    mocks.createScreenTracks = null
+    mocks.publishTrack = null
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
@@ -86,6 +94,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 10 },
       contentHint: "detail",
+      selfBrowserSurface: "exclude",
     })
     expect(publishOptions.videoCodec).toBe("vp8")
     expect(publishOptions.backupCodec).toBe(false)
@@ -133,6 +142,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 20 },
       contentHint: "motion",
+      selfBrowserSurface: "exclude",
     })
     expect(videoPublish.videoCodec).toBe("vp8")
     expect(videoPublish.backupCodec).toBe(false)
@@ -210,6 +220,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 8 },
       contentHint: "detail",
+      selfBrowserSurface: "exclude",
     })
     expect(largeSlidesPublish.videoCodec).toBe("vp8")
     expect(largeSlidesPublish.backupCodec).toBe(false)
@@ -242,6 +253,7 @@ describe("useScreenShare", () => {
       audio: true,
       resolution: { width: 1920, height: 1080, frameRate: 15 },
       contentHint: "motion",
+      selfBrowserSurface: "exclude",
     })
     expect(largeVideoPublish.screenShareEncoding).toEqual({
       maxBitrate: 1_600_000,
@@ -252,5 +264,94 @@ describe("useScreenShare", () => {
       height: 540,
       encoding: { maxBitrate: 500_000, maxFramerate: 8 },
     })
+  })
+
+  it("splits capture and publish via createScreenTracks -> onCaptureReady -> publishTrack", async () => {
+    const order = []
+    const videoTrack = { kind: "video", stop: vi.fn() }
+    const audioTrack = { kind: "audio", stop: vi.fn() }
+    mocks.createScreenTracks = vi.fn(async () => {
+      order.push("createScreenTracks")
+      return [videoTrack, audioTrack]
+    })
+    mocks.publishTrack = vi.fn(async (tr) => {
+      order.push(`publish:${tr.kind}`)
+      return { trackSid: `TR_${tr.kind}` }
+    })
+
+    const hookRef = { current: null }
+    function Harness() {
+      const state = useScreenShare({
+        roomData: { creatorId: 1 },
+        user: { accountId: 1 },
+        isHost: true,
+        allowStudentShare: true,
+      })
+      useEffect(() => {
+        hookRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(React.createElement(Harness))
+    })
+
+    const onCaptureReady = vi.fn(() => {
+      order.push("onCaptureReady")
+    })
+
+    let started
+    await act(async () => {
+      started = await hookRef.current.toggleScreenShare({ onCaptureReady })
+    })
+
+    expect(started).toBe(true)
+    expect(mocks.setScreenShareEnabled).not.toHaveBeenCalled()
+    expect(onCaptureReady).toHaveBeenCalledTimes(1)
+    expect(order).toEqual([
+      "createScreenTracks",
+      "onCaptureReady",
+      "publish:video",
+      "publish:audio",
+    ])
+  })
+
+  it("stops local screen tracks and rethrows when publishTrack rejects", async () => {
+    const videoTrack = { kind: "video", stop: vi.fn() }
+    const audioTrack = { kind: "audio", stop: vi.fn() }
+    mocks.createScreenTracks = vi.fn(async () => [videoTrack, audioTrack])
+    mocks.publishTrack = vi.fn(async () => {
+      throw new Error("publish failed")
+    })
+
+    const hookRef = { current: null }
+    function Harness() {
+      const state = useScreenShare({
+        roomData: { creatorId: 1 },
+        user: { accountId: 1 },
+        isHost: true,
+        allowStudentShare: true,
+      })
+      useEffect(() => {
+        hookRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(React.createElement(Harness))
+    })
+
+    await act(async () => {
+      await expect(
+        hookRef.current.confirmTakeoverScreenShare({
+          onCaptureReady: vi.fn(),
+        }),
+      ).rejects.toThrow("publish failed")
+    })
+
+    expect(videoTrack.stop).toHaveBeenCalledTimes(1)
+    expect(audioTrack.stop).toHaveBeenCalledTimes(1)
   })
 })

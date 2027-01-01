@@ -9,6 +9,7 @@ import {
   MAX_BATCH_SNAPSHOTS,
   MAX_PAYLOAD_BYTES,
   buildTelemetryBatchPayload,
+  collectRoomStatsSnapshot,
   detectClientPlatform,
   extractRtcStatsSummary,
   getOrCreateClientInstanceId,
@@ -618,6 +619,142 @@ describe("extractRtcStatsSummary simulcast aggregation", () => {
     expect(isAnomalySession({ iceType: "relay_tcp_tls" })).toBe(true)
     expect(isAnomalySession({ participantCount: 26 })).toBe(true)
     expect(isAnomalySession({ uplinkTier: 0, connectionQuality: "good", iceType: "direct_udp", participantCount: 25 })).toBe(false)
+  })
+
+  it("collectRoomStatsSnapshot maps remote screen_share and camera accurately on single PeerConnection", async () => {
+    const pubStats = [
+      { id: "lc", type: "local-candidate", candidateType: "host", protocol: "udp" },
+      { id: "rc", type: "remote-candidate", candidateType: "host", protocol: "udp" },
+      { id: "pair", type: "candidate-pair", nominated: true, state: "succeeded", localCandidateId: "lc", remoteCandidateId: "rc", currentRoundTripTime: 0.012 },
+      { id: "codec-h264", type: "codec", mimeType: "video/H264" },
+      { id: "codec-vp8", type: "codec", mimeType: "video/VP8" },
+      {
+        id: "out-cam", type: "outbound-rtp", kind: "video", trackIdentifier: "cam-out-sid", codecId: "codec-h264",
+        timestamp: 2000, bytesSent: 50000, framesSent: 24, frameWidth: 1280, frameHeight: 720, framesPerSecond: 24,
+      },
+      {
+        id: "in-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "ss-in-sid", codecId: "codec-vp8",
+        timestamp: 2000, bytesReceived: 80000, framesDecoded: 10, frameWidth: 1920, frameHeight: 1080, framesPerSecond: 10,
+      },
+    ]
+    const makeSinglePcRoom = (remoteMap) => ({
+      engine: { pcManager: { publisher: { getStats: vi.fn(async () => makeStats(pubStats)) } } },
+      localParticipant: {
+        getTrackPublication: (src) => (src === "camera" ? { trackSid: "cam-out-sid", source: "camera" } : null),
+        videoTrackPublications: new Map([["cam-out-sid", { trackSid: "cam-out-sid", source: "camera" }]]),
+      },
+      remoteParticipants: remoteMap,
+    })
+
+    // Screen share only on single PC: must map to screenIn*, never camIn*, and mirror subIceType
+    const screenOnlyRoom = makeSinglePcRoom(new Map([
+      ["r1", {
+        trackPublications: new Map([
+          ["ss-in-sid", {
+            trackSid: "ss-in-sid", source: "screen_share", isSubscribed: true,
+            dimensions: { width: 1920, height: 1080 },
+          }],
+        ]),
+      }],
+    ]))
+    const snap1 = await collectRoomStatsSnapshot(screenOnlyRoom, {})
+    expect(snap1.screenInW).toBe(1920)
+    expect(snap1.screenSourceW).toBe(1920)
+    expect(snap1.screenCodec).toBe("vp8")
+    expect(snap1.camInW).toBeNull()
+    expect(snap1.camOutW).toBe(1280)
+    expect(snap1.cameraCodec).toBe("h264")
+    expect(snap1.pubIceType).toBe("direct_udp")
+    expect(snap1.subIceType).toBe("direct_udp")
+
+    // Simultaneous outgoing 1920x1032 + incoming 1726x1080 screen share:
+    // screenSourceW must reflect the incoming remote track (1726), not local out (1920).
+    const dualShareStats = [
+      { id: "codec-vp8", type: "codec", mimeType: "video/VP8" },
+      {
+        id: "out-screen", type: "outbound-rtp", kind: "video", trackIdentifier: "ss-out-sid", codecId: "codec-vp8",
+        timestamp: 2000, bytesSent: 90000, framesSent: 10, frameWidth: 1920, frameHeight: 1032, framesPerSecond: 10,
+      },
+      {
+        id: "in-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "ss-in-sid", codecId: "codec-vp8",
+        timestamp: 2000, bytesReceived: 80000, framesDecoded: 10, frameWidth: 1726, frameHeight: 1080, framesPerSecond: 10,
+      },
+    ]
+    const dualShareRoom = {
+      engine: { pcManager: { publisher: { getStats: vi.fn(async () => makeStats(dualShareStats)) } } },
+      localParticipant: {
+        getTrackPublication: (src) => (src === "screen_share" ? { trackSid: "ss-out-sid", source: "screen_share" } : null),
+        videoTrackPublications: new Map([["ss-out-sid", { trackSid: "ss-out-sid", source: "screen_share" }]]),
+      },
+      remoteParticipants: new Map([
+        ["r1", {
+          trackPublications: new Map([
+            ["ss-in-sid", {
+              trackSid: "ss-in-sid", source: "screen_share", isSubscribed: true,
+              dimensions: { width: 1726, height: 1080 },
+            }],
+          ]),
+        }],
+      ]),
+    }
+    const dualSnap = await collectRoomStatsSnapshot(dualShareRoom, {})
+    expect(dualSnap.screenInW).toBe(1726)
+    expect(dualSnap.screenOutW).toBe(1920)
+    expect(dualSnap.screenSourceW).toBe(1726)
+
+    // Both remote camera and remote screen share on single PC: no cross-contamination
+    pubStats.push({
+      id: "in-cam", type: "inbound-rtp", kind: "video", trackIdentifier: "cam-in-sid", codecId: "codec-h264",
+      timestamp: 2000, bytesReceived: 30000, framesDecoded: 20, frameWidth: 640, frameHeight: 360, framesPerSecond: 20,
+    })
+    const bothRoom = makeSinglePcRoom(new Map([
+      ["r1", {
+        trackPublications: new Map([
+          ["ss-in-sid", { trackSid: "ss-in-sid", source: "screen_share", isSubscribed: true, dimensions: { width: 1920, height: 1080 } }],
+          ["cam-in-sid", { trackSid: "cam-in-sid", source: "camera", isSubscribed: true }],
+        ]),
+      }],
+    ]))
+    const snap2 = await collectRoomStatsSnapshot(bothRoom, {})
+    expect(snap2.screenInW).toBe(1920)
+    expect(snap2.screenInFps).toBe(10)
+    expect(snap2.camInW).toBe(640)
+    expect(snap2.camInFps).toBe(20)
+    expect(snap2.screenCodec).toBe("vp8")
+    expect(snap2.cameraCodec).toBe("h264")
+  })
+
+  it("separates static screen_in freeze counts from camera freezeCountDelta", () => {
+    const prev = {
+      "pub:in-screen": { ts: 1000, bytesReceived: 10000, framesDecoded: 5, freezeCount: 2, totalFreezeDuration: 1.5 },
+      "pub:in-cam": { ts: 1000, bytesReceived: 20000, framesDecoded: 30, freezeCount: 1, totalFreezeDuration: 0.4 },
+    }
+    const report = makeStats([
+      { id: "in-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "ss-in", ts: 2000, timestamp: 2000, bytesReceived: 12000, framesDecoded: 6, freezeCount: 7, totalFreezeDuration: 6.5 },
+      { id: "in-cam", type: "inbound-rtp", kind: "video", trackIdentifier: "cam-in", ts: 2000, timestamp: 2000, bytesReceived: 40000, framesDecoded: 60, freezeCount: 3, totalFreezeDuration: 0.9 },
+    ])
+    const summary = extractRtcStatsSummary(report, prev, {
+      scope: "pub",
+      inRoleMap: new Map([["ss-in", "screen_in"], ["cam-in", "cam_in"]]),
+    })
+    expect(summary.screenFreezeCountDelta).toBe(5)
+    expect(summary.screenFreezeDurMsDelta).toBe(5000)
+    expect(summary.camFreezeCountDelta).toBe(2)
+    expect(summary.camFreezeDurMsDelta).toBe(500)
+    expect(summary.freezeCountDelta).toBe(2)
+    expect(summary.freezeDurMsDelta).toBe(500)
+
+    const screenOnlyReport = makeStats([
+      { id: "in-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "ss-in", timestamp: 2000, bytesReceived: 12000, framesDecoded: 6, freezeCount: 7, totalFreezeDuration: 6.5 },
+    ])
+    const screenOnlySummary = extractRtcStatsSummary(screenOnlyReport, prev, {
+      scope: "pub",
+      inRoleMap: new Map([["ss-in", "screen_in"]]),
+    })
+    expect(screenOnlySummary.screenFreezeCountDelta).toBe(5)
+    expect(screenOnlySummary.screenFreezeDurMsDelta).toBe(5000)
+    expect(screenOnlySummary.freezeCountDelta).toBe(0)
+    expect(screenOnlySummary.freezeDurMsDelta).toBe(0)
   })
 })
 

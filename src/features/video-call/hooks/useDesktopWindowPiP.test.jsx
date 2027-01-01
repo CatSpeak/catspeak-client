@@ -84,5 +84,9 @@ describe("useDesktopWindowPiP", () => {
     renderHook({ isInCall: false, isCallReady: true, isPiP: false, enterPiP, exitPiP, scope })
     emit({ minimized: true })
     expect(enterPiP).not.toHaveBeenCalled()
+
+    renderHook({ isInCall: true, isCallReady: true, isPiP: false, autoPiP: false, enterPiP, exitPiP, scope })
+    emit({ minimized: true })
+    expect(enterPiP).not.toHaveBeenCalled()
   })
 })

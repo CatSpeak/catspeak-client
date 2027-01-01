@@ -105,6 +105,8 @@ const MoreMenuMobileGeneralView = ({
     isRecording,
     isTogglingRecording,
     hasPersonalRecordPrivilege = true,
+    hasRecordPrivilege,
+    isClassExempt = false,
     handleToggleRecording,
     confirmStopRecording,
     room,
@@ -305,9 +307,19 @@ const MoreMenuMobileGeneralView = ({
             )
           }
           rightContent={
-            !isRecording && !hasPersonalRecordPrivilege ? (
+            !isRecording &&
+            !isClassExempt &&
+            !(hasRecordPrivilege ?? hasPersonalRecordPrivilege) ? (
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#990011] text-white">
                 <Lock size={11} aria-hidden="true" />
+              </span>
+            ) : isRecording && isClassExempt ? (
+              <span
+                data-testid="mobile-menu-class-unlimited"
+                className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+              >
+                {t?.recordings?.storage?.classUnlimited ||
+                  "Không giới hạn cho lớp học"}
               </span>
             ) : undefined
           }

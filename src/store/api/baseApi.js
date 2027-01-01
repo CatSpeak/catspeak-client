@@ -776,6 +776,8 @@ export const baseApi = createApi({
     "ExploreTeachers",
     "InstructorCompetency",
     "ClassRecordings",
+    "ClassRoomRecordings",
+    "StudentClassRecordings",
     "StudentDashboard",
     "PlacementSession",
     "PlacementResult",

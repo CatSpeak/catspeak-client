@@ -170,6 +170,8 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
   const nextState = { ...prev }
   const scope = typeof options.scope === "string" ? options.scope : ""
   const roleMap = options.roleMap ?? null
+  const outRoleMap = options.outRoleMap ?? roleMap
+  const inRoleMap = options.inRoleMap ?? roleMap
   const localCandidates = new Map(), remoteCandidates = new Map(), codecs = new Map()
   for (const stat of entries) {
     if (!stat || typeof stat !== "object" || stat.id == null) continue
@@ -184,13 +186,16 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
     screenOutKbps: null, screenOutFps: null, screenOutW: null, screenOutH: null,
     camInW: null, camInFps: null, camInKbps: null,
     screenInW: null, screenInH: null, screenInFps: null, screenInKbps: null, screenSourceW: null,
-    audioOutKbps: null, audioInKbps: null, freezeCountDelta: 0, freezeDurMsDelta: 0, nackDelta: 0, pliDelta: 0,
+    audioOutKbps: null, audioInKbps: null, freezeCountDelta: 0, freezeDurMsDelta: 0,
+    camFreezeCountDelta: 0, camFreezeDurMsDelta: 0, screenFreezeCountDelta: 0, screenFreezeDurMsDelta: 0,
+    nackDelta: 0, pliDelta: 0,
     qLimitBwMs: 0, qLimitCpuMs: 0, qLimitReason: "none", cameraCodec: null, screenCodec: null,
   }
   const roleState = { camOutSeen: false, screenOutSeen: false, camInSeen: false, screenInSeen: false }
   const pickVideoRole = (dir, stat) => {
     const allowed = dir === "out" ? ["cam_out", "screen_out"] : ["cam_in", "screen_in"]
-    const mapped = lookupRole(roleMap, [stat.trackIdentifier, stat.trackId, stat.ssrc, stat.id, stat.mid], allowed)
+    const activeRoleMap = dir === "out" ? outRoleMap : inRoleMap
+    const mapped = lookupRole(activeRoleMap, [stat.trackIdentifier, stat.trackId, stat.ssrc, stat.id, stat.mid], allowed)
     if (mapped) return mapped
     if (dir === "out") {
       if (options.hasCameraOut === false && options.hasScreenOut !== false) return "screen_out"
@@ -339,9 +344,21 @@ export function extractRtcStatsSummary(report, prevState = {}, options = {}) {
       nextEntry.qLimitBwSec = bwSec; nextEntry.qLimitCpuSec = cpuSec
     } else {
       const freezeCount = toFiniteNumber(stat.freezeCount)
-      if (freezeCount !== null && p && toFiniteNumber(p.freezeCount) !== null) out.freezeCountDelta += Math.max(0, Math.round(freezeCount - p.freezeCount))
+      const fcDelta = freezeCount !== null && p && toFiniteNumber(p.freezeCount) !== null ? Math.max(0, Math.round(freezeCount - p.freezeCount)) : 0
       const totalFreeze = toFiniteNumber(stat.totalFreezeDuration) ?? toFiniteNumber(stat.totalFreezesDuration)
-      if (totalFreeze !== null && p && toFiniteNumber(p.totalFreezeDuration) !== null) out.freezeDurMsDelta += Math.max(0, Math.round((totalFreeze - p.totalFreezeDuration) * 1000))
+      const fdDelta = totalFreeze !== null && p && toFiniteNumber(p.totalFreezeDuration) !== null ? Math.max(0, Math.round((totalFreeze - p.totalFreezeDuration) * 1000)) : 0
+      if (role === "screen_in") {
+        // Static screen-share (e.g. Slides contentHint="detail" at ~1 fps) fires
+        // false-positive WebRTC freezeCount events; track separately so camera
+        // freeze metrics stay unpolluted.
+        out.screenFreezeCountDelta += fcDelta
+        out.screenFreezeDurMsDelta += fdDelta
+      } else {
+        out.camFreezeCountDelta += fcDelta
+        out.camFreezeDurMsDelta += fdDelta
+        out.freezeCountDelta += fcDelta
+        out.freezeDurMsDelta += fdDelta
+      }
       nextEntry.freezeCount = freezeCount ?? toFiniteNumber(p?.freezeCount) ?? null
       nextEntry.totalFreezeDuration = totalFreeze ?? toFiniteNumber(p?.totalFreezeDuration) ?? null
     }
@@ -431,11 +448,18 @@ const sourceKind = (value) => {
 }
 const buildRoleMap = (room, dir) => {
   const map = new Map()
-  let hasCamera = false, hasScreen = false
+  let hasCamera = false, hasScreen = false, screenSourceW = null
   const register = (pub, kind, role) => {
-    if (kind === "camera") hasCamera = true
-    else hasScreen = true
     collectPubIds(map, role, pub)
+    if (dir === "in" && pub?.isSubscribed === false) return
+    if (kind === "camera") hasCamera = true
+    else {
+      hasScreen = true
+      if (dir === "in") {
+        const dimW = toFiniteNumber(pub?.dimensions?.width ?? pub?.trackInfo?.width)
+        if (dimW !== null && dimW > 0) screenSourceW = Math.max(screenSourceW ?? 0, Math.round(dimW))
+      }
+    }
   }
   const registerParticipant = (participant, roles) => {
     if (!participant) return
@@ -454,12 +478,12 @@ const buildRoleMap = (room, dir) => {
   }
   if (dir === "out") {
     registerParticipant(room?.localParticipant, { camera: "cam_out", screen: "screen_out" })
-    return { map, hasCamera, hasScreen }
+    return { map, hasCamera, hasScreen, screenSourceW }
   }
   const remotes = room?.remoteParticipants
   const participants = remotes instanceof Map ? [...remotes.values()] : remotes && typeof remotes === "object" ? Object.values(remotes) : []
   for (const participant of participants) registerParticipant(participant, { camera: "cam_in", screen: "screen_in" })
-  return { map, hasCamera, hasScreen }
+  return { map, hasCamera, hasScreen, screenSourceW }
 }
 const maxNullable = (a, b) => (a == null ? b ?? null : b == null ? a : Math.max(a, b))
 const mergeSummaries = (pub, sub) => {
@@ -475,6 +499,8 @@ const mergeSummaries = (pub, sub) => {
     screenSourceW: p.screenSourceW ?? s.screenSourceW ?? null, audioOutKbps: p.audioOutKbps ?? null,
     audioInKbps: s.audioInKbps ?? p.audioInKbps ?? null,
     freezeCountDelta: (p.freezeCountDelta ?? 0) + (s.freezeCountDelta ?? 0), freezeDurMsDelta: (p.freezeDurMsDelta ?? 0) + (s.freezeDurMsDelta ?? 0),
+    camFreezeCountDelta: (p.camFreezeCountDelta ?? 0) + (s.camFreezeCountDelta ?? 0), camFreezeDurMsDelta: (p.camFreezeDurMsDelta ?? 0) + (s.camFreezeDurMsDelta ?? 0),
+    screenFreezeCountDelta: (p.screenFreezeCountDelta ?? 0) + (s.screenFreezeCountDelta ?? 0), screenFreezeDurMsDelta: (p.screenFreezeDurMsDelta ?? 0) + (s.screenFreezeDurMsDelta ?? 0),
     nackDelta: (p.nackDelta ?? 0) + (s.nackDelta ?? 0), pliDelta: (p.pliDelta ?? 0) + (s.pliDelta ?? 0),
     qLimitBwMs: (p.qLimitBwMs ?? 0) + (s.qLimitBwMs ?? 0), qLimitCpuMs: (p.qLimitCpuMs ?? 0) + (s.qLimitCpuMs ?? 0),
     qLimitReason: (QLIMIT_RANK[p.qLimitReason] ?? 0) > 0 ? p.qLimitReason : s.qLimitReason ?? "none",
@@ -488,15 +514,45 @@ export async function collectRoomStatsSnapshot(room, prevState = {}) {
     try { if (target && typeof target.getStats === "function") return await target.getStats() } catch { /* ignore */ }
     return null
   }
+  const isSinglePc = !pcManager?.subscriber && Boolean(pcManager?.publisher)
   const [pubRaw, subRaw] = await Promise.all([readStats(pcManager?.publisher), readStats(pcManager?.subscriber)])
   const prev = prevState && typeof prevState === "object" ? prevState : {}
   const outRoles = buildRoleMap(room, "out"), inRoles = buildRoleMap(room, "in")
-  const pubSummary = pubRaw ? extractRtcStatsSummary(pubRaw, prev, { scope: "pub", direction: "out", roleMap: outRoles.map, hasCameraOut: outRoles.hasCamera, hasScreenOut: outRoles.hasScreen }) : null
-  const subSummary = subRaw ? extractRtcStatsSummary(subRaw, prev, { scope: "sub", direction: "in", roleMap: inRoles.map, hasCameraIn: inRoles.hasCamera, hasScreenIn: inRoles.hasScreen }) : null
+  const pubSummary = pubRaw
+    ? extractRtcStatsSummary(pubRaw, prev, {
+        scope: "pub",
+        direction: "out",
+        roleMap: outRoles.map,
+        outRoleMap: outRoles.map,
+        inRoleMap: inRoles.map,
+        hasCameraOut: outRoles.hasCamera,
+        hasScreenOut: outRoles.hasScreen,
+        hasCameraIn: inRoles.hasCamera,
+        hasScreenIn: inRoles.hasScreen,
+      })
+    : null
+  const subSummary = subRaw
+    ? extractRtcStatsSummary(subRaw, prev, {
+        scope: "sub",
+        direction: "in",
+        roleMap: inRoles.map,
+        inRoleMap: inRoles.map,
+        hasCameraIn: inRoles.hasCamera,
+        hasScreenIn: inRoles.hasScreen,
+      })
+    : null
   const pubIceType = normalizeAllowed(pubSummary?.iceType, ALLOWED_ICE_TYPES, "unknown")
-  const subIceType = normalizeAllowed(subSummary?.iceType, ALLOWED_ICE_TYPES, "unknown")
+  const subIceType = isSinglePc
+    ? pubIceType
+    : normalizeAllowed(subSummary?.iceType, ALLOWED_ICE_TYPES, "unknown")
+  const merged = mergeSummaries(pubSummary, subSummary)
+  if (merged.screenInW > 0 && inRoles.screenSourceW > 0) {
+    // Prefer incoming remote source width over local outgoing screen_out width
+    // when both participants share simultaneously (e.g. 1920 out vs 1726 in).
+    merged.screenSourceW = inRoles.screenSourceW
+  }
   return {
-    ...mergeSummaries(pubSummary, subSummary),
+    ...merged,
     iceType: pickWorstIceType(pubIceType, subIceType), pubIceType, subIceType,
     publisher: pubSummary, subscriber: subSummary,
     nextState: { ...(pubSummary?.nextState ?? {}), ...(subSummary?.nextState ?? {}) },

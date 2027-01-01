@@ -26,6 +26,83 @@ import {
   getValidRoomTopics,
 } from "@/features/rooms/utils/formatters"
 
+import {
+  formatRecordingElapsed,
+  parseRecordingStartTimeMs,
+} from "@/features/video-call/hooks/useRecordingStatus"
+
+const RecordingIndicatorBadge = ({
+  isRecording,
+  recordingStartTime,
+  fallbackFormattedTime,
+  t,
+}) => {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [prevRecording, setPrevRecording] = useState(isRecording)
+
+  if (isRecording !== prevRecording) {
+    setPrevRecording(isRecording)
+    setElapsedSeconds(0)
+  }
+
+  useEffect(() => {
+    if (!isRecording) return undefined
+    let cancelled = false
+    const parsedStart = parseRecordingStartTimeMs(recordingStartTime)
+    const anchorMs = parsedStart ?? Date.now()
+    const update = () => {
+      if (!cancelled) {
+        setElapsedSeconds(
+          Math.max(0, Math.floor((Date.now() - anchorMs) / 1000)),
+        )
+      }
+    }
+    Promise.resolve().then(update)
+    const timer = setInterval(update, 1000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [isRecording, recordingStartTime])
+
+  if (!isRecording) return null
+
+  const hasStartAnchor = parseRecordingStartTimeMs(recordingStartTime) != null
+  const formattedTime =
+    !hasStartAnchor && fallbackFormattedTime
+      ? fallbackFormattedTime
+      : formatRecordingElapsed(elapsedSeconds)
+  const recText = t?.recordings?.badge?.rec || "REC"
+  const recAria =
+    t?.recordings?.badge?.recordingAria || "Recording in progress"
+
+  return (
+    <div
+      data-testid="room-header-rec-badge"
+      role="status"
+      aria-live="off"
+      aria-label={`${recAria} (${formattedTime})`}
+      title={`${recAria} (${formattedTime})`}
+      className="mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 dark:border-red-800/70 dark:bg-red-950/80 dark:text-red-200"
+    >
+      <span
+        className="relative flex h-2 w-2 shrink-0 items-center justify-center"
+        aria-hidden="true"
+      >
+        <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-red-600 dark:bg-red-400 opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" />
+      </span>
+      <span className="tracking-wider uppercase">{recText}</span>
+      <span
+        data-testid="room-header-rec-timer"
+        className="tabular-nums font-semibold"
+      >
+        {formattedTime}
+      </span>
+    </div>
+  )
+}
+
 const RoomHeader = () => {
   const { t } = useLanguage()
   const { lang, id: routeRoomId } = useParams()
@@ -41,6 +118,9 @@ const RoomHeader = () => {
     setShowExternalAgentModal,
     isDataSaver = false,
     toggleDataSaver,
+    isRecording = false,
+    recordingStartTime = null,
+    recordingStatus = null,
   } = useVideoCallContext()
   const closingRemainingSeconds = useSessionCountdown({
     closingRemainingSeconds: fallbackClosingRemainingSeconds ?? null,
@@ -155,8 +235,14 @@ const RoomHeader = () => {
         </div>
       </div>
 
-      {/* Right: live AI agent indicator + header actions */}
+      {/* Right: live recording badge + live AI agent indicator + header actions */}
       <div className="flex items-center shrink-0">
+        <RecordingIndicatorBadge
+          isRecording={Boolean(isRecording)}
+          recordingStartTime={recordingStartTime}
+          fallbackFormattedTime={recordingStatus?.formattedTime}
+          t={t}
+        />
         {/* External AI agent badge (kept visible on mobile for privacy) */}
         {!isAISession &&
           isExternalAgentSupported &&

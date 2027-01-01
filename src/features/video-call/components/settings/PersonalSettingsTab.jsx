@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useEffect, useState } from "react"
 import Switch from "@/shared/components/ui/inputs/Switch"
 import ListItem from "@/shared/components/ui/ListItem"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -24,7 +24,50 @@ const PersonalSettingsTab = ({
     setJoinLeaveSound,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
+    autoPiP = true,
+    setAutoPiP,
   } = useVideoCallContext()
+
+  const isDocumentPiPSupported =
+    typeof window !== "undefined" && "documentPictureInPicture" in window
+  const [pipPermissionState, setPipPermissionState] = useState(null)
+
+  useEffect(() => {
+    if (!isDocumentPiPSupported) return undefined
+    let cancelled = false
+    let permissionStatus = null
+
+    const handleChange = () => {
+      if (!cancelled && permissionStatus) {
+        setPipPermissionState(permissionStatus.state ?? null)
+      }
+    }
+
+    const queryPermission = async () => {
+      try {
+        if (typeof navigator === "undefined" || !navigator.permissions?.query) {
+          return
+        }
+        permissionStatus = await navigator.permissions.query({
+          name: "automatic-picture-in-picture",
+        })
+        if (cancelled || !permissionStatus) return
+        setPipPermissionState(permissionStatus.state ?? null)
+        permissionStatus.onchange = handleChange
+      } catch {
+        // Unsupported permission name on older browsers — ignore gracefully.
+      }
+    }
+
+    queryPermission()
+
+    return () => {
+      cancelled = true
+      if (permissionStatus && permissionStatus.onchange === handleChange) {
+        permissionStatus.onchange = null
+      }
+    }
+  }, [isDocumentPiPSupported])
 
   return (
     <div className="flex flex-col divide-y divide-border dark:divide-[#3F3F3F]">
@@ -90,6 +133,36 @@ const PersonalSettingsTab = ({
             "Use 15 fps smooth motion instead of 8 fps crisp slides when sharing video or animations."}
         </span>
       </ListItem>
+
+      {isDocumentPiPSupported && (
+        <ListItem
+          lines="auto"
+          className="!py-0 !min-h-0"
+          contentClassName="!py-3 !px-4 !min-h-0"
+          rightContent={
+            <Switch
+              checked={autoPiP !== false}
+              onChange={(e) => setAutoPiP?.(e.target.checked)}
+              colorClass="peer-checked:bg-green-500"
+            />
+          }
+        >
+          <span className="text-neutral-900 dark:text-white font-medium">
+            {gt.autoPiP ||
+              "Auto-open floating window (PiP) on tab switch or screen share"}
+          </span>
+          <span className="text-sm text-[#606060] dark:text-[#AAAAAA]">
+            {gt.autoPiPDesc ||
+              "Automatically open the Floating Call Window when switching tabs or sharing your screen."}
+          </span>
+          {pipPermissionState === "denied" && (
+            <span className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+              {gt.autoPiPPermissionDenied ||
+                "Automatic PiP on tab switch is blocked by your browser. Re-enable it in your browser's site settings."}
+            </span>
+          )}
+        </ListItem>
+      )}
     </div>
   )
 }

@@ -17,6 +17,13 @@ import {
   readWatchCcEnabled,
   writeWatchCcEnabled,
 } from "@/features/video-call/utils/watchPlayerVars"
+import { useMeetingMediaControls } from "@/features/video-call/hooks/useMeetingMediaControls"
+import FullscreenMediaControls from "./FullscreenMediaControls"
+
+const ConnectedFullscreenMediaControls = ({ variant }) => {
+  const mediaControls = useMeetingMediaControls()
+  return <FullscreenMediaControls mediaControls={mediaControls} variant={variant} />
+}
 
 const formatTime = (seconds) => {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "0:00"
@@ -58,6 +65,7 @@ const WatchTogetherToolbar = ({
   needsTapToSync = false,
   onTapToSync,
   playerState = null,
+  mediaControls = null,
   t,
 }) => {
   const strings = t?.rooms?.videoCall?.watchTogether ?? {}
@@ -65,7 +73,11 @@ const WatchTogetherToolbar = ({
   const [duration, setDuration] = useState(0)
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(100)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(() =>
+    typeof document !== "undefined"
+      ? !!(document.fullscreenElement || document.webkitFullscreenElement)
+      : false,
+  )
   const [isPlaying, setIsPlaying] = useState(false)
   const fullscreenBtnRef = useRef(null)
   // Local-only CC (Q6=A, Q8=A): per-viewer toggle, remembered on device.
@@ -119,13 +131,38 @@ const WatchTogetherToolbar = ({
         fullscreenBtnRef.current?.focus?.()
       }
     }
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setIsFullscreen(
+          !!(document.fullscreenElement || document.webkitFullscreenElement) ||
+            isPseudo(),
+        )
+      }
+    })
     document.addEventListener("fullscreenchange", onChange)
     document.addEventListener("webkitfullscreenchange", onChange)
     document.addEventListener("keydown", onKey)
+    let observer = null
+    const targetEl = mediaRef?.current
+    if (targetEl && typeof MutationObserver !== "undefined") {
+      observer = new MutationObserver(() => {
+        setIsFullscreen(
+          !!(document.fullscreenElement || document.webkitFullscreenElement) ||
+            isPseudo(),
+        )
+      })
+      observer.observe(targetEl, {
+        attributes: true,
+        attributeFilter: ["class"],
+      })
+    }
     return () => {
+      cancelled = true
       document.removeEventListener("fullscreenchange", onChange)
       document.removeEventListener("webkitfullscreenchange", onChange)
       document.removeEventListener("keydown", onKey)
+      observer?.disconnect()
     }
   }, [mediaRef])
 
@@ -278,7 +315,7 @@ const WatchTogetherToolbar = ({
       onChange={(e) => handleVolume(e.target.value)}
       className={
         isFullscreen
-          ? "h-6 w-24 cursor-pointer accent-red-500"
+          ? "hidden h-6 w-24 cursor-pointer accent-red-500 sm:block"
           : "hidden h-6 w-20 cursor-pointer accent-[#990011] sm:block"
       }
       aria-label={strings.volume || "Âm lượng"}
@@ -329,6 +366,17 @@ const WatchTogetherToolbar = ({
     </span>
   )
 
+  const fullscreenMediaControls = isFullscreen ? (
+    mediaControls ? (
+      <FullscreenMediaControls
+        mediaControls={mediaControls}
+        variant="toolbar"
+      />
+    ) : (
+      <ConnectedFullscreenMediaControls variant="toolbar" />
+    )
+  ) : null
+
   if (!isHost) {
     return (
       <div className={toolbarShell}>
@@ -356,8 +404,9 @@ const WatchTogetherToolbar = ({
             )}
           </div>
         )}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <div className="flex-1" />
+          {fullscreenMediaControls}
           {ccButton}
           {volumeButton}
           {volumeSlider}
@@ -424,7 +473,7 @@ const WatchTogetherToolbar = ({
       </div>
       {/* Row 3 — transport. Play toggle uses the platform brand red
           (#990011, same as IconButton `primary`), not neutral black. */}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           onClick={togglePlayPause}
@@ -461,6 +510,7 @@ const WatchTogetherToolbar = ({
           <RotateCw size={20} />
         </button>
         <div className="flex-1" />
+        {fullscreenMediaControls}
         {ccButton}
         {volumeButton}
         {volumeSlider}
