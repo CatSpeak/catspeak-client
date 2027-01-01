@@ -10,6 +10,8 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { getMessagePreview } from "../../utils/messagePreviewUtils"
 import { getProfilePath } from "@/shared/utils/navigation"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
+import PollMessageCard from "./PollMessageCard"
+import ReminderMessageCard from "./ReminderMessageCard"
 
 const isEmojiOnly = (text) => {
   if (!text || typeof text !== "string") return false
@@ -123,6 +125,47 @@ const ChatBubbleContent = ({
     }
   }
   const isContactCard = Boolean(parsedContact)
+
+  let parsedPoll = null
+  if (
+    !isRecalled &&
+    (msgTypeLower === "poll" ||
+      msgTypeLower === "9" ||
+      (typeof textContent === "string" &&
+        textContent.trim().startsWith("{") &&
+        textContent.includes('"type":"poll"')))
+  ) {
+    try {
+      const candidate = JSON.parse(textContent)
+      if (candidate && candidate.question && Array.isArray(candidate.options)) {
+        parsedPoll = candidate
+      }
+    } catch {
+      parsedPoll = null
+    }
+  }
+
+  let parsedReminder = null
+  if (
+    !isRecalled &&
+    (msgTypeLower === "reminder" ||
+      msgTypeLower === "10" ||
+      (typeof textContent === "string" &&
+        textContent.trim().startsWith("{") &&
+        textContent.includes('"type":"reminder"')))
+  ) {
+    try {
+      const candidate = JSON.parse(textContent)
+      if (candidate && candidate.title && candidate.remindAtUtc) {
+        parsedReminder = candidate
+      }
+    } catch {
+      parsedReminder = null
+    }
+  }
+
+  const isPollCard = Boolean(parsedPoll)
+  const isReminderCard = Boolean(parsedReminder)
   const isAudio =
     Boolean(mediaUrl) &&
     (["audio", "voice", "4"].includes(msgTypeLower) ||
@@ -144,7 +187,9 @@ const ChatBubbleContent = ({
             ? "bg-neutral-100/90 dark:bg-[#272727] text-neutral-500 dark:text-[#AAAAAA]"
             : "bg-primaryBg dark:bg-[#272727] text-neutral-500 dark:text-[#AAAAAA]"
         }`
-      : isBubbleCard
+      : isPollCard || isReminderCard
+        ? "rounded-2xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#242424] text-gray-900 dark:text-white px-4 py-3.5 shadow-xs block w-full"
+        : isBubbleCard
         ? `text-base ${
             isOwn
               ? "rounded-2xl bg-[#990011] dark:bg-cath-red-700 text-white"
@@ -298,6 +343,22 @@ const ChatBubbleContent = ({
             </button>
           )}
         </div>
+      ) : isPollCard ? (
+        <PollMessageCard
+          poll={parsedPoll}
+          conversationId={message?.conversationId}
+          messageId={message?.id || message?.messageId}
+          currentUserId={message?.currentUserId}
+          isOwn={isOwn}
+        />
+      ) : isReminderCard ? (
+        <ReminderMessageCard
+          reminder={parsedReminder}
+          conversationId={message?.conversationId}
+          messageId={message?.id || message?.messageId}
+          currentUserId={message?.currentUserId}
+          isOwn={isOwn}
+        />
       ) : hasMedia ? (
         <div
           className={`flex flex-col w-full max-w-[360px] ${isOwn ? "items-end" : "items-start"}`}

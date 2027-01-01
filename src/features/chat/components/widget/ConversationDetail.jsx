@@ -51,6 +51,7 @@ const ConversationDetail = ({
   const isPrependingRef = useRef(false)
   const prevScrollHeightRef = useRef(0)
   const prevMessagesLengthRef = useRef(0)
+  const prevConversationIdRef = useRef(null)
   const [isDraggingFiles, setIsDraggingFiles] = useState(false)
   const [isUnreadHighlighted, setIsUnreadHighlighted] = useState(false)
   const [unreadBadgeDirection, setUnreadBadgeDirection] = useState("up")
@@ -198,10 +199,17 @@ const ConversationDetail = ({
     }
   }
 
-  // Auto-scroll to bottom on new messages/typing, preserve offset on prepending older messages
+  // Auto-scroll to bottom on conversation open/switch, new messages/typing; preserve offset on prepend
   useEffect(() => {
     const el = scrollRef.current
-    if (!el) return
+    if (!el || isLoading) return
+
+    const conversationChanged = prevConversationIdRef.current !== convId
+    if (conversationChanged) {
+      prevConversationIdRef.current = convId
+      prevMessagesLengthRef.current = 0
+      isPrependingRef.current = false
+    }
 
     if (isPrependingRef.current) {
       const newScrollHeight = el.scrollHeight
@@ -209,15 +217,22 @@ const ConversationDetail = ({
       el.scrollTop = heightDiff
       isPrependingRef.current = false
     } else {
-      const isInitial = prevMessagesLengthRef.current === 0
+      const isInitial = prevMessagesLengthRef.current === 0 || conversationChanged
       const isNearBottom =
         el.scrollHeight - el.scrollTop - el.clientHeight < 150
       if (isInitial || isNearBottom || pendingUpload) {
         el.scrollTop = el.scrollHeight
+        if (isInitial) {
+          requestAnimationFrame(() => {
+            if (scrollRef.current) {
+              scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+            }
+          })
+        }
       }
     }
     prevMessagesLengthRef.current = messages.length
-  }, [messages, typingUsers, pendingUpload])
+  }, [convId, isLoading, messages, typingUsers, pendingUpload])
 
   if (!conversation) {
     return (

@@ -18,6 +18,8 @@ import {
   Flag,
   Ban,
   ShieldCheck,
+  BarChart3,
+  AlarmClock,
 } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
 import GroupAvatar from "./GroupAvatar"
@@ -40,6 +42,8 @@ import { IconButton, PillButton } from "@/shared/components/ui/buttons"
 import AddMembersModal from "./modals/AddMembersModal"
 import TransferOwnershipModal from "./modals/TransferOwnershipModal"
 import ShareContactModal from "./modals/ShareContactModal"
+import CreatePollModal from "./modals/CreatePollModal"
+import CreateReminderModal from "./modals/CreateReminderModal"
 import GroupMemberList from "./GroupMemberList"
 import SharedMediaGallery from "./gallery/SharedMediaGallery"
 import EditGroupModal from "./modals/EditGroupModal"
@@ -111,6 +115,8 @@ const ChatUserPanel = ({
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false)
   const [isChangeNameModalOpen, setIsChangeNameModalOpen] = useState(false)
   const [isShareContactOpen, setIsShareContactOpen] = useState(false)
+  const [isCreatePollOpen, setIsCreatePollOpen] = useState(false)
+  const [isCreateReminderOpen, setIsCreateReminderOpen] = useState(false)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false)
   const [isDeleteChatModalOpen, setIsDeleteChatModalOpen] = useState(false)
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false)
@@ -424,6 +430,24 @@ const ChatUserPanel = ({
 
     if (isGroup) {
       options.push({
+        id: "create_poll",
+        icon: BarChart3,
+        title: t?.chat?.poll?.createTitle || "Tạo bình chọn",
+        hasChevron: false,
+        onClick: () => setIsCreatePollOpen(true),
+      })
+    }
+
+    options.push({
+      id: "create_reminder",
+      icon: AlarmClock,
+      title: t?.chat?.reminder?.createTitle || "Tạo nhắc hẹn",
+      hasChevron: false,
+      onClick: () => setIsCreateReminderOpen(true),
+    })
+
+    if (isGroup) {
+      options.push({
         id: "members",
         icon: Users,
         title: t?.chat?.userPanel?.members || "Thành viên",
@@ -550,6 +574,8 @@ const ChatUserPanel = ({
             conversationId={conversation.id}
             fullHeight={true}
             mode="media"
+            participants={conversation.participants}
+            isGroup={conversation.isGroup}
           />
         )
 
@@ -559,6 +585,8 @@ const ChatUserPanel = ({
             conversationId={conversation.id}
             fullHeight={true}
             mode="files_links"
+            participants={conversation.participants}
+            isGroup={conversation.isGroup}
           />
         )
 
@@ -860,6 +888,28 @@ const ChatUserPanel = ({
           excludeConversationId={conversation.id}
         />
       )}
+
+      {/* Create Poll Modal (Group chat only) */}
+      {isGroup && (
+        <CreatePollModal
+          open={isCreatePollOpen}
+          onClose={() => setIsCreatePollOpen(false)}
+          onSuccess={() => {
+            if (window.innerWidth < 1024) onClose?.()
+          }}
+          conversationId={conversation.id}
+        />
+      )}
+
+      {/* Create Reminder Modal (1-1 & Group chat) */}
+      <CreateReminderModal
+        open={isCreateReminderOpen}
+        onClose={() => setIsCreateReminderOpen(false)}
+        onSuccess={() => {
+          if (window.innerWidth < 1024) onClose?.()
+        }}
+        conversationId={conversation.id}
+      />
 
       {/* Report Conversation Modal */}
       <ContentReportModal

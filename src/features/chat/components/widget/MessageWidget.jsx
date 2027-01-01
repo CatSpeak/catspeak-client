@@ -122,6 +122,7 @@ const MessageWidget = () => {
     data: conversations = [],
     isLoading,
     isError,
+    isSuccess,
   } = useGetConversationsQuery(undefined, { skip: !isAuthenticated })
 
   // Exclude muted conversations from header red unread badge
@@ -129,8 +130,10 @@ const MessageWidget = () => {
     (sum, c) => sum + (c.isMuted ? 0 : c.unreadCount || 0),
     0,
   )
-  // Use server total since it survives reload. Fallback to redux if empty (optional safety)
-  const totalUnreadCount = totalUnreadCountServer || totalUnreadCountRedux
+  // Always trust server total once loaded (avoid JS falsy `0 || staleRedux` bug)
+  const totalUnreadCount = isSuccess
+    ? totalUnreadCountServer
+    : totalUnreadCountRedux
 
   // Find active conversation object
   const selected = conversations.find(

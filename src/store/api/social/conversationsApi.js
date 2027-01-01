@@ -312,9 +312,22 @@ export const conversationsApi = socialApi.injectEndpoints({
 
     // Get shared media / files / links / audio gallery for a conversation
     getConversationMedia: builder.query({
-      query: ({ conversationId, type = "all", beforeId, limit = 30 }) => {
+      query: ({
+        conversationId,
+        type = "all",
+        beforeId,
+        limit = 30,
+        senderId,
+        fromDate,
+        toDate,
+      }) => {
         const params = { type, limit }
         if (beforeId !== undefined && beforeId !== null) params.beforeId = beforeId
+        if (senderId !== undefined && senderId !== null && senderId !== "") {
+          params.senderId = senderId
+        }
+        if (fromDate) params.fromDate = fromDate
+        if (toDate) params.toDate = toDate
         return {
           url: `/chat/conversations/${conversationId}/media`,
           params,
@@ -664,6 +677,69 @@ export const conversationsApi = socialApi.injectEndpoints({
       },
       invalidatesTags: ["Conversations", "Friendship", "Friend"],
     }),
+
+    // Create a poll in a group conversation
+    createPoll: builder.mutation({
+      query: ({ conversationId, question, options, allowMultiple = false }) => ({
+        url: `/chat/conversations/${conversationId}/polls`,
+        method: "POST",
+        body: { question, options, allowMultiple },
+      }),
+      invalidatesTags: ["Conversations"],
+    }),
+
+    // Edit a group poll
+    updatePoll: builder.mutation({
+      query: ({ conversationId, messageId, question, options, allowMultiple }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}`,
+        method: "PUT",
+        body: { question, options, allowMultiple },
+      }),
+    }),
+
+    // Vote / toggle votes on a group poll
+    votePoll: builder.mutation({
+      query: ({ conversationId, messageId, optionIds }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}/vote`,
+        method: "POST",
+        body: { optionIds },
+      }),
+    }),
+
+    // Close a group poll
+    closePoll: builder.mutation({
+      query: ({ conversationId, messageId }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}/close`,
+        method: "POST",
+      }),
+    }),
+
+    // Create a reminder in a 1-1 or group conversation
+    createReminder: builder.mutation({
+      query: ({ conversationId, title, note, remindAtUtc }) => ({
+        url: `/chat/conversations/${conversationId}/reminders`,
+        method: "POST",
+        body: { title, note, remindAtUtc },
+      }),
+      invalidatesTags: ["Conversations"],
+    }),
+
+    // Edit a scheduled reminder
+    updateReminder: builder.mutation({
+      query: ({ conversationId, messageId, title, note, remindAtUtc }) => ({
+        url: `/chat/conversations/${conversationId}/reminders/${messageId}`,
+        method: "PUT",
+        body: { title, note, remindAtUtc },
+      }),
+    }),
+
+    // Cancel a reminder
+    cancelReminder: builder.mutation({
+      query: ({ conversationId, messageId }) => ({
+        url: `/chat/conversations/${conversationId}/reminders/${messageId}`,
+        method: "DELETE",
+      }),
+    }),
   }),
 })
 
@@ -721,4 +797,11 @@ export const {
   useReportConversationMutation,
   useBlockConversationPeerMutation,
   useUnblockConversationPeerMutation,
+  useCreatePollMutation,
+  useUpdatePollMutation,
+  useVotePollMutation,
+  useClosePollMutation,
+  useCreateReminderMutation,
+  useUpdateReminderMutation,
+  useCancelReminderMutation,
 } = conversationsApi

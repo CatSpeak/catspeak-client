@@ -34,7 +34,35 @@ export const getMessagePreview = (msg, t) => {
       }
     }
     const label = t?.chat?.contactCardLabel || "Danh thiếp liên hệ"
-    return contactName ? `👤 ${label}: ${contactName}` : `👤 ${label}`
+    return contactName ? `${label}: ${contactName}` : label
+  }
+
+  if (msgType === "poll" || msgType === "9") {
+    let question = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        question = parsed?.question || ""
+      } catch {
+        question = ""
+      }
+    }
+    const label = t?.chat?.poll?.badge || "Bình chọn"
+    return question ? `${label}: ${question}` : label
+  }
+
+  if (msgType === "reminder" || msgType === "10") {
+    let title = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+    }
+    const label = t?.chat?.reminder?.badge || "Nhắc hẹn"
+    return title ? `${label}: ${title}` : label
   }
 
   if (rawText && typeof rawText === "string" && rawText.trim().length > 0) {

@@ -136,12 +136,21 @@ const ChatBubble = ({
     message?.content === "[Message Recalled]" ||
     message?.messageContent === "Tin nhắn đã bị thu hồi"
 
-  // Check 30-minute window for editing text messages
+  // Check 30-minute window for editing text messages (disallow structured cards)
+  const msgTypeLower = String(message?.messageType || "").toLowerCase()
+  const rawMsgText = String(message?.content || message?.messageContent || "").trim()
+  const isStructuredCard =
+    ["contact", "8", "poll", "9", "reminder", "10"].includes(msgTypeLower) ||
+    (rawMsgText.startsWith("{") &&
+      (rawMsgText.includes('"type":"contact"') ||
+        rawMsgText.includes('"type":"poll"') ||
+        rawMsgText.includes('"type":"reminder"')))
   const msgTime = message?.timestamp ? new Date(message.timestamp).getTime() : 0
   const isWithinEditWindow = Date.now() - msgTime < 30 * 60 * 1000
   const canEdit =
     isOwn &&
     !isRecalled &&
+    !isStructuredCard &&
     !message?.mediaUrl &&
     isWithinEditWindow &&
     Boolean(onEdit)
@@ -288,7 +297,79 @@ const ChatBubble = ({
     </div>
   )
 
+  const isPollOrReminderCard =
+    !isRecalled &&
+    (["poll", "9", "reminder", "10"].includes(msgTypeLower) ||
+      (rawMsgText.startsWith("{") &&
+        (rawMsgText.includes('"type":"poll"') ||
+          rawMsgText.includes('"type":"reminder"'))))
+
   const messageId = message?.id || message?.messageId
+
+  if (isPollOrReminderCard) {
+    return (
+      <div
+        id={messageId ? `chat-message-${messageId}` : undefined}
+        className={`${marginTop} flex flex-col items-center group relative w-[calc(100%+2rem)] -mx-4 px-4 py-1.5 scroll-mt-24 transition-all duration-300`}
+        onContextMenu={handleContextMenu}
+      >
+        <div className="mb-1 flex items-center gap-1.5 text-[11px] text-[#606060] dark:text-[#AAAAAA]">
+          <span className="font-semibold text-gray-800 dark:text-neutral-200">
+            {isOwn ? t?.chat?.you || "Bạn" : sender?.name || sender?.username}
+          </span>
+          <span>·</span>
+          <span>{formatTime(message.timestamp || message.createDate)}</span>
+        </div>
+
+        <div ref={rowRef} className="relative w-full sm:w-[80%] max-w-[520px]">
+          {bubbleNode}
+        </div>
+
+        <MessageReactionBadges
+          reactions={message?.reactions}
+          onViewDetails={(emoji) => {
+            setReactionDetailsEmoji(emoji || "all")
+            setIsReactionDetailsOpen(true)
+          }}
+          isOwn={false}
+        />
+
+        <ChatContextMenu
+          isOpen={isContextMenuOpen}
+          onClose={() => setIsContextMenuOpen(false)}
+          message={message}
+          isOwn={isOwn}
+          targetRect={targetRect}
+          rowElement={rowNode}
+          onReply={onReply}
+          onEdit={handleStartEdit}
+          canEdit={false}
+          onForward={() => setIsForwardOpen(true)}
+          onPin={onPin}
+          onUnpin={onUnpin}
+          isPinned={isPinned}
+          canPin={canPin}
+          onReact={onToggleReaction}
+          onDeleteForMe={onDeleteForMe}
+          onRecall={onRecall}
+        />
+
+        <ReactionDetailsModal
+          open={isReactionDetailsOpen}
+          onClose={() => setIsReactionDetailsOpen(false)}
+          message={message}
+          conversationId={conversationId || message?.conversationId}
+          initialEmoji={reactionDetailsEmoji}
+        />
+
+        <ForwardMessageModal
+          open={isForwardOpen}
+          onClose={() => setIsForwardOpen(false)}
+          message={message}
+        />
+      </div>
+    )
+  }
 
   return (
     <div

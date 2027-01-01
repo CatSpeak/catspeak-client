@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Scale,
+  AlarmClock,
 } from "lucide-react";
 import { sanitizeSafeRelativePath } from "@/store/api/teacherTrustApi";
 
@@ -780,6 +781,16 @@ export const NOTIFICATION_TYPES = {
   TEACHER_TRUST_APPEAL_REJECTED: teacherTrustAppealRejectedConfig,
   teacher_trust_appeal_rejected: teacherTrustAppealRejectedConfig,
   teacher_trust_appeal_resolved: teacherTrustAppealResolvedConfig,
+  chat_reminder: {
+    icon: AlarmClock,
+    color: "text-amber-500",
+    resolveTitle: (m, t) =>
+      t?.chat?.reminder?.badge || "Nhắc hẹn trong trò chuyện",
+    resolveBody: (m) =>
+      m.note ? `${m.title || ""} — ${m.note}` : m.title || m.body || "",
+    resolveUrl: (m) =>
+      m.conversationId ? `/chat/${m.conversationId}` : "/chat",
+  },
 };
 
 export function resolveNotification(notif, t) {

@@ -346,11 +346,19 @@ const ChatArea = ({
       isPrependingRef.current = false
     } else if (!hasMoreAfter) {
       const isInitial = prevMessagesLengthRef.current === 0
+      const hasNewMessage = messages.length > prevMessagesLengthRef.current
+      const lastMsg = hasNewMessage ? messages[messages.length - 1] : null
+      const myId = currentUser?.id != null ? String(currentUser.id) : null
+      const isOwnLatestMessage =
+        Boolean(lastMsg) &&
+        myId !== null &&
+        String(lastMsg?.senderId ?? lastMsg?.sender?.accountId ?? "") === myId
       const isNearBottom =
-        el.scrollHeight - el.scrollTop - el.clientHeight < 150
+        el.scrollHeight - el.scrollTop - el.clientHeight < 280
       if (
         isInitial ||
         isNearBottom ||
+        isOwnLatestMessage ||
         pendingUpload ||
         shouldScrollBottomRef.current
       ) {
@@ -361,6 +369,7 @@ const ChatArea = ({
     prevMessagesLengthRef.current = messages.length
   }, [
     messages,
+    currentUser?.id,
     typingUsers,
     pendingUpload,
     hasMoreAfter,

@@ -1,7 +1,18 @@
 import React, { useState, useMemo } from "react"
-import { FileText, Link2, Loader2, Pause, Play, Search, X } from "lucide-react"
+import {
+  Calendar,
+  FileText,
+  Link2,
+  Loader2,
+  Pause,
+  Play,
+  Search,
+  User,
+  X,
+} from "lucide-react"
 import {
   useGetConversationMediaQuery,
+  useGetConversationMembersQuery,
   useLazyGetConversationMediaQuery,
 } from "@/store/api/social/conversationsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -121,10 +132,47 @@ const formatDateGroupLabel = (dateVal, t) => {
  *   - mode="all"         -> legacy 4 tabs fallback
  * Items are grouped by date (Hôm nay / Hôm qua / Ngày DD tháng MM) matching Figma.
  */
+const computeDateRangeUtc = (preset, customFrom, customTo) => {
+  const now = new Date()
+  if (preset === "today") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
+    return { fromDate: start.toISOString(), toDate: end.toISOString() }
+  }
+  if (preset === "7d") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0)
+    return { fromDate: start.toISOString(), toDate: undefined }
+  }
+  if (preset === "30d") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29, 0, 0, 0, 0)
+    return { fromDate: start.toISOString(), toDate: undefined }
+  }
+  if (preset === "custom") {
+    let fromDate
+    let toDate
+    if (customFrom) {
+      const [y, m, d] = customFrom.split("-").map(Number)
+      if (y && m && d) {
+        fromDate = new Date(y, m - 1, d, 0, 0, 0, 0).toISOString()
+      }
+    }
+    if (customTo) {
+      const [y, m, d] = customTo.split("-").map(Number)
+      if (y && m && d) {
+        toDate = new Date(y, m - 1, d, 23, 59, 59, 999).toISOString()
+      }
+    }
+    return { fromDate, toDate }
+  }
+  return { fromDate: undefined, toDate: undefined }
+}
+
 const SharedMediaGallery = ({
   conversationId,
   fullHeight = false,
   mode = "all",
+  participants = [],
+  isGroup = false,
 }) => {
   const { t } = useLanguage()
 
@@ -155,6 +203,10 @@ const SharedMediaGallery = ({
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey)
   const [activeTab, setActiveTab] = useState(defaultTab)
   const [searchQuery, setSearchQuery] = useState("")
+  const [senderFilter, setSenderFilter] = useState("")
+  const [timePreset, setTimePreset] = useState("all")
+  const [customFrom, setCustomFrom] = useState("")
+  const [customTo, setCustomTo] = useState("")
   const [olderItems, setOlderItems] = useState([])
   const [hasMore, setHasMore] = useState(true)
   const [selectedMediaMessageId, setSelectedMediaMessageId] = useState(null)
@@ -163,10 +215,30 @@ const SharedMediaGallery = ({
     setPrevScopeKey(scopeKey)
     setActiveTab(defaultTab)
     setSearchQuery("")
+    setSenderFilter("")
+    setTimePreset("all")
+    setCustomFrom("")
+    setCustomTo("")
     setOlderItems([])
     setHasMore(true)
     setSelectedMediaMessageId(null)
   }
+
+  const { data: rawMembers = [] } = useGetConversationMembersQuery(
+    conversationId,
+    { skip: !conversationId || !isGroup },
+  )
+
+  const dateRange = useMemo(
+    () => computeDateRangeUtc(timePreset, customFrom, customTo),
+    [timePreset, customFrom, customTo],
+  )
+
+  const parsedSenderId = useMemo(() => {
+    if (!senderFilter) return undefined
+    const num = Number(senderFilter)
+    return Number.isFinite(num) && num > 0 ? num : undefined
+  }, [senderFilter])
 
   // Fetch initial page directly from RTK Query cache
   const {
@@ -179,6 +251,9 @@ const SharedMediaGallery = ({
           conversationId,
           type: activeTab,
           limit: 30,
+          senderId: parsedSenderId,
+          fromDate: dateRange.fromDate,
+          toDate: dateRange.toDate,
         }
       : undefined,
     { skip: !conversationId },
@@ -193,8 +268,78 @@ const SharedMediaGallery = ({
       : rawInitial?.data || rawInitial?.items || []
   }, [rawInitial])
 
+  const senderOptions = useMemo(() => {
+    const map = new Map()
+    const addCandidate = (id, name) => {
+      const numericId = Number(id)
+      if (!Number.isFinite(numericId) || numericId <= 0) return
+      const cleanName = String(name || "").trim()
+      if (!map.has(numericId) && cleanName) {
+        map.set(numericId, cleanName)
+      }
+    }
+
+    const memberList = Array.isArray(rawMembers)
+      ? rawMembers
+      : rawMembers?.data || rawMembers?.members || []
+    for (const m of memberList) {
+      addCandidate(
+        m?.accountId ?? m?.id ?? m?.userId,
+        m?.fullName || m?.displayName || m?.nickname || m?.username,
+      )
+    }
+
+    if (Array.isArray(participants)) {
+      for (const p of participants) {
+        addCandidate(
+          p?.accountId ?? p?.id ?? p?.userId,
+          p?.fullName || p?.displayName || p?.nickname || p?.username || p?.name,
+        )
+      }
+    }
+
+    for (const item of initialItems) {
+      addCandidate(item?.senderId, item?.senderName)
+    }
+
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id: String(id), name }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [rawMembers, participants, initialItems])
+
+  const hasActiveFilters =
+    Boolean(senderFilter) ||
+    timePreset !== "all" ||
+    Boolean(customFrom) ||
+    Boolean(customTo)
+
   const handleTabChange = (newTab) => {
     setActiveTab(newTab)
+    setOlderItems([])
+    setHasMore(true)
+  }
+
+  const handleSenderChange = (value) => {
+    setSenderFilter(value)
+    setOlderItems([])
+    setHasMore(true)
+  }
+
+  const handleTimePresetChange = (value) => {
+    setTimePreset(value)
+    if (value !== "custom") {
+      setCustomFrom("")
+      setCustomTo("")
+    }
+    setOlderItems([])
+    setHasMore(true)
+  }
+
+  const handleClearFilters = () => {
+    setSenderFilter("")
+    setTimePreset("all")
+    setCustomFrom("")
+    setCustomTo("")
     setOlderItems([])
     setHasMore(true)
   }
@@ -282,6 +427,9 @@ const SharedMediaGallery = ({
         type: activeTab,
         beforeId: lastId,
         limit: 30,
+        senderId: parsedSenderId,
+        fromDate: dateRange.fromDate,
+        toDate: dateRange.toDate,
       }).unwrap()
 
       const list = Array.isArray(res) ? res : res?.data || res?.items || []
@@ -364,6 +512,121 @@ const SharedMediaGallery = ({
           </div>
         </div>
       )}
+
+      {/* ── Zalo-style Filter Bar: Sender & Date ── */}
+      <div className="px-4 pt-2.5 pb-1 shrink-0 space-y-2">
+        <div className="flex items-center gap-2">
+          {/* Sender Filter */}
+          <label
+            className={`relative flex-1 min-w-0 flex items-center h-8 rounded-lg border px-2 text-xs transition-colors cursor-pointer ${
+              senderFilter
+                ? "bg-[#990011]/10 border-[#990011]/30 text-[#990011] dark:bg-red-500/15 dark:border-red-400/30 dark:text-red-300"
+                : "bg-gray-100 dark:bg-[#272727] border-transparent text-gray-700 dark:text-neutral-200 hover:bg-gray-200/70 dark:hover:bg-[#323232]"
+            }`}
+          >
+            <User size={13} className="shrink-0 mr-1.5 opacity-80" />
+            <select
+              value={senderFilter}
+              onChange={(e) => handleSenderChange(e.target.value)}
+              aria-label={t?.chat?.gallery?.filterSender || "Người gửi"}
+              className="w-full min-w-0 bg-transparent text-xs font-medium focus:outline-none cursor-pointer truncate pr-1"
+            >
+              <option value="" className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white">
+                {t?.chat?.gallery?.allSenders || "Tất cả người gửi"}
+              </option>
+              {senderOptions.map((opt) => (
+                <option
+                  key={opt.id}
+                  value={opt.id}
+                  className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white"
+                >
+                  {opt.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {/* Time Filter */}
+          <label
+            className={`relative flex-1 min-w-0 flex items-center h-8 rounded-lg border px-2 text-xs transition-colors cursor-pointer ${
+              timePreset !== "all"
+                ? "bg-[#990011]/10 border-[#990011]/30 text-[#990011] dark:bg-red-500/15 dark:border-red-400/30 dark:text-red-300"
+                : "bg-gray-100 dark:bg-[#272727] border-transparent text-gray-700 dark:text-neutral-200 hover:bg-gray-200/70 dark:hover:bg-[#323232]"
+            }`}
+          >
+            <Calendar size={13} className="shrink-0 mr-1.5 opacity-80" />
+            <select
+              value={timePreset}
+              onChange={(e) => handleTimePresetChange(e.target.value)}
+              aria-label={t?.chat?.gallery?.filterTime || "Ngày gửi"}
+              className="w-full min-w-0 bg-transparent text-xs font-medium focus:outline-none cursor-pointer truncate pr-1"
+            >
+              <option value="all" className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white">
+                {t?.chat?.gallery?.allTime || "Mọi lúc"}
+              </option>
+              <option value="today" className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white">
+                {t?.chat?.gallery?.today || "Hôm nay"}
+              </option>
+              <option value="7d" className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white">
+                {t?.chat?.gallery?.last7Days || "7 ngày qua"}
+              </option>
+              <option value="30d" className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white">
+                {t?.chat?.gallery?.last30Days || "30 ngày qua"}
+              </option>
+              <option value="custom" className="bg-white dark:bg-[#212121] text-gray-900 dark:text-white">
+                {t?.chat?.gallery?.customDateRange || "Tùy chọn ngày"}
+              </option>
+            </select>
+          </label>
+        </div>
+
+        {/* Custom Date Range Inputs */}
+        {timePreset === "custom" && (
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-0.5 text-[11px] text-gray-500 dark:text-neutral-400">
+              <span>{t?.chat?.gallery?.fromDate || "Từ ngày"}</span>
+              <input
+                type="date"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(e) => {
+                  setCustomFrom(e.target.value)
+                  setOlderItems([])
+                  setHasMore(true)
+                }}
+                className="h-8 w-full rounded-lg bg-gray-100 dark:bg-[#272727] px-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#990011]/40 dark:focus:ring-red-400/40"
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[11px] text-gray-500 dark:text-neutral-400">
+              <span>{t?.chat?.gallery?.toDate || "Đến ngày"}</span>
+              <input
+                type="date"
+                value={customTo}
+                min={customFrom || undefined}
+                onChange={(e) => {
+                  setCustomTo(e.target.value)
+                  setOlderItems([])
+                  setHasMore(true)
+                }}
+                className="h-8 w-full rounded-lg bg-gray-100 dark:bg-[#272727] px-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#990011]/40 dark:focus:ring-red-400/40"
+              />
+            </label>
+          </div>
+        )}
+
+        {hasActiveFilters && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#990011] dark:text-red-400 hover:underline cursor-pointer"
+            >
+              <X size={12} />
+              {t?.chat?.gallery?.clearFilters || "Xóa lọc"}
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* ── Content View (Date-Grouped) ── */}
       <div

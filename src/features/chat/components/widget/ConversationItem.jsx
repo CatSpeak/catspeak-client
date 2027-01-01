@@ -92,8 +92,25 @@ const ConversationItem = ({
       typeVal === 8 ||
       (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"contact"'))
 
+    const isPollMessage =
+      typeStr === "poll" ||
+      typeVal === 9 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"poll"'))
+
+    const isReminderMessage =
+      typeStr === "reminder" ||
+      typeVal === 10 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"reminder"'))
+
     if (isSystemMessage) {
-      preview = rawMsg
+      const duePrefix = "Đã đến giờ nhắc hẹn:"
+      if (rawMsg.startsWith(duePrefix)) {
+        const body = rawMsg.slice(duePrefix.length).trim()
+        const localized = t?.chat?.reminder?.dueAlertPrefix || "Đã đến giờ nhắc hẹn"
+        preview = body ? `${localized}: ${body}` : localized
+      } else {
+        preview = rawMsg
+      }
     } else if (
       typeStr === "recalled" ||
       typeVal === 5 ||
@@ -115,6 +132,26 @@ const ConversationItem = ({
             ? t.chat.userSentContact.replace("{{name}}", senderName)
             : `${senderName} đã chia sẻ một liên hệ`
           : t?.chat?.sentContact || "Đã chia sẻ một liên hệ"
+    } else if (isPollMessage) {
+      let question = ""
+      try {
+        const parsed = JSON.parse(rawMsg)
+        question = parsed?.question || ""
+      } catch {
+        question = ""
+      }
+      const label = t?.chat?.poll?.badge || "Bình chọn"
+      preview = textPrefix + (question ? `${label}: ${question}` : label)
+    } else if (isReminderMessage) {
+      let title = ""
+      try {
+        const parsed = JSON.parse(rawMsg)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+      const label = t?.chat?.reminder?.badge || "Nhắc hẹn"
+      preview = textPrefix + (title ? `${label}: ${title}` : label)
     } else if (hasText) {
       // If there is text attached with media/file or plain text, prioritize the text
       preview = textPrefix + rawMsg

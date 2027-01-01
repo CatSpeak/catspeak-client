@@ -37,6 +37,7 @@ export const mapToChatMessageViewModel = (msg, currentUserId, sourceAccountId) =
     conversationId: msg.conversationId,
     senderId: msg.sender?.accountId,
     sender: msg.sender,
+    currentUserId: myId,
     content: msg.messageContent,
     messageContent: msg.messageContent,
     timestamp: msg.createDate,
