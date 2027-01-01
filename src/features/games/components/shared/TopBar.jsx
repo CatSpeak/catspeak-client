@@ -67,7 +67,12 @@ const TopBar = ({ onOpenMobileLeaderboard }) => {
   }, [gameState, currentRound?.started_at, initialTimer, gameType])
 
   const isPictureIt = gameType === "picture_it" || gameType === "picture-it"
-  const gameName = isPictureIt ? "Picture IT" : (t.rooms?.game?.crackIt?.title || "Crack It")
+  const isDrawGuess = gameType === "draw_guess" || gameType === "draw-guess"
+  const gameName = isPictureIt
+    ? "Picture IT"
+    : isDrawGuess
+      ? (t.rooms?.game?.drawGuess?.shortTitle || "CatSketch")
+      : (t.rooms?.game?.crackIt?.title || "Crack It")
 
   const topBar = isPictureIt ? (t.rooms?.game?.pictureIt?.topBar || {}) : {}
 

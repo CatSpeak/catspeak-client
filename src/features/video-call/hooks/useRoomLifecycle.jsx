@@ -1192,7 +1192,10 @@ export const useRoomLifecycle = ({
   // never hit the leave endpoint.
   useEffect(() => {
     isUnmountedRef.current = false
-    const mountedSessionId = mountedSessionIdRef.current
+    const mountedSessionId =
+      activeSessionIdRef.current ??
+      callInfoSessionRef.current ??
+      mountedSessionIdRef.current
     if (typeof window === "undefined") return undefined
 
     const handlePageHide = (event) => {
@@ -1223,14 +1226,23 @@ export const useRoomLifecycle = ({
       window.removeEventListener("pageshow", handlePageShow)
 
       const latestVideoCall = store.getState?.()?.videoCall
+      const isCallStillActive = Boolean(
+        latestVideoCall?.isInCall && latestVideoCall?.livekitToken,
+      )
       const isBreakoutSwap =
-        Boolean(latestVideoCall?.isInCall) &&
+        isCallStillActive &&
         latestVideoCall?.callInfo?.sessionId != null &&
         mountedSessionId != null &&
         String(latestVideoCall.callInfo.sessionId) !== String(mountedSessionId)
 
       if (isBreakoutSwap) {
         sessionEndReasonRef.current = "breakout_transition"
+        return
+      }
+
+      // React StrictMode dev double-mount, Vite HMR, or any remount while Redux
+      // still holds an active call must NOT send POST /api/livekit/leave.
+      if (isCallStillActive) {
         return
       }
 

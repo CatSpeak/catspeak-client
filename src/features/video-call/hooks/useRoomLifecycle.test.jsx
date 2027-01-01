@@ -569,4 +569,33 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
       "lk-manual-rejoin-token",
     )
   })
+
+  it("does NOT send POST /api/livekit/leave on React.StrictMode double-mount while call is active, and still sends it on real leave", async () => {
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+
+    await act(async () => {
+      root.render(
+        <React.StrictMode>
+          <Provider store={store}>
+            <Harness lkRoom={lkRoom} activeSessionId={1001} />
+          </Provider>
+        </React.StrictMode>,
+      )
+    })
+
+    expect(store.getState().videoCall.isInCall).toBe(true)
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await act(async () => {
+      lkRoom.emit(RoomEvent.Disconnected, DisconnectReason.CLIENT_INITIATED)
+    })
+
+    expect(store.getState().videoCall.isInCall).toBe(false)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/livekit/leave"),
+      expect.objectContaining({ method: "POST" }),
+    )
+  })
 })

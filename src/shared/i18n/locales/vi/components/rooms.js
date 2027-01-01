@@ -56,9 +56,11 @@ export default {
     bookmarkedRooms: "Phòng đã lưu",
   },
   noBookmarkedRooms: "Chưa có phòng nào được lưu",
-  noBookmarkedRoomsDesc: "Lưu các phòng yêu thích để truy cập nhanh chóng bất cứ lúc nào!",
+  noBookmarkedRoomsDesc:
+    "Lưu các phòng yêu thích để truy cập nhanh chóng bất cứ lúc nào!",
   noSearchResults: "Không tìm thấy kết quả phù hợp",
-  noSearchResultsDesc: "Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc của bạn.",
+  noSearchResultsDesc:
+    "Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc của bạn.",
   loadError: "Không thể tải danh sách phòng. Vui lòng thử lại.",
   retry: "Thử lại",
   bookmark: "Lưu phòng",
@@ -281,17 +283,21 @@ export default {
     reply: "Trả lời",
     aiSuggestion: "Gợi ý từ AI",
     aiMeetingSuggestionLabel: "GỢI Ý CÂU CHO BUỔI HỌC",
-    aiGreetingIntro: "Xin chào! Dưới đây là các câu gợi ý theo chủ đề buổi học hôm nay để bạn luyện nói hoặc hỏi AI từ vựng liên quan:",
+    aiGreetingIntro:
+      "Xin chào! Dưới đây là các câu gợi ý theo chủ đề buổi học hôm nay để bạn luyện nói hoặc hỏi AI từ vựng liên quan:",
     aiAskVocabularyTooltip: "Click để hỏi AI từ vựng cho câu này",
-    aiAskVocabularyPrompt: 'Gợi ý cho tôi các từ vựng phù hợp thường được sử dụng cho câu: "{{sentence}}"',
+    aiAskVocabularyPrompt:
+      'Gợi ý cho tôi các từ vựng phù hợp thường được sử dụng cho câu: "{{sentence}}"',
     aiLoadMoreSuggestions: "+ Gợi ý thêm",
     aiTopicLabel: "Chủ đề:",
     aiPublicWarningBadge: "🌐 Công khai với phòng",
     aiPlaceholderDynamic: "Hỏi về {language}...",
     aiRetry: "Thử lại",
     aiErrorTitle: "Không thể kết nối trợ lý",
-    aiErrorResponse: "Timeout hoặc lỗi mạng khi trợ lý AI xử lý câu hỏi. Vui lòng thử lại.",
-    aiQuotaExceeded: "Bạn đã đạt giới hạn sử dụng AI hôm nay. Vui lòng nâng cấp gói để tiếp tục!",
+    aiErrorResponse:
+      "Timeout hoặc lỗi mạng khi trợ lý AI xử lý câu hỏi. Vui lòng thử lại.",
+    aiQuotaExceeded:
+      "Bạn đã đạt giới hạn sử dụng AI hôm nay. Vui lòng nâng cấp gói để tiếp tục!",
     aiFollowUpHeader: "GỢI Ý CÂU HỎI TIẾP THEO CHO AI:",
     aiTypingResponse: "AI đang soạn câu trả lời...",
     aiGeneratingPlaceholder: "AI đang soạn câu trả lời...",
@@ -307,12 +313,14 @@ export default {
     mentionNotFound: "Không tìm thấy thành viên phù hợp",
     mentionAllDesc: "Tất cả thành viên trong phòng",
     chatRestrictedPlaceholder: "Bạn đang bị hạn chế gửi tin nhắn chat",
-    chatRestrictedReason:
-      "Host đã hạn chế quyền gửi tin nhắn chat của bạn.",
+    chatRestrictedReason: "Host đã hạn chế quyền gửi tin nhắn chat của bạn.",
     aiAccessDenied: "Bạn không có quyền sử dụng AI Chat trong phòng này.",
-    aiValidationError: "Câu hỏi chưa hợp lệ. Vui lòng kiểm tra lại nội dung và thử lại.",
-    aiServiceUnavailable: "Trợ lý AI tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
-    aiTimeout: "Kết nối tới trợ lý AI bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.",
+    aiValidationError:
+      "Câu hỏi chưa hợp lệ. Vui lòng kiểm tra lại nội dung và thử lại.",
+    aiServiceUnavailable:
+      "Trợ lý AI tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
+    aiTimeout:
+      "Kết nối tới trợ lý AI bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.",
     aiRetrying: "Đang thử lại...",
     scrollToBottom: "Cuộn xuống cuối",
     loadOlder: "Xem tin nhắn cũ hơn ({{count}})",
@@ -359,7 +367,8 @@ export default {
     delete: "Xóa",
     deleteRoom: "Xóa phòng",
     deleteConfirmTitle: "Xóa phòng?",
-    deleteConfirmMessage: 'Bạn có chắc chắn muốn xóa "{{name}}"? Hành động này không thể hoàn tác.',
+    deleteConfirmMessage:
+      'Bạn có chắc chắn muốn xóa "{{name}}"? Hành động này không thể hoàn tác.',
     deleteConfirm: "Bạn có chắc chắn muốn xóa phòng này?",
     deleteSuccess: "Đã xóa phòng thành công",
     createSuccess: "Đã tạo phòng tùy chỉnh thành công",
@@ -519,7 +528,8 @@ export default {
     openWeb: "Mở trên trình duyệt web",
     joinOnWeb: "Tham gia trên trình duyệt",
     goBack: "Quay lại",
-    slowCheckMessage: "Quá trình kiểm tra mất nhiều thời gian hơn bình thường. Bạn có thể tiếp tục chờ hoặc chọn một tùy chọn bên dưới.",
+    slowCheckMessage:
+      "Quá trình kiểm tra mất nhiều thời gian hơn bình thường. Bạn có thể tiếp tục chờ hoặc chọn một tùy chọn bên dưới.",
   },
   waitingScreen: {
     backToCommunity: "Quay lại",
@@ -688,8 +698,10 @@ export default {
     screenShare: {
       takeoverTitle: "Chia sẻ màn hình thay thế?",
       takeoverConfirm: "Chia sẻ thay thế",
-      takeoverMessage: "{{name}} đang chia sẻ màn hình. Bắt đầu chia sẻ màn hình mới sẽ dừng phần trình bày của {{name}}.",
-      hostProtected: "Chủ phòng đang thuyết trình. Bạn không thể ghi đè màn hình của chủ phòng.",
+      takeoverMessage:
+        "{{name}} đang chia sẻ màn hình. Bắt đầu chia sẻ màn hình mới sẽ dừng phần trình bày của {{name}}.",
+      hostProtected:
+        "Chủ phòng đang thuyết trình. Bạn không thể ghi đè màn hình của chủ phòng.",
       picker: {
         title: "Chọn nội dung chia sẻ",
         description: "Chọn một màn hình hoặc một cửa sổ.",
@@ -709,7 +721,8 @@ export default {
         permissionDescription:
           "Hãy cho phép Catspeak Desktop ghi màn hình trong Cài đặt Hệ thống, sau đó quay lại và bấm Thử lại. Không cần khởi động lại ứng dụng.",
         openSettings: "Mở Cài đặt Hệ thống",
-        fullDisplayHint: "Chia sẻ toàn màn hình cho phép chú thích toàn màn hình.",
+        fullDisplayHint:
+          "Chia sẻ toàn màn hình cho phép chú thích toàn màn hình.",
         windowHint: "Chia sẻ cửa sổ không hiển thị lớp phủ toàn màn hình.",
       },
       error: "Không thể chia sẻ màn hình.",
@@ -828,10 +841,13 @@ export default {
       allowGameDesc:
         "Khi tắt, thành viên không thể bắt đầu ván game mới. Ván đang chạy vẫn tiếp tục.",
       allowHighQuality: "Chế độ chất lượng cao (720p)",
-      allowHighQualityDesc: "Khi bật, người tham gia publish camera lên 720p. Người ở nước ngoài vẫn chỉ nhận tối đa 2 tile video.",
-      privateAiDisabledByHost: "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
+      allowHighQualityDesc:
+        "Khi bật, người tham gia publish camera lên 720p. Người ở nước ngoài vẫn chỉ nhận tối đa 2 tile video.",
+      privateAiDisabledByHost:
+        "Host đã tắt quyền sử dụng AI Chat riêng tư đối với thành viên.",
       allowMemberPrivateAiOn: "Thành viên có thể sử dụng AI Chat riêng tư.",
-      allowMemberPrivateAiOff: "Thành viên không thể sử dụng AI Chat riêng tư nữa.",
+      allowMemberPrivateAiOff:
+        "Thành viên không thể sử dụng AI Chat riêng tư nữa.",
     },
     copyLink: "Sao chép liên kết phòng",
     linkCopied: "Đã sao chép!",
@@ -1020,10 +1036,11 @@ export default {
         "Bản ghi sẽ được lưu tại <strong>Nhà của bạn (My Workspace)</strong>.",
       continueBtn: "Tiếp tục ghi",
       confirmBtn: "Xác nhận",
-      backBtn: "Quay lại"
+      backBtn: "Quay lại",
     },
     provider: {
-      connectingLongWait: "Đang chuẩn bị phòng học, vui lòng đợi trong giây lát...",
+      connectingLongWait:
+        "Đang chuẩn bị phòng học, vui lòng đợi trong giây lát...",
       connecting: "Đang kết nối...",
       reconnecting: "Đang kết nối lại...",
       failedToLoad: "Không thể tải phiên",
@@ -1034,7 +1051,8 @@ export default {
         "Bạn đang trong một cuộc gọi khác. Bạn có muốn rời khỏi cuộc gọi hiện tại và tham gia cuộc gọi mới này không?",
       switchConfirm: "Rời và tiếp tục",
       switchCancel: "Ở lại cuộc gọi",
-      duplicateIdentity: "Tài khoản này đã tham gia phòng từ thiết bị khác. Mỗi lúc chỉ cho phép một phiên.",
+      duplicateIdentity:
+        "Tài khoản này đã tham gia phòng từ thiết bị khác. Mỗi lúc chỉ cho phép một phiên.",
       tokenError: "Không thể kết nối dịch vụ video. Vui lòng thử lại.",
     },
     error: {
@@ -1045,7 +1063,8 @@ export default {
       toggleMic: "Không thể bật/tắt micro",
       toggleCam: "Không thể bật/tắt camera",
       classNotFound: "Lớp học không tồn tại hoặc đã kết thúc.",
-      noActiveSession: "Không có buổi học nào đang diễn ra. Bạn chỉ có thể vào lớp từ 5 phút trước giờ học cho đến khi buổi học kết thúc.",
+      noActiveSession:
+        "Không có buổi học nào đang diễn ra. Bạn chỉ có thể vào lớp từ 5 phút trước giờ học cho đến khi buổi học kết thúc.",
       notYourClass: "Không phải lớp học của bạn.",
       classNotStarted: "Chưa đến giờ lớp học bắt đầu.",
     },
@@ -1064,17 +1083,23 @@ export default {
       membersSection: "Thành viên khác",
       advancedActions: "Thao tác nâng cao",
       dangerZone: "Khu vực nguy hiểm",
-      endLiveDesc: "Đóng phiên họp trực tiếp cho toàn bộ học viên và người tham gia.",
-      endLiveDescRoom: "Đóng phòng và kết thúc phiên hoạt động cho toàn bộ thành viên.",
-      restrictVoiceAllDesc: "Tắt mic và chặn tất cả người tham gia tự bật lại mic.",
-      restrictVoiceAllDescRoom: "Tắt mic và chặn tất cả thành viên tự bật lại mic.",
+      endLiveDesc:
+        "Đóng phiên họp trực tiếp cho toàn bộ học viên và người tham gia.",
+      endLiveDescRoom:
+        "Đóng phòng và kết thúc phiên hoạt động cho toàn bộ thành viên.",
+      restrictVoiceAllDesc:
+        "Tắt mic và chặn tất cả người tham gia tự bật lại mic.",
+      restrictVoiceAllDescRoom:
+        "Tắt mic và chặn tất cả thành viên tự bật lại mic.",
       bannedTabShort: "Bị cấm",
       groupStudentPermissions: "Quyền học viên",
       groupStudentPermissionsRoom: "Quyền thành viên",
       groupRoomSecurity: "Phòng & ghi hình",
       forbiddenGame: "Bạn không có quyền thay đổi chính sách trò chơi.",
-      forbiddenHighQuality: "Chỉ chủ phòng mới có quyền bật/tắt chế độ chất lượng cao.",
-      forbiddenBannedList: "Bạn không có quyền xem danh sách bị cấm của phòng này.",
+      forbiddenHighQuality:
+        "Chỉ chủ phòng mới có quyền bật/tắt chế độ chất lượng cao.",
+      forbiddenBannedList:
+        "Bạn không có quyền xem danh sách bị cấm của phòng này.",
       you: "Bạn",
       guest: "Khách",
       youSuffix: "(Bạn)",
@@ -1100,7 +1125,8 @@ export default {
       confirmMuteAllTitle: "Tắt tất cả mic",
       confirmKickTitle: "Mời ra khỏi phòng",
       confirmBanTitle: "Xóa & Cấm vào lại",
-      confirmMuteAll: "Bạn có chắc chắn muốn tắt tiếng tất cả thành viên trong phòng?",
+      confirmMuteAll:
+        "Bạn có chắc chắn muốn tắt tiếng tất cả thành viên trong phòng?",
       confirmKick: "Bạn có chắc chắn muốn đưa {name} ra khỏi phòng?",
       confirmBan: "Bạn có chắc chắn muốn Ban {name} khỏi phòng?",
       restrictChat: "Hạn chế chat",
@@ -1152,7 +1178,8 @@ export default {
       selfUnmuteOnRoom: "Đã cho phép thành viên tự bật mic.",
       selfUnmuteOff: "Đã tắt quyền học viên tự bật mic.",
       selfUnmuteOffRoom: "Đã tắt quyền thành viên tự bật mic.",
-      selfUnmuteBlocked: "Host đã tắt quyền tự bật mic. Vui lòng chờ host bật giùm.",
+      selfUnmuteBlocked:
+        "Host đã tắt quyền tự bật mic. Vui lòng chờ host bật giùm.",
       allowSelfCamera: "Cho phép học viên tự bật camera",
       allowSelfCameraRoom: "Cho phép thành viên tự bật camera",
       selfCameraOn: "Đã cho phép học viên tự bật camera.",
@@ -1189,9 +1216,12 @@ export default {
       forbiddenStopScreen: "Bạn không có quyền dừng chia sẻ màn hình.",
       hostLoweredAllHands: "Host đã hạ tất cả các tay xuống.",
       hostAllowedRecording: "Host đã CHO PHÉP thành viên ghi hình cuộc họp.",
-      hostDisabledRecording: "Host đã TẮT quyền ghi hình cuộc họp đối với thành viên.",
-      hostAllowedPrivateAi: "Host đã CHO PHÉP thành viên sử dụng AI Chat riêng tư.",
-      hostDisabledPrivateAi: "Host đã TẮT quyền sử dụng AI Chat riêng tư đối với thành viên.",
+      hostDisabledRecording:
+        "Host đã TẮT quyền ghi hình cuộc họp đối với thành viên.",
+      hostAllowedPrivateAi:
+        "Host đã CHO PHÉP thành viên sử dụng AI Chat riêng tư.",
+      hostDisabledPrivateAi:
+        "Host đã TẮT quyền sử dụng AI Chat riêng tư đối với thành viên.",
       kickedByHost: "Bạn đã bị Host mời ra khỏi phòng.",
       successMuteAll: "Đã tắt mic tất cả mọi người",
       cameraOffAll: "Tắt camera tất cả",
@@ -1222,10 +1252,12 @@ export default {
       unban: "Gỡ cấm",
       noBannedMembers: "Chưa có thành viên nào bị cấm trong phòng này.",
       noBannedMembersTitle: "Chưa có thành viên nào bị cấm",
-      noBannedMembersDesc: "Các thành viên bị Host mời ra khỏi phòng và cấm truy cập lại sẽ hiển thị tại đây.",
+      noBannedMembersDesc:
+        "Các thành viên bị Host mời ra khỏi phòng và cấm truy cập lại sẽ hiển thị tại đây.",
       successUnban: "Đã gỡ cấm thành viên thành công",
       unbanFailed: "Không thể gỡ cấm. Vui lòng thử lại.",
-      bannedFromRoom: "Tài khoản của bạn đã bị cấm truy cập vào phòng này bởi Host.",
+      bannedFromRoom:
+        "Tài khoản của bạn đã bị cấm truy cập vào phòng này bởi Host.",
       forbiddenKick: "Bạn không có quyền mời thành viên ra khỏi phòng.",
       lockedBanner:
         "Phòng đang được khóa. Người dùng mới sẽ vào hàng đợi chờ duyệt.",
@@ -1234,18 +1266,22 @@ export default {
       lockOff: "Đã mở khóa phòng.",
       forbiddenLock: "Bạn không có quyền khóa/mở phòng.",
       requireApproval: "Yêu cầu duyệt khi vào phòng",
-      requireApprovalDesc: "Khi bật, người vào phải gõ cửa và chờ Host/Co-host duyệt trước khi vào.",
+      requireApprovalDesc:
+        "Khi bật, người vào phải gõ cửa và chờ Host/Co-host duyệt trước khi vào.",
       requireApprovalOn: "Đã bật duyệt thủ công khi vào phòng.",
       requireApprovalOff: "Đã tắt duyệt thủ công. Mọi người vào tự do.",
-      forbiddenRequireApproval: "Chỉ chủ phòng mới có quyền bật/tắt yêu cầu duyệt.",
+      forbiddenRequireApproval:
+        "Chỉ chủ phòng mới có quyền bật/tắt yêu cầu duyệt.",
       hostLockedRoom: "Host đã khóa phòng. Người mới không thể tham gia.",
       hostUnlockedRoom: "Host đã mở khóa phòng.",
       endLive: "Kết thúc buổi live",
       endLiveRoom: "Kết thúc phòng",
       confirmEndLiveTitle: "Kết thúc buổi live",
       confirmEndLiveTitleRoom: "Kết thúc phòng",
-      confirmEndLive: "Kết thúc buổi live cho tất cả mọi người? Mọi người sẽ về màn hình kết thúc, tham gia lại sẽ tạo phiên mới. Lớp/phòng và điểm danh không đổi.",
-      confirmEndLiveRoom: "Kết thúc phòng cho tất cả mọi người? Mọi người sẽ về màn hình kết thúc, tham gia lại sẽ tạo phiên mới. Phòng và điểm danh không đổi.",
+      confirmEndLive:
+        "Kết thúc buổi live cho tất cả mọi người? Mọi người sẽ về màn hình kết thúc, tham gia lại sẽ tạo phiên mới. Lớp/phòng và điểm danh không đổi.",
+      confirmEndLiveRoom:
+        "Kết thúc phòng cho tất cả mọi người? Mọi người sẽ về màn hình kết thúc, tham gia lại sẽ tạo phiên mới. Phòng và điểm danh không đổi.",
       endLiveSuccess: "Đã kết thúc buổi live.",
       endLiveSuccessRoom: "Đã kết thúc phòng.",
       forbiddenEnd: "Bạn không có quyền kết thúc buổi live.",
@@ -1271,8 +1307,10 @@ export default {
       revokeCoHost: "Gỡ co-host",
     },
     waitingQueue: {
-      requestSent: "Yêu cầu của bạn đã được gửi. Màn hình sẽ tự động mở khi host/co-host duyệt.",
-      roomApprovalRequired: "Phòng đang bật chế độ duyệt. Hãy gõ cửa và chờ host/co-host cho vào.",
+      requestSent:
+        "Yêu cầu của bạn đã được gửi. Màn hình sẽ tự động mở khi host/co-host duyệt.",
+      roomApprovalRequired:
+        "Phòng đang bật chế độ duyệt. Hãy gõ cửa và chờ host/co-host cho vào.",
       approvedToast: "Đã được duyệt vào phòng!",
       tab: "Chờ",
       loading: "Đang tải danh sách chờ...",
@@ -1292,13 +1330,16 @@ export default {
       knock: "Gõ cửa",
       knockHint: "Phòng bật chế độ duyệt? Gõ cửa để xin vào.",
       knockTitle: "Xin vào phòng",
-      knockDesc: "Phòng đang bật chế độ duyệt. Hãy gõ cửa và chờ host/co-host cho vào.",
+      knockDesc:
+        "Phòng đang bật chế độ duyệt. Hãy gõ cửa và chờ host/co-host cho vào.",
       knockSuccess: "Đã gửi yêu cầu vào phòng. Vui lòng chờ duyệt.",
       knockFailed: "Không thể gửi yêu cầu. Vui lòng thử lại.",
       waitingTitle: "Đang chờ duyệt vào phòng...",
-      waitingDesc: "Yêu cầu của bạn đã được gửi. Màn hình sẽ tự động mở khi host/co-host duyệt.",
+      waitingDesc:
+        "Yêu cầu của bạn đã được gửi. Màn hình sẽ tự động mở khi host/co-host duyệt.",
       rejectedTitle: "Yêu cầu vào phòng bị từ chối",
-      rejectedHint: "Bạn đã bị từ chối. Vui lòng chờ được mời lại mới có thể xin vào tiếp.",
+      rejectedHint:
+        "Bạn đã bị từ chối. Vui lòng chờ được mời lại mới có thể xin vào tiếp.",
       admittedTitle: "Đã được duyệt vào phòng!",
       admittedToast: "Đã được duyệt vào phòng!",
       lockedHint: "Phòng đã bị khóa. Người mới không thể tham gia lúc này.",
@@ -1344,8 +1385,10 @@ export default {
     inviteRemove: "Bỏ chọn {{name}}",
     backBtn: "Quay lại",
     roomLocked: "Phòng đã bị khóa. Vui lòng chờ Host mở khóa hoặc xin vào lại.",
-    inviteLinkInvalid: "Liên kết mời không hợp lệ hoặc đã hết hạn. Vui lòng xin Host gửi lại.",
-    recordingDisabledByHost: "Chỉ thành viên Pro hoặc Giảng viên mới được phép ghi hình.",
+    inviteLinkInvalid:
+      "Liên kết mời không hợp lệ hoặc đã hết hạn. Vui lòng xin Host gửi lại.",
+    recordingDisabledByHost:
+      "Chỉ thành viên Pro hoặc Giảng viên mới được phép ghi hình.",
     selectAtLeastOne: "Vui lòng chọn ít nhất một người bạn để mời",
     showMore: "Xem thêm",
     pipReturnBanner: "Bạn đang xem phòng trong cửa sổ nổi.",
@@ -1535,26 +1578,32 @@ export default {
       "Cuộc thảo luận nhóm đã kết thúc. Bạn đang được tự động chuyển về phòng học chính...",
     movingDesc: "Bạn đang được tự động chuyển sang phòng thảo luận nhóm...",
     roomFullError: "Không thể di chuyển vì phòng đã đầy.",
-    setupModeTip: "Chế độ phân bổ phòng: Xếp nhóm học viên rồi nhấn nút \"Mở phòng\" bên dưới để chính thức đưa các thành viên vào phòng.",
-    setupStageHint: "Đã xếp học viên vào phòng. Nhấn 'Mở phòng' bên dưới để áp dụng.",
+    setupModeTip:
+      'Chế độ phân bổ phòng: Xếp nhóm học viên rồi nhấn nút "Mở phòng" bên dưới để chính thức đưa các thành viên vào phòng.',
+    setupStageHint:
+      "Đã xếp học viên vào phòng. Nhấn 'Mở phòng' bên dưới để áp dụng.",
     broadcastSuccess: "Đã gửi thông báo đến tất cả các phòng!",
     joinedRoomSuccess: "Đang di chuyển vào",
     returnToMainSuccess: "Đang quay trở lại phòng chính...",
-    roomsClosedReturnMain: "Phòng thảo luận đã kết thúc. Đang quay trở lại phòng chính...",
+    roomsClosedReturnMain:
+      "Phòng thảo luận đã kết thúc. Đang quay trở lại phòng chính...",
     timerEndToast: "Hết thời gian! Đã tự động đóng phòng nhóm.",
     studentsCountRoom: "thành viên",
     noStudentsYetRoom: "Chưa có thành viên nào tham gia phòng.",
     noActiveStudentsRoom: "Không có thành viên nào đang hoạt động trong phòng.",
-    assignAtLeastOneRoom: "Vui lòng phân bổ ít nhất một thành viên vào phòng nhóm.",
-    setupModeTipRoom: "Chế độ phân bổ phòng: Xếp nhóm thành viên rồi nhấn nút \"Mở phòng\" bên dưới để chính thức đưa các thành viên vào phòng.",
-    setupStageHintRoom: "Đã phân bổ thành viên vào phòng. Nhấn 'Mở phòng' bên dưới để áp dụng.",
+    assignAtLeastOneRoom:
+      "Vui lòng phân bổ ít nhất một thành viên vào phòng nhóm.",
+    setupModeTipRoom:
+      'Chế độ phân bổ phòng: Xếp nhóm thành viên rồi nhấn nút "Mở phòng" bên dưới để chính thức đưa các thành viên vào phòng.',
+    setupStageHintRoom:
+      "Đã phân bổ thành viên vào phòng. Nhấn 'Mở phòng' bên dưới để áp dụng.",
     allAssignedRoom: "Tất cả thành viên đã được phân bổ",
     dragOrRandomRoom: "Kéo thành viên vào đây hoặc phân bổ ngẫu nhiên",
-    leavePageConfirm: "Đang có các phòng thảo luận nhóm hoạt động. Bạn có chắc chắn muốn rời khỏi trang?",
+    leavePageConfirm:
+      "Đang có các phòng thảo luận nhóm hoạt động. Bạn có chắc chắn muốn rời khỏi trang?",
   },
   game: {
-    becameSpectator:
-      "Bạn đã rời ván đấu và chuyển sang chế độ quan sát.",
+    becameSpectator: "Bạn đã rời ván đấu và chuyển sang chế độ quan sát.",
     crackIt: {
       title: "Crack It",
       close: "Đóng",
@@ -1627,6 +1676,10 @@ export default {
       pictureItDesc:
         "Miêu tả hình ảnh bằng ngôn ngữ của phòng. Những người chơi khác sẽ đánh giá mô tả của bạn.",
       crackItDesc: "Đoán từ khóa ẩn qua các gợi ý trước những người chơi khác.",
+      drawGuessTitle: "CatSketch",
+      drawGuessDesc: "Đuổi hình bắt chữ",
+      drawGuessHint:
+        "Bước tiếp theo: chọn người đặt từ khóa, chọn/random người vẽ và thiết lập thời gian vẽ ngay trong phòng.",
       difficultyDesc: "Điều chỉnh độ khó phù hợp cho phòng của bạn.",
       languageDesc: "Chọn ngôn ngữ trò chơi cho phiên này.",
       selectLanguage: "Ngôn ngữ",
@@ -1642,6 +1695,103 @@ export default {
       levelHard: "Khó",
       cancel: "Hủy",
       startNow: "Bắt đầu ngay",
+    },
+    drawGuess: {
+      title: "CatSketch — Đuổi Hình Bắt Chữ",
+      shortTitle: "CatSketch",
+      hostSetupBadge: "Thiết lập chủ phòng",
+      lobbyDesc:
+        "Chọn người đặt từ khóa, chọn/random người vẽ, chỉnh thời gian vẽ rồi bắt đầu!",
+      waitingHostSetup:
+        "Đang chờ chủ phòng chọn người ra đề, họa sĩ và thời gian vẽ...",
+      wordSetterLabel: "Người đặt từ khóa",
+      setterHost: "Tôi (Host)",
+      roleRandom: "Random",
+      rolePick: "Chỉ định",
+      drawerLabel: "Người vẽ",
+      drawerRandom: "Random ngẫu nhiên",
+      drawerPick: "Chọn người vẽ",
+      drawDurationLabel: "Thời gian vẽ",
+      roundsLabel: "Số vòng",
+      allGuessModeLabel: "Cho cả lớp cùng đoán đến hết giờ",
+      hostParticipatesLabel: "Chủ phòng tham gia chơi",
+      hostParticipatesDesc: "Mặc định tắt: chủ phòng chỉ điều phối (không vẽ, không đoán, không tính điểm). Bật nếu muốn chơi cùng học viên.",
+      needParticipatingPlayer: "Chưa có học viên nào trong phòng (hoặc bật 'Chủ phòng tham gia chơi' để bắt đầu).",
+      lateJoinBannerTitle: "Vòng chơi đang diễn ra",
+      lateJoinBannerDesc: "Bạn vào phòng khi vòng này đã bắt đầu. Vui lòng đợi vòng tiếp theo bắt đầu để tham gia chơi nhé!",
+      lateJoinBottomHint: "Đang xem trực tiếp — Vui lòng đợi vòng tiếp theo bắt đầu để tham gia đoán từ.",
+      allGuessModeDesc:
+        "Khi tắt: người đầu tiên đoán đúng thắng ngay. Khi bật: ẩn đáp án trong chat chung để mọi người tiếp tục đoán.",
+      autoHintsLabel: "Tự động mở chữ cái gợi ý",
+      autoHintsDesc: "Mở dần ký tự ở mốc 50% và 25% thời gian.",
+      playersReady: "{{count}} người chơi sẵn sàng",
+      startRoundBtn: "Bắt đầu vòng 1",
+      waitingSetterTitle: "{{name}} đang đặt từ khóa bí mật...",
+      assignedDrawerInfo: "Họa sĩ vòng này: {{drawer}}",
+      hostOverrideWordBtn: "Tự chọn từ nhanh thay thế",
+      enterSecretWordTitle: "Đặt từ khóa bí mật",
+      onlyDrawerSees: "Chỉ bạn và họa sĩ ({{drawer}}) thấy từ này!",
+      secretWordLabel: "Từ / cụm từ bí mật",
+      secretWordPlaceholder: "VD: con mèo, bánh mì, cầu vồng...",
+      categoryHintLabel: "Gợi ý chủ đề (tùy chọn)",
+      categoryHintPlaceholder: "VD: Động vật, Đồ ăn...",
+      quickSuggestionsLabel: "Gợi ý nhanh",
+      shuffleSuggestions: "Đổi",
+      confirmSecretWordBtn: "Gửi từ khóa cho họa sĩ",
+      yourTurnToDraw: "Tới lượt bạn vẽ!",
+      drawerIsDrawing: "{{name}} chuẩn bị vẽ!",
+      readingTimeDrawer:
+        "Hãy đọc và suy nghĩ về từ khóa. Hết giờ này mới bắt đầu vẽ và tính giờ đoán.",
+      wordSourceLabel: "Nguồn từ khóa",
+      wordSourceManual: "Người ra đề tự đặt",
+      wordSourceVocab: "Danh sách từ vựng",
+      vocabAutoNote:
+        "Họa sĩ được random không lặp cho đến khi mọi người đều đã vẽ. Game tự chạy theo số vòng đã cài.",
+      vocabPanelTitle: "Danh sách từ vựng",
+      vocabPanelDesc:
+        "Mỗi vòng, họa sĩ được chọn ngẫu nhiên sẽ nhận 2 từ ngẫu nhiên và có 30 giây chọn 1 từ để vẽ.",
+      vocabPastePlaceholder:
+        "Dán danh sách từ vựng (mỗi từ một dòng hoặc cách nhau bằng dấu phẩy)",
+      vocabApplyBtn: "Áp dụng danh sách",
+      vocabImportBtn: "Nhập từ file (.docx, .txt)",
+      vocabClearBtn: "Xóa",
+      vocabCount: "{{count}} từ",
+      vocabMaxNote: "Chỉ lấy tối đa {{max}} từ đầu tiên.",
+      vocabNeedTwo: "Cần ít nhất 2 từ để bắt đầu.",
+      vocabErr_unsupported: "Chỉ hỗ trợ file .docx, .txt, .csv hoặc .md",
+      vocabErr_too_large: "File quá lớn (tối đa 2 MB)",
+      vocabErr_empty: "Không tìm thấy từ vựng nào trong nội dung",
+      vocabErr_invalid: "Không đọc được file. Hãy kiểm tra lại định dạng",
+      chooseWordTitle: "Chọn 1 từ để vẽ",
+      chooseWordHint:
+        "Hết giờ mà chưa chọn, hệ thống sẽ tự chọn ngẫu nhiên 1 từ.",
+      drawerChoosingTitle: "{{name}} đang chọn 1 trong 2 từ...",
+      autoNextHint: "Tự động sang vòng tiếp theo sau {{sec}}s...",
+      readingTimeGuesser:
+        "Họa sĩ đang đọc hiểu từ khóa. Đồng hồ đoán sẽ bắt đầu ngay sau đó.",
+      peekSecretBtn: "Xem từ khóa",
+      endRoundEarlyBtn: "Kết thúc vòng",
+      correctAnswerBadge: "Đáp án chính xác!",
+      youGuessedCorrect: "Bạn đã đoán đúng: {{word}} (+{{points}} pts)",
+      playerGuessedNotice:
+        "🐾 {{name}} đã đoán đúng! (#{{rank}} · +{{points}} pts)",
+      closeGuessToast: '🔥 "{{guess}}" gần đúng rồi!',
+      spoilerBlocked: "Không thể gửi từ khóa đáp án vào chat!",
+      quickGuessPlaceholder:
+        "Nhập đáp án của bạn vào đây (hoặc nhắn ở khung Chat)...",
+      sendGuessBtn: "Đoán",
+      roundWinnerLabel: "Chiến thắng vòng này!",
+      roundTimeoutLabel: "Hết giờ rồi!",
+      answerWasLabel: "Đáp án:",
+      drawnByLabel: "Vẽ bởi: {{name}}",
+      downloadArtworkBtn: "Tải tranh (PNG)",
+      changeRolesBtn: "Đổi vai / Cài đặt",
+      nextRoundBtn: "Vòng tiếp theo (#{{next}})",
+      showFinalResultsBtn: "Xem bảng vàng & Album",
+      gameOverTitle: "Tổng kết CatSketch!",
+      albumTitle: "Album triển lãm tranh",
+      playAgainBtn: "Chơi lại",
+      closeGameBtn: "Đóng Game",
     },
     pictureIt: {
       topBar: {
@@ -1675,7 +1825,8 @@ export default {
       },
       modals: {
         exitConfirmTitle: "Xác nhận thoát",
-        exitConfirmDesc1: "Bạn có chắc chắn muốn thoát khỏi trò chơi này không?",
+        exitConfirmDesc1:
+          "Bạn có chắc chắn muốn thoát khỏi trò chơi này không?",
         exitConfirmSpectatorTitle:
           "Bạn có chắc chắn muốn đóng màn hình theo dõi trò chơi không?",
         exitConfirmSpectatorDesc:
@@ -1741,7 +1892,8 @@ export default {
     assignCoHost: "Phân công Co-host",
     saveChanges: "Lưu thay đổi",
     confirmRevokeTitle: "Xác nhận gỡ co-host",
-    confirmRevokeMessage: "Bạn có chắc muốn gỡ phân công co-host này? Hành động này không thể hoàn tác.",
+    confirmRevokeMessage:
+      "Bạn có chắc muốn gỡ phân công co-host này? Hành động này không thể hoàn tác.",
     confirmClearMessage: "Bỏ người dùng đang chọn khỏi biểu mẫu?",
     clearSelection: "Bỏ chọn",
     emptyClass: "Chưa có Co-host được phân công cho lớp học",
@@ -1780,14 +1932,14 @@ export default {
     inRoomStatus: "Đang trong phòng",
     removeUser: "Gỡ người dùng này",
     noCandidatesTitle: "Chưa có thành viên khả dụng trong phòng",
-    noCandidatesDesc: "Chỉ những thành viên đang trực tuyến trong phòng mới có thể được chỉ định làm Co-host.",
+    noCandidatesDesc:
+      "Chỉ những thành viên đang trực tuyến trong phòng mới có thể được chỉ định làm Co-host.",
     noCandidatesRoomTitle: "Chưa có ai để chọn",
     noCandidatesRoomDesc:
       "Chưa có bạn bè hoặc thành viên nào để chọn. Hãy kết bạn hoặc mời họ vào phòng trước.",
     inRoomBadge: "Trong phòng",
     absentStatus: "Không ở trong phòng",
-    notInRoomHint:
-      "Chỉ áp dụng khi Co-host ở trong phòng.",
+    notInRoomHint: "Chỉ áp dụng khi Co-host ở trong phòng.",
     quickPresetsLabel: "Gợi ý chọn nhanh:",
     presetAssistant: "Gói Trợ giảng",
     presetAssistantRoom: "Gói Hỗ trợ điều hành",
@@ -1804,7 +1956,8 @@ export default {
     hintNoPerms: "Vui lòng chọn ít nhất 1 quyền hạn cho Co-host.",
     hintNoChange: "Chưa có thay đổi nào so với quyền hạn hiện tại.",
     scopeNoticeRoom: 'Quyền của Co-host chỉ có hiệu lực trong phòng "{name}".',
-    scopeNoticeClass: 'Quyền của Co-host chỉ có hiệu lực trong lớp học "{name}".',
+    scopeNoticeClass:
+      'Quyền của Co-host chỉ có hiệu lực trong lớp học "{name}".',
     permissionHelpers: {
       mic_toggle: "Cho phép hoặc giới hạn mic của từng thành viên",
       camera_toggle: "Bật hoặc tắt camera của thành viên",
@@ -1818,16 +1971,14 @@ export default {
       lower_all_hands: "Hạ tay của toàn bộ học viên đang giơ tay",
       restrict_chat: "Không cho học viên gửi tin nhắn trong phòng",
       restrict_voice: "Tắt mic của học viên và không cho tự bật lại",
-      stop_member_share:
-        "Dừng phần chia sẻ màn hình đang diễn ra của học viên",
+      stop_member_share: "Dừng phần chia sẻ màn hình đang diễn ra của học viên",
       lock_class: "Khóa phòng, không cho thêm người vào",
       end_class: "Đóng phòng và kết thúc phiên học",
       share_screen: "Chia sẻ màn hình hoặc cửa sổ bài giảng",
       manage_student_share: "Bật/tắt quyền cho học viên chia sẻ màn hình",
       allow_member_recording: "Bật/tắt quyền cho học viên tự ghi hình",
       record: "Bắt đầu hoặc dừng ghi hình phiên học",
-      ai_summary:
-        "Đăng ký AI agent bên ngoài và kích hoạt tóm tắt cuộc họp",
+      ai_summary: "Đăng ký AI agent bên ngoài và kích hoạt tóm tắt cuộc họp",
     },
     permissionHelpersRoom: {
       mic_toggle: "Cho phép hoặc giới hạn mic của từng thành viên",
@@ -1850,8 +2001,7 @@ export default {
       manage_student_share: "Bật/tắt quyền cho thành viên chia sẻ màn hình",
       allow_member_recording: "Bật/tắt quyền cho thành viên tự ghi hình",
       record: "Bắt đầu hoặc dừng ghi hình trong phòng",
-      ai_summary:
-        "Đăng ký AI agent bên ngoài và kích hoạt tóm tắt cuộc họp",
+      ai_summary: "Đăng ký AI agent bên ngoài và kích hoạt tóm tắt cuộc họp",
     },
     groups: {
       student_management: "Quản lý học viên",
@@ -1907,17 +2057,22 @@ export default {
     errors: {
       COHOST_PERMISSION_REQUIRED: "Phải chọn ít nhất một quyền cho co-host.",
       COHOST_PERMISSION_INVALID: "Quyền co-host không hợp lệ.",
-      COHOST_ROOM_TYPE_UNSUPPORTED: "Chỉ phòng Lớp học và phòng Pro/Custom mới hỗ trợ co-host.",
+      COHOST_ROOM_TYPE_UNSUPPORTED:
+        "Chỉ phòng Lớp học và phòng Pro/Custom mới hỗ trợ co-host.",
       COHOST_NOT_HOST: "Chỉ chủ phòng mới được phân công co-host.",
-      COHOST_CANNOT_ASSIGN_OWNER: "Không thể phân công chủ phòng/lớp làm co-host.",
-      COHOST_TARGET_NOT_ONLINE: "Chỉ người đang online trong phòng mới được làm co-host.",
+      COHOST_CANNOT_ASSIGN_OWNER:
+        "Không thể phân công chủ phòng/lớp làm co-host.",
+      COHOST_TARGET_NOT_ONLINE:
+        "Chỉ người đang online trong phòng mới được làm co-host.",
       COHOST_TARGET_BANNED: "Người dùng đang bị cấm không thể làm co-host.",
-      COHOST_TARGET_NOT_CONFIRMED: "Chỉ học viên đã xác nhận (Confirmed) mới được làm co-host.",
+      COHOST_TARGET_NOT_CONFIRMED:
+        "Chỉ học viên đã xác nhận (Confirmed) mới được làm co-host.",
       COHOST_TARGET_NOT_CONFIRMED_ROOM:
         "Chỉ thành viên đã xác nhận (Confirmed) mới được làm co-host.",
       COHOST_NO_ASSIGNMENT: "Chưa có co-host được phân công.",
       COHOST_FORBIDDEN: "Co-host không có quyền thực hiện thao tác này.",
-      ROOM_NOT_CREATED: "Lớp học chưa có phòng. Vui lòng thử lại sau khi phòng được tạo.",
+      ROOM_NOT_CREATED:
+        "Lớp học chưa có phòng. Vui lòng thử lại sau khi phòng được tạo.",
     },
   },
   notifications: {
@@ -1945,4 +2100,4 @@ export default {
     Japanese: "Tiếng Nhật",
     Vietnamese: "Tiếng Việt",
   },
-}
+};

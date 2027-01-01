@@ -7,6 +7,7 @@ import React, {
   useRef,
 } from "react";
 import { useGameSignaling } from "../hooks/useGameSignaling";
+import { useDrawGuessGame } from "../hooks/useDrawGuessGame";
 import { useAuth } from "@/features/auth";
 import { useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -183,6 +184,9 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
 
   // --- Picture It specific states ---
   const [pictureItState, setPictureItState] = useState(initialPictureItState);
+
+  // --- CatSketch (Draw & Guess) real-time LiveKit-only game ---
+  const drawGuess = useDrawGuessGame({ roomLanguage });
 
   // Timer ref for Picture It Rating
   const ratingTimerRef = useRef(null);
@@ -831,6 +835,12 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       const playerCount = players.length;
       const normType = String(type || "").toLowerCase().replace(/-/g, "_");
 
+      // CatSketch (draw_guess) runs 100% over LiveKit DataChannel — zero SignalR / DB!
+      if (normType === "draw_guess") {
+        drawGuess.openLobby();
+        return;
+      }
+
       // RC-09: await the lazy `/hubs/game` connection + JoinRoom before asking
       // the hub to start. GameHub rejects starts from an unknown connection.
       setGameHubEnabled(true);
@@ -876,6 +886,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
       participants,
       currentUserId,
       resetGameStates,
+      drawGuess,
       t,
     ],
   );
@@ -890,7 +901,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
 
   useEffect(() => {
     const handleHostStart = (e) => {
-      if (gameState === "idle") {
+      if (gameState === "idle" && !drawGuess.active) {
         const detail = e.detail || {};
         startGame(
           detail.gameId || "crack_it",
@@ -901,7 +912,7 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     };
     window.addEventListener("hostStartGame", handleHostStart);
     return () => window.removeEventListener("hostStartGame", handleHostStart);
-  }, [startGame, gameState]);
+  }, [startGame, gameState, drawGuess.active]);
 
 
   const effectiveIsSpectator = React.useMemo(() => {
@@ -1025,23 +1036,43 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     return () => window.removeEventListener("hostLeaveGame", handleHostLeave);
   }, [exitGame, resetGameStates, gameState, effectiveIsSpectator]);
 
+  const isDrawGuessActive = drawGuess.active && drawGuess.phase !== "idle";
+
+  const drawGuessMergedExit = useCallback(() => {
+    drawGuess.closeSession();
+  }, [drawGuess]);
+
+  const drawGuessRoundObj = isDrawGuessActive && drawGuess.roundNumber > 0
+    ? {
+        round: drawGuess.roundNumber,
+        total: drawGuess.totalRounds,
+      }
+    : null;
+
+  const drawGuessCorrectSet = React.useMemo(() => {
+    if (!isDrawGuessActive) return null;
+    const set = new Set((drawGuess.correctGuessers || []).map((g) => String(g.id)));
+    if (drawGuess.winnerId) set.add(String(drawGuess.winnerId));
+    return set;
+  }, [isDrawGuessActive, drawGuess.correctGuessers, drawGuess.winnerId]);
+
   const value = {
-    gameState,
-    gameType,
+    gameState: isDrawGuessActive ? "playing" : gameState,
+    gameType: isDrawGuessActive ? "draw_guess" : gameType,
     gameLanguage,
     roomLanguage,
-    countdown,
-    currentRound,
-    scores,
+    countdown: isDrawGuessActive ? null : countdown,
+    currentRound: isDrawGuessActive ? drawGuessRoundObj : currentRound,
+    scores: isDrawGuessActive ? drawGuess.scores : scores,
     roundResults,
     finalResults,
     leftPlayers,
-    playerNames,
+    playerNames: isDrawGuessActive ? drawGuess.playerNames : playerNames,
 
     // Crack It specific
     puzzle,
-    timer,
-    correctPlayers,
+    timer: isDrawGuessActive ? drawGuess.timeLeftSec : timer,
+    correctPlayers: isDrawGuessActive ? drawGuessCorrectSet : correctPlayers,
     lastCorrectAnswer,
     incorrectAttempts,
     submitAnswer,
@@ -1053,13 +1084,16 @@ export const GameProvider = ({ children, roomLanguage = "en" }) => {
     submitPictureItFlag,
     submitPictureItRating,
 
+    // CatSketch (Draw & Guess) specific
+    drawGuess,
+
     // Actions
-    gamePlayers,
-    isSpectator: effectiveIsSpectator,
-    effectiveIsSpectator,
+    gamePlayers: isDrawGuessActive ? new Set(drawGuess.activeGamePlayerIds) : gamePlayers,
+    isSpectator: isDrawGuessActive ? false : effectiveIsSpectator,
+    effectiveIsSpectator: isDrawGuessActive ? false : effectiveIsSpectator,
     spectatorIds,
     startGame,
-    exitGame,
+    exitGame: isDrawGuessActive ? drawGuessMergedExit : exitGame,
     currentUserId,
   };
 

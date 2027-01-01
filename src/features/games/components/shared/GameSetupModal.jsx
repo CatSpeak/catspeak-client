@@ -5,6 +5,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/videoCallContext"
 import { useParams } from "react-router-dom"
 import { Lock } from "lucide-react"
+import mascotDrawer from "@/features/tour-guide/assets/mascot/mascot_step4_actions.png"
 
 const GAME_LANGUAGE_BY_ROOM_TYPE = {
   chinese: "zh",
@@ -83,7 +84,7 @@ const GameSetupModal = ({ open, onClose }) => {
         </div>
 
         {/* Chọn Game */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <button
             onClick={() => setSelectedGame("picture_it")}
             className={`flex flex-col text-left p-4 rounded-2xl border-2 transition-all cursor-pointer ${selectedGame === "picture_it"
@@ -123,9 +124,40 @@ const GameSetupModal = ({ open, onClose }) => {
               {t.rooms?.game?.setup?.crackItDesc || "Guess hidden words from hints before everyone else."}
             </p>
           </button>
+
+          <button
+            onClick={() => setSelectedGame("draw_guess")}
+            className={`flex flex-col text-left p-4 rounded-2xl border-2 transition-all cursor-pointer ${selectedGame === "draw_guess"
+                ? "border-cath-red-600 dark:border-red-500 bg-red-50 dark:bg-rose-950/40"
+                : "border-border dark:border-[#3F3F3F] bg-white dark:bg-[#242424] hover:border-gray-300 dark:hover:border-neutral-600"
+              }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-bold text-slate-800 dark:text-white text-lg truncate">
+                  {t.rooms?.game?.setup?.drawGuessTitle || "CatSketch"}
+                </span>
+                {selectedGame === "draw_guess" && (
+                  <svg className="w-5 h-5 shrink-0 text-cath-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                )}
+              </div>
+              <img src={mascotDrawer} alt="" className="h-9 w-9 shrink-0 object-contain" />
+            </div>
+            <p className="text-sm text-slate-500 dark:text-neutral-400">
+              {t.rooms?.game?.setup?.drawGuessDesc || "Đuổi hình bắt chữ kiểu Gartic: chọn người ra đề, chọn/random người vẽ, cả phòng chat đoán từ khóa."}
+            </p>
+          </button>
         </div>
 
-        {/* Chọn Cấp độ (full width) */}
+        {/* Chọn Cấp độ (ẩn cho CatSketch vì Host sẽ chọn vai & thời gian ở sảnh) */}
+        {selectedGame === "draw_guess" ? (
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-200">
+            {t.rooms?.game?.setup?.drawGuessHint ||
+              "Bước tiếp theo: chọn người đặt từ khóa, chọn/random người vẽ và thiết lập thời gian vẽ ngay trong phòng."}
+          </div>
+        ) : (
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <svg className="w-5 h-5 text-cath-red-500 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -161,6 +193,7 @@ const GameSetupModal = ({ open, onClose }) => {
             )}
           />
         </div>
+        )}
       </div>
 
       <div className="flex gap-3 p-4 border-t border-border dark:border-[#2E2E2E] bg-gray-50 dark:bg-[#202020]">

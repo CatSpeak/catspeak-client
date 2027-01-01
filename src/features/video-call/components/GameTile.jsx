@@ -20,10 +20,13 @@ const GameTile = ({ isMain = true, onClick }) => {
   const { gameType, currentRound, pictureIt, puzzle } = useGame()
 
   const isPictureIt = gameType === "picture_it" || gameType === "picture-it"
+  const isDrawGuess = gameType === "draw_guess" || gameType === "draw-guess"
 
   const gameName = isPictureIt
     ? (t.rooms?.game?.pictureIt?.title || "Picture IT")
-    : (t.rooms?.game?.crackIt?.title || "Crack It")
+    : isDrawGuess
+      ? (t.rooms?.game?.drawGuess?.title || "CatSketch")
+      : (t.rooms?.game?.crackIt?.title || "Crack It")
 
   const labelText = t.rooms?.videoCall?.screenShareLabel?.replace(
     "{{name}}",

@@ -141,20 +141,25 @@ export default defineConfig(({ mode }) => {
   // `VITE_*_BASE_URL` may point at `/api` locally or an absolute API URL in
   // other environments; proxy rules always need the bare origin.
   const instructorOrigin = toOrigin(
-    env.VITE_INSTRUCTOR_API_BASE_URL,
+    env.VITE_DEV_PROXY_INSTRUCTOR_ORIGIN || env.VITE_INSTRUCTOR_API_BASE_URL,
     "https://instructor-staging-api.catspeak.com.vn",
   )
   const socialOrigin = toOrigin(
-    env.VITE_SOCIAL_API_BASE_URL,
+    env.VITE_DEV_PROXY_SOCIAL_ORIGIN || env.VITE_SOCIAL_API_BASE_URL,
     "https://social-staging-api.catspeak.com.vn",
   )
   const coreOrigin = toOrigin(
-    env.VITE_API_BASE_URL,
+    env.VITE_DEV_PROXY_API_ORIGIN || env.VITE_API_BASE_URL,
     "https://staging-api.catspeak.com.vn",
+  )
+  const aiOrigin = toOrigin(
+    env.VITE_DEV_PROXY_AI_ORIGIN || env.VITE_AI_API_BASE_URL,
+    "http://localhost:8080",
   )
   const instructorSecure = instructorOrigin.startsWith("https://")
   const socialSecure = socialOrigin.startsWith("https://")
   const coreSecure = coreOrigin.startsWith("https://")
+  const aiSecure = aiOrigin.startsWith("https://")
 
   // Dev-only LiveKit WebSocket proxy for `cloudflared` HTTPS/`wss://` local
   // mobile testing. `server.proxy` never applies to preview or production builds.
@@ -282,6 +287,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: socialSecure,
           rewrite: (path) => path.replace(/^\/api\/social/, "/api"),
+        },
+        "/api/ai": {
+          target: aiOrigin,
+          changeOrigin: true,
+          secure: aiSecure,
+          rewrite: (path) => path.replace(/^\/api\/ai/, ""),
         },
         "/api": {
           target: coreOrigin,

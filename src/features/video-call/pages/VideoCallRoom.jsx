@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from "react"
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { Navigate, useParams } from "react-router-dom"
 import { ChevronRight, Loader2, Clock, AlertTriangle } from "lucide-react"
 import { motion as Motion, AnimatePresence } from "framer-motion"
@@ -38,6 +38,7 @@ import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call
 
 import { VideoCallProvider } from "@/features/video-call/context/VideoCallProvider"
 import { GameProvider } from "@/features/games/context/GameContext"
+import { useDrawGuessChatBridge } from "@/features/games/utils/drawGuessChatBridge"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import VideoCallLoading from "@/features/video-call/components/VideoCallLoading"
 import {
@@ -116,6 +117,29 @@ const VideoCallRoomContent = () => {
 
   const dispatch = useDispatch()
   const [stopBreakoutRooms] = useStopBreakoutRoomsMutation()
+  const drawGuessChat = useDrawGuessChatBridge()
+
+  const mergedChatMessages = useMemo(() => {
+    const extras = drawGuessChat?.extraMessages ?? []
+    if (extras.length === 0) return messages
+    return [...(messages ?? []), ...extras].sort(
+      (a, b) => (Number(a?.timestamp) || 0) - (Number(b?.timestamp) || 0),
+    )
+  }, [messages, drawGuessChat?.extraMessages])
+
+  const handleRoomSendMessage = useCallback(
+    async (text, replyTarget) => {
+      if (
+        drawGuessChat?.isDrawingActive &&
+        typeof drawGuessChat.interceptSend === "function"
+      ) {
+        const res = await drawGuessChat.interceptSend(text, replyTarget)
+        if (res?.handled) return
+      }
+      await handleSendMessage(text, replyTarget)
+    },
+    [drawGuessChat, handleSendMessage],
+  )
 
   // Auto-close the panel on success only (Q2=A, Q10=A). Failures return
   // null/false from the hook, leaving the panel open to fix the link (Q5=A).
@@ -282,9 +306,9 @@ const VideoCallRoomContent = () => {
       )}
       {showChat && (
         <ChatBox
-          messages={messages}
+          messages={mergedChatMessages}
           currentUser={user}
-          onSendMessage={handleSendMessage}
+          onSendMessage={handleRoomSendMessage}
           isConnected={isConnected}
           onClose={() => setActiveSidePanel(null)}
           className="h-full w-full"
@@ -297,9 +321,9 @@ const VideoCallRoomContent = () => {
   const renderMobilePanelContent = () =>
     showChat ? (
       <ChatBox
-        messages={messages}
+        messages={mergedChatMessages}
         currentUser={user}
-        onSendMessage={handleSendMessage}
+        onSendMessage={handleRoomSendMessage}
         isConnected={isConnected}
         className="flex-1 min-h-0 w-full"
         hideTitle

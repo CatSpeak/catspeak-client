@@ -30,6 +30,10 @@ const isSameMinuteSenderGroup = (prev, curr) => {
     curr.type === "system" ||
     prev.isStarterGreeting ||
     curr.isStarterGreeting ||
+    prev.isCorrectGuess ||
+    curr.isCorrectGuess ||
+    prev.isDrawGuessNotice ||
+    curr.isDrawGuessNotice ||
     prev.sharedBy ||
     curr.sharedBy
   ) {

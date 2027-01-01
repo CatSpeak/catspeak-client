@@ -1,6 +1,7 @@
 import { useGame } from "@/features/games/context/GameContext"
 import PictureITOverlay from "@/features/games/components/picture-it/components/PictureITOverlay"
 import CrackItOverlay from "@/features/games/components/crack-it/CrackItOverlay"
+import DrawGuessOverlay from "@/features/games/components/draw-guess/DrawGuessOverlay"
 
 // Plain helper (no hooks) — the game type is resolved by the caller so the
 // component never calls `useGame()` from a nested conditional branch.
@@ -10,6 +11,9 @@ const pickOverlay = (gameType, mode, isMain) => {
   }
   if (gameType === "crack_it" || gameType === "crack-it") {
     return <CrackItOverlay mode={mode} isMain={isMain} />
+  }
+  if (gameType === "draw_guess" || gameType === "draw-guess") {
+    return <DrawGuessOverlay mode={mode} isMain={isMain} />
   }
   return null
 }

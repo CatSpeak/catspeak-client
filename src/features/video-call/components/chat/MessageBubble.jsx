@@ -213,11 +213,15 @@ const MessageBubbleInner = ({
     senderName = t.rooms?.chatBox?.aiAssistant || "Trợ lý Cat Speak"
   }
 
+  const isCorrectGuess = msg.isCorrectGuess === true
+  const drawGuessNotice = msg.isDrawGuessNotice || null
   const isEmoji =
     !msg.replyTo &&
     !msg.status &&
     !msg.vocabulary &&
     !msg.suggestedSentences &&
+    !isCorrectGuess &&
+    !drawGuessNotice &&
     isEmojiOnly(msg.message)
 
   const isError = msg.status === "error"
@@ -306,16 +310,50 @@ const MessageBubbleInner = ({
             isEmoji
               ? "bg-transparent p-0 text-3xl md:text-4xl leading-relaxed select-text border-0 shadow-none min-h-0 min-w-0"
               : `max-w-[85%] w-fit rounded-2xl px-3 py-2 text-base break-words transition-all ${
-                  isMe
-                    ? "bg-[#990011] text-white"
-                    : isError || isAi
-                      ? "bg-[#fbfbfa] dark:bg-[#1A1A1A] text-gray-900 dark:text-neutral-100 border border-gray-200/90 dark:border-[#3F3F3F] shadow-2xs"
-                      : isSystem
-                        ? "bg-orange-100 dark:bg-amber-950/40 text-orange-900 dark:text-amber-200"
-                        : "bg-[#F0F0F0] dark:bg-[#272727] text-black dark:text-white"
+                  isCorrectGuess
+                    ? isMe
+                      ? "bg-emerald-600 text-white ring-2 ring-emerald-400/50 shadow-md shadow-emerald-600/20 font-semibold"
+                      : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-2 border-emerald-500 shadow-sm font-semibold"
+                    : drawGuessNotice === "correct"
+                      ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-400/60 font-semibold"
+                      : drawGuessNotice === "close"
+                        ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-400/60 font-semibold"
+                        : isMe
+                          ? "bg-[#990011] text-white"
+                          : isError || isAi
+                            ? "bg-[#fbfbfa] dark:bg-[#1A1A1A] text-gray-900 dark:text-neutral-100 border border-gray-200/90 dark:border-[#3F3F3F] shadow-2xs"
+                            : isSystem
+                              ? "bg-orange-100 dark:bg-amber-950/40 text-orange-900 dark:text-amber-200"
+                              : "bg-[#F0F0F0] dark:bg-[#272727] text-black dark:text-white"
                 }`
           }
         >
+          {isCorrectGuess && (
+            <div
+              className={`mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${
+                isMe
+                  ? "text-emerald-100"
+                  : "text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              <Check size={13} strokeWidth={3} className="shrink-0" />
+              <span>
+                {t?.rooms?.game?.drawGuess?.correctAnswerBadge ||
+                  "Đáp án chính xác!"}
+              </span>
+              {msg.pointsEarned > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                    isMe
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-200/80 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
+                  }`}
+                >
+                  +{msg.pointsEarned}
+                </span>
+              )}
+            </div>
+          )}
           {/* Reply Context */}
           {msg.replyTo && (
             <RepliedMessage
